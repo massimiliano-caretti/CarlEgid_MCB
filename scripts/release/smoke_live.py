@@ -27,7 +27,7 @@ Usage (the engine must be running; short prompts, a few minutes on a slow machin
     python scripts/release/smoke_live.py                               # all scenarios, the engine's fast model
     python scripts/release/smoke_live.py --scenario 1 --model qwen3.5:4b
     python scripts/release/smoke_live.py --scenario 2,5 --json --keep
-    python scripts/release/smoke_live.py --engine https://127.0.0.1:8770 --log data/logs/engine.log
+    python scripts/release/smoke_live.py --engine https://127.0.0.1:8780 --log data/logs/engine.log
 
 Exit code: 0 when no scenario failed (SKIP is not a failure), 1 otherwise, 2 when the engine is unreachable.
 """

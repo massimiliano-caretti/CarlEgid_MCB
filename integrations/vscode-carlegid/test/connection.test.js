@@ -2,7 +2,7 @@
 
 // The engine's address (auto), HTTPS with CarlEgid's local authority pinned on first use, the sign-in and its token
 // (live 2026-11-06: the engine served HTTPS only and every chat belonged to its account; the extension asked
-// http://127.0.0.1:8770 without a session and saw nothing).
+// http://127.0.0.1:8780 without a session and saw nothing).
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -20,7 +20,7 @@ const { EngineClient } = require("../lib/engine_client");
 const ok = (body = {}) => ({ ok: true, status: 200, statusText: "", json: async () => body, text: async () => JSON.stringify(body) });
 
 test("auto finds the HTTPS engine, falls back to HTTP, a set address wins, a failure detects again", async () => {
-  let up = new Set(["https://127.0.0.1:8770"]);
+  let up = new Set(["https://127.0.0.1:8780"]);
   const asked = [];
   const fetchImpl = async (url) => {
     asked.push(url);
@@ -29,17 +29,17 @@ test("auto finds the HTTPS engine, falls back to HTTP, a set address wins, a fai
   };
   let setting = "auto";
   const locator = new EngineLocator({ fetchImpl, engineSetting: () => setting, interfaceSetting: () => "" });
-  assert.equal(await locator.detect(), "https://127.0.0.1:8770");
-  assert.equal(locator.interfaceBase(), "https://127.0.0.1:8771");
+  assert.equal(await locator.detect(), "https://127.0.0.1:8780");
+  assert.equal(locator.interfaceBase(), "https://127.0.0.1:8781");
   asked.length = 0;
   await locator.detect();
   assert.equal(asked.length, 0);                                     // detected once, kept
-  up = new Set(["http://127.0.0.1:8770"]);
+  up = new Set(["http://127.0.0.1:8780"]);
   locator.forget();
-  assert.equal(await locator.detect(), "http://127.0.0.1:8770");
-  assert.equal(locator.interfaceBase(), "http://127.0.0.1:8771");
-  setting = "https://192.168.1.10:8770/";
-  assert.equal(await locator.detect(), "https://192.168.1.10:8770");
+  assert.equal(await locator.detect(), "http://127.0.0.1:8780");
+  assert.equal(locator.interfaceBase(), "http://127.0.0.1:8781");
+  setting = "https://192.168.1.10:8780/";
+  assert.equal(await locator.detect(), "https://192.168.1.10:8780");
   assert.equal(explicit("AUTO"), "");
 });
 
@@ -102,8 +102,8 @@ test("HTTPS with the local authority: pinned once from this computer, then every
   });
 
 test("only loopback addresses may pin an authority", () => {
-  assert.ok(isLoopback("https://127.0.0.1:8770/api/health") && isLoopback("https://localhost:8770") && isLoopback("https://[::1]:8770"));
-  assert.ok(!isLoopback("https://192.168.178.22:8770") && !isLoopback("https://carlegid.example.org"));
+  assert.ok(isLoopback("https://127.0.0.1:8780/api/health") && isLoopback("https://localhost:8780") && isLoopback("https://[::1]:8780"));
+  assert.ok(!isLoopback("https://192.168.178.22:8780") && !isLoopback("https://carlegid.example.org"));
 });
 
 function stores() {
@@ -129,7 +129,7 @@ test("sign-in with the authenticator code: the token only in the secret store, s
     }
     return ok([]);
   };
-  const client = new EngineClient({ baseUrl: () => "https://127.0.0.1:8770", fetchImpl, token: () => session.current() });
+  const client = new EngineClient({ baseUrl: () => "https://127.0.0.1:8780", fetchImpl, token: () => session.current() });
   const user = await session.signIn(client, { credentials: async () => ({ username: "max", password: "pw" }), code: async () => "123456" });
   assert.equal(user.id, "u1");
   assert.equal(s.raw.secrets.get(TOKEN_KEY), "tok-secret");
@@ -147,7 +147,7 @@ test("a 401 clears the session and asks again; an unreachable engine is detected
   let unauthorized = 0;
   let unreachable = 0;
   const client = new EngineClient({
-    baseUrl: () => "https://127.0.0.1:8770",
+    baseUrl: () => "https://127.0.0.1:8780",
     token: () => "tok-never-shown",
     onUnauthorized: () => { unauthorized += 1; },
     onUnreachable: () => { unreachable += 1; },

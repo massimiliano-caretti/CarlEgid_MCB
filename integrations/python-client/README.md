@@ -78,7 +78,7 @@ Errors raise `CarlEgidError` (`status` 0 = CarlEgid not reachable; `detail` = th
 ## Access
 
 From this computer no token is needed. From another device (multi-user network access) pass the session token of
-your account or an API key from Settings > Integrations: `CarlEgidClient("https://192.168.1.10:8770", token="...")`.
+your account or an API key from Settings > Integrations: `CarlEgidClient("https://192.168.1.10:8780", token="...")`.
 A network account never gets access to the computer, whatever the client asks. A self-signed engine certificate is
 accepted only for loopback addresses.
 

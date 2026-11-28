@@ -45,7 +45,7 @@ def test_symbolic_links_do_not_escape(tmp_path):
 
 def _context(tmp_path: Path, enabled: bool, **changes) -> SimpleNamespace:
     settings = SimpleNamespace(coding_harnesses=CodingHarnessesSettings(enabled=enabled),
-                               server=SimpleNamespace(engine_host="127.0.0.1", engine_port=8770),
+                               server=SimpleNamespace(engine_host="127.0.0.1", engine_port=8780),
                                paths=SimpleNamespace(data_dir=tmp_path))
 
     async def status(text):

@@ -47,7 +47,7 @@ def engine_running(settings: Any) -> bool:
     """The engine answers on its port, or a live engine process holds the data folder."""
     from engine.maintenance.plan_memories import engine_running as holds
 
-    port = int(getattr(getattr(settings, "server", None), "engine_port", 8770) or 8770)
+    port = int(getattr(getattr(settings, "server", None), "engine_port", 8780) or 8780)
     return engine_answers(port) or holds(Path(settings.paths.data_dir) / "TEMPORARY_CHAT")
 
 

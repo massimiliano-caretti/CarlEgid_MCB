@@ -105,7 +105,7 @@ def main() -> int:
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--offline-copy", action="store_true", help="--execute on a copy while an engine answers")
     parser.add_argument("--port", type=int, action="append", help="a port the engine may answer on (default: the "
-                        "engine's and the interface's, 8770 and 8771)")
+                        "engine's and the interface's, 8780 and 8781)")
     parser.add_argument("--person", help="the default space's person id (default: settings.paths.person_id)")
     args = parser.parse_args()
     settings = get_settings()
@@ -129,7 +129,7 @@ def main() -> int:
     if args.offline_copy and data == live:
         print("--offline-copy is for a copy of the data folder, not the configured one: nothing was moved.")
         return 2
-    if not args.offline_copy and any(engine_answers(port) for port in args.port or (8770, 8771)):
+    if not args.offline_copy and any(engine_answers(port) for port in args.port or (8780, 8781)):
         print("The engine is running: stop it first (scripts/launch/stop_carlegid.sh), nothing was moved.")
         return 2
     found = _plan(data, default_space, args)

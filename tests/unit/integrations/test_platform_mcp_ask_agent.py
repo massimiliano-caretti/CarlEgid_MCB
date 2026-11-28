@@ -301,6 +301,7 @@ def test_custom_agents_are_offered_first_described_and_run_read_only(services, a
     described = _ask(services, conversation, Recorder(), agent="tmcptriage", describe=True)
     assert described.ok and "Custom agent (home" in described.output and "READ-ONLY" in described.output
     assert "At most 3 steps" in described.output and "read_file, write_file" in described.output
+    assert described.structured["status"] == "described" and described.structured["report"] == described.output
 
     services.permissions.set_policy("read_file", "auto")
     fake.scripts = [call("read_file", path=str(project / "notes.txt")),
@@ -311,6 +312,10 @@ def test_custom_agents_are_offered_first_described_and_run_read_only(services, a
     tools = seen[start]["tools"]
     assert "read_file" in tools and "write_file" not in tools and "delegate_task" not in tools
     assert result.ok and result.output.startswith("[tmcptriage] status") and "A is critical." in result.output
+    assert result.structured == {"agent": "tmcptriage", "status": "COMPLETE", "report": "A is critical.", "files": [],
+                                 "refused": []}
+    described_tools = {t["name"]: t for t in mcp_server.describe(mcp_server.exposed_tools(services))}
+    assert described_tools["ask_agent"]["outputSchema"] == mcp_agents.OUTPUT_SCHEMA
     assert seen[start]["messages"][1]["content"].startswith(mcp_agents.MCP_NOTE)
     assert "Sort them, the worst first." in seen[start]["messages"][0]["content"]
     assert recorder.requests() == []

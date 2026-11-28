@@ -1,6 +1,6 @@
 """
 Streaming render cost of an assistant turn in a real browser (P2-1, TODO item 83): headless Chromium on the running
-interface (default http://127.0.0.1:8771/), the real components/turn_views.js, no engine call.
+interface (default http://127.0.0.1:8781/), the real components/turn_views.js, no engine call.
 
   thinking   N chunks of reasoning appended (appendThinking), total main-thread ms
   code       an answer with one long code block still open, rendered as the 60 ms timer would (renderStreaming on
@@ -13,7 +13,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8771/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8781/"
 BENCH = r"""
 async () => {
   const { AssistantTurnView } = await import("/js/components/turn_views.js");

@@ -179,7 +179,7 @@ def test_team_test_command_that_deletes_user_files_is_refused(chat, monkeypatch)
 def own_ports(monkeypatch):
     from engine.security.guards import url_guard
 
-    monkeypatch.setattr(url_guard, "protected_ports", lambda: {8770, 8771})
+    monkeypatch.setattr(url_guard, "protected_ports", lambda: {8780, 8781})
 
 
 def test_browser_with_the_home_network_allowed_never_reaches_carlegid_or_metadata(own_ports):
@@ -190,8 +190,8 @@ def test_browser_with_the_home_network_allowed_never_reaches_carlegid_or_metadat
 
     owner = UrlPolicy(allow_private_network=True, resolver=resolver)
     check = lambda url: asyncio.run(owner.check(url))           # noqa: E731
-    assert "CarlEgid itself" in check("http://127.0.0.1:8770/api/system/doctor")
-    assert "CarlEgid itself" in check("http://carlegid.example:8771/")          # also through a name
+    assert "CarlEgid itself" in check("http://127.0.0.1:8780/api/system/doctor")
+    assert "CarlEgid itself" in check("http://carlegid.example:8781/")          # also through a name
     assert "link-local" in check("http://169.254.169.254/latest/meta-data/")
     assert check("http://192.168.1.20:5000/") is None and check("http://nas.example/") is None
     assert check("http://127.0.0.1:8080/") is None                              # the owner's own local server
@@ -217,7 +217,7 @@ def test_mcp_http_transport_carries_the_owner_guard(own_ports, monkeypatch):
     async def scenario():
         async with mcp_bridge._http_transport({"url": "http://192.168.1.5:9000/mcp"}):
             hook = captured["client"].event_hooks["request"][0]
-            for url in ("http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:8770/api/chat"):
+            for url in ("http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:8780/api/chat"):
                 with pytest.raises(UrlRefused):
                     await hook(SimpleNamespace(url=url))
             await hook(SimpleNamespace(url="http://192.168.1.5:9000/mcp"))    # the owner's home server: allowed

@@ -10,7 +10,7 @@ inputs:
     description: The question or task.
     required: true
   engine-url:
-    description: The CarlEgid engine the runner reaches (a self-hosted runner on the owner's computer, e.g. https://127.0.0.1:8770).
+    description: The CarlEgid engine the runner reaches (a self-hosted runner on the owner's computer, e.g. https://127.0.0.1:8780).
     required: true
   token:
     description: The owner's session token or an API key (pass a secret). Sent only as CARLEGID_TOKEN, never on the command line.

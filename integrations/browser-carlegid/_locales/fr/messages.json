@@ -163,7 +163,7 @@
     "message": "Adresse du moteur"
   },
   "optEngineUrlHelp": {
-    "message": "Adresse du moteur CarlEgid : https://127.0.0.1:8770 sur cet ordinateur, ou l'adresse réseau indiquée dans les paramètres de CarlEgid."
+    "message": "Adresse du moteur CarlEgid : https://127.0.0.1:8780 sur cet ordinateur, ou l'adresse réseau indiquée dans les paramètres de CarlEgid."
   },
   "optToken": {
     "message": "Jeton d'association"

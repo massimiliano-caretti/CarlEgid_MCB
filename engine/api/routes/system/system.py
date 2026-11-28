@@ -288,6 +288,29 @@ async def add_mcp_server(body: ConnectorBody, services: McpTools = Depends(get_s
     return await _reload_connectors(services)
 
 
+class CustomConnectorBody(BaseModel):
+    """`carlegid mcp add` (Claude Code's `claude mcp add`): a server of the owner's own, not from the catalog."""
+    name: str
+    url: str = ""                                            # Streamable HTTP; exactly one of url / command
+    command: str = ""                                        # stdio: a program on the PATH or an absolute path
+    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(default_factory=dict)        # stored 0600, masked when listed
+    headers: dict[str, str] = Field(default_factory=dict)    # e.g. Authorization of an HTTP server, masked too
+    permission: str = "ask"
+    roots: list[str] = Field(default_factory=list)           # folders it may work in (MCP roots)
+
+
+@router.post("/mcp/servers/custom", dependencies=[Depends(require_owner)], **typed(list[McpServerEntry]))
+async def add_custom_mcp_server(body: CustomConnectorBody, services: McpTools = Depends(get_services)):
+    """Adds the owner's own connector (custom_config checks it) and starts it, like a catalog one."""
+    from engine.integrations.mcp_catalog import custom_config
+    try:
+        services.mcp_config.add(body.name.strip().lower(), custom_config(body.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+    return await _reload_connectors(services)
+
+
 @router.delete("/mcp/servers/{name}", dependencies=[Depends(require_owner)], **typed(list[McpServerEntry]))
 async def remove_mcp_server(name: str, services: McpTools = Depends(get_services)):
     if not services.mcp_config.remove(name):

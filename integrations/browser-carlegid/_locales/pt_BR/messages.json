@@ -163,7 +163,7 @@
     "message": "Endereço do motor"
   },
   "optEngineUrlHelp": {
-    "message": "Endereço do motor do CarlEgid: https://127.0.0.1:8770 neste computador, ou o endereço de rede indicado nas definições do CarlEgid."
+    "message": "Endereço do motor do CarlEgid: https://127.0.0.1:8780 neste computador, ou o endereço de rede indicado nas definições do CarlEgid."
   },
   "optToken": {
     "message": "Token de associação"

@@ -17,8 +17,8 @@ def test_only_local_addresses_and_never_carlegid_itself():
     out = run_node(r"""
 const { previewRefusal } = await import("__JS__/components/local_preview.js");
 const urls = ["http://localhost:5173/", "http://127.0.0.1:8000/x", "http://[::1]:3000", "https://example.com/",
-  "http://192.168.1.2:5173/", "http://localhost:8771/", "http://127.0.0.1:8770/api", "javascript:alert(1)"];
-console.log(JSON.stringify(urls.map((url) => previewRefusal(url, ["8770", "8771"]))));
+  "http://192.168.1.2:5173/", "http://localhost:8781/", "http://127.0.0.1:8780/api", "javascript:alert(1)"];
+console.log(JSON.stringify(urls.map((url) => previewRefusal(url, ["8780", "8781"]))));
 """)
     assert out[:3] == ["", "", ""]
     assert all(out[3:]) and "CarlEgid itself" in out[5] and "CarlEgid itself" in out[6] and "localhost" in out[3]

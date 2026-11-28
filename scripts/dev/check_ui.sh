@@ -5,7 +5,7 @@
 #  Usage: scripts/dev/check_ui.sh [url]      (exit code 1 if there are errors)
 # =====================================================================
 set -uo pipefail
-URL="${1:-http://127.0.0.1:8771/}"
+URL="${1:-http://127.0.0.1:8781/}"
 PROFILE="$(mktemp -d)"
 trap 'rm -rf "$PROFILE"' EXIT
 OUTPUT="$(timeout 90 google-chrome --headless=new --disable-gpu --no-sandbox --user-data-dir="$PROFILE" \

@@ -398,6 +398,12 @@ handshake ("Legacy: ... 2025-11-25 and earlier", 2026-07-28 basic/versioning).
 | 2025-11-25 | yes (latest) | input validation errors are `isError` results (server/tools "Error Handling"); elicitation as `oneOf: [{const, title}]`, form mode required |
 | 2026-07-28 | yes, with `integrations.mcp_serve.revision_2026` (default true) | stateless: `server/discover`, per-request `_meta`, `resultType`, `ttlMs`/`cacheScope`, permission dialogs as `input_required` results (below); off: `server/discover` answers -32601 and a dual-era client falls back to `initialize` |
 
+- Prompts (2026-11-28, `engine/integrations/mcp_prompts.py`): the capability `prompts: {listChanged: false}` in every
+  revision. `prompts/list` offers the owner's saved prompts (`prompt-<name>`, each `{{variable}}` an argument, required
+  unless it has a default) and custom agents (`agent-<name>`, one required argument `task`: the agent's role and
+  instructions, fenced, then the task, for the client's own model; `ask_agent` is the tool that has CarlEgid's agent do
+  the work). `prompts/get` fills one; an unknown name or a missing required argument is -32602. Text only, nothing
+  runs; `integrations.mcp_serve.prompts: false` offers none. At 2026-07-28 `prompts/list` carries the cache hints.
 - Progress (2026-11-28): a `tools/call` whose `_meta` carries a `progressToken` gets one `notifications/progress`
   per status line of the engine (`progress` 1, 2, 3..., no `total`; the line as `message` from 2025-03-26); at
   2026-07-28 the count keeps rising across the call's `input_required` rounds. No token, nothing sent

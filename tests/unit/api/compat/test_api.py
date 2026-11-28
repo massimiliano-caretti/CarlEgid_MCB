@@ -41,7 +41,7 @@ def _register(client, username, password="segreta123"):
 def test_network_user_cannot_subscribe_an_internal_push_endpoint(app):
     lan, local = _client(app, LAN), _client(app, LOCAL)
     _, headers = _register(lan, "remote")
-    internal = {"endpoint": "https://127.0.0.1:8770/api/admin", "keys": SUBSCRIPTION_KEYS}
+    internal = {"endpoint": "https://127.0.0.1:8780/api/admin", "keys": SUBSCRIPTION_KEYS}
     assert lan.post("/api/push/subscribe", json={"subscription": internal}, headers=headers).status_code == 400
     assert app.state.services.push.count(None) == 0
     public = {"endpoint": "https://8.8.8.8/push/1", "keys": SUBSCRIPTION_KEYS}       # literal: no DNS needed

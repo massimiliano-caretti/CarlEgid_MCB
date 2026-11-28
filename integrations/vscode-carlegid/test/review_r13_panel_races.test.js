@@ -32,7 +32,7 @@ test("chat panel: events queued while it opens are drawn after its history, in t
       workspaceFolder: () => "", agentsEvent: () => null, pendingPermissions: new Map(),
       client: {
         capabilities: async () => ({ features: [] }),
-        url: (p) => `http://127.0.0.1:8770${p}`,
+        url: (p) => `http://127.0.0.1:8780${p}`,
         request: (p) => {
           if (p === "/api/models") return Promise.resolve([]);
           if (p === "/api/conversations/c1") return history.promise;

@@ -25,7 +25,7 @@ from engine.api.errors import error_body
 
 
 class NetworkGateMiddleware:
-    def __init__(self, app, interface_port: int = 8771, lan_access: bool = False,
+    def __init__(self, app, interface_port: int = 8781, lan_access: bool = False,
                  extension_origin: Callable[[str], bool] | None = None, extra_host_names: Iterable[str] = (),
                  trusted_proxies: Iterable[str] = ()):
         self.app = app
@@ -69,7 +69,7 @@ _server_address: ContextVar[str | None] = ContextVar("carlegid_server_address", 
 class InterfaceCorsMiddleware(CORSMiddleware):
     """
     CORS of the web interface: its origin is any address or name of this computer on the interface port, checked
-    at every request (with DHCP the addresses change), never "any host on port 8771".
+    at every request (with DHCP the addresses change), never "any host on port 8781".
     """
 
     def __init__(self, app, interface_port: int, lan_access: bool, extra_host_names: Iterable[str] = ()):

@@ -45,7 +45,7 @@ Rules while testing:
 Needs a second device (phone or PC) on the same network.
 
 1. Set `server.lan_access: true` and `server.https: true` in `config/settings.yaml`, restart CarlEgid.
-   Expected: the start message and Settings -> Users and network show `https://<lan-ip>:8771`.
+   Expected: the start message and Settings -> Users and network show `https://<lan-ip>:8781`.
 2. On the second device open that address. Expected: certificate warning the first time; after accepting it the
    interface explains how to accept the engine certificate too; after that the sign-in page appears (no guest
    access from the network).

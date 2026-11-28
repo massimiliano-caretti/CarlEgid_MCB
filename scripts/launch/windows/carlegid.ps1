@@ -15,6 +15,11 @@ $Project = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path   # scripts\
 
 function Find-CarlEgidPython {
     if ($env:CARLEGID_PYTHON -and (Test-Path $env:CARLEGID_PYTHON)) { return @($env:CARLEGID_PYTHON) }
+    $pointer = Join-Path $Project ".carlegid-python"           # the installer's choice (scripts\install\setup_carlegid.py)
+    if (Test-Path $pointer) {
+        $chosen = (Get-Content -LiteralPath $pointer -TotalCount 1).Trim()
+        if ($chosen -and (Test-Path $chosen)) { return @($chosen) }
+    }
     foreach ($base in @("$env:USERPROFILE\miniforge3", "$env:USERPROFILE\mambaforge", "$env:USERPROFILE\miniconda3",
                         "$env:USERPROFILE\anaconda3", "$env:LOCALAPPDATA\miniforge3", "$env:LOCALAPPDATA\miniconda3",
                         "$env:ProgramData\miniforge3", "$env:ProgramData\miniconda3")) {

@@ -4,7 +4,7 @@ Static server of the CarlEgid interface (separate from the engine).
 Serves the files of this folder and a dynamic file /runtime-config.json with
 the address of the engine, built with the same host name used by the browser:
 this way it works both from this computer (127.0.0.1) and from the other devices
-of the network (e.g. https://192.168.1.10:8771 -> engine https://192.168.1.10:8770).
+of the network (e.g. https://192.168.1.10:8781 -> engine https://192.168.1.10:8780).
 
 With server.lan_access in config/settings.yaml it listens on the whole local network
 (IPv4 only, private addresses only) and, with server.https, it uses the certificate
@@ -489,13 +489,13 @@ def main() -> None:
     VPN_ACCESS["enabled"] = bool(server_settings.get("vpn_access", True))
     use_tls = lan_access and bool(server_settings.get("https", True))
     host = "0.0.0.0" if lan_access else server_settings.get("engine_host", "127.0.0.1")
-    port = int(server_settings.get("interface_port", 8771))
+    port = int(server_settings.get("interface_port", 8781))
     scheme = "https" if use_tls else "http"
-    handler = partial(InterfaceRequestHandler, engine_port=int(server_settings.get("engine_port", 8770)), scheme=scheme,
+    handler = partial(InterfaceRequestHandler, engine_port=int(server_settings.get("engine_port", 8780)), scheme=scheme,
                       host_check=bool(server_settings.get("interface_host_check", True)),
                       extra_host_names=tuple(server_settings.get("allowed_hosts") or ()),
                       single_address=bool(server_settings.get("single_address", False)),
-                      artifacts_port=int(server_settings.get("artifacts_port", 8772) or 0))
+                      artifacts_port=int(server_settings.get("artifacts_port", 8782) or 0))
     server = InterfaceServer((host, port), handler)
     if use_tls:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

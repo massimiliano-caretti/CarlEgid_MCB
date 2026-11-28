@@ -235,8 +235,12 @@ def cmd_list(client, args, out: TextIO, err: TextIO, prompter: Prompter | None) 
 HANDLERS = {"train": cmd_train, "export": cmd_export, "list-checkpoints": cmd_list}
 
 
-def run_command(client, args: argparse.Namespace, out: TextIO, err: TextIO, prompter: Prompter | None) -> int:
-    """One of COMMANDS against the running engine; the answer printed (as JSON with --json)."""
+def run_command(client, args: argparse.Namespace, out: TextIO, err: TextIO, prompter: Prompter | None,
+                connectors: Any = None) -> int:
+    """One of COMMANDS against the running engine; the answer printed (as JSON with --json). `carlegid mcp ...` goes
+    to the connectors module (carlegid_cli/connectors.py) the caller passes."""
+    if connectors is not None and args.command == connectors.COMMAND:
+        return connectors.run_command(client, args, out, err)
     from carlegid_cli.client import EngineError
     from carlegid_cli.training_view import render
 

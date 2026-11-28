@@ -308,7 +308,7 @@ def test_initialize_negotiates_the_version_and_lists_tools():
     assert wire.result(3)["result"]["protocolVersion"] == mcp_serve.LATEST_VERSION
     _rpc(server, 4, "ping", {})
     assert wire.result(4)["result"] == {}
-    _rpc(server, 5, "prompts/list", {})
+    _rpc(server, 5, "completion/complete", {})
     assert wire.result(5)["error"]["code"] == -32601
 
 

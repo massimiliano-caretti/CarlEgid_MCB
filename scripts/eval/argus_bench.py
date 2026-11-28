@@ -10,7 +10,7 @@ MAFALDA: engine/domains/humanities/argus/public_data.py; scorer of the own corpu
 Own corpus: per-technique precision / recall, false alarms on the controls, misses, mirrored-pair symmetry.
 Public samples (stratified by gold label, seeded): per dataset label precision / recall, MAFALDA's no-fallacy
 texts as controls (false alarms), the labels no Argus technique maps to. --live refuses to start while CarlEgid has
-an active chat (GET https://127.0.0.1:8771/api/chat-active) unless --no-idle-check. Metrics to stdout and, with
+an active chat (GET https://127.0.0.1:8781/api/chat-active) unless --no-idle-check. Metrics to stdout and, with
 --out, to a JSON file (the reports included); each finished text is appended to <out>.partial.jsonl.
 """
 
@@ -28,7 +28,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 CORPUS = PROJECT / "eval" / "argus" / "corpus.jsonl"
-ACTIVE = "https://127.0.0.1:8771/api/chat-active"
+ACTIVE = "https://127.0.0.1:8781/api/chat-active"
 
 
 def carlegid_idle() -> bool:

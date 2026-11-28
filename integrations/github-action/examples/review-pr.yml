@@ -33,7 +33,7 @@ jobs:
         # In the CarlEgid repository itself: uses: ./integrations/github-action
         uses: OWNER/CarlEgid/integrations/github-action@main
         with:
-          engine-url: https://127.0.0.1:8770
+          engine-url: https://127.0.0.1:8780
           token: ${{ secrets.CARLEGID_TOKEN }}
           prompt: >-
             Review this pull request diff: bugs, risky changes, missing tests. Be concrete, cite file and line,

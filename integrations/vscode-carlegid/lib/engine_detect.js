@@ -2,9 +2,9 @@
  * Where the engine and the interface answer (carlegid.engineUrl / carlegid.interfaceUrl "auto", the default).
  *
  * The engine on this computer serves HTTPS when CarlEgid is open to the home network (server.https, the usual case)
- * and HTTP otherwise: "auto" tries https://127.0.0.1:8770 then http://127.0.0.1:8770 (GET /api/health) and keeps
+ * and HTTP otherwise: "auto" tries https://127.0.0.1:8780 then http://127.0.0.1:8780 (GET /api/health) and keeps
  * the first that answers until a request fails to reach it or the setting changes. An address set by hand always
- * wins. The interface follows the engine's scheme on its own port (8771).
+ * wins. The interface follows the engine's scheme on its own port (8781).
  *
  * Pure module: fetch is injected (tested with `node --test`).
  */
@@ -17,8 +17,8 @@ function packagedPorts() {
   try { return require("./engine_ports.json"); } catch (_) { return {}; }
 }
 const PACKAGED = packagedPorts();
-const ENGINE_PORT = Number(PACKAGED.engine) || 8770;
-const INTERFACE_PORT = Number(PACKAGED.interface) || 8771;
+const ENGINE_PORT = Number(PACKAGED.engine) || 8780;
+const INTERFACE_PORT = Number(PACKAGED.interface) || 8781;
 const PROBE_MS = 2500;
 
 function candidates(port = ENGINE_PORT) {

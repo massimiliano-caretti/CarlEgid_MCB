@@ -163,7 +163,7 @@
     "message": "Dirección del motor"
   },
   "optEngineUrlHelp": {
-    "message": "Dirección del motor de CarlEgid: https://127.0.0.1:8770 en este ordenador, o la dirección de red que muestran los ajustes de CarlEgid."
+    "message": "Dirección del motor de CarlEgid: https://127.0.0.1:8780 en este ordenador, o la dirección de red que muestran los ajustes de CarlEgid."
   },
   "optToken": {
     "message": "Token de vinculación"

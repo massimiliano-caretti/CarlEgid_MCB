@@ -5,7 +5,7 @@ HER OWN state and its mouth by her voice. Off by default (integrations.avatar_ph
 installed the drawn character stays, nothing fails.
   CarlEgid'S OWN INSTANCE (owner 2026-11-11: "carlegid usa sì la libreria ma in modo indipendente"): every operation
   goes to a private, muted AvaSynPer that CarlEgid starts and stops (engine/integrations/avatar_instance.py, port
-  8776 by default), never to the owner's own studio (8765); an explicit url only on purpose.
+  8786 by default), never to the owner's own studio (8765); an explicit url only on purpose.
 
   FACE FROM HER STATE (not from the answer's words, as companion_mood.js guesses): her named emotion and its intensity
   (affect.name_emotion, Barrett / OCC) become a blend of the avatar's prototype expressions (neutral, happy, sad,
@@ -28,7 +28,7 @@ installed the drawn character stays, nothing fails.
   lips spread, rounded, pressed (m b p) or on the teeth (f v), the whole moved earlier by lipsync_lead_s. An
   AvaSynPer that does not know the channels gets the levels alone, as before.
 
-  settings      integrations.avatar_photo: {enabled: false, url: "" (CarlEgid's own instance), port: 8776,
+  settings      integrations.avatar_photo: {enabled: false, url: "" (CarlEgid's own instance), port: 8786,
                 command: "avasynper_mcb", storage_dir: "" (the person's media folder avatar/heads), head_3d: "" (a saved 3D
                 head loaded read-only), embed_path: "/embed", photo: "" (her frontal photograph's path; empty:
                 AvaSynPer's own portrait), visemes: true (the lips' shapes too), lipsync_lead_s: 0.03,
@@ -80,7 +80,7 @@ from engine.integrations import avatar_instance
 
 logger = logging.getLogger(__name__)
 
-DEFAULTS = {"enabled": False, "url": "", "port": 8776, "command": "avasynper_mcb", "storage_dir": "", "head_3d": "",
+DEFAULTS = {"enabled": False, "url": "", "port": 8786, "command": "avasynper_mcb", "storage_dir": "", "head_3d": "",
             "embed_path": "/embed", "mode": "2d", "gaze": "ahead", "photo": "", "visemes": True, "visemes_aligned": False,
             "lipsync_lead_s": 0.03, "carlegid_photo": "~/facce di CarlEgid/1_frontale.png", "carlegid_head_3d": ""}
 GAZES = ("ahead", "pointer", "face")  # straight ahead, the pointer, the speaker's face (webcam)

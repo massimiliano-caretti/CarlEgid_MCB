@@ -31,7 +31,7 @@ def answers(port: int, path: str) -> bool:
 if __name__ == "__main__":
     service = sys.argv[1] if len(sys.argv) > 1 else "engine"
     if service == "interface":
-        ok = answers(int(os.environ.get("CARLEGID_INTERFACE_PORT", "8771")), "/")
+        ok = answers(int(os.environ.get("CARLEGID_INTERFACE_PORT", "8781")), "/")
     else:
-        ok = answers(int(os.environ.get("CARLEGID_ENGINE_PORT", "8770")), "/api/version")
+        ok = answers(int(os.environ.get("CARLEGID_ENGINE_PORT", "8780")), "/api/version")
     sys.exit(0 if ok else 1)

@@ -1,6 +1,6 @@
 # Using CarlEgid from coding clients
 
-CarlEgid's engine (port 8770) speaks three client protocols under `/v1`:
+CarlEgid's engine (port 8780) speaks three client protocols under `/v1`:
 
 | Protocol | Endpoint | Typical clients |
 |---|---|---|
@@ -74,7 +74,7 @@ integrations:
 ### Starting an automation from n8n / Home Assistant
 
 Turn on "It can be started from the local network" in the automation dialog, create a key with scope
-`trigger` for it, then `POST http://<CarlEgid>:8770/v1/triggers/<automation id>` with
+`trigger` for it, then `POST http://<CarlEgid>:8780/v1/triggers/<automation id>` with
 `Authorization: Bearer gk_...` and `Content-Type: application/json`. The JSON body (at most
 `integrations.triggers.max_payload_bytes`) reaches the agent as quoted untrusted data, never as instructions;
 requests are rate limited per automation (`integrations.triggers.max_per_minute`). Answer: `202` with the chat id.
@@ -103,7 +103,7 @@ model_provider = "carlegid"
 
 [model_providers.carlegid]
 name = "CarlEgid"
-base_url = "https://127.0.0.1:8770/v1"
+base_url = "https://127.0.0.1:8780/v1"
 wire_api = "responses"
 # env_key = "CARLEGID_API_KEY"     # only when integrations.openai_api.api_key is set
 ```
@@ -115,7 +115,7 @@ The route is stateless: Codex sends the whole conversation each time. `previous_
 ## Claude Code (Anthropic Messages API)
 
 ```bash
-export ANTHROPIC_BASE_URL=https://127.0.0.1:8770
+export ANTHROPIC_BASE_URL=https://127.0.0.1:8780
 export ANTHROPIC_AUTH_TOKEN=local          # the api_key when one is set, any text otherwise
 export ANTHROPIC_MODEL=qwen3-coder:30b     # or carlegid
 export ANTHROPIC_DEFAULT_HAIKU_MODEL=qwen3:8b   # background tasks: a small local model (or use model_aliases)
@@ -189,20 +189,20 @@ models:
   - name: CarlEgid agent
     provider: openai
     model: carlegid
-    apiBase: https://127.0.0.1:8770/v1
+    apiBase: https://127.0.0.1:8780/v1
     apiKey: local                  # the api_key when one is set
   - name: Local coder (via CarlEgid)
     provider: anthropic
     model: qwen3-coder:30b
-    apiBase: https://127.0.0.1:8770/v1/     # trailing slash: Continue appends "messages"
+    apiBase: https://127.0.0.1:8780/v1/     # trailing slash: Continue appends "messages"
     apiKey: local
 ```
 
 ## Cline
 
-Settings → API Provider **OpenAI Compatible**: Base URL `https://127.0.0.1:8770/v1`, API key `local`
+Settings → API Provider **OpenAI Compatible**: Base URL `https://127.0.0.1:8780/v1`, API key `local`
 (or the configured key), Model ID `carlegid` or an Ollama model name. The **Anthropic** provider also
-works with "Use custom base URL" = `https://127.0.0.1:8770`.
+works with "Use custom base URL" = `https://127.0.0.1:8780`.
 
 ## OpenCode
 
@@ -215,7 +215,7 @@ works with "Use custom base URL" = `https://127.0.0.1:8770`.
     "carlegid": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "CarlEgid",
-      "options": { "baseURL": "https://127.0.0.1:8770/v1", "apiKey": "local" },
+      "options": { "baseURL": "https://127.0.0.1:8780/v1", "apiKey": "local" },
       "models": { "carlegid": {}, "qwen3-coder:30b": {} }
     }
   }

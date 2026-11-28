@@ -4,7 +4,7 @@
     <name>CarlEgid</name>
     <vendor>CarlEgid</vendor>
     <description><![CDATA[
-    Connects the IDE to the local assistant CarlEgid (engine on this computer, default http://127.0.0.1:8770):
+    Connects the IDE to the local assistant CarlEgid (engine on this computer, default http://127.0.0.1:8780):
     <ul>
       <li>CarlEgid tool window: the chat (CarlEgid's web interface in the embedded browser, or a built-in chat with
           streaming answers), permission requests decided with a click, and the review of the changes;</li>

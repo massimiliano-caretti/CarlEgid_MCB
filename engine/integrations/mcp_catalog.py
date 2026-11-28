@@ -389,6 +389,54 @@ def build_config(template_id: str, values: dict[str, str], permission: str = "as
     return config
 
 
+MAX_CUSTOM_ARGS = 64
+ENV_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+HEADER_KEY = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+SHELL_CHARACTERS = set(";|&$`<>\n")
+
+
+def custom_config(body: dict[str, Any]) -> dict[str, Any]:
+    """
+    The configuration of the owner's own connector (`carlegid mcp add`, POST /api/mcp/servers/custom): exactly one of
+    url (http(s), no credentials inside it) or command (a program found on the PATH or an absolute path, never a shell
+    line: no ; | & $ ` < >); args, env and headers as given (strings), roots as folders; ValueError otherwise.
+    """
+    url, command = str(body.get("url") or "").strip(), str(body.get("command") or "").strip()
+    if bool(url) == bool(command):
+        raise ValueError(msg("Give either the server's address or its command, not both"))
+    config: dict[str, Any] = {"template": "custom", "permission": "auto" if body.get("permission") == "auto" else "ask",
+                              "enabled": True}
+    if url:
+        problem = static_problem(url)
+        if problem:
+            raise ValueError(msg("Address refused: {reason}", reason=problem))
+        config["url"] = url
+    else:
+        if SHELL_CHARACTERS & set(command) or not (Path(command).is_absolute() and Path(command).is_file()
+                                                  or shutil.which(command)):
+            raise ValueError(msg("Command not found: {command}", command=command))
+        config["command"] = command
+    args = [str(arg) for arg in body.get("args") or []]
+    if len(args) > MAX_CUSTOM_ARGS or (url and args):
+        raise ValueError(msg("Too many arguments, or arguments for an address"))
+    if args:
+        config["args"] = args
+    env = {str(k): str(v) for k, v in (body.get("env") or {}).items()}
+    headers = {str(k): str(v) for k, v in (body.get("headers") or {}).items()}
+    if any(not ENV_KEY.match(key) for key in env) or any(not HEADER_KEY.match(key) for key in headers):
+        raise ValueError(msg("Invalid variable or header name"))
+    if env:
+        config["env"] = env
+    if headers:
+        if not url:
+            raise ValueError(msg("Headers are only for a server reached at an address"))
+        config["headers"] = headers
+    roots = [str(Path(root).expanduser()) for root in body.get("roots") or [] if str(root).strip()]
+    if roots:
+        config["roots"] = roots
+    return config
+
+
 def masked(config: dict[str, Any]) -> dict[str, Any]:
     """Configuration safe to show: tokens and passwords are hidden."""
     shown = {k: v for k, v in config.items() if k != "env"}

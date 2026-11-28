@@ -83,7 +83,7 @@ Each artifact's own chat (migration step 18, chats.py): artifact_chats(artifact_
   dashboard downloaded its libraries again (~1.34 MB) despite `immutable`; a script fetched by the opaque page from
   another, real origin is not cached either (probe: same 1.0 MB at each open), so only a real origin for the page
   helps. As built:
-  - `server.artifacts_port` (default 8772, 0 = off: everything as before) is a second socket of the ENGINE process
+  - `server.artifacts_port` (default 8782, 0 = off: everything as before) is a second socket of the ENGINE process
     (engine/app/listeners.py): no process more for the launchers (Linux, macOS, Windows unchanged), the same TLS
     certificate (it names hosts, not ports), the same network gate and Host check (DNS rebinding). A request is
     told apart by the socket it reached (the ASGI scope's server port), which no client can forge — not by a header.

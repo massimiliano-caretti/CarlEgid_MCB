@@ -31,8 +31,8 @@ from pathlib import Path
 from carlegid_client import local_tls
 from carlegid_client.sse import events_from_lines, json_event
 
-DEFAULT_URL = "http://127.0.0.1:8770"                     # kept for importers: the engine found is detect_url()
-LOCAL_URLS = ("https://127.0.0.1:8770", "http://127.0.0.1:8770")
+DEFAULT_URL = "http://127.0.0.1:8780"                     # kept for importers: the engine found is detect_url()
+LOCAL_URLS = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")
 CONFIG_DIR = Path(os.environ.get("CARLEGID_CLIENT_CONFIG_DIR") or Path.home() / ".config" / "carlegid")
 
 

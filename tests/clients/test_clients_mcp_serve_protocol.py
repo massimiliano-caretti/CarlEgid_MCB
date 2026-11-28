@@ -26,6 +26,10 @@ TOOL = {"name": "weather", "title": "Weather", "description": "Weather.", "input
         "outputSchema": {"type": "object"}, "annotations": {"readOnlyHint": True}}
 
 
+PROMPT = {"name": "prompt-review", "title": "Review", "description": "A review",
+          "arguments": [{"name": "file", "required": True}]}
+
+
 class Engine:
     """The engine as the CLI sees it; `results` maps a tool name to the tool_result event it answers."""
 
@@ -39,6 +43,8 @@ class Engine:
         self.release = threading.Event()
 
     def get(self, path):
+        if path == "/api/mcp-serve/prompts":
+            return {"prompts": [PROMPT]}
         return {"tools": self.tools}
 
     def list_projects(self):
@@ -54,6 +60,14 @@ class Engine:
         return {}
 
     def post(self, path, body):
+        if path == "/api/mcp-serve/prompt":
+            from carlegid_cli.client import EngineError
+            if body["name"] != PROMPT["name"]:
+                raise EngineError(404, "Prompt not found: " + body["name"])
+            if not body["arguments"].get("file"):
+                raise EngineError(400, "Missing values: file")
+            return {"description": "A review", "messages": [{"role": "user", "content": {
+                "type": "text", "text": f"Review {body['arguments']['file']}."}}], "extra": "dropped"}
         self.cancels.append(body)
         self.release.set()
         return {"cancelled": True}
@@ -122,7 +136,8 @@ def test_descriptors_keep_only_the_fields_of_the_negotiated_version(version, fie
     _rpc(server, 1, "tools/list")
     (tool,) = wire.result(1)["result"]["tools"]
     assert set(tool) == fields
-    assert wire.result(0)["result"]["capabilities"] == {"tools": {"listChanged": False}, "resources": {}}
+    assert wire.result(0)["result"]["capabilities"] == {"tools": {"listChanged": False}, "resources": {},
+                                                    "prompts": {"listChanged": False}}
 
 
 def test_versions_unknown_newer_and_the_stateless_revision():
@@ -283,3 +298,18 @@ def test_status_lines_become_progress_only_for_a_request_that_asks_for_it(versio
     assert not any(m.get("method") == "notifications/progress" for m in wire.lines[before:] if isinstance(m, dict))
     _rpc(server, 3, "tools/call", {"name": "weather", "arguments": {}, "_meta": {"progressToken": True}})
     assert not any(m.get("method") == "notifications/progress" for m in wire.lines[before:] if isinstance(m, dict))
+
+
+@pytest.mark.parametrize("version", ["2024-11-05", "2025-11-25"])
+def test_prompts_are_listed_and_got_and_a_bad_request_is_invalid_params(version):
+    server, wire = _initialized(Engine(), version)
+    assert wire.result(0)["result"]["capabilities"]["prompts"] == {"listChanged": False}
+    _rpc(server, 1, "prompts/list")
+    assert wire.result(1)["result"] == {"prompts": [PROMPT]}
+    _rpc(server, 2, "prompts/get", {"name": "prompt-review", "arguments": {"file": "a.py"}})
+    assert wire.result(2)["result"] == {"description": "A review", "messages": [
+        {"role": "user", "content": {"type": "text", "text": "Review a.py."}}]}
+    for request_id, params in ((3, {"name": "prompt-review", "arguments": {}}), (4, {"name": "ghost"}),
+                               (5, {"arguments": {}}), (6, {"name": "prompt-review", "arguments": "x"})):
+        _rpc(server, request_id, "prompts/get", params)
+        assert wire.result(request_id)["error"]["code"] == -32602, params

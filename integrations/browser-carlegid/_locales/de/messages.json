@@ -163,7 +163,7 @@
     "message": "Engine-Adresse"
   },
   "optEngineUrlHelp": {
-    "message": "Adresse der CarlEgid-Engine: https://127.0.0.1:8770 auf diesem Computer oder die Netzwerkadresse aus den CarlEgid-Einstellungen."
+    "message": "Adresse der CarlEgid-Engine: https://127.0.0.1:8780 auf diesem Computer oder die Netzwerkadresse aus den CarlEgid-Einstellungen."
   },
   "optToken": {
     "message": "Kopplungs-Token"

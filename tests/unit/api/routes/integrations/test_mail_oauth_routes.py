@@ -25,8 +25,8 @@ import pytest
 from engine.integrations.channels.base import SecretStore
 from engine.integrations.mcp_oauth import McpOAuthManager, TokenVault
 
-ORIGIN = "http://127.0.0.1:8771"
-PORTS = {8770, 8771}
+ORIGIN = "http://127.0.0.1:8781"
+PORTS = {8780, 8781}
 TOKEN_URL = "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token"
 CLIENT_SECRET = "client-secret-0123456789"
 
@@ -180,7 +180,7 @@ def test_network_users_cannot_sign_in_the_mail_account(isolated_settings):
     with TestClient(create_app(), client=("192.168.1.50", 50000)) as lan:
         for method, path, body in (("get", "/api/email/oauth", None), ("delete", "/api/email/oauth", None),
                                    ("post", "/api/email/oauth/start",
-                                    {"origin": "http://192.168.1.10:8771", "client_id": "c"}),
+                                    {"origin": "http://192.168.1.10:8781", "client_id": "c"}),
                                    ("post", "/api/email/oauth/complete", {"state": "x"})):
             answer = getattr(lan, method)(path, headers=headers, **({"json": body} if body is not None else {}))
             assert answer.status_code == 403, (path, answer.text)

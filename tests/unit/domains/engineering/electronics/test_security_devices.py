@@ -213,7 +213,7 @@ def test_browser_address_rules_and_dropped_page():
         assert await public_only.address_problem("10.0.0.5", 80)
         assert await public_only.address_problem("127.0.0.1", 8080)
         assert await home.address_problem("192.168.1.5", 80) is None
-        assert "CarlEgid itself" in await home.address_problem("127.0.0.1", 8770)
+        assert "CarlEgid itself" in await home.address_problem("127.0.0.1", 8780)
         assert await home.address_problem("169.254.169.254", 80)
         assert await home.address_problem("not-an-address", 80) is None
     asyncio.run(rules())

@@ -216,8 +216,8 @@ def test_passwords_are_typed_only_when_given_and_after_their_own_dialog_even_wit
 
 def test_site_rules_banking_denied_by_default_own_pages_never(harness, services):
     h = harness(answer=lambda e: ALLOW_SCOPE)
-    for url in ("https://www.mybank.example.com/", "https://www.paypal.com/", "https://127.0.0.1:8771/",
-                "http://localhost:8770/api/permissions", "chrome://settings"):
+    for url in ("https://www.mybank.example.com/", "https://www.paypal.com/", "https://127.0.0.1:8781/",
+                "http://localhost:8780/api/permissions", "chrome://settings"):
         result = h.call(action="open", url=url, **USER)
         assert not result.ok and "refused" in result.output, url
     assert not h.sent("open_tab")

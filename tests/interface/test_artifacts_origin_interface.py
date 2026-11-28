@@ -19,8 +19,8 @@ from pathlib import Path
 from tests.interface.test_terminal_panel import needs_node, run_node
 
 ROOT = Path(__file__).resolve().parents[2]
-UI = "http://127.0.0.1:8771"
-PAGES = "http://127.0.0.1:8772"
+UI = "http://127.0.0.1:8781"
+PAGES = "http://127.0.0.1:8782"
 
 SETUP = f"""
 globalThis.location = {{ origin: "{UI}", href: "{UI}/", hash: "", pathname: "/", search: "" }};
@@ -43,8 +43,8 @@ console.log(JSON.stringify({
   address: [api.artifactAddress(on, "/a/a1/@k/"), api.artifactAddress(off, "/a/a1/@k/"), api.artifactAddress(same, "/a/x/"),
             api.artifactAddress(on, "https://elsewhere/a/x/")],
   frames: [api.frameUrl(on, record), api.frameUrl(on, record, 2), api.frameUrl(off, record, 2)],
-  sandbox: [api.frameSandbox(on, "http://127.0.0.1:8772/a/a1/@k/"), api.frameSandbox(on, "http://127.0.0.1:8771/a/a1/@k/"),
-            api.frameSandbox(off, "http://127.0.0.1:8772/a/a1/"), api.frameSandbox(same, "http://127.0.0.1:8771/a/a1/"),
+  sandbox: [api.frameSandbox(on, "http://127.0.0.1:8782/a/a1/@k/"), api.frameSandbox(on, "http://127.0.0.1:8781/a/a1/@k/"),
+            api.frameSandbox(off, "http://127.0.0.1:8782/a/a1/"), api.frameSandbox(same, "http://127.0.0.1:8781/a/a1/"),
             api.frameSandbox(on, "javascript:alert(1)")],
 }));
 """)
@@ -58,21 +58,21 @@ console.log(JSON.stringify({
 def test_the_bridge_requires_exactly_the_artifacts_origin():
     out = run_node(SETUP + r"""
 const { ArtifactBridge, acceptable, frameOrigin } = bridgeModule;
-const own = frameOf(`${"http://127.0.0.1:8772"}/a/a1/@k/`, "allow-scripts allow-same-origin");
-const opaque = frameOf("http://127.0.0.1:8772/a/a1/@share/", "allow-scripts");
-const atInterface = frameOf("http://127.0.0.1:8771/a/a1/", "allow-scripts allow-same-origin");
+const own = frameOf(`${"http://127.0.0.1:8782"}/a/a1/@k/`, "allow-scripts allow-same-origin");
+const opaque = frameOf("http://127.0.0.1:8782/a/a1/@share/", "allow-scripts");
+const atInterface = frameOf("http://127.0.0.1:8781/a/a1/", "allow-scripts allow-same-origin");
 const origins = [frameOrigin(own, on.artifactsUrl), frameOrigin(opaque, on.artifactsUrl), frameOrigin(atInterface, on.artifactsUrl),
                  frameOrigin(own, "")];
 const bridge = new ArtifactBridge({ frame: own, artifactId: "a1", client: on, origin: origins[0] });
 bridge.frameSource(own.src);
 const nonce = bridge.nonce;
-const message = (extra = {}) => ({ source: own.contentWindow, origin: "http://127.0.0.1:8772",
+const message = (extra = {}) => ({ source: own.contentWindow, origin: "http://127.0.0.1:8782",
   data: { carlegid: 1, nonce, id: 1, method: "capabilities", params: {} }, ...extra });
 const verdicts = {
   good: acceptable(message(), own.contentWindow, origins[0], nonce),
   opaque: acceptable(message({ origin: "null" }), own.contentWindow, origins[0], nonce),
-  ui: acceptable(message({ origin: "http://127.0.0.1:8771" }), own.contentWindow, origins[0], nonce),
-  otherPort: acceptable(message({ origin: "http://127.0.0.1:8773" }), own.contentWindow, origins[0], nonce),
+  ui: acceptable(message({ origin: "http://127.0.0.1:8781" }), own.contentWindow, origins[0], nonce),
+  otherPort: acceptable(message({ origin: "http://127.0.0.1:8783" }), own.contentWindow, origins[0], nonce),
   otherFrame: acceptable(message({ source: opaque.contentWindow }), own.contentWindow, origins[0], nonce),
   noNonce: acceptable(message({ data: { carlegid: 1, nonce: "", id: 1, method: "capabilities" } }), own.contentWindow, origins[0], nonce),
 };
@@ -95,7 +95,7 @@ def _module():
 def _config(module, **options) -> dict:
     import threading
 
-    handler = partial(module.InterfaceRequestHandler, engine_port=8770, scheme="http", **options)
+    handler = partial(module.InterfaceRequestHandler, engine_port=8780, scheme="http", **options)
     server = module.InterfaceServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -107,9 +107,9 @@ def _config(module, **options) -> dict:
 
 def test_runtime_config_names_the_artifacts_origin_also_with_one_address():
     module = _module()
-    assert _config(module, artifacts_port=8772)["artifacts_url"] == "http://127.0.0.1:8772"
-    single = _config(module, artifacts_port=8772, single_address=True)
-    assert single["artifacts_url"] == "http://127.0.0.1:8772" and single["engine_url"] != single["artifacts_url"]
+    assert _config(module, artifacts_port=8782)["artifacts_url"] == "http://127.0.0.1:8782"
+    single = _config(module, artifacts_port=8782, single_address=True)
+    assert single["artifacts_url"] == "http://127.0.0.1:8782" and single["engine_url"] != single["artifacts_url"]
     assert _config(module)["artifacts_url"] == ""                    # off: the pages stay at the engine
 
 

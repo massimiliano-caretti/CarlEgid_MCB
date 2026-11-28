@@ -30,7 +30,7 @@ PAGE = {"mode": "open", "settings_file": "/x/config/settings.local.yaml",
                      "revoked_at": "2026-11-21T10:00:00+00:00", "joined": []}],
         "events": [{"created_at": "2026-11-24T10:00:00+00:00", "event": "refused", "outcome": "denied",
                     "summary": "an invite code that does not work", "address": "192.168.1.9"}],
-        "lan": {"lan_access": True, "https": True, "addresses": ["https://192.168.1.10:8771"], "authority": True,
+        "lan": {"lan_access": True, "https": True, "addresses": ["https://192.168.1.10:8781"], "authority": True,
                 "fingerprints": {"server": "AA:BB", "authority": "CC:DD"}}}
 SETUP = r"""
 const PAGE = __PAGE__;
@@ -55,11 +55,11 @@ def test_the_owner_makes_revokes_and_switches_the_mode():
     out = run_node(SETUP.replace("__PAGE__", json.dumps(PAGE)) + """
 const client = fakeClient({
   "/api/invites/mode": (path, options) => ({ ...PAGE, mode: options.body.mode }),
-  "/api/invites/qr": { links: [{ address: "https://192.168.1.10:8771", url: "https://192.168.1.10:8771/", qr_svg: "<svg/>" }] },
+  "/api/invites/qr": { links: [{ address: "https://192.168.1.10:8781", url: "https://192.168.1.10:8781/", qr_svg: "<svg/>" }] },
   "/api/invites/i1/revoke": { invite: { ...PAGE.invites[0], state: "revoked" } },
   "/api/invites": (path, options) => (options.method === "POST"
     ? { invite: PAGE.invites[0], code: "ABCD-EFGH-JKMN-PQRS",
-        links: [{ address: "https://192.168.1.10:8771", url: "https://192.168.1.10:8771/?invite=ABCD-EFGH-JKMN-PQRS", qr_svg: "<svg/>" }] }
+        links: [{ address: "https://192.168.1.10:8781", url: "https://192.168.1.10:8781/?invite=ABCD-EFGH-JKMN-PQRS", qr_svg: "<svg/>" }] }
     : PAGE) });
 const box = new FakeNode("details");
 await renderInvitesSection(box, client);

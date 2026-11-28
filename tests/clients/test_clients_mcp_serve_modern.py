@@ -128,7 +128,7 @@ SERVER_INFO = {"io.modelcontextprotocol/serverInfo": {"name": "carlegid", "title
 def test_discover_answers_the_modern_era():
     server, wire = _server(Engine())
     result = _rpc(server, wire, 1, "server/discover", {"_meta": _meta()})["result"]
-    capabilities = {"tools": {"listChanged": False}, "resources": {},
+    capabilities = {"tools": {"listChanged": False}, "resources": {}, "prompts": {"listChanged": False},
                     "extensions": {"io.modelcontextprotocol/tasks": {}}}          # I213 M3 / M4
     assert result == {"supportedVersions": [MODERN], "capabilities": capabilities,
                       "instructions": mcp_serve.INSTRUCTIONS, "ttlMs": 0, "cacheScope": "private",

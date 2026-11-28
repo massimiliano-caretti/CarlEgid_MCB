@@ -91,11 +91,11 @@ def scheme(config: dict) -> str:
 
 
 def interface_url(config: dict) -> str:
-    return f"{scheme(config)}://127.0.0.1:{server_value(config, 'interface_port', 8771)}"
+    return f"{scheme(config)}://127.0.0.1:{server_value(config, 'interface_port', 8781)}"
 
 
 def health_url(config: dict) -> str:
-    return f"{scheme(config)}://127.0.0.1:{server_value(config, 'engine_port', 8770)}/api/health"
+    return f"{scheme(config)}://127.0.0.1:{server_value(config, 'engine_port', 8780)}/api/health"
 
 
 # ---------------------------------------------------------------------------

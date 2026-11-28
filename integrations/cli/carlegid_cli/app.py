@@ -34,7 +34,7 @@ from typing import Any, Callable, TextIO
 
 from carlegid_cli.arguments import EFFORTS, build_parser  # noqa: F401  (build_parser: importable from app, as before)
 from carlegid_cli.client import EngineClient, EngineError, default_engine_url, default_token, load_cli_config, save_cli_config
-from carlegid_cli import headless, training
+from carlegid_cli import connectors, headless, training
 from carlegid_cli.inputs import check_run, compose_prompt, load_output_schema, recipe_params, stdin_context  # noqa: F401
 from carlegid_cli.launch import COMMANDS as LAUNCH_COMMANDS, cmd_launch
 from carlegid_cli.render import BOLD, DIM, RESET, YELLOW
@@ -573,7 +573,7 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
             parser.error(str(exc))
     if args.command == "run":                        # a coding task, a recipe or a model: which one, checked
         check_run(parser, args)
-    if prompter is _UNSET and args.command not in ("acp", "mcp-serve", "doctor", "review"):    # these never prompt
+    if prompter is _UNSET and args.command not in ("acp", "mcp-serve", "mcp", "doctor", "review"):   # never prompt
         interactive = _is_tty(stdin) or _is_tty(stderr)
         machine = args.json or getattr(args, "output_format", "text") != "text"
         prompter = tty_prompter() if interactive and not machine else None
@@ -589,8 +589,8 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
         from carlegid_cli.mcp_serve import run_mcp_serve
         return run_mcp_serve(engine_url, default_token(), args.folder, stdin, getattr(args, "http", None))
     client = EngineClient(engine_url, token=default_token())
-    if args.command in training.COMMANDS:            # train / export / list-checkpoints (carlegid_cli/training.py)
-        return training.run_command(client, args, stdout, stderr, prompter)
+    if args.command in (*training.COMMANDS, connectors.COMMAND):     # train / export / list-checkpoints, mcp (connectors)
+        return training.run_command(client, args, stdout, stderr, prompter, connectors)
     if args.command == "review":
         from carlegid_cli.review import cmd_review
         try:

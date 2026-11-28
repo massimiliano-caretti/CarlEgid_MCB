@@ -12,7 +12,7 @@ candidate per key: evolve_harness's mutation (1..max_changes keys get another ca
 How a variant runs: evolve_harness's staging engine (own ports, fresh data folder, channels off, CARLEGID_STAGING=1)
 with `staging.prompt_overrides` in its own configuration file; scripts/eval/run_comprehension_eval.py (P1) runs the cases
 of one split against it (--json; temporary chats, freeze_memory) and the engine is stopped again. The live engine
-(8770 / 8771) is never used and its configuration never carries overrides. A busy GPU is refused before anything
+(8780 / 8781) is never used and its configuration never carries overrides. A busy GPU is refused before anything
 starts (and by the eval itself, unless --allow-busy-gpu).
 
 No overfitting: the cases are split once, by a stable hash of the case id, into TRAIN (70%) and HELD-OUT (30%),

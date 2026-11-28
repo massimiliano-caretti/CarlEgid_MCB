@@ -47,3 +47,6 @@ integrations/vscode-carlegid/lib/engine_ports.json
 
 # Raw traces of the benchmark runs (machine output, kept on disk only; owner 2026-11-28)
 /eval/results/**/traces/
+
+# The installer's choice of CarlEgid's Python (scripts/install/setup_carlegid.py; read by the launchers)
+/.carlegid-python

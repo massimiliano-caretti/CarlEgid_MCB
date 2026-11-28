@@ -52,7 +52,7 @@ function fakeBrowser({ tabs = {}, pageAnswer = () => ({ ok: true }) } = {}) {
       get: async (key) => ({ [key]: session[key] }),
       set: async (value) => Object.assign(session, value),
     }),
-    loadSettings: async () => ({ engineUrl: "https://127.0.0.1:8770", interfaceUrl: "", token: "gbx_t" }),
+    loadSettings: async () => ({ engineUrl: "https://127.0.0.1:8780", interfaceUrl: "", token: "gbx_t" }),
     engineBase: (settings) => settings.engineUrl,
     message: (name) => name,
     engineFetch: async (settings, route, options) => {
@@ -102,7 +102,7 @@ test("never browser pages, never CarlEgid's own pages", async () => {
   const { agent, calls } = fakeBrowser();
   await agent.setEnabled(true);
   assert.match((await agent.handle({ command: "open_tab", url: "chrome://settings" })).error, /only web pages/);
-  assert.match((await agent.handle({ command: "open_tab", url: "https://127.0.0.1:8771/" })).error, /its own pages/);
+  assert.match((await agent.handle({ command: "open_tab", url: "https://127.0.0.1:8781/" })).error, /its own pages/);
   assert.deepEqual(calls.created, []);
 });
 

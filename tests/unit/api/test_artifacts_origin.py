@@ -17,7 +17,7 @@ from engine.api.artifacts_origin import ARTIFACTS_SCOPE_KEY, ArtifactsOriginMidd
 from tests.unit.api.test_artifact_routes import PAGE
 from tests.unit.api.test_web_contracts_owner_devices import _client, _ok
 
-ORIGIN = "http://testserver:8772"
+ORIGIN = "http://testserver:8782"
 NAVIGATE = {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe"}
 
 
@@ -52,7 +52,7 @@ def test_the_owners_page_drops_the_opaque_sandbox_with_the_isolation_first(isola
         served = _get(pages, created["view_url"])
         policy = served.headers["content-security-policy"]
         assert served.status_code == 200 and not policy.startswith("sandbox") and "sandbox" not in policy
-        assert "frame-ancestors http://testserver:8771" in policy and "'self'" not in policy.split("frame-ancestors")[1]
+        assert "frame-ancestors http://testserver:8781" in policy and "'self'" not in policy.split("frame-ancestors")[1]
         assert "connect-src 'none'" in policy and "worker-src 'none'" in policy and "frame-src 'none'" in policy
         assert f"script-src {ORIGIN}/a/{created['id']}/ {ORIGIN}/a/_vendor/ 'unsafe-inline'" in policy
         assert served.text.startswith('<script data-carlegid-isolation="1">')
@@ -76,7 +76,7 @@ def test_a_share_link_stays_opaque_on_the_artifacts_origin(isolated_settings):
         # the gate still applies there: an Internet address is refused, a foreign Host name too (DNS rebinding)
         outside = _origin_client(owner.app, client=("8.8.8.8", 50003))
         assert _get(outside, shared["share_url"]).status_code == 403
-        assert _get(lan, shared["share_url"], headers={"Host": "evil.example:8772"}).status_code == 403
+        assert _get(lan, shared["share_url"], headers={"Host": "evil.example:8782"}).status_code == 403
 
 
 def test_old_links_at_the_engine_are_sent_on_and_fetches_are_served_as_before(isolated_settings):
@@ -117,31 +117,31 @@ def test_the_middleware_strips_credentials_and_cookies():
     async def send(message):
         sent.append(message)
 
-    scope = {"type": "http", "method": "GET", "path": "/a/x/@k/", "server": ("127.0.0.1", 8772),
+    scope = {"type": "http", "method": "GET", "path": "/a/x/@k/", "server": ("127.0.0.1", 8782),
              "query_string": b"token=abc&x=1", "headers": [(b"cookie", b"a=b"), (b"authorization", b"Bearer t"),
                                                            (b"x-carlegid-share", b"tok"), (b"accept", b"*/*")]}
-    asyncio.run(ArtifactsOriginMiddleware(app, 8772)(scope, None, send))
+    asyncio.run(ArtifactsOriginMiddleware(app, 8782)(scope, None, send))
     assert seen[ARTIFACTS_SCOPE_KEY] is True and seen["headers"] == [(b"accept", b"*/*")]
     assert seen["query_string"] == b"x=1" and sent[0]["headers"] == [(b"content-type", b"text/plain")]
     seen.clear()
-    asyncio.run(ArtifactsOriginMiddleware(app, 8772)({**scope, "server": ("127.0.0.1", 8770)}, None, send))
+    asyncio.run(ArtifactsOriginMiddleware(app, 8782)({**scope, "server": ("127.0.0.1", 8780)}, None, send))
     assert ARTIFACTS_SCOPE_KEY not in seen and (b"cookie", b"a=b") in seen["headers"]        # the engine's own port
     closed = []
 
     async def close(message):
         closed.append(message)
 
-    asyncio.run(ArtifactsOriginMiddleware(app, 8772)({"type": "websocket", "path": "/a/x/", "server": ("h", 8772)},
+    asyncio.run(ArtifactsOriginMiddleware(app, 8782)({"type": "websocket", "path": "/a/x/", "server": ("h", 8782)},
                                                      None, close))
     assert closed == [{"type": "websocket.close", "code": 4404}]
 
 
 def test_the_base_follows_the_host_and_the_tls():
     class Server:
-        artifacts_port, interface_port, tls_enabled = 8772, 8771, True
+        artifacts_port, interface_port, tls_enabled = 8782, 8781, True
 
-    assert artifacts_base("192.168.1.10", Server) == "https://192.168.1.10:8772"
-    assert artifacts_base("fe80::1", Server) == "https://[fe80::1]:8772"
+    assert artifacts_base("192.168.1.10", Server) == "https://192.168.1.10:8782"
+    assert artifacts_base("fe80::1", Server) == "https://[fe80::1]:8782"
     Server.artifacts_port = 0
     assert artifacts_base("localhost", Server) is None
 

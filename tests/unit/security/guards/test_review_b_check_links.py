@@ -141,7 +141,7 @@ def test_dead_links_bad_input_and_limit(services, mocked_http):
 
 def test_network_users_reach_public_sites_only(services, mocked_http):
     """A user connected from the network: the public-only guard of fetch_webpage refuses internal addresses."""
-    result = check(services, ["http://127.0.0.1:8770/api/settings", "http://192.168.1.1/"], restricted=True)
+    result = check(services, ["http://127.0.0.1:8780/api/settings", "http://192.168.1.1/"], restricted=True)
     out = result.output
     assert out.count("verdict: not_checked") == 2 and "internal network address" in out
     assert not mocked_http                              # nothing was sent

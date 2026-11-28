@@ -13,7 +13,7 @@
 
   const MENU_ITEMS = ["explain", "summarize", "translate", "ask", "describe_image", "summarize_page", "summarize_tab"];
   const DEFAULTS = {
-    engineUrl: "https://127.0.0.1:8770",   // the engine serves HTTPS (its own local authority: docs/LOCAL_CERTIFICATE.md)
+    engineUrl: "https://127.0.0.1:8780",   // the engine serves HTTPS (its own local authority: docs/LOCAL_CERTIFICATE.md)
     interfaceUrl: "",                 // empty = engine host + interface port reported by the engine
     token: "",
     language: "auto",                 // auto = the language of the CarlEgid interface
@@ -55,7 +55,7 @@
   }
 
   // the default of before, saved by older versions: the engine of this computer now answers only over HTTPS
-  const LEGACY_DEFAULT = "http://127.0.0.1:8770";
+  const LEGACY_DEFAULT = "http://127.0.0.1:8780";
 
   function engineBase(settings) {
     const base = (settings.engineUrl || DEFAULTS.engineUrl).trim().replace(/\/+$/, "");
@@ -110,7 +110,7 @@
   async function interfaceBase(settings) {
     if (settings.interfaceUrl) return settings.interfaceUrl.trim().replace(/\/+$/, "");
     const engine = new URL(engineBase(settings));
-    let port = 8771;
+    let port = 8781;
     let https = engine.protocol === "https:";
     try {
       const info = await (await engineFetch(settings, "/api/browser/ping")).json();

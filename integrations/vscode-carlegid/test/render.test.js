@@ -110,9 +110,9 @@ test("the context ring: share of the context in use, with the warning levels", (
 
 test("files of the chat are chips that open beside the chat; images show their thumbnail", () => {
   const image = R.renderAttachment({ id: "f1", kind: "image", mime: "image/png", name: "shot.png", path: "/w/PYTHON CODE/shot.png" },
-    undefined, { fileUrl: (id) => `http://127.0.0.1:8770/api/files/${id}` });
+    undefined, { fileUrl: (id) => `http://127.0.0.1:8780/api/files/${id}` });
   assert.ok(image.includes('data-action="open-attachment"') && image.includes('data-path="/w/PYTHON CODE/shot.png"'));
-  assert.ok(image.includes('<img class="file-thumb" src="http://127.0.0.1:8770/api/files/f1"'));
+  assert.ok(image.includes('<img class="file-thumb" src="http://127.0.0.1:8780/api/files/f1"'));
   const doc = R.renderAttachment({ id: "f2", kind: "document", mime: "application/pdf", name: "a\"b.pdf", path: "/w/a.pdf" });
   assert.ok(doc.includes('data-action="open-attachment"') && !doc.includes("<img") && doc.includes("a&quot;b.pdf"));
   assert.equal(R.renderAttachment({ kind: "unknown" }), "");

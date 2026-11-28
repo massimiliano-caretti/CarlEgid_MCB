@@ -163,7 +163,7 @@
     "message": "引擎地址"
   },
   "optEngineUrlHelp": {
-    "message": "CarlEgid 引擎的地址：本机为 https://127.0.0.1:8770，或 CarlEgid 设置中显示的局域网地址。"
+    "message": "CarlEgid 引擎的地址：本机为 https://127.0.0.1:8780，或 CarlEgid 设置中显示的局域网地址。"
   },
   "optToken": {
     "message": "配对令牌"

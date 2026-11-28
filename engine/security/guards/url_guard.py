@@ -58,7 +58,7 @@ def protected_ports() -> set[int]:
         server = get_settings().server
         return {int(server.engine_port), int(server.interface_port), int(server.artifacts_port)} - {0}
     except Exception:              # settings not loadable (a script, a test without configuration)
-        return {8770, 8771, 8772}
+        return {8780, 8781, 8782}
 
 
 async def _system_resolver(host: str, port: int) -> list[str]:

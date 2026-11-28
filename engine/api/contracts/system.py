@@ -157,6 +157,15 @@ class McpResourceContents(Contract):
     contents: list[dict[str, Any]]     # resources/read: {uri, mimeType, text | blob}
 
 
+class McpPrompts(Contract):
+    prompts: list[dict[str, Any]]      # prompts/list: {name, title, description, arguments} (mcp_prompts.listed)
+
+
+class McpPrompt(Contract):
+    description: str = ""
+    messages: list[dict[str, Any]]     # prompts/get: [{role, content: {type: text, text}}]
+
+
 class Cancelled(Contract):
     cancelled: bool
 

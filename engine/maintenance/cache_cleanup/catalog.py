@@ -100,6 +100,7 @@ NEVER_OFFERED: dict[str, str] = {
     **dict.fromkeys(("checkpoints", "worktrees", "chat_worktrees", "arenas", "forge_bot_worktrees", "environments",
                      "coding_harnesses"), "coding work areas: they may hold work not saved anywhere else"),
     "TEMPORARY_CHAT": "the temporary chats' own folders, removed when each chat ends",
+    "agent_bridge": "the log of the messages sent to other agents' chats (no texts): it keeps the hourly limit",
     **dict.fromkeys(("chat_history.before_rename.sqlite3", "settings.local.yaml.before-trial-20261020"),
                     "copies the owner kept by hand"),
     **dict.fromkeys(("location_last.json", "llamacpp_calibration.json", "llamacpp_gpu_fit.json", "speculation_speeds.json",

@@ -10,7 +10,8 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PYTHON="${CARLEGID_PYTHON:-$HOME/miniforge3/envs/chatbot_llm/bin/python}"
+# the installer's choice (.carlegid-python, scripts/install/setup_carlegid.py), else the usual Miniforge environment
+PYTHON="${CARLEGID_PYTHON:-$(head -n 1 "$PROJECT_DIR/.carlegid-python" 2>/dev/null || echo "$HOME/miniforge3/envs/chatbot_llm/bin/python")}"
 [ -x "$PYTHON" ] || PYTHON="$(command -v python3 || echo python3)"   # no such environment: the python3 of the PATH
 BIN_DIR="$HOME/.local/bin"
 LAUNCHER="$BIN_DIR/carlegid"

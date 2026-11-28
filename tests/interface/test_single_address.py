@@ -82,7 +82,7 @@ def test_the_page_forwards_the_engine_and_never_a_forged_address():
 
 
 def test_http_at_the_https_port_is_redirected_and_https_is_served(tmp_path):
-    """Live 2026-11-06: an old http://127.0.0.1:8771 bookmark at the HTTPS port failed in silence ("non accedo")."""
+    """Live 2026-11-06: an old http://127.0.0.1:8781 bookmark at the HTTPS port failed in silence ("non accedo")."""
     import shutil
     import socket
     import ssl

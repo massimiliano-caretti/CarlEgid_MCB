@@ -64,7 +64,7 @@ def test_httpx_transports_count_internet_hosts_until_the_body_is_closed(monkeypa
                     assert na.snapshot()["what"] == ["example.com"]          # streaming: still counted
                     await response.aread()
                 assert na.snapshot()["active"] is False                      # body closed
-                await client.get("http://127.0.0.1:8770/api/ready")          # local: never counted
+                await client.get("http://127.0.0.1:8780/api/ready")          # local: never counted
         asyncio.run(go())
         assert seen == [["example.com"], []]
     finally:

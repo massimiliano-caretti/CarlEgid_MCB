@@ -11,7 +11,7 @@ scripts/install/install_vscode_extension.sh, which calls this module.
                       VS Code) the folder is copied into ~/.vscode/extensions instead
   uninstall()         `code --uninstall-extension carlegid.carlegid-vscode` and the copied folders removed
 
-The ports matter: the extension's "auto" address would otherwise try 8770, the default port of another engine that
+The ports matter: the extension's "auto" address would otherwise try 8780, the default port of another engine that
 may run on the same computer. VS Code picks a CLI install up in its open windows (a reload may still be needed).
 """
 

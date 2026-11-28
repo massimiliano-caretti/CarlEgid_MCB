@@ -4,7 +4,7 @@ import io
 
 from engine.app import stop_chats
 
-CONFIG = {"server": {"engine_port": 8770, "lan_access": False}}
+CONFIG = {"server": {"engine_port": 8780, "lan_access": False}}
 
 
 def test_it_asks_the_owner_route_and_names_the_stopped_chats():

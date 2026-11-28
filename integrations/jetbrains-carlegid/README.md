@@ -2,7 +2,7 @@
 
 Connects PyCharm, IntelliJ IDEA, WebStorm, GoLand, CLion, Rider... (any IDE of the IntelliJ Platform, 2024.2 or
 newer) to the local assistant CarlEgid. It uses the **same engine API as the VS Code extension**
-(`integrations/vscode-carlegid`) and talks only to the configured engine address (default `http://127.0.0.1:8770`).
+(`integrations/vscode-carlegid`) and talks only to the configured engine address (default `http://127.0.0.1:8780`).
 
 Kotlin, IntelliJ Platform Gradle Plugin 2.x, no third-party libraries (the platform's Gson and `java.net.http`).
 
@@ -55,12 +55,12 @@ Each project has its own CarlEgid chat (created by the first question, with the 
 ## Settings (Settings → Tools → CarlEgid)
 
 - **Engine address**: empty = `CARLEGID_ENGINE_URL`, then `engine_url` of `~/.config/carlegid/cli.json` (the CarlEgid
-  CLI), then this computer's engine found over `https://127.0.0.1:8770`, then `http://` (HTTPS is verified
+  CLI), then this computer's engine found over `https://127.0.0.1:8780`, then `http://` (HTTPS is verified
   against CarlEgid's local certificate authority, pinned on first use in `~/.config/carlegid/authority.pem`,
   shared with the CLI; see docs/LOCAL_CERTIFICATE.md).
 - **Account**: Tools > CarlEgid > Sign In (username, password, the authenticator code when asked): the session
   token is kept in the IDE password safe; every chat belongs to its account.
-- **Web interface address**: default the engine's scheme and host on port 8771 (VS Code: `carlegid.interfaceUrl`).
+- **Web interface address**: default the engine's scheme and host on port 8781 (VS Code: `carlegid.interfaceUrl`).
 - **Token**: none is needed on the owner's computer — exactly like the VS Code extension, which sends no token: the
   editor routes require the owner, and a request from this computer is the owner. For an engine on another computer
   of the LAN, an admin session token: the one typed here (kept in the IDE password safe, never in a file), else

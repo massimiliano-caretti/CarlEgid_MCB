@@ -36,7 +36,7 @@ def store(tmp_path):
 def _shared(store, owner="ada", title="Research notes"):
     record = store.create(owner, title, file_changes(DOC), "document")
     shared = store.share(record["id"], "shared")
-    return shared, f"https://pc.local:8771/a/{shared['id']}/@{shared['share_token']}/"
+    return shared, f"https://pc.local:8781/a/{shared['id']}/@{shared['share_token']}/"
 
 
 def test_parse_link_reads_the_share_link_forms():

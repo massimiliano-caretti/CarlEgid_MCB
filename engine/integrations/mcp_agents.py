@@ -48,6 +48,19 @@ MAX_TASK_CHARS = 8000
 MCP_NOTE = ("[This task comes from another program through MCP, outside CarlEgid's window: nobody can confirm an "
             "action now. An action that needs the user's confirmation is refused; do not retry it. Do what you can "
             "and say in your report what you could not do and why.]")
+# The structured result of every successful call (MCP outputSchema; describe=true answers status "described")
+OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "agent": {"type": "string", "description": "The agent that answered"},
+        "status": {"type": "string", "description": "COMPLETE, PARTIAL, BLOCKED... of the run, or described"},
+        "report": {"type": "string", "description": "The agent's report (or its full description)"},
+        "files": {"type": "array", "items": {"type": "string"}, "description": "Files the agent wrote"},
+        "refused": {"type": "array", "items": {"type": "string"},
+                    "description": "Actions refused because they needed the user's confirmation"},
+    },
+    "required": ["agent", "status", "report", "files", "refused"],
+}
 REFUSED_NOTE = ("Actions refused because they need a confirmation, which no dialog can give over MCP: {actions}. "
                 "Ask for them in a CarlEgid chat, where you can confirm them.")
 
@@ -141,6 +154,7 @@ class AskAgentTool(Tool):
 
     name = TOOL_NAME
     group = "agents"
+    output_schema = OUTPUT_SCHEMA
 
     def __init__(self, agents: list, modifying: set[str], services: ToolCatalogue | None = None,
                  customs: list | None = None):
@@ -234,7 +248,9 @@ async def ask(services: PermissionsSandbox, conversation: dict, context: ToolCon
                                                                  context.user_id)):
         return ToolResult.failure(f"the {name} agent is not available now")
     if arguments.get("describe") is True:
-        return ToolResult(tool.details(name))
+        details = tool.details(name)
+        return ToolResult(details, structured={"agent": name, "status": "described", "report": details, "files": [],
+                                               "refused": []})
     if not isinstance(task, str) or not task.strip():
         return ToolResult.failure("task must be a non-empty string (or describe=true for the agent's description)")
     task = task.strip()[:MAX_TASK_CHARS]
@@ -256,4 +272,8 @@ async def ask(services: PermissionsSandbox, conversation: dict, context: ToolCon
     if refused:
         parts.append(REFUSED_NOTE.format(actions=", ".join(dict.fromkeys(refused))))
     ok = outcome.status not in (ERROR, NO_MODEL)
-    return ToolResult(ok=ok, output="\n\n".join(parts), files=list(outcome.files or []))
+    files = [str(path) for path in outcome.files or []]
+    structured = {"agent": name, "status": str(STATUS_TEXT.get(outcome.status, outcome.status)),
+                  "report": (outcome.report or "").strip(), "files": files,
+                  "refused": list(dict.fromkeys(refused))} if ok else None
+    return ToolResult(ok=ok, output="\n\n".join(parts), files=list(outcome.files or []), structured=structured)

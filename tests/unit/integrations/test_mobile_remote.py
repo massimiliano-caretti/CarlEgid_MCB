@@ -110,7 +110,7 @@ def test_push_key_route_reports_availability(isolated_settings):
 
 def _settings(lan_access=True, https=True, vpn_access=True, allowed_hosts=()):
     return SimpleNamespace(server=SimpleNamespace(lan_access=lan_access, https=https, vpn_access=vpn_access,
-                                                  interface_port=8771, allowed_hosts=list(allowed_hosts)))
+                                                  interface_port=8781, allowed_hosts=list(allowed_hosts)))
 
 
 def test_vpn_detection_urls_and_steps():
@@ -130,7 +130,7 @@ def test_vpn_detection_urls_and_steps():
     detection = asyncio.run(remote_access.detect(_settings(allowed_hosts=["pc.tail1234.ts.net"]), run=run,
                                                  which=tools.get, interfaces=lambda: {"tailscale0": ["100.101.1.2"]}))
     assert detection["tailscale"]["running"] and detection["tailscale"]["ips"] == ["100.101.1.2"]
-    assert detection["urls"] == ["https://100.101.1.2:8771", "https://pc.tail1234.ts.net:8771"] and detection["ready"]
+    assert detection["urls"] == ["https://100.101.1.2:8781", "https://pc.tail1234.ts.net:8781"] and detection["ready"]
     assert [s["key"] for s in detection["steps"]] == ["phone"]
     assert all("sudo" not in " ".join(c) and c[0] == "tailscale" for c in calls)            # only read-only commands
 
@@ -153,7 +153,7 @@ def test_vpn_detection_urls_and_steps():
     # WireGuard already up: its private address is the URL, no Tailscale steps
     detection = asyncio.run(remote_access.detect(_settings(https=False), run=run, which={"wg": "/usr/bin/wg"}.get,
                                                  interfaces=lambda: {"wg0": ["10.8.0.2"]}))
-    assert detection["urls"] == ["http://10.8.0.2:8771"] and detection["steps"] == []
+    assert detection["urls"] == ["http://10.8.0.2:8781"] and detection["steps"] == []
     assert remote_access.install_command("Darwin").startswith("brew") and "winget" in remote_access.install_command("Windows")
 
 
@@ -207,10 +207,10 @@ def test_vpn_peer_still_signs_in_and_has_no_computer_access(isolated_settings, m
     from engine.core.platform import network
 
     monkeypatch.setattr(network, "vpn_interface_addresses", lambda: {"tailscale0": ["100.101.1.2"]})
-    connection = SimpleNamespace(client=SimpleNamespace(host="100.70.0.9"), scope={"server": ("100.101.1.2", 8770), "method": "GET"},
+    connection = SimpleNamespace(client=SimpleNamespace(host="100.70.0.9"), scope={"server": ("100.101.1.2", 8780), "method": "GET"},
                                  url=SimpleNamespace(path="/api/conversations"))
     assert gate_problem(connection, lambda: None)[0] == 401                      # must sign in
     assert gate_problem(connection, lambda: {"id": "u1"}) is None
-    connection.scope["server"] = ("203.0.113.5", 8770)
+    connection.scope["server"] = ("203.0.113.5", 8780)
     assert gate_problem(connection, lambda: {"id": "u1"})[0] == 403
     assert Access(user={"id": "u1", "role": "user"}, local=False).restricted     # network user: no computer access

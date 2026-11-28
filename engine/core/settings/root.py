@@ -124,12 +124,12 @@ if TYPE_CHECKING:
 @dataclass
 class ServerSettings:
     engine_host: str = "127.0.0.1"
-    engine_port: int = 8770
-    interface_port: int = 8771
+    engine_port: int = 8780
+    interface_port: int = 8781
     # The artifacts' own origin (docs/ARTIFACTS.md §2): the engine also listens here and serves ONLY the artifact
     # pages (/a/...), so a page is another origin than the interface without an opaque sandbox (the browser's HTTP cache
     # then keeps its libraries). 0 = off: pages served at the engine's / interface's address in an opaque sandbox
-    artifacts_port: int = 8772
+    artifacts_port: int = 8782
     # Multi-user: with lan_access CarlEgid is reachable from the other devices of the local network
     lan_access: bool = False
     https: bool = True                  # with lan_access: HTTPS (browsers give the microphone only over HTTPS)

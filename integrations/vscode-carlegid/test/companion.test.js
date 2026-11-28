@@ -55,8 +55,8 @@ test("a Chromium browser per system, the setting first, else the default browser
   assert.deepEqual(preferred.slice(0, 2), ["/usr/bin/chromium", "/snap/bin/chromium"]);
   assert.equal(preferred.length, linux.length);
   assert.deepEqual(companion.defaultFirst(linux, ""), linux);
-  const url = companion.companionUrl("https://127.0.0.1:8771/", "it");
-  assert.equal(url, "https://127.0.0.1:8771/companion.html?lang=it");
+  const url = companion.companionUrl("https://127.0.0.1:8781/", "it");
+  assert.equal(url, "https://127.0.0.1:8781/companion.html?lang=it");
   assert.deepEqual(companion.companionArgs(url), [`--app=${url}`, "--window-size=320,440"]);
 });
 
@@ -66,8 +66,8 @@ test("opening: an app window when a browser is found, else the default browser",
   fake.vscode.env.openExternal = (uri) => { opened.push(String(uri)); return Promise.resolve(true); };
   fake.vscode.Uri = { parse: (value) => value };
   let relayOpened = 0;
-  const app = { language: "it", locator: { detect: async () => "https://127.0.0.1:8770" },
-    interfaceUrl: () => "https://127.0.0.1:8771", companionRelay: { opened: () => { relayOpened += 1; } } };
+  const app = { language: "it", locator: { detect: async () => "https://127.0.0.1:8780" },
+    interfaceUrl: () => "https://127.0.0.1:8781", companionRelay: { opened: () => { relayOpened += 1; } } };
   const spawned = [];
   const spawn = (file, args, options) => {
     spawned.push({ file, args, options });
@@ -77,11 +77,11 @@ test("opening: an app window when a browser is found, else the default browser",
     exists: (file) => file === "/usr/bin/google-chrome", defaultBrowser: () => "firefox.desktop", env: {} }));   // no X server
   assert.equal(first, "app");
   assert.equal(spawned[0].file, "/usr/bin/google-chrome");
-  assert.equal(spawned[0].args[0], "--app=https://127.0.0.1:8771/companion.html?lang=it");
+  assert.equal(spawned[0].args[0], "--app=https://127.0.0.1:8781/companion.html?lang=it");
   assert.equal(spawned[0].options.detached, true);
   const second = await withFakeVscode(fake.vscode, () => companion.openCompanion(app, { spawn, exists: () => false, defaultBrowser: () => "", env: {} }));
   assert.equal(second, "browser");
-  assert.deepEqual(opened, ["https://127.0.0.1:8771/companion.html?lang=it"]);
+  assert.deepEqual(opened, ["https://127.0.0.1:8781/companion.html?lang=it"]);
   assert.equal(relayOpened, 2);
 });
 
@@ -192,7 +192,7 @@ test("with an X server: ONE own window kept on top, clicked again the same one c
   };
   const spawned = [];
   const spawn = (file, args) => { spawned.push(args); return { on() {}, unref() {} }; };
-  const app = { language: "en", locator: { detect: async () => "" }, interfaceUrl: () => "https://127.0.0.1:8771",
+  const app = { language: "en", locator: { detect: async () => "" }, interfaceUrl: () => "https://127.0.0.1:8781",
     context: { globalStorageUri: { fsPath: storage }, globalState: { get: () => pem } } };
   let listening = 0;
   const asks = { start: () => { listening += 1; } };
@@ -204,7 +204,7 @@ test("with an X server: ONE own window kept on top, clicked again the same one c
   assert.ok(args.includes("--ozone-platform=x11") && args.includes("--class=carlegid-companion"));
   assert.ok(args.some((arg) => arg.startsWith("--user-data-dir=") && arg.includes(path.join(storage, "companion-browser"))));
   assert.ok(args.some((arg) => arg.startsWith("--ignore-certificate-errors-spki-list=")));
-  assert.ok(args.includes("--app=https://127.0.0.1:8771/companion.html?lang=en&ontop=1"));
+  assert.ok(args.includes("--app=https://127.0.0.1:8781/companion.html?lang=en&ontop=1"));
   const second = await withFakeVscode(fake.vscode, () => companion.openCompanion(app, options));
   assert.equal(second, "raised");
   assert.equal(spawned.length, 1, "never a second window");

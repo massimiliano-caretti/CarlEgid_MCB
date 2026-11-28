@@ -12,7 +12,7 @@ The realistic setup is a **self-hosted runner on the same computer** as the engi
 1. GitHub: repository Settings > Actions > Runners > New self-hosted runner; follow the commands it shows (download,
    `./config.sh --url ... --token ... --labels carlegid`, then `./run.sh`, or `./svc.sh install` as a service).
    The runner connects OUT to GitHub; no port is opened.
-2. The engine on the same computer: `engine-url: https://127.0.0.1:8770` (the CLI trusts the local certificate
+2. The engine on the same computer: `engine-url: https://127.0.0.1:8780` (the CLI trusts the local certificate
    authority of a loopback engine, as on the command line).
 3. A token: from this computer no token is needed by the engine's rules, but a runner is another program acting
    for the owner, so give it an **API key** (Settings > Integrations in CarlEgid) stored as the repository secret
@@ -28,7 +28,7 @@ No cloud service is involved; the model runs where CarlEgid runs.
 | Input | Default | Meaning |
 |---|---|---|
 | `prompt` | (required) | the question or task |
-| `engine-url` | (required) | the engine, e.g. `https://127.0.0.1:8770` |
+| `engine-url` | (required) | the engine, e.g. `https://127.0.0.1:8780` |
 | `token` | "" | API key / session token (a secret) |
 | `command` | `ask` | `ask` (one question) or `run` (a coding task in `cwd`) |
 | `model` | engine's | the model, `auto` = CarlEgid chooses |
@@ -62,7 +62,7 @@ never pushes, commits or comments by itself: what happens to the answer is alway
 - uses: OWNER/CarlEgid/integrations/github-action@main      # ./integrations/github-action inside this repository
   id: carlegid
   with:
-    engine-url: https://127.0.0.1:8770
+    engine-url: https://127.0.0.1:8780
     token: ${{ secrets.CARLEGID_TOKEN }}
     prompt: Summarise what changed in this release
     permission-mode: plan

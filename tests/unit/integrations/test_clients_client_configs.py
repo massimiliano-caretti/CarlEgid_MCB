@@ -43,7 +43,7 @@ def test_every_client_is_configured_and_parses(app_client):
     clients = _by_id(report)
     assert set(clients) == {"continue", "cline", "opencode", "codex", "aider", "claude_code", "zed", "jetbrains"}
     base = report["base_url"]
-    assert base == "http://127.0.0.1:8770" and report["key_set"] is False
+    assert base == "http://127.0.0.1:8780" and report["key_set"] is False
     continue_cfg = yaml.safe_load(clients["continue"]["text"])["models"][0]
     assert continue_cfg == {"name": "CarlEgid (qwen3-coder:30b)", "provider": "openai", "model": "qwen3-coder:30b",
                             "apiBase": f"{base}/v1", "apiKey": "local"}

@@ -9,7 +9,7 @@ What it does, in order, until the HARD CAP (--hours, at most 2; waiting included
   1. Argus's own labelled corpus (eval/argus/corpus.jsonl, 84 texts, mirrored pairs included) at --depth (fast);
   2. then the public samples (LOGIC, LogicClimate, MAFALDA: stratified, seeded; <data>/eval/argus_public), one text
      of each dataset in turn, as many as fit.
-  Before EACH text it waits until CarlEgid has no active chat (GET https://127.0.0.1:8771/api/chat-active ==
+  Before EACH text it waits until CarlEgid has no active chat (GET https://127.0.0.1:8781/api/chat-active ==
   {"conversation_ids": []}); a text that would not finish before the cap is not started (its estimate x 1.5), and
   one that runs past it is cancelled. Each finished text is appended to <out-dir>/results.jsonl (a second run skips
   the texts already there). At the end (also on Ctrl-C) the model is unloaded, the metrics are written to

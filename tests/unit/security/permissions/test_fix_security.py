@@ -3,7 +3,7 @@ Regression tests of the security fixes of the 2026-10-06 review (API exposure, a
 
   C1   Host check (DNS rebinding) and Origin check of state-changing requests in the network gate
   C2   /v1 refuses cross-site "simple" requests (text/plain, Sec-Fetch-Site) and malformed bodies (400, not 500)
-  C2b  the CORS origins of the interface are this computer's addresses, never "any host on port 8771"
+  C2b  the CORS origins of the interface are this computer's addresses, never "any host on port 8781"
   H6   grants never widen to HOME, / or a system folder; secrets and the home's dot-files are always asked
   M1   destructive guard bypasses (stdin-fed shells, braces, wrappers, functions/traps, rsync, mv/cp, sed -i, tar)
   M2   the injection guard decides on result.ok, not on an "ERROR" prefix
@@ -26,7 +26,7 @@ from engine.security.guards import destructive_guard as dg
 
 LOCAL = ("127.0.0.1", 50000)
 LAN = ("192.168.1.50", 50001)
-INTERFACE = "http://127.0.0.1:8771"
+INTERFACE = "http://127.0.0.1:8781"
 
 
 @pytest.fixture()
@@ -56,10 +56,10 @@ def register(client, username, password="segreta123"):
 def test_foreign_host_is_refused(app):
     local = client_from(app)
     assert local.get("/api/conversations", headers={"Host": "attacker.example"}).status_code == 403
-    assert local.get("/api/conversations", headers={"Host": "attacker.example:8770"}).status_code == 403
+    assert local.get("/api/conversations", headers={"Host": "attacker.example:8780"}).status_code == 403
     assert local.post("/v1/chat/completions", headers={"Host": "rebind.attacker.example"},
                       json={"model": "carlegid", "messages": [{"role": "user", "content": "hi"}]}).status_code == 403
-    for host in ("127.0.0.1:8770", "localhost:8770", "[::1]:8770", "localhost", "carlegid.localhost:8770"):
+    for host in ("127.0.0.1:8780", "localhost:8780", "[::1]:8780", "localhost", "carlegid.localhost:8780"):
         assert local.get("/api/auth/me", headers={"Host": host}).status_code == 200, host
 
 
@@ -70,12 +70,12 @@ def test_test_server_host_is_accepted_only_from_the_test_client():
 
     def scope(extensions):
         return {"type": "http", "method": "GET", "path": "/api/health", "headers": [(b"host", b"testserver")],
-                "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 8770), "query_string": b"", **extensions}
+                "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 8780), "query_string": b"", **extensions}
 
     real_server = HTTPConnection(scope({}))                         # what uvicorn builds: no debug extension
-    assert browser_problem(real_server, interface_port=8771, lan_access=False)[0] == 403
+    assert browser_problem(real_server, interface_port=8781, lan_access=False)[0] == 403
     test_client = HTTPConnection(scope({"extensions": {"http.response.debug": {}}}))
-    assert browser_problem(test_client, interface_port=8771, lan_access=False) is None
+    assert browser_problem(test_client, interface_port=8781, lan_access=False) is None
 
 
 def test_cross_site_state_changing_requests_are_refused(app):
@@ -97,7 +97,7 @@ def test_interface_flow_still_works(app):
     created = local.post("/api/conversations", json={}, headers=headers)
     assert created.status_code == 200 and created.headers["access-control-allow-origin"] == INTERFACE
     assert local.get("/api/conversations", headers=headers).status_code == 200
-    for origin in ("http://localhost:8771", "https://127.0.0.1:8771"):
+    for origin in ("http://localhost:8781", "https://127.0.0.1:8781"):
         assert local.post("/api/conversations", json={}, headers={"Origin": origin}).status_code == 200, origin
     preflight = local.options("/api/conversations", headers={"Origin": INTERFACE, "Access-Control-Request-Method": "POST",
                                                              "Access-Control-Request-Headers": "content-type"})
@@ -122,15 +122,15 @@ def test_lan_access_hosts_and_cors_use_this_computers_addresses(isolated_setting
     application = create_app()
     with TestClient(application, client=LOCAL):
         lan = client_from(application, LAN)
-        own = {"Host": "192.168.1.10:8770", "Origin": "https://192.168.1.10:8771"}
+        own = {"Host": "192.168.1.10:8780", "Origin": "https://192.168.1.10:8781"}
         _, auth = register(client_from(application), "anna")
         response = lan.post("/api/conversations", json={}, headers={**own, **auth})
         assert response.status_code == 200 and response.headers["access-control-allow-origin"] == own["Origin"]
         # C2b: another host on the interface port is not the interface
-        other = lan.post("/api/conversations", json={}, headers={**auth, "Host": "192.168.1.10:8770",
-                                                                  "Origin": "https://evil.example:8771"})
+        other = lan.post("/api/conversations", json={}, headers={**auth, "Host": "192.168.1.10:8780",
+                                                                  "Origin": "https://evil.example:8781"})
         assert other.status_code == 403 and "access-control-allow-origin" not in other.headers
-        assert lan.get("/api/auth/me", headers={"Host": "192.168.1.99:8770"}).status_code == 403   # not this computer
+        assert lan.get("/api/auth/me", headers={"Host": "192.168.1.99:8780"}).status_code == 403   # not this computer
 
 
 # --------------------------------------------------------------------------- #

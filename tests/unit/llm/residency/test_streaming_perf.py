@@ -268,7 +268,7 @@ def interface_server():
     sys.path.insert(0, str(PROJECT_ROOT / "interface"))
     import serve_interface
 
-    handler = partial(serve_interface.InterfaceRequestHandler, engine_port=8770, scheme="http")
+    handler = partial(serve_interface.InterfaceRequestHandler, engine_port=8780, scheme="http")
     server = serve_interface.InterfaceServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -335,8 +335,8 @@ def test_index_versions_vendors_and_preloads_modules(interface_server):
 def test_interface_runtime_config_errors_and_traversal(interface_server):
     port, _ = interface_server
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    response, body = fetch(connection, "/runtime-config.json", {"Host": "192.168.1.10:8771"})
-    assert json.loads(body) == {"engine_url": "http://192.168.1.10:8770", "engine_direct_url": "http://192.168.1.10:8770",
+    response, body = fetch(connection, "/runtime-config.json", {"Host": "192.168.1.10:8781"})
+    assert json.loads(body) == {"engine_url": "http://192.168.1.10:8780", "engine_direct_url": "http://192.168.1.10:8780",
                                  "artifacts_url": ""}          # the handler made without artifacts_port: off
     assert response.getheader("Cache-Control") == "no-store"
     connection.close()

@@ -30,7 +30,7 @@ INPUTS = {"prompt", "engine-url", "token", "command", "model", "permission-mode"
 
 
 def env(**inputs: str) -> dict[str, str]:
-    base = {"prompt": "Review this", "engine-url": "https://127.0.0.1:8770", **inputs}
+    base = {"prompt": "Review this", "engine-url": "https://127.0.0.1:8780", **inputs}
     return {f"INPUT_{name.upper().replace('-', '_')}": value for name, value in base.items()} | {"PATH": "/usr/bin"}
 
 
@@ -76,7 +76,7 @@ def test_the_command_built_from_the_inputs():
     assert argv[:5] == ["/usr/bin/python3", "-m", "carlegid_cli", "ask", "-"]
     assert argv[5] == "Review this"
     pairs = dict(zip(argv[6::2], argv[7::2]))
-    assert pairs == {"--engine": "https://127.0.0.1:8770", "--permission-mode": "plan", "--output-format": "json",
+    assert pairs == {"--engine": "https://127.0.0.1:8780", "--permission-mode": "plan", "--output-format": "json",
                      "--model": "qwen3", "--max-turns": "25", "--cwd": "/work",
                      "--allowed-tools": "Read,Bash(git diff:*)", "--disallowed-tools": "WebFetch",
                      "--append-system-prompt": "Be terse."}

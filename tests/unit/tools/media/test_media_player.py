@@ -516,7 +516,7 @@ r.fromMedia = player.itemsFromPreview({ preview_kind: "media", items: [
   { provider: "audio", url: "javascript:alert(1)" },
   { provider: "soundcloud", media_id: "https://evil.example/x" },
   { provider: "flash", url: "https://x.org/a.swf" }] });
-r.embed = player.embedUrl({ provider: "youtube", media_id: "abcDEF12345" }, "http://localhost:8771", { autoplay: false, start: 61.7 });
+r.embed = player.embedUrl({ provider: "youtube", media_id: "abcDEF12345" }, "http://localhost:8781", { autoplay: false, start: 61.7 });
 r.embedVimeo = player.embedUrl({ provider: "vimeo", media_id: "123" }, "", {});
 r.embedCloud = player.embedUrl({ provider: "soundcloud", media_id: "https://soundcloud.com/a/b" }, "", {});
 r.cmdYoutube = player.providerCommand("youtube", "seek", 30).map((m) => JSON.parse(m));
@@ -579,7 +579,7 @@ def test_interface_player_logic():
     assert r["fromOld"][0]["provider"] == "youtube" and r["fromOld"][0]["media_id"] == "abcDEF12345"
     assert r["fromFile"][0]["provider"] == "video" and r["fromFile"][0]["url"] == "https://x.org/a.mp4"
     assert [item["title"] for item in r["fromMedia"]] == ["Local"]                    # unsafe items dropped
-    assert r["embed"].startswith("https://www.youtube-nocookie.com/embed/abcDEF12345?enablejsapi=1&origin=http%3A%2F%2Flocalhost%3A8771")
+    assert r["embed"].startswith("https://www.youtube-nocookie.com/embed/abcDEF12345?enablejsapi=1&origin=http%3A%2F%2Flocalhost%3A8781")
     assert "autoplay=0" in r["embed"] and r["embed"].endswith("&start=61")
     assert r["embedVimeo"].startswith("https://player.vimeo.com/video/123?api=1&dnt=1&autoplay=1")
     assert "url=https%3A%2F%2Fsoundcloud.com%2Fa%2Fb" in r["embedCloud"]

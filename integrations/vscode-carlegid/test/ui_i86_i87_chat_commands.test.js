@@ -16,7 +16,7 @@ function fakeApp(responses, extra = {}) {
   return {
     requests,
     conversationId: "c1", busy: false, t,
-    interfaceUrl: (p) => `http://127.0.0.1:8771${p}`,
+    interfaceUrl: (p) => `http://127.0.0.1:8781${p}`,
     setConversation: async (id) => { requests.push(["setConversation", id]); },
     client: {
       request: async (url, options = {}) => {
@@ -112,7 +112,7 @@ test("/context renders the parts; the browser dialogs open the web interface on 
     assert.match(contextMarkdown({ available: false, conversation: 50, messages: 2 }, t), /about 50 tokens \(2 messages\)/);
     await commands.run("stats");
     await commands.run("permissions");
-    assert.deepEqual(opened, ["http://127.0.0.1:8771/#/c/c1/command/stats", "http://127.0.0.1:8771/#/c/c1/command/permissions"]);
+    assert.deepEqual(opened, ["http://127.0.0.1:8781/#/c/c1/command/stats", "http://127.0.0.1:8781/#/c/c1/command/permissions"]);
     assert.equal(await commands.run("not-a-command"), undefined);
   });
 });

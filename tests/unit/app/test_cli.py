@@ -406,9 +406,9 @@ def test_engine_url_from_settings(tmp_path):
     settings = tmp_path / "settings.yaml"
     settings.write_text("server:\n  engine_host: 0.0.0.0\n  engine_port: 9999\n  lan_access: true\n  https: true\n")
     assert client_module.engine_url_from_settings(settings) == "https://127.0.0.1:9999"
-    settings.write_text("server:\n  engine_host: 127.0.0.1\n  engine_port: 8770\n  lan_access: false\n")
-    assert client_module.engine_url_from_settings(settings) == "http://127.0.0.1:8770"
-    assert client_module.engine_url_from_settings(tmp_path / "missing.yaml") == "http://127.0.0.1:8770"
+    settings.write_text("server:\n  engine_host: 127.0.0.1\n  engine_port: 8780\n  lan_access: false\n")
+    assert client_module.engine_url_from_settings(settings) == "http://127.0.0.1:8780"
+    assert client_module.engine_url_from_settings(tmp_path / "missing.yaml") == "http://127.0.0.1:8780"
 
 
 def test_token_is_sent(engine, monkeypatch):

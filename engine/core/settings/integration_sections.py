@@ -174,6 +174,7 @@ class McpServeSection:
     ask_agent: bool = False
     agents: list[str] | str = field(default_factory=list)
     agents_modifying: list[str] | str = field(default_factory=list)
+    prompts: bool = True            # prompts/list + prompts/get: saved prompts and custom agents (mcp_prompts.py)
     revision_2026: bool = True
     http: bool = False
     http_host: str = "127.0.0.1"
@@ -241,7 +242,7 @@ class ConnectorServiceSection:
 class AvatarPhotoSection:                      # engine/integrations/avatar_photo.py (AvaSynPer_MCB)
     enabled: bool = False                      # her animated photograph (or 3D head) beside the chat; off = none
     url: str = ""                              # "" = CarlEgid's own instance; set: an AvaSynPer it does not start
-    port: int = 8776                           # CarlEgid's own instance (never the owner's studio, 8765)
+    port: int = 8786                           # CarlEgid's own instance (never the owner's studio, 8765)
     command: str = "avasynper_mcb"             # the program started as `<command> serve ...`
     storage_dir: str = ""                      # its 3D state; "" = the person's media folder avatar/heads
     head_3d: str = ""                          # a saved 3D head loaded read-only into it (the 3D button)

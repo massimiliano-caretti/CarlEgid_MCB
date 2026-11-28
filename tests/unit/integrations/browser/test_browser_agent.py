@@ -310,7 +310,7 @@ def test_url_policy_domains_and_private_network():
     check = lambda url: asyncio.run(policy.check(url))       # noqa: E731
     assert "blocked" in check("https://sub.evil.com/x")
     assert "only http(s)" in check("file:///etc/passwd") and "only http(s)" in check("javascript:alert(1)")
-    assert "private" in check("http://127.0.0.1:8770/")
+    assert "private" in check("http://127.0.0.1:8780/")
     assert "local network" in check("http://localhost:3000/")
     assert "private" in check("http://intranet.example.com/")
     assert check("https://public.example.com/") is None

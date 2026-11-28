@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 DEFAULT_OUT = ROOT / "data" / "training" / "tuning.json"
-CarlEgid = "https://127.0.0.1:8770"
+CarlEgid = "https://127.0.0.1:8780"
 WORRY_HEADROOM_C, FEAR_HEADROOM_C = 5, 2          # engine/assistant/personality/reflexes.py HEAT_HEADROOM_C
 WAIT_S, MAX_WAIT_S = 15, 1800
 

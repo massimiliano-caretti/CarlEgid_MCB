@@ -214,14 +214,14 @@ const handlers = {};
 const stored = [];
 const cache = { put: async (request) => { stored.push(new URL(request.url).pathname + new URL(request.url).search); },
   match: async () => null, keys: async () => [], delete: async () => true };
-globalThis.self = { location: { origin: "http://127.0.0.1:8771" }, addEventListener: (name, fn) => { handlers[name] = fn; },
+globalThis.self = { location: { origin: "http://127.0.0.1:8781" }, addEventListener: (name, fn) => { handlers[name] = fn; },
   clients: { claim() {} } };
 globalThis.caches = { open: async () => cache, keys: async () => [] };
 globalThis.fetch = async () => ({ ok: true, clone() { return this; } });
 new Function(readFileSync("__WORKER__", "utf-8"))();
 for (const path of ["/js/main.js", "/?code=SECRET&state=s", "/vendor/marked.min.js?v=abc"]) {
   let done;
-  handlers.fetch({ request: { url: `http://127.0.0.1:8771${path}`, method: "GET", mode: "cors" }, respondWith: (p) => { done = p; } });
+  handlers.fetch({ request: { url: `http://127.0.0.1:8781${path}`, method: "GET", mode: "cors" }, respondWith: (p) => { done = p; } });
   await done;
 }
 console.log(JSON.stringify({ stored }));
@@ -376,7 +376,7 @@ def test_interface_server_forbids_framing_and_sniffing():
     sys.path.insert(0, str(INTERFACE))
     import serve_interface
 
-    handler = partial(serve_interface.InterfaceRequestHandler, engine_port=8770, scheme="http")
+    handler = partial(serve_interface.InterfaceRequestHandler, engine_port=8780, scheme="http")
     server = serve_interface.InterfaceServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:

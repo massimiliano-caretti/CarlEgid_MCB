@@ -1,7 +1,7 @@
 """
 Asking the engine on THIS computer from a helper process (the checkup, the persons manager, scripts): over HTTPS when
 it serves HTTPS (server.https with lan_access: the usual case now), over HTTP otherwise. Live 2026-11-06: helpers
-that asked only http://127.0.0.1:8770 found an HTTPS engine "off" and went on as if nobody were chatting.
+that asked only http://127.0.0.1:8780 found an HTTPS engine "off" and went on as if nobody were chatting.
 
     fetch(path, port) -> bytes     the body; OSError when neither answers (the engine is off)
 
@@ -15,7 +15,7 @@ import ssl
 import urllib.error
 import urllib.request
 
-DEFAULT_PORT = 8770
+DEFAULT_PORT = 8780
 
 
 def _context() -> ssl.SSLContext:

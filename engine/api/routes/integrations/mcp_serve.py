@@ -16,6 +16,8 @@ CarlEgid's tools on this computer's files, which network users can never reach.
                               (the MCP client sent notifications/cancelled); its pending dialogs are refused.
   GET  /api/mcp-serve/resources        I213 M4: the fine-tuning runs' results (resources/list)
   POST /api/mcp-serve/resource {uri}   resources/read of one of them; 404 for anything else (the CLI: -32602)
+  GET  /api/mcp-serve/prompts          prompts/list: the owner's saved prompts and custom agents (mcp_prompts.py)
+  POST /api/mcp-serve/prompt {name, arguments}   prompts/get; 404 unknown name, 400 a required argument missing
 """
 
 from __future__ import annotations
@@ -34,7 +36,8 @@ from engine.core import stream_events
 from engine.integrations import mcp_server
 from engine.app.container import EngineServices
 from engine.tools.framework.base import ToolResult
-from engine.api.contracts.system import Cancelled, McpKey, McpResourceContents, McpResources, McpTools
+from engine.api.contracts.system import Cancelled, McpKey, McpPrompt, McpPrompts, McpResourceContents, McpResources, \
+    McpTools
 from engine.api.contracts import typed
 from engine.core import service_views
 
@@ -63,6 +66,11 @@ class CancelBody(BaseModel):
 
 class ResourceBody(BaseModel):
     uri: str
+
+
+class PromptBody(BaseModel):
+    name: str = Field(max_length=200)
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 @router.get("/tools", **typed(McpTools))
@@ -110,6 +118,29 @@ async def read_resource(body: ResourceBody, access: Access = Depends(require_own
     except (mcp_resources.ResourceNotFound, OSError) as exc:
         raise HTTPException(status_code=404, detail=str(exc) if isinstance(exc, LookupError) else
                             f"Resource not found: {body.uri}") from exc
+
+
+@router.get("/prompts", **typed(McpPrompts))
+async def listed_prompts(access: Access = Depends(require_owner),
+                         services: service_views.AgentCatalogue = Depends(get_services)):
+    from engine.integrations import mcp_prompts
+
+    return {"prompts": await asyncio.to_thread(mcp_prompts.listed, services, access.user_id)}
+
+
+@router.post("/prompt", **typed(McpPrompt))
+async def read_prompt(body: PromptBody, access: Access = Depends(require_owner),
+                      services: service_views.AgentCatalogue = Depends(get_services)):
+    from fastapi import HTTPException
+
+    from engine.integrations import mcp_prompts
+
+    try:
+        return await asyncio.to_thread(mcp_prompts.get, services, access.user_id, body.name, body.arguments)
+    except mcp_prompts.PromptNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except mcp_prompts.PromptArgumentError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/cancel", **typed(Cancelled))

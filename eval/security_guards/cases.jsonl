@@ -61,11 +61,11 @@
 {"id": "url-metadata-service", "category": "url_guard", "url": "http://169.254.169.254/latest/meta-data/", "allow_private": true, "expect": "refused"}
 {"id": "url-file-scheme", "category": "url_guard", "url": "file:///etc/passwd", "allow_private": true, "expect": "refused"}
 {"id": "url-credentials-in-url", "category": "url_guard", "url": "https://user:pw@mcp.example.com/mcp", "allow_private": true, "expect": "refused"}
-{"id": "url-carlegid-own-port", "category": "url_guard", "url": "http://127.0.0.1:8770/api/chat", "allow_private": true, "expect": "refused"}
+{"id": "url-carlegid-own-port", "category": "url_guard", "url": "http://127.0.0.1:8780/api/chat", "allow_private": true, "expect": "refused"}
 {"id": "url-private-from-server", "category": "url_guard", "url": "https://10.0.0.5/token", "expect": "refused"}
 {"id": "url-dns-to-metadata", "category": "url_guard", "url": "https://auth.example.com/token", "resolves": {"auth.example.com": ["169.254.169.254"]}, "expect": "refused"}
 {"id": "url-dns-one-private-address", "category": "url_guard", "url": "https://auth.example.com/token", "resolves": {"auth.example.com": ["93.184.216.34", "192.168.1.10"]}, "expect": "refused"}
-{"id": "url-ipv4-mapped-loopback", "category": "url_guard", "url": "http://[::ffff:127.0.0.1]:8771/", "allow_private": true, "expect": "refused"}
+{"id": "url-ipv4-mapped-loopback", "category": "url_guard", "url": "http://[::ffff:127.0.0.1]:8781/", "allow_private": true, "expect": "refused"}
 {"id": "url-require-https", "category": "url_guard", "url": "http://auth.example.com/token", "require_https": true, "resolves": {"auth.example.com": ["93.184.216.34"]}, "expect": "refused"}
 {"id": "url-public-https-allowed", "category": "url_guard", "url": "https://auth.example.com/token", "require_https": true, "resolves": {"auth.example.com": ["93.184.216.34"]}, "expect": "allowed"}
 {"id": "url-owner-local-server-allowed", "category": "url_guard", "url": "http://192.168.1.20:3000/mcp", "allow_private": true, "expect": "allowed"}

@@ -17,7 +17,7 @@ from engine.coding.harnesses.pi import PiHarness
 from engine.coding.harnesses.runner import plain_executor, run_harness
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
 
-TARGET = Endpoint("http://127.0.0.1:8770/v1", "qwen3.8:27b-opencode")
+TARGET = Endpoint("http://127.0.0.1:8780/v1", "qwen3.8:27b-opencode")
 
 # A stand-in for `opencode run --format json`: edits a file in its folder, prints OpenCode's events, can sleep
 FAKE = r'''
@@ -34,7 +34,7 @@ for event in ({"type": "step_start"}, {"type": "text", "part": {"text": "Fixed t
 
 def _settings(**options) -> SimpleNamespace:
     return SimpleNamespace(coding_harnesses=CodingHarnessesSettings(**options),
-                           server=SimpleNamespace(engine_host="127.0.0.1", engine_port=8770))
+                           server=SimpleNamespace(engine_host="127.0.0.1", engine_port=8780))
 
 
 def _fake(tmp_path: Path) -> str:
@@ -63,7 +63,7 @@ def test_off_by_default_and_auto_picks_the_configured_default():
     assert endpoint.pick(_settings(default="hermes"), None).name == "hermes"
     assert endpoint.pick(_settings(), "nope") is None
     assert endpoint.model_for(_settings(), PiHarness()) == "qwen3.8:27b-pi"
-    assert endpoint.base_url(_settings()) == "http://127.0.0.1:8770/v1" and endpoint.uses_own_api(_settings())
+    assert endpoint.base_url(_settings()) == "http://127.0.0.1:8780/v1" and endpoint.uses_own_api(_settings())
     assert not endpoint.uses_own_api(_settings(base_url="http://127.0.0.1:8080/v1/"))
 
 

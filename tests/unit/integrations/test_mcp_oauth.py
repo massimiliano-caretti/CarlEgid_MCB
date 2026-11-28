@@ -26,8 +26,8 @@ from engine.security.guards import url_guard
 
 MCP = "https://mcp.example.com/mcp"
 AS = "https://auth.example.com"
-REDIRECT = "http://127.0.0.1:8771/"
-PORTS = {8770, 8771}
+REDIRECT = "http://127.0.0.1:8781/"
+PORTS = {8780, 8781}
 DNS = {"mcp.example.com": "93.184.216.34", "auth.example.com": "93.184.216.35", "evil.example.com": "93.184.216.36",
        "internal.example.com": "10.0.0.5", "metadata.example.com": "169.254.169.254", "localhost": "127.0.0.1"}
 
@@ -316,7 +316,7 @@ def run_problem(url, **options):
 
 @pytest.mark.parametrize("url", [
     "http://169.254.169.254/latest/meta-data/", "http://metadata.example.com/", "http://[::ffff:169.254.169.254]/",
-    "http://127.0.0.1:8770/api/settings", "http://localhost:8771/", "http://[::1]:8770/",
+    "http://127.0.0.1:8780/api/settings", "http://localhost:8781/", "http://[::1]:8780/",
     "file:///etc/passwd", "gopher://mcp.example.com/", "http://user:pass@mcp.example.com/mcp", "http://0.0.0.0/",
     "http://224.0.0.1/",
 ])
@@ -336,7 +336,7 @@ def test_owner_typed_private_addresses_are_allowed_but_not_for_server_controlled
     ({"resource": {"authorization_servers": ["http://169.254.169.254"]}}, "refused"),
     ({"resource": {"authorization_servers": ["https://internal.example.com"]}}, "refused"),
     ({"resource": {"authorization_servers": ["http://auth.example.com"]}}, "refused"),           # not https
-    ({"metadata": {"token_endpoint": "http://127.0.0.1:8770/api/settings"}}, "refused"),
+    ({"metadata": {"token_endpoint": "http://127.0.0.1:8780/api/settings"}}, "refused"),
     ({"metadata": {"registration_endpoint": "https://internal.example.com/register"}}, "refused"),
     ({"metadata": {"authorization_endpoint": "javascript:alert(1)"}}, "refused"),
     ({"www_authenticate": 'Bearer resource_metadata="http://169.254.169.254/latest/meta-data"'}, "refused"),
@@ -352,7 +352,7 @@ def test_server_controlled_oauth_addresses_pass_the_guard(tmp_path, overrides, r
 def test_mcp_address_pointing_at_carlegid_is_refused(tmp_path):
     servers = FakeServers()
     with pytest.raises(OAuthError, match="CarlEgid itself"):
-        asyncio.run(manager_for(servers, tmp_path).start("remote", {"url": "http://127.0.0.1:8770/mcp", "oauth": {}},
+        asyncio.run(manager_for(servers, tmp_path).start("remote", {"url": "http://127.0.0.1:8780/mcp", "oauth": {}},
                                                          "owner", REDIRECT))
     assert servers.requests == []
 
@@ -398,7 +398,7 @@ def test_plain_remote_connector_pointing_at_carlegid_is_refused(monkeypatch):
     from engine.integrations import mcp_bridge
 
     monkeypatch.setattr(url_guard, "protected_ports", lambda: PORTS)
-    connection = mcp_bridge.McpServerConnection("loop", {"url": "http://127.0.0.1:8770/mcp"})
+    connection = mcp_bridge.McpServerConnection("loop", {"url": "http://127.0.0.1:8780/mcp"})
     asyncio.run(connection.start())
     assert connection.status == mcp_bridge.STATUS_ERROR
     assert "CarlEgid itself" in (connection.error or "")
@@ -435,7 +435,7 @@ def test_routes_bind_the_flow_to_the_account_that_started_it(api, tmp_path):
     manager = _use_fake_servers(api, servers, tmp_path)
     _, alice = _register(api, "alice")          # both connect from this computer: both are owners
     _, bob = _register(api, "bob")
-    started = api.post("/api/mcp/oauth/remote/start", json={"origin": "http://127.0.0.1:8771"}, headers=alice)
+    started = api.post("/api/mcp/oauth/remote/start", json={"origin": "http://127.0.0.1:8781"}, headers=alice)
     assert started.status_code == 200, started.text
     query = parse_qs(urlsplit(started.json()["authorization_url"]).query)
     servers.challenge = query["code_challenge"][0]
@@ -450,7 +450,7 @@ def test_routes_bind_the_flow_to_the_account_that_started_it(api, tmp_path):
 def test_routes_complete_the_sign_in_and_record_the_account(api, tmp_path):
     servers = FakeServers()
     manager = _use_fake_servers(api, servers, tmp_path)
-    started = api.post("/api/mcp/oauth/remote/start", json={"origin": "http://127.0.0.1:8771"}).json()
+    started = api.post("/api/mcp/oauth/remote/start", json={"origin": "http://127.0.0.1:8781"}).json()
     query = parse_qs(urlsplit(started["authorization_url"]).query)
     servers.challenge = query["code_challenge"][0]
     done = api.post("/api/mcp/oauth/complete", json={"state": query["state"][0], "code": "good-code"})
@@ -461,8 +461,8 @@ def test_routes_complete_the_sign_in_and_record_the_account(api, tmp_path):
     assert manager.vault.get("owner", "remote") is None
 
 
-@pytest.mark.parametrize("origin", ["https://evil.example.com:8771", "http://127.0.0.1:9999", "http://127.0.0.1:8771/x",
-                                    "javascript:alert(1)", "http://user@127.0.0.1:8771"])
+@pytest.mark.parametrize("origin", ["https://evil.example.com:8781", "http://127.0.0.1:9999", "http://127.0.0.1:8781/x",
+                                    "javascript:alert(1)", "http://user@127.0.0.1:8781"])
 def test_redirect_must_be_this_interface(api, tmp_path, origin):
     _use_fake_servers(api, FakeServers(), tmp_path)
     assert api.post("/api/mcp/oauth/remote/start", json={"origin": origin}).status_code == 400
@@ -478,7 +478,7 @@ def test_lan_users_cannot_use_the_oauth_routes(isolated_settings, tmp_path):
         user, member = _register(local, "member")
         assert user["role"] != "admin"
     with TestClient(create_app(), client=("192.168.1.50", 50000)) as lan:
-        for method, path, body in (("post", "/api/mcp/oauth/remote/start", {"origin": "http://192.168.1.10:8771"}),
+        for method, path, body in (("post", "/api/mcp/oauth/remote/start", {"origin": "http://192.168.1.10:8781"}),
                                    ("post", "/api/mcp/oauth/complete", {"state": "x", "code": "y"}),
                                    ("delete", "/api/mcp/oauth/remote", None)):
             response = getattr(lan, method)(path, headers=member, **({"json": body} if body else {}))

@@ -30,7 +30,7 @@ from engine.security.guards.url_guard import url_problem
 from engine.security.permissions import path_rules
 from engine.security.permissions import permission_rules as rules
 
-PROTECTED_PORTS = (8770, 8771)                  # CarlEgid's default engine / interface ports
+PROTECTED_PORTS = (8780, 8781)                  # CarlEgid's default engine / interface ports
 
 
 def _injection_detect(case: dict) -> tuple[bool, str]:

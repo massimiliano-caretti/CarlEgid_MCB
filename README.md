@@ -11,7 +11,7 @@ The synthetic persons are described in functional terms only (docs/CLAIMS.md, "W
 ## Quick start
 
 ```bash
-scripts/launch/start_carlegid.sh          # starts engine + interface and opens the browser on http://127.0.0.1:8771
+scripts/launch/start_carlegid.sh          # starts engine + interface and opens the browser on http://127.0.0.1:8781
 scripts/launch/stop_carlegid.sh           # stops everything (refused while a chat runs or a person sleeps: --force)
 scripts/launch/stop_chats.sh              # stops every chat turn running now (every user's); CarlEgid keeps running
 carlegid start | stop | open | status     # the same from anywhere, once scripts/install/install_cli.sh has run
@@ -25,7 +25,11 @@ the commands run in PowerShell and each one asks for confirmation. macOS: `scrip
 
 ## Install
 
-Every way (script, Homebrew, winget, Docker, and the GPU builds beyond Ollama): [docs/INSTALL.md](docs/INSTALL.md).
+**One step:** Windows: double-click `Install CarlEgid.cmd`. macOS: double-click `Install CarlEgid.command`. Linux:
+`./install.sh`. One plan with every download and its size, one question, then everything (Python environments, Ollama,
+a model that fits your GPU, the icon), and CarlEgid opens. Run it again to repair or update; your data are never touched.
+
+Every other way (script, Homebrew, winget, Docker, and the GPU builds beyond Ollama): [docs/INSTALL.md](docs/INSTALL.md).
 
 ```bash
 scripts/install/install_engine.sh --dry-run        # the plan: what would be created and installed
@@ -62,7 +66,7 @@ Requirements already set up on this machine:
 Interface and engine are separate applications that communicate only over HTTP.
 
 ```
-interface/  (port 8771)             engine/  (port 8770; ~3,160 Python files, measured 2026-11-07)
+interface/  (port 8781)             engine/  (port 8780; ~3,160 Python files, measured 2026-11-07)
  index.html, css/, js/   ──HTTP/SSE──▶  api/          FastAPI routes and response contracts (+ OpenAI-compatible /v1)
                                        app/          the container (EngineServices), startup, feature profiles
                                        agents/       chat runner and turn phases, agentic loop, delegation, modes,
@@ -149,7 +153,7 @@ to the current user.
 
 Several people can use CarlEgid **at the same time** from a phone, a tablet or other PCs on the same network.
 It is enabled in `config/settings.yaml` with `server.lan_access: true`; then restart CarlEgid, which shows
-the address to open on the other devices (e.g. `https://192.168.1.10:8771`). The same address appears in
+the address to open on the other devices (e.g. `https://192.168.1.10:8781`). The same address appears in
 Settings → Users and network.
 
 | Who | What they can do |
@@ -382,7 +386,7 @@ settings).
 
 ## Integration with VS Code / Codex
 
-The engine exposes an OpenAI-compatible API on `http://127.0.0.1:8770/v1`:
+The engine exposes an OpenAI-compatible API on `http://127.0.0.1:8780/v1`:
 
 - `model: "carlegid"` → the full CarlEgid agent (the conversations appear in the history);
 - any other name (e.g. `qwen3-coder:30b`) → forwarded directly to Ollama, with the client's tools.
@@ -392,7 +396,7 @@ Codex configuration (`~/.codex/config.toml`):
 ```toml
 [model_providers.carlegid]
 name = "CarlEgid"
-base_url = "http://127.0.0.1:8770/v1"
+base_url = "http://127.0.0.1:8780/v1"
 wire_api = "chat"
 
 [profiles.carlegid]
@@ -468,7 +472,7 @@ Installation: `scripts/install/install_browser_extension.sh` (packs `dist/browse
 steps; `--open` opens the browser's extensions page): in `chrome://extensions` turn on "Developer mode" and "Load
 unpacked" the folder `integrations/browser-carlegid`; in Firefox use `about:debugging` > "Load Temporary Add-on".
 Pairing: CarlEgid **Settings > Integrations > Generate a token**, paste it in the options of the extension with
-the engine address (`http://127.0.0.1:8770`, or the LAN address when multi-user network access is on; with HTTPS
+the engine address (`http://127.0.0.1:8780`, or the LAN address when multi-user network access is on; with HTTPS
 open the engine address once in the browser to accept the certificate). The token is shown once and only its hash
 is stored; generating a new one revokes the old one. Network rules stay the same: nothing from the Internet; from
 another device of the network the token must belong to a signed-in account, with the restrictions of network
@@ -601,7 +605,7 @@ scripts/dev/check_ui.sh                                      # interface without
 
 - Logs: `data/logs/engine.log`, `data/logs/interface.log`, `data/comfyui.log`
 - If the engine seems stuck: `kill -USR1 $(cat data/run/engine.pid)` writes the stack of all the threads to the log.
-- Status and resources: `curl http://127.0.0.1:8770/api/health` (liveness: the engine answers; it never waits for
+- Status and resources: `curl http://127.0.0.1:8780/api/health` (liveness: the engine answers; it never waits for
   Ollama or ComfyUI, their keys are the last cached check), `/api/ready` (owner / local: each component ready,
   starting, degraded, missing or failed, with the reason; HTTP 503 while starting or when Ollama, the model list or
   the scheduler failed) and `/api/system/resources`.

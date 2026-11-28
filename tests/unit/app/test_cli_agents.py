@@ -23,7 +23,7 @@ from carlegid_cli import agents, app, client as client_module  # noqa: E402
 from carlegid_cli.client import EngineError  # noqa: E402
 
 KEY = "sk-secret-1234"
-BASE = "https://127.0.0.1:8770"
+BASE = "https://127.0.0.1:8780"
 CONFIGS = {"base_url": BASE, "trust": {"node": {"NODE_EXTRA_CA_CERTS": "/ca.pem"}, "bundle": {"SSL_CERT_FILE": "/ca.pem"}},
            "clients": [{"id": "claude_code", "text": f"export ANTHROPIC_BASE_URL={BASE}\nexport ANTHROPIC_AUTH_TOKEN={KEY}\n"
                                                      "export ANTHROPIC_MODEL=m\n"}]}

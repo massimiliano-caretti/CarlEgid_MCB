@@ -11,7 +11,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 CHAT = sys.argv[1]
-URL = sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8771/"
+URL = sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8781/"
 CSS = ".messages .turn { content-visibility: auto; contain-intrinsic-size: auto 400px; }"
 MEASURE = r"""
 async (css) => {

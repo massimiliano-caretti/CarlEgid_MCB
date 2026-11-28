@@ -142,7 +142,7 @@ def test_access_guard_paths_and_urls(services):
     assert check("read_file", {"path": "../../../config/settings.yaml"})
     assert check("read_file", {"path": str(other.workspace / "outputs" / "x.txt")})          # someone else's chat
     assert check("run_shell", {"command": "ls"})                                            # access to the computer
-    assert check("fetch_webpage", {"url": "http://127.0.0.1:8770/api/conversations"})
+    assert check("fetch_webpage", {"url": "http://127.0.0.1:8780/api/conversations"})
     assert check("fetch_webpage", {"url": "http://192.168.1.1/"})
     assert check("fetch_webpage", {"url": "file:///etc/passwd"})
     assert check("create_document", {"filename": "../../evil.docx"})

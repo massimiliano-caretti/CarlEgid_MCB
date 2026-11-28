@@ -19,8 +19,8 @@ def _server(monkeypatch, config: Path):
 
 
 def test_the_local_overlay_reaches_the_interface_server(tmp_path, monkeypatch):
-    (tmp_path / "settings.yaml").write_text("server:\n  lan_access: false\n  interface_port: 8771\n", encoding="utf-8")
+    (tmp_path / "settings.yaml").write_text("server:\n  lan_access: false\n  interface_port: 8781\n", encoding="utf-8")
     server = _server(monkeypatch, tmp_path / "settings.yaml")
-    assert server.load_settings()["server"] == {"lan_access": False, "interface_port": 8771}
+    assert server.load_settings()["server"] == {"lan_access": False, "interface_port": 8781}
     (tmp_path / "settings.local.yaml").write_text("server:\n  lan_access: true\n", encoding="utf-8")
-    assert server.load_settings()["server"] == {"lan_access": True, "interface_port": 8771}   # merged, not replaced
+    assert server.load_settings()["server"] == {"lan_access": True, "interface_port": 8781}   # merged, not replaced

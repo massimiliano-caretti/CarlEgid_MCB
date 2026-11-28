@@ -59,9 +59,9 @@ class CarlEgidSettings : PersistentStateComponent<CarlEgidSettings.SettingsState
  *    (IDE password safe), else CARLEGID_TOKEN, else "token" of ~/.config/carlegid/cli.json, exactly as the CLI reads it.
  */
 object EngineConfig {
-    const val DEFAULT_ENGINE_URL = "https://127.0.0.1:8770"
-    const val DEFAULT_INTERFACE_URL = "https://127.0.0.1:8771"
-    private val LOCAL_ENGINES = listOf("https://127.0.0.1:8770", "http://127.0.0.1:8770")
+    const val DEFAULT_ENGINE_URL = "https://127.0.0.1:8780"
+    const val DEFAULT_INTERFACE_URL = "https://127.0.0.1:8781"
+    private val LOCAL_ENGINES = listOf("https://127.0.0.1:8780", "http://127.0.0.1:8780")
 
     @Volatile
     private var detected: String? = null
@@ -95,10 +95,10 @@ object EngineConfig {
         return url.trimEnd('/')
     }
 
-    /** The web interface: the setting, else the engine's scheme and host on the interface port (8771). */
+    /** The web interface: the setting, else the engine's scheme and host on the interface port (8781). */
     fun interfaceUrl(path: String = ""): String {
         val configured = CarlEgidSettings.getInstance().state.interfaceUrl.trim().ifBlank { null }
-        val base = configured ?: engineUrl().replace(Regex(":8770$"), ":8771")
+        val base = configured ?: engineUrl().replace(Regex(":8780$"), ":8781")
         return base.trimEnd('/') + path
     }
 

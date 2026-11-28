@@ -7,7 +7,7 @@ each device and the browser stops warning; when the computer's addresses change,
 certificate with the same authority and the devices keep trusting it.
 
 - The certificate to install: `data/tls/authority/authority.pem`, also downloadable from any device at
-  `https://<computer-address>:8771/api/tls/authority.crt`.
+  `https://<computer-address>:8781/api/tls/authority.crt`.
 - Its private key `data/tls/authority/authority_key.pem` never leaves `data/tls/authority/` (mode 0600). Whoever had
   it could sign certificates your devices trust: never copy it anywhere.
 - The server certificate lasts 825 days (the most Apple devices accept) and is signed again 30 days before its end.

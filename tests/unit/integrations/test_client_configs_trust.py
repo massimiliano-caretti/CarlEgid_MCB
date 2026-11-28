@@ -9,7 +9,7 @@ from engine.integrations import client_configs as cc
 
 
 def _settings(tmp_path, tls: bool):
-    return SimpleNamespace(server=SimpleNamespace(tls_enabled=tls, engine_port=8770),
+    return SimpleNamespace(server=SimpleNamespace(tls_enabled=tls, engine_port=8780),
                            paths=SimpleNamespace(data_dir=tmp_path))
 
 

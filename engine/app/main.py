@@ -375,7 +375,7 @@ def create_app() -> FastAPI:
                        extra_host_names=extra_names,
                        trusted_proxies=tuple(getattr(settings.server, "trusted_proxy", None) or ())
                        + (("127.0.0.1/32", "::1/128") if getattr(settings.server, "single_address", False) else ()))
-    # The interface is opened at an address of this computer (on the network e.g. https://192.168.1.10:8771)
+    # The interface is opened at an address of this computer (on the network e.g. https://192.168.1.10:8781)
     app.add_middleware(InterfaceCorsMiddleware, interface_port=port, lan_access=lan_access, extra_host_names=extra_names)
     # Browser extension: its origins are allowed on /api/browser/ only (outermost, before the CORS of the interface)
     app.add_middleware(BrowserExtensionCorsMiddleware, allowed_origins=extension_origins)

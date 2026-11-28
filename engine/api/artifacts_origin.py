@@ -55,7 +55,7 @@ def artifacts_base(hostname: str | None, server: Any) -> str | None:
 def interface_ancestor(hostname: str | None, server: Any) -> str:
     """The one origin allowed to frame a page of the artifacts origin: the interface at the same host name."""
     scheme = "https" if getattr(server, "tls_enabled", False) else "http"
-    return f"{scheme}://{_host_part(hostname or '127.0.0.1')}:{int(getattr(server, 'interface_port', 8771))}"
+    return f"{scheme}://{_host_part(hostname or '127.0.0.1')}:{int(getattr(server, 'interface_port', 8781))}"
 
 
 def _clean_query(raw: bytes) -> bytes:

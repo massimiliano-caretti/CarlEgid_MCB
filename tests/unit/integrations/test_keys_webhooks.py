@@ -24,7 +24,7 @@ from engine.integrations.webhooks import (EVENT_COMPLETED, SIGNATURE_HEADER, TIM
 
 LOCAL = ("127.0.0.1", 50000)
 LAN = ("192.168.1.50", 50001)
-OWN_PORTS = {8770, 8771, 11434}
+OWN_PORTS = {8780, 8781, 11434}
 
 
 def run(coro):
@@ -93,7 +93,7 @@ def test_targets_public_lan_own_services_and_metadata(fake_dns):
     assert "local network" in run(check_target("http://n8n.lan:5678/webhook", False, OWN_PORTS))
     assert run(check_target("http://n8n.lan:5678/webhook", True, OWN_PORTS)) is None
     assert run(check_target("http://127.0.0.1:5678/hook", True, OWN_PORTS)) is None                # n8n on this PC
-    assert "own services" in run(check_target("http://127.0.0.1:8770/api/x", True, OWN_PORTS))
+    assert "own services" in run(check_target("http://127.0.0.1:8780/api/x", True, OWN_PORTS))
     assert "own services" in run(check_target("http://localhost:11434/api/x", True, OWN_PORTS))
     for url in ("http://169.254.169.254/latest/meta-data", "http://224.0.0.1/x", "http://[fe80::1]/x"):
         assert run(check_target(url, True, OWN_PORTS)) is not None, url                           # never

@@ -36,7 +36,7 @@ only), and the FUNDAMENTAL rule: CarlEgid never deletes or empties a user file/f
    internal planning codes (I61, D4...) in code comments.
 
 ## Shared environment
-- A real CarlEgid instance may run on ports 8770/8771: never stop, restart or call it; never run start/stop scripts
+- A real CarlEgid instance may run on ports 8780/8781: never stop, restart or call it; never run start/stop scripts
   or smoke_live.py; never load Ollama models (mock them as the existing tests do).
 - Do not run the full test suite (the coordinator does); run the relevant files.
 - Other groups edit other areas in parallel. Shared files (engine/core/settings.py, config/settings.yaml,

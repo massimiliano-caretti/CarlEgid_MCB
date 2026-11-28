@@ -30,10 +30,10 @@ const calls = [];
 const client = { request: async (url, options) => {
   calls.push({ url, method: options?.method || "GET", body: options?.body || null });
   if (url === "/api/connectors") return view;
-  if (url.endsWith("/oauth/start")) return { authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=s", redirect_uri: "http://localhost:8771/" };
+  if (url.endsWith("/oauth/start")) return { authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=s", redirect_uri: "http://localhost:8781/" };
   return { ...view.connectors[0], secret: "file" };
 } };
-globalThis.location = { origin: "http://localhost:8771", search: "", assign() {} };
+globalThis.location = { origin: "http://localhost:8781", search: "", assign() {} };
 const dialog = () => document.getElementById("dialog-layer");
 const byTag = (root, tag) => walk(root).filter((n) => n.tagName === tag);
 """
@@ -119,7 +119,7 @@ setInterval(() => {
 }, 0);                                   // the harness ends with process.exit(0)
 const { startConnectorSignIn, completeConnectorSignIn, CONNECTOR_OAUTH_PENDING } = await import("__JS__/components/connectors_dialog.js");
 const assigned = [];
-const location = { origin: "http://localhost:8771", assign: (url) => assigned.push(url) };
+const location = { origin: "http://localhost:8781", assign: (url) => assigned.push(url) };
 await startConnectorSignIn(view.connectors[2], client, "cid", "", location);
 await completeConnectorSignIn(client, new URLSearchParams("state=s1&code=c1"));
 console.log(JSON.stringify({ stored, key: CONNECTOR_OAUTH_PENDING, assigned, calls: calls.slice(-2) }));
@@ -128,7 +128,7 @@ console.log(JSON.stringify({ stored, key: CONNECTOR_OAUTH_PENDING, assigned, cal
     assert out["assigned"] == ["https://accounts.google.com/o/oauth2/v2/auth?state=s"]
     assert out["calls"] == [
         {"url": "/api/connectors/google/oauth/start", "method": "POST",
-         "body": {"origin": "http://localhost:8771", "client_id": "cid", "client_secret": ""}},
+         "body": {"origin": "http://localhost:8781", "client_id": "cid", "client_secret": ""}},
         {"url": "/api/connectors/oauth/complete", "method": "POST", "body": {"state": "s1", "code": "c1", "error": ""}}]
 
 

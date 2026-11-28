@@ -123,22 +123,22 @@ def test_embedding_is_off_until_the_owner_turns_it_on(isolated_settings):
         link = _ok(client.post(f"/api/artifacts/{aid}/share", json={"visibility": "shared"}))["share_url"]
         pages = _origin_client(client.app, client=("192.168.1.50", 50002))
         ancestors = lambda url: _get(pages, url).headers["content-security-policy"].split("frame-ancestors ")[1]
-        assert made["embed"] is False and ancestors(link) == "http://testserver:8771"
+        assert made["embed"] is False and ancestors(link) == "http://testserver:8781"
         # never "any site" (the owner, 2026-11-16): embedding needs at least one named site
         assert client.put(f"/api/artifacts/{aid}/link", json={"embed": True}).status_code == 400
-        assert ancestors(link) == "http://testserver:8771"
+        assert ancestors(link) == "http://testserver:8781"
         named = _ok(client.put(f"/api/artifacts/{aid}/link", json={"embed": True,
                                                                      "embed_origins": ["https://blog.example.org"]}))
         assert named["embed"] is True and named["embed_origins"] == ["https://blog.example.org"]
-        assert ancestors(link) == "http://testserver:8771 https://blog.example.org"
+        assert ancestors(link) == "http://testserver:8781 https://blog.example.org"
         assert _get(pages, link).headers["content-security-policy"].startswith("sandbox allow-scripts")   # still opaque
-        assert ancestors(_ok(client.get(f"/api/artifacts/{aid}"))["view_url"]) == "http://testserver:8771"
+        assert ancestors(_ok(client.get(f"/api/artifacts/{aid}"))["view_url"]) == "http://testserver:8781"
         assert client.put(f"/api/artifacts/{aid}/link", json={"embed_origins": ["javascript:x"]}).status_code == 400
         cleared = _ok(client.put(f"/api/artifacts/{aid}/link", json={"embed_origins": []}))     # the last site gone
-        assert cleared["embed"] is False and ancestors(link) == "http://testserver:8771"
+        assert cleared["embed"] is False and ancestors(link) == "http://testserver:8781"
         _ok(client.put(f"/api/artifacts/{aid}/link", json={"embed": True, "embed_origins": ["https://a.example.org"]}))
         _ok(client.put(f"/api/artifacts/{aid}/link", json={"embed": False}))
-        assert ancestors(link) == "http://testserver:8771"
+        assert ancestors(link) == "http://testserver:8781"
 
 
 def test_folders(isolated_settings):

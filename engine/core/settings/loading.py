@@ -138,7 +138,7 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # (loopback only unless http_allow_network), an owner's API key per request, http_origins = browser origins
     # allowed besides none, http_sessions = open sessions at most
     "mcp_serve": {"tools": [], "allow_modifying": [], "ask_agent": False, "agents": [], "agents_modifying": [],
-                  "revision_2026": True, "http": False, "http_host": "127.0.0.1", "http_port": 8789,
+                  "prompts": True, "revision_2026": True, "http": False, "http_host": "127.0.0.1", "http_port": 8789,
                   "http_origins": [], "http_allow_network": False, "http_sessions": 8},
     # MCP connectors (engine/integrations/mcp_bridge.py): reconnect = a connected server that stops is started again
     # (1, 2, 4... s, at most reconnect_max_s, at most reconnect_attempts times in a row; off = its tools stay removed);

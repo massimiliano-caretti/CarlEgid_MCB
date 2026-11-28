@@ -9,7 +9,8 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PYTHON="${CARLEGID_PYTHON:-$HOME/miniforge3/envs/chatbot_llm/bin/python}"
+# the installer's choice (.carlegid-python, scripts/install/setup_carlegid.py), else the usual Miniforge environment
+PYTHON="${CARLEGID_PYTHON:-$(head -n 1 "$PROJECT_DIR/.carlegid-python" 2>/dev/null || echo "$HOME/miniforge3/envs/chatbot_llm/bin/python")}"
 [ -x "$PYTHON" ] || PYTHON="$(command -v python3 || echo python3)"   # no such environment: the python3 of the PATH
 CONFIG_FILE="${CARLEGID_CONFIG:-$PROJECT_DIR/config/settings.yaml}"
 case "$CONFIG_FILE" in /*) ;; *) CONFIG_FILE="$PWD/$CONFIG_FILE" ;; esac
@@ -43,8 +44,8 @@ DATA_DIR="$(data_dir)"
 RUN_DIR="$DATA_DIR/run"
 LOG_DIR="$DATA_DIR/logs"
 mkdir -p "$RUN_DIR" "$LOG_DIR"
-ENGINE_PORT="$(read_setting engine_port 8770)"
-INTERFACE_PORT="$(read_setting interface_port 8771)"
+ENGINE_PORT="$(read_setting engine_port 8780)"
+INTERFACE_PORT="$(read_setting interface_port 8781)"
 LAN_ACCESS="$(read_setting lan_access false)"
 SCHEME="http"
 if [ "$LAN_ACCESS" = "true" ] && [ "$(read_setting https true)" = "true" ]; then

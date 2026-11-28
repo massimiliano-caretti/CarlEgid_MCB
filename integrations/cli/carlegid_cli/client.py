@@ -34,7 +34,7 @@ from carlegid_cli.sse import events_from_lines, json_event
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 # CARLEGID_CLI_CONFIG: another file (like CARLEGID_HISTORY for the history; the tests never touch the user's own)
 CLI_CONFIG = Path(os.environ.get("CARLEGID_CLI_CONFIG") or Path.home() / ".config" / "carlegid" / "cli.json")
-DEFAULT_ENGINE_URL = "http://127.0.0.1:8770"
+DEFAULT_ENGINE_URL = "http://127.0.0.1:8780"
 
 
 class EngineError(Exception):
@@ -86,7 +86,7 @@ def engine_url_from_settings(settings_file: Path | None = None) -> str:
     if host in {"0.0.0.0", "::", ""}:
         host = "127.0.0.1"
     try:
-        port = int(server.get("engine_port") or 8770)
+        port = int(server.get("engine_port") or 8780)
     except (TypeError, ValueError):
         raise EngineError(0, f"server.engine_port in {path} is not a port number: {server.get('engine_port')!r}") from None
     scheme = "https" if server.get("lan_access") and server.get("https", True) else "http"

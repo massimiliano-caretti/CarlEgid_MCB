@@ -41,7 +41,7 @@ def world(monkeypatch, tmp_path):
         return process
 
     async def answers(url):
-        return alive["up"] and url == "http://127.0.0.1:8776"
+        return alive["up"] and url == "http://127.0.0.1:8786"
 
     async def operation(url, name, arguments, timeout):
         posts.append((url, name, arguments))
@@ -75,8 +75,8 @@ def world(monkeypatch, tmp_path):
 
 def test_every_operation_and_the_embed_page_go_to_the_private_instance():
     settings = SimpleNamespace(integrations={"avatar_photo": {"enabled": True}})
-    assert avatar_photo.base_url(settings) == "http://127.0.0.1:8776"
-    assert avatar_photo.view(settings, True)["embed_url"] == "http://127.0.0.1:8776/embed"
+    assert avatar_photo.base_url(settings) == "http://127.0.0.1:8786"
+    assert avatar_photo.view(settings, True)["embed_url"] == "http://127.0.0.1:8786/embed"
     assert "8765" not in avatar_photo.view(SimpleNamespace(integrations={}), False)["embed_url"]
     other = SimpleNamespace(integrations={"avatar_photo": {"port": 8899}})
     assert avatar_photo.base_url(other) == "http://127.0.0.1:8899"
@@ -87,8 +87,8 @@ def test_every_operation_and_the_embed_page_go_to_the_private_instance():
 def test_the_versioned_defaults_never_point_at_the_studio():
     from engine.core.settings.integration_sections import AvatarPhotoSection
 
-    assert AvatarPhotoSection().url == "" and AvatarPhotoSection().port == 8776
-    assert avatar_photo.DEFAULTS["url"] == "" and avatar_photo.DEFAULTS["port"] == 8776
+    assert AvatarPhotoSection().url == "" and AvatarPhotoSection().port == 8786
+    assert avatar_photo.DEFAULTS["url"] == "" and avatar_photo.DEFAULTS["port"] == 8786
 
 
 # --------------------------------------------------------------------------- #
@@ -98,7 +98,7 @@ def test_the_versioned_defaults_never_point_at_the_studio():
 def test_started_muted_with_her_photo_its_port_and_carlegids_own_storage(world):
     assert asyncio.run(avatar_photo.ready(world.settings))
     (process,) = world.spawned
-    assert process.line == ["/opt/bin/avasynper_mcb", "serve", "--host", "127.0.0.1", "--port", "8776", "--mute",
+    assert process.line == ["/opt/bin/avasynper_mcb", "serve", "--host", "127.0.0.1", "--port", "8786", "--mute",
                             "--image", str(world.photo.resolve())]
     storage = process.options["env"][avatar_instance.STORAGE_ENV]
     assert storage == str((world.data / "avatar_photo" / "heads").resolve())
@@ -154,9 +154,9 @@ def test_an_orphan_of_a_crashed_engine_is_stopped_only_when_it_is_ours(world, mo
     pid_file = tmp_path / "avatar_photo.pid"
     pid_file.write_text("31337\n")
     monkeypatch.setattr(avatar_instance, "process_cmdline", lambda pid: ["/usr/bin/vim", "notes.txt"])
-    assert world.instance.reap_orphan(pid_file, 8776) is False and world.killed == []
+    assert world.instance.reap_orphan(pid_file, 8786) is False and world.killed == []
     pid_file.write_text("31337\n")
     monkeypatch.setattr(avatar_instance, "process_cmdline", lambda pid: [
-        "/usr/bin/python3", "/opt/bin/avasynper_mcb", "serve", "--port", "8776", "--mute"])
-    assert world.instance.reap_orphan(pid_file, 8776) and world.killed == [(31337, False)]
+        "/usr/bin/python3", "/opt/bin/avasynper_mcb", "serve", "--port", "8786", "--mute"])
+    assert world.instance.reap_orphan(pid_file, 8786) and world.killed == [(31337, False)]
     assert not pid_file.exists()

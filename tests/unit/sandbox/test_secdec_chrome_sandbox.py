@@ -109,7 +109,7 @@ def test_2026_10_29_the_browser_refuses_carlegid_s_own_api_and_link_local(monkey
 
     monkeypatch.setattr(headless_browser.asyncio, "create_subprocess_exec", fake_exec)
     monkeypatch.setattr(headless_browser, "find_browser", lambda: "/usr/bin/chrome")
-    for url in ("http://127.0.0.1:8770/api/chat-active", "http://169.254.169.254/latest/meta-data"):
+    for url in ("http://127.0.0.1:8780/api/chat-active", "http://169.254.169.254/latest/meta-data"):
         with pytest.raises(RuntimeError):
             asyncio.run(headless_browser.dump_rendered_dom(url))
     assert not seen

@@ -100,7 +100,7 @@ def _interface(**options):
     sys.path.insert(0, str(PROJECT_ROOT / "interface"))
     import serve_interface
 
-    handler = partial(serve_interface.InterfaceRequestHandler, engine_port=8770, scheme="http", **options)
+    handler = partial(serve_interface.InterfaceRequestHandler, engine_port=8780, scheme="http", **options)
     server = serve_interface.InterfaceServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, serve_interface
@@ -121,10 +121,10 @@ def test_interface_server_refuses_foreign_host_names():
     server, module = _interface(extra_host_names=("carlegid.home.lan",))
     try:
         port = server.server_address[1]
-        for host in (f"127.0.0.1:{port}", f"localhost:{port}", "192.168.1.10:8771", "[::1]:8771",
-                     "carlegid.home.lan:8771", "app.localhost"):
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}", "192.168.1.10:8781", "[::1]:8781",
+                     "carlegid.home.lan:8781", "app.localhost"):
             assert _status(port, host) == 200, host
-        assert _status(port, "attacker.example:8771") == 421
+        assert _status(port, "attacker.example:8781") == 421
         assert _status(port, "carlegid.home.lan.attacker.example") == 421
         assert module.host_allowed(None) and not module.host_allowed("")
     finally:

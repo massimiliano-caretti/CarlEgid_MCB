@@ -31,7 +31,7 @@ def test_each_kind_is_masked_and_counted(text, kind):
 
 
 @pytest.mark.parametrize("text", [
-    "dates 03-10-2026 and 2026-10-21 at 12:00", "ip 192.168.0.1, port 8770", "ts 1729500000, 000123456",
+    "dates 03-10-2026 and 2026-10-21 at 12:00", "ip 192.168.0.1, port 8780", "ts 1729500000, 000123456",
     "x = 3.14159; size 3000000 bytes; v3.12.4", "12 passed in 0.03s", "matrix 300 1000 2000",
     "bench@example.invalid and noreply@example.com", "def max(a): return Admin(a)",
 ])

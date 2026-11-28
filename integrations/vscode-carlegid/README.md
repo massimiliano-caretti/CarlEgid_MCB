@@ -1,7 +1,7 @@
 # CarlEgid for VS Code
 
 Connects VS Code to the local assistant CarlEgid. Plain JavaScript, no build step, no dependencies; it talks only
-to the engine's address (`carlegid.engineUrl`, default `auto`: `https://127.0.0.1:8770`, then `http://`).
+to the engine's address (`carlegid.engineUrl`, default `auto`: `https://127.0.0.1:8780`, then `http://`).
 
 ## Connection and sign-in (0.17.0)
 

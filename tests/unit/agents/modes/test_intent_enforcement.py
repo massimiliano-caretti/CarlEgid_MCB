@@ -75,7 +75,10 @@ def test_read_only_tools(services):
 def test_external_tool_set_is_registered():
     from engine.tools.framework.registry import ToolRegistry
 
+    from engine.tools.orchestration.external_chats import ExternalChatSendTool, ExternalChatsTool
+
     names = {tool.name for tool in ToolRegistry().all()}
+    names |= {ExternalChatsTool.name, ExternalChatSendTool.name}   # registered by the chat runner when agent_bridge is on
     assert {"send_email", "git_push", "forge_pr", "calendar_add_event", "calendar_delete_event",
             "schedule_task"} <= EXTERNAL_TOOLS
     assert EXTERNAL_TOOLS - {"schedule_reminder"} <= names        # schedule_reminder: tool of the remote channels

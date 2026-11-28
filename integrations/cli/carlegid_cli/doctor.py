@@ -55,7 +55,7 @@ def local_checks(engine_url: str, engine_error: str, project: str | None = None)
     """What can be checked without the engine (it is not reachable)."""
     rows = [_row("engine", "fail", "Engine", engine_error, "carlegid start")]
     parsed = urllib.parse.urlparse(engine_url)
-    host, port = parsed.hostname or "127.0.0.1", parsed.port or 8770
+    host, port = parsed.hostname or "127.0.0.1", parsed.port or 8780
     try:
         with socket.create_connection((host, port), timeout=0.5):
             rows.append(_row("port_engine", "warn", "Engine port", f"something listens on {host}:{port} but does not answer as CarlEgid"))

@@ -33,8 +33,8 @@ from engine.integrations.mcp_oauth import McpOAuthManager, TokenVault
 from engine.security.permissions.permission_manager import PermissionManager
 from engine.tools.framework.registry import ToolRegistry
 
-ORIGIN = "http://127.0.0.1:8771"
-PORTS = {8770, 8771}
+ORIGIN = "http://127.0.0.1:8781"
+PORTS = {8780, 8781}
 DNS = {"oauth2.googleapis.com": "142.250.180.10", "accounts.google.com": "142.250.180.11"}
 SECRET = "tok-very-secret-1234567890"
 
@@ -182,7 +182,7 @@ def test_network_users_cannot_see_or_change_connectors(isolated_settings):
                                    ("put", "/api/connectors/todoist/secret", {"secret": "x"}),
                                    ("delete", "/api/connectors/todoist/secret", None),
                                    ("post", "/api/connectors/google/oauth/start",
-                                    {"origin": "http://192.168.1.10:8771", "client_id": "c"}),
+                                    {"origin": "http://192.168.1.10:8781", "client_id": "c"}),
                                    ("post", "/api/connectors/oauth/complete", {"state": "x"})):
             answer = getattr(lan, method)(path, headers=headers, **({"json": body} if body is not None else {}))
             assert answer.status_code == 403, (path, answer.text)

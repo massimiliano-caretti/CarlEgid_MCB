@@ -5,7 +5,7 @@ script in place of the engine's reply, so no chat of the owner is read or writte
 of the main thread (the longest is what the person feels: the page does not answer meanwhile), the JS heap and the DOM nodes after drawing, the frames while scrolling from the bottom to the top
 and back, and one more answer appended at the end (the cost of a turn in a long chat).
 
-    python bench/interface/long_chat_profile.py [--messages 1000] [--url http://127.0.0.1:8771] [--json out.json]
+    python bench/interface/long_chat_profile.py [--messages 1000] [--url http://127.0.0.1:8781] [--json out.json]
 
 Needs the running interface (carlegid start) and Playwright's Chromium (already used by the browser bench).
 """
@@ -133,7 +133,7 @@ async def profile(url: str, count: int) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--url", default="http://127.0.0.1:8771/")
+    parser.add_argument("--url", default="http://127.0.0.1:8781/")
     parser.add_argument("--messages", type=int, nargs="+", default=[100, 1000])
     parser.add_argument("--json", default="")
     args = parser.parse_args()

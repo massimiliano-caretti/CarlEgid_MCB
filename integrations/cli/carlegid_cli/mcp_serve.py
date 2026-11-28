@@ -17,8 +17,8 @@ basic/versioning, compatibility matrix "Dual-era | Legacy | Works"). Everything 
 
   client -> server
     initialize       {protocolVersion, capabilities, clientInfo} -> {protocolVersion, capabilities: {tools:
-                     {listChanged: false}, resources: {}} (the list is never announced as changed: no notification is
-                     sent; no resource subscriptions), serverInfo, instructions}
+                     {listChanged: false}, resources: {}, prompts: {listChanged: false}} (no list is ever announced as
+                     changed: no notification is sent; no resource subscriptions), serverInfo, instructions}
     ping             -> {}
     tools/list       {cursor?} -> {tools, nextCursor?}: pages of PAGE_SIZE tools; an unknown cursor is -32602
                      (2025-11-25 server/utilities/pagination). Each descriptor keeps only the fields of the negotiated
@@ -44,6 +44,10 @@ basic/versioning, compatibility matrix "Dual-era | Legacy | Works"). Everything 
     resources/read   {uri} -> {contents}: one of those results only (POST /api/mcp-serve/resource); anything else is
                      -32602 "Resource not found" (2025-11-25 server/resources)
     resources/templates/list -> {resourceTemplates: []}
+    prompts/list     -> {prompts}: the owner's saved prompts (prompt-<name>, its {{variables}} as arguments) and custom
+                     agents (agent-<name>, argument task) (GET /api/mcp-serve/prompts; integrations.mcp_serve.prompts)
+    prompts/get      {name, arguments} -> {description, messages}; an unknown name or a missing required argument is
+                     -32602 (2025-11-25 server/prompts "Error Handling")
     notifications/cancelled {requestId}: the call is stopped in the engine (POST /api/mcp-serve/cancel), a permission
                      question still open for it is withdrawn (a refusal), and no response is sent (2025-11-25
                      basic/utilities/cancellation)
@@ -99,11 +103,14 @@ STRUCTURED_FROM = "2025-06-18"            # structuredContent and elicitation ex
 INPUT_ERRORS_AS_RESULTS_FROM = "2025-11-25"
 PAGE_SIZE = 100
 RESOURCE_METHODS = ("resources/list", "resources/read", "resources/templates/list")
+PROMPT_METHODS = ("prompts/list", "prompts/get")
 RESOURCE_NOT_FOUND = INVALID_PARAMS                  # 2025-11-25 server/resources: "Resource not found" is -32602
 LINK_FIELDS = ("uri", "name", "title", "mimeType", "size")
 NORMAL_CHOICES = ((ALLOW_ONCE, "Allow once"), (ALLOW_ALWAYS, "Always allow in this session"), (DENY, "Deny"))
 DESTRUCTIVE_CHOICES = ((CONFIRM_DESTRUCTIVE, "Yes, do it"), (DENY, "No"))
 PROGRESS_TEXT_CHARS = 300
+# the capabilities of every revision (no list is ever announced as changed: no notification is sent)
+CAPABILITIES = {"tools": {"listChanged": False}, "resources": {}, "prompts": {"listChanged": False}}
 INSTRUCTIONS = ("Tools of CarlEgid, a local assistant. Every call follows CarlEgid's permission policies: an action "
                 "that needs permission is asked to the user, and a refusal is final.")
 
@@ -220,7 +227,8 @@ class McpServer(AcpServer):
     def handlers(self) -> dict[str, Callable[[dict], Any]]:
         legacy = {"initialize": self.initialize, "ping": lambda params: {}, "tools/list": self.list_tools,
                   "tools/call": self.call_tool,
-                  **{name: (lambda params, name=name: self.resource_method(name, params)) for name in RESOURCE_METHODS}}
+                  **{name: (lambda params, name=name: self.resource_method(name, params)) for name in RESOURCE_METHODS},
+                  **{name: (lambda params, name=name: self.prompt_method(name, params)) for name in PROMPT_METHODS}}
         method = getattr(self._request, "modern_method", None)
         return legacy if method is None else {method: self.modern.route(method, legacy)}
 
@@ -311,7 +319,7 @@ class McpServer(AcpServer):
         self.client_name = str(info.get("name") or "")[:60]
         self.initialized = True
         return {"protocolVersion": self.protocol_version,
-                "capabilities": {"tools": {"listChanged": False}, "resources": {}},
+                "capabilities": CAPABILITIES,
                 "serverInfo": {"name": "carlegid", "title": "CarlEgid", "version": __version__},
                 "instructions": INSTRUCTIONS}
 
@@ -341,6 +349,21 @@ class McpServer(AcpServer):
             if exc.status == 404:
                 raise RpcError(RESOURCE_NOT_FOUND, exc.detail or "Resource not found", {"uri": uri}) from exc
             raise
+
+    def prompt_method(self, method: str, params: dict) -> dict:
+        """prompts/list, prompts/get: the owner's saved prompts and custom agents (engine/integrations/mcp_prompts.py)."""
+        if method == "prompts/list":
+            return {"prompts": (self.client.get("/api/mcp-serve/prompts") or {}).get("prompts") or []}
+        name, arguments = params.get("name"), params.get("arguments") or {}
+        if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+            raise RpcError(INVALID_PARAMS, "prompts/get needs a prompt name and an arguments object")
+        try:
+            answer = self.client.post("/api/mcp-serve/prompt", {"name": name, "arguments": arguments}) or {}
+        except EngineError as exc:
+            if exc.status in (400, 404):                    # 2025-11-25 server/prompts: invalid name or arguments
+                raise RpcError(INVALID_PARAMS, exc.detail or "Invalid prompt", {"name": name}) from exc
+            raise
+        return {key: answer[key] for key in ("description", "messages") if key in answer}
 
     def _conversation(self) -> str:
         """The CarlEgid chat of this session (created at the first call, in the project that holds the folder)."""

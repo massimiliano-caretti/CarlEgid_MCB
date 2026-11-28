@@ -24,7 +24,7 @@ test("the recorder follows the platform and the programs that exist", () => {
 test("a recording is posted as multipart form data with its language", async () => {
   let seen = null;
   const client = new EngineClient({
-    baseUrl: () => "http://127.0.0.1:8770",
+    baseUrl: () => "http://127.0.0.1:8780",
     fetchImpl: async (url, options) => {
       seen = { url, options };
       return { ok: true, status: 200, json: async () => ({ text: "ciao" }) };
@@ -32,7 +32,7 @@ test("a recording is posted as multipart form data with its language", async () 
   });
   const result = await client.upload("/api/speech/transcribe", "audio", Buffer.from("RIFF"), "voice.wav", { language: "it" });
   assert.deepEqual(result, { text: "ciao" });
-  assert.equal(seen.url, "http://127.0.0.1:8770/api/speech/transcribe");
+  assert.equal(seen.url, "http://127.0.0.1:8780/api/speech/transcribe");
   assert.ok(seen.options.body instanceof FormData);
   assert.equal(seen.options.body.get("language"), "it");
   assert.equal(seen.options.headers, undefined);                // the boundary header is set by fetch

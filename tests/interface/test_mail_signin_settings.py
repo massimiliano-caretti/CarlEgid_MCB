@@ -19,10 +19,10 @@ const calls = [];
 let status = { auth: "oauth2", state: "missing", provider: "microsoft", label: "Microsoft", tenant: "common" };
 const client = { request: async (url, options) => {
   calls.push({ url, method: options?.method || "GET", body: options?.body || null });
-  if (url === "/api/email/oauth/start") return { authorization_url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=s", redirect_uri: "http://localhost:8771/" };
+  if (url === "/api/email/oauth/start") return { authorization_url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=s", redirect_uri: "http://localhost:8781/" };
   return status;
 } };
-globalThis.location = { origin: "http://localhost:8771", search: "", assign() {} };
+globalThis.location = { origin: "http://localhost:8781", search: "", assign() {} };
 const stored = {};
 globalThis.sessionStorage = { setItem: (k, v) => { stored[k] = v; }, getItem: (k) => stored[k] ?? null, removeItem: (k) => { delete stored[k]; } };
 // the app's own yes/no dialog (askConfirm) answered "yes", as the user would (it replaced window.confirm)
@@ -67,12 +67,12 @@ console.log(JSON.stringify({ text, left: secret.value, secretType: secret.attrs.
   calls: calls.slice(1) }));
 """)
     assert "Mail account sign-in" in out["text"] and "Not signed in" in out["text"]
-    assert "http://localhost:8771/" in out["text"] and "Mobile and desktop applications" in out["text"]
+    assert "http://localhost:8781/" in out["text"] and "Mobile and desktop applications" in out["text"]
     assert out["secretType"] == "password" and out["left"] == ""                    # never kept in the page
     assert out["stored"] == {out["key"]: "1"}
     assert out["calls"] == [
         {"url": "/api/email/oauth/start", "method": "POST",
-         "body": {"origin": "http://localhost:8771", "client_id": "app-id", "client_secret": "s3cret"}},
+         "body": {"origin": "http://localhost:8781", "client_id": "app-id", "client_secret": "s3cret"}},
         {"url": "/api/email/oauth/complete", "method": "POST", "body": {"state": "s1", "code": "c1", "error": ""}}]
 
 

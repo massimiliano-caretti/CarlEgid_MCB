@@ -1,5 +1,31 @@
 # Installing CarlEgid
 
+## In one step (Linux, macOS, Windows)
+
+| System | Do this |
+|---|---|
+| Windows | double-click **`Install CarlEgid.cmd`** |
+| macOS | double-click **`Install CarlEgid.command`** (or `./install.sh` in Terminal) |
+| Linux | `./install.sh` in a terminal |
+
+It looks at the computer (system, memory, free disk, GPU), shows one plan with every download and its size, asks
+**one** question, then does everything:
+- Miniforge, when no conda is found: into your user folder, no administrator rights;
+- CarlEgid's two Python environments, with the exact, hash-checked package versions;
+- git (and bubblewrap on Linux) and Ollama, when missing;
+- a chat model that fits your GPU (`qwen3.5:9b` with 8 GB or more, else `qwen3.5:4b`) and the `bge-m3` embedding model;
+- the browser runtime of the web tools;
+- the `carlegid` command and the icon;
+- then it starts CarlEgid, checks that it answers, and opens it.
+
+Run it again to repair or update: what is there is kept, your data and your `config/settings.local.yaml` values are
+never changed (only missing keys are added). Options: `--yes` (no question), `--dry-run` (only the plan),
+`--model NAME`, `--no-models`, `--no-start`, `--profile minimal|coding`. Log: `data/logs/install.log`. The
+installer is `scripts/install/setup_carlegid.py`, the same on every system; `install.sh` and
+`scripts/install/bootstrap.ps1` only find or install conda and start it.
+
+## Other ways
+
 Four ways, one result: the engine and the web interface on this computer, models from Ollama (or CarlEgid's own
 llama.cpp backend), data in a folder of your own that upgrades never touch. Nothing installs or downloads a model,
 a voice or a llama.cpp build for you: you pick them.
@@ -13,7 +39,7 @@ a voice or a llama.cpp build for you: you pick them.
 | Docker (Linux) | `docker compose -f scripts/install/docker/compose.yaml up -d --build` | in the image, hash-locked | the `carlegid-state` volume |
 
 "Hash-locked": `requirements/engine.hashes.txt` with `pip --require-hashes`, so a downloaded package whose SHA-256
-differs from the one locked at release time is refused. Then open `carlegid open`, or http://127.0.0.1:8771.
+differs from the one locked at release time is refused. Then open `carlegid open`, or http://127.0.0.1:8781.
 
 ## Linux and macOS (script)
 

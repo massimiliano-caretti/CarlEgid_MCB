@@ -1,12 +1,12 @@
 /**
  * Interface configuration.
  * The engine address comes from /runtime-config.json (served by serve_interface.py);
- * when it is missing, the same machine on the default port 8770 is used.
+ * when it is missing, the same machine on the default port 8780 is used.
  * The answer is also kept in RUNTIME for the modules that need another of its addresses (artifacts_url: the
  * artifact pages' own origin, docs/ARTIFACTS.md §2; "" = off).
  */
 
-const DEFAULT_ENGINE_PORT = 8770;
+const DEFAULT_ENGINE_PORT = 8780;
 
 /** The last runtime configuration loaded (engine_url, engine_direct_url, artifacts_url). */
 export const RUNTIME = { artifacts_url: "" };

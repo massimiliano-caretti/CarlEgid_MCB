@@ -1,6 +1,6 @@
 """
 Anthropic-compatible API (Messages) to use CarlEgid from clients that speak the Anthropic protocol
-(Claude Code with ANTHROPIC_BASE_URL=http://127.0.0.1:8770, Cline/Continue "Anthropic" providers...).
+(Claude Code with ANTHROPIC_BASE_URL=http://127.0.0.1:8780, Cline/Continue "Anthropic" providers...).
 
   POST /v1/messages               - model "carlegid": runs the CarlEgid agent with its tools and memories
                                     (the conversation appears in the history); the client's tools are not used

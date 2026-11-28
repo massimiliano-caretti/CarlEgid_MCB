@@ -260,7 +260,7 @@ class StartEngine:
 def test_it_does_not_start_while_off_or_on_a_network_address(monkeypatch, options, listen, expected):
     monkeypatch.setattr(mcp_http, "EngineClient", lambda url, token=None: StartEngine(options))
     err = io.StringIO()
-    assert mcp_http.run_http("http://127.0.0.1:8770", "t", str(PROJECT_ROOT), listen, err=err) == 2
+    assert mcp_http.run_http("http://127.0.0.1:8780", "t", str(PROJECT_ROOT), listen, err=err) == 2
     assert expected in err.getvalue()
 
 

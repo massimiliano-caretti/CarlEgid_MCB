@@ -18,7 +18,7 @@ function fakeApp(responses, extra = {}) {
   return {
     requests,
     conversationId: "c1", busy: false, t,
-    interfaceUrl: (p) => `http://127.0.0.1:8771${p}`,
+    interfaceUrl: (p) => `http://127.0.0.1:8781${p}`,
     workspaceFolder: () => "/work/project",
     setConversation: async (id) => { requests.push(["setConversation", id]); },
     client: {

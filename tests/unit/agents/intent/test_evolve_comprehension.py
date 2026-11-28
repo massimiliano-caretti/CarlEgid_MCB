@@ -207,7 +207,7 @@ def test_live_configuration_ignores_overrides(staging_env, monkeypatch):
 
 
 def test_live_staging_section_never_reaches_a_staging_engine(tmp_path):
-    config = {"server": {"engine_port": 8770}, "paths": {"data_dir": "data"},
+    config = {"server": {"engine_port": 8780}, "paths": {"data_dir": "data"},
               "staging": {"prompt_overrides": {"clarify_first": "copied by hand"}}}
     staged = EH.staging_config(config, {}, 9001, 9002, tmp_path / "d")
     assert "staging" not in staged
@@ -246,7 +246,7 @@ def _runner(tmp_path, monkeypatch, returncode: int, payload: dict | None = None)
     monkeypatch.setattr(EC.subprocess, "run", fake_run)
     monkeypatch.setattr(EH.StagingBenchRunner, "_wait_ready", lambda self, *a: None)
     config = tmp_path / "settings.yaml"
-    config.write_text(yaml.safe_dump({"server": {"engine_port": 8770}, "paths": {"data_dir": "data"}}))
+    config.write_text(yaml.safe_dump({"server": {"engine_port": 8780}, "paths": {"data_dir": "data"}}))
     candidates = {"assume": {"quiet": "Guess {unknowns} quietly"}}
     runner = EC.ComprehensionRunner(tmp_path / "session", config, ["clr-a", "nq-b"], candidates, ["--effort", "fast"],
                                     log=lambda _: None)
@@ -264,7 +264,7 @@ def test_staging_runner_writes_the_overrides_and_parses_the_eval(tmp_path, monke
     assert engine_env[PO.STAGING_ENV] == "1" and calls[-1] == "terminate"
     staged = yaml.safe_load(Path(engine_env["CARLEGID_CONFIG"]).read_text())
     assert staged["staging"]["prompt_overrides"] == {"assume": "Guess {unknowns} quietly"}
-    assert staged["server"]["engine_port"] != 8770
+    assert staged["server"]["engine_port"] != 8780
     command = commands[0][0]
     assert command[command.index("--engine") + 1] == f"http://127.0.0.1:{staged['server']['engine_port']}"
     assert command[command.index("--case-id") + 1] == "clr-a,nq-b" and "--json" in command

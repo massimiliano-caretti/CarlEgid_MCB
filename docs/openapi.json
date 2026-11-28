@@ -7549,6 +7549,63 @@
     "title": "CurrentContext",
     "type": "object"
    },
+   "CustomConnectorBody": {
+    "description": "`carlegid mcp add` (Claude Code's `claude mcp add`): a server of the owner's own, not from the catalog.",
+    "properties": {
+     "args": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Args",
+      "type": "array"
+     },
+     "command": {
+      "default": "",
+      "title": "Command",
+      "type": "string"
+     },
+     "env": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Env",
+      "type": "object"
+     },
+     "headers": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Headers",
+      "type": "object"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "permission": {
+      "default": "ask",
+      "title": "Permission",
+      "type": "string"
+     },
+     "roots": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Roots",
+      "type": "array"
+     },
+     "url": {
+      "default": "",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CustomConnectorBody",
+    "type": "object"
+   },
    "DataBuilderCatalog": {
     "additionalProperties": true,
     "description": "The block kinds (fields, types, defaults), the recipes (the owner's, then the examples) and the defaults.",
@@ -12543,6 +12600,47 @@
     "title": "McpKey",
     "type": "object"
    },
+   "McpPrompt": {
+    "additionalProperties": true,
+    "properties": {
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "messages": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Messages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "messages"
+    ],
+    "title": "McpPrompt",
+    "type": "object"
+   },
+   "McpPrompts": {
+    "additionalProperties": true,
+    "properties": {
+     "prompts": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Prompts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "prompts"
+    ],
+    "title": "McpPrompts",
+    "type": "object"
+   },
    "McpResourceContents": {
     "additionalProperties": true,
     "properties": {
@@ -16293,34 +16391,6 @@
      "mode"
     ],
     "title": "ProjectTrustList",
-    "type": "object"
-   },
-   "PromptBody": {
-    "properties": {
-     "description": {
-      "default": "",
-      "title": "Description",
-      "type": "string"
-     },
-     "name": {
-      "default": "",
-      "title": "Name",
-      "type": "string"
-     },
-     "text": {
-      "title": "Text",
-      "type": "string"
-     },
-     "title": {
-      "default": "",
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "required": [
-     "text"
-    ],
-    "title": "PromptBody",
     "type": "object"
    },
    "PronunciationDictionary": {
@@ -24499,6 +24569,34 @@
     "title": "CommandBody",
     "type": "object"
    },
+   "engine__api__routes__integrations__agents__PromptBody": {
+    "properties": {
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "PromptBody",
+    "type": "object"
+   },
    "engine__api__routes__integrations__agents__RenderBody": {
     "properties": {
      "values": {
@@ -24800,6 +24898,25 @@
      "path"
     ],
     "title": "RepoBody",
+    "type": "object"
+   },
+   "engine__api__routes__integrations__mcp_serve__PromptBody": {
+    "properties": {
+     "arguments": {
+      "additionalProperties": true,
+      "title": "Arguments",
+      "type": "object"
+     },
+     "name": {
+      "maxLength": 200,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "PromptBody",
     "type": "object"
    },
    "engine__api__routes__integrations__plugins__ConsentBody": {
@@ -43769,6 +43886,84 @@
     "cli"
    ]
   },
+  "/api/mcp-serve/prompt": {
+   "post": {
+    "operationId": "read_prompt_api_mcp_serve_prompt_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__integrations__mcp_serve__PromptBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpPrompt"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Read Prompt",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/mcp-serve/prompts": {
+   "get": {
+    "operationId": "listed_prompts_api_mcp_serve_prompts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpPrompts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Listed Prompts",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
   "/api/mcp-serve/resource": {
    "post": {
     "operationId": "read_resource_api_mcp_serve_resource_post",
@@ -44493,9 +44688,56 @@
     ]
    },
    "x-clients": [
+    "cli",
     "python-client",
     "web"
    ]
+  },
+  "/api/mcp/servers/custom": {
+   "post": {
+    "description": "Adds the owner's own connector (custom_config checks it) and starts it, like a catalog one.",
+    "operationId": "add_custom_mcp_server_api_mcp_servers_custom_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomConnectorBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/McpServerEntry"
+         },
+         "title": "Response Add Custom Mcp Server Api Mcp Servers Custom Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Add Custom Mcp Server",
+    "tags": [
+     "system"
+    ]
+   }
   },
   "/api/mcp/servers/{name}": {
    "delete": {
@@ -50863,7 +51105,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/PromptBody"
+        "$ref": "#/components/schemas/engine__api__routes__integrations__agents__PromptBody"
        }
       }
      },
@@ -50998,7 +51240,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/PromptBody"
+        "$ref": "#/components/schemas/engine__api__routes__integrations__agents__PromptBody"
        }
       }
      },

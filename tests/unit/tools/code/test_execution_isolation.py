@@ -495,7 +495,7 @@ def test_a_stopped_python_session_still_settles_the_deletion_net(services, tmp_p
 def test_cgnat_addresses_are_not_public():
     from engine.core.platform.network import check_public_url
 
-    for url in ("http://100.64.1.2/", "http://100.127.255.1:8770/", "http://127.0.0.1/", "http://192.168.1.1/"):
+    for url in ("http://100.64.1.2/", "http://100.127.255.1:8780/", "http://127.0.0.1/", "http://192.168.1.1/"):
         assert asyncio.run(check_public_url(url)), url
     assert asyncio.run(check_public_url("http://8.8.8.8/")) is None
 

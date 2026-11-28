@@ -47,7 +47,7 @@ def test_off_by_default_and_an_absent_avasynper_is_not_an_error(monkeypatch):
     settings = SimpleNamespace(integrations={})
     assert avatar_photo.options(settings)["enabled"] is False
     view = avatar_photo.view(settings, False)
-    assert view["embed_url"] == "http://127.0.0.1:8776/embed" and view["reachable"] is False   # CarlEgid's own
+    assert view["embed_url"] == "http://127.0.0.1:8786/embed" and view["reachable"] is False   # CarlEgid's own
     closed = SimpleNamespace(integrations={"avatar_photo": {"enabled": True, "url": "http://127.0.0.1:9"}})
     assert asyncio.run(avatar_photo.send(closed, "blend_expressions", {"weights": {}})) is None
     assert asyncio.run(avatar_photo.reachable(closed)) is False

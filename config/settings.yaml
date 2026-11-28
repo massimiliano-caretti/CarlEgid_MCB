@@ -10,12 +10,12 @@
 
 server:
   engine_host: 127.0.0.1
-  engine_port: 8770          # engine (API)
-  interface_port: 8771       # web interface (separate static server)
-  artifacts_port: 8772       # artifact pages on their own origin (the engine listens here too; 0 = off)
+  engine_port: 8780          # engine (API)
+  interface_port: 8781       # web interface (separate static server)
+  artifacts_port: 8782       # artifact pages on their own origin (the engine listens here too; 0 = off)
   # --- Multi-user ---------------------------------------------------------
   # lan_access: true = CarlEgid can also be opened from the other devices on the local network
-  # (phone, tablet, other PCs) at https://<computer-address>:8771.
+  # (phone, tablet, other PCs) at https://<computer-address>:8781.
   # From this computer you have full powers; from the network an account is required and the
   # agent has no access to the computer (only the files of its own chats, only public websites).
   # Requests from the Internet are always refused.
@@ -2082,7 +2082,7 @@ speech:
   carlegid_voice_fallback: riccardo    # when carlegid_voice is not installed here (Piper it_IT-riccardo-x_low, male)
 
 integrations:
-  openai_api:                          # OpenAI-compatible API on http://127.0.0.1:8770/v1 (Codex, Continue, Cline...)
+  openai_api:                          # OpenAI-compatible API on http://127.0.0.1:8780/v1 (Codex, Continue, Cline...)
     api_key: ""                        # when set, clients must send it as a Bearer token; moved at start to the protected
                                        # file data/secrets/openai_api_key (or the CARLEGID_OPENAI_API_KEY variable)
     agent_model: ""                    # model used by the "carlegid" agent (empty = ollama.default_model)
@@ -2217,7 +2217,7 @@ integrations:
     enabled: false
     url: ""                            # "" = CarlEgid's own instance (127.0.0.1:<port>); set only to drive an
                                        # AvaSynPer CarlEgid does not start (e.g. the studio's 8765: they then share it)
-    port: 8776                         # CarlEgid's own instance's port (local only)
+    port: 8786                         # CarlEgid's own instance's port (local only)
     command: "avasynper_mcb"           # the program (PATH or a full path) started as `<command> serve --mute ...`
     storage_dir: ""                    # its 3D state; "" = the person's media folder avatar/heads (never AvaSynPer's
                                        # default folder, the studio's)
@@ -2263,6 +2263,8 @@ integrations:
     agents_modifying: []               # agents that keep their tools that can change something; the others run with
                                        # their read-only tools only. Every call's arguments are checked against the
                                        # tool's schema before it runs (MCP: "Servers MUST validate all tool inputs")
+    prompts: true                      # offer your saved prompts and custom agents as MCP prompts (prompts/list, the
+                                       # client's prompt menu; text only, nothing runs); false = no prompt offered
     revision_2026: true                # also speak the stateless MCP revision 2026-07-28 (server/discover; a permission
                                        # dialog becomes an input_required answer the client retries with the user's
                                        # choice). false = only the initialize revisions (2024-11-05 ... 2025-11-25)

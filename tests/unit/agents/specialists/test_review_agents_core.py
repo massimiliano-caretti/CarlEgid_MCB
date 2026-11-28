@@ -13,7 +13,7 @@ from types import SimpleNamespace
 def test_deep_research_never_follows_page_links_into_the_local_network():
     from engine.agents.specialists.deep_research import points_inside, relevant_links
 
-    links = [("battery chemistry", "http://127.0.0.1:8770/api/battery-chemistry"),
+    links = [("battery chemistry", "http://127.0.0.1:8780/api/battery-chemistry"),
              ("battery chemistry", "http://192.168.1.1/battery-chemistry"),
              ("battery chemistry", "http://localhost/battery-chemistry"),
              ("battery chemistry", "http://printer.local/battery-chemistry"),

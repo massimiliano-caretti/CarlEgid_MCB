@@ -20,7 +20,7 @@ from engine.integrations.openai_api_key import (KEY_ENV_VAR, effective_api_key, 
 KEY = "sk-carlegid-0123456789abcdef"
 
 SHARED = """server:
-  engine_port: 8771
+  engine_port: 8781
 integrations:
   openai_api:                          # OpenAI-compatible API
     api_key: "{key}"                        # when set, clients must send it

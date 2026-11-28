@@ -98,6 +98,7 @@ SERVER_INFO = {"name": "carlegid", "title": "CarlEgid", "version": __version__}
 CACHE_HINTS = {"ttlMs": 0, "cacheScope": "private"}
 INPUT_KEY = "permission"                        # the key of our one input request
 RESOURCE_METHODS = ("resources/list", "resources/read", "resources/templates/list")
+PROMPT_METHODS = ("prompts/list", "prompts/get")
 # No "always allow in this session": nothing chosen in one request may reach another (module docstring)
 MODERN_CHOICES = ((ALLOW_ONCE, "Allow once"), (DENY, "Deny"))
 MODERN_DESTRUCTIVE_CHOICES = ((CONFIRM_DESTRUCTIVE, "Yes, do it"), (DENY, "No"))
@@ -234,6 +235,9 @@ class ModernEra:
                 return self.call_tool(params, version, capabilities, info)
             if method in TASK_METHODS:
                 return self.tasks.handle(method, params, capabilities, info)
+            if method in PROMPT_METHODS:
+                listing = CACHE_HINTS if method == "prompts/list" else {}
+                return complete({**self.server.prompt_method(method, params), **listing})
             if method in RESOURCE_METHODS:
                 listing = CACHE_HINTS if method != "resources/read" else {}        # CacheableResult lists
                 return complete({**self.server.resource_method(method, params), **listing})
@@ -242,7 +246,8 @@ class ModernEra:
 
     def discover(self) -> dict:
         from carlegid_cli.mcp_serve import INSTRUCTIONS
-        capabilities = {"tools": {"listChanged": False}, "resources": {}, "extensions": {TASKS_EXTENSION: {}}}
+        from carlegid_cli.mcp_serve import CAPABILITIES
+        capabilities = {**CAPABILITIES, "extensions": {TASKS_EXTENSION: {}}}
         return complete({"supportedVersions": list(MODERN_VERSIONS), "capabilities": capabilities,
                          "instructions": INSTRUCTIONS, **CACHE_HINTS})
 

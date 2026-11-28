@@ -49,7 +49,7 @@ const client = fakeClient({
   "/api/artifacts/a1/link": (path, options) => ({ shared_version: options.body.shared_version ?? null, embed: Boolean(options.body.embed),
     embed_origins: options.body.embed_origins || [] }),
 });
-client.artifactsUrl = "http://pages:8772/";
+client.artifactsUrl = "http://pages:8782/";
 const artifact = { id: "a1", title: "Plan", visibility: "shared", share_url: "/a/a1/@tokentokentokentoken/", current_version: 4 };
 openArtifactShareDialog(client, artifact, null, { version: 3 });
 await tick(); await tick();
@@ -86,7 +86,7 @@ console.log(JSON.stringify({ before, afterAdd, finalMembers: members.map((m) => 
     assert out["linkCalls"] == [{"shared_version": 3},
                                 {"embed": True, "embed_origins": ["https://blog.example.org", "https://b.example.org"]}]
     assert out["offState"] == "false" and "on" in out["onClass"].split(" ")
-    assert out["snippet"].startswith('<iframe src="http://pages:8772/a/a1/@tokentokentokentoken/"')
+    assert out["snippet"].startswith('<iframe src="http://pages:8782/a/a1/@tokentokentokentoken/"')
     assert 'sandbox="allow-scripts allow-popups"' in out["snippet"]
 
 
@@ -98,7 +98,7 @@ const record = JSON.parse(JSON.stringify(RECORD));
 Object.assign(record.artifact, { is_owner: false, role: "editor", owner_name: "Ada", view_url: "/a/a1/@1.u2.sig/", frame_url: "/a/a1/@1.u2.sig/" });
 const client = fakeClient({ "/api/artifacts/a1/source": (path) => ({ path: "index.html",
   content: path.includes("version=2") ? "<p>old</p>" : "<p>new</p>\\n<p>more</p>" }), "/api/artifacts/a1": record });
-client.artifactsUrl = "http://pages:8772/";
+client.artifactsUrl = "http://pages:8782/";
 const viewer = await openArtifactViewer(client, "a1");
 const dialog = layer.lastElementChild;
 const frame = walk(dialog).find((n) => n.tagName === "iframe");

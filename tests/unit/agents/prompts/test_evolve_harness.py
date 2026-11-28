@@ -296,7 +296,7 @@ def test_reserved_bench_arguments_are_refused(tmp_path, config_dir):
 
 
 def test_staging_config_isolates_the_engine(tmp_path):
-    config = {"server": {"engine_port": 8770, "interface_port": 8771, "lan_access": True},
+    config = {"server": {"engine_port": 8780, "interface_port": 8781, "lan_access": True},
               "paths": {"data_dir": "data"}, "agent": {"verification": "standard"},
               "integrations": {"telegram": {"enabled": True}, "email": {"enabled": True}},
               "editor_completion": {"enabled": True}}
@@ -306,7 +306,7 @@ def test_staging_config_isolates_the_engine(tmp_path):
     assert staged["agent"]["verification"] == "thorough"
     assert staged["integrations"]["telegram"]["enabled"] is False and staged["integrations"]["email"]["enabled"] is False
     assert staged["editor_completion"]["enabled"] is False
-    assert config["server"]["engine_port"] == 8770                 # the live configuration is not modified
+    assert config["server"]["engine_port"] == 8780                 # the live configuration is not modified
 
 
 def test_staging_runner_refuses_when_the_bench_refuses(tmp_path, monkeypatch):

@@ -53,7 +53,7 @@ def own_base_url(settings: Any) -> str:
     server = getattr(settings, "server", None)
     host = str(getattr(server, "engine_host", "") or "127.0.0.1")
     host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
-    return f"http://{host}:{int(getattr(server, 'engine_port', 8770) or 8770)}/v1"
+    return f"http://{host}:{int(getattr(server, 'engine_port', 8780) or 8780)}/v1"
 
 
 def base_url(settings: Any) -> str:

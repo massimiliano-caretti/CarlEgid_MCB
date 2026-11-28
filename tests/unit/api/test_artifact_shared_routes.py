@@ -20,7 +20,7 @@ def test_shared_with_you_through_the_api(isolated_settings):
         ada, max_ = _register(client, "ada"), _register(client, "maxi")
         made = _ok(client.post("/api/artifacts", json=DOC, headers=ada))
         link = _ok(client.post(f"/api/artifacts/{made['id']}/share", json={"visibility": "shared"}, headers=ada))["share_url"]
-        opened = _ok(client.post("/api/artifacts/shared", json={"link": f"https://pc:8771{link}"}, headers=max_))
+        opened = _ok(client.post("/api/artifacts/shared", json={"link": f"https://pc:8781{link}"}, headers=max_))
         assert opened["shared_with_me"] is True and opened["owner_name"] == "ada" and opened["frame_url"] == link
         listed = _ok(client.get("/api/artifacts", params={"scope": "everything"}, headers=max_))["artifacts"]
         assert [(item["id"], item["is_owner"]) for item in listed] == [(made["id"], False)]

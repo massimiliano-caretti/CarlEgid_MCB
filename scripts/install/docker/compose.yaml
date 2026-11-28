@@ -4,7 +4,7 @@
 #      ... -f scripts/install/docker/compose.nvidia.yaml                              NVIDIA (Container Toolkit)
 #      ... -f scripts/install/docker/compose.rocm.yaml                                AMD (ROCm; set RENDER_GID)
 #      ... -f scripts/install/docker/compose.intel.yaml                               Intel (Vulkan; set RENDER_GID)
-#  Then open http://127.0.0.1:8771 on this computer.
+#  Then open http://127.0.0.1:8781 on this computer.
 #  Host networking (Linux): CarlEgid listens on this computer's loopback as in a normal install, so it can tell the
 #  owner at this computer from a device of the network (it refuses the Internet either way); nothing is published
 #  on other addresses unless server.lan_access is switched on. Ollama already running on this computer: start only

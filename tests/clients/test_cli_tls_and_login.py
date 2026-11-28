@@ -61,7 +61,7 @@ def test_a_wrong_pinned_authority_is_pinned_again_once(engine, config, tmp_path)
 
 
 def test_a_remote_host_is_always_verified(tmp_path):
-    made = local_tls.context("https://192.168.1.20:8770", tmp_path, None)
+    made = local_tls.context("https://192.168.1.20:8780", tmp_path, None)
     assert made.verify_mode.name == "CERT_REQUIRED" and made.check_hostname
 
 
@@ -100,6 +100,6 @@ def test_a_wrong_password_is_refused_and_nothing_is_saved(engine, config):
 
 def test_the_local_overlay_of_the_settings_is_read(tmp_path):
     settings = tmp_path / "settings.yaml"
-    settings.write_text("server:\n  engine_port: 8770\n  lan_access: false\n")
+    settings.write_text("server:\n  engine_port: 8780\n  lan_access: false\n")
     (tmp_path / "settings.local.yaml").write_text("server:\n  lan_access: true\n")
-    assert client_module.engine_url_from_settings(settings) == "https://127.0.0.1:8770"
+    assert client_module.engine_url_from_settings(settings) == "https://127.0.0.1:8780"

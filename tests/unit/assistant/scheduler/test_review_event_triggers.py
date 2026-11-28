@@ -25,7 +25,7 @@ def test_restricted_webpage_check_does_not_follow_a_redirect_to_a_private_addres
     def handler(request):
         reached.append(request.url.host)
         if request.url.host == "public.example":
-            return httpx.Response(302, headers={"Location": "http://127.0.0.1:8770/secret"})
+            return httpx.Response(302, headers={"Location": "http://127.0.0.1:8780/secret"})
         return httpx.Response(200, text="private data")
 
     async def fake_check(url):

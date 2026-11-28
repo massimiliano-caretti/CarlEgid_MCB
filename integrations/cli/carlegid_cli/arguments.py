@@ -55,6 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     from carlegid_cli.review import add_parser as add_review_parser
     add_review_parser(commands)
     add_launch_parsers(commands)
+    from carlegid_cli.connectors import add_parsers as add_connector_parsers
+    add_connector_parsers(commands)
     from carlegid_cli.training import add_parsers as add_training_parsers
     add_training_parsers(commands)
     doctor =commands.add_parser("doctor", help="health checks of CarlEgid (deterministic, no model used)",

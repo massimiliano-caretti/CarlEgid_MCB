@@ -1739,6 +1739,19 @@ export type CurrentContext = {
   [key: string]: any;
 };
 
+/** `carlegid mcp add` (Claude Code's `claude mcp add`): a server of the owner's own, not from the catalog. */
+export type CustomConnectorBody = {
+  args?: Array<string>;
+  command?: string;
+  env?: Record<string, any>;
+  headers?: Record<string, any>;
+  name: string;
+  permission?: string;
+  roots?: Array<string>;
+  url?: string;
+  [key: string]: any;
+};
+
 /** The block kinds (fields, types, defaults), the recipes (the owner's, then the examples) and the defaults. */
 export type DataBuilderCatalog = {
   defaults: Record<string, any>;
@@ -2948,6 +2961,17 @@ export type McpKey = {
   [key: string]: any;
 };
 
+export type McpPrompt = {
+  description?: string;
+  messages: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+export type McpPrompts = {
+  prompts: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 export type McpResourceContents = {
   contents: Array<Record<string, any>>;
   [key: string]: any;
@@ -3836,14 +3860,6 @@ export type ProjectTrustEntry = {
 export type ProjectTrustList = {
   mode: string;
   projects: Array<ProjectTrustEntry>;
-  [key: string]: any;
-};
-
-export type PromptBody = {
-  description?: string;
-  name?: string;
-  text: string;
-  title?: string;
   [key: string]: any;
 };
 
@@ -5790,6 +5806,14 @@ export type EngineApiRoutesFilesMediaCommandBody = {
   [key: string]: any;
 };
 
+export type EngineApiRoutesIntegrationsAgentsPromptBody = {
+  description?: string;
+  name?: string;
+  text: string;
+  title?: string;
+  [key: string]: any;
+};
+
 export type EngineApiRoutesIntegrationsAgentsRenderBody = {
   values?: Record<string, any>;
   [key: string]: any;
@@ -5855,6 +5879,12 @@ export type EngineApiRoutesIntegrationsForgeBotConfirmBody = {
 export type EngineApiRoutesIntegrationsForgeWatchRepoBody = {
   path: string;
   review_open?: boolean;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesIntegrationsMcpServePromptBody = {
+  arguments?: Record<string, any>;
+  name: string;
   [key: string]: any;
 };
 
