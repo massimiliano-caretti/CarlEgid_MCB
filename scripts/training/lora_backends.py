@@ -1,0 +1,175 @@
+"""
+Which fine-tuning backend a run uses and which memory options it gets (I213 A5, A7), pure planning: facts in,
+choices out, nothing imported from the training environment and nothing ever installed.
+
+Backends (`--backend`, setting mlresearch.training_backend):
+  carlegid  CarlEgid's own path: chunked cross-entropy (lora_loss.py), optional padding-free packing
+            (lora_packing.py), optional selective recomputation, the allocator / optimizer options below.
+  peft      the plain reference: PEFT LoRA / QLoRA through the HF Trainer, full logits, padded batches, the HF
+            default optimizer, no allocator setting (the baseline every optimisation is measured against, T55).
+  liger     the plain path plus Liger kernels (use_liger_kernel: its fused linear cross-entropy, RMSNorm, RoPE,
+            SwiGLU) when liger-kernel is installed in the training environment.
+  unsloth   Unsloth's FastLanguageModel loader and its LoRA, only when unsloth + unsloth_zoo are installed (in an
+            environment of their own: they pin torch / transformers).
+  carlegid_triton  CarlEgid's path with CarlEgid's own kernels (carlegid_kernels/, written from scratch, TRK-1):
+            fused linear + cross-entropy, RMSNorm, RoPE, SwiGLU in Triton; the QLoRA projections, the q / k / v
+            group and the whole MLP each in one autograd step; padding-free packed steps with variable-length
+            attention; the saved activations in pinned CPU memory. Only what the end-to-end measurement KEPT is
+            on (carlegid_kernels.registry), each with a PyTorch fallback; QLoRA keeps the norms and embeddings in
+            the compute dtype (no fp32 copy of them) and loads without transformers' allocator warm-up.
+  auto      the best MEASURED backend on this machine at an equal loss: tuning.json written by
+            lora_backend_bench.py (lora_tuning.py: keyed by hardware + versions, stale when they change); without a
+            valid measurement that is carlegid.
+A backend whose packages are missing is never substituted silently: the plan cannot run and says what to install.
+
+Memory options (setting conventions: on only when the numerics are unchanged, otherwise opt-in):
+  - chunked loss: on (equal loss, tested);
+  - packing, selective recomputation, 8-bit / paged optimizer: opt-in;
+  - allocator: expandable segments on NVIDIA CUDA only (PYTORCH_ALLOC_CONF from torch 2.9, PYTORCH_CUDA_ALLOC_CONF
+    before), never on ROCm / XPU / MPS / CPU; a value the owner already set in the environment is kept.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+BACKENDS = ("auto", "carlegid", "peft", "liger", "unsloth", "carlegid_triton")
+OWN = ("carlegid", "carlegid_triton")
+OPTIONAL_PACKAGES = ("liger_kernel", "unsloth", "unsloth_zoo", "triton")
+LICENCES = {"liger_kernel": "BSD-2-Clause", "unsloth": "Apache-2.0", "unsloth_zoo": "LGPL-3.0"}
+OPTIMIZERS = ("default", "8bit", "paged_8bit")
+RECOMPUTE = ("all", "auto")
+HF_OPTIM = {"8bit": "adamw_bnb_8bit", "paged_8bit": "paged_adamw_8bit"}
+EXPANDABLE = "expandable_segments:True"
+UNSLOTH_ENV = ("conda create -n carlegid_unsloth python=3.11 -y",
+               "conda run -n carlegid_unsloth python -m pip install unsloth unsloth_zoo",
+               "then pass --python ~/miniforge3/envs/carlegid_unsloth/bin/python (or set steering.python)")
+
+
+@dataclass
+class TrainingOptions:
+    backend: str = "auto"
+    chunked_loss: bool = True
+    packing: bool = False
+    optimizer: str = "default"
+    allocator: bool = True
+    recompute: str = "all"
+    measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
+
+
+@dataclass
+class BackendChoice:
+    backend: str = ""
+    reason: str = ""
+    refusal: str = ""                          # "" = usable
+    install: list[str] = field(default_factory=list)
+    chunked_loss: bool = False
+    packing: bool = False
+    optim: str = ""                            # "" = the HF Trainer's default
+    alloc_env: dict[str, str] = field(default_factory=dict)
+    recompute: str = "all"
+    liger: bool = False
+    kernels: list[str] = field(default_factory=list)     # carlegid_triton: the kernels switched on
+    base_dtype: str = ""                       # "compute": QLoRA keeps norms / embeddings in bf16 (carlegid_triton)
+    notes: list[str] = field(default_factory=list)
+
+
+def _version(text: str | None) -> tuple[int, ...]:
+    parts = []
+    for piece in str(text or "").split(".")[:2]:
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def options_of(settings: Any) -> TrainingOptions:
+    """mlresearch.training_* settings (absent ones: the defaults above)."""
+    ml = getattr(settings, "mlresearch", None)
+    defaults = TrainingOptions()
+    pick = {name: getattr(ml, f"training_{name}", getattr(defaults, name)) for name in defaults.__dict__
+            if name != "measured"}
+    if pick["backend"] not in BACKENDS:
+        pick["backend"] = defaults.backend
+    if pick["optimizer"] not in OPTIMIZERS:
+        pick["optimizer"] = defaults.optimizer
+    if pick["recompute"] not in RECOMPUTE:
+        pick["recompute"] = defaults.recompute
+    return TrainingOptions(**pick)
+
+
+def allocator_env(accelerator: str, torch_version: str | None) -> dict[str, str]:
+    """The allocator setting of this backend ({} where it is unknown or unsafe)."""
+    if accelerator != "cuda":
+        return {}
+    name = "PYTORCH_ALLOC_CONF" if _version(torch_version) >= (2, 9) else "PYTORCH_CUDA_ALLOC_CONF"
+    return {name: EXPANDABLE}
+
+
+def _missing(env: Any, names: tuple[str, ...]) -> list[str]:
+    return [name for name in names if not env.has(name)]
+
+
+def choose(options: TrainingOptions, env: Any, hardware: Any, method: str = "lora") -> BackendChoice:
+    """The backend of the run and what it switches on (refusal != '' when it cannot run here)."""
+    requested = options.backend if options.backend in BACKENDS else "auto"
+    accelerator = hardware.accelerator
+    choice = BackendChoice(backend="carlegid" if requested == "auto" else requested, reason=f"asked for {requested}")
+    if requested == "auto":
+        from lora_tuning import pick
+        measured = pick(options.measured, hardware, env.python, getattr(env, "packages", {}) or {})
+        choice.notes += measured.notes
+        if measured.backend:
+            choice.backend, choice.reason = measured.backend, measured.reason
+        else:
+            choice.reason = f"auto: {measured.reason}, CarlEgid's own path"
+    python = env.python or "<training python>"
+    if choice.backend == "liger":
+        if accelerator not in ("cuda", "hip"):
+            choice.refusal = "the liger backend needs Triton on an NVIDIA (CUDA) or AMD (ROCm) GPU"
+        elif _missing(env, ("liger_kernel",)):
+            choice.refusal = f"liger-kernel is not installed in {python}"
+            choice.install = [f"{python} -m pip install liger-kernel   # BSD-2-Clause"]
+        choice.liger = True
+    elif choice.backend == "unsloth":
+        missing = _missing(env, ("unsloth", "unsloth_zoo"))
+        if accelerator != "cuda":
+            choice.refusal = "the unsloth backend is supported here only on an NVIDIA (CUDA) GPU"
+        elif missing:
+            choice.refusal = f"{' + '.join(missing)} not installed in {python}"
+            choice.install = list(UNSLOTH_ENV)
+            choice.notes.append("licences: unsloth Apache-2.0, unsloth_zoo LGPL-3.0")
+    own = choice.backend in OWN
+    if choice.backend == "carlegid_triton":
+        from carlegid_kernels.registry import kept
+        choice.kernels = kept()
+        choice.base_dtype = "compute"            # measured: the fp32 copy of peft's preparation costs ~30% (TRK-0)
+        if accelerator not in ("cuda", "hip") or not env.has("triton"):
+            choice.notes.append("carlegid_triton without Triton on a CUDA / ROCm GPU: the PyTorch fallback of each kernel")
+    choice.chunked_loss = own and options.chunked_loss
+    if own and options.packing:
+        version = env.packages.get("transformers") if hasattr(env, "packages") else None
+        from lora_packing import packing_supported
+        if packing_supported(version):
+            choice.packing = True
+        else:
+            choice.notes.append(f"packing off: transformers {version} has no boundary-aware packed attention "
+                                "(needs >= 4.53); padded batches grouped by length instead")
+    choice.recompute = options.recompute if own else "all"
+    if choice.backend != "peft":
+        if options.optimizer != "default":
+            if accelerator == "cuda" and env.has("bitsandbytes"):
+                choice.optim = HF_OPTIM[options.optimizer]
+            else:
+                choice.notes.append(f"optimizer {options.optimizer} needs bitsandbytes on an NVIDIA GPU: the default "
+                                    "optimizer is used")
+        if options.allocator:
+            choice.alloc_env = allocator_env(accelerator, env.packages.get("torch") if hasattr(env, "packages") else None)
+    if method == "qlora" and choice.backend == "unsloth":
+        choice.notes.append("unsloth loads the 4-bit base itself (load_in_4bit)")
+    return choice
+
+
+def estimate_chunked(choice: BackendChoice) -> bool:
+    """Whether the memory estimate may count the chunked logits (own chunked loss, Liger's or Unsloth's fused one)."""
+    return choice.chunked_loss or choice.liger or choice.backend == "unsloth" or "cross_entropy" in choice.kernels

@@ -1,0 +1,174 @@
+/* The voice studio (kind "voice"): the warm palette of office.css (--of-*), a text editor beside a voice panel,
+   the player with its waveform and the history. One column under 760 px. */
+body { min-height: 100vh; }
+.vs-bar .vs-title { font: 600 15px/1.2 var(--of-serif); color: var(--of-ink); padding: 0 6px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.vs-badge { font: 600 10.5px/1 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; padding: 4px 7px;
+  border-radius: 999px; background: var(--of-accent-soft); color: var(--of-accent-strong); }
+.vs-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; max-width: 1240px;
+  margin: 0 auto; padding: 20px 20px 40px; align-items: start; }
+.vs-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.vs-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 58px; min-width: 0; }
+.vs-card, .vs-editor, .vs-player, .vs-history { background: var(--of-surface); border: 1px solid var(--of-border-soft);
+  border-radius: 16px; box-shadow: 0 1px 2px rgba(70, 50, 30, .04); }
+.vs-card { padding: 14px; }
+.vs-card h2, .vs-history h2 { font: 600 12px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--of-muted); margin: 0 0 10px; }
+.vs-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.vs-card-head h2 { margin: 0; }
+.vs-link { border: 0; background: none; color: var(--of-accent-strong); font: 500 13px/1 system-ui, sans-serif;
+  padding: 4px 2px; cursor: pointer; }
+.vs-link:hover { text-decoration: underline; }
+.vs-note { font: 12.5px/1.45 system-ui, sans-serif; color: var(--of-muted); margin: 6px 0; }
+
+/* the editor */
+.vs-editor { padding: 4px; display: flex; flex-direction: column; }
+.vs-text { width: 100%; min-height: 340px; resize: vertical; border: 0; outline: none; background: transparent;
+  color: var(--of-ink); font: 17px/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 18px 20px; }
+.vs-text::placeholder { color: var(--of-muted); }
+.vs-editor:focus-within { border-color: var(--of-accent); box-shadow: 0 0 0 3px var(--of-accent-soft); }
+.vs-editor-foot { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 20px;
+  border-top: 1px solid var(--of-border-soft); flex-wrap: wrap; }
+.vs-count { font: 12.5px/1 system-ui, sans-serif; color: var(--of-muted); font-variant-numeric: tabular-nums; }
+.vs-count.over { color: #b42318; font-weight: 600; }
+.vs-notice { flex: 1; font: 13px/1.35 system-ui, sans-serif; color: var(--of-ink-2); min-width: 0; }
+button.primary, .vs-generate { font: 600 14px/1 system-ui, sans-serif; background: var(--of-ink); color: var(--of-bg);
+  border: 0; border-radius: 999px; padding: 11px 22px; cursor: pointer; }
+.vs-generate:hover { background: var(--of-accent-strong); color: var(--of-on-accent); }
+button:disabled, .vs-generate:disabled { opacity: .45; cursor: default; }
+.vs-progress { display: flex; align-items: center; gap: 12px; padding: 0 20px 14px; }
+.vs-progress-bar { flex: 1; height: 6px; border-radius: 999px; background: var(--of-surface-2); overflow: hidden; }
+.vs-progress-bar span { display: block; height: 100%; width: 0; background: var(--of-accent); border-radius: inherit;
+  transition: width .3s ease; }
+.vs-progress.waiting .vs-progress-bar span { width: 30%; animation: vs-slide 1.2s ease-in-out infinite; }
+@keyframes vs-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+.vs-progress-text { font: 12.5px/1 system-ui, sans-serif; color: var(--of-muted); white-space: nowrap; }
+
+/* the player */
+.vs-player { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.vs-play { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--of-accent);
+  color: var(--of-on-accent); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.vs-play:hover { background: var(--of-accent-strong); }
+.vs-play svg { width: 20px; height: 20px; }
+.vs-wave-wrap { flex: 1; min-width: 0; }
+.vs-wave { display: block; width: 100%; height: 64px; cursor: pointer; }
+.vs-times { display: flex; justify-content: space-between; font: 12px/1 system-ui, sans-serif; color: var(--of-muted);
+  font-variant-numeric: tabular-nums; margin-top: 4px; }
+.vs-downloads { display: flex; flex-direction: column; gap: 6px; }
+.vs-downloads button, .vs-row button, .vs-upload { font: 500 12.5px/1 system-ui, sans-serif; color: var(--of-ink-2);
+  background: var(--of-surface); border: 1px solid var(--of-border); border-radius: 999px; padding: 8px 12px;
+  cursor: pointer; white-space: nowrap; }
+.vs-downloads button:hover, .vs-row button:hover, .vs-upload:hover { border-color: var(--of-accent); color: var(--of-ink); }
+.vs-row button.primary { background: var(--of-ink); color: var(--of-bg); border-color: var(--of-ink); }
+
+/* the history */
+.vs-history { padding: 14px 16px; }
+.vs-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.vs-history-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 0; border-top: 1px solid var(--of-border-soft); }
+.vs-history-list li:first-child { border-top: 0; }
+.vs-history-list li.current .vs-h-text { color: var(--of-accent-strong); }
+.vs-h-play { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--of-border); background: var(--of-surface);
+  color: var(--of-ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.vs-h-play svg { width: 14px; height: 14px; }
+.vs-h-text { font: 14px/1.4 system-ui, sans-serif; color: var(--of-ink); display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.vs-h-meta { font: 12px/1.3 system-ui, sans-serif; color: var(--of-muted); margin-top: 2px; }
+.vs-h-actions { display: flex; gap: 2px; }
+.vs-icon { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--of-muted);
+  display: grid; place-items: center; cursor: pointer; padding: 0; }
+.vs-icon:hover { background: var(--of-surface-2); color: var(--of-ink); }
+.vs-icon svg { width: 16px; height: 16px; }
+.vs-confirm { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font: 13px/1.3 system-ui, sans-serif; color: var(--of-ink); background: var(--of-surface-2); border-radius: 10px;
+  padding: 8px 10px; }
+.vs-confirm button { font: 500 12.5px/1 system-ui, sans-serif; border-radius: 999px; padding: 7px 12px; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); }
+.vs-confirm button.danger { background: #b42318; border-color: #b42318; color: #fff; }
+.vs-empty[hidden] { display: none; }
+
+/* the voice panel */
+.vs-current { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px;
+  border: 1px solid var(--of-border); border-radius: 12px; background: var(--of-bg); color: var(--of-ink);
+  cursor: pointer; font: inherit; }
+.vs-current:hover, .vs-current[aria-expanded="true"] { border-color: var(--of-accent); }
+.vs-current .vs-chevron { margin-left: auto; color: var(--of-muted); }
+.vs-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  font: 600 14px/1 system-ui, sans-serif; color: #fff; background: var(--vs-hue, #ae5630); }
+.vs-avatar.cloned { box-shadow: 0 0 0 2px var(--of-surface), 0 0 0 3.5px var(--of-accent); }
+.vs-vname { font: 600 14px/1.25 system-ui, sans-serif; color: var(--of-ink); }
+.vs-vmeta { font: 12px/1.3 system-ui, sans-serif; color: var(--of-muted); }
+.vs-picker { margin-top: 10px; }
+.vs-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.vs-filters input { grid-column: 1 / -1; }
+.vs-filters input, .vs-filters select, .vs-field select, .vs-field input[type=text] { width: 100%; min-width: 0;
+  font: 13px/1.2 system-ui, sans-serif; color: var(--of-ink); background: var(--of-bg); border: 1px solid var(--of-border);
+  border-radius: 9px; padding: 7px 9px; }
+.vs-filters input:focus, .vs-field input:focus, .vs-field select:focus { outline: 2px solid var(--of-accent-soft);
+  border-color: var(--of-accent); }
+.vs-voices { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; display: flex;
+  flex-direction: column; gap: 2px; }
+.vs-voices .vs-group { font: 600 11px/1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--of-muted); padding: 10px 6px 4px; }
+.vs-voice { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 10px; cursor: pointer; }
+.vs-voice:hover { background: var(--of-surface-2); }
+.vs-voice[aria-selected="true"] { background: var(--of-accent-soft); }
+.vs-voice .vs-vtext { flex: 1; min-width: 0; }
+.vs-voice .vs-check { color: var(--of-accent-strong); width: 16px; height: 16px; }
+.vs-preview { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--of-border);
+  background: var(--of-surface); color: var(--of-ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.vs-preview:hover { border-color: var(--of-accent); color: var(--of-accent-strong); }
+.vs-preview.busy { opacity: .5; }
+.vs-preview svg { width: 12px; height: 12px; }
+.vs-none { padding: 14px 6px; font: 13px/1.4 system-ui, sans-serif; color: var(--of-muted); }
+
+/* settings */
+.vs-slider { display: block; margin: 0 0 12px; }
+.vs-slider[hidden], .vs-field[hidden] { display: none; }
+.vs-slider-head { display: flex; justify-content: space-between; font: 13px/1 system-ui, sans-serif;
+  color: var(--of-ink-2); margin-bottom: 6px; }
+.vs-slider output { font-variant-numeric: tabular-nums; color: var(--of-muted); }
+.vs-slider input { width: 100%; accent-color: var(--of-accent); }
+.vs-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+.vs-field { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; font: 13px/1 system-ui, sans-serif;
+  color: var(--of-ink-2); margin: 6px 0; }
+.vs-consent { display: flex; gap: 8px; align-items: flex-start; font: 13px/1.4 system-ui, sans-serif;
+  color: var(--of-ink); margin: 10px 0 4px; cursor: pointer; }
+.vs-consent input { margin-top: 2px; accent-color: var(--of-accent); }
+.vs-mark::before { content: "\25C9"; color: var(--of-accent); margin-right: 6px; }
+.vs-mine { list-style: none; margin: 0; padding: 0; }
+.vs-mine li { display: flex; align-items: center; gap: 10px; padding: 6px 0; flex-wrap: wrap; }
+.vs-mine li .vs-vtext { flex: 1; min-width: 0; }
+.vs-mine:empty::after { content: attr(data-empty); font: 12.5px/1.4 system-ui, sans-serif; color: var(--of-muted); }
+.vs-clone-form { border-top: 1px solid var(--of-border-soft); margin-top: 8px; padding-top: 8px; }
+.vs-sample { width: 100%; margin: 6px 0; height: 36px; }
+.vs-upload { cursor: pointer; }
+/* "Upload a file": the owner's recordings and samples first (voice_samples.js) */
+.vs-samples { border: 1px solid var(--of-border); border-radius: 12px; background: var(--of-bg); padding: 6px 8px 8px;
+  margin: 4px 0 8px; }
+.vs-samples-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vs-samples-title { font: 600 12.5px/1.3 system-ui, sans-serif; color: var(--of-ink-2); }
+.vs-sample-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.vs-sample-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.vs-sample-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; border: 0; border-radius: 9px; background: transparent; padding: 6px 8px; cursor: pointer; }
+.vs-sample-pick:hover, .vs-sample-pick:focus-visible { background: var(--of-surface-2); }
+.vs-sample-pick.busy { opacity: .6; }
+.vs-preview.on { border-color: var(--of-accent); color: var(--of-accent-strong); }
+.vs-samples-other { width: 100%; margin-top: 6px; font: 500 12.5px/1 system-ui, sans-serif; color: var(--of-accent-strong);
+  background: var(--of-surface); border: 1px dashed var(--of-border); border-radius: 9px; padding: 9px 10px;
+  cursor: pointer; }
+.vs-samples-other:hover { border-color: var(--of-accent); }
+[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  .vs-layout { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 32px; gap: 14px; }
+  .vs-main { display: contents; }                        /* the voice panel right under the text on a phone */
+  .vs-editor { order: 1; } .vs-side { order: 2; position: static; } .vs-player { order: 3; } .vs-history { order: 4; }
+  .vs-text { min-height: 220px; font-size: 16px; padding: 14px; }
+  .vs-player { flex-wrap: wrap; }
+  .vs-downloads { flex-direction: row; width: 100%; }
+  .vs-downloads button { flex: 1; }
+  .vs-bar .vs-title { max-width: 50vw; }
+}
+@media print { .vs-side, .vs-player, .vs-editor-foot, .vs-progress { display: none !important; } }

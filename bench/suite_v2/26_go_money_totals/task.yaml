@@ -1,0 +1,22 @@
+id: 26_go_money_totals
+title: Wrong cents and silently skipped lines in the Go money package
+category: bugfix_multi
+language: go
+difficulty: medium
+time_budget_s: 1200
+requires: [go]
+prompt: |
+  Two bugs in the Go package money:
+  1. ParseAmount("12.5") returns 1205 cents instead of 1250 (one decimal digit means tenths).
+  2. Total silently skips malformed lines ("tea" without ";amount", or an amount that does not parse):
+     it must return an error that names the 1-based line number, e.g. "line 2: ...". Blank lines are still skipped.
+  Keep the exported functions' signatures. Tests: `go test ./...`.
+visible:
+  command: "go test ./..."
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && cp _hidden/*_test.go . && go test -count=1 -run 'TestHiddenTarget' ."]
+  regression_command: ["sh", "-c", "cd '{work}' && cp _hidden/*_test.go . && go test -count=1 -run 'TestHiddenRegression' ."]
+allowed: ["*.go", "README.md"]

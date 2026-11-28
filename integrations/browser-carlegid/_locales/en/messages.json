@@ -1,0 +1,264 @@
+{
+  "extName": {
+    "message": "Explain with CarlEgid",
+    "description": "Name of the extension"
+  },
+  "extDescription": {
+    "message": "Ask your local assistant CarlEgid to explain, summarize, translate or describe what you select on a page. Only what you select or ask about is sent."
+  },
+  "actionTitle": {
+    "message": "Ask CarlEgid about this page"
+  },
+  "menuExplain": {
+    "message": "Explain with CarlEgid",
+    "description": "Context menu item on selected text"
+  },
+  "menuSummarize": {
+    "message": "Summarize"
+  },
+  "menuTranslate": {
+    "message": "Translate"
+  },
+  "menuAsk": {
+    "message": "Ask CarlEgid…"
+  },
+  "menuDescribeImage": {
+    "message": "Describe this image"
+  },
+  "menuSummarizeLink": {
+    "message": "Summarize this page"
+  },
+  "menuSummarizeTab": {
+    "message": "Summarize the open page"
+  },
+  "labelExplain": {
+    "message": "Explain"
+  },
+  "labelSummarize": {
+    "message": "Summarize"
+  },
+  "labelTranslate": {
+    "message": "Translate"
+  },
+  "labelAsk": {
+    "message": "Question"
+  },
+  "labelDescribeImage": {
+    "message": "Describe image"
+  },
+  "labelSummarizePage": {
+    "message": "Summarize page"
+  },
+  "labelPageQuestion": {
+    "message": "Question about the page"
+  },
+  "labelFollowup": {
+    "message": "Follow-up"
+  },
+  "openOptions": {
+    "message": "Options"
+  },
+  "panelWaiting": {
+    "message": "Select text on a page, right-click and choose \"Explain with CarlEgid\" (or right-click an image or a link). The answer appears here."
+  },
+  "panelNotPaired": {
+    "message": "The extension is not paired with CarlEgid yet: open the options and paste the token from CarlEgid Settings > Integrations."
+  },
+  "panelThinking": {
+    "message": "CarlEgid is thinking…"
+  },
+  "panelBusy": {
+    "message": "Wait for the current answer to finish."
+  },
+  "panelUsingTool": {
+    "message": "Using: $TOOL$",
+    "placeholders": {
+      "tool": {
+        "content": "$1"
+      }
+    }
+  },
+  "panelErrorPrefix": {
+    "message": "Error:"
+  },
+  "panelPermission": {
+    "message": "CarlEgid asks for permission:"
+  },
+  "panelAllow": {
+    "message": "Allow once"
+  },
+  "panelDeny": {
+    "message": "Deny"
+  },
+  "panelStop": {
+    "message": "Stop"
+  },
+  "panelCopy": {
+    "message": "Copy"
+  },
+  "panelCopied": {
+    "message": "Copied"
+  },
+  "panelContinue": {
+    "message": "Continue in CarlEgid"
+  },
+  "panelFollowupPlaceholder": {
+    "message": "Ask a follow-up question…"
+  },
+  "panelSend": {
+    "message": "Send"
+  },
+  "panelCancel": {
+    "message": "Cancel"
+  },
+  "panelAskPrompt": {
+    "message": "Your question about the selected text:"
+  },
+  "panelAskPlaceholder": {
+    "message": "e.g. Is this claim correct?"
+  },
+  "panelPrivacy": {
+    "message": "Only what you select or ask is sent to CarlEgid. The extension reads a page only when you ask about it, and never acts on pages."
+  },
+  "panelPageTextSent": {
+    "message": "With the text of the page"
+  },
+  "panelSelectionSent": {
+    "message": "With the text selected on the page"
+  },
+  "popupTitle": {
+    "message": "Ask about this page"
+  },
+  "popupPlaceholder": {
+    "message": "Ask a question about this page…"
+  },
+  "popupAsk": {
+    "message": "Ask"
+  },
+  "popupIncludePage": {
+    "message": "Send the text of the page (or your selection)"
+  },
+  "popupPrivacy": {
+    "message": "The title and address of this page and, when checked, its text are sent with your question, read only when you click Ask."
+  },
+  "errorNotPaired": {
+    "message": "The extension is not paired: paste the token from CarlEgid Settings > Integrations in the options."
+  },
+  "errorUnreachable": {
+    "message": "CarlEgid is not reachable at $URL$. Is the engine running?",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Explain with CarlEgid: options"
+  },
+  "optionsPrivacy": {
+    "message": "Privacy: the extension sends to CarlEgid only what you explicitly select or ask (selected text, the title and address of the page, a link or an image) and, when you ask about the page, its text. It reads a page only when you click, never by itself, and never clicks or types on it."
+  },
+  "optConnection": {
+    "message": "Connection"
+  },
+  "optEngineUrl": {
+    "message": "Engine address"
+  },
+  "optEngineUrlHelp": {
+    "message": "Address of the CarlEgid engine: https://127.0.0.1:8770 on this computer, or the network address shown in CarlEgid settings."
+  },
+  "optToken": {
+    "message": "Pairing token"
+  },
+  "optTokenHelp": {
+    "message": "Generate it in CarlEgid: Settings > Integrations > Generate a token, then paste it here."
+  },
+  "optInterfaceUrl": {
+    "message": "Interface address (optional)"
+  },
+  "optInterfaceUrlHelp": {
+    "message": "Used by \"Continue in CarlEgid\". Leave empty to use the engine host with the interface port."
+  },
+  "optAnswers": {
+    "message": "Answers"
+  },
+  "optLanguage": {
+    "message": "Answer language"
+  },
+  "optLanguageAuto": {
+    "message": "Same as the CarlEgid interface"
+  },
+  "optSendImageData": {
+    "message": "Send the image itself when the browser allows it (otherwise only its address)"
+  },
+  "optSendPageText": {
+    "message": "Questions about the page send its text (read only when you click, in that tab)"
+  },
+  "optSendScreenshot": {
+    "message": "Also send a capture of the visible part of the page (for the vision model)"
+  },
+  "optPageHelp": {
+    "message": "The page is read only when you ask about it: the toolbar question or \"Summarize the open page\". Pages the browser protects (settings, extension stores) are never read."
+  },
+  "optMenus": {
+    "message": "Menu items to show"
+  },
+  "optSave": {
+    "message": "Save"
+  },
+  "optSaved": {
+    "message": "Saved."
+  },
+  "optTest": {
+    "message": "Test the connection"
+  },
+  "optTestOk": {
+    "message": "Connected to CarlEgid."
+  },
+  "optTestOkUser": {
+    "message": "Connected to CarlEgid as $USER$.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorUnreachableTls": {
+    "message": "CarlEgid is not reachable at $URL$. Is the engine running? If it is, install CarlEgid's local certificate authority in this browser once: open $CERT$ (see docs/LOCAL_CERTIFICATE.md).",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "cert": {
+        "content": "$2"
+      }
+    }
+  },
+  "agentToggle": {
+    "message": "Let CarlEgid use this browser"
+  },
+  "agentOnStatus": {
+    "message": "On: CarlEgid can open tabs and act in them, and in the tabs you share. It asks you before submitting, sending, buying or logging in, and never reads passwords."
+  },
+  "agentOffStatus": {
+    "message": "Off: CarlEgid cannot see or use your tabs. Switch it on only while you want CarlEgid to work in this browser."
+  },
+  "agentShareTab": {
+    "message": "Share this tab with CarlEgid"
+  },
+  "agentUnshareTab": {
+    "message": "Stop sharing this tab"
+  },
+  "agentStop": {
+    "message": "Stop"
+  },
+  "agentPermissionDenied": {
+    "message": "CarlEgid needs access to the pages to act in them: the browser did not grant it."
+  },
+  "agentUnavailable": {
+    "message": "CarlEgid's settings do not let it use this browser (only the owner's browser, when browser_agent.user_browser is not off)."
+  },
+  "agentBadgeTitle": {
+    "message": "CarlEgid is using this browser: open this menu to stop it"
+  }
+}

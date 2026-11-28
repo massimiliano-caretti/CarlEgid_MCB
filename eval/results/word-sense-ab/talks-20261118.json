@@ -1,0 +1,64 @@
+{
+ "data": {
+  "correct": 290,
+  "dictionary_check": {
+   "flags_other_lines": 0.0621,
+   "recall": 0.053
+  },
+  "latency_s": {
+   "budget_s": 1.0,
+   "cold_max": 1.135,
+   "cold_median": 0.0098,
+   "cold_p95": 0.7712,
+   "warm_median": 8.9e-05
+  },
+  "lines": 309,
+  "off": {
+   "false_positive_rate": 0.0,
+   "flagged": 0,
+   "recall": 0.0
+  },
+  "on": {
+   "false_positive_interval": [
+    0.0,
+    0.013
+   ],
+   "false_positive_rate": 0.0,
+   "flagged": 0,
+   "only_word_sense": 0,
+   "precision": 0.0,
+   "recall": 0.0,
+   "recall_interval": [
+    0.0,
+    0.168
+   ],
+   "recall_right_word": 0.0
+  },
+  "rewrites_per_day": {
+   "flagged_share": 0.0,
+   "rewrites": 0.0,
+   "talk_lines_per_day": 105.6
+  },
+  "wrong": 19
+ },
+ "provenance": {
+  "commit": "91799913153d",
+  "environment": {
+   "executable": "python",
+   "implementation": "CPython",
+   "machine": "x86_64",
+   "os": "Linux",
+   "python": "3.12.14",
+   "release": "7.0.0-43-generic",
+   "requirements": "c580a2b40fd9ece4"
+  },
+  "models": {
+   "hunspell_it": "it_IT.dic:1295083",
+   "zim": "a72a471e10259cb9"
+  },
+  "plan": "word-sense-ab",
+  "plan_digest": "ded0df057a492bb9",
+  "recorded_at": "2026-11-18T18:53:37+0100",
+  "settings_digest": "f593429de4ee70d2"
+ }
+}

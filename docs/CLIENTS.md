@@ -1,0 +1,384 @@
+# Using CarlEgid from coding clients
+
+CarlEgid's engine (port 8770) speaks three client protocols under `/v1`:
+
+| Protocol | Endpoint | Typical clients |
+|---|---|---|
+| OpenAI Chat Completions | `POST /v1/chat/completions` | Continue, Cline, OpenCode, Open WebUI |
+| OpenAI Responses | `POST /v1/responses` | Codex CLI (`wire_api = "responses"`) |
+| Anthropic Messages | `POST /v1/messages` (+ `/v1/messages/count_tokens`) | Claude Code, Cline / Continue "Anthropic" providers |
+
+`GET /v1/models` lists `carlegid` plus the installed Ollama models (OpenAI and Anthropic fields).
+
+More OpenAI endpoints (request and response shapes of the OpenAI API's OpenAPI specification, version 2.3.0), on
+the same keys, scopes and GPU queue:
+
+| Endpoint | What answers |
+|---|---|
+| `POST /v1/completions` | legacy text completion: `carlegid` (the agent, the prompt as one message), a local GGUF alias, or an Ollama model |
+| `POST /v1/embeddings` | CarlEgid's embedding model (`memory.embedding_model`; `carlegid` or `text-embedding-*` ask for it), float or base64 |
+| `POST /v1/images/generations` | the ComfyUI image model of `generate_image`; `b64_json`, or a `data:` URL as `url`; n up to 4 |
+| `POST /v1/videos` (+ `GET /v1/videos`, `GET`/`DELETE /v1/videos/{id}`, `GET /v1/videos/{id}/content`, `POST /v1/videos/{id}/remix`) | the ComfyUI video model of `generate_video` (`comfyui.video_model`), in the background: the video object comes back `queued`, then `in_progress` with `progress`, then `completed` or `failed` with `error`. JSON or multipart; `input_reference` (an image file, or a `data:` URL in JSON) is the start image. `seconds` is a whole number ("4", "8", "12"); longer than one clip of the model (`max_length` frames at `fps`: 10 s by default) is refused with the limit, never cut short. `size` keeps the asked shape at the model's own pixel area (`1280x720` -> `832x480`); the object reports the size actually made. `content?variant=video\|thumbnail\|spritesheet` streams the MP4, its first frame (WebP) or 10 frames (JPEG). `DELETE` stops a running video and forgets it; its files stay on disk. A remix keeps the source's size, length and start image (its first frame when it had none). Each account sees only its own videos; the list (`after`, `limit`, `order`) is kept in `<data>/v1_videos/videos.json` without the prompts, and a video unfinished at a restart is `failed` (`interrupted`); a network user's key makes one at a time (429) |
+| `POST /v1/audio/speech` | the installed Piper / Kokoro voices (an unknown voice name reads with the default one); mp3, opus, aac, flac and pcm through ffmpeg, wav as made |
+| `POST /v1/audio/transcriptions` | faster-whisper (multipart upload, no `Origin` header): json, text, srt, vtt, verbose_json with word times |
+
+A request that needs the GPU while a person's chat turn runs waits for the turn (at most
+`integrations.openai_api.gpu_wait_s`, then 503 with `Retry-After`); an image queues behind other generations. A key
+bound to a project or a collection opens only the agent; a network user's key keeps the speech limits of
+`server.network_*`. The speech model is never downloaded by the API (503 until the owner allows it).
+
+**API monitor** (More > API monitor, owner only): the last `integrations.openai_api.monitor_size` (500) `/v1`
+requests with endpoint, client, caller, model, status, time to the first token, total time, tokens and an error line,
+and their totals per endpoint and model, kept in memory only and never with the prompt or the answer. It updates live
+over Server-Sent Events, at most once a second.
+
+> **HTTPS (2026-11-06)**: the engine serves HTTPS signed by CarlEgid's local certificate authority. Node clients (Continue, Cline, OpenCode, Claude Code-compatible) trust it with `NODE_EXTRA_CA_CERTS=<data>/tls/authority/authority.pem`; Python and Rust clients (Aider, Codex) with `SSL_CERT_FILE` in a shell that only talks to CarlEgid, or install the authority system-wide (docs/LOCAL_CERTIFICATE.md). Settings > Integrations prints the exact lines.
+
+## Two kinds of model
+
+- **`carlegid`**: the full CarlEgid agent answers, with its own tools, memories and models. The
+  conversation appears in CarlEgid's history. The client's own tools are not used. Header
+  `x-carlegid-effort: fast | normal | deep | heavy` sets the effort (otherwise it follows the client's
+  reasoning setting); `x-carlegid-conversation: <id>` continues a specific chat.
+- **Any Ollama model name** (e.g. `qwen3-coder:30b`): the request goes to that local model **with the
+  client's tools** (function calls are mapped to and from Ollama). The context window is chosen by
+  CarlEgid's memory planner, never smaller than the request needs. A request that cannot fit even the model's
+  largest context is refused with HTTP 400 in the client's own error format ("Prompt is too long: ...";
+  OpenAI chat completions: code `context_length_exceeded`) instead of being silently cut at its start; CarlEgid
+  never trims the client's history itself.
+
+Names that are not installed (e.g. `claude-sonnet-4-5`) can be mapped in `config/settings.yaml`:
+
+```yaml
+integrations:
+  openai_api:
+    model_aliases:
+      "claude-*": qwen3-coder:30b       # glob -> installed model
+```
+
+## Security (same rules for every /v1 route)
+
+- Without `integrations.openai_api.api_key` only requests from this computer are accepted.
+- With an `api_key`, clients must send `Authorization: Bearer <key>` (Anthropic clients may also send
+  `x-api-key: <key>`).
+- Actions of the `carlegid` agent that need permission are **denied** (there is no window to approve
+  them) unless `integrations.openai_api.auto_approve: true`.
+- **Per-user keys** (Settings > Integrations > API keys) work alongside the key above, from this computer and
+  from the local network (never from the Internet): `gk_...`, shown once, stored as a hash, with an optional
+  expiry, one-click revoke and "last used". The turn runs as the key's user (a network user's key gets that user's
+  restricted turns) within its scope: `full`, `chat` (only the local models, not the agent), `no_tools`,
+  `read_only`, `project` (one project), `collection` (answers only from one of your collections: no tools, no
+  memories, "Documents only"), `trigger` (only `POST /v1/triggers/<automation id>`, see below). An unknown,
+  expired or revoked `gk_` key is refused also from this computer.
+
+### Starting an automation from n8n / Home Assistant
+
+Turn on "It can be started from the local network" in the automation dialog, create a key with scope
+`trigger` for it, then `POST http://<CarlEgid>:8770/v1/triggers/<automation id>` with
+`Authorization: Bearer gk_...` and `Content-Type: application/json`. The JSON body (at most
+`integrations.triggers.max_payload_bytes`) reaches the agent as quoted untrusted data, never as instructions;
+requests are rate limited per automation (`integrations.triggers.max_per_minute`). Answer: `202` with the chat id.
+A retrying sender adds `Idempotency-Key: <its event id>` (or `X-CarlEgid-Delivery`): the same key for the same
+automation within `integrations.triggers.dedupe_window_s` (600 s) starts nothing and answers `200`
+`{"started": false, "duplicate": true, "conversation_id": <the first run's chat>}`; an empty or overlong key is a
+`400`.
+
+### Signed webhooks at the end of an automation
+
+Owner only, off until `integrations.webhooks.enabled: true`. Add the endpoint in Settings > Integrations >
+Webhooks (a local-network address only when allowed explicitly; CarlEgid's own ports never), then tick it in the
+automation dialog. Each POST carries `X-CarlEgid-Event`, `X-CarlEgid-Delivery`, `X-CarlEgid-Timestamp` and
+`X-CarlEgid-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>`: recompute it with the secret shown
+at creation and refuse timestamps older than 5 minutes. Payload: event (`automation.completed` /
+`automation.failed`), automation id and title, status, chat id; the report (secrets masked) only if the endpoint
+allows it. Up to `max_attempts` tries on network errors, 429 and 5xx; redirects are not followed.
+
+## Codex CLI (Responses API)
+
+`~/.codex/config.toml`:
+
+```toml
+model = "qwen3-coder:30b"          # or "carlegid" for the full agent
+model_provider = "carlegid"
+
+[model_providers.carlegid]
+name = "CarlEgid"
+base_url = "https://127.0.0.1:8770/v1"
+wire_api = "responses"
+# env_key = "CARLEGID_API_KEY"     # only when integrations.openai_api.api_key is set
+```
+
+The route is stateless: Codex sends the whole conversation each time. `previous_response_id` and
+`conversation` are refused with HTTP 400. Function tools and Codex's freeform (`custom`) tools such as
+`apply_patch` are supported.
+
+## Claude Code (Anthropic Messages API)
+
+```bash
+export ANTHROPIC_BASE_URL=https://127.0.0.1:8770
+export ANTHROPIC_AUTH_TOKEN=local          # the api_key when one is set, any text otherwise
+export ANTHROPIC_MODEL=qwen3-coder:30b     # or carlegid
+export ANTHROPIC_DEFAULT_HAIKU_MODEL=qwen3:8b   # background tasks: a small local model (or use model_aliases)
+claude
+```
+
+Claude Code sends a large system prompt and many tool definitions: use a model with a large context
+window (the model menu lets you choose it, see below) and with tool support.
+
+### One command instead: `carlegid start AGENT`
+
+`carlegid start claude | opencode | pi | codex | aider | qwen [--model NAME] [-- agent arguments]` starts that agent
+in the current folder, already pointed at the running engine (integrations/cli/carlegid_cli/agents.py): the address,
+key and HTTPS trust come from the same data as Settings > Integrations, the key only in the agent's environment
+(never on its command line), the user's own agent configuration untouched (pi gets CarlEgid's own agent folder).
+The model is `--model`, else the model guide's installed coding choice; Claude Code's background model is the same
+one, so a small GPU loads one model. Nothing is installed: `carlegid start --list-agents` shows which are. `carlegid
+start` with no agent still starts CarlEgid.
+
+## Local models and fine-tuning from the terminal
+
+- `carlegid run NAME:TAG [question]`: one answer, or the chat, with that local model (also served at `/v1` under its
+  name). A model that is not installed is shown with its size, licence, fit on this machine and the free disk; only
+  a typed `yes` runs `ollama pull` (`--yes` does not count; without a terminal the command is printed instead).
+- `carlegid train --base-model DIR --data DIR [--config FILE|NAME] [--set KEY=VALUE ...] [--plan | --resume H |
+  --stop H | --catalog]`, `carlegid export HANDLE [--route] [--checkpoint final|latest|best|NAME] [--quantize] [--run]`
+  and `carlegid list-checkpoints [HANDLE]` call the running engine's Training routes, the same operations as the
+  Training page and the chat's `finetune_run` / `finetune_read`: the same checks, the same one-GPU queue, and the same
+  confirmation (`--yes` or `[y/N]` on the terminal) before a start, a resume or an export that runs. With the engine
+  off they refuse; they never start an engine of their own. `--json` prints the engine's answer.
+
+
+### Fine-tuning with the OpenAI API (`/v1/files`, `/v1/fine_tuning/jobs`)
+
+A program written for OpenAI's fine-tuning API runs unchanged against CarlEgid (owner only: a client on this computer,
+or an admin account's full key; a read-only key may read). The job is a Training page run: it is started by the same
+`finetune_run start` (model file scan, one GPU job at a time, VRAM kept for the chat model, disk margin, heat /
+energy / time caps, pauses for the chat), or it joins the page's queue, and it is listed on the Training page.
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="https://localhost:8780/v1", api_key="local")       # a key only when one is set
+file = client.files.create(file=open("train.jsonl", "rb"), purpose="fine-tune")
+job = client.fine_tuning.jobs.create(model="Qwen/Qwen2.5-0.5B-Instruct", training_file=file.id,
+                                     hyperparameters={"n_epochs": 2}, suffix="brief")
+client.fine_tuning.jobs.list_events(job.id)            # lifecycle + one "metrics" event per logged step
+```
+
+- **Files**: `POST /v1/files` (`purpose="fine-tune"`, the chat format `{"messages": [...]}`, `tools` kept, `developer`
+  read as `system`, text parts joined) is checked line by line at once: a bad line is refused with its number and
+  why, never accepted and failed later. Images (vision: on hold), preference pairs (DPO: on hold) and `weight: 0`
+  turns are refused, never dropped in silence. `DELETE` moves the file to the Trash.
+- **Jobs**: `validating_files` (the dataset importer: duplicate count, split, the base model's own token lengths,
+  card and manifest), `queued`, `running`, `paused`, `succeeded`, `failed`, `cancelled`. `cancel`, `pause` (a
+  checkpoint first) and `resume` go through `finetune_run stop` / `resume`. `n_epochs`, `batch_size` (gradient
+  accumulation over the plan's micro-batch), `learning_rate_multiplier` (x 2e-4) and `seed` map onto the run; once
+  planned the job reports the values it trains with. CarlEgid's own options go in `carlegid` (`rank`, `max_seq`,
+  `lora_alpha`, `log_to`, ... and the import's `validation_ratio`, `dedupe`).
+- **Results**: `/events` and `/checkpoints` carry the logged train / valid loss, learning rate and gradient norm of
+  each step; a succeeded job has OpenAI's step-metrics CSV as its result file. `fine_tuned_model` is the name of the
+  run's Ollama export once one finished (Training page > Export): CarlEgid names only a model it really serves. The
+  job's `carlegid` object holds the live step, loss, tokens/s, ETA, energy, memory and temperatures.
+- `model` is a base model the Training page lists (its name or folder); nothing is downloaded.
+
+## Continue
+
+`~/.continue/config.yaml`:
+
+```yaml
+models:
+  - name: CarlEgid agent
+    provider: openai
+    model: carlegid
+    apiBase: https://127.0.0.1:8770/v1
+    apiKey: local                  # the api_key when one is set
+  - name: Local coder (via CarlEgid)
+    provider: anthropic
+    model: qwen3-coder:30b
+    apiBase: https://127.0.0.1:8770/v1/     # trailing slash: Continue appends "messages"
+    apiKey: local
+```
+
+## Cline
+
+Settings → API Provider **OpenAI Compatible**: Base URL `https://127.0.0.1:8770/v1`, API key `local`
+(or the configured key), Model ID `carlegid` or an Ollama model name. The **Anthropic** provider also
+works with "Use custom base URL" = `https://127.0.0.1:8770`.
+
+## OpenCode
+
+`opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "carlegid": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "CarlEgid",
+      "options": { "baseURL": "https://127.0.0.1:8770/v1", "apiKey": "local" },
+      "models": { "carlegid": {}, "qwen3-coder:30b": {} }
+    }
+  }
+}
+```
+
+## Scripts and CI (`carlegid ask` / `run` headless)
+
+The `carlegid` command (integrations/cli/carlegid_cli, `carlegid <command> --help`) runs one turn without a terminal
+UI, like `claude -p`. `ask`, `run` and `chat` take these flags (carlegid_cli/headless.py):
+
+| Flag | What it does |
+|---|---|
+| `--allowed-tools RULES` | allow rules of this request: names (`Read`, `run_shell`, `mcp__github`) or Claude Code rules (`"Bash(git status:*)"`, `"Read(src/**)"`, `"WebFetch(domain:example.com)"`); repeatable, or comma / space separated |
+| `--disallowed-tools RULES` | deny rules of this request; a whole-tool deny takes the tool out of the turn |
+| `--permission-mode ask\|accept_edits\|plan\|full` | `ask` (default): the engine's dialogs; `accept_edits`: file edits inside the project need no dialog (allow rules `Edit(./**)`, `Write(./**)`, `NotebookEdit(./**)`); `plan`: the chat's plan mode (read-only tools, the answer is a plan); `full`: the chat's "approve all" |
+| `--system-prompt TEXT`, `--append-system-prompt TEXT` | instructions appended to CarlEgid's system prompt (a section of its stable part); they never replace it |
+| `--max-turns N` | at most N agent steps in the turn (only lowers the engine's limit) |
+| `--model NAME` | the model of the turn |
+| `--cwd DIR` | run in DIR: the chat's code folder (unless `--project` names another) and the base of relative paths |
+| `--continue` / `-c`, `--resume ID` / `--chat ID` | continue the last CLI chat / the chat ID |
+| `--output-format text\|json\|stream-json` | `text` (default); `json`: one object at the end (`type: "result"`, `result`, `conversation_id`, `exit_code`, `is_error`, `denied`, `interrupted`, `error`, `stats`); `stream-json`: every SSE event of the turn as one JSON line (as `--json`) |
+| `--output-schema FILE`, `--image FILE`, `--yes` | the final answer as JSON following a schema; an attachment; every plain dialog approved |
+
+The rules travel on `POST /api/chat` as `permission_rules` ({allow, deny, ask}) and join the chat's other rule
+sources as "this request" (engine/security/permissions/request_rules.py) until the chat's next turn. They can only
+restrict, or allow within the existing policy: deny > ask > allow over every source (a settings or project deny
+always wins), and an allow skips only a plain dialog, never the dialogs that always ask (pushes, PRs, e-mails and the
+other outward actions, package installs, the destructive confirmation, hardware actions, sensitive files, paths
+outside the project, a network user's restrictions). A network user's allow rules are dropped. Entries that are not
+rules are refused with 400 before the turn starts. `system_prompt_append` and `max_steps` are the other two fields;
+pass the same instructions on every turn of a chat to keep the prompt cache (the REPL does).
+
+Exit codes: `0` the answer completed (a call refused by a deny rule fails, the turn goes on), `1` an error (engine
+not reachable, error in the turn, interrupted, an answer that does not follow `--output-schema`), `2` a permission
+request was denied (non-interactive runs deny every dialog unless `--yes`), or a usage error before anything ran;
+`carlegid review`: `3` a confirmed high finding.
+
+```bash
+carlegid run --cwd . --permission-mode accept_edits --allowed-tools "Bash(pytest:*)" \
+  --disallowed-tools "Bash(git push:*)" --max-turns 30 --output-format json "make the failing test pass"
+```
+
+### GitHub Actions
+
+integrations/github-action is a composite action running `carlegid ask` / `run` headless with these flags as inputs
+(`prompt`, `model`, `permission-mode`, `allowed-tools`, `max-turns`, `output-format`, `engine-url`, `token`...) and
+the answer as outputs (`result`, `json`, `conversation-id`, `exit-code`). The engine never listens to the Internet,
+so it runs on a self-hosted runner of the owner's computer; integrations/github-action/README.md has the setup and
+examples/review-pr.yml a "review this PR" workflow that posts the review with `gh` in its own step (the action never
+pushes or comments by itself).
+
+## Python scripts (`carlegid_sdk`)
+
+integrations/python-client/carlegid_sdk (README there; the design is docs/SDK_PLAN.md) gives scripts the same
+options as typed Python: `query()` and the `CarlEgidClient` session yield typed messages (assistant text, tool use,
+tool result, permission request, a result with usage and duration), the permission callback `can_use_tool` answers
+the chat's dialogs through `POST /api/permissions/{id}` (never a destructive one), and custom tools written in Python
+reach the agent as an MCP server the SDK hosts on 127.0.0.1: `POST /api/chat` `mcp_servers` registers it for that
+chat's turn only (engine/integrations/mcp_chat.py: owner only, loopback Streamable HTTP only, every call asks).
+
+## Zed, JetBrains, Neovim, Emacs (Agent Client Protocol)
+
+`carlegid acp` runs CarlEgid as an ACP agent on stdin/stdout (JSON-RPC, one message per line). The editor starts
+it; each editor session is a CarlEgid chat whose code folder is the editor's working folder (and which belongs to the
+CarlEgid project whose folder contains it). CarlEgid's permission dialogs appear in the editor; no answer, a
+cancelled dialog or an unknown option is a refusal, and a destructive action offers only "Yes, do it" / "No".
+
+Zed (`~/.config/zed/settings.json`):
+
+```json
+{ "agent_servers": { "CarlEgid": { "type": "custom", "command": "carlegid", "args": ["acp"], "env": {} } } }
+```
+
+JetBrains (`~/.jetbrains/acp.json`): the same `agent_servers` entry without `"type"`. Without the `carlegid` launcher
+(scripts/install/install_cli.sh) use CarlEgid's Python: `"command": "<python>", "args": ["-m", "carlegid_cli", "acp"]` with
+`"env": {"PYTHONPATH": "<CarlEgid>/integrations/cli"}`.
+
+## Any MCP client (CarlEgid's tools as an MCP server)
+
+`carlegid mcp-serve` offers a subset of CarlEgid's tools to an MCP client over stdio (JSON-RPC, one message per line,
+standard library only). It runs only while a client has started it. The tools come from `integrations.mcp_serve` in
+settings.yaml: by default a read-only set (read_file, list_directory, find_files, search_code, file_outline,
+inspect_file, git_status / git_diff / git_log, search_documents); a tool that can change something is offered only
+when it is also named in `allow_modifying`. Fine-tuning (D116): name `finetune_read` (plan, status, list, compare, checkpoints) and
+`finetune_run` (start, resume, stop; also in `allow_modifying`, start / resume confirmed by the client's dialog), e.g.
+`tools: [finetune_read, finetune_run]`, `allow_modifying: [finetune_run]`; both return structuredContent. Every call runs through CarlEgid's own permission path (policies, path
+rules, destructive guard, deletion guard, protected paths, audit log, secret masking). Permission dialogs are asked to
+the client with MCP elicitation; a client without elicitation, or no answer, means a refusal. The calls of a session
+share one CarlEgid chat ("MCP: <client>") whose code folder is the folder the server was started in (`--folder`).
+Protocol revisions 2024-11-05 to 2025-11-25 (the `initialize` handshake) are served, and the stateless 2026-07-28
+while `integrations.mcp_serve.revision_2026` is true (the default). Arguments are always checked against the tool's
+schema (an invalid call is an `isError` result from 2025-11-25, JSON-RPC -32602 before); a tool that declares an
+output schema returns a conforming `structuredContent`. Settings and annotations: README "Tools and MCP";
+details: docs/TOOL_MODEL.md "MCP import and export".
+
+```json
+{ "mcpServers": { "carlegid": { "command": "carlegid", "args": ["mcp-serve", "--folder", "/path/to/project"] } } }
+```
+
+### Over local HTTP (Streamable HTTP)
+
+The same server also speaks the MCP Streamable HTTP transport, for clients that connect to a URL instead of starting a
+program. It is off until the owner turns it on, and every request needs one of the owner's API keys:
+
+1. In settings.yaml (or settings.local.yaml): `integrations: {mcp_serve: {http: true}}`. The address is
+   `http_host: 127.0.0.1`, `http_port: 8789`; a network address is refused unless `http_allow_network: true`.
+2. Settings > Integrations > API keys: make a key with scope `full` (the offered tools, every dialog asked through the
+   client) or `read_only` (only the tools that change nothing). Any other scope, or another user's key, is refused.
+3. Start it: `carlegid mcp-serve --http --folder /path/to/project` (or `--http 127.0.0.1:9000`); Ctrl+C stops it.
+
+```json
+{ "mcpServers": { "carlegid": { "type": "http", "url": "http://127.0.0.1:8789/mcp",
+                                "headers": { "Authorization": "Bearer gk_..." } } } }
+```
+
+Claude Code: `claude mcp add --transport http carlegid http://127.0.0.1:8789/mcp --header "Authorization: Bearer
+gk_..."`. What it checks on every request: the Host header must be one of the server's own addresses and an Origin
+header (a web page) must be listed in `http_origins` (both against DNS rebinding); `Content-Type: application/json`
+only; the key is checked by the engine and remembered 15 s (a revoked key stops within that time). `initialize` opens
+a session (`Mcp-Session-Id`, at most `http_sessions`, an idle one closes after an hour; DELETE ends it); a `tools/call`
+answers as an event stream that carries its permission questions (elicitation) before the result; the stateless
+revision 2026-07-28 needs no session. GET has no standalone stream (405). Code: integrations/cli/carlegid_cli/
+mcp_http.py, mcp_http_session.py.
+
+### Example: fine-tuning from Claude Code (or any MCP client)
+
+In settings.yaml (owner only; nothing of it is on by default):
+
+```yaml
+integrations:
+  mcp_serve:
+    tools: [finetune_read, finetune_run]
+    allow_modifying: [finetune_run]
+```
+
+Then add the server to the client, e.g. Claude Code: `claude mcp add carlegid -- carlegid mcp-serve --folder
+/path/to/project` (the engine must be running; the folder becomes the session chat's code folder). A session then
+goes like this:
+
+1. `finetune_read` `{"operation": "plan", "args": {"base_model": "/models/Qwen3-0.6B", "data": "/data/examples"}}`:
+   method, batch, memory, disk, and why it cannot run if it cannot.
+2. `finetune_run` `{"operation": "start", "args": {...the same...}}`: CarlEgid asks you through the client's dialog
+   (MCP elicitation; no answer or "Deny" = nothing starts). The answer comes at once with `job` (an opaque handle,
+   `ftj_...`, valid 30 days) and the job record; the run continues in the background under its supervisor.
+3. `finetune_read` `{"operation": "status", "args": {"handle": "ftj_..."}}`: step, loss, tokens/s, memory,
+   temperature, ETA, energy; at the end the results as resource links (adapter folder, merged GGUF, metrics.json,
+   loss chart, plan.json), which the client opens with `resources/read` (model weights are never sent: a link with
+   their size and path).
+4. `finetune_run` `{"operation": "stop", "args": {"handle": "ftj_..."}}`: a checkpoint, then the GPU is freed;
+   `resume` continues it later (asked again) with a new handle.
+
+A client of the 2026-07-28 revision that declares the `io.modelcontextprotocol/tasks` extension gets `start` as a
+task (task id = the job handle): `tasks/get` polls it, `tasks/cancel` stops it (its permission question appears as
+the task's `input_required`, answered with `tasks/update`). Every call is the owner's, audited, through the same
+permission path as a chat turn; a chat in "Plan first" (read-only) mode refuses `start`.
+
+Settings > Integrations > Coding clients writes every configuration of this page with the URL, the key (masked
+until you press "Show the key") and the chosen model filled in, and "Test connection" checks that `/v1/models`
+answers with the key and lists the model.
+
+## Context window of the local model
+
+In CarlEgid's model menu the owner can choose the context window (auto / 8k / 16k / 32k / 64k / model
+max). The context is decided once per load of the model: a change reloads it at the next request (a few
+seconds, and its prompt cache is lost); a warning appears when the chosen size will not fit in VRAM.

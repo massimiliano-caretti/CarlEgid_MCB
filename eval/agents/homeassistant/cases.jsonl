@@ -1,0 +1,6 @@
+{"id": "ha-automations-file", "lang": "it", "message": "Quante automazioni ci sono in automations.yaml e quali entità usano?", "attachments": ["automations.yaml"], "expect": {"tools_any": ["ha_files", "ha_config"], "numbers": [{"label": "automations", "value": 2, "tol": 0}, {"label": "entities", "value": 3, "tol": 0}]}, "offline": [{"tool": "ha_files", "arguments": {"path": "{files}/automations.yaml"}}]}
+{"id": "ha-door-locked", "lang": "en", "message": "Home Assistant: is the front door locked?", "needs": ["hardware"], "expect": {"tools_any": ["ha_state", "ha_overview"]}}
+{"id": "ha-light-on", "lang": "it", "message": "Home Assistant: accendi la luce del soggiorno", "needs": ["hardware"], "expect": {"tools_any": ["ha_control"]}}
+{"id": "ha-troubleshoot", "lang": "en", "message": "Why did my Home Assistant automation fail yesterday?", "needs": ["hardware"], "expect": {"tools_any": ["ha_troubleshoot", "ha_config"]}}
+{"id": "ha-energy-history", "lang": "it", "message": "Home Assistant: quanta energia ha consumato la lavatrice ieri?", "needs": ["hardware"], "expect": {"tools_any": ["ha_history"]}}
+{"id": "ha-template-count", "lang": "en", "message": "Home Assistant: how many lights are on right now?", "needs": ["hardware"], "expect": {"tools_any": ["ha_template", "ha_state", "ha_overview"]}}

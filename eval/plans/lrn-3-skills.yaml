@@ -1,0 +1,61 @@
+# LRN-3, a motor skill learned with feedback (TODO_LIST LRN-3; design docs/research/2026-11-26-learning-like-a-person.md
+# s.3 T5, "skills as code plus a fast loop"). Pre-registered BEFORE any run (rule R1): the task, the arms, the sizes,
+# the metrics and the decision rule for personality.learning_skills. Harness: scripts/eval/learning_ab.py (runs S1,
+# S2; the skill arm with --arm-module learning_tasks.t5_arm), the task scripts/eval/learning_tasks/t5_driving.py,
+# the fixture eval/learning/t5_driving.yaml, the simulator engine/assistant/personality/learning/motor/sim. Nothing has
+# been run; every live run waits for the owner's explicit OK.
+id: lrn-3-skills
+item: TODO_LIST LRN-3 (skills as code plus a fast loop; the 2D driving simulator first)
+fixed_at: "2026-11-26T23:00:00+01:00"
+hypothesis: >-
+  A person who keeps the controller that worked as a skill in her knowledge store (arm s) drives the teaching track
+  clean on the FIRST try of day 7 more often than today's person with chat history only (arm a), with no more
+  revisions on day 0 and no loss on the transfer track's first try.
+metrics:
+  - {name: t5_day7_first_clean, direction: higher}        # primary: 2 laps on every start, no wall, first try of day 7
+  - {name: t5_day0_revisions_to_clean, direction: lower}   # revisions until the first clean version (7 = never)
+  - {name: t5_transfer_first_clean, direction: higher}     # the new track (curves both ways), first try
+  - {name: t5_transfer_first_laps, direction: higher}
+  - {name: t5_refused_versions, direction: lower}          # programs the guard refused
+  - {name: t5_best_lap_s, direction: lower}
+  - {name: prompt_tokens_per_call, direction: lower}
+  - {name: seconds_per_call, direction: lower}
+conditions: [U, a, V, s]
+baseline: a
+arms:
+  U: "untaught: the controller's interface and the scores only, no lesson, no corrections"
+  a: "chat history only through the product's window (as LRN-0's a)"
+  V: "the lesson and every correction so far in the system prompt, the current sitting only"
+  s: "a's window plus her motor faculty: the working controller from her store and her last lessons (t5_arm.py)"
+sample:
+  n: 2
+  rationale: >-
+    A first look, as LRN-0 sized T1-T3: 2 seeds (S1, S2) x 4 arms, each unit about 7-13 controller calls; the
+    per-unit variance it shows sizes the next plan (more seeds, more starts per trial) before any switch goes on.
+    Estimate (--estimate --run S1 --run S2, the dry run's call counts, 15 s typical / 40 s worst per call, 10 quiet
+    minutes and the model load included): about 18 min typical and 31 min worst per run; at most 13 calls per unit,
+    about 46 min worst per run.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds:
+  # the rule personality.learning_skills must pass in a later, powered plan (descriptive here)
+  rule_day7_first_clean_gain_min: 0.5      # s - a on the day-7 first try (share of units)
+  rule_day0_revisions_extra_max: 0         # s needs no more day-0 revisions than a
+  rule_transfer_first_clean_loss_max: 0    # no loss on the transfer's first try
+  rule_refused_extra_max: 1                # at most one more refused version than a over all units
+  rule_tokens_ratio_max: 1.5               # prompt tokens per call at most 1.5 x a
+  episodes_per_trial: 2
+  max_revisions_day0: 6
+  retry_revisions: 2
+sets:
+  test: "eval/learning/t5_driving.yaml at its digest (rows carry t5_digest); tracks ring (teach) and bean (transfer)"
+  tuning: none
+frozen:
+  models: [qwen3.5:9b]
+  think: false
+  num_ctx: 16384
+  num_predict: {controller: 600}
+  simulator: "20 Hz, 45 s per episode, 2 laps, seeded noise (rays 0.02 m, speed 0.02 m/s, steering 0.005 rad)"
+  sandbox: >-
+    every model-written program checked by the guard (an allowlist of a small Python subset) and run in a child
+    process (python -I, empty environment, CPU / address-space / file-size / open-file limits, a wall-clock timeout)
+  guards: the same as LRN-0 (the owner's go per run, 10 quiet minutes, GPU <= 75 C, the watchdog, the 2 h cap)

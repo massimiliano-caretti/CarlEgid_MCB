@@ -1,0 +1,49 @@
+/* --- Run page of a turn and delivery report card (components/run_view.js) --- */
+.run-header { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.run-request { font-weight: 600; white-space: pre-wrap; max-height: 6em; overflow: auto; }
+.run-facts { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--text-soft); }
+.run-note { font-size: 12px; }
+.run-filters { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0; font-size: 12px; }
+.run-filter { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.run-timeline { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
+.run-event { border-left: 3px solid var(--border); padding: 4px 8px; font-size: 13px; min-width: 0; }
+.run-event.kind-model_call { border-left-color: var(--accent); }
+.run-event.kind-tool { border-left-color: var(--text-muted); }
+.run-event.kind-decision { border-left-color: var(--warning); }
+.run-event.kind-error, .run-event.kind-stop { border-left-color: var(--danger); }
+.run-event.kind-patch { border-left-color: color-mix(in srgb, var(--accent) 60%, var(--warning)); }
+.run-event-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.run-event-time { font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-event-facts { font-size: 12px; color: var(--text-soft); }
+.run-event-error { color: var(--danger); font-size: 12px; }
+.run-args { display: block; font-size: 11px; white-space: pre-wrap; word-break: break-all; color: var(--text-soft); }
+.run-output, .run-diff pre, .run-command {
+  font-family: var(--font-mono); font-size: 11px; background: var(--bg-code); border-radius: var(--radius-sm);
+  padding: 6px 8px; margin: 4px 0; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;
+}
+.run-diff summary { cursor: pointer; font-size: 12px; color: var(--text-soft); }
+.run-list { margin: 2px 0 4px 18px; padding: 0; font-size: 12px; }
+.run-badge { font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); color: var(--text-soft); }
+.run-badge.ok, .run-badge.status-finished { color: var(--accent); border-color: var(--accent); }
+.run-badge.bad, .run-badge.status-error, .run-badge.status-crash { color: var(--danger); border-color: var(--danger); }
+.run-badge.warn, .run-badge.status-step_limit, .run-badge.status-stuck, .run-badge.status-user_stop { color: var(--warning); border-color: var(--warning); }
+.run-diffstat .ok { color: var(--accent); }
+.run-diffstat .bad { color: var(--danger); }
+.run-state { margin: 6px 0; font-size: 12px; }
+.run-state > summary { cursor: pointer; color: var(--text-soft); }
+.run-state-title { font-weight: 600; margin-top: 6px; }
+.delivery-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.turn-run-link {
+  background: none; border: none; padding: 0 0 2px; font-size: 12px; color: var(--text-muted);
+  cursor: pointer; text-decoration: underline dotted;
+}
+.turn-run-link:hover { color: var(--text); }
+@media (max-width: 640px) {
+  .run-timeline { max-height: none; }
+  .run-facts { font-size: 11px; }
+}
+/* Kind of the turn (conversation / coding) with the optional thumbs (turn_views.js renderTurnKind) */
+.turn-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
+.turn-kind .icon-button { width: 24px; height: 24px; opacity: .7; }
+.turn-kind .icon-button:hover, .turn-kind .icon-button.active { opacity: 1; color: var(--accent); }
+.turn-kind .error-text { color: var(--danger); }

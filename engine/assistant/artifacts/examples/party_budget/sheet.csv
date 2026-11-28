@@ -1,0 +1,7 @@
+Item,Quantity,Unit price,Total
+Pizza,6,8.50,=B2*C2
+Drinks,12,1.80,=B3*C3
+Cake,1,24.00,=B4*C4
+Decorations,1,15.00,=B5*C5
+Total,,,=SUM(D2:D5)
+Per guest (10),,,=ROUND(D6/10;2)

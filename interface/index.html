@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CarlEgid</title>
+  <link rel="icon" href="assets/carlegid.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/carlegid-192.png">
+  <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <script>/* The saved look before the first paint: the rules of attributesOf in js/state/appearance.js (UNS-20) */
+  (function () {
+    var root = document.documentElement, p = {};
+    try { p = JSON.parse(localStorage.getItem("carlegid.preferences") || "{}") || {}; } catch (e) { p = {}; }
+    function has(q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } }
+    function own(k, d) { var v = p[k]; return typeof v === "string" && /^[a-z]{1,16}$/.test(v) && v !== d ? v : null; }
+    var theme = p.theme === "light" || p.theme === "dark" ? p.theme : null, wall = own("wallpaper", "none");
+    var set = { "data-theme": theme, "data-scheme": theme || (has("(prefers-color-scheme: light)") ? "light" : "dark"),
+      "data-contrast": p.contrast === "more" || (p.contrast !== "standard" && has("(prefers-contrast: more)")) ? "more" : null,
+      "data-accent": own("accent", "terracotta"), "data-font": own("font", "system"), "data-text-size": own("textSize", "normal"),
+      "data-motion": p.motion === "reduce" || has("(prefers-reduced-motion: reduce)") ? "reduce" : null,
+      "data-wallpaper": wall, "data-wallpaper-strength": wall ? own("wallpaperStrength", "soft") : null }, extra = false;
+    for (var name in set) if (set[name]) { root.setAttribute(name, set[name]); extra = extra || (name !== "data-theme" && name !== "data-scheme"); }
+    root.style.colorScheme = set["data-scheme"];
+    if (extra) {
+      var link = document.createElement("link");
+      link.id = "appearance-style"; link.rel = "stylesheet"; link.href = "css/appearance.css"; link.setAttribute("blocking", "render");
+      document.head.appendChild(link);
+    }
+  })();
+  </script>
+  <link rel="stylesheet" href="vendor/hljs-dark.min.css" id="hljs-theme">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/features.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+  <link rel="stylesheet" href="css/chat.css">
+  <link rel="stylesheet" href="css/composer.css">
+  <link rel="stylesheet" href="css/composer_plus.css">
+  <link rel="stylesheet" href="css/canvas.css">
+  <link rel="stylesheet" href="css/terminal.css">
+  <link rel="stylesheet" href="css/dialogs.css">
+  <link rel="stylesheet" href="css/companion.css">
+  <link rel="stylesheet" href="css/camera.css">
+  <link rel="stylesheet" href="css/arena.css">
+  <link rel="stylesheet" href="css/git.css">
+  <link rel="stylesheet" href="css/plan.css">
+  <link rel="stylesheet" href="css/review.css">
+  <link rel="stylesheet" href="css/resume.css">
+  <link rel="stylesheet" href="css/activity.css">
+  <link rel="stylesheet" href="css/runs.css">
+  <link rel="stylesheet" href="css/user_actions.css">
+  <link rel="stylesheet" href="css/archive.css">
+  <link rel="stylesheet" href="css/media.css">
+  <link rel="stylesheet" href="css/artifacts.css">
+  <link rel="stylesheet" href="css/artifacts_page.css">
+  <link rel="stylesheet" href="css/artifacts_collab.css">
+  <link rel="stylesheet" href="css/artifacts_chat.css">
+  <link rel="stylesheet" href="css/shell.css">
+</head>
+<body>
+  <!-- Skip link (UI audit 27/11): the first Tab offers to jump past the sidebar to the message box (main.js) -->
+  <a class="skip-link" id="skip-to-message" href="#composer" data-i18n>Skip to the message box</a>
+  <div class="app" id="app">
+    <!-- ============ Sidebar (js/components/app_shell.js): new chat, Chats / Projects / Artifacts, Recents, More, the user row ============ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand"><span class="brand-mark"><span class="brand-coin" aria-hidden="true"><img src="assets/carlegid.svg" alt="" class="brand-logo"><img src="assets/carlegid.svg" alt="" class="brand-layer" style="--z:1"><img src="assets/carlegid.svg" alt="" class="brand-layer" style="--z:2"><img src="assets/carlegid.svg" alt="" class="brand-layer" style="--z:3"><img src="assets/carlegid.svg" alt="" class="brand-layer" style="--z:4"><img src="assets/carlegid.svg" alt="" class="brand-layer" style="--z:5"><img src="assets/carlegid.svg" alt="" class="brand-layer" style="--z:6"><img src="assets/carlegid.svg" alt="" class="brand-logo brand-back"></span><span class="brand-badge" aria-hidden="true">MCB</span></span><svg class="brand-wordmark" viewBox="-6 194 548 156" role="img" aria-label="CarlEgid"><defs><linearGradient id="brand-gc" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="90" y2="300"><stop offset="0" stop-color="#dc2626"/><stop offset="1" stop-color="#f43f5e"/></linearGradient><linearGradient id="brand-ge" gradientUnits="userSpaceOnUse" x1="275" y1="200" x2="335" y2="300"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><path d="M 80.1 216.6 A 45 45 0 1 0 80.1 283.4" stroke="url(#brand-gc)" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M 330 205 H 280 V 295 H 330 M 280 250 H 320" stroke="url(#brand-ge)" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><g stroke="currentColor" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="267" r="28"/><path d="M 156 239 V 295"/><path d="M 190 239 V 295 M 190 268 C 190 248 204 239 222 240"/><path d="M 246 205 V 295"/><circle cx="388" cy="267" r="28"/><path d="M 416 239 V 312 C 416 338 396 345 374 340"/><path d="M 450 239 V 295"/><circle cx="502" cy="267" r="28"/><path d="M 530 205 V 295"/></g><circle cx="450" cy="213" r="6.5" fill="currentColor"/></svg></div>
+        <button class="icon-button sidebar-toggle" id="sidebar-close" title="Close sidebar" aria-label="Close sidebar" aria-controls="sidebar" aria-expanded="true" data-i18n-title data-i18n-aria-label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main" data-i18n-aria-label>
+        <div class="new-chat-row">
+          <button class="sidebar-row new-chat-button" id="new-chat" title="New chat" data-i18n-title>
+            <span class="new-chat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg></span><span class="row-label" data-i18n>New chat</span>
+          </button>
+          <button class="icon-button new-chat-menu-button" id="new-chat-menu" title="More ways to start a chat" aria-label="More ways to start a chat" aria-haspopup="menu" data-i18n-title data-i18n-aria-label>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <!-- the temporary chat right under New chat (the owner, 2026-11-27): an icon and its name, as the other rows,
+             and CANC beside it while a temporary chat is open -->
+        <div class="temporary-row">
+          <button class="sidebar-row temporary-button" id="temporary-chat" aria-pressed="false" title="Temporary chat: it is not saved in the history and CarlEgid keeps no memories of it" data-i18n-title>
+            <span class="temporary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg></span><span class="row-label" data-i18n>Temporary chat</span>
+          </button>
+          <button class="temporary-delete" id="temporary-chat-delete" type="button" hidden title="Delete this temporary chat now" aria-label="Delete this temporary chat now" data-i18n-title data-i18n-aria-label>
+            <span class="temporary-delete-label">CANC</span>
+          </button>
+        </div>
+        <button class="sidebar-row" id="open-archive" title="Chat archive (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K" data-i18n-title>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg><span class="row-label" data-i18n>Chats</span>
+        </button>
+        <div class="sidebar-row-group">
+          <button class="sidebar-row" id="nav-projects" aria-expanded="false" aria-controls="project-list" title="Projects" data-i18n-title>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span class="row-label" data-i18n>Projects</span>
+          </button>
+          <button class="icon-button row-extra" id="nav-new-project" title="New project" aria-label="New project" data-i18n-title data-i18n-aria-label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+        </div>
+        <div class="project-list" id="project-list" hidden></div>
+        <button class="sidebar-row" id="open-artifacts" title="Artifacts" data-i18n-title>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><span class="row-label" data-i18n>Artifacts</span>
+        </button>
+        <div class="artifact-pins" id="artifact-pins" aria-label="Pinned artifacts" data-i18n-aria-label hidden></div>
+      </nav>
+      <div class="project-banner" id="project-banner" hidden></div>
+      <nav class="conversation-list" aria-label="Chat history" data-i18n-aria-label>
+        <div class="recents-head">
+          <span class="recents-title" data-i18n>Recents</span>
+        </div>
+        <div class="sidebar-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" id="chat-search" placeholder="Search chats" aria-label="Search chats" data-i18n-placeholder data-i18n-aria-label>
+        </div>
+        <div id="conversation-list"></div>
+      </nav>
+      <div class="sidebar-more">
+        <button class="sidebar-row more-toggle" id="sidebar-more-toggle" aria-expanded="false" aria-controls="sidebar-more-list" title="More" data-i18n-title>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span class="row-label" data-i18n>More</span><span class="sidebar-badge more-badge" id="more-badge" hidden></span>
+          <span class="more-caret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        </button>
+        <div class="sidebar-more-list" id="sidebar-more-list" hidden>
+          <div class="more-group" id="more-group-general">
+            <button class="more-group-title" id="more-group-general-title" aria-expanded="true" aria-controls="more-group-general-list" title="General" data-i18n-title>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/><path d="M14 4h7"/><path d="M14 9h7"/><path d="M14 15h7"/><path d="M14 20h7"/></svg><span class="row-label" data-i18n>General</span><span class="sidebar-badge more-group-badge" id="more-group-badge" hidden></span><span class="more-caret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="more-group-list" id="more-group-general-list" role="group" aria-labelledby="more-group-general-title">
+              <button class="sidebar-link" id="open-user-actions">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span data-i18n>To do for you</span>
+                <span class="sidebar-badge" id="user-actions-badge" hidden></span>
+              </button>
+              <button class="sidebar-link" id="open-documents" data-feature="knowledge">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span data-i18n>Documents</span>
+              </button>
+              <button class="sidebar-link" id="open-memory" data-feature="memory">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg><span data-i18n>Memory</span>
+              </button>
+              <button class="sidebar-link" id="show-archived">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span data-i18n>Archived chats</span>
+              </button>
+            </div>
+          </div>
+          <div class="more-group" id="more-group-media">
+            <button class="more-group-title" id="more-group-media-title" aria-expanded="true" aria-controls="more-group-media-list" title="Media" data-i18n-title>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg><span class="row-label" data-i18n>Media</span><span class="more-caret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="more-group-list" id="more-group-media-list" role="group" aria-labelledby="more-group-media-title">
+              <button class="sidebar-link" id="open-gallery" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/></svg><span data-i18n>Gallery</span>
+              </button>
+              <button class="sidebar-link" id="open-media-studio" data-feature="media" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span data-i18n>Media studio</span>
+              </button>
+              <button class="sidebar-link" id="open-media-audio" data-feature="media" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg><span data-i18n>Audio</span>
+              </button>
+              <button class="sidebar-link" id="open-media-translate" data-feature="media" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span data-i18n>Translation</span>
+              </button>
+              <button class="sidebar-link" id="open-media-video" data-feature="media" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span data-i18n>Video</span>
+              </button>
+            </div>
+          </div>
+          <div class="more-group" id="more-group-models">
+            <button class="more-group-title" id="more-group-models-title" aria-expanded="true" aria-controls="more-group-models-list" title="Training and models" data-i18n-title>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg><span class="row-label" data-i18n>Training and models</span><span class="more-caret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="more-group-list" id="more-group-models-list" role="group" aria-labelledby="more-group-models-title">
+              <button class="sidebar-link" id="open-training" data-feature="finetuning" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg><span data-i18n>Training</span>
+              </button>
+              <button class="sidebar-link" id="open-data-builder" data-feature="finetuning" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><span data-i18n>Synthetic data</span>
+              </button>
+              <button class="sidebar-link" id="open-model-arena" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M12 8v8"/></svg><span data-i18n>Model Arena</span>
+              </button>
+              <button class="sidebar-link" id="open-model-hub" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span data-i18n>Model Hub</span>
+              </button>
+            </div>
+          </div>
+          <div class="more-group" id="more-group-system">
+            <button class="more-group-title" id="more-group-system-title" aria-expanded="true" aria-controls="more-group-system-list" title="System" data-i18n-title>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span class="row-label" data-i18n>System</span><span class="more-caret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="more-group-list" id="more-group-system-list" role="group" aria-labelledby="more-group-system-title">
+              <button class="sidebar-link" id="open-api-monitor" data-feature="api" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span data-i18n>API monitor</span>
+              </button>
+              <button class="sidebar-link" id="open-cache-cleanup" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01"/><path d="M10 16h.01"/></svg><span data-i18n>Cache cleanup</span>
+              </button>
+              <button class="sidebar-link" id="open-palette">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></svg><span data-i18n>Command palette</span>
+              </button>
+              <button class="sidebar-link" id="open-settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n>Settings</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sidebar-footer">
+        <div id="account-area"></div>
+        <div class="engine-status" id="engine-status"><span class="dot"></span><span class="label" data-i18n>Connecting...</span></div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- ============ Main area ============ -->
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button" id="sidebar-open" title="Open sidebar" aria-label="Open sidebar" aria-controls="sidebar" data-i18n-title data-i18n-aria-label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        </button>
+        <div class="topbar-title">
+          <button class="chat-title" id="chat-title" type="button" hidden title="Rename the chat" data-i18n-title></button>
+        </div>
+        <div class="model-selector" id="model-selector"></div>
+        <div class="agents-badge" id="agents-badge" hidden></div>
+        <button class="toggle-chip" id="code-project" data-feature="coding" hidden title="Code project: the folder CarlEgid works on and undo of the changes to the files" data-i18n-title></button>
+        <button class="toggle-chip artifacts-chat-chip" id="chat-artifacts" type="button" hidden></button>
+        <div class="topbar-spacer"></div>
+        <button class="web-activity" id="web-activity" type="button" hidden></button>
+        <button class="web-activity mcp-web" id="mcp-web" type="button" hidden></button>
+        <div class="toolbar" id="toolbar"></div>
+        <button class="button small share-button" id="chat-share" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg><span data-i18n>Share</span>
+        </button>
+        <button class="icon-button" id="chat-menu" type="button" hidden title="Chat options" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-i18n-title data-i18n-aria-label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
+      </header>
+
+      <section class="chat-scroll" id="chat-scroll">
+        <div class="chat-column" id="chat-column"></div>
+      </section>
+      <button class="scroll-bottom-button" id="scroll-bottom" title="Scroll to bottom" aria-label="Scroll to bottom" data-i18n-title data-i18n-aria-label hidden>
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+      </button>
+
+      <footer class="composer-area">
+        <div class="status-line" id="status-line" role="status" aria-live="polite" hidden><span class="spinner"></span><span class="status-text"></span></div>
+        <div class="composer" id="composer"></div>
+        <div class="home-starters" id="home-starters" hidden></div>
+        <div class="status-bar" id="status-bar" hidden></div>
+        <p class="disclaimer" data-i18n>CarlEgid runs locally on your computer. Sensitive actions always ask for your permission.</p>
+      </footer>
+
+      <!-- ============ Artifacts page: a full view in place of the chat (js/components/artifacts_page.js) ============ -->
+      <section class="artifacts-page" id="artifacts-page" hidden aria-label="Artifacts" data-i18n-aria-label></section>
+    </main>
+
+    <!-- ============ Artifact panel: the artifact beside the chat (js/components/artifact_panel.js) ============ -->
+    <aside class="artifact-panel" id="artifact-panel" hidden aria-label="Artifact" data-i18n-aria-label></aside>
+
+    <!-- ============ Media player: keeps playing across messages and chat switches ============ -->
+    <aside class="media-panel" id="media-panel" data-feature="media" hidden aria-label="Media player" data-i18n-aria-label></aside>
+
+    <!-- ============ Code canvas ============ -->
+    <aside class="canvas" id="canvas" data-feature="coding" hidden></aside>
+  </div>
+
+  <div class="dialog-layer" id="dialog-layer"></div>
+  <div class="toast-layer" id="toast-layer" aria-live="polite"></div>
+  <!-- Screen reader notices (js/utils/announce.js): the end of an answer, an answer stopped -->
+  <div class="visually-hidden" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Deferred: they run in order before the main module. The large libraries are loaded on demand
+       (js/utils/vendor_loader.js) from the URLs below, which the interface server versions. -->
+  <script src="vendor/marked.min.js" defer></script>
+  <script src="vendor/purify.min.js" defer></script>
+  <script type="application/json" id="vendor-manifest">
+    {"hljs": {"script": "vendor/highlight.min.js"},
+     "katex": {"script": "vendor/katex/katex.min.js", "style": "vendor/katex/katex.min.css"},
+     "chart": {"script": "vendor/chart.umd.min.js"}}
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+"""
+A local (stdio) MCP connector inside CarlEgid's task sandbox (engine/sandbox/core/mounts.py sandbox_prefix, bubblewrap).
+
+`sandbox: true` in a connector (the default of every server MCP-W installs into MCP_W, engine/integrations/
+mcp_install.py; off for the others unless set, so a connector that works today keeps working): the process sees the
+system read-only, its own folder (cwd, MCP_W/<name>) writable, an empty HOME and /tmp, the toolchains (Python
+environments) read-only, no other process; the network stays on (most servers of the Internet need it). The engine's
+secret variables are unset, except the connector's own (its env and env_file): they reach the server through its
+environment, never as command arguments (which `ps` would show).
+
+When bubblewrap cannot isolate on this machine the server is NOT started unisolated: the connector fails with the
+reason (Settings shows it), because the owner asked for the sandbox.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+
+class SandboxUnavailable(RuntimeError):
+    """bubblewrap cannot isolate on this machine: the sandboxed connector does not start."""
+
+
+def wanted(config: dict) -> bool:
+    return bool(config.get("sandbox"))
+
+
+def wrap(config: dict, command: str, args: list[str], environment: dict[str, str] | None) -> tuple[str, list[str]]:
+    """(command, args) of the server run inside the sandbox (unchanged when the connector does not ask for it)."""
+    if not wanted(config):
+        return command, args
+    from engine.sandbox.core.mounts import sandbox_prefix
+
+    folder = Path(str(config.get("cwd") or "")).expanduser()
+    if not str(config.get("cwd") or "").strip() or not folder.is_dir():
+        raise SandboxUnavailable("a sandboxed connector needs its folder (cwd)")
+    readable = [Path(sys.prefix), Path(sys.base_prefix)]
+    prefix = sandbox_prefix("task", folder, cwd=folder, network=True, readable=readable)
+    if not prefix:
+        raise SandboxUnavailable("bubblewrap cannot isolate on this computer (Settings > Sandbox says why)")
+    own = set(environment or {})
+    kept: list[str] = []
+    skip = False
+    for index, argument in enumerate(prefix):
+        if skip:
+            skip = False
+            continue
+        if argument == "--unsetenv" and index + 1 < len(prefix) and prefix[index + 1] in own:
+            skip = True                                  # its own key stays in its environment
+            continue
+        kept.append(argument)
+    return kept[0], [*kept[1:], command, *args]
+
+
+__all__ = ["SandboxUnavailable", "wanted", "wrap"]

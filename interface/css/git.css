@@ -1,0 +1,37 @@
+/* =====================================================================
+   Git card (issue -> branch -> commits -> PR -> CI -> review) and the Git section of the code project dialog
+   ===================================================================== */
+
+.git-card {
+  flex: 1 1 100%; width: 100%; box-sizing: border-box;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated);
+  padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;
+}
+.git-card-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.git-card-icon { color: var(--accent); font-size: 16px; line-height: 1; }
+.git-card-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; min-width: 0; }
+.git-card-line code { font-size: 12px; }
+.git-card a { color: var(--accent); text-decoration: none; }
+.git-card a:hover { text-decoration: underline; }
+.git-badge {
+  font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-soft);
+}
+.git-warning { color: var(--danger); }
+.git-status {
+  margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--text-soft);
+}
+.git-status.passed { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.git-status.failed { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.git-checks { display: flex; flex-direction: column; gap: 2px; }
+.git-check { display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
+.git-check-mark { width: 1em; text-align: center; font-weight: 600; color: var(--text-soft); }
+.git-check.pass .git-check-mark { color: var(--accent); }
+.git-check.fail .git-check-mark { color: var(--danger); }
+
+.git-section { display: flex; flex-direction: column; gap: 6px; }
+.git-section .git-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
+.git-section .git-facts span:nth-child(odd) { color: var(--text-soft); }
+.git-section .git-changes { font-size: 12px; max-height: 140px; overflow: auto; }
+.git-section .git-template { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.git-section .git-template .form-field { flex: 1 1 220px; }

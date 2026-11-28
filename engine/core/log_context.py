@@ -1,0 +1,105 @@
+"""
+Log correlation (AR-22): which turn, chat, scheduler job and sub-agent a log line belongs to, and no secret in it.
+
+Four context variables, set where the work starts: the chat runner (turn_id, conversation_id: the turn task),
+the scheduler's _spawn (job_id: the job task) and the agent loop of a sub-agent (agent: its label). asyncio copies
+the context into every task created inside, so the lines of a turn's helpers carry its id too, and two turns
+running together never mix (each turn is its own task with its own copy).
+
+ContextFilter adds `record.context` ("[t=.. c=.. j=.. a=..] ", empty outside any work) for the "%(context)s" of
+the log format; RedactionFilter masks the high-confidence secrets of the coding scanner (secret_scan.redact_secrets:
+known-prefix keys, private keys, passwords in URLs, entropy-checked assignments) in the formatted message. Both
+sit on the handler, so they also see the lines of every library logger. No exporter, no dependency.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import logging
+import uuid
+from contextlib import contextmanager
+from typing import Iterator
+
+FIELDS = (("turn_id", "t"), ("conversation_id", "c"), ("job_id", "j"), ("agent", "a"))
+_VARS: dict[str, contextvars.ContextVar] = {name: contextvars.ContextVar(f"log_{name}", default="")
+                                             for name, _ in FIELDS}
+SHORT_ID = 8                          # characters of a turn id / chat id shown in a line
+
+
+def new_turn_id() -> str:
+    return uuid.uuid4().hex[:SHORT_ID]
+
+
+def bind(**fields: str | None) -> list:
+    """Sets the given fields in the current context; returns the tokens for unbind()."""
+    return [_VARS[name].set(str(value or "")) for name, value in fields.items()]
+
+
+def unbind(tokens: list) -> None:
+    for token in reversed(tokens):
+        token.var.reset(token)
+
+
+@contextmanager
+def scope(**fields: str | None) -> Iterator[None]:
+    """The fields for the duration of a block (the previous values come back afterwards)."""
+    tokens = bind(**fields)
+    try:
+        yield
+    finally:
+        unbind(tokens)
+
+
+async def bound(awaitable, **fields: str | None):
+    """Awaits `awaitable` with the fields set: wraps the coroutine of a new task (asyncio.create_task(bound(...)))."""
+    with scope(**fields):
+        return await awaitable
+
+
+def current() -> dict[str, str]:
+    """The fields set now (only the non-empty ones)."""
+    return {name: value for name in _VARS if (value := _VARS[name].get())}
+
+
+def prefix() -> str:
+    """"[t=.. c=.. j=.. a=..] " for the fields set now; "" when none is."""
+    parts = []
+    for name, short in FIELDS:
+        value = _VARS[name].get()
+        if value:
+            parts.append(f"{short}={value[:SHORT_ID] if name != 'agent' else value}")
+    return f"[{' '.join(parts)}] " if parts else ""
+
+
+class ContextFilter(logging.Filter):
+    """Adds `record.context` (the prefix of the current work) to every record; never drops one."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.context = prefix()
+        return True
+
+
+class RedactionFilter(logging.Filter):
+    """Masks secrets in the message of every record (the arguments are merged into it first); never drops one."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:                                  # a broken format string: logging reports it itself
+            return True
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        masked, count = _redact(message)
+        text, traceback_count = _redact(record.exc_text or "")
+        if count:
+            record.msg, record.args = masked, None
+        if traceback_count:
+            record.exc_text = text
+        return True
+
+
+def _redact(text: str) -> tuple[str, int]:
+    if not text:
+        return text, 0
+    from engine.coding.verification.security.secret_scan import redact_secrets
+    return redact_secrets(text)

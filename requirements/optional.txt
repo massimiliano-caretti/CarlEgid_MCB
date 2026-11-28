@@ -1,0 +1,12 @@
+# Optional components, each in its own environment (see README):
+#   custom voices (env "carlegid_voice"):       chatterbox-tts, setuptools<81
+#   directional steering worker (steering.python): torch, transformers (+ bitsandbytes, accelerate for 8/4-bit)
+#   chat channels (in the engine's environment, when wanted): slack_sdk (Slack Socket Mode; polling without it),
+#     msal (Microsoft Teams: Graph tokens; the Teams channel is unavailable without it)
+#   images and video: ComfyUI in its own environment (comfyui.python_executable)
+#   OpenTelemetry export of the turns (telemetry.enabled, the engine's environment): opentelemetry-sdk
+chatterbox-tts
+setuptools<81
+torch
+transformers
+opentelemetry-sdk

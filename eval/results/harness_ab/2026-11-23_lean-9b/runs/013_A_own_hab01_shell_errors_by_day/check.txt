@@ -1,0 +1,27 @@
+[target] exit 1
+F...                                                                     [100%]
+=================================== FAILURES ===================================
+__________________________ test_counts_per_day_sorted __________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5222/test_counts_per_day_sorted0')
+
+    def test_counts_per_day_sorted(tmp_path):
+        log = tmp_path / "app.log"
+        log.write_text("2026-05-10T10:00:00 ERROR a\n"
+                       "2026-05-09T11:00:00 ERROR b\n"
+                       "2026-05-10T12:00:00 INFO c\n"
+                       "2026-05-10T13:00:00 ERROR d e f\n"
+                       "2026-05-11T01:00:00 WARN ERROR in text only\n"
+                       "2026-05-08T01:00:00 DEBUG x\n")
+        done = run(str(log))
+        assert done.returncode == 0, done.stderr
+>       assert done.stdout.strip().splitlines() == ["2026-05-09 1", "2026-05-10 2"]
+E       AssertionError: assert ['2026-05-09 ...2026-05-11 1'] == ['2026-05-09 ...2026-05-10 2']
+E         
+E         Left contains one more item: '2026-05-11 1'
+E         Use -v to get more diff
+
+_hidden/test_hidden_errors_by_day.py:21: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_errors_by_day.py::test_counts_per_day_sorted - Ass...
+1 failed, 3 passed in 0.05s

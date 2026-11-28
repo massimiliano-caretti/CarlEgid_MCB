@@ -1,0 +1,125 @@
+# Why each default-off setting is off (TODO.md LAUNCH PLAN rule R8; read by engine/maintenance/evaluation/
+# off_features.py into docs/OFF_FEATURES.md). Keys: a setting, or a prefix ending in ".*" (the longest match wins).
+# Fields: status, item (where its text lives), result (the evidence: a result file or a TODO line), on_when.
+# A setting not matched here is "not evaluated yet" -- the honest default.
+
+personality.*:
+  status: waiting for its A/B
+  item: TODO.md LAUNCH PLAN L4.2 (each personality item behind its switch)
+  on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0
+
+personality.correction_languages.*:
+  status: waiting for a native reader's check
+  item: TODO_LIST R28.5 (engine/assistant/corrections/languages, written by me, a lower bound, as R15.13)
+  result: "docs/review/R28.5-<code>.md: each entry's words, its wrong and corrected invented sentences, a box to tick"
+  on_when: a native reader of that language ticks its sheet (and the owner switches it on)
+
+personality.research_biases:
+  status: research only
+  item: TODO.md item 35 (PD42)
+  on_when: never by default; switched on only for a research run
+personality.research_dark:
+  status: research only
+  item: TODO.md item 35 (PD42); records only, nothing felt or told
+  on_when: never by default; showing it to the owner is a further decision of his
+personality.clarity:
+  status: waiting for its A/B
+  item: TODO_PERSONALITY R18.3 (an experiment, kept only if its A/B gains)
+personality.word_sense:
+  status: A/B run, stays off
+  item: TODO_LIST P36 (plan eval/plans/word-sense-ab.yaml)
+  result: "eval/results/word-sense-ab/talks-20261118.json (0 of 19 wrong-meaning talk lines caught, 0 of 290 correct lines flagged: the 18 November slips are verbs, adjectives or words far from their target, outside its noun-only gates; widened gates (prefix 2, any word class, 5 letters) still caught none for the right word)"
+  on_when: a detector for verb and adjective slips ("riposto" for "risposto") reaches the plan's recall on a new labelled set
+personality.talk_game_state:
+  status: A/B run, stays off
+  item: "talks of 18 November (plan eval/plans/talk-game-ab.yaml; harness scripts/eval/talk_game_ab.py)"
+  result: "eval/results/talk-game-ab/ run1 of 19/11, 20 paired games, qwen3.5:9b: on worse on every count (game errors 11 vs 4, games with an error 9 vs 3, invented answers confirmed 7 vs 3, right guesses confirmed 4 vs 7): the hidden answer in the prompt is not kept by the model"
+
+agent.code_mode: {status: waiting for its A/B, item: an experiment of the coding loop, on_when: L3's paired coding benchmark shows a gain}
+agent.readings: {status: waiting for its A/B, item: "the owner, 26 November 2026 (docs/research/2026-11-26-ambiguous-readings.md; harness scripts/eval/readings_ab.py)", on_when: "the readings A/B on qwen3.5:9b: the reading statement on most ambiguous cases, the right reading as often as off, and no false clarification on the clear ones (at most 1 of all their runs)"}
+personality.readings_chat: {status: waiting for its A/B, item: "the owner, 26 November 2026 (scripts/eval/readings_ab.py, kind chat)", on_when: "the readings A/B: her line on the ambiguous chat cases and no false clarification on the clear ones"}
+personality.readings_talk: {status: waiting for its A/B, item: "the owner, 26 November 2026 (talk_readings.py: 0 of 2605 real talk lines would get the question; scripts/eval/readings_ab.py, kind talk)", on_when: "the readings A/B: the question on the ambiguous snippets and none on the clear ones, the clarification answered plainly"}
+personality.learning_skills: {status: waiting for its A/B, item: "TODO_LIST.md LRN-3 (the owner, 26 November 2026: skills as code plus a fast loop; engine/assistant/personality/learning/motor, eval T5)", on_when: "eval/plans/lrn-3-skills.yaml: the skill arm s beats (a) on the day-7 first try with no more day-0 revisions and no loss on the transfer, in a powered follow-up plan"}
+personality.learning_documents: {status: waiting for its A/B, item: "TODO_LIST.md LRN-2 (the owner, 26 November 2026: docs/research/2026-11-26-learning-like-a-person.md; arm study scripts/eval/learning_tasks/arm_study.py)", on_when: "the L0 plan's rule on T4 (docs/research/2026-11-26-learning-L0-plan.md s.3): the arm study beats (a) on the day-7 detail accuracy and concept score (paired-bootstrap CI excludes 0, Holm), closes a third of the gap to W, with no rise in unsupported claims and prompt tokens per call at most 0.5 x W"}
+personality.learning: {status: waiting for its A/B, item: "TODO_LIST.md LRN-1 (the owner, 26 November 2026: docs/research/2026-11-26-learning-like-a-person.md; arms engine/assistant/personality/learning/arms.py)", on_when: "the L0 plan's rule (docs/research/2026-11-26-learning-L0-plan.md s.3): an arm beats (a) on the day-7 primaries of BOTH T1 and T2 (paired-bootstrap CI excludes 0, Holm), closes a third of the gap to V, with no regression in invented rules, day-0 score, prompt tokens or seconds"}
+agent.workflow_examples: {status: waiting for its A/B, item: an experiment of the coding loop, on_when: L3 shows a gain}
+agent.tree_search: {status: waiting for its A/B, item: an experiment for hard coding tasks, on_when: L3 shows a gain at its cost}
+agent.research_review_plan: {status: opt-in by design, item: TODO_LIST.md UNS-14 (a deep_research the model chooses shows its plan card first; /research always does), on_when: the owner prefers to review every research plan}
+agent.family_sampling_chat: {status: waiting for its A/B, item: TODO_LIST.md UNS-13 (model card sampling of chat turns), on_when: a judged A/B of chat turns shows no loss and a gain on the models without their own Modelfile sampling}
+agent.work_question_first: {status: waiting for its live check, item: TODO.md 3d (live 300 s -> 32-60 s), on_when: L2's whole-request bench confirms it}
+agent.side_step_learning: {status: waiting for its live check, item: TODO.md 3b, on_when: L2 / L3 show no loss of resolved tasks}
+agent.addressee_fix: {status: waiting for its live check, item: the owner's chat 2026-10-25}
+agent.finish_when_green: {status: waiting for its live check, item: TODO.md P2-10 bench findings, on_when: L3 shows no early stop on unfinished work}
+agent.coding_lean_tools: {status: waiting for its A/B, item: "coding audit 2026-10-31 G01 (the lean tools + find_tools as the coding base: 12.9 KB of schemas, about -21% generation modelled by rule E1)", on_when: "L3 paired coding benchmark on qwen3-coder:30b shows lower generation time and no lower pass rate"}
+agent.coding_short_method: {status: waiting for its A/B, item: "coding audit 2026-10-31 G09 (one short method in both profiles, about 900 tokens)", on_when: "L3 paired coding benchmark shows no lower pass rate"}
+agent.pre_step_budget_share: {status: waiting for its A/B, item: "coding audit 2026-10-31 G07 (work before step 1 capped at 8% of a request budget: mean 94 -> about 54 s, fewer localized ranges)", on_when: "L3 paired coding benchmark at 0.08 shows no lower pass rate"}
+agent.repro_finish_gate: {status: waiting for its A/B, item: "coding audit 2026-10-31 item 5 (red then green also when the test never failed before the fix)", on_when: "L3 paired coding benchmark on bug tasks shows no lower pass rate within the time budget"}
+agent.finish_diff_note: {status: waiting for its A/B, item: "coding audit 2026-10-31 item 6 (the diff read at the finish step, one more model step on every edited turn)", on_when: "L3 paired coding benchmark shows a pass-rate gain worth the extra step"}
+agent.edit_line_ranges: {status: waiting for its A/B, item: "coding audit 2026-10-31 item 7 (edits by line number from the first edit: 23 of 73 edits carry old_text >= 4x the change, about 13.9k tokens)", on_when: "L3 paired coding benchmark shows fewer prompt tokens per task with no lower pass rate and no wrong-line edit"}
+agent.edit_keep_rejected: {status: waiting for its A/B, item: "coding audit 2026-10-31 item 8 (a refused edit patched by line, 300-500 s per retry on small models)", on_when: "L3 paired coding benchmark on small models shows faster retries with no lower pass rate"}
+agent.present_world_check: {status: waiting for its A/B, item: "TODO.md item 40 (the model-based check; on = caveat on a caught claim, owner 2026-10-29)", result: data/eval/present_world (local labelled set; the word-rule baseline 84 % false alarms), on_when: scripts/eval/present_world_judge.py beats the baseline on the labelled set with no claim missed}
+agent.present_world_rule: {status: waiting for its A/B, item: TODO.md item 40, result: data/eval/present_world (local labelled set; the word-rule baseline 84 % false alarms), on_when: the model judge beats the baseline on the labelled set}
+agent.evidence_ledger: {status: waiting for its A/B, item: "TODO.md I220 P1 f (versioned evidence for coding decisions)", on_when: "L3 paired coding benchmark on tasks needing library knowledge shows fewer wrong API calls at a negligible step cost"}
+agent.task_ledger: {status: waiting for its A/B, item: "TODO.md I220 P1 g (persistent task state)", on_when: "L3 paired coding benchmark on long multi-requirement tasks (compactions included) shows fewer dropped requirements and no lower pass rate, at a negligible step cost"}
+agent.debug_experiment_gate: {status: waiting for its A/B, item: "TODO.md I220 P1 g (debugging as checkable steps)", on_when: "L3 paired benchmark on bug tasks shows fewer edits to the wrong subsystem and no lower pass rate"}
+memory.label_meanings: {status: waiting for its live check, item: TODO_PERSONALITY R25.7}
+
+server.light_lane: {status: waiting for its live check, item: TODO.md 3a / LAUNCH PLAN L2.2 (the CPU lane), on_when: L2's whole-request bench shows p90 of a light question with the GPU busy <= 3x its idle time}
+server.light_lane_beside: {status: waiting for its A/B, item: "TODO.md 3a / LAUNCH PLAN L2.2 (the beside lane: slot = a parallel slot of the busy model, needs OLLAMA_NUM_PARALLEL >= 2; model = a second small model, off by the owner's decision 2026-10-29)", on_when: "the concurrent scenario, three arms: off vs slot on Ollama with OLLAMA_NUM_PARALLEL=2 (KV doubled: the doctor's Light lane row) vs slot on llama-server with llamacpp.parallel 2 + llamacpp.kv_unified (one pool, context + light reserve): p90 latency of light questions while a long turn runs <= 3x their idle time, the long turn's generation tokens/s with the second slot busy within 10 % of it alone, and no reload of the busy model (log: no 'Context of ... raised' during a light turn)"}
+llamacpp.kv_unified: {status: waiting for its A/B, item: "TODO.md 3a (2026-10-29: llama-server's unified KV pool for the light slot, engine/llm/backends/llamacpp/kv_pool.py; passed only when --help lists --kv-unified)", on_when: "the same three-arm A/B as server.light_lane_beside (off / Ollama OLLAMA_NUM_PARALLEL=2 / llama-server parallel 2 + kv_unified): with kv_unified the main model keeps its context and expert layers on the GPU (VRAM measured at the server start <= the one-slot start + the light reserve's KV), the long turn's tokens/s within 10 % of one slot, and no request of either slot fails for a full pool"}
+llamacpp.self_calibration: {status: waiting for its live check, item: "TODO_LIST.md 11 / P3-17 (2026-11-16: bounded search of -t / -tb / -ub at natural llama-server starts on an idle CPU, engine/llm/backends/llamacpp/calibration/; unit-tested with simulated timings only)", on_when: "a live run on a MoE served by llama-server (experts in RAM) with the CPU idle: the search settles within its 24-start budget, every trial that fails to start falls back to the incumbent in the same start, no chat waits more than the 0.3 s CPU look at a start, and the settled options beat llama.cpp's defaults by >= 5 % generation or prompt tokens/s on args_ab.py (else it stays off)"}
+llamacpp.speculation_per_turn: {status: waiting for its A/B, item: "TODO_LIST.md INF-6 (2026-11-26: n-gram speculation chosen by the kind of the turn that starts llama-server, engine/llm/backends/llamacpp/speculation_kind.py; b12359 has no per-request speculation field, so per start, never a restart for it; acceptance per kind in data/speculation_speeds.json)", on_when: "scripts/bench/speculation_kind_ab.py on the model llama-server serves with n-grams (not the MTP 27B): ngram-mod vs none, 3 interleaved repetitions; on when the median generation tokens/s of the edit AND quote prompts is >= 1.10x without n-grams and the chat prompts lose >= 3 % with n-grams or gain nothing (else n-grams stay as today on every start)"}
+server.lan_access: {status: opt-in by design, item: privacy and network exposure are the owner's choice}
+server.registration_invites: {status: opt-in by design, item: "UNS-22 (2026-11-24): invite-only sign-up from the network; off keeps today's open sign-up, so nobody waiting to join is locked out until the owner makes codes (Settings > Users and network)"}
+agent.sandbox_container_gpu: {status: off until a dependency is installed, item: needs the NVIDIA container toolkit}
+agent.sandbox_network_limited: {status: opt-in by design, item: network policy of the sandbox}
+agent.expert_calls: {status: opt-in by design, item: calls the owner's own external endpoint}
+telemetry.enabled: {status: opt-in by design, item: "metadata of the turns (no text) leaves this computer to the owner's collector; needs opentelemetry-sdk"}
+telemetry.include_arguments: {status: opt-in by design, item: "tool arguments (masked) leave this computer; never in a confidential chat"}
+remote_models.enabled: {status: opt-in by design, item: "the conversation leaves this computer to the owner's own endpoint; a confidential chat asks first"}
+remote_models.anthropic: {status: opt-in by design, item: "TODO_LIST.md UNS-27 (the conversation leaves this computer to Anthropic; owner only, from Settings > Models > Remote providers)", on_when: the owner adds a key and picks such a model for a chat}
+remote_models.openrouter: {status: opt-in by design, item: "TODO_LIST.md UNS-27 (the conversation leaves this computer to OpenRouter; owner only, from Settings > Models > Remote providers)", on_when: the owner adds a key and picks such a model for a chat}
+model_folders.scan: {status: opt-in by design, item: "TODO_LIST.md UNS-27 (the convertible Hugging Face folders in the model menu; Settings > Models lists them anyway)", on_when: the owner keeps safetensors folders to convert}
+model_folders.mlx: {status: off until a dependency is installed, item: "TODO_LIST.md UNS-27 (MLX folders: macOS on Apple silicon with mlx-lm only)", on_when: a Mac with mlx-lm runs CarlEgid}
+backup.encrypt: {status: opt-in by design, item: needs a passphrase the owner keeps}
+browser_agent.allow_private_network: {status: opt-in by design, item: local network exposure}
+graphics.gimp_allow_snap: {status: opt-in by design, item: runs outside CarlEgid's sandbox}
+garmin.usb_auto_import: {status: opt-in by design, item: acts by itself when a device is plugged in}
+presence.diary: {status: opt-in by design, item: keeps a diary of the day (privacy)}
+presence.proactive: {status: opt-in by design, item: speaks up by itself}
+presence.tone_from_text: {status: opt-in by design, item: reads hurry / tiredness from the words}
+presence.tone_from_voice: {status: off until a dependency is installed, item: needs parselmouth; opt-in}
+electronics.parts_lookup: {status: opt-in by design, item: online lookup}
+interface.html_preview_network: {status: opt-in by design, item: network access of previews}
+interface.camera_keep_frames: {status: opt-in by design, item: keeps camera frames in the history (privacy)}
+
+# Measured and not adopted, with no setting of their own (their code is kept where it was measured).
+_not_settings:
+  - name: volatility-adaptive learning (R25.1)
+    what: a Volatile Kalman Filter learning rate for her expectations
+    status: measured, not adopted
+    result: scripts/eval/personality_harness/learning_bench.py VERDICT (not faster than the fixed rate on held-out worlds)
+    where: learning_bench.vkf (the candidate, kept)
+  - name: fictive learning from imagined outcomes (R25.5)
+    what: the unchosen activity's imagined outcome weighted by certainty
+    status: measured, not adopted
+    result: learning_bench.CHOICE_VERDICT (0.85 vs 0.96 learning from every record)
+    where: learning_bench._choices mode "fictive" (kept)
+  - name: feeling of knowing before recall (R25.8)
+    what: a metamemory signal before searching her memories
+    status: measured, not adopted
+    result: TODO_PERSONALITY R25.8 (the turn's single embedding already serves recall)
+    where: not built (dropped by its own rule)
+storage.chat_spaces:
+  status: off by the owner's decision
+  item: chat spaces, a chat database per interlocutor (owner decision 2026-11-21); phase 1 = the storage layer only
+  on_when: the entry points set the space, cross-chat code visits each space and the existing chats are migrated (phases 2-3)
+integrations.huggingface.token_enabled:
+  status: off by the owner's decision
+  item: TODO_LIST UNS-D1 ("lo prevedi ma per ora non lo attivi", 2026-11-25); built (setting, secret, gated downloads only)
+  on_when: the owner switches it on to download a gated model from the Model Hub
+agent.domain_agents:
+  status: off by the owner's decision
+  item: "owner, 2026-11-28: kept (to be improved later), switched off, not deleted; the tests still switch them on (tests/conftest.py)"
+  result: "scripts/dev/start_load.py --repeat 3: engine.domains modules at start 196 -> 34, tools 250 -> 206, RSS 163.8 -> 158.1 MB, two turns 3.11 -> 2.86 s"
+  on_when: the owner decides how to treat them (reminder in the agents' memory)

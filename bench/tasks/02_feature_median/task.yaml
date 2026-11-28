@@ -1,0 +1,5 @@
+title: Nuova funzione median
+prompt: 'In stats.py aggiungi la funzione median(values): restituisce la mediana di
+  una lista di numeri (media dei due valori centrali se il numero di elementi e''
+  pari) e solleva ValueError se la lista e'' vuota. Non modificare mean.'
+check: pytest

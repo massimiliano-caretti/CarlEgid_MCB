@@ -1,0 +1,12 @@
+[Unit]
+Description=Backup job
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/backup --to /mnt/nas
+Environment=API_TOKEN=s3cr3tvalue123
+Environment=LOG=1
+
+[Install]
+WantedBy=multi-user.target

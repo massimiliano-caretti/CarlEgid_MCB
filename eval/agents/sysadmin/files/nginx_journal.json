@@ -1,0 +1,6 @@
+{"__REALTIME_TIMESTAMP":"1791705901831040","PRIORITY":"3","_SYSTEMD_UNIT":"nginx.service","SYSLOG_IDENTIFIER":"nginx","MESSAGE":"nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)"}
+{"__REALTIME_TIMESTAMP":"1791705902831040","PRIORITY":"3","_SYSTEMD_UNIT":"nginx.service","SYSLOG_IDENTIFIER":"nginx","MESSAGE":"nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)"}
+{"__REALTIME_TIMESTAMP":"1791705903000000","PRIORITY":"3","SYSLOG_IDENTIFIER":"kernel","MESSAGE":"Out of memory: Killed process 2380178 (python) total-vm:632188kB"}
+{"__REALTIME_TIMESTAMP":"1791705904000000","PRIORITY":"4","SYSLOG_IDENTIFIER":"curl","MESSAGE":"retrying https://bob:hunter2@example.org/x with token=abcd1234efgh"}
+{"__REALTIME_TIMESTAMP":"1791705905000000","PRIORITY":"6","SYSLOG_IDENTIFIER":"x","MESSAGE":[104,105]}
+not json

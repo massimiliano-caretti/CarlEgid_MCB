@@ -1,0 +1,225 @@
+"""
+TIFF structure reader (the container of most camera RAW files, DNG, and the EXIF block of JPEG / HEIF / CR3).
+
+parse_tiff() walks the IFD chain from the header and follows the SubIFDs (0x014A), the EXIF IFD (0x8769) and the
+GPS IFD (0x8825); it returns flat IFD records with their tags decoded (numbers, rationals as floats, text). The
+header magic may be the standard 42 or a RAW variant (ORF "IIRO" / "IIRS" / "MMOR", RW2 "IIU\\0"). BigTIFF is not
+used by cameras and is refused. Bounds: IFD count, entries per IFD, values per tag, cycles.
+
+exif_summary() turns the tags into the readable facts (camera, lens, exposure, date, GPS, orientation).
+"""
+
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass, field
+
+from engine.formats.photos import PhotoError
+
+MAX_IFDS = 64
+MAX_ENTRIES = 1000
+MAX_VALUES = 4096                     # longer arrays (strip tables, maker notes) keep only offset and count
+
+TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
+SUBIFD_TAGS = {0x014A: "sub", 0x8769: "exif", 0x8825: "gps", 0xA005: "interop"}
+
+ORIENTATIONS = {1: "normal", 2: "mirrored", 3: "rotated 180", 4: "flipped", 5: "mirrored + rotated 90 CW",
+                6: "rotated 90 CW", 7: "mirrored + rotated 90 CCW", 8: "rotated 90 CCW"}
+
+
+@dataclass
+class Entry:
+    type: int
+    count: int
+    offset: int                       # where the value bytes are (absolute in the buffer)
+    value: object = None              # decoded value: int/float/str, tuple for arrays, None when too long
+
+
+@dataclass
+class Ifd:
+    kind: str                         # "ifd0", "ifd1", "sub", "exif", "gps", "interop"
+    offset: int
+    tags: dict[int, Entry] = field(default_factory=dict)
+
+    def get(self, tag: int, default=None):
+        entry = self.tags.get(tag)
+        if entry is None or entry.value is None:
+            return default
+        return entry.value
+
+    def first(self, tag: int, default=None):
+        value = self.get(tag, default)
+        return value[0] if isinstance(value, tuple) and value else value
+
+
+@dataclass
+class TiffFile:
+    endian: str                       # "<" or ">"
+    base: int                         # offset of the TIFF header in the buffer (values are relative to it)
+    ifds: list[Ifd] = field(default_factory=list)
+
+    def tag(self, tag: int, kinds: tuple[str, ...] = ()):
+        """The first value of a tag in IFD order (optionally only in some IFD kinds)."""
+        for ifd in self.ifds:
+            if (not kinds or ifd.kind in kinds) and ifd.get(tag) is not None:
+                return ifd.get(tag)
+        return None
+
+
+def is_tiff_header(data: bytes) -> bool:
+    return data[:4] in (b"II*\x00", b"MM\x00*", b"IIRO", b"IIRS", b"MMOR", b"IIU\x00")
+
+
+def parse_tiff(data: bytes, base: int = 0, limit: int | None = None) -> TiffFile:
+    """The TIFF structure starting at `base` in `data` (offsets in the file are relative to base)."""
+    end = len(data) if limit is None else min(len(data), limit)
+    head = data[base:base + 8]
+    if len(head) < 8 or not is_tiff_header(head):
+        raise PhotoError("not a TIFF structure")
+    endian = "<" if head[:2] == b"II" else ">"
+    if struct.unpack(endian + "H", head[2:4])[0] == 43:
+        raise PhotoError("BigTIFF is not supported")
+    first = struct.unpack(endian + "I", head[4:8])[0]
+    tiff = TiffFile(endian, base)
+    seen: set[int] = set()
+    queue: list[tuple[str, int]] = [("ifd0", first)]
+    chain_index = 0
+    while queue and len(tiff.ifds) < MAX_IFDS:
+        kind, offset = queue.pop(0)
+        if offset <= 0 or offset in seen or base + offset + 2 > end:
+            continue
+        seen.add(offset)
+        ifd, next_offset = _read_ifd(data, base, offset, endian, kind, end)
+        tiff.ifds.append(ifd)
+        for tag, sub_kind in SUBIFD_TAGS.items():
+            entry = ifd.tags.get(tag)
+            if entry is None or entry.value is None:
+                continue
+            values = entry.value if isinstance(entry.value, tuple) else (entry.value,)
+            queue.extend((sub_kind, int(v)) for v in values[:16] if isinstance(v, int))
+        if kind.startswith("ifd") and next_offset:
+            chain_index += 1
+            queue.insert(0, (f"ifd{chain_index}", next_offset))
+    return tiff
+
+
+def _read_ifd(data: bytes, base: int, offset: int, endian: str, kind: str, end: int) -> tuple[Ifd, int]:
+    start = base + offset
+    count = struct.unpack(endian + "H", data[start:start + 2])[0]
+    if count > MAX_ENTRIES:
+        raise PhotoError(f"TIFF IFD with {count} entries")
+    ifd = Ifd(kind, offset)
+    for index in range(count):
+        position = start + 2 + index * 12
+        raw = data[position:position + 12]
+        if len(raw) < 12:
+            break
+        tag, kind_code, number = struct.unpack(endian + "HHI", raw[:8])
+        size = TYPE_SIZES.get(kind_code)
+        if size is None:
+            continue
+        total = size * number
+        value_offset = position + 8 if total <= 4 else base + struct.unpack(endian + "I", raw[8:12])[0]
+        entry = Entry(kind_code, number, value_offset)
+        if value_offset + total <= end and (number <= MAX_VALUES or kind_code in (2, 7) and number <= 65536):
+            entry.value = _decode(data[value_offset:value_offset + total], kind_code, number, endian)
+        ifd.tags[tag] = entry
+    tail = start + 2 + count * 12
+    next_offset = struct.unpack(endian + "I", data[tail:tail + 4])[0] if tail + 4 <= end else 0
+    return ifd, next_offset
+
+
+def _decode(raw: bytes, kind: int, count: int, endian: str):
+    if kind == 2:
+        return raw.split(b"\x00", 1)[0].decode("utf-8", "replace").strip()
+    if kind == 7:
+        return bytes(raw) if count > 4 else tuple(raw)
+    if kind in (5, 10):
+        code = "I" if kind == 5 else "i"
+        pairs = struct.unpack(f"{endian}{2 * count}{code}", raw)
+        values = tuple(pairs[i] / pairs[i + 1] if pairs[i + 1] else 0.0 for i in range(0, len(pairs), 2))
+    else:
+        code = {1: "B", 3: "H", 4: "I", 6: "b", 8: "h", 9: "i", 11: "f", 12: "d", 13: "I"}[kind]
+        values = struct.unpack(f"{endian}{count}{code}", raw)
+    return values[0] if count == 1 else tuple(values)
+
+
+# --------------------------------------------------------------------------- #
+# EXIF facts
+# --------------------------------------------------------------------------- #
+
+def exif_summary(tiff: TiffFile) -> dict[str, object]:
+    """Readable EXIF facts (only those present), in a stable order."""
+    facts: dict[str, object] = {}
+
+    def text(tag: int, kinds: tuple[str, ...] = ()) -> str:
+        value = tiff.tag(tag, kinds)
+        return value.strip() if isinstance(value, str) else ""
+
+    make, model = text(0x010F, ("ifd0", "ifd1", "sub")), text(0x0110, ("ifd0", "ifd1", "sub"))
+    camera = model if make and model.lower().startswith(make.split()[0].lower()) else f"{make} {model}".strip()
+    if camera:
+        facts["camera"] = camera
+    lens = text(0xA434)
+    if lens:
+        facts["lens"] = lens
+    date = text(0x9003) or text(0x0132)
+    if date:
+        facts["date"] = date
+    exposure = tiff.tag(0x829A)
+    if isinstance(exposure, float) and exposure > 0:
+        facts["exposure"] = f"1/{round(1 / exposure)} s" if exposure < 0.5 else f"{exposure:g} s"
+    fnumber = tiff.tag(0x829D)
+    if isinstance(fnumber, float) and fnumber > 0:
+        facts["aperture"] = f"f/{fnumber:.1f}".replace(".0", "")
+    iso = tiff.tag(0x8827)
+    if isinstance(iso, tuple):
+        iso = iso[0] if iso else None
+    if isinstance(iso, int) and iso > 0:
+        facts["iso"] = iso
+    focal = tiff.tag(0x920A)
+    if isinstance(focal, float) and focal > 0:
+        equivalent = tiff.tag(0xA405)
+        facts["focal_length"] = f"{focal:g} mm" + (f" ({equivalent} mm equivalent)" if isinstance(equivalent, int)
+                                                   and equivalent > 0 else "")
+    orientation = tiff.tag(0x0112, ("ifd0",))
+    if isinstance(orientation, int) and orientation in ORIENTATIONS:
+        facts["orientation"] = orientation
+    for tag, name in ((0x0131, "software"), (0x013B, "artist"), (0x8298, "copyright")):
+        value = text(tag, ("ifd0",))
+        if value:
+            facts[name] = value
+    gps = _gps(tiff)
+    if gps:
+        facts["gps"] = gps
+    dng = tiff.tag(0xC612)
+    if isinstance(dng, tuple) and len(dng) == 4:
+        facts["dng_version"] = ".".join(str(v) for v in dng)
+    return facts
+
+
+def _gps(tiff: TiffFile) -> str:
+    ifd = next((i for i in tiff.ifds if i.kind == "gps"), None)
+    if ifd is None:
+        return ""
+    lat, lon = ifd.get(0x0002), ifd.get(0x0004)
+    if not (isinstance(lat, tuple) and isinstance(lon, tuple) and len(lat) == 3 and len(lon) == 3):
+        return ""
+    latitude = lat[0] + lat[1] / 60 + lat[2] / 3600
+    longitude = lon[0] + lon[1] / 60 + lon[2] / 3600
+    if str(ifd.get(0x0001, "N")).upper().startswith("S"):
+        latitude = -latitude
+    if str(ifd.get(0x0003, "E")).upper().startswith("W"):
+        longitude = -longitude
+    return f"{latitude:.6f}, {longitude:.6f}"
+
+
+def facts_text(facts: dict[str, object]) -> list[str]:
+    """The EXIF facts as lines of a description."""
+    labels = (("camera", "Camera"), ("lens", "Lens"), ("date", "Taken"), ("exposure", "Exposure"),
+              ("aperture", "Aperture"), ("iso", "ISO"), ("focal_length", "Focal length"), ("gps", "GPS"),
+              ("software", "Software"), ("artist", "Artist"), ("copyright", "Copyright"), ("dng_version", "DNG version"))
+    lines = [f"{label}: {facts[key]}" for key, label in labels if key in facts]
+    if "orientation" in facts and facts["orientation"] != 1:
+        lines.append(f"Orientation: {ORIENTATIONS[int(facts['orientation'])]}")      # type: ignore[arg-type]
+    return lines

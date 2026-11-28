@@ -1,0 +1,142 @@
+"""The user's data: memory, knowledge index, backups, batch jobs."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+
+
+@dataclass
+class BackupSettings:
+    """Backups of data/ (engine/maintenance/backup_manager.py); encrypted with a passphrase kept OUTSIDE the data folder."""
+    encrypt: bool = False
+    passphrase_env_var: str = "CARLEGID_BACKUP_PASSPHRASE"   # the passphrase from this environment variable...
+    passphrase_file: str = ""                                # ...or from this file (e.g. ~/.config/carlegid/backup.key)
+    # Every store of data/ by the manifest (engine/maintenance/backup_manifest.py: the self, MCP configuration, skills,
+    # domain records; credentials only in an encrypted archive); false = chats, memories and four JSON files as before
+    all_stores: bool = True
+
+
+@dataclass
+class MemorySettings:
+    embedding_model: str = "bge-m3"
+    # An OpenAI-compatible /v1/embeddings server (llama.cpp `llama-server --embeddings`) serving embedding_model, for
+    # models the installed Ollama cannot load (engine/llm/backends/embedding_prompts.py). "" = Ollama, as before
+    embedding_server: str = ""
+    auto_extract: bool = True
+    learn_corrections: bool = True        # corrections / lasting preferences of the user -> feedback memories
+    # Implicit corrections (revert, undo, discarded plan, "no, not like that" without "from now on"): propose | off
+    implicit_corrections: str = "propose"
+    proposal_expiry_days: float = 7       # rule / knowledge proposals not confirmed by then expire
+    label_meanings: bool = False          # R25.7 (memory/label_meanings.py): a label you define ("by 'light version' I mean ...") is proposed as its agreed meaning, in the open project; a new definition revises it; saved only when you confirm
+    user_actions: bool = True             # "To do for you": the user's own to-do list (memory/user_actions.py)
+    user_action_detection: str = "propose"  # hand-offs found in the answers: propose | off
+    recall_top_k: int = 6
+    min_similarity: float = 0.45
+    summary_model: str = "qwen3.5:4b"
+    # A short status in the chat when older messages leave the window into the summary at the start of a turn (shown
+    # once per fold, never sent to the model)
+    fold_notice: bool = True
+    # Review date of new memories (days; 0 = never): facts (project / reference), preferences and feedback rules.
+    # Identity facts get no review date. Overdue memories are flagged in the memory panel (Keep / Delete).
+    review_days_fact: float = 180
+    review_days_feedback: float = 365
+    # Instruction file of the owner on disk, read besides the "Permanent instructions" of the memory panel (owner's
+    # chats only; its "@path" imports stay inside its folder). "" = none; a missing file changes nothing
+    user_instructions_file: str = "~/.carlegid/CarlEgid.md"
+    # Claude Code's user-level instructions, read after it when agent.read_claude_home is on (owner only; "" = none)
+    claude_instructions_file: str = "~/.claude/CLAUDE.md"
+    # "Remember where I put this": with the camera on, the remember_where / recall_where tools save the frame with the
+    # vision model's description, the time and (owner, location lookup on) the approximate place as a memory with a
+    # photo (images in <data_dir>/memory_photos). On by default; off: the tools are not registered and the prompts
+    # stay unchanged
+    photo_memories: bool = True
+    # "Picking up where you left off" in the morning briefing (engine/assistant/personal/pick_up.py): up to 5 cards from recent
+    # chats, open to-dos, interrupted work and memory interests, with thumbs up/down. On by default; off = the
+    # briefing without that section
+    briefing_pick_up: bool = True
+    # The memory extractor never stores what the ASSISTANT says about itself (its alertness, feelings, body, sleep,
+    # where the computer seems to be) as a fact about the user (engine/memory/self_statements.py, the fix of
+    # 2026-10-15): a deterministic check before saving, no prompt change. false = every extracted item saved as before
+    skip_self_statements: bool = True
+    # ...nor its own ANSWER to a question of the user as a fact (engine/memory/answer_claims.py, 2026-11-17: a "who
+    # is ...?" answered wrongly from nothing, saved, then told the next day). false = saved as before
+    skip_answer_claims: bool = True
+    # ...nor a fact whose names only the assistant's words hold ("your research at <a university>?" became "the user
+    # works at <the university>", 2026-11-17; engine/memory/plan_dates.py names_from_answer). false = saved as before
+    skip_answer_names: bool = True
+    # Dated plans keep their dates (engine/memory/plan_dates.py, 2026-11-24): the extraction prompt's rule, the dates an
+    # extracted item lost written back from the user's message, "a plan, <dates>: not begun yet" in the memory index and
+    # the memories of a turn, the index's rule that a plan not begun is never the present and the person's work comes
+    # only from the memories, and memories marked superseded left out. false = prompts and memories as before
+    plan_dates: bool = True
+    # ...and the same rule written in the extraction prompt (the assistant's self-statements and an IP-based place are
+    # never facts about the user). A prompt change: false = the extraction prompt as before
+    self_statement_rule: bool = False
+    # The framework's synthetic persons (the framework's and every user's) are never saved as the user's friend, partner or
+    # relative, and "casa di X" never makes the person X a place (engine/memory/person_memories.py, 2026-11-06): a check
+    # before saving. false = those items saved as before
+    skip_persons_as_relations: bool = True
+    # ...and who the synthetic persons are written in the extraction prompt, with the same rules (false = as before)
+    persons_rule: bool = True
+    # A request naming a day (domani, venerdì, tra 3 giorni: engine/memory/date_words.py) searches with the absolute
+    # date added and brings the memories that write it. false = the search as before
+    dated_recall: bool = True
+    # The "Upcoming" line of the time orientation: dated plans and calendar events of the next 7 days, computed by code
+    # (engine/memory/upcoming.py). false = no line
+    upcoming_line: bool = True
+    # The extractor refuses placeholder names, its prompt's own example, a memory holding the list of known memories
+    # and one-word junk (memory_extractor.junk_reason). false = saved as before
+    skip_junk: bool = True
+    # A confirmed "Giulia (non Gïulia)" wins over the older spelling in the memories shown to the model; the stored
+    # memories do not change (engine/memory/name_corrections.py). false = shown as written
+    name_corrections: bool = True
+    # The memories section of the prompt labels a memory's type in words ("[about the user]" instead of "[user]",
+    # which reads as "said by the user"). A prompt change: false = the labels as before
+    labelled_types: bool = False
+    # The memory index and the memories section say that the memories' names and [labels] are internal, never written
+    # in an answer (an answer cited "[user-interest-orchestral-compositions]", 2026-10-16). A prompt change: false = as
+    # before
+    names_rule: bool = False
+    # ...and the final answer of a personal chat turn loses the exact memory names and [type] labels this turn's prompt
+    # gave it (engine/memory/answer_names.py: deterministic, never other bracketed text such as a web citation [1]).
+    # false = the answers as before
+    strip_names: bool = False
+
+
+@dataclass
+class KnowledgeSettings:
+    """Private-document search (engine/knowledge/): retrieval, reranking, OCR, grounding of document answers."""
+    contextual_headers: bool = True          # title / section path / date prepended to every chunk before embedding
+    reranker: str = "auto"                   # auto (cross-encoder when one is installed) | off
+    reranker_model: str = ""                 # "" = detect (bge-reranker / cross-encoder already on disk, or Ollama)
+    rerank_candidates: int = 24              # fused candidates the cross-encoder reorders
+    ocr: str = "auto"                        # auto (Tesseract, else the vision model if it fits) | tesseract | vision | off
+    ocr_images: bool = True                  # index images of documents (photos, scans) through OCR
+    ocr_max_pages: int = 50                  # scanned pages read per PDF
+    ocr_vision_pages_per_run: int = 40       # pages the vision model reads per indexing run (the rest: next run)
+    query_decomposition: str = "auto"        # auto (multi-part questions only) | off
+    decomposition_model: str = ""            # small model for the split ("" = ollama.title_model); never evicts
+    grounding_check: bool = True             # document answers: sentences not backed by an excerpt are flagged
+    neighbour_chunks: int = 1                # search_documents: chunks before/after each excerpt added while the output fits
+    grounding_regenerate: bool = False       # unsupported sentences found: one more call rewrites the answer (delivered after it)
+
+
+@dataclass
+class StorageSettings:
+    """Where the chats are kept (engine/storage/chat_spaces.py)."""
+    # A chat database per interlocutor (the owner, 2026-11-21): each person's chats in her own folder, CarlEgid's
+    # with each user in data/CARLEGID_SYSTEM; false = every chat in the main person's file, as before
+    chat_spaces: bool = False
+
+
+@dataclass
+class BatchJobSettings:
+    """Nightly batch jobs (engine/assistant/scheduler/batch_jobs.py): "process this folder tonight"."""
+    window: str = "01:00-06:00"             # local hours when the jobs may run (may cross midnight, e.g. 22:00-06:00)
+    model: str = ""                          # "" = ollama.default_model (the resident model is used when it would evict)
+    max_files: int = 500                     # files selected per job
+    max_chars_per_file: int = 24000          # text of each file given to the model (longer files are cut)
+    max_parts_per_file: int = 1              # > 1: a longer file is processed in up to this many parts (batch_parts.py)
+    check_interval_s: float = 60             # how often the scheduler looks for work

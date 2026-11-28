@@ -1,0 +1,116 @@
+"""
+Response contracts of the engine's own settings pages (engine/api/routes/system/system.py): the interface's
+configuration, Ollama tuning, language servers, usage statistics, tools, the MCP catalog and the connectors' sign-in.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.api.contracts import Contract
+from engine.api.contracts.system import McpServerEntry
+
+
+class ConfigAccess(Contract):
+    owner: bool
+    local: bool
+    login_required: bool
+    registration: bool
+    ai_disclosure: bool          # the network user is told he talks to an AI (GR11)
+    invite_required: bool        # a network sign-up needs the owner's invite code (UNS-22)
+
+
+class InterfaceConfig(Contract):
+    """GET /api/config: what the web interface needs at start (version, access, the person, voices, features)."""
+
+    version: str
+    access: ConfigAccess
+    network: dict[str, Any] | None           # how other devices reach CarlEgid (owner only, else null)
+    assistant_name: str
+    person: dict[str, Any] | None            # the user's reference person, null before he has one
+    default_model: str
+    router: dict[str, Any] | None
+    auto_open_canvas_min_lines: int
+    voices: list[Any]
+    default_voice: str
+    wake_word: bool
+    first_run_wizard: bool
+    memory_clock: bool
+    html_preview_network: bool
+    features: list[str]
+    presence_diary: bool
+
+
+class OllamaTuning(Contract):
+    """GET /api/system/ollama-tuning (engine/llm/residency/ollama_tuning.py): the context cache and how to tune it."""
+
+    status: str                  # tuned | not_tuned | unknown
+    install: str                 # how Ollama is installed (remote: another computer)
+    command: str                 # the tuning command (dry_run, environment, missing... pass through undeclared)
+    message: str
+
+
+class LanguageServers(Contract):
+    """GET /api/system/language-servers: the language servers of the open projects (engine/coding/lsp)."""
+
+    enabled: bool
+    projects: list[str]
+    languages: list[dict[str, Any]]
+    running: list[dict[str, Any]]
+
+
+class UsageStatistics(Contract):
+    """GET /api/stats (engine/maintenance/usage_stats.py summary)."""
+
+    days: int
+    totals: dict[str, Any]
+    per_day: list[dict[str, Any]]
+    per_model: list[dict[str, Any]]
+    tools: list[dict[str, Any]]
+    benchmark: list[dict[str, Any]]
+
+
+class McpCatalogEntry(Contract):
+    """A connector of the catalog (engine/integrations/mcp_catalog.py catalog)."""
+
+    id: str
+    name: str
+    description: str
+    fields: list[Any]
+    oauth: bool
+    replaced_by: str
+    command: str
+    available: bool              # the program that starts it is installed
+
+
+class McpDiagnosis(Contract):
+    """POST /api/mcp/servers/{name}/diagnose (engine/integrations/mcp_bridge.py diagnose_server): each step."""
+
+    name: str
+    ok: bool
+    transport: Any
+    steps: list[Any]
+    server: Any
+    tools: Any
+    stderr: Any
+    error: str | None
+    total_ms: int
+    env_file: bool
+
+
+class OAuthStarted(Contract):
+    authorization_url: str
+
+
+class OAuthCompleted(Contract):
+    server: str
+    servers: list[McpServerEntry]
+
+
+class ToolEntry(Contract):
+    """A CarlEgid tool (engine/tools/framework/registry.py describe) and its permission policy."""
+
+    name: str
+    group: str
+    description: str
+    policy: str                  # ask | auto

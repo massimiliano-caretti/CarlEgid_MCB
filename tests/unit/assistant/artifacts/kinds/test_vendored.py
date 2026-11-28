@@ -1,0 +1,61 @@
+"""The vendored libraries of the react and mermaid kinds: present, pinned (sha256), licensed, listed in VENDOR.md."""
+
+from __future__ import annotations
+
+import hashlib
+
+import pytest
+
+from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.store import MAX_TEXT_FILE_BYTES
+
+LICENSES = {"react": "LICENSE-react", "react-dom": "LICENSE-react-dom", "babel": "LICENSE-babel-standalone",
+            "mermaid": "LICENSE-mermaid", "react-is": "LICENSE-react-is", "lucide-react": "LICENSE-lucide-react",
+            "recharts": "LICENSE-recharts", "lodash": "LICENSE-lodash", "papaparse": "LICENSE-papaparse",
+            "xlsx": "LICENSE-xlsx", "d3": "LICENSE-d3", "mathjs": "LICENSE-mathjs"}
+# the license each one is published under, and words of its text
+LICENSE_TEXT = {"MIT": ("Permission is hereby granted",), "ISC": ("ISC", "Permission to use, copy, modify"),
+                "Apache-2.0": ("Apache License", "Version 2.0")}
+KIND_OF_LICENSE = {"lucide-react": "ISC", "d3": "ISC", "xlsx": "Apache-2.0", "mathjs": "Apache-2.0"}
+NOTICES = {"NOTICE-recharts-bundled.txt", "NOTICE-mathjs-bundled.txt"}
+
+
+@pytest.mark.parametrize("name", sorted(vendored.FILES))
+def test_every_library_is_present_pinned_and_licensed(name):
+    filename = vendored.FILES[name]
+    data = (vendored.VENDOR / filename).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == vendored.SHA256[filename] and vendored.data(name) == data
+    assert len(data) < MAX_TEXT_FILE_BYTES
+    license_text = (vendored.VENDOR / LICENSES[name]).read_text(encoding="utf-8")
+    assert all(words in license_text for words in LICENSE_TEXT[KIND_OF_LICENSE.get(name, "MIT")])
+    listing = (vendored.VENDOR / "VENDOR.md").read_text(encoding="utf-8")
+    assert vendored.SHA256[filename] in listing and filename in listing and LICENSES[name] in listing
+
+
+def test_the_vendor_folder_holds_only_what_is_listed_and_stays_small():
+    expected = set(vendored.FILES.values()) | set(LICENSES.values()) | NOTICES | {"VENDOR.md", "exports.json"}
+    assert {path.name for path in vendored.VENDOR.iterdir()} == expected
+    # React, Babel, Mermaid and the seven React libraries; a version ships only what its page loads
+    assert sum(path.stat().st_size for path in vendored.VENDOR.iterdir()) < 15 * 1024 * 1024
+
+
+def test_a_changed_library_is_refused(monkeypatch, tmp_path):
+    (tmp_path / "react.production.min.js").write_bytes(b"tampered")
+    monkeypatch.setattr(vendored, "VENDOR", tmp_path)
+    vendored.data.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="sha256"):
+            vendored.data("react")
+    finally:
+        vendored.data.cache_clear()
+
+
+def test_files_tags_and_inlining():
+    files = vendored.files("react", "react-dom")
+    assert list(files) == ["_vendor/react.production.min.js", "_vendor/react-dom.production.min.js"]
+    tags = vendored.script_tags("react", "react-dom")
+    assert tags.index("react.production") < tags.index("react-dom.production")
+    page = f"<body>{tags}</body>"
+    inlined = vendored.inline(page, "react", "react-dom")
+    assert "src=\"_vendor/" not in inlined and inlined.count("<script>/**") == 2 and "@license React" in inlined
+    assert vendored.is_vendored("_vendor/x.js") and not vendored.is_vendored("App.jsx")

@@ -1,0 +1,182 @@
+/* =====================================================================
+   The shell around the chat, laid out like the big chat assistants (js/components/app_shell.js, user_menu.js,
+   home_greeting.js): the sidebar's rail, the quiet top bar with the chat's title, the home of an empty chat (the
+   greeting and the box in the middle, chips under it), the messages at a reading width, dialogs on warm surfaces.
+   Colours from tokens.css only.
+   ===================================================================== */
+
+/* --- The sidebar collapsed on a computer: a rail of icons ------------------------------------------------------ */
+.sidebar-backdrop { display: none; }
+@media (min-width: 861px) {
+  .app.sidebar-collapsed .sidebar { width: var(--sidebar-rail); padding-left: 6px; padding-right: 6px; }
+  .app.sidebar-collapsed .sidebar .brand,
+  .app.sidebar-collapsed .sidebar .row-label,
+  .app.sidebar-collapsed .sidebar .more-caret,
+  .app.sidebar-collapsed .sidebar .row-extra,
+  .app.sidebar-collapsed .sidebar .new-chat-menu-button,
+  .app.sidebar-collapsed .sidebar .project-list,
+  .app.sidebar-collapsed .sidebar .artifact-pins,
+  .app.sidebar-collapsed .sidebar .project-banner,
+  .app.sidebar-collapsed .sidebar .more-group-list,
+  .app.sidebar-collapsed .sidebar .account-name,
+  .app.sidebar-collapsed .sidebar .user-caret,
+  .app.sidebar-collapsed .sidebar .engine-status .label { display: none; }
+  .app.sidebar-collapsed .sidebar .conversation-list { visibility: hidden; }
+  .app.sidebar-collapsed .sidebar-header { justify-content: center; padding-left: 0; padding-right: 0; }
+  .app.sidebar-collapsed .sidebar-row, .app.sidebar-collapsed .user-row { justify-content: center; padding-left: 0; padding-right: 0; }
+  .app.sidebar-collapsed .new-chat-icon, .app.sidebar-collapsed .temporary-icon { margin: 0; }
+  /* More's groups in the rail: only their icons; a click opens the sidebar on that group */
+  .app.sidebar-collapsed .more-group-title { justify-content: center; min-height: 34px; padding: 0; }
+  .app.sidebar-collapsed .more-group-title svg { width: 18px; height: 18px; }
+  .app.sidebar-collapsed .more-badge, .app.sidebar-collapsed .more-group-badge { position: absolute; margin: -16px 0 0 18px; min-width: 8px; height: 8px; padding: 0; font-size: 0; }
+  .app.sidebar-collapsed .engine-status { justify-content: center; padding: 4px 0; }
+}
+
+/* --- Top bar: quiet, the chat's title on the left, small icons on the right ----------------------------------- */
+.topbar { background: var(--bg-app); }
+/* On a computer the sidebar and the top bar are one frame (the owner, 27/11): no dividing line, the top bar in the
+   sidebar's colour, and the sidebar's edge flows into the top bar with a long wave (the owner chose it, 27/11): a
+   curve leaving the sidebar, then a soft swell fading along the top bar over 320 px. The wave is the top bar's
+   ::after, the frame's colour cut by an SVG mask, over the work area. */
+@media (min-width: 861px) {
+  .sidebar { border-right: none; }
+  .topbar { position: relative; background: var(--bg-sidebar); }
+  .topbar::after {
+    --frame-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 40' preserveAspectRatio='none'%3E%3Cpath d='M0 0H320C256 0 224 12 166.4 12C115.2 12 96 4.8 57.6 8.8C19.2 12.8 0 22 0 40Z'/%3E%3C/svg%3E");
+    content: ""; position: absolute; left: 0; top: 100%; z-index: 5; pointer-events: none;
+    width: 320px; height: 40px;
+    background: var(--bg-sidebar);
+    -webkit-mask: var(--frame-wave) no-repeat 0 0 / 100% 100%;
+    mask: var(--frame-wave) no-repeat 0 0 / 100% 100%;
+  }
+  /* Over a wallpaper too: the top bar stays solid in the frame's colour (appearance.css, linked later, would give it
+     the see-through reading backing), so the wallpaper shows only inside the rounded work area */
+  :root[data-wallpaper] .main > .topbar { background-color: var(--bg-sidebar); }
+}
+.topbar-title { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+.chat-title {
+  max-width: min(46vw, 520px); min-width: 0; padding: 5px 10px; border: none; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); font-size: 14.5px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chat-title:hover:not(:disabled) { background: var(--bg-hover); }
+.chat-title:disabled { cursor: default; }
+.chat-title-input {
+  width: min(46vw, 420px); padding: 5px 10px; border: 1px solid var(--accent); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font-size: 14.5px; outline: none;
+}
+.topbar .icon-button { width: 34px; height: 34px; }
+.topbar .icon-button svg { width: 18px; height: 18px; }
+.share-button { gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--radius-sm); font-weight: 500; }
+.share-button svg { width: 15px; height: 15px; }
+/* something switched ON (temporary chat, Project, WEB...) lights CarlEgid green (the owner, 2026-11-15) */
+.temporary-button.on { color: var(--carlegid-ring); background: color-mix(in srgb, var(--carlegid-ring) 14%, transparent); }
+/* the activity lights of the Internet only while they say something (the switches live in the box's tools menu) */
+/* the Modes button: an icon (its chips of the modes away from their usual state stay visible) */
+.topbar .modes-button { padding: 0; width: 34px; height: 34px; justify-content: center; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--text-soft); }
+.topbar .modes-button:hover { background: var(--bg-hover); color: var(--text); }
+/* the code project chip only while a folder is open (else it is "Use a project folder" in the box's + menu) */
+
+/* --- Home of an empty chat: the greeting and the box in the middle, the chips under the box -------------------- */
+.welcome { min-height: 0; gap: 12px; padding: 0 0 22px; }
+.welcome-greeting { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.welcome .welcome-mark { width: auto; height: 44px; }   /* the CE mark and its MCB badge */
+.welcome h1 { margin: 0; font: 400 clamp(28px, 4.2vw, 40px)/1.15 var(--font-serif); letter-spacing: -.01em; color: var(--text); }
+.welcome p { max-width: 560px; font-size: 14.5px; color: var(--text-soft); }
+
+body.home-view .chat-scroll { flex: 0 1 auto; margin-top: auto; overflow: visible; }
+body.home-view .chat-column { padding-bottom: 0; }
+body.home-view .composer-area { margin-bottom: auto; padding-bottom: 6vh; }
+body.home-view .disclaimer { display: none; }
+body.home-view .scroll-bottom-button { display: none; }
+
+.home-starters {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  max-width: var(--chat-max-width); margin: 14px auto 0;
+}
+.home-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-app);
+  color: var(--text-soft); font-size: 13.5px; transition: background .12s, color .12s, border-color .12s;
+}
+.home-chip:hover { background: var(--bg-hover); color: var(--text); border-color: color-mix(in srgb, var(--border) 70%, var(--text-muted)); }
+.home-chip svg { width: 16px; height: 16px; }
+
+/* --- Messages: a soft bubble for the user, the answer as text at a reading width ------------------------------- */
+.chat-column { max-width: calc(var(--reading-width) + 40px); }
+.turn { margin: 26px 0; }
+.user-bubble { max-width: 85%; padding: 10px 16px; border-radius: var(--radius-xl); background: var(--bg-user-bubble); line-height: 1.55; }
+.turn-assistant { gap: 12px; }
+.assistant-avatar { width: 24px; height: 24px; margin-top: 3px; }
+.assistant-body { line-height: 1.65; font-size: 15.5px; }
+.markdown p { margin: 0 0 14px; }
+.markdown li { margin: 4px 0; }
+.markdown h1, .markdown h2, .markdown h3 { font-weight: 600; }
+.markdown blockquote { border-left-color: var(--accent); }
+.markdown :not(pre) > code { background: var(--bg-user-bubble); border: 1px solid var(--border-soft); padding: 1px 5px; }
+
+.message-actions { gap: 0; margin-top: 6px; }
+.message-actions .icon-button { width: 30px; height: 30px; border-radius: var(--radius-sm); color: var(--text-muted); }
+.message-actions .icon-button:hover { color: var(--text); }
+.message-actions svg { width: 16px; height: 16px; }
+.turn-user .message-actions { justify-content: flex-end; }
+.message-actions:focus-within { opacity: 1; }
+
+.code-block { border-radius: var(--radius-lg); border-color: var(--border-soft); }
+.code-block-header { padding: 6px 8px 6px 14px; font: 500 12px var(--font-sans); color: var(--text-soft); border-bottom: 1px solid var(--border-soft); }
+.code-block pre { padding: 14px 16px; }
+.code-block code { font-size: 13px; }
+
+.thinking-block, .tool-step { border-radius: var(--radius-lg); background: transparent; }
+.attachment-file { border-radius: var(--radius-lg); }
+
+/* --- Dialogs and settings: warm surfaces, 12 px corners, serif titles ------------------------------------------ */
+.dialog-backdrop { background: rgba(28, 22, 16, .45); backdrop-filter: blur(1px); }
+.dialog { border-radius: var(--radius-lg); border-color: var(--border-soft); }
+.dialog-header { padding: 18px 22px 8px; }
+.dialog-header h2 { font: 400 21px/1.25 var(--font-serif); letter-spacing: -.005em; }
+.dialog-body { padding: 8px 22px 18px; }
+.dialog-footer { padding: 12px 22px 16px; }
+.button { border-radius: var(--radius-sm); }
+.button.primary { background: var(--text); color: var(--bg-app); border-color: var(--text); }
+.form-field input, .form-field textarea, .form-field select { border-radius: var(--radius-sm); }
+.form-field input:focus, .form-field textarea:focus, .form-field select:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* --- The user menu (user_menu.js) -------------------------------------------------------------------------------- */
+.composer-menu.user-menu { width: 300px; }
+.user-menu-header { display: flex; flex-direction: column; padding: 6px 10px 4px; line-height: 1.3; }
+.user-menu-header strong { font-size: 14px; font-weight: 600; }
+.user-menu-header small { font-size: 12px; color: var(--text-muted); }
+.user-menu-select { max-width: 150px; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-app); color: var(--text-soft); font-size: 13px; }
+.user-menu-engine { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); white-space: pre-line; }
+.user-menu-engine .dot { flex: none; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--warning); }
+.user-menu-engine.ok .dot { background: var(--success); }
+.user-menu-engine.error .dot { background: var(--danger); }
+
+/* --- Phone: the sidebar is a drawer over the chat, with a backdrop that closes it --------------------------------- */
+@media (max-width: 860px) {
+  .sidebar { width: min(86vw, 300px); }
+  /* only once the shell runs (app_shell.js): never over a shared chat or a page still starting */
+  .app.shell-ready:not(.sidebar-collapsed) .sidebar-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 29; background: rgba(28, 22, 16, .38);
+  }
+  /* in a chat the title has the room: Share is in the chat menu (the temporary chat is in the sidebar) */
+  .topbar .share-button { display: none; }
+  .topbar-title { flex: 1 1 auto; }
+  .chat-title { max-width: 100%; }
+  .welcome .welcome-mark { width: auto; height: 36px; }
+  body.home-view .composer-area { padding-bottom: 3vh; }
+  .home-starters { gap: 6px; }
+  .home-chip { height: 32px; padding: 0 11px; font-size: 13px; }
+}
+/* UI audit 27/11: on a narrow phone the top bar goes on a second row instead of pushing its last buttons (the
+   notifications, the temporary chat) out of the screen (WCAG 1.4.10) */
+@media (max-width: 520px) {
+  .topbar { flex-wrap: wrap; row-gap: 4px; }
+}
+/* the top bar's chips (code project, WEB, Agents-W and its count) at least 24 px high, to hit them (WCAG 2.5.8) */
+.topbar .web-activity, .topbar .toggle-chip, .topbar #code-project { min-height: 24px; }
+.topbar .agents-badge-count { min-width: 24px; min-height: 22px; justify-content: center; }
+/* blocked WEB and Agents-W off are struck through, not only red (WCAG 1.4.1: never the colour alone) */
+.topbar .web-activity.blocked, .topbar .mcp-web:not(.enabled) { text-decoration: line-through; }
+body.artifacts-page-open #open-artifacts { background: var(--bg-hover); }

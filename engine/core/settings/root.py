@@ -1,0 +1,401 @@
+"""The root Settings object and the server, paths and interface sections."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+from engine.core import legacy_ids
+from engine.core.settings.agent import LoopSettings
+from engine.core.settings.config_files import PROJECT_ROOT
+from engine.core.settings.data import BatchJobSettings, KnowledgeSettings, StorageSettings
+from engine.core.settings.features import FeaturesSettings
+from engine.core.settings.performance import PerformanceSettings, TelemetrySettings
+from engine.core.settings.everyday import (
+    HistorySettings,
+    PersonalitySettings,
+    PresenceSettings,
+    WritingSettings,
+)
+from engine.core.settings.domain_agents import (
+    AcademicSettings,
+    CookingSettings,
+    FitnessSettings,
+    GarminSettings,
+    MusicSettings,
+    PersonalFinanceSettings,
+    PsychologySettings,
+    SocialScienceSettings,
+    ArgusSettings,
+    SocietySettings,
+    TeacherSettings,
+    TranslationSettings,
+    TravelSettings,
+)
+from engine.core.settings.friend import FriendSettings
+from engine.core.settings.formats import (
+    CadSettings,
+    DiagramsSettings,
+    FinanceSettings,
+    FiscalSettings,
+    FritzingSettings,
+    GeoSettings,
+    GraphicsSettings,
+    HealthSettings,
+    JuliaSettings,
+    LangpacksSettings,
+    LegalDocsSettings,
+    LegislationSettings,
+    MathSettings,
+    MedImagingSettings,
+    MidiSettings,
+    Model3DSettings,
+    MusicFilesSettings,
+    NotationSettings,
+    PhotoSettings,
+    PimSettings,
+    PythonPackSettings,
+    ScienceSettings,
+    SignaturesSettings,
+    SqliteSettings,
+    SubtitleSettings,
+    VideoSettings,
+)
+from engine.core.settings.integrations import (
+    BrowserAgentSettings,
+    CameraSettings,
+    HomeAssistantSettings,
+    LocationSettings,
+    ScienceDbSettings,
+)
+from engine.core.settings.models import (
+    EditorCompletionSettings,
+    LlamaCppSettings,
+    ModelFoldersSettings,
+    RemoteModelsSettings,
+    ResidencySettings,
+    SteeringSettings,
+    VirtualContextSettings,
+)
+from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
+from engine.core.settings.coding_harnesses import CodingHarnessesSettings
+from engine.core.settings.agent_bridge import AgentBridgeSettings
+from engine.core.settings.safety import SafetySettings, ToolsSettings
+from engine.core.settings.home_safety import HomeSafetySettings
+from engine.core.settings.llm_wiki import LlmWikiSettings
+from engine.core.settings.science_engineering import (
+    AeronauticsSettings,
+    AgricultureSettings,
+    AstronauticsSettings,
+    AstronomySettings,
+    BioinformaticsSettings,
+    BiologySettings,
+    ChemistrySettings,
+    ElectricalSettings,
+    ElectronicsSettings,
+    FabricationSettings,
+    GeographySettings,
+    MathematicsSettings,
+    MlResearchSettings,
+    OctaveSettings,
+    PhysicsSettings,
+    RoboticsSettings,
+    SecurityAgentSettings,
+    SysadminSettings,
+    VehiclesSettings,
+)
+from engine.core.settings.voice import AudioSettings
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from engine.core.settings.agent import AgentSettings
+    from engine.core.settings.data import BackupSettings, MemorySettings
+    from engine.core.settings.integrations import ComfyUISettings, EmailSettings
+    from engine.core.settings.models import OllamaSettings, RouterSettings
+    from engine.core.settings.voice import SpeechSettings
+
+
+# ---------------------------------------------------------------------------
+# Sections of the configuration
+# ---------------------------------------------------------------------------
+
+@dataclass
+class ServerSettings:
+    engine_host: str = "127.0.0.1"
+    engine_port: int = 8770
+    interface_port: int = 8771
+    # The artifacts' own origin (docs/ARTIFACTS.md §2): the engine also listens here and serves ONLY the artifact
+    # pages (/a/...), so a page is another origin than the interface without an opaque sandbox (the browser's HTTP cache
+    # then keeps its libraries). 0 = off: pages served at the engine's / interface's address in an opaque sandbox
+    artifacts_port: int = 8772
+    # Multi-user: with lan_access CarlEgid is reachable from the other devices of the local network
+    lan_access: bool = False
+    https: bool = True                  # with lan_access: HTTPS (browsers give the microphone only over HTTPS)
+    tls_local_authority: bool = True    # the certificate signed by CarlEgid's own local authority, installed once per device (engine/core/platform/tls.py); false = self-signed
+    remote_registration: bool = True    # new accounts can be created from the network
+    # registration_invites (UNS-22): true = an account from the network needs a valid invite code of the owner
+    # (engine/security/auth/invites.py); false = as before (a code is optional). Sign-in is never affected
+    registration_invites: bool = False
+    # account_required (the owner, 2026-11-06): an account is needed to use CarlEgid from THIS computer too: the
+    # interface opens on the sign-in / sign-up dialog, then on the creation of the user's first synthetic person.
+    # False = the owner at his computer may use it without one (as before)
+    account_required: bool = False
+    max_parallel_turns: int = 3         # answers processed together (the others wait in a queue)
+    max_turns_per_user: int = 2         # simultaneous answers for each user connected from the network
+    temporary_chat_hours: float = 24    # a temporary chat untouched this long is removed with its TEMPORARY_CHAT folder
+    # Two users on two models that cannot be loaded together (engine/llm/catalogue/model_queue.py): auto = the second user's
+    # turn waits ("queued") instead of the GPU swapping models at every step | off = as before (no queue)
+    model_queue: str = "auto"
+    model_queue_max_wait_s: float = 900   # a queued turn starts anyway after this long
+    # Several chats open at once (engine/agents/chat/chat_links.py). model_queue_scope: users = one person's chats never
+    # wait for each other (the old behaviour) | chats = every chat queues like another person's, and a model busy with
+    # as many turns as Ollama serves at once (OLLAMA_NUM_PARALLEL) makes the next chat's turn wait ("waiting for the
+    # model"). Default chats: the queue is per chat
+    model_queue_scope: str = "chats"
+    # light_lane (3a, engine/llm/residency/cpu_lane.py): auto = a short conversation question that would wait for the
+    # GPU held by another chat's model is answered at once on the CPU (no tools, slower) | off = it queues (as before).
+    # light_lane_model: the lane's model when the chat's own is too big for the CPU ("" = only the chat's own)
+    light_lane: str = "off"
+    light_lane_model: str = ""
+    # light_lane_beside (3a / AR-17, engine/llm/residency/beside_lane.py): off = as before | slot (also true) = such a
+    # question runs at once on the busy model itself, in a parallel slot of the server (parallel_slot.py: same model,
+    # same options, the slot's KV reserved at the load; never a second model, never a load or an eviction; no spare slot
+    # = it queues) | model = SWITCHED OFF by the owner 2026-10-29 (kept): a small second model beside the busy one.
+    # light_lane_slot_ctx: the light turn's context budget in tokens (0 = the measured need of the turn's own model);
+    # a slot smaller than it is not used. light_lane_beside_models: the models of "model", in order
+    light_lane_beside: str = "off"
+    light_lane_slot_ctx: int = 0
+    light_lane_beside_models: list[str] = field(default_factory=list)
+    chat_messaging: bool = True           # list the open chats and send a message from one chat to another (interface)
+    chat_messaging_tools: bool = False    # the same for the agent: list_open_chats / send_to_chat tools (changes prompts)
+    chat_messaging_wake: bool = False     # an idle chat that receives a message from another chat starts a turn on it
+    chat_messaging_max_hops: int = 6      # messages chained chat -> chat -> ... that may still wake a chat (no ping-pong)
+    side_questions: bool = True           # /btw: a quick question answered apart, outside the running turn's context
+    # Extra host names of this computer accepted in the Host header (e.g. a local DNS name used on the LAN); loopback
+    # names, this computer's addresses and host name (+ ".local") are always accepted (DNS-rebinding protection)
+    allowed_hosts: list[str] = field(default_factory=list)
+    # Peers of a private VPN of this computer (Tailscale 100.64.0.0/10) count as local network: they still sign in
+    # and, without an admin account, get no computer access (engine/core/platform/network.py)
+    vpn_access: bool = True
+    # Reverse proxies allowed to name the real client in X-Forwarded-For (addresses or networks, e.g. "127.0.0.1").
+    # [] = none: a request from this computer with proxy headers is refused instead of counting as the owner
+    trusted_proxy: list[str] = field(default_factory=list)
+    # single_address (the owner, 2026-11-06): the page's address carries the engine too (interface/serve_interface.py
+    # forwards /api/), so a device accepts ONE certificate; the engine then trusts the forwarding from this computer
+    # only (127.0.0.1 / ::1 as trusted proxies). False = the page calls the engine at its own port (as before)
+    single_address: bool = False
+    # The web interface's own server answers only at this computer's addresses / names / allowed_hosts (DNS rebinding)
+    interface_host_check: bool = True
+    # Outbound DNS-rebinding guard: webhooks and network users' push notifications connect to the very address that
+    # was checked; the browser agent drops a page served from a blocked address (a name that changed its address
+    # after the check)
+    rebinding_guard: bool = True
+    # Limits for the users connected from the network (accounts without the admin role; engine/api/network_limits.py)
+    network_tts_max_chars: int = 20_000      # longest text of one speech synthesis request (413 beyond)
+    network_audio_max_mb: float = 50         # largest audio of one transcription request (413 beyond)
+    network_heavy_jobs_per_user: int = 1     # speech, transcription, 3D / MIDI / table / diagram conversions and
+                                             # image edits running at once per network user (429 beyond); 0 = no limit
+    # A VISIBLE notice that they are talking to an AI system, for the network users only (engine/security/auth/
+    # ai_disclosure.py; EU AI Act Art. 50(1)): a first-use dialog, a line under their message box, the first answer of
+    # each chat on a messaging channel. The owner sees nothing new. On by default: a legal duty where it applies
+    network_ai_disclosure: bool = True
+
+    @property
+    def bind_host(self) -> str:
+        """Listening address: IPv4 only (0.0.0.0) on the local network, never public IPv6."""
+        return "0.0.0.0" if self.lan_access else self.engine_host
+
+    @property
+    def tls_enabled(self) -> bool:
+        return self.lan_access and self.https
+
+
+@dataclass
+class PathSettings:
+    data_dir: Path = PROJECT_ROOT / "data"
+    models_dir: Path = Path.home() / "models"
+    person_id: str = field(default_factory=lambda: legacy_ids.MAIN_ID)   # the person these settings serve (persons.py)
+    person_dir: Path | None = None           # her folder; None = found from data_dir (persons.person_dir)
+
+    @property
+    def person(self):
+        """Where each part of the person these settings serve is kept (persons.Layout)."""
+        from engine.core import persons
+        return persons.of(self)
+
+    @property
+    def database_file(self) -> Path:
+        return self.data_dir / "chat_history.sqlite3"
+
+    @property
+    def files_dir(self) -> Path:
+        """Files uploaded by the user and generated by the agent, one folder per chat."""
+        return self.data_dir / "files"
+
+    @property
+    def memory_dir(self) -> Path:
+        """Readable copy of the person's memories (MEMORY.md + one file per memory) and INSTRUCTIONS.md."""
+        return self.person.memories_dir
+
+    @property
+    def conversations_file(self) -> Path:
+        """The person's conversations (the same file as database_file until her folder exists)."""
+        return self.person.conversations_file
+
+    @property
+    def workspace_dir(self) -> Path:
+        """Work folder where the agent writes and runs its scripts."""
+        return self.data_dir / "workspace"
+
+
+@dataclass
+class InterfaceSettings:
+    auto_open_canvas_min_lines: int = 20
+    follow_up_suggestions: bool = True       # follow-up questions suggested under the answers
+    notify_interrupted_turns: bool = False   # at start-up: notification (also push) for each turn cut by a crash/stop
+    # Camera mode: frames attached to the messages (see engine/storage/camera_frames.py)
+    camera_keep_frames: bool = False         # False = after the answer only a small thumbnail stays in the history
+    camera_frame_max_px: int = 1024          # longest side of the frames sent to the model
+    camera_thumbnail_px: int = 320           # longest side of the thumbnail kept in the history
+    camera_commentary_min_interval_s: int = 10   # live commentary: at most one frame every N seconds per user
+    camera_commentary_inactivity_s: int = 180    # live commentary stops by itself after this much inactivity
+    # Screen sharing (the same camera mode with the browser's screen capture as the source): screens hold small text,
+    # so their frames keep a larger longest side than the camera's (about 1600-2048 px)
+    screen_frame_max_px: int = 1920
+    # Highlight boxes: for "which one / where" questions on a camera or screen frame the vision model is asked for boxes
+    # (one more vision call per such message), drawn over the frozen frame in the panel. Default of the per-user
+    # switch in Settings > Camera; the answer itself never changes
+    camera_highlight_boxes: bool = False
+    # First-run model guide: opens by itself for the owner only while Ollama has NO chat model installed (a working
+    # installation never sees it); it proposes models and shows the `ollama pull` commands, never downloads anything
+    first_run_wizard: bool = True
+    # Memory clock in the chat bar: how long the chat's model stays loaded (Ollama's own expiry, /api/ps) and whether
+    # the conversation is still in the model's cache (warm = fast reply); read-only, never loads a model
+    memory_clock: bool = True
+    # HTML previews (canvas results, generated .html / .svg files) without network access: a Content-Security-Policy
+    # blocks every load and request, so a page written by the model cannot send the chat's data out. true = allowed
+    # (CDN scripts, web fonts, remote images); the canvas also has a per-preview switch
+    html_preview_network: bool = False
+    earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
+    # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
+    # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a
+    # chat is open; its first stdout line is shown in the status bar. "" = none (nothing runs)
+    status_line_command: str = ""
+    status_line_timeout_s: float = 3.0       # the script is stopped after this long (at most 10 s)
+    status_line_interval_s: float = 30.0     # refresh while a chat is open (0 = only at the end of the turns)
+
+
+@dataclass
+class Settings:
+    server: ServerSettings
+    paths: PathSettings
+    ollama: OllamaSettings
+    router: RouterSettings
+    agent: AgentSettings
+    comfyui: ComfyUISettings
+    email: EmailSettings
+    backup: BackupSettings
+    memory: MemorySettings
+    speech: SpeechSettings
+    interface: InterfaceSettings
+    integrations: dict[str, Any] = field(default_factory=dict)
+    mcp_servers: dict[str, Any] = field(default_factory=dict)
+    calendar: dict[str, Any] = field(default_factory=dict)
+    llamacpp: LlamaCppSettings = field(default_factory=LlamaCppSettings)
+    remote_models: RemoteModelsSettings = field(default_factory=RemoteModelsSettings)
+    model_folders: ModelFoldersSettings = field(default_factory=ModelFoldersSettings)
+    residency: ResidencySettings = field(default_factory=ResidencySettings)
+    performance: PerformanceSettings = field(default_factory=PerformanceSettings)
+    telemetry: TelemetrySettings = field(default_factory=TelemetrySettings)
+    features: FeaturesSettings = field(default_factory=FeaturesSettings)
+    steering: SteeringSettings = field(default_factory=SteeringSettings)
+    batch_jobs: BatchJobSettings = field(default_factory=BatchJobSettings)
+    virtual_context: VirtualContextSettings = field(default_factory=VirtualContextSettings)
+    knowledge: KnowledgeSettings = field(default_factory=KnowledgeSettings)
+    storage: StorageSettings = field(default_factory=StorageSettings)
+    editor_completion: EditorCompletionSettings = field(default_factory=EditorCompletionSettings)
+    browser_agent: BrowserAgentSettings = field(default_factory=BrowserAgentSettings)
+    location: LocationSettings = field(default_factory=LocationSettings)
+    model3d: Model3DSettings = field(default_factory=Model3DSettings)
+    midi: MidiSettings = field(default_factory=MidiSettings)
+    fritzing: FritzingSettings = field(default_factory=FritzingSettings)
+    safety: SafetySettings = field(default_factory=SafetySettings)
+    geo: GeoSettings = field(default_factory=GeoSettings)
+    notation: NotationSettings = field(default_factory=NotationSettings)
+    musicfiles: MusicFilesSettings = field(default_factory=MusicFilesSettings)
+    sqlite: SqliteSettings = field(default_factory=SqliteSettings)
+    photos: PhotoSettings = field(default_factory=PhotoSettings)
+    cad: CadSettings = field(default_factory=CadSettings)
+    tools: ToolsSettings = field(default_factory=ToolsSettings)
+    subtitles: SubtitleSettings = field(default_factory=SubtitleSettings)
+    video: VideoSettings = field(default_factory=VideoSettings)
+    friend: FriendSettings = field(default_factory=FriendSettings)
+    pim: PimSettings = field(default_factory=PimSettings)
+    health: HealthSettings = field(default_factory=HealthSettings)
+    signatures: SignaturesSettings = field(default_factory=SignaturesSettings)
+    diagrams: DiagramsSettings = field(default_factory=DiagramsSettings)
+    medimaging: MedImagingSettings = field(default_factory=MedImagingSettings)
+    science: ScienceSettings = field(default_factory=ScienceSettings)
+    fiscal: FiscalSettings = field(default_factory=FiscalSettings)
+    finance: FinanceSettings = field(default_factory=FinanceSettings)
+    graphics: GraphicsSettings = field(default_factory=GraphicsSettings)
+    legislation: LegislationSettings = field(default_factory=LegislationSettings)
+    science_db: ScienceDbSettings = field(default_factory=ScienceDbSettings)
+    math: MathSettings = field(default_factory=MathSettings)
+    mathematics: MathematicsSettings = field(default_factory=MathematicsSettings)
+    octave: OctaveSettings = field(default_factory=OctaveSettings)
+    astronomy: AstronomySettings = field(default_factory=AstronomySettings)
+    astronautics: AstronauticsSettings = field(default_factory=AstronauticsSettings)
+    geography: GeographySettings = field(default_factory=GeographySettings)
+    agriculture: AgricultureSettings = field(default_factory=AgricultureSettings)
+    aeronautics: AeronauticsSettings = field(default_factory=AeronauticsSettings)
+    chemistry: ChemistrySettings = field(default_factory=ChemistrySettings)
+    physics: PhysicsSettings = field(default_factory=PhysicsSettings)
+    bioinformatics: BioinformaticsSettings = field(default_factory=BioinformaticsSettings)
+    audio: AudioSettings = field(default_factory=AudioSettings)
+    legaldocs: LegalDocsSettings = field(default_factory=LegalDocsSettings)
+    loops: LoopSettings = field(default_factory=LoopSettings)
+    remote_workspace: RemoteWorkspaceSettings = field(default_factory=RemoteWorkspaceSettings)
+    coding_harnesses: CodingHarnessesSettings = field(default_factory=CodingHarnessesSettings)
+    agent_bridge: AgentBridgeSettings = field(default_factory=AgentBridgeSettings)
+    writing: WritingSettings = field(default_factory=WritingSettings)
+    cameras: CameraSettings = field(default_factory=CameraSettings)
+    homeassistant: HomeAssistantSettings = field(default_factory=HomeAssistantSettings)
+    garmin: GarminSettings = field(default_factory=GarminSettings)
+    society: SocietySettings = field(default_factory=SocietySettings)
+    argus: ArgusSettings = field(default_factory=ArgusSettings)
+    history: HistorySettings = field(default_factory=HistorySettings)
+    fitness: FitnessSettings = field(default_factory=FitnessSettings)
+    cooking: CookingSettings = field(default_factory=CookingSettings)
+    teacher: TeacherSettings = field(default_factory=TeacherSettings)
+    personal_finance: PersonalFinanceSettings = field(default_factory=PersonalFinanceSettings)
+    travel: TravelSettings = field(default_factory=TravelSettings)
+    security_agent: SecurityAgentSettings = field(default_factory=SecurityAgentSettings)
+    translation: TranslationSettings = field(default_factory=TranslationSettings)
+    academic: AcademicSettings = field(default_factory=AcademicSettings)
+    presence: PresenceSettings = field(default_factory=PresenceSettings)
+    personality: PersonalitySettings = field(default_factory=PersonalitySettings)
+    biology: BiologySettings = field(default_factory=BiologySettings)
+    socialscience: SocialScienceSettings = field(default_factory=SocialScienceSettings)
+    music: MusicSettings = field(default_factory=MusicSettings)
+    fabrication: FabricationSettings = field(default_factory=FabricationSettings)
+    robotics: RoboticsSettings = field(default_factory=RoboticsSettings)
+    julia: JuliaSettings = field(default_factory=JuliaSettings)
+    langpacks: LangpacksSettings = field(default_factory=LangpacksSettings)
+    electrical: ElectricalSettings = field(default_factory=ElectricalSettings)
+    electronics: ElectronicsSettings = field(default_factory=ElectronicsSettings)
+    vehicles: VehiclesSettings = field(default_factory=VehiclesSettings)
+    psychology: PsychologySettings = field(default_factory=PsychologySettings)
+    python: PythonPackSettings = field(default_factory=PythonPackSettings)
+    sysadmin: SysadminSettings = field(default_factory=SysadminSettings)
+    mlresearch: MlResearchSettings = field(default_factory=MlResearchSettings)
+    home_safety: HomeSafetySettings = field(default_factory=HomeSafetySettings)
+    llm_wiki: LlmWikiSettings = field(default_factory=LlmWikiSettings)
+
+    def ensure_directories(self) -> None:
+        """Creates the data folder. The chats' files and working folders are made on demand in the media folder of
+        their person or of CarlEgid (engine/storage/media_home.py): data/files and data/workspace, the places of
+        before, are no longer made (each caller creates the folder it writes into)."""
+        self.paths.data_dir.mkdir(parents=True, exist_ok=True)

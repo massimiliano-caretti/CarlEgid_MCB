@@ -1,0 +1,5 @@
+{"id": "julia-fib-benchmark", "lang": "en", "message": "Write a Julia function for Fibonacci and benchmark it with BenchmarkTools", "needs": ["julia"], "expect": {"tools_any": ["julia_session", "julia_perf"]}}
+{"id": "julia-eigen", "lang": "it", "message": "Calcola in Julia gli autovalori della matrice [2 1; 1 2]", "needs": ["julia"], "expect": {"tools_any": ["julia_session"], "numbers": [{"label": "l1", "value": 1, "tol": 1e-06}, {"label": "l2", "value": 3, "tol": 1e-06}]}, "reference": "(l-1)(l-3) = 0"}
+{"id": "julia-pkg", "lang": "it", "message": "Installa il pacchetto DataFrames.jl nel mio ambiente Julia", "needs": ["julia"], "expect": {"tools_any": ["julia_pkg"]}}
+{"id": "julia-method-error", "lang": "en", "message": "My Julia script fails with MethodError: no method matching +(::String, ::Int64). Fix it", "needs": ["julia"], "expect": {"tools_any": ["julia_session", "julia_check"]}}
+{"id": "julia-type-stability", "lang": "en", "message": "Check this Julia code for type instability with @code_warntype", "needs": ["julia"], "expect": {"tools_any": ["julia_perf", "julia_session"]}}

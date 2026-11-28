@@ -1,0 +1,511 @@
+/* =====================================================================
+   Composer (writing box), status bar, selectors at the top
+   ===================================================================== */
+
+.composer-area { padding: 0 16px 10px; }
+.composer, .status-line, .disclaimer { max-width: var(--chat-max-width); margin-left: auto; margin-right: auto; }
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg-input);
+}
+.composer { transition: border-color .15s, box-shadow .15s; }
+/* Focus in the box: the CarlEgid green ring, as in the VS Code chat (.input-box:focus-within) */
+.composer:focus-within { border-color: var(--carlegid-ring); box-shadow: 0 0 0 1px color-mix(in srgb, var(--carlegid-ring) 40%, transparent); }
+.composer.drag-over { border-color: var(--accent); }
+
+/* Request templates (optional): a menu of chips above the box; wraps on narrow screens */
+.composer { position: relative; }
+.templates-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: min(100%, 520px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+.templates-menu[hidden] { display: none; }
+.template-chip {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: transparent;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.template-chip:hover, .template-chip:focus-visible { background: var(--bg-hover); outline: 2px solid var(--accent); outline-offset: 1px; }
+.templates-button[aria-expanded="true"] { background: var(--bg-hover); }
+@media (max-width: 600px) {
+  .templates-menu { right: 0; max-width: none; }
+  .template-chip { flex: 1 1 auto; text-align: center; }
+}
+
+/* "/" command menu: a list above the box, filtered by what follows the "/" */
+.slash-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: min(50vh, 360px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+.slash-menu[hidden] { display: none; }
+.slash-heading, .slash-hint { padding: 6px 10px; font-size: 12px; color: var(--text-muted); }
+.slash-item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+}
+.slash-item.active, .slash-item:hover { background: var(--bg-hover); }
+.slash-item .slash-name { flex: 0 0 auto; font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+.slash-item .slash-description { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
+.commands-table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 14px; }
+.commands-table td { padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+.commands-table td:first-child { white-space: nowrap; }
+.commands-table kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; font-family: var(--font-mono); font-size: 12px; }
+
+.composer-attachments { display: flex; flex-wrap: wrap; gap: 8px; }
+.pending-attachment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 30px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  font-size: 13px;
+  max-width: 240px;
+}
+.pending-attachment img { width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-sm); }
+.pending-attachment span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pending-attachment .remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pending-attachment .remove svg { width: 12px; height: 12px; }
+.pending-attachment.uploading { opacity: .6; }
+
+.composer textarea {
+  width: 100%;
+  min-height: 26px;
+  max-height: 240px;
+  padding: 4px 6px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  line-height: 1.5;
+}
+
+.composer-row { display: flex; align-items: center; gap: 4px; }
+.composer-row .spacer { flex: 1; }
+
+.send-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg-app);
+}
+.send-button:disabled { opacity: .3; cursor: default; }
+.send-button.stop svg { fill: currentColor; }
+
+.mic-button.recording, .voice-note-button.recording { background: var(--danger); color: #fff; animation: pulse 1.2s infinite; }
+.voice-mode-button.active { background: var(--accent); color: var(--on-accent); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 25%, transparent); } }
+
+.status-line { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-size: 13px; color: var(--text-soft); }
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.disclaimer { margin-top: 6px; text-align: center; font-size: 12px; color: var(--text-muted); }
+.ai-disclosure { max-width: var(--chat-max-width); margin: 6px auto 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--text); }
+.carlegid-version { max-width: var(--chat-max-width); margin: 2px auto 0; text-align: center; font-size: 11px; color: var(--text-muted, #888); }
+.carlegid-version.stale { color: var(--warning, #c77700); font-weight: 600; }
+.carlegid-version .button { margin-left: 6px; }
+
+/* --- Model selector -------------------------------------------------- */
+.model-selector { position: relative; }
+.model-selector-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
+}
+.model-selector-button:hover { background: var(--bg-hover); }
+.model-selector-button .model-name { color: var(--text-soft); font-weight: 500; }
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  width: 380px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+.dropdown-section-title { padding: 8px 10px 4px; font-size: 12px; color: var(--text-muted); }
+.model-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+}
+.model-option:hover { background: var(--bg-hover); }
+.model-option .model-option-main { flex: 1; min-width: 0; }
+.model-option .model-option-name { font-size: 14px; font-weight: 500; }
+.model-option .model-option-meta { font-size: 12px; color: var(--text-muted); }
+.model-option .check { color: var(--accent); }
+.badges { display: inline-flex; gap: 4px; margin-left: 6px; }
+.badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-soft);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.badge.vision { color: #7cc4ff; }
+.badge.tools { color: var(--accent); }
+.badge.thinking { color: #d7a6ff; }
+.badge.weak { color: var(--warning, #e0a43a); }
+.badge.finetuned { color: #f0b86e; }
+.badge.leaves { color: var(--warning, #e0a43a); }   /* UNS-27: the conversation goes to a provider */
+.badge.mlx { color: #9ad18b; }
+.model-warning { color: var(--warning, #e0a43a); }
+.model-card-open { padding: 2px 6px; border-radius: 6px; color: var(--text-soft); cursor: pointer; font-size: 13px; }
+.model-card-open:hover, .model-card-open:focus-visible { background: var(--bg-hover); color: var(--text); }
+.model-card-section { margin: 12px 0; }
+.model-card-section h3 { font-size: 13px; margin: 0 0 6px; }
+.model-card-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.model-card-row span { color: var(--text-soft); overflow-wrap: anywhere; }
+
+/* --- Toggles at the top right ---------------------------------------- */
+.toolbar { display: flex; align-items: center; gap: 4px; }
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.toggle-chip:hover { background: var(--bg-hover); }
+.toggle-chip.on { border-color: var(--carlegid-ring); color: var(--carlegid-ring); background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }   /* on: green */
+.toggle-chip.danger.on { border-color: var(--warning); color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.toggle-chip svg { width: 15px; height: 15px; }
+.profile-select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-app);
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+@media (max-width: 1100px) {
+  .toggle-chip .chip-label { display: none; }
+}
+
+/* With the right panel open the top bar becomes compact (icons only) */
+.toolbar { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.app:has(.canvas:not([hidden])) .toggle-chip .chip-label { display: none; }
+.app:has(.canvas:not([hidden])) .profile-select { max-width: 120px; }
+
+/* Context meter */
+.context-meter { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: 11px; color: var(--text-muted); }
+.context-archived { font-variant-numeric: tabular-nums; opacity: .85; }
+
+/* Memory clock: model loaded (countdown) and chat warm (filled dot) / cold (hollow dot) */
+.memory-clock { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+.memory-clock[hidden] { display: none; }
+.memory-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--text-muted); box-sizing: border-box; }
+.memory-clock.warm .memory-dot { background: var(--accent); border-color: var(--accent); }
+.memory-clock.cold.loaded .memory-dot { border-color: var(--accent); }
+.memory-clock.unloaded { opacity: .75; }
+
+/* Notification bell */
+.bell-button { position: relative; }
+.bell-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* "Try N approaches" (arena_control.js): the next message runs as an Arena */
+.arena-select { max-width: 150px; font-size: 12px; padding: 4px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-soft); }
+.arena-select.on { border-color: var(--accent); color: var(--text); }
+@media (max-width: 600px) { .arena-select { max-width: 110px; } }
+
+/* --- Agents-L next to the model selector (agents_badge.js): a bordered pill like WEB / Agents-W (layout.css) ---
+   grey allowed and idle, green (--carlegid-ring) while agents run, red when blocked; the count opens the agents map
+   (agents_map.css, loaded with it), the caret the list */
+.agents-badge { position: relative; display: inline-flex; align-items: stretch; flex-shrink: 0; margin: 0 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); font: 600 11px/1 var(--font-sans);
+  letter-spacing: .06em; color: var(--text-muted); white-space: nowrap; user-select: none;
+  transition: color .2s, border-color .2s, background .2s; }
+.agents-badge[hidden] { display: none; }
+.agents-switch, .agents-badge-toggle, .agents-badge-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.agents-badge-count { padding-left: 6px; border-left: 1px solid currentColor; font-variant-numeric: tabular-nums; }
+.agents-badge-count.settled { color: var(--text-muted); }
+.agents-badge-toggle { gap: 3px; padding-left: 2px; font-variant-numeric: tabular-nums; }
+.agents-badge-toggle[hidden], .agents-badge-count[hidden] { display: none; }
+.agents-switch:focus-visible, .agents-badge-toggle:focus-visible, .agents-badge-count:focus-visible {
+  outline: 2px solid var(--carlegid-ring); outline-offset: 1px; }
+.agents-badge.enabled.lit { color: var(--carlegid-ring); border-color: var(--carlegid-ring);
+  background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+.agents-badge.blocked { color: var(--danger, #d64545); border-color: var(--danger, #d64545);
+  background: color-mix(in srgb, var(--danger, #d64545) 16%, transparent); }
+.agents-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); transition: background .2s, box-shadow .2s; }
+.agents-badge.lit .agents-badge-dot { background: var(--carlegid-ring); box-shadow: 0 0 6px var(--carlegid-ring);
+  animation: agents-pulse 1.2s ease-in-out infinite; }
+.agents-badge.blocked .agents-badge-dot { background: var(--danger, #d64545); }
+.agents-badge-list {
+  position: absolute; top: 100%; left: 0; z-index: 20; min-width: 420px; max-width: 80vw; margin: 6px 0 0; padding: 6px 8px;
+  list-style: none; display: grid; gap: 2px; background: var(--bg-elevated, var(--bg-input)); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.agents-badge-list[hidden] { display: none; }
+.agents-badge-item {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding-left: 13px;
+  font: 400 12px/1.4 var(--font-sans);
+  letter-spacing: normal;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.agents-badge-name { color: var(--text-soft); white-space: nowrap; }
+.agents-badge-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-badge-item[data-state="queued"] .agents-badge-state { font-style: italic; }
+@keyframes agents-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .agents-badge .agents-badge-dot { animation: none; } }
+@media (max-width: 560px) {
+  .agents-badge-item { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 0; }
+  .agents-badge-task { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* --- Agents-W in the top bar (web_agents.js): the MCP-W switch (#mcp-web) and the count of the web agents in one
+   pill styled as Agents-L above (grey enabled, green in use, red off); the switch loses its own border inside it,
+   the list opens under the right edge (the pill sits at the right of the bar) */
+.agents-badge.web-agents { margin: 0; }
+.agents-badge.web-agents > .web-activity.mcp-web { border: 0; border-radius: 0; background: none; color: inherit; font-weight: 600; }
+.web-agents .web-agents-list { left: auto; right: 0; min-width: 560px; }
+.web-agents-item { row-gap: 0; }
+.web-agents-head { padding: 2px 0 4px; font: 600 11px/1.4 var(--font-sans); letter-spacing: normal; color: var(--text-soft); }
+.web-agents-doing { grid-column: 1 / -1; color: var(--carlegid-ring); }
+.modes-panel .agents-badge.web-agents { flex-wrap: wrap; margin: 4px 0; }   /* in the Modes menu: the list below, inside */
+.modes-panel .web-agents .web-agents-list { position: static; flex-basis: 100%; min-width: 0; max-width: none; margin: 0;
+  border-width: 1px 0 0; border-radius: 0; }
+
+/* Configurable status line under the box (Settings > Interface; hidden when no item is chosen) */
+.status-bar { max-width: var(--chat-max-width); margin: 4px auto 0; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.status-bar[hidden] { display: none; }
+.status-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Vim mode of the box: mode label in the row, caret in the accent colour in NORMAL */
+.vim-indicator { margin-left: 8px; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--text-muted); }
+.vim-indicator[hidden] { display: none; }
+.composer textarea.vim-normal { caret-color: var(--accent); }
+
+/* The Model pill (model_pill.js), where the ON / OFF switch was: bordered like WEB / Agents-W (layout.css), no led;
+   grey with no model loaded, CarlEgid green (--carlegid-ring) when a model is loaded or in use */
+.model-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; white-space: nowrap; flex-shrink: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text-muted);
+  font: 600 11px/1 var(--font-sans); letter-spacing: .06em; cursor: pointer; user-select: none;
+  transition: color .2s, border-color .2s, background .2s; }
+.model-pill[hidden] { display: none; }
+/* Only the power icon (the owner, 2026-11-16, evening): a round button, grey when no model is loaded, green when a
+   model is active or in use */
+.composer .model-pill { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 50%;
+  border: 1px solid var(--border); background: transparent; color: var(--text-muted); }
+.composer .model-pill svg { width: 16px; height: 16px; }
+.composer .model-pill.on { color: var(--carlegid-ring); border-color: var(--carlegid-ring);
+  background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+.model-pill.busy { opacity: 0.7; cursor: progress; }
+
+/* The voice conversation button: the CarlEgid mark, round (persona_face.js), a green ring while it is on */
+.voice-mode-button .voice-face { display: block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.voice-mode-button.active .voice-face { box-shadow: 0 0 0 2px var(--carlegid-ring); }
+/* No model loaded: every icon of the row grey (the owner, 2026-11-16, evening: "se il modello è giù tutte le icone
+   devono essere grigie"): the voice face, WEB / Agents-W, Agents-L; still clickable */
+body.model-unloaded .remote-switch.on, body.model-unloaded .toggle-chip.on { background: transparent; color: var(--text-muted); border-color: var(--border); }
+body.model-unloaded .voice-mode-button .voice-face { filter: grayscale(1); opacity: .75; box-shadow: none; }
+body.model-unloaded .voice-mode-button.active,
+body.model-unloaded .composer.compact-row .voice-mode-button.active { background: var(--bg-hover); color: var(--text-muted); }
+body.model-unloaded .web-activity.on, body.model-unloaded .mcp-web.enabled.lit,
+body.model-unloaded .agents-badge { color: var(--text-muted); border-color: var(--border); background: transparent; }
+body.model-unloaded .composer-row .icon-button { color: var(--text-muted); }
+
+/* R button of the remote control through Telegram (remote_control.js): green on, grey off, amber on with an error */
+.remote-switch { min-width: 2em; margin-left: 4px; padding: 0.2em 0.55em; border-radius: 999px; border: none;
+  font-weight: 800; font-size: 0.8em; color: #fff; cursor: pointer; }
+.remote-switch.on { background: #2e9d4f; }
+.remote-switch.off { background: #8a8f98; }
+.remote-switch.error { background: #d08a12; }
+.remote-switch.busy { opacity: 0.7; cursor: progress; }
+
+/* --- Modes menu (8e, components/modes_menu.js) ------------------------------------------------------------- */
+.toggle-chip { min-height: 30px; }                                   /* >= 24 px targets (WCAG 2.5.8) */
+.toolbar .toggle-chip.danger.on, .modes-switch.danger.on { border-color: var(--danger); color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.compact-controls .toolbar { flex-wrap: nowrap; }
+/* The Temporary chip stays in the top bar in compact mode too (the owner, 2026-11-03: it was no longer found);
+   New chat > Temporary chat keeps it in the menu as well */
+.modes-button .modes-button-label { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modes-button-caret { font-size: 11px; }
+.modes-active-x { margin-left: 2px; font-size: 14px; line-height: 1; opacity: 0.8; }
+.modes-panel {
+  position: fixed;
+  z-index: 70;
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+.modes-section { padding: 4px 12px 8px; }
+.modes-section + .modes-section { border-top: 1px solid var(--border); }
+.modes-section-title { padding: 6px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-soft); }
+.modes-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; font-size: 13px; }
+.modes-choice .profile-select { max-width: 190px; }
+.modes-switch {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 0;
+  border: 0; background: transparent; color: var(--text); font-size: 13px; text-align: left;
+}
+.modes-switch svg { width: 16px; height: 16px; color: var(--text-soft); }
+.modes-switch-label { flex: 1; }
+.modes-switch-track { position: relative; width: 32px; height: 18px; border-radius: 9px; background: var(--border); }
+.modes-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--bg-app); transition: left 0.15s; }
+.modes-switch.on .modes-switch-track { background: var(--carlegid-ring); }
+.modes-switch.danger.on .modes-switch-track { background: var(--danger); }
+.modes-switch.on .modes-switch-track::after { left: 16px; }
+.modes-switch.danger, .modes-switch.danger svg { color: var(--danger); }
+.modes-panel .web-activity.mcp-web:not(.web-agents > *) { margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .modes-switch-track::after { transition: none; } }
+/* A phone keeps one row: icon-only Modes, a shorter model name, no idle "0 agents", no in-chat search button */
+@media (max-width: 600px) {
+  .compact-controls .modes-button-label { display: none; }
+  .compact-controls .model-selector-button { max-width: 140px; overflow: hidden; }
+}
+@media (max-width: 480px) { .compact-controls .chat-search-button { display: none; } }
+
+/* --- Short composer row (8e part B, components/composer_menus.js) ----------------------------------------- */
+.composer:not(.compact-row) :is(.voice-menu-button, .camera-menu-button, .plus-menu-button, .tools-menu-button,
+  .composer-pills, .composer-model-slot) { display: none; }
+.composer.compact-row :is(.record-button, .voice-note-button, .templates-button, .camera-button, .photo-button,
+  .location-button, .window-capture-button, .attach-button, .camera-menu-button) { display: none; }   /* both in the paperclip-and-camera menu */
+.composer.compact-row .arena-select:not(.on) { display: none; }       /* a chosen "Try N" stays visible */
+/* OFF (the owner, 2026-11-16: the face of who answers is a fixed icon of the row, in every state; never hidden):
+   .composer.compact-row:not(.empty) .voice-mode-button { display: none; } */
+.composer.compact-row .voice-menu-button { width: 22px; margin-left: -4px; }
+.camera-menu-button.on { color: var(--carlegid-ring); }
+.composer-menu {
+  position: fixed; z-index: 70; min-width: 220px; padding: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated); box-shadow: var(--shadow);
+}
+.composer-menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; text-align: left;
+}
+.composer-menu-item:hover, .composer-menu-item:focus-visible { background: var(--bg-hover); }
+.composer-menu-item.on { color: var(--accent); }
+.composer-menu-item svg { width: 16px; height: 16px; }
+.composer-menu-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px;
+  padding: 4px 10px; font-size: 13px; }
+
+/* Permission mode (components/permission_mode.js) and the guardian's line of the permission dialog */
+.composer-mode-chip { font-size: 12px; padding: 2px 8px; }
+.permission-mode-select.danger { border-color: var(--warning); color: var(--warning); }
+.permission-guardian { margin: 6px 0; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); font-size: 13px; }
+.permission-guardian.guardian-low { border-color: var(--accent); }
+.permission-guardian.guardian-high { border-color: var(--warning); }
+
+/* The Project chip of the top bar the same size as the Agents pill beside it (the owner, 2026-11-16) */
+#code-project { padding: 3px 8px; min-height: 0; height: auto; font: 600 11px/1 var(--font-sans); letter-spacing: .06em;
+  border-radius: var(--radius-sm); }
+#code-project svg { width: 13px; height: 13px; }

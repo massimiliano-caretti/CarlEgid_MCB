@@ -1,0 +1,57 @@
+{
+ "recorded": "2026-11-16",
+ "endpoint": "https://api.openalex.org/works/{path}?select=id,doi,display_name,publication_year,cited_by_count",
+ "note": "CN-5: the same work answered for the plain and the percent-encoded DOI path",
+ "answers": [
+  {
+   "doi": "10.1038/nature14539",
+   "plain": {
+    "path": "doi:10.1038/nature14539",
+    "status": 200,
+    "body": {
+     "id": "https://openalex.org/W2919115771",
+     "doi": "https://doi.org/10.1038/nature14539",
+     "display_name": "Deep learning",
+     "publication_year": 2015,
+     "cited_by_count": 90395
+    }
+   },
+   "encoded": {
+    "path": "doi:10.1038%2Fnature14539",
+    "status": 200,
+    "body": {
+     "id": "https://openalex.org/W2919115771",
+     "doi": "https://doi.org/10.1038/nature14539",
+     "display_name": "Deep learning",
+     "publication_year": 2015,
+     "cited_by_count": 90395
+    }
+   }
+  },
+  {
+   "doi": "10.1002/(sici)1097-4571(199009)41:6<391::aid-asi1>3.0.co;2-9",
+   "plain": {
+    "path": "doi:10.1002/(sici)1097-4571(199009)41:6%3C391::aid-asi1%3E3.0.co;2-9",
+    "status": 200,
+    "body": {
+     "id": "https://openalex.org/W2147152072",
+     "doi": "https://doi.org/10.1002/(sici)1097-4571(199009)41:6<391::aid-asi1>3.0.co;2-9",
+     "display_name": "Indexing by latent semantic analysis",
+     "publication_year": 1990,
+     "cited_by_count": 12794
+    }
+   },
+   "encoded": {
+    "path": "doi:10.1002%2F%28sici%291097-4571%28199009%2941:6%3C391::aid-asi1%3E3.0.co%3B2-9",
+    "status": 200,
+    "body": {
+     "id": "https://openalex.org/W2147152072",
+     "doi": "https://doi.org/10.1002/(sici)1097-4571(199009)41:6<391::aid-asi1>3.0.co;2-9",
+     "display_name": "Indexing by latent semantic analysis",
+     "publication_year": 1990,
+     "cited_by_count": 12794
+    }
+   }
+  }
+ ]
+}

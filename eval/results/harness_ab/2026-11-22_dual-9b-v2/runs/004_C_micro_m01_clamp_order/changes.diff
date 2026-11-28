@@ -1,0 +1,77 @@
+ rangeutil/clamp.py  | 12 ++++++++----
+ tests/test_clamp.py | 40 +++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 47 insertions(+), 5 deletions(-)
+
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..4f381bb 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,7 +1,11 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
+-    if value < low:
+-        return low
+-    if value > high:
+-        return high
++    # Sort the bounds so that low <= high regardless of input order
++    lower = min(low, high)
++    upper = max(low, high)
++
++    if value < lower:
++        return lower
++    if value > upper:
++        return upper
+     return value
+diff --git a/tests/test_clamp.py b/tests/test_clamp.py
+index 6b29f06..028d4e8 100644
+--- a/tests/test_clamp.py
++++ b/tests/test_clamp.py
+@@ -2,9 +2,47 @@ from rangeutil import clamp
+ 
+ 
+ def test_inside():
++    """Test when value is inside the bounds (normal case)."""
+     assert clamp(5, 0, 10) == 5
+ 
+ 
+-def test_outside():
++def test_outside_low():
++    """Test when value is below both bounds."""
+     assert clamp(-3, 0, 10) == 0
++
++
++def test_outside_high():
++    """Test when value is above both bounds."""
+     assert clamp(42, 0, 10) == 10
++
++
++def test_bounds_reversed_low_first():
++    """Test that bounds can be given in either order (low first)."""
++    # Clamp with high < low should still work correctly
++    assert clamp(5, 10, 0) == 5
++
++
++def test_bounds_reversed_high_first():
++    """Test that bounds can be given in either order (high first)."""
++    assert clamp(-3, 10, 0) == -3
++
++
++def test_bounds_reversed_high_first_value_between():
++    """Test bounds reversed when value is between them."""
++    assert clamp(5, 0, 10) == 5
++
++
++def test_edge_case_equal_to_low():
++    """Test edge case where value equals the lower bound."""
++    assert clamp(0, 0, 10) == 0
++
++
++def test_edge_case_equal_to_high():
++    """Test edge case where value equals the higher bound."""
++    assert clamp(10, 0, 10) == 10
++
++
++def test_bounds_reversed_low_first_value_between():
++    """Regression test: bounds reversed but value is between them."""
++    # This reproduces the bug mentioned in the issue
++    assert clamp(5, 10, 0) == 5

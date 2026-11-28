@@ -1,0 +1,32 @@
+# =====================================================================
+#  Alternative CODING_MODE prompt fragments (data, not code).
+#  agent.coding_prompt_fragment names one of them ("" = none, the default): it is appended once to the STABLE
+#  coding prompt, right after CODING_MODE (fixed for the chat: the prompt cache and the prefix contract are kept).
+#  scripts/evolve/evolve_harness.py tries them on the coding bench as one of its knobs; keep every fragment short
+#  (a few lines: it costs context on every request) and generic (no project, model or machine specifics).
+# =====================================================================
+
+test_first: >-
+  Before the first edit run the existing tests once to know the baseline; after each edit run the narrowest test
+  that covers it, and the relevant suite before answering.
+
+minimal_diff: >-
+  Make the smallest change that gives the requested behaviour: no refactors, renames or formatting changes outside
+  the lines that must change.
+
+root_cause: >-
+  Before the first edit write in one sentence the root cause and the file:line where it lives; edit only once code
+  you have read supports that sentence.
+
+read_callers: >-
+  Before changing a function read its callers and the tests that exercise it; keep public signatures unchanged
+  unless the request asks otherwise.
+
+self_review: >-
+  Before the final answer re-read your whole diff once: remove dead code, debug leftovers and helpers that duplicate
+  an existing one; names, error handling and comments must match the file around them; drop the hunks the request
+  did not need.
+
+conventions_first: >-
+  Before the first edit read about 20 lines around the place you will change and copy their naming, quoting,
+  indentation, docstring and error-handling style: the existing code is the style guide, not your habits.

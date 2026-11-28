@@ -1,0 +1,3 @@
+# /etc/fstab
+UUID=00000000-dead-beef-0000-000000000000 /mnt/nas cifs credentials=/etc/smb-cred,password=hunter2 0 0
+/swapfile none swap sw 0 0

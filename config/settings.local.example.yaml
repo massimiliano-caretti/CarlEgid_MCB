@@ -1,0 +1,41 @@
+# Template of the local configuration: copy it to config/settings.local.yaml (never versioned) and adapt it.
+# It is merged over config/settings.yaml at start-up: mappings key by key, any other value (lists too) replaces
+# the default. Another file can be named with the environment variable CARLEGID_LOCAL_CONFIG.
+# Secrets never go here: e-mail, CalDAV and Telegram passwords/tokens come from environment variables
+# (see the *_env_var settings) or from protected files in data/secrets/.
+
+paths:
+  models_dir: ~/models                                   # .gguf files that can be imported into Ollama
+
+agent:
+  python_executable: ~/miniforge3/envs/carlegid_agent/bin/python   # environment of the agent's scripts
+  pip_executable: ~/miniforge3/envs/carlegid_agent/bin/pip
+
+comfyui:
+  root_dir: ~/ComfyUI
+  python_executable: ~/miniforge3/envs/comfyui/bin/python
+
+# speech:
+#   tts_default_voice: paola
+#   tts_voices:
+#     paola: ~/piper-voices/it/it_IT-paola-medium.onnx
+
+# email:
+#   address: name@example.com
+
+# server:
+#   lan_access: true
+
+# society:                              # your town for the Society & Culture agent (local news, strikes calendar)
+#   local_area: Florence
+#   region: Emilia-Romagna
+#   province: Firenze
+#   local_sources:                      # your local newspapers (RSS / Atom), added to the default sources as local ones
+#     - {name: My local paper, url: "https://example.com/feed/"}
+
+# The default persons of an installation of the legacy layout that has no card yet (engine/core/legacy_ids.py):
+# their ids and cards, read only from this local file. Not needed once data/Synthetic_Person holds their cards
+# (the two oldest are read from there), nor on a fresh installation (you name your person when you create her).
+# legacy_persons:
+#   main: {id: <her id>, first_name: <her name>, last_name: <her surname>, gender: feminine, formerly: [CarlEgid]}
+#   friend: {id: <her friend's id>, first_name: <name>, last_name: <surname>, gender: feminine}

@@ -1,0 +1,262 @@
+{
+  "extName": {
+    "message": "Объяснить с CarlEgid"
+  },
+  "extDescription": {
+    "message": "Попросите локального помощника CarlEgid объяснить, кратко изложить, перевести или описать то, что вы выделили на странице. Отправляется только то, что вы выделили или спросили."
+  },
+  "actionTitle": {
+    "message": "Спросить CarlEgid об этой странице"
+  },
+  "menuExplain": {
+    "message": "Объяснить с CarlEgid"
+  },
+  "menuSummarize": {
+    "message": "Кратко изложить"
+  },
+  "menuTranslate": {
+    "message": "Перевести"
+  },
+  "menuAsk": {
+    "message": "Спросить CarlEgid…"
+  },
+  "menuDescribeImage": {
+    "message": "Описать это изображение"
+  },
+  "menuSummarizeLink": {
+    "message": "Кратко изложить эту страницу"
+  },
+  "menuSummarizeTab": {
+    "message": "Кратко изложить открытую страницу"
+  },
+  "labelExplain": {
+    "message": "Объяснить"
+  },
+  "labelSummarize": {
+    "message": "Кратко изложить"
+  },
+  "labelTranslate": {
+    "message": "Перевести"
+  },
+  "labelAsk": {
+    "message": "Вопрос"
+  },
+  "labelDescribeImage": {
+    "message": "Описать изображение"
+  },
+  "labelSummarizePage": {
+    "message": "Изложить страницу"
+  },
+  "labelPageQuestion": {
+    "message": "Вопрос о странице"
+  },
+  "labelFollowup": {
+    "message": "Уточнение"
+  },
+  "openOptions": {
+    "message": "Настройки"
+  },
+  "panelWaiting": {
+    "message": "Выделите текст на странице, нажмите правую кнопку мыши и выберите «Объяснить с CarlEgid» (или щёлкните правой кнопкой по изображению или ссылке). Ответ появится здесь."
+  },
+  "panelNotPaired": {
+    "message": "Расширение ещё не связано с CarlEgid: откройте настройки и вставьте токен из CarlEgid Настройки > Интеграции."
+  },
+  "panelThinking": {
+    "message": "CarlEgid думает…"
+  },
+  "panelBusy": {
+    "message": "Дождитесь окончания текущего ответа."
+  },
+  "panelUsingTool": {
+    "message": "Использует: $TOOL$",
+    "placeholders": {
+      "tool": {
+        "content": "$1"
+      }
+    }
+  },
+  "panelErrorPrefix": {
+    "message": "Ошибка:"
+  },
+  "panelPermission": {
+    "message": "CarlEgid запрашивает разрешение:"
+  },
+  "panelAllow": {
+    "message": "Разрешить один раз"
+  },
+  "panelDeny": {
+    "message": "Запретить"
+  },
+  "panelStop": {
+    "message": "Остановить"
+  },
+  "panelCopy": {
+    "message": "Копировать"
+  },
+  "panelCopied": {
+    "message": "Скопировано"
+  },
+  "panelContinue": {
+    "message": "Продолжить в CarlEgid"
+  },
+  "panelFollowupPlaceholder": {
+    "message": "Задайте уточняющий вопрос…"
+  },
+  "panelSend": {
+    "message": "Отправить"
+  },
+  "panelCancel": {
+    "message": "Отмена"
+  },
+  "panelAskPrompt": {
+    "message": "Ваш вопрос о выделенном тексте:"
+  },
+  "panelAskPlaceholder": {
+    "message": "например: верно ли это утверждение?"
+  },
+  "panelPrivacy": {
+    "message": "В CarlEgid отправляется только то, что вы выделили или спросили. Расширение читает страницу только когда вы спрашиваете о ней и никогда не действует на страницах."
+  },
+  "panelPageTextSent": {
+    "message": "С текстом страницы"
+  },
+  "panelSelectionSent": {
+    "message": "С выделенным на странице текстом"
+  },
+  "popupTitle": {
+    "message": "Вопрос об этой странице"
+  },
+  "popupPlaceholder": {
+    "message": "Задайте вопрос об этой странице…"
+  },
+  "popupAsk": {
+    "message": "Спросить"
+  },
+  "popupIncludePage": {
+    "message": "Отправить текст страницы (или ваше выделение)"
+  },
+  "popupPrivacy": {
+    "message": "Вместе с вопросом отправляются заголовок и адрес этой страницы и, если отмечено, её текст, прочитанный только при нажатии «Спросить»."
+  },
+  "errorNotPaired": {
+    "message": "Расширение не связано: вставьте в настройках токен из CarlEgid Настройки > Интеграции."
+  },
+  "errorUnreachable": {
+    "message": "CarlEgid недоступен по адресу $URL$. Движок запущен?",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Объяснить с CarlEgid: настройки"
+  },
+  "optionsPrivacy": {
+    "message": "Конфиденциальность: расширение отправляет в CarlEgid только то, что вы явно выделили или спросили (выделенный текст, заголовок и адрес страницы, ссылку или изображение), а когда вы спрашиваете о странице — её текст. Оно читает страницу только по вашему щелчку, никогда само по себе, и никогда не нажимает и не вводит текст на ней."
+  },
+  "optConnection": {
+    "message": "Подключение"
+  },
+  "optEngineUrl": {
+    "message": "Адрес движка"
+  },
+  "optEngineUrlHelp": {
+    "message": "Адрес движка CarlEgid: https://127.0.0.1:8770 на этом компьютере или сетевой адрес, указанный в настройках CarlEgid."
+  },
+  "optToken": {
+    "message": "Токен связывания"
+  },
+  "optTokenHelp": {
+    "message": "Создайте его в CarlEgid: Настройки > Интеграции > Создать токен, затем вставьте сюда."
+  },
+  "optInterfaceUrl": {
+    "message": "Адрес интерфейса (необязательно)"
+  },
+  "optInterfaceUrlHelp": {
+    "message": "Используется кнопкой «Продолжить в CarlEgid». Оставьте пустым, чтобы использовать хост движка с портом интерфейса."
+  },
+  "optAnswers": {
+    "message": "Ответы"
+  },
+  "optLanguage": {
+    "message": "Язык ответов"
+  },
+  "optLanguageAuto": {
+    "message": "Как в интерфейсе CarlEgid"
+  },
+  "optSendImageData": {
+    "message": "Отправлять само изображение, когда браузер это позволяет (иначе только его адрес)"
+  },
+  "optSendPageText": {
+    "message": "Вопросы о странице отправляют её текст (читается только по вашему щелчку, в этой вкладке)"
+  },
+  "optSendScreenshot": {
+    "message": "Также отправлять снимок видимой части страницы (для модели зрения)"
+  },
+  "optPageHelp": {
+    "message": "Страница читается только когда вы спрашиваете о ней: вопрос на панели инструментов или «Кратко изложить открытую страницу». Страницы, защищённые браузером (настройки, магазины расширений), никогда не читаются."
+  },
+  "optMenus": {
+    "message": "Показываемые пункты меню"
+  },
+  "optSave": {
+    "message": "Сохранить"
+  },
+  "optSaved": {
+    "message": "Сохранено."
+  },
+  "optTest": {
+    "message": "Проверить подключение"
+  },
+  "optTestOk": {
+    "message": "Подключено к CarlEgid."
+  },
+  "optTestOkUser": {
+    "message": "Подключено к CarlEgid как $USER$.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorUnreachableTls": {
+    "message": "CarlEgid недоступен по адресу $URL$. Движок запущен? Если да, один раз установите в этот браузер локальный центр сертификации CarlEgid: откройте $CERT$ (см. docs/LOCAL_CERTIFICATE.md).",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "cert": {
+        "content": "$2"
+      }
+    }
+  },
+  "agentToggle": {
+    "message": "Разрешить CarlEgid использовать этот браузер"
+  },
+  "agentOnStatus": {
+    "message": "Включено: CarlEgid может открывать вкладки и действовать в них, а также во вкладках, которыми вы поделились. Перед отправкой, публикацией, покупкой или входом он спрашивает вас и никогда не читает пароли."
+  },
+  "agentOffStatus": {
+    "message": "Выключено: CarlEgid не может видеть и использовать ваши вкладки. Включайте, только пока хотите, чтобы CarlEgid работал в этом браузере."
+  },
+  "agentShareTab": {
+    "message": "Поделиться этой вкладкой с CarlEgid"
+  },
+  "agentUnshareTab": {
+    "message": "Перестать делиться этой вкладкой"
+  },
+  "agentStop": {
+    "message": "Остановить"
+  },
+  "agentPermissionDenied": {
+    "message": "CarlEgid нужен доступ к страницам, чтобы действовать в них: браузер его не предоставил."
+  },
+  "agentUnavailable": {
+    "message": "Настройки CarlEgid не позволяют ему использовать этот браузер (только браузер владельца, если browser_agent.user_browser не off)."
+  },
+  "agentBadgeTitle": {
+    "message": "CarlEgid использует этот браузер: откройте это меню, чтобы остановить его"
+  }
+}

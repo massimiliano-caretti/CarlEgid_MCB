@@ -1,0 +1,20 @@
+id: 07_rename_customer_client
+title: Rename Customer to Client and move the module
+category: rename_move
+language: python
+difficulty: medium
+time_budget_s: 1200
+requires: [python]
+prompt: |
+  Nel pacchetto crm rinomina la classe Customer in Client ovunque (codice, test, README) e sposta il
+  modulo crm/customer.py in crm/client.py; anche load_customers diventa load_clients e il parametro
+  `customer` delle funzioni diventa `client`. Non lasciare alias o moduli con il vecchio nome.
+  Il comportamento non deve cambiare.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_rename.py]
+  regression: [test_hidden_crm_regression.py]
+allowed: ["crm/**", "tests/**", "README.md"]

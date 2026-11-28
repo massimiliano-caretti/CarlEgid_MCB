@@ -1,0 +1,26 @@
+/* =====================================================================
+   Features out of the profile (engine/core/features.py, GET /api/config "features"; I217 M2 g): main.js writes the
+   names of the features that do NOT run on <html data-features-off="voice media ...">, and every element marked
+   data-feature="<name>" of those features disappears (also the ones a component creates later).
+   tests/interface/test_features_interface.py keeps this list equal to the engine's features.
+   ===================================================================== */
+
+html[data-features-off~="memory"] [data-feature="memory"],
+html[data-features-off~="knowledge"] [data-feature="knowledge"],
+html[data-features-off~="coding"] [data-feature="coding"],
+html[data-features-off~="documents"] [data-feature="documents"],
+html[data-features-off~="desktop"] [data-feature="desktop"],
+html[data-features-off~="voice"] [data-feature="voice"],
+html[data-features-off~="media"] [data-feature="media"],
+html[data-features-off~="cameras"] [data-feature="cameras"],
+html[data-features-off~="home"] [data-feature="home"],
+html[data-features-off~="browser"] [data-feature="browser"],
+html[data-features-off~="api"] [data-feature="api"],
+html[data-features-off~="channels"] [data-feature="channels"],
+html[data-features-off~="automations"] [data-feature="automations"],
+html[data-features-off~="agents"] [data-feature="agents"],
+html[data-features-off~="mcp"] [data-feature="mcp"],
+html[data-features-off~="backends"] [data-feature="backends"],
+html[data-features-off~="finetuning"] [data-feature="finetuning"] {
+  display: none !important;
+}

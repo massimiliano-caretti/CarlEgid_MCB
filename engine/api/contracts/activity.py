@@ -1,0 +1,71 @@
+"""Response contracts of the Activity and Settings panels (engine/api/routes/chat/tasks.py): running jobs,
+notifications, backups and the action log. Called by the web interface (the scheduled tasks are records.Task)."""
+
+from __future__ import annotations
+
+from engine.api.contracts import Contract
+
+
+class RunningJobEntry(Contract):
+    """A job in progress (engine/assistant/scheduler/scheduler_service.py running_jobs, plus the chats answering)."""
+
+    id: str
+    title: str
+    kind: str                    # documents | system | chat | ...
+    detail: str
+    elapsed_s: int | None        # null for a chat
+
+
+class Notification(Contract):
+    """A notification (engine/assistant/scheduler/task_store.py _notification)."""
+
+    id: str
+    title: str
+    body: str | None
+    conversation_id: str | None
+    created_at: str
+    read: bool
+
+
+class BackupEntry(Contract):
+    name: str
+    size_bytes: int
+    encrypted: bool
+    created_at: str
+
+
+class BackupCreated(Contract):
+    """A new archive (engine/maintenance/backup_manager.py create_backup): what it holds and what was left out."""
+
+    name: str
+    size_bytes: int
+    encrypted: bool
+    stores: list[str]
+    left_out: list[str]
+    unclassified: list[str]
+
+
+class BackupEncryption(Contract):
+    """Whether the backups are encrypted and where the passphrase comes from (never the passphrase itself)."""
+
+    enabled: bool
+    passphrase_source: str       # env | file | ""
+    passphrase_env_var: str
+    passphrase_file: str
+    problem: str
+
+
+class BackupRestored(Contract):
+    restored: str
+    safety_backup: str           # the archive made just before the restore
+    stores: list[str]
+    skipped: list[str]
+
+
+class AuditEntry(Contract):
+    """A row of the action log (engine/storage/schema.py audit_log; outcome ok | error | denied)."""
+
+    id: str
+    created_at: str
+    tool: str
+    outcome: str

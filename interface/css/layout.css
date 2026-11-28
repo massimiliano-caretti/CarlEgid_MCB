@@ -1,0 +1,143 @@
+/* =====================================================================
+   General structure: sidebar | chat area | canvas
+   ===================================================================== */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base, 15px);   /* the reading text size of Settings > Appearance (appearance.css) */
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+/* the ring is a shadow; the transparent outline appears only in forced colours (Windows high contrast), where the
+   shadows are dropped (UI audit 27/11) */
+:focus-visible { outline: 2px solid transparent; outline-offset: 1px; box-shadow: var(--focus-ring); }
+input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: none; }
+/* a field whose box does not show the focus itself gets a visible ring (WCAG 2.4.7); the chat bar and the boxes that
+   light up around their field keep their own look */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus-visible:not(:where(
+  .form-field *, .composer *, .sidebar-search *, .archive-search *, .gallery-search *, .artifacts-search *,
+  .artifact-chat-composer *)) { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (forced-colors: active) {
+  :focus-visible:not(.composer *) { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+a { color: var(--accent); }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* the skip link: out of sight until the keyboard reaches it (UI audit 27/11) */
+.skip-link {
+  position: fixed; left: 12px; top: -80px; z-index: 200; padding: 9px 16px; border-radius: var(--radius-md);
+  background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow); text-decoration: none; font-weight: 600;
+}
+.skip-link:focus { top: 12px; }
+body.shared-mode .skip-link { display: none; }        /* a shared chat has no message box */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+input, textarea, select { font: inherit; color: inherit; }
+
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+.app {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;   /* on phones the browser bar does not cover the composer */
+  overflow: hidden;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* --- Top bar ---------------------------------------------------------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  min-height: 52px;
+  border-bottom: 1px solid transparent;
+}
+.topbar-spacer { flex: 1; }
+.web-activity {
+  padding: 3px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  user-select: none;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.web-activity:not(.mcp-web) { background: transparent; cursor: pointer; }   /* the WEB button (net_block) */
+/* in use: CarlEgid green (--carlegid-ring), never the warm accent */
+.web-activity.on { color: var(--carlegid-ring); border-color: var(--carlegid-ring); background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+.web-activity.blocked { color: var(--danger, #d64545); border-color: var(--danger, #d64545); background: color-mix(in srgb, var(--danger, #d64545) 16%, transparent); font-weight: 600; }
+.mcp-web { display: inline-flex; align-items: center; gap: 5px; background: transparent; cursor: pointer; white-space: nowrap; }
+/* Agents-W, #mcp-web (the owner, 2026-11-15): grey while on and idle, green while in use (as WEB), red when off */
+.mcp-web.enabled { color: var(--text-muted); border-color: var(--border); }
+.mcp-web:not(.enabled) { color: var(--danger, #d64545); border-color: var(--danger, #d64545);
+  background: color-mix(in srgb, var(--danger, #d64545) 16%, transparent); font-weight: 600; }
+.web-activity-led { width: 7px; height: 7px; border-radius: 50%; background: var(--border); transition: background .2s, box-shadow .2s; }
+.mcp-web.enabled.lit { color: var(--carlegid-ring); border-color: var(--carlegid-ring); background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }   /* in use: green, as WEB */
+.mcp-web.lit .web-activity-led, .web-activity.on .web-activity-led { background: var(--carlegid-ring); box-shadow: 0 0 6px var(--carlegid-ring); }
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-soft);
+  transition: background .12s, color .12s;
+}
+.icon-button:hover { background: var(--bg-hover); color: var(--text); }
+.icon-button.active { color: var(--accent); }
+
+/* On a computer the collapsed sidebar is a rail with its own toggle (shell.css): the top bar's button is for phones */
+#sidebar-open { display: none; }
+
+/* --- Scrollable chat area -------------------------------------------- */
+.chat-scroll {
+  flex: 1;
+  overflow-y: auto;
+}
+.chat-column {
+  max-width: var(--chat-max-width);
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+}
+
+/* --- Discreet scrollbar ----------------------------------------------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* --- Mobile ----------------------------------------------------------- */
+@media (max-width: 860px) {
+  #sidebar-open { display: inline-flex; }
+  .sidebar { position: fixed; z-index: 30; height: 100%; box-shadow: var(--shadow); }
+  .app.sidebar-collapsed .sidebar { transform: translateX(-100%); box-shadow: none; }
+  .chat-column { padding: 12px 16px 32px; }
+  .canvas { position: fixed; inset: 0; width: 100% !important; z-index: 40; }
+}
+
+/* WEB with its dot before the name, like Agents-W and Agents-L (the owner, 2026-11-16): grey idle, green in use, red blocked */
+.web-activity:not(.mcp-web) { display: inline-flex; align-items: center; gap: 5px; }
+.web-activity.blocked .web-activity-led { background: var(--danger, #d64545); }
+

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://carlegid.local/schemas/argus_report.schema.json",
+  "title": "Argus report",
+  "description": "The report of one Argus analysis (docs/ARGUS.md section 6). Keys in the owner's order, then Argus's extra fields.",
+  "type": "object",
+  "$defs": {
+    "quote": {
+      "type": "object",
+      "required": ["text", "start", "end"],
+      "properties": {
+        "text": {"type": "string"},
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 0},
+        "start_s": {"type": "number"},
+        "end_s": {"type": "number"}
+      }
+    },
+    "technique": {
+      "type": "object",
+      "required": ["id", "technique", "category", "confidence", "confidence_level", "legitimacy", "quotes",
+                   "explanation", "benign_reading", "source", "verdict"],
+      "properties": {
+        "id": {"type": "string"},
+        "technique": {"type": "string"},
+        "category": {"type": "string"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "confidence_level": {"enum": ["high", "medium", "low"]},
+        "legitimacy": {"enum": ["legitimate", "questionable", "manipulative"]},
+        "quotes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/quote"}},
+        "explanation": {"type": "string"},
+        "benign_reading": {"type": "string"},
+        "source": {"enum": ["model", "lexical"]},
+        "verdict": {"enum": ["kept", "downgraded"]},
+        "backed": {"type": "boolean"},
+        "alternatives": {"type": "array", "items": {"type": "string"}},
+        "critical_questions": {"type": "array", "items": {"type": "string"}},
+        "argument": {"type": "object", "properties": {"conclusion": {"type": "string"},
+                     "premises": {"type": "array", "items": {"type": "string"}}, "inference": {"type": "string"},
+                     "form": {"type": "string"}, "failed_check": {"type": "string"}}},
+        "delivered_with_emphasis": {"type": "boolean"}
+      }
+    }
+  },
+  "required": ["overall_manipulation_score", "summary", "detected_techniques", "framing_analysis",
+               "omissions_and_absences", "emotional_vs_rational_ratio", "narrative_structure", "logical_fallacies",
+               "cognitive_biases_exploited", "detailed_findings", "recommendations", "band", "score_explanation",
+               "subtlety_score", "confidence", "faithful_summary", "technique_density", "discourse_analysis",
+               "language_analysis", "indoctrination_markers", "method", "limitations"],
+  "properties": {
+    "overall_manipulation_score": {"type": "integer", "minimum": 0, "maximum": 100},
+    "summary": {"type": "string"},
+    "detected_techniques": {"type": "array", "items": {"$ref": "#/$defs/technique"}},
+    "framing_analysis": {
+      "type": "object",
+      "required": ["problem_definition", "causal_interpretation", "moral_evaluation", "treatment", "salience", "frames",
+                   "episodic_or_thematic", "moral_foundations", "quotes", "framing_devices"],
+      "properties": {
+        "quotes": {"type": "array", "items": {"$ref": "#/$defs/quote"}},
+        "framing_devices": {"type": "array", "items": {"$ref": "#/$defs/technique"}}
+      }
+    },
+    "omissions_and_absences": {
+      "type": "array",
+      "items": {"type": "object", "required": ["kind", "hypothesis", "question", "source"]}
+    },
+    "emotional_vs_rational_ratio": {
+      "type": "object",
+      "required": ["emotional_markers", "rational_markers", "emotional_share", "label"],
+      "properties": {"emotional_share": {"type": ["number", "null"], "minimum": 0, "maximum": 1}}
+    },
+    "narrative_structure": {
+      "type": "object",
+      "required": ["heroes", "villains", "victims", "arc", "moral", "devices", "emotional_arc"]
+    },
+    "logical_fallacies": {"type": "array", "items": {"$ref": "#/$defs/technique"}},
+    "cognitive_biases_exploited": {
+      "type": "array",
+      "items": {"type": "object", "required": ["id", "bias", "via", "quotes", "confidence"]}
+    },
+    "detailed_findings": {
+      "type": "array",
+      "items": {"type": "object", "required": ["section", "start", "end", "excerpt", "techniques", "weight", "assessment"]}
+    },
+    "recommendations": {"type": "object", "required": ["how_to_read", "inoculation"]},
+    "band": {"type": "string"},
+    "score_explanation": {"type": "string"},
+    "subtlety_score": {"type": "integer", "minimum": 0, "maximum": 100},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "faithful_summary": {"type": "string"},
+    "possible_signals": {"type": "array", "items": {"$ref": "#/$defs/technique"}},
+    "technique_density": {"type": "object"},
+    "discourse_analysis": {"type": "object", "required": ["agency", "identity_groups", "hidden_agency"]},
+    "language_analysis": {"type": "object", "required": ["language", "words", "markers", "modality"]},
+    "indoctrination_markers": {"type": "array"},
+    "method": {
+      "type": "object",
+      "required": ["argus_version", "depth", "passes", "chunks", "seconds", "calls", "failures", "proposed_quotes",
+                   "dropped_unverified", "rejected_by_sceptic", "score_formula", "process"]
+    },
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "audio": {"type": "object", "required": ["transcript", "delivery"]}
+  }
+}

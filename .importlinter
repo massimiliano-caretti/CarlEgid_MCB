@@ -1,0 +1,111 @@
+# Import-direction contracts of the engine (AR-10), checked by import-linter (D99) from tests/test_structure.py
+# (`lint-imports` from the repository root runs the same contracts by hand).
+#
+# Type-only imports (under `if TYPE_CHECKING:`) are left out: they create no run-time dependency and are how a
+# module names a narrow type of a higher package.
+#
+# Phase 1: forbidden contracts that hold today, direct imports only (the packages are densely connected through
+# their transitive imports, so an indirect rule would fail everywhere). Phase 2: one layers contract over the lower
+# packages; today's upward edges are listed in its ignore_imports, each group with its one-line reason. That list
+# may only shrink: an entry that no longer matches an import fails the contract (remove it), and a new upward
+# import fails until it is moved down or the owner accepts it here with a reason.
+
+[importlinter]
+root_package = engine
+exclude_type_checking_imports = True
+
+[importlinter:contract:core-imports-nothing]
+name = engine.core imports no other engine package
+type = forbidden
+source_modules =
+    engine.core
+forbidden_modules =
+    engine.agents
+    engine.api
+    engine.app
+    engine.assistant
+    engine.coding
+    engine.domains
+    engine.formats
+    engine.integrations
+    engine.knowledge
+    engine.llm
+    engine.maintenance
+    engine.memory
+    engine.sandbox
+    engine.security
+    engine.storage
+    engine.tools
+allow_indirect_imports = True
+ignore_imports =
+    # the log redaction filter (AR-22) reuses the secret patterns of the coding scanner (lazy import)
+    engine.core.log_context -> engine.coding.verification.security.secret_scan
+
+[importlinter:contract:storage-below-the-engine]
+name = engine.storage imports no agent, API, app, domain, model, tool or integration code
+type = forbidden
+source_modules =
+    engine.storage
+forbidden_modules =
+    engine.agents
+    engine.api
+    engine.app
+    engine.domains
+    engine.integrations
+    engine.knowledge
+    engine.llm
+    engine.maintenance
+    engine.memory
+    engine.sandbox
+    engine.tools
+allow_indirect_imports = True
+
+[importlinter:contract:llm-below-the-engine]
+name = engine.llm imports no API, domain, integration, knowledge, memory, sandbox, security or storage code
+type = forbidden
+source_modules =
+    engine.llm
+forbidden_modules =
+    engine.api
+    engine.domains
+    engine.integrations
+    engine.knowledge
+    engine.maintenance
+    engine.memory
+    engine.sandbox
+    engine.security
+    engine.storage
+allow_indirect_imports = True
+
+[importlinter:contract:sandbox-below-the-engine]
+name = engine.sandbox imports no API, app, assistant, domain, format, integration, knowledge, model or memory code
+type = forbidden
+source_modules =
+    engine.sandbox
+forbidden_modules =
+    engine.api
+    engine.app
+    engine.assistant
+    engine.domains
+    engine.formats
+    engine.integrations
+    engine.knowledge
+    engine.llm
+    engine.memory
+allow_indirect_imports = True
+
+[importlinter:contract:layers]
+name = layers: the engine above llm | sandbox, above storage, above core
+type = layers
+layers =
+    engine.app : engine.api : engine.maintenance : engine.integrations : engine.domains : engine.assistant : engine.agents : engine.coding : engine.tools : engine.knowledge : engine.memory : engine.formats : engine.security
+    engine.llm | engine.sandbox
+    engine.storage
+    engine.core
+ignore_imports =
+    # the log redaction filter (AR-22) reuses the secret patterns of the coding scanner (lazy import)
+    engine.core.log_context -> engine.coding.verification.security.secret_scan
+    # the runner takes the deletion snapshot and the write zone of the security layer: kept on purpose (a hook given
+    # at start-up could leave a run without the deletion guard; a direct import never does)
+    engine.sandbox.core.runner -> engine.security.guards.deletion_runtime
+    engine.sandbox.core.runner -> engine.security.permissions.impact

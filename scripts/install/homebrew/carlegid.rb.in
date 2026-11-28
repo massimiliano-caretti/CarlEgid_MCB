@@ -1,0 +1,45 @@
+# Homebrew formula of CarlEgid (a tap formula: brew install <tap>/carlegid).
+# TEMPLATE: scripts/release/package_manifests.py fills the placeholders (capital names between at signs) from a release archive (its URL and SHA-256) and
+# writes the finished formula to dist/packaging/homebrew/carlegid.rb. Do not edit the generated copy by hand.
+#
+# What it installs: the release tree in libexec, a Python 3.12 virtual environment with the hash-locked engine
+# packages (requirements/engine.hashes.txt: pip refuses any file whose SHA-256 differs from the locked one), and the
+# `carlegid` command. Data and local settings live in ~/Library/Application Support/CarlEgid (Linux:
+# ~/.local/share/carlegid), never inside the Cellar: an upgrade or an uninstall leaves them untouched.
+# No model is downloaded: pick and pull models yourself (Settings > Models shows what fits this Mac).
+class CarlEgid < Formula
+  desc "Local AI assistant: chat, coding agent and tools on your own models, offline"
+  homepage "@HOMEPAGE@"
+  url "@TARBALL_URL@"
+  sha256 "@TARBALL_SHA256@"
+  version "@VERSION@"
+@LICENSE_LINE@
+  depends_on "python@3.12"
+  depends_on "ripgrep"
+
+  def install
+    libexec.install Dir["*"]
+    venv = libexec/"venv"
+    system Formula["python@3.12"].opt_bin/"python3.12", "-m", "venv", venv
+    system venv/"bin/python", "-m", "pip", "install", "--require-hashes", "--no-deps",
+           "-r", libexec/"requirements/engine.hashes.txt"
+    (bin/"carlegid").write_env_script libexec/"scripts/launch/packaged_carlegid.sh",
+                                      CARLEGID_HOME:   libexec,
+                                      CARLEGID_PYTHON: venv/"bin/python"
+  end
+
+  def caveats
+    <<~EOS
+      Start CarlEgid and open it in the browser:
+        carlegid open
+      Data and settings: ~/Library/Application Support/CarlEgid (kept across upgrades).
+      The model backend is Ollama (brew install ollama, or the Ollama app); models are never
+      downloaded for you: ollama pull <model>, or Settings > Models.
+      CarlEgid's own llama.cpp backend finds a Metal build: brew install llama.cpp
+    EOS
+  end
+
+  test do
+    assert_match "carlegid", shell_output("#{bin}/carlegid --help")
+  end
+end

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word counter</title>
+<style>
+  :root { --bg: #f6f1e8; --ink: #2b2520; --soft: #8a7f71; --card: #fffdf9; --line: #e2d8c8; --accent: #c2643f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #24211d; --ink: #f0e9de; --soft: #a39787; --card: #2f2b26; --line: #45403a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px; }
+  h1 { font: 600 30px Georgia, serif; margin: 0 0 6px; }
+  p.lead { color: var(--soft); margin: 0 0 22px; }
+  textarea { width: 100%; min-height: 220px; padding: 16px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--ink); font: inherit; resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .stat b { display: block; font-size: 26px; }
+  .stat span { color: var(--soft); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Word counter</h1>
+  <p class="lead">Paste or write some text: the numbers update as you type.</p>
+  <textarea id="text" aria-label="Your text">The quick brown fox jumps over the lazy dog. Then it sits down for a rest, because jumping is tiring work.</textarea>
+  <div class="stats">
+    <div class="stat"><b id="words">0</b><span>words</span></div>
+    <div class="stat"><b id="chars">0</b><span>characters</span></div>
+    <div class="stat"><b id="sentences">0</b><span>sentences</span></div>
+    <div class="stat"><b id="minutes">0</b><span>minutes to read</span></div>
+  </div>
+</main>
+<script>
+  const text = document.getElementById("text");
+  const set = (id, value) => { document.getElementById(id).textContent = value; };
+  const update = () => {
+    const value = text.value;
+    const words = (value.trim().match(/\S+/g) || []).length;
+    set("words", words);
+    set("chars", value.length);
+    set("sentences", (value.match(/[^.!?]+[.!?]+/g) || []).length);
+    set("minutes", Math.max(words ? 1 : 0, Math.round(words / 220)));
+  };
+  text.addEventListener("input", update);
+  update();
+</script>
+</body>
+</html>

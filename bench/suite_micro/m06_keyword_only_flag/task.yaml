@@ -1,0 +1,19 @@
+id: m06_keyword_only_flag
+title: Make a boolean flag keyword-only
+category: refactor_api
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  In notify/send.py make the `urgent` parameter of send() keyword-only with default False, and update
+  every caller in the package so it passes the flag by name. The behaviour must not change.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_signature.py]
+  regression: [test_hidden_signature_regression.py]
+protected: ["tests/**"]
+allowed: ["notify/**"]

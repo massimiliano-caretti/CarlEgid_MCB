@@ -1,0 +1,21 @@
+id: 17_monorepo_geo_units
+title: Change the distance unit in the core package of a monorepo
+category: monorepo
+language: python
+difficulty: hard
+time_budget_s: 1800
+requires: [python]
+prompt: |
+  In this monorepo, geo_core.distance.haversine returns metres. Change it to return kilometres by
+  default, with a new keyword-only parameter `unit` ("km" or "m"; anything else raises ValueError).
+  route_planner (the other package, which uses geo_core) must keep producing exactly the same ETAs
+  and summaries as today. Update the tests of both packages.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  pythonpath: ["packages/geo_core", "packages/route_planner"]
+  target: [test_hidden_geo_core.py]
+  regression: [test_hidden_route_planner_regression.py]
+allowed: ["packages/**"]

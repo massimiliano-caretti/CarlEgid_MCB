@@ -1,0 +1,63 @@
+/* =====================================================================
+   The API monitor page (js/components/api_monitor_page.js, UNS-21): a full view in place of the chat. Loaded by the
+   page when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.api-monitor-page { display: none; }
+body.api-monitor-page-open .main > :not(.api-monitor-page) { display: none !important; }
+body.api-monitor-page-open .api-monitor-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.api-monitor-inner { max-width: 1180px; margin: 0 auto; padding: 28px 40px 72px; }
+.api-monitor-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
+.api-monitor-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.api-monitor-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+.api-monitor-state { margin-left: auto; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.api-monitor-state.live { color: var(--success); }
+.api-monitor-state.live::before { content: "● "; }
+.api-monitor-state.stopped { color: var(--danger); text-transform: none; letter-spacing: 0; }
+.api-monitor-summary { margin: 4px 0; color: var(--text-soft); font-size: 14px; }
+.api-monitor-note { margin: 0 0 8px; color: var(--text-muted); font-size: 12px; }
+
+/* ---------------------------------------------------------------- sections, tabs, filters */
+.api-monitor-section { border-top: 1px solid var(--border-soft); padding: 18px 0 8px; }
+.api-monitor-section-title { margin: 0 0 12px; font: 600 15px var(--font-sans); }
+.api-monitor-tabs, .api-monitor-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.api-monitor-tab {
+  padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text-soft);
+  font: 13px var(--font-sans); cursor: pointer;
+}
+.api-monitor-tab.selected { background: var(--bg-elevated); color: var(--text); border-color: var(--text-muted); }
+.api-monitor-tab:focus-visible, .api-monitor-select:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.api-monitor-select {
+  padding: 6px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input);
+  color: var(--text); font: 13px var(--font-sans); max-width: 100%;
+}
+.api-monitor-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-soft); }
+.api-monitor-empty { color: var(--text-muted); font-size: 13px; }
+
+/* ---------------------------------------------------------------- tables */
+.api-monitor-scroll { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.api-monitor-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.api-monitor-table th {
+  position: sticky; top: 0; padding: 8px 10px; background: var(--bg-elevated); color: var(--text-muted);
+  font-weight: 600; font-size: 12px; text-align: left; white-space: nowrap;
+}
+.api-monitor-table td { padding: 7px 10px; border-top: 1px solid var(--border-soft); vertical-align: top; }
+.api-monitor-table td.number { font-family: var(--font-mono); white-space: nowrap; text-align: right; }
+.api-monitor-table tr.has-errors td { background: color-mix(in srgb, var(--danger) 7%, transparent); }
+.api-monitor-endpoint { font-family: var(--font-mono); white-space: nowrap; }
+.api-monitor-error { color: var(--danger); max-width: 320px; overflow-wrap: anywhere; }
+.api-monitor-badge {
+  margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-soft);
+  font: 11px var(--font-sans);
+}
+.api-monitor-table td.status-4xx, .api-monitor-table td.status-5xx { color: var(--danger); }
+.api-monitor-table td.status-2xx { color: var(--success); }
+
+@media (max-width: 860px) {
+  .api-monitor-inner { padding: 16px 16px 56px; }
+  .api-monitor-sidebar-button { display: inline-block; }
+}

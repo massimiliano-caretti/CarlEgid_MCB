@@ -1,0 +1,9 @@
+{"t": 1795378969.765, "type": "status", "text": "Locating the code involved", "key": "Locating the code involved"}
+{"t": 1795378969.773, "type": "attachment"}
+{"t": 1795378969.773, "type": "attachment"}
+{"t": 1795378969.774, "type": "activity", "phase": "working", "label": "", "detail": "", "prompt_tokens": 0, "output_tokens": 0, "num_ctx": 0, "elapsed_s": 0.1}
+{"t": 1795378969.774, "type": "status", "text": "Analysing the problem before acting", "key": "Analysing the problem before acting"}
+{"t": 1795378980.146, "type": "activity", "phase": "thinking", "label": "", "detail": "", "prompt_tokens": 0, "output_tokens": 1, "num_ctx": 0, "elapsed_s": 10.5}
+{"t": 1795378999.71, "type": "status", "text": "Answer interrupted", "key": "Answer interrupted"}
+{"t": 1795378999.727, "type": "activity", "phase": "done", "label": "", "detail": "", "prompt_tokens": 0, "output_tokens": 213, "num_ctx": 0, "elapsed_s": 30.0, "turn": {"elapsed_s": 30.0, "output_tokens": 213, "tokens_per_s": null, "steps": 0, "phases": {"seconds": {"waiting_loading": 0.0, "permission": 0.0, "prefill": 0.0, "generation": 19.6, "tools_search": 0.0, "tests_review": 0.0, "compaction": 0.0, "other": 10.5}}, "turn_kind": {"kind": "coding", "reason": "the message refers to code", "run_id": "0eb205e808a24037b9f5fca787a3d70e", "votes": true}}}
+{"t": 1795378999.727, "type": "done"}

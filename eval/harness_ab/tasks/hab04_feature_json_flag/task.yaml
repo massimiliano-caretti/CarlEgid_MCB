@@ -1,0 +1,21 @@
+id: hab04_feature_json_flag
+title: A --json output option for a counting command
+category: feature_multi
+language: python
+difficulty: easy
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Add a `--json` option to the command in textcount/cli.py: with it, the counts are printed as one JSON
+  object {"lines": L, "words": W, "chars": C} (keys in that order) instead of the plain text line, and with
+  several files it prints one object per file with an extra "file" key first, then a final object for the
+  total with "file": "total". Without --json the output must stay exactly as it is now.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_json.py]
+  regression: [test_hidden_plain.py]
+protected: ["tests/**"]
+allowed: ["textcount/**"]

@@ -1,0 +1,108 @@
+name: CarlEgid
+description: Run CarlEgid headless (carlegid ask / carlegid run) against an engine the runner can reach, and return the answer.
+author: Massimiliano Caretti
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  prompt:
+    description: The question or task.
+    required: true
+  engine-url:
+    description: The CarlEgid engine the runner reaches (a self-hosted runner on the owner's computer, e.g. https://127.0.0.1:8770).
+    required: true
+  token:
+    description: The owner's session token or an API key (pass a secret). Sent only as CARLEGID_TOKEN, never on the command line.
+    required: false
+    default: ""
+  command:
+    description: ask (one question) or run (a coding task in cwd).
+    required: false
+    default: ask
+  model:
+    description: The model (empty = the engine's default; auto = CarlEgid chooses).
+    required: false
+    default: ""
+  permission-mode:
+    description: ask (nobody answers in CI, so requests are denied) | accept_edits | plan | full.
+    required: false
+    default: ask
+  allowed-tools:
+    description: Allow rules of this request, comma separated (names or Claude Code rules such as "Bash(git status:*)").
+    required: false
+    default: ""
+  disallowed-tools:
+    description: Deny rules of this request, comma separated.
+    required: false
+    default: ""
+  max-turns:
+    description: At most this many agent steps.
+    required: false
+    default: ""
+  output-format:
+    description: text | json (default) | stream-json, what the step prints; the outputs are filled in every case.
+    required: false
+    default: json
+  append-system-prompt:
+    description: Instructions appended to CarlEgid's system prompt for this chat.
+    required: false
+    default: ""
+  context-file:
+    description: A file given to the prompt as context (e.g. a diff), sent on stdin.
+    required: false
+    default: ""
+  cwd:
+    description: The folder the task works in (the chat's code folder).
+    required: false
+    default: ${{ github.workspace }}
+  resume:
+    description: Continue this chat id.
+    required: false
+    default: ""
+  python:
+    description: The Python interpreter that runs the CLI (3.10 or later, standard library only).
+    required: false
+    default: python3
+  fail-on-error:
+    description: Fail the step when the CLI exits with an error (1) or a denied permission (2).
+    required: false
+    default: "true"
+
+outputs:
+  result:
+    description: The answer's text.
+    value: ${{ steps.carlegid.outputs.result }}
+  json:
+    description: The CLI's final JSON object (result, conversation_id, exit_code, denied, error, stats), or the JSON lines with stream-json.
+    value: ${{ steps.carlegid.outputs.json }}
+  conversation-id:
+    description: The chat the turn went into.
+    value: ${{ steps.carlegid.outputs.conversation-id }}
+  exit-code:
+    description: 0 ok, 1 error, 2 permission denied.
+    value: ${{ steps.carlegid.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - id: carlegid
+      shell: bash
+      env:
+        INPUT_PROMPT: ${{ inputs.prompt }}
+        INPUT_ENGINE_URL: ${{ inputs.engine-url }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_PERMISSION_MODE: ${{ inputs.permission-mode }}
+        INPUT_ALLOWED_TOOLS: ${{ inputs.allowed-tools }}
+        INPUT_DISALLOWED_TOOLS: ${{ inputs.disallowed-tools }}
+        INPUT_MAX_TURNS: ${{ inputs.max-turns }}
+        INPUT_OUTPUT_FORMAT: ${{ inputs.output-format }}
+        INPUT_APPEND_SYSTEM_PROMPT: ${{ inputs.append-system-prompt }}
+        INPUT_CONTEXT_FILE: ${{ inputs.context-file }}
+        INPUT_CWD: ${{ inputs.cwd }}
+        INPUT_RESUME: ${{ inputs.resume }}
+        INPUT_PYTHON: ${{ inputs.python }}
+        INPUT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+      run: '"$INPUT_PYTHON" "$GITHUB_ACTION_PATH/run_action.py"'

@@ -1,0 +1,311 @@
+"""
+The llama-server process of the llama.cpp backend (a mixin of LlamaCppBackend, backend.py): kept when a request fits,
+started with the planned arguments, watched, stopped, its crashes recorded.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+from typing import TYPE_CHECKING
+
+
+
+from engine.llm.backends.llamacpp.common import (BackendBusy, BackendUnavailable, GpuOutOfMemory, ModelIncompatible,
+                                                logger)
+from engine.llm.backends.llamacpp.gpu_fit import plan_args
+from engine.llm.backends.llamacpp.kv_pool import KvPool, pool_for
+from engine.llm.backends.llamacpp.server_args import (build_server_args, free_port)
+from engine.llm.backends.llamacpp.process import (
+    CRASH_WINDOW_S,
+    MAX_CRASHES,
+)
+from engine.llm.backends.llamacpp import process as _process_module   # patched names: read at call time
+from engine.llm.backends.llamacpp.turn_context import speed_context
+from engine.llm.backends.llamacpp.profile import plan_cpu_moe
+from engine.llm.backends.llamacpp.local_models import local_args
+from engine.llm.speeds.store import machine_key
+
+if TYPE_CHECKING:
+    pass
+
+CRASH_POLLS, CRASH_POLL_S = 10, 0.2      # a request failed: its server's exit is waited for at most 2 s
+
+
+class ServerLifecycleMixin:
+    def _for_speed(self, model: str) -> bool:
+        """llamacpp.context_for_speed (on by default): a MoE's context follows the request, not the planner's maximum."""
+        return bool(getattr(self._settings, "context_for_speed", True)) and not self._yarn.get(model) \
+            and not int(getattr(self._settings, "context", 0) or 0)
+
+    @staticmethod
+    def _need(model: str, messages: list[dict], tools, think, options: dict | None) -> int:
+        """Tokens the request needs in the context: its prompt (estimate corrected per model) + the reply room."""
+        from engine.llm.context import call_context
+        from engine.llm.context.context_builder import scaled_tokens
+
+        prompt = scaled_tokens(call_context.estimated_prompt_tokens(messages or [], tools), model)
+        return int(prompt + call_context.reply_tokens(dict(options or {}), think))
+
+    async def _ensure_server(self, model: str, requested_context: int, need: int = 0) -> str:
+        """
+        Base URL of a ready server for the model (starting or restarting it if needed). need: tokens the request needs
+        (context_for_speed): a running server whose context holds them is kept, whatever the planner asked.
+        """
+        wanted = need if need and self._for_speed(model) else requested_context
+        async with self._lock:
+            server = self._server
+            if server and server.model == model and server.context >= wanted:
+                if server.alive:
+                    return server.base_url
+                self._record_crash(model)
+                logger.warning("llama-server for %s exited unexpectedly: restarting it", model)
+                self._server = None
+            elif server:
+                if self._active:            # another model / larger context while a request is running: not now
+                    raise BackendBusy("llama-server is busy with another request")
+                if server.model == model:   # larger context: the slot's prompt cache crosses the restart
+                    return await self._restart_with_slot(model, requested_context, need)
+                await self._stop_server()
+            return await self._start_server(model, requested_context, need)
+
+    async def _request_crashed(self, model: str) -> bool:
+        """A request to the server of `model` failed and its process is gone (not out of memory: _request_oom): True,
+        so the caller sends it once more and _ensure_server starts a new server (25 November 2026, 16:26: the 27B's
+        server dropped the connection at its first prompt and the turn ended in an error). Waits briefly for the exit."""
+        server = self._server
+        if server is None or server.model != model:
+            return False
+        for _ in range(CRASH_POLLS):
+            if not server.alive:
+                logger.warning("llama-server for %s died during a request: the request is sent once more", model)
+                return True
+            await asyncio.sleep(CRASH_POLL_S)
+        return False
+
+    async def _start_server(self, model: str, requested_context: int, need: int = 0) -> str:
+        self._starting = True                             # holds_gpu(): the embedding model stays off the GPU
+        try:
+            return await self._start_server_now(model, requested_context, need)
+        finally:
+            self._starting = False
+
+    async def _start_server_now(self, model: str, requested_context: int, need: int = 0) -> str:
+        binary = self.binary()
+        if not binary:
+            raise BackendUnavailable("llama-server binary not found")
+        profile = await self.profile(model)
+        local = self.local_model(model)                   # llamacpp.local_models: a GGUF without Ollama
+        context = self._context_for(profile, max(requested_context, need) if local else requested_context)
+        yarn = self._yarn.get(model)
+        if not profile.gguf_path or not os.access(profile.gguf_path, os.R_OK):
+            raise BackendUnavailable("model not applicable (GGUF not readable)")
+        if not profile.is_moe and not yarn and local is None:
+            raise BackendUnavailable("model not applicable (not MoE)")
+        features = await self.features(binary)
+        pool = self.kv_pool(features)
+        if yarn and not features.has("--rope-scaling"):
+            raise BackendUnavailable("this llama-server has no --rope-scaling option (YaRN)")
+        # Planned first, the VRAM of Ollama's own copy counted as free (it is freed only when the server WILL start):
+        # unloading it before a plan that then falls back to Ollama made every call reload the model there (review
+        # 2026-10-29, measured: unload, fallback, reload at each step); the verdict is kept for CRASH_WINDOW_S
+        copy_mb = await self._ollama_vram_mb(model)
+        gpu = await self._gpu()
+        if not gpu.available and local is None:       # a local model has no other place to run: on the CPU
+            raise BackendUnavailable("no GPU detected")
+        cpu_layers = self._manual_cpu_moe(profile) if profile.is_moe else 0
+        others_mb, gpu_layers, fit_run, others = 0, None, None, None
+        if local is not None and not profile.is_moe:     # dense: the GPU plan from the free VRAM (local_gpu.py)
+            fit_run, others, others_mb = await self._local_gpu_plan(local, profile, context, gpu, features, binary)
+        elif cpu_layers is None:
+            growth = self._turn_growth(model, need) if (for_speed := bool(need and self._for_speed(model))) else 0
+            # P3-13: every slot has its own KV cache; llamacpp.kv_unified: one pool of context + the light reserve
+            slots = 1 if pool.unified else pool.slots
+            def plan(free_mb: int, total_mb: int) -> tuple[int, int | None]:
+                if for_speed:
+                    chosen, layers = speed_context(profile, free_mb, need * slots, context * slots, self._cache_type(model),
+                                                   self._reserve_mb(total_mb), growth=growth * slots,
+                                                   floor=self._turn_floor(model) * slots, pool_extra=pool.extra)
+                    return chosen // slots, layers                # the context of one request (one slot)
+                return context, plan_cpu_moe(profile, free_mb, pool.total(context), self._cache_type(model), self._reserve_mb(total_mb))
+            planned_context, cpu_layers = plan(gpu.free_mb + copy_mb, gpu.total_mb)
+            if cpu_layers is None:
+                # Other Ollama models hold the VRAM attention needs: freed only when the plan fits without them
+                others_mb = max(0, await self._ollama_vram_mb() - copy_mb)
+                if others_mb:
+                    planned_context, cpu_layers = plan(gpu.free_mb + copy_mb + others_mb, gpu.total_mb)
+            context = planned_context
+        if yarn:
+            if cpu_layers is None:
+                self._not_applicable(model)
+                raise BackendUnavailable("attention and KV cache of the extended context do not fit in the VRAM")
+        elif not cpu_layers and local is None:
+            self._not_applicable(model)
+            raise BackendUnavailable("the model fits in VRAM or attention does not fit: Ollama is used")
+        if others_mb:
+            await self._unload_ollama_models(others)
+        elif copy_mb:
+            await self._ollama.unload_model(model)
+            for _ in range(20):                       # the VRAM is freed shortly after the request
+                if not await self._ollama_vram_mb(model):
+                    break
+                await asyncio.sleep(0.5)
+        gpu = await self._gpu()
+        host = "127.0.0.1"
+        slot_dir = self._data_dir / "llamacpp_slots"
+        slot_dir.mkdir(parents=True, exist_ok=True)
+        speculation = self._local_speculation(local, features) if local else await self.speculation(features)
+        speculation, spec_kind = self._speculation_for_turn(speculation)   # INF-6: [] n-grams on a chat start
+        from engine.llm.backends.llamacpp.switches import switch_args   # UNS-17: [] with the default switches
+
+        switches = switch_args(self._settings, features, local)
+        extra = ((local_args(local, features, self._chat_template_file(model, local)) if local else []) + switches
+                 + list(getattr(self._settings, "extra_args", None) or []))     # the hand-written ones last: they win
+        # P3-17: -t / -tb / -ub of this start (the user's llamacpp.threads when the calibration is off)
+        choice = await self._calibration_choice(model, features, binary, cpu_layers, gpu.total_mb)
+
+        def launch(tune) -> "_process_module.LlamaServerProcess":
+            port = int(getattr(self._settings, "port", 0) or 0) or free_port(host)
+            args = build_server_args(
+                binary, profile, host=host, port=port, context=context, cpu_moe_layers=cpu_layers,
+                features=features, cache_type=self._cache_type(model),
+                flash_attn=bool(getattr(self._settings, "flash_attn", True)), parallel=int(getattr(self._settings, "parallel", 1) or 1),
+                threads=tune.config.threads, slot_dir=str(slot_dir),
+                extra_args=extra, yarn=yarn, speculation=speculation, pool=pool,
+                threads_batch=tune.config.threads_batch, ubatch=tune.config.ubatch, gpu_layers=gpu_layers,
+                gpu_args=plan_args(fit_run.plan, features) if fit_run else None)
+            process = _process_module.LlamaServerProcess(args, self._data_dir / "llamacpp-server.log", host, port,
+                                                         model, context, cpu_layers)
+            process.adapters_loaded = "--lora" in extra
+            process.gpu_layers = None if fit_run is None or fit_run.plan.fit else fit_run.plan.layers
+            process.gpu_fit = fit_run
+            process.projector = "--mmproj" in switches          # images reach this server (openai_bridge.py)
+            return process
+
+        try:
+            server = await self._launch_or_fallback(launch, choice, model, pool, gpu)
+        except GpuOutOfMemory as exc:                 # once more with fewer layers (local_gpu.py), else as before
+            fit_run = await self._gpu_oom_retry(local, fit_run, exc, exc.server, gpu.free_mb)
+            if fit_run is None:
+                raise
+            gpu = await self._gpu()
+            choice = self._calibration_fallback(choice, str(exc)) if choice.trial else choice
+            try:
+                server = await self._launch(launch(choice), choice, model, pool, gpu)
+            except GpuOutOfMemory as again:          # remembered for the next start, which plans with it
+                self._remember_oom(fit_run, local.name, fit_run.plan.layers, again.failed_mb)
+                self._oom_layers.pop(local.name, None)
+                raise
+        fitted = fit_run is not None and fit_run.plan.fit
+        if fitted:                                    # what llama.cpp's --fit chose (None = not printed)
+            server.gpu_layers = (await asyncio.to_thread(server.memory)).layers
+        self._mark_speculation(server, speculation, spec_kind, machine_key(int(getattr(gpu, "total_mb", 0) or 0)))
+        self._server = server
+        self._ollama.gpu.add_release_hook(self.release_gpu)
+        if self._watchdog is None or self._watchdog.done():
+            self._watchdog = asyncio.create_task(self._watch())
+        layers = server.gpu_layers
+        logger.info("llama-server ready for %s (context %d, experts of %d/%d layers in RAM, -ngl %s)", model, context,
+                    cpu_layers, profile.block_count, f"{'?' if layers is None else layers} (llama.cpp --fit)" if fitted
+                    else "all" if layers is None else layers)
+        return server.base_url
+
+    def _chat_template_file(self, model: str, local) -> str:
+        """The owner's chat template of this alias, else of its model ("" = the GGUF's own; never breaks a start)."""
+        from engine.llm.catalogue.model_overrides import ModelOverrides
+
+        try:
+            store = ModelOverrides(self._data_dir)
+            return store.template_file(model) or store.template_file(local.name)
+        except Exception as exc:
+            logger.warning("Chat template override of %s not read: %s", model, exc)
+            return ""
+
+    async def _launch_or_fallback(self, launch, choice, model: str, pool: KvPool, gpu):
+        """The start; a failed calibration trial starts again at once with the incumbent."""
+        try:
+            return await self._launch(launch(choice), choice, model, pool, gpu)
+        except (ModelIncompatible, GpuOutOfMemory):
+            raise
+        except BackendUnavailable as exc:
+            if not choice.trial:
+                raise
+            choice = self._calibration_fallback(choice, str(exc))    # the same start, with the incumbent
+            return await self._launch(launch(choice), choice, model, pool, gpu)
+
+    async def _launch(self, server, choice, model: str, pool: KvPool, gpu):
+        """Starts the server and waits until it is ready; never leaves it running unowned. A failed calibration
+        trial is not a crash (the caller starts again at once with the incumbent)."""
+        server.kv_pool = pool                                # read by the light lane's admission (parallel_slot.py)
+        server.calibration = choice
+        server.free_before_mb = gpu.free_mb
+        server.start()
+        try:
+            await server.wait_ready(float(getattr(self._settings, "startup_timeout_s", 300) or 300))
+            # inside the cleanup: a Stop during the nvidia-smi probe left a ready server nobody owned (its VRAM, its port)
+            server.vram_mb = await self._measured_vram_mb(gpu.free_mb)
+        except BaseException as exc:
+            # Never left running unowned (it holds VRAM): failed, timed out, or the request was cancelled (Stop)
+            # while the server was starting. stop() sends SIGTERM before its first await, so even a second
+            # cancellation leaves no orphan server.
+            if isinstance(exc, ModelIncompatible):
+                self._incompatible[model] = str(exc)
+                logger.warning("llama-server cannot read %s: it stays on Ollama until the engine restarts (%s)",
+                               model, exc)
+            elif isinstance(exc, BackendUnavailable) and not choice.trial:
+                self._record_crash(model)
+            await server.stop()
+            if isinstance(exc, GpuOutOfMemory):
+                exc.server = server                          # its output tells the retry what --fit had chosen
+            raise
+        return server
+
+    def kv_pool(self, features) -> KvPool:
+        """The KV layout of the next start (kv_pool.py): unified only with llamacpp.kv_unified, >= 2 slots and the flag."""
+        reserve = self.light_reserve() if callable(getattr(self, "light_reserve", None)) else 0
+        return pool_for(self._settings, features, int(reserve or 0))
+
+    def served_pool(self, model: str) -> KvPool | None:
+        """The KV layout of the running server when it serves `model` (None: not running for it)."""
+        server = self._server
+        return getattr(server, "kv_pool", None) if server is not None and server.model == model else None
+
+    async def _stop_server(self) -> None:
+        server, self._server = self._server, None
+        self._ollama.gpu.remove_release_hook(self.release_gpu)
+        if server:
+            await server.stop()
+            logger.info("llama-server for %s stopped", server.model)
+
+    def _not_applicable(self, model: str) -> None:
+        """The plan sent the model back to Ollama: not tried again for CRASH_WINDOW_S (handles() is False)."""
+        self._cooldown_until[model] = max(self._cooldown_until.get(model, 0.0), time.time() + CRASH_WINDOW_S)
+
+    def _record_crash(self, model: str) -> None:
+        now = time.time()
+        self._crashes = [t for t in self._crashes if now - t < CRASH_WINDOW_S] + [now]
+        if len(self._crashes) >= MAX_CRASHES:
+            self._cooldown_until[model] = now + CRASH_WINDOW_S
+            self._crashes.clear()
+            logger.warning("llama-server failed %d times: %s goes back to Ollama for %d minutes",
+                           MAX_CRASHES, model, CRASH_WINDOW_S // 60)
+
+    async def _watch(self) -> None:
+        """Stops the server when idle (like Ollama's keep_alive) and notices crashes while idle."""
+        idle_limit = float(getattr(self._settings, "idle_timeout_s", 600) or 0)
+        while self._server is not None:
+            await asyncio.sleep(5)
+            server = self._server
+            if server is None:
+                break
+            if not server.alive and not self._active:
+                logger.warning("llama-server for %s exited: it will restart at the next request", server.model)
+                async with self._lock:
+                    if self._server is server:
+                        self._record_crash(server.model)
+                        await self._stop_server()
+            elif self.idle_expired(idle_limit):        # never while a turn holds it (turn_context.py)
+                async with self._lock:
+                    if self._server is server and not self._active:
+                        await self._stop_server()

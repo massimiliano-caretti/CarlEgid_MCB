@@ -1,0 +1,35 @@
+/* The whiteboard kind: the canvas fills the page under the toolbar; dots / grid move with pan and zoom. */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+main.board { position: relative; flex: 1; min-height: 0; overflow: hidden; outline: none; background-color: var(--of-bg);
+  touch-action: none; cursor: default; }
+main.board.bg-dots { background-image: radial-gradient(circle, var(--of-border) 1.2px, transparent 1.3px); }
+main.board.bg-grid { background-image: linear-gradient(var(--of-border-soft) 1px, transparent 1px),
+  linear-gradient(90deg, var(--of-border-soft) 1px, transparent 1px); }
+main.board[data-tool="pen"], main.board[data-tool="rect"], main.board[data-tool="ellipse"], main.board[data-tool="line"],
+main.board[data-tool="arrow"] { cursor: crosshair; }
+main.board[data-tool="note"], main.board[data-tool="text"] { cursor: text; }
+main.board[data-tool="eraser"] { cursor: cell; }
+main.board.panning, main.board.panning * { cursor: grab !important; }
+.board-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.board-svg [data-id] { cursor: move; }
+main.board:not([data-tool="select"]) .board-svg [data-id] { cursor: inherit; }
+.board-svg .hit { stroke: transparent; fill: none; }
+.board-svg .note-paper { filter: drop-shadow(0 1px 1.5px rgba(40, 30, 20, .18)) drop-shadow(0 6px 10px rgba(40, 30, 20, .08)); }
+.board-svg .board-text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: pre; }
+.board-svg .sel { fill: none; stroke: var(--of-accent); stroke-dasharray: 5 4; pointer-events: none; }
+.board-svg .handle { fill: var(--of-surface); stroke: var(--of-accent); cursor: nwse-resize; }
+.board-svg .marquee { fill: var(--of-select); stroke: var(--of-accent); pointer-events: none; }
+/* the default ink follows the theme (light ink on the dark canvas); other colours stay as chosen */
+.board-svg [stroke="#2a2520"] { stroke: var(--of-ink); }
+.board-svg text.board-text:not(.on-note)[fill="#2a2520"] { fill: var(--of-ink); }
+.board-static { max-width: 100%; height: auto; }
+.board-hint { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0;
+  color: var(--of-muted); font: 15px/1.4 system-ui, sans-serif; pointer-events: none; }
+.board-hint[hidden] { display: none; }
+.zoom-level { min-width: 4.2ch; text-align: center; color: var(--of-muted); font: 500 12px/1 system-ui, sans-serif; }
+.board-editor { position: absolute; z-index: 40; margin: 0; padding: 0; border: 0; outline: 2px solid var(--of-accent);
+  outline-offset: 4px; border-radius: 2px; background: transparent; resize: none; overflow: hidden;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.25; }
+.board-editor.on-note { outline-offset: 2px; }
+@media print { body { display: block; overflow: visible; } main.board { background: none; } }

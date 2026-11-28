@@ -1,0 +1,82 @@
+ rangeutil/clamp.py         | 12 +++++++----
+ tests/test_clamp_bounds.py | 52 ++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 60 insertions(+), 4 deletions(-)
+
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..0b5451c 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,7 +1,11 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
+-    if value < low:
+-        return low
+-    if value > high:
+-        return high
++    # Normalize bounds so that lower_bound <= upper_bound
++    lower_bound = min(low, high)
++    upper_bound = max(low, high)
++    
++    if value < lower_bound:
++        return lower_bound
++    if value > upper_bound:
++        return upper_bound
+     return value
+diff --git a/tests/test_clamp_bounds.py b/tests/test_clamp_bounds.py
+new file mode 100644
+index 0000000..e005e49
+--- /dev/null
++++ b/tests/test_clamp_bounds.py
+@@ -0,0 +1,52 @@
++"""Test cases for clamp with bounds in any order."""
++
++from rangeutil import clamp
++
++
++def test_inside_normal_order():
++    """clamp(5, 10, 0) should return 5 (bounds reversed: [0, 10])."""
++    # This tests the bug fix - must fail on old code with normal order assumption
++    assert clamp(5, 10, 0) == 5
++
++
++def test_outside_low_high():
++    """Value outside range with reversed bounds."""
++    # Old code would return wrong values for these cases
++    assert clamp(-3, 10, 0) == 0   # value < min(10, 0)=0 → clamped to 0
++    assert clamp(42, 10, 0) == 10  # value > max(10, 0)=10 → clamped to 10
++
++
++def test_regression_bounds_reversed():
++    """clamp(5, 10, 0) should return 5 (bounds reversed: [0, 10])."""
++    # As per docstring: "the two bounds may be given in either order"
++    assert clamp(5, 10, 0) == 5
++
++
++def test_regression_bounds_reversed_edge():
++    """clamp(-3, 10, 0) should return -3 clamped to [0, 10] = 0."""
++    assert clamp(-3, 10, 0) == 0
++
++
++def test_regression_bounds_reversed_higher():
++    """clamp(42, 10, 0) should return 42 clamped to [0, 10] = 10."""
++    assert clamp(42, 10, 0) == 10
++
++
++def test_equal_bounds():
++    """When low equals high, all values should return that bound."""
++    assert clamp(5, 7, 7) == 7
++    assert clamp(-3, 7, 7) == 7
++    assert clamp(42, 7, 7) == 7
++
++
++def test_negative_bounds():
++    """Test with negative bounds in reversed order."""
++    assert clamp(5, -10, -5) == -5
++    assert clamp(-3, -10, -5) == -5
++    assert clamp(-8, -10, -5) == -8
++
++
++def test_large_values():
++    """Test with large values."""
++    assert clamp(1e9, 1e6, 0) == 1e6
++    assert clamp(1e9, 0, 1e6) == 1e6

@@ -1,0 +1,274 @@
+// The document kind, the editor: "Edit" turns the page into a rich-text editor over contenteditable (paragraph and
+// heading styles, bold, italic, underline, strike, inline code, lists, checklist, quote, code block, link, table,
+// image from the artifact's own files, undo / redo, word count); Save (Ctrl+S) writes it back as Markdown
+// (md_convert.js) and publishes index.md as a new version. Pasted content goes in as plain text. Selecting text in
+// view or edit mode offers "Ask CarlEgid". Needs office.js and md_convert.js first.
+(function (root) {
+  "use strict";
+  var Office = root.CarlEgidOffice, t = Office.t, $ = function (q) { return document.querySelector(q); };
+  var doc = $("main.document"), bar = $(".doc-bar"), tools = $(".doc-tools"), asker = Office.asker();
+  var info = JSON.parse(($("#carlegid-source") || {}).textContent || "{}");
+  var editing = false, savedRange = null, pop = null;
+  var control = Office.editor({
+    files: function () { return { "index.md": root.CarlEgidMarkdown.fromNode(doc) }; }, label: t("Edited in the document"),
+    status: $(".office-status"), dot: $(".office-dot")
+  });
+
+  function command(name, value) {
+    doc.focus();
+    restoreRange();
+    document.execCommand(name, false, value === undefined ? null : value);
+    changed();
+  }
+  function insert(html) { command("insertHTML", html); }
+  function changed() { control.changed(); count(); state(); }
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; });
+  }
+  function count() {
+    var words = (doc.innerText || doc.textContent || "").trim().split(/\s+/).filter(Boolean).length;
+    $(".word-count").textContent = t("{count} words", { count: words });
+  }
+  function rememberRange() {
+    var s = root.getSelection();
+    if (s.rangeCount && doc.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
+  }
+  function restoreRange() {
+    if (!savedRange) return;
+    var s = root.getSelection();
+    s.removeAllRanges();
+    s.addRange(savedRange);
+  }
+  function blockOf(node) {
+    while (node && node !== doc) {
+      if (node.nodeType === 1 && /^(P|H[1-6]|PRE|BLOCKQUOTE|LI)$/.test(node.nodeName)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+  // the toolbar's pressed states follow the caret
+  function state() {
+    if (!editing) return;
+    ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].forEach(function (name) {
+      var b = bar.querySelector('[data-cmd="' + name + '"]');
+      if (b) b.setAttribute("aria-pressed", document.queryCommandState(name) ? "true" : "false");
+    });
+    var block = blockOf(root.getSelection().anchorNode), tag = block ? block.nodeName.toLowerCase() : "p";
+    $('[data-act="block"]').value = /^h[1-3]$/.test(tag) ? tag : "p";
+  }
+
+  // ----- edit mode ---------------------------------------------------------------------------------------------
+  function setEditing(on) {
+    editing = on;
+    document.body.classList.toggle("editing", on);
+    doc.contentEditable = on ? "true" : "false";
+    tools.hidden = !on;
+    $('[data-act="edit"]').hidden = on;
+    $('[data-act="done"]').hidden = !on;
+    doc.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !on; });
+    if (on) {
+      try { document.execCommand("defaultParagraphSeparator", false, "p"); document.execCommand("styleWithCSS", false, false); } catch (e) { /* older browsers */ }
+      doc.focus();
+      count();
+    }
+    closePop();
+  }
+  doc.addEventListener("input", function () { if (editing) changed(); });
+  doc.addEventListener("change", function (event) {
+    if (event.target.type === "checkbox") {
+      if (event.target.checked) event.target.setAttribute("checked", ""); else event.target.removeAttribute("checked");
+      changed();
+    }
+  });
+  doc.addEventListener("paste", function (event) {
+    if (!editing) return;
+    event.preventDefault();
+    document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+  });
+  doc.addEventListener("drop", function (event) { if (editing) event.preventDefault(); });
+  doc.addEventListener("keydown", function (event) {
+    if (!editing) return;
+    var ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl && !event.shiftKey && (event.key === "k" || event.key === "K")) { event.preventDefault(); rememberRange(); linkPop(); }
+    if (ctrl && (event.key === "u" || event.key === "U")) { event.preventDefault(); command("underline"); }
+    if (event.key === "Tab") {
+      var block = blockOf(root.getSelection().anchorNode);
+      if (block && block.nodeName === "LI") { event.preventDefault(); command(event.shiftKey ? "outdent" : "indent"); }
+    }
+  });
+  document.addEventListener("selectionchange", function () { if (editing && doc.contains(root.getSelection().anchorNode)) { rememberRange(); state(); } });
+
+  // ----- popovers (link, table, image) -------------------------------------------------------------------------
+  function closePop() { if (pop) { pop.remove(); pop = null; } }
+  function popover(anchor, build) {
+    closePop();
+    pop = document.createElement("div");
+    pop.className = "doc-pop";
+    build(pop);
+    document.body.appendChild(pop);
+    var r = anchor.getBoundingClientRect();
+    pop.style.top = (r.bottom + root.scrollY + 6) + "px";
+    pop.style.left = Math.max(8, Math.min(r.left + root.scrollX, root.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + "px";
+    var first = pop.querySelector("input,button");
+    if (first) first.focus();
+  }
+  function field(holder, label, value) {
+    var wrap = document.createElement("label"), input = document.createElement("input");
+    wrap.textContent = label;
+    input.value = value || "";
+    wrap.appendChild(input);
+    holder.appendChild(wrap);
+    return input;
+  }
+  function action(holder, label, primary, run) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    if (primary) b.className = "primary";
+    b.addEventListener("click", run);
+    holder.appendChild(b);
+    return b;
+  }
+  function linkPop() {
+    var text = savedRange ? savedRange.toString() : "";
+    popover(bar.querySelector('[data-act="link"]'), function (p) {
+      var url = field(p, t("Address"), "https://"), label = text ? null : field(p, t("Text"), "");
+      var row = document.createElement("div");
+      row.className = "row";
+      p.appendChild(row);
+      action(row, t("Insert link"), true, function () {
+        var href = url.value.trim();
+        if (!/^(https?:|mailto:|#|\.{0,2}\/|[\w-]+\.\w)/i.test(href)) { url.focus(); return; }
+        closePop();
+        if (text) command("createLink", href);
+        else insert('<a href="' + escapeHtml(href) + '">' + escapeHtml(label.value || href) + "</a>");
+      });
+      action(row, t("Cancel"), false, closePop);
+      url.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); row.firstChild.click(); } if (e.key === "Escape") closePop(); });
+    });
+  }
+  function tablePop() {
+    popover(bar.querySelector('[data-act="table"]'), function (p) {
+      var grid = document.createElement("div"), note = document.createElement("div");
+      grid.className = "table-grid";
+      note.className = "muted";
+      note.textContent = "3 × 3";
+      for (var r = 1; r <= 6; r++) for (var c = 1; c <= 6; c++) {
+        (function (rows, cols) {
+          var cellBtn = document.createElement("button");
+          cellBtn.type = "button";
+          cellBtn.setAttribute("aria-label", rows + " × " + cols);
+          cellBtn.addEventListener("mouseenter", function () {
+            note.textContent = rows + " × " + cols;
+            grid.querySelectorAll("button").forEach(function (b, i) { b.classList.toggle("on", Math.floor(i / 6) < rows && i % 6 < cols); });
+          });
+          cellBtn.addEventListener("click", function () { closePop(); insertTable(rows, cols); });
+          grid.appendChild(cellBtn);
+        })(r, c);
+      }
+      p.append(grid, note);
+    });
+  }
+  function insertTable(rows, cols) {
+    var head = "", body = "";
+    for (var c = 0; c < cols; c++) head += "<th>" + escapeHtml(t("Column {number}", { number: c + 1 })) + "</th>";
+    for (var r = 1; r < rows; r++) { body += "<tr>"; for (c = 0; c < cols; c++) body += "<td><br></td>"; body += "</tr>"; }
+    insert("<table><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table><p><br></p>");
+  }
+  function imagePop() {
+    popover(bar.querySelector('[data-act="image"]'), function (p) {
+      var images = Array.isArray(info.images) ? info.images : [];
+      if (images.length) {
+        var list = document.createElement("div");
+        list.className = "image-list";
+        images.forEach(function (path) {
+          var b = document.createElement("button"), img = document.createElement("img");
+          b.type = "button";
+          b.title = path;
+          img.src = path;
+          img.alt = "";
+          b.appendChild(img);
+          b.addEventListener("click", function () { closePop(); insert('<img src="' + escapeHtml(path) + '" alt="' + escapeHtml(path.split("/").pop().replace(/\.\w+$/, "")) + '">'); });
+          list.appendChild(b);
+        });
+        p.appendChild(list);
+      } else {
+        var none = document.createElement("p");
+        none.className = "muted";
+        none.textContent = t("This artifact has no images yet: give the path of one of its files.");
+        p.appendChild(none);
+      }
+      var path = field(p, t("Image file"), ""), alt = field(p, t("Description"), "");
+      var row = document.createElement("div");
+      row.className = "row";
+      p.appendChild(row);
+      action(row, t("Insert image"), true, function () {
+        var src = path.value.trim();
+        if (!src || /^(javascript|vbscript|data:(?!image\/))/i.test(src)) { path.focus(); return; }
+        closePop();
+        insert('<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt.value) + '">');
+      });
+      action(row, t("Cancel"), false, closePop);
+    });
+  }
+  document.addEventListener("pointerdown", function (event) {
+    if (pop && !pop.contains(event.target) && !event.target.closest(".doc-bar")) closePop();
+  });
+
+  // ----- toolbar -----------------------------------------------------------------------------------------------
+  bar.addEventListener("mousedown", function (event) {
+    if (event.target.closest("button") && !event.target.closest(".doc-pop")) { rememberRange(); event.preventDefault(); }
+  });
+  bar.addEventListener("click", function (event) {
+    var b = event.target.closest("button");
+    if (!b) return;
+    var cmd = b.getAttribute("data-cmd"), act = b.getAttribute("data-act");
+    if (cmd) { command(cmd); return; }
+    if (act === "edit") setEditing(true);
+    else if (act === "done") {
+      if (control.isDirty()) control.save().then(function (answer) { if (answer || !root.carlegid) setEditing(false); });
+      else setEditing(false);
+    }
+    else if (act === "save") control.save();
+    else if (act === "undo") command("undo");
+    else if (act === "redo") command("redo");
+    else if (act === "quote") command("formatBlock", "blockquote");
+    else if (act === "codeblock") command("formatBlock", "pre");
+    else if (act === "code") {
+      var text = savedRange ? savedRange.toString() : "";
+      insert("<code>" + escapeHtml(text || "code") + "</code>​");
+    } else if (act === "checklist") insert('<ul class="checklist"><li><input type="checkbox"> ' + escapeHtml(savedRange && savedRange.toString() || t("To do")) + "</li></ul>");
+    else if (act === "link") linkPop();
+    else if (act === "table") tablePop();
+    else if (act === "image") imagePop();
+  });
+  $('[data-act="block"]').addEventListener("change", function (event) { command("formatBlock", event.target.value); });
+
+  // ----- "Ask CarlEgid" over selected text ---------------------------------------------------------------------
+  function heading(node) {
+    var found = null, walker = document.createTreeWalker(doc, NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) {
+      var el = walker.currentNode;
+      if (/^H[1-6]$/.test(el.nodeName) && el.id) found = el;
+      if (el === node || el.contains(node)) break;
+    }
+    return found;
+  }
+  function offerSelection() {
+    var s = root.getSelection();
+    if (!s.rangeCount || s.isCollapsed || !doc.contains(s.anchorNode)) { asker.hide(); return; }
+    var range = s.getRangeAt(0), text = s.toString().trim();
+    if (!text) { asker.hide(); return; }
+    var before = document.createRange();
+    before.selectNodeContents(doc);
+    before.setEnd(range.startContainer, range.startOffset);
+    var h = heading(range.startContainer), anchor = { offset: before.toString().length };
+    if (h) anchor.selector = "#" + h.id;
+    asker.show(text, range.getBoundingClientRect(), anchor);
+  }
+  document.addEventListener("mouseup", function () { setTimeout(offerSelection, 0); });
+  document.addEventListener("keyup", function (event) { if (event.shiftKey) offerSelection(); });
+
+  setEditing(false);
+  count();
+})(window);

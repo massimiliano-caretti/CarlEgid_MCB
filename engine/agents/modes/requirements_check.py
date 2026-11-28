@@ -1,0 +1,340 @@
+"""
+Checking the requirements checklist of a coding turn at its end (the extraction and the data live in requirements.py,
+which re-exports everything here under the same import path).
+
+Every requirement is checked against the facts of the turn, deterministically when a check applies:
+  scope        "don't touch anything else", "only change X"  -> files changed vs files named in the request
+  protected    "don't modify config.py"                      -> those files are not in the changed files
+  keep_api     "keep the API / signatures"                    -> no public def/function signature removed in the diff
+  keep_type    "the amounts must stay Decimal"                -> uses of the type are not removed by the diff, no
+                                                                float() conversion added for an exact type
+  tests_pass   "the tests must pass", "don't break anything"  -> last test run after the last change, regressions
+  add_tests    "add / write tests"                            -> a test file was added or changed
+Requirements without a deterministic check get ONE short model judgement (a single batched side question); a
+conditional one ("only when <condition>") tells the judge to check both sides of the condition.
+With an Intent Contract (agent.intent_contract) and no blocking scope requirement, files changed in the turn that are
+unrelated to the goal are listed as an informational note (goal_scope_notes): never unmet, never sent back to fix.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from engine.agents.modes.requirements import (
+    ADD_TESTS, KEEP_API, KEEP_TYPE, MET, ONLY_WHEN, PENDING, PROTECTED, SCOPE, TESTS_PASS, UNCHECKED, UNMET, Ask,
+    Requirement, RequirementSet, _names, files_in, FILE_MENTION,
+)
+from engine.core.i18n import msg
+
+logger = logging.getLogger(__name__)
+
+JUDGEMENT_ANSWER_TOKENS = 350
+JUDGEMENT_DIFF_CHARS = 3000
+JUDGEMENT_REQUEST = (
+    "[Requirements check] Check each requirement below against what you actually did in this turn. Answer with "
+    "one line per requirement, exactly in this form:\n"
+    "<number>: MET - <short evidence>\n<number>: NOT MET - <what is missing>\n<number>: UNSURE - <why>\n"
+    "No other text, no tools.\n\nChanged files: {files}\nTests: {tests}\n{findings}Diff (excerpt):\n{diff}\n\n"
+    "Requirements:\n{items}"
+)
+
+TEST_FILE = re.compile(r"(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]+$|_test\.\w+$|\.(test|spec)\.\w+$", re.IGNORECASE)
+REMOVED_SIGNATURE = re.compile(
+    r"^-(?!--)\s*((?:export\s+)?(?:async\s+)?(?:def|function|func|fn|pub fn)\s+([A-Za-z_]\w*)\s*\(.*)$|"
+    r"^-(?!--)\s*(class\s+([A-Za-z_]\w*)\b.*)$", re.MULTILINE)
+JUDGEMENT_LINE = re.compile(r"^\s*\**\s*(\d+)\s*\**\s*[:.)-]\s*\**\s*(MET|NOT MET|UNMET|UNSURE)\b\**\s*[-:–—]?\s*(.*)$",
+                            re.IGNORECASE | re.MULTILINE)
+# A conditional requirement ("only when ...") is met only when BOTH sides of the condition behave as asked
+CONDITIONAL_HINT = " (conditional: check that the behaviour applies only under the condition and is unchanged otherwise)"
+# A conversion that loses the exactness of Decimal / Fraction values: float(x), round(x, 2) on a Decimal, math.fsum...
+LOSSY_CONVERSION = re.compile(r"\bfloat\s*\(|\bround\s*\([^,)]*,\s*\d+\s*\)|\bmath\.fsum\s*\(|\bnp\.float\w*\s*\(")
+
+
+@dataclass
+class TurnFacts:
+    """What the checks look at: files changed in the turn, the diff, the test evidence, verification findings."""
+    changed_files: list[str] = field(default_factory=list)   # paths relative to the project (or names)
+    diff: str = ""
+    evidence: Any = None                                      # engine/agents/review/evidence_port.TurnEvidence
+    findings: list[str] = field(default_factory=list)         # blocking verification / review findings (text)
+    plan_files: list[str] = field(default_factory=list)
+    contract: Any = None                                      # engine/agents/intent IntentContract (None: no goal scope)
+    related_files: list[str] = field(default_factory=list)    # localization / related files of the turn, when known
+
+
+def _matches(changed: str, mentioned: str) -> bool:
+    changed, mentioned = changed.replace("\\", "/").removeprefix("./"), mentioned.replace("\\", "/").removeprefix("./")
+    return changed == mentioned or changed.endswith("/" + mentioned) or mentioned.endswith("/" + changed)
+
+
+def removed_signatures(diff: str) -> list[str]:
+    """Public def/function/class lines removed by the diff and not added back unchanged."""
+    added = {line[1:].strip() for line in (diff or "").splitlines() if line.startswith("+") and not line.startswith("+++")}
+    names = []
+    for match in REMOVED_SIGNATURE.finditer(diff or ""):
+        line, name = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
+        if name.startswith("_") or line.strip() in added:
+            continue
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def _stem(path: str) -> str:
+    """Module name of a source or test file: tests/test_parser.py, parser_test.go, parser.spec.ts -> parser."""
+    name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    name = re.sub(r"\.(test|spec)(?=\.\w+$)", "", name).rsplit(".", 1)[0]
+    name = re.sub(r"^test_|_test$|_tests$", "", name)
+    return name
+
+
+def _folder(path: str) -> str:
+    path = re.sub(r"^(?:\./)+", "", path.replace("\\", "/"))
+    return path.rsplit("/", 1)[0] if "/" in path else ""
+
+
+def _contract_refs(contract: Any) -> list[str]:
+    """File references of the contract: its context_refs (paths, or texts naming files) and files in its goal."""
+    if contract is None:
+        return []
+    get = contract.get if isinstance(contract, dict) else (lambda key, default=None: getattr(contract, key, default))
+    refs = []
+    for ref in list(get("context_refs") or []) + [get("goal") or ""] + list(get("constraints") or []):
+        text = str(ref or "")
+        named = files_in(text)
+        refs += named or ([text.strip()] if FILE_MENTION.fullmatch(text.strip()) else [])
+    return refs
+
+
+def unrelated_to_goal(changed: list[str], named: list[str], related: list[str] | None = None) -> list[str]:
+    """
+    Changed files unrelated to the goal. Related: named in the request or in the contract (named), localization /
+    related files of the turn (related), test files of a related module, or a file in the same package directory
+    (not the project root) as a named file. Nothing named or related: [] (no anchor to judge against).
+    """
+    anchors = [name for name in dict.fromkeys(list(named) + list(related or [])) if name]
+    if not anchors or not changed:
+        return []
+    direct = [path for path in changed if any(_matches(path, name) for name in anchors)]
+    # Package directories of the named files: as written in the request, or of the changed file they resolve to
+    folders = {_folder(name) for name in named if name} | {_folder(path) for path in changed
+                                                            if any(_matches(path, name) for name in named if name)}
+    folders.discard("")
+    stems = {_stem(path) for path in anchors + direct}
+    unrelated = []
+    for path in changed:
+        if path in direct or _folder(path) in folders:
+            continue
+        if TEST_FILE.search(path.replace("\\", "/")) and _stem(path) in stems:
+            continue
+        unrelated.append(path)
+    return unrelated
+
+
+def goal_scope_notes(requirements: RequirementSet, facts: TurnFacts) -> list[str]:
+    """
+    Files changed outside the goal of the Intent Contract (informational). [] without a contract, or when a blocking
+    scope requirement ("don't touch anything else") already checks the changed files against the request.
+    """
+    if facts.contract is None or not facts.changed_files:
+        return []
+    if any(item.kind == SCOPE and item.method == "diff" for item in requirements.items):
+        return []
+    named = list(requirements.request_files) + list(facts.plan_files) + _contract_refs(facts.contract)
+    return unrelated_to_goal(facts.changed_files, named, facts.related_files)
+
+
+def check_deterministic(item: Requirement, facts: TurnFacts, requirements: RequirementSet) -> bool:
+    """Sets status/evidence when a deterministic check applies; False when the model has to judge."""
+    changed = facts.changed_files
+    if item.kind == SCOPE:
+        allowed = list(dict.fromkeys(requirements.request_files + facts.plan_files))
+        if not allowed:
+            return False                                       # nothing named: only the model can tell the scope
+        extra = [path for path in changed if not any(_matches(path, name) for name in allowed)]
+        if extra:
+            item.status, item.evidence = UNMET, msg("Files changed outside the request: {files}", files=_names(extra))
+        else:
+            item.status, item.evidence = MET, (msg("Only the requested files were changed") if changed
+                                               else msg("No file was changed"))
+        item.method = "diff"
+        return True
+    if item.kind == PROTECTED:
+        touched = [path for path in changed if any(_matches(path, name) for name in item.files)]
+        if touched:
+            item.status, item.evidence = UNMET, msg("Changed although it should not be: {files}", files=_names(touched))
+        else:
+            item.status, item.evidence = MET, msg("None of the protected files was changed")
+        item.method = "diff"
+        return True
+    if item.kind == KEEP_API:
+        if not changed:
+            item.status, item.evidence, item.method = MET, msg("No file was changed"), "diff"
+            return True
+        names = removed_signatures(facts.diff)
+        if names:
+            item.status, item.evidence = UNMET, msg("Public signature changed: {names}", names=", ".join(names[:5]))
+        else:
+            item.status, item.evidence = MET, msg("No public signature changed")
+        item.method = "diff"
+        return True
+    if item.kind == ADD_TESTS:
+        tests = [path for path in changed if TEST_FILE.search(path.replace("\\", "/"))]
+        if tests:
+            item.status, item.evidence = MET, msg("Tests added or changed: {files}", files=_names(tests))
+        else:
+            item.status, item.evidence = UNMET, msg("No test file was added or changed")
+        item.method = "diff"
+        return True
+    if item.kind == TESTS_PASS:
+        return _check_tests(item, facts)
+    if item.kind == KEEP_TYPE and item.detail:
+        return _check_type_kept(item, facts.diff)
+    return False
+
+
+def type_uses(diff: str, type_name: str) -> tuple[int, int, bool]:
+    """(uses of the type in removed lines, in added lines, a lossy conversion added) for a type the diff must keep."""
+    word = re.compile(rf"\b{re.escape(type_name)}\b")
+    removed = added = 0
+    lossy = False
+    exact = type_name.lower() in ("decimal", "fraction", "bigdecimal", "biginteger", "bigint")
+    for line in (diff or "").splitlines():
+        if line.startswith("+") and not line.startswith("+++"):
+            added += len(word.findall(line))
+            lossy = lossy or (exact and bool(LOSSY_CONVERSION.search(line)))
+        elif line.startswith("-") and not line.startswith("---"):
+            removed += len(word.findall(line))
+    return removed, added, lossy
+
+
+def _check_type_kept(item: Requirement, diff: str) -> bool:
+    """"keep X": the diff must not drop uses of X nor (for an exact type) add a float conversion; silent diff = judge."""
+    removed, added, lossy = type_uses(diff, item.detail)
+    if lossy:
+        item.status, item.evidence = UNMET, msg("A float conversion was added although the values must stay {type}",
+                                                type=item.detail)
+    elif removed > added:
+        item.status, item.evidence = UNMET, msg("{count} use(s) of {type} removed by the changes", count=removed - added,
+                                                type=item.detail)
+    elif added or removed:
+        item.status, item.evidence = MET, msg("{type} is still used in the changed lines", type=item.detail)
+    else:
+        return False                                           # the diff never mentions the type: the model judges
+    item.method = "diff"
+    return True
+
+
+def _check_tests(item: Requirement, facts: TurnFacts) -> bool:
+    evidence = facts.evidence
+    if evidence is None:
+        return False
+    item.method = "tests"
+    run = evidence.last_run
+    if evidence.regressions:
+        item.status, item.evidence = UNMET, msg("{count} tests still fail: {tests}", count=len(evidence.regressions),
+                                                tests=", ".join(evidence.regressions[:4]))
+    elif run is None:
+        if evidence.tests_available is False:
+            item.status, item.evidence, item.method = UNCHECKED, "", ""
+            return False                                       # no tests in the project: the model judges
+        item.status, item.evidence = UNMET, msg("Not verified: no tests were run in this turn.")
+    elif not run.ok:
+        failing = run.failing or []
+        item.status, item.evidence = UNMET, msg("{count} tests still fail: {tests}", count=run.failures or 1,
+                                                tests=", ".join(failing[:4]) or "see the test output")
+    elif not run.after_last_edit:
+        item.status, item.evidence = UNMET, msg("Not verified: tests were not run after the last change.")
+    else:
+        item.status, item.evidence = MET, msg("Tests pass after the last change")
+    return True
+
+
+def parse_judgement(answer: str) -> dict[int, tuple[str, str]]:
+    verdicts = {}
+    for number, verdict, reason in JUDGEMENT_LINE.findall(answer or ""):
+        word = verdict.upper()
+        status = MET if word == "MET" else (UNMET if word in ("NOT MET", "UNMET") else UNCHECKED)
+        verdicts[int(number)] = (status, reason.strip().strip("*").strip()[:240])
+    return verdicts
+
+
+def _tests_line(evidence: Any) -> str:
+    run = getattr(evidence, "last_run", None) if evidence is not None else None
+    if run is None:
+        return "not run"
+    state = "passed" if run.ok else f"{run.failures} failing"
+    return f"last run {state}{'' if run.after_last_edit else ' (before the last change)'}"
+
+
+async def check_requirements(requirements: RequirementSet | None, facts: TurnFacts, ask: Ask | None = None) -> list[Requirement]:
+    """
+    Checks every requirement (deterministic first, one batched model judgement for the rest).
+    Returns the unmet ones. Statuses are recomputed at every call (after a fix round they may change).
+    """
+    if not requirements:
+        return []
+    undecided = []
+    for item in requirements.items:
+        item.status, item.evidence, item.method = PENDING, "", ""
+        if not check_deterministic(item, facts, requirements):
+            undecided.append(item)
+    if undecided and ask is not None:
+        findings = "".join(f"- {text}\n" for text in facts.findings[:6])
+        prompt = JUDGEMENT_REQUEST.format(
+            files=", ".join(facts.changed_files[:12]) or "none", tests=_tests_line(facts.evidence),
+            findings=f"Open findings of the automatic checks:\n{findings}" if findings else "",
+            diff=(facts.diff or "(no changes)")[:JUDGEMENT_DIFF_CHARS],
+            items="\n".join(f"{item.id}. {item.text}{CONDITIONAL_HINT if item.kind == ONLY_WHEN else ''}"
+                            for item in undecided))
+        try:
+            verdicts = parse_judgement(await ask(prompt, JUDGEMENT_ANSWER_TOKENS))
+        except Exception as exc:
+            logger.warning("Requirements judgement failed: %s", exc)
+            verdicts = {}
+        for item in undecided:
+            status, reason = verdicts.get(item.id, (UNCHECKED, ""))
+            item.status, item.evidence, item.method = status, reason, "model" if item.id in verdicts else ""
+    for item in requirements.items:
+        if item.status == PENDING:
+            item.status = UNCHECKED
+    try:
+        requirements.scope_notes = goal_scope_notes(requirements, facts)     # informational: never unmet
+    except Exception as exc:
+        logger.warning("Goal scope note not computed: %s", exc)
+        requirements.scope_notes = []
+    requirements.checked = True
+    return requirements.unmet()
+
+
+def changed_files_of(context, modified: list[Path] | None = None) -> list[str]:
+    """Files really changed in the turn (content differs from the restore point), relative to the project."""
+    root = getattr(context, "project_root", None) or getattr(context, "code_root", None)
+    store = getattr(getattr(context, "services", None), "checkpoints", None)
+    paths: list[Path] = []
+    recorded = False                              # the restore point lists the turn's files (even if all reverted)
+    try:
+        changes = store.turn_changes(context.conversation_id) if store else []
+        recorded = bool(changes)
+        for path, original in changes:
+            current = path.read_text(encoding="utf-8", errors="replace") if path.exists() else None
+            if current != original:
+                paths.append(path)
+    except Exception as exc:
+        logger.warning("Changed files of the turn not read: %s", exc)
+        paths, recorded = [], False
+    if not recorded:                              # no store, an error, or nothing recorded: the loop's list
+        paths = [Path(p) for p in modified or []]
+    names = []
+    for path in paths:
+        try:
+            name = str(path.relative_to(root)) if root else str(path)
+        except ValueError:
+            name = str(path)
+        if name not in names:
+            names.append(name)
+    return names

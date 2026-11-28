@@ -1,0 +1,38 @@
+"""
+Settings of the background work of the chats and of the notices that a chat needs the person (2026-11-06): a
+background task that finishes wakes its idle chat (engine/agents/chat/background_wake.py) and a chat waiting for
+the person tells them outside the page (engine/agents/chat/attention.py). A base class of AgentSettings (agent.py),
+read as `settings.agent.<name>` like every other agent setting.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass
+class BackgroundWorkSettings:
+    # background_wake: a background task of a chat (shell_session start) that finishes while the chat has no turn
+    # running starts a turn of that chat on an engine note (exit code, last lines, output path), like Claude Code's
+    # task notifications; during a turn the step note of background_exit_notes stays. False = as before
+    background_wake: bool = True
+    background_wake_per_hour: int = 6          # turns a chat may be woken for in an hour (beyond: the next turn's note)
+    background_wake_network_users: bool = False    # the chats of users connected from the network may be woken too
+    # background_agents_max: delegate_task(background=true) runs working at once (engine/agents/delegation/background.py);
+    # the others wait in a queue, and every run waits while a chat turn holds its model (one GPU)
+    background_agents_max: int = 2
+    # Finished sub-agent runs kept on disk for delegate_task(continue=<run>) in later turns (agent.delegation_resume,
+    # engine/agents/delegation/run_records.py): dropped after this many hours, the newest N per chat, none over N KB
+    delegation_resume_max_age_hours: float = 24
+    delegation_resume_max_runs: int = 8
+    delegation_resume_max_kb: int = 512
+    # workflows: scripted multi-agent workflows (engine/agents/workflows): "/workflow:<name>" and run_workflow start
+    # one as a background run of the chat. False = no menu entries, the tool refuses
+    workflows: bool = True
+    # ultra_effort: a request the effort estimate calls deep / heavy fans out its independent sub-tasks to background
+    # sub-agents (engine/agents/workflows/ultra.py) and synthesises their reports. False = the turn is unchanged
+    ultra_effort: bool = False
+    # notify_command: the person's own command run when a chat needs them (a permission asked, an ask_user question,
+    # a turn woken by a background task finished), with CARLEGID_EVENT, CARLEGID_CHAT and CARLEGID_TITLE in its
+    # environment (never in its command line). Owner's chats only. "" = none
+    notify_command: str = ""

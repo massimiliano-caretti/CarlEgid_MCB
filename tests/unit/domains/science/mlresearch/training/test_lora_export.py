@@ -1,0 +1,186 @@
+"""
+I213 E2, scripts/training/lora_export.py + lora_ollama.find_llamacpp + lora_merge.py: both export routes planned
+(Modelfile, commands, disk / RAM estimates, refusals), llama.cpp detected in a fake tree (never installed), the
+commands run only through a fake runner (export.json follows them, the first failure stops). No Ollama model is
+created; the real merge runs only where torch + transformers + peft are installed (skipped elsewhere).
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import sys
+
+import pytest
+
+from tests.support.script_folders import add_script_folders
+
+add_script_folders("training")
+export = importlib.import_module("lora_export")
+ollama = importlib.import_module("lora_ollama")
+merge = importlib.import_module("lora_merge")
+
+
+def base_folder(tmp_path, size_mb: int = 100):
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "config.json").write_text(json.dumps({"model_type": "qwen2", "torch_dtype": "bfloat16"}))
+    with (base / "model.safetensors").open("wb") as handle:
+        handle.truncate(size_mb * 1024 * 1024)
+    return base
+
+
+def adapter_folder(tmp_path, base=None):
+    adapter = tmp_path / "run" / "adapter"
+    adapter.mkdir(parents=True)
+    (adapter / "adapter_config.json").write_text(json.dumps({"base_model_name_or_path": str(base or "/nonexistent")}))
+    with (adapter / "adapter_model.safetensors").open("wb") as handle:
+        handle.truncate(10 * 1024 * 1024)
+    return adapter
+
+
+def llama(tmp_path, convert_lora=True, convert_hf=True, quantize=True):
+    root = tmp_path / "llama.cpp"
+    (root / "build" / "bin").mkdir(parents=True)
+    for wanted, name in ((convert_lora, "convert_lora_to_gguf.py"), (convert_hf, "convert_hf_to_gguf.py")):
+        if wanted:
+            (root / name).write_text("")
+    if quantize:
+        (root / "build" / "bin" / ollama.QUANTIZE_BINARY).write_text("")
+    return root
+
+
+def test_llama_cpp_is_detected_never_installed(tmp_path, monkeypatch):
+    root = llama(tmp_path)
+    monkeypatch.setenv("LLAMA_CPP_DIR", str(root))
+    found = ollama.find_llamacpp()
+    assert found.root == root and found.convert_lora.name == "convert_lora_to_gguf.py"
+    assert found.convert_hf.name == "convert_hf_to_gguf.py" and found.quantize.parent == root / "build" / "bin"
+    assert ollama.find_converter() == found.convert_lora
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setenv("LLAMA_CPP_DIR", str(empty))
+    monkeypatch.setattr(ollama.Path, "home", lambda: empty)
+    monkeypatch.setattr(ollama.shutil, "which", lambda name: None)
+    assert ollama.find_llamacpp().to_dict() == {"root": None, "convert_lora": None, "convert_hf": None, "quantize": None}
+
+
+def test_adapter_route_with_the_converter(tmp_path):
+    base = base_folder(tmp_path)
+    adapter = adapter_folder(tmp_path, base)
+    found = ollama.LlamaCpp(convert_lora=llama(tmp_path) / "convert_lora_to_gguf.py")
+    plan = export.plan_export(adapter, "adapter", "qwen2.5-coder:1.5b", "", "Q4_K_M", "/env/python", None, found)
+    assert not plan.refusal and plan.name == "qwen2.5-coder-1.5b-carlegid-lora"
+    assert plan.modelfile == "FROM qwen2.5-coder:1.5b\nADAPTER ./adapter.gguf\n"
+    assert plan.commands[0][:2] == ["/env/python", str(found.convert_lora)] and str(base) in plan.commands[0]
+    assert plan.commands[-1][:3] == ["ollama", "create", plan.name] and plan.steps[-1] == "ollama create"
+    assert any("Q4_K_M ignored" in note for note in plan.notes) and plan.ram_mb == 0
+    assert 20 <= plan.disk_mb <= 22                                   # adapter.gguf + Ollama's copy (10 MB each)
+
+
+def test_merged_route_quantizes_with_llama_quantize(tmp_path):
+    base = base_folder(tmp_path, 1000)
+    adapter = adapter_folder(tmp_path, base)
+    root = llama(tmp_path)
+    found = ollama.LlamaCpp(root, root / "convert_lora_to_gguf.py", root / "convert_hf_to_gguf.py",
+                            root / "build" / "bin" / ollama.QUANTIZE_BINARY)
+    plan = export.plan_export(adapter, "merged", "", "Mine:Tag!", "q5_k_m", "/env/python", None, found)
+    assert not plan.refusal and plan.name == "mine:tag"
+    folder = adapter.parent / "export"
+    assert plan.folder == str(folder) and plan.modelfile == "FROM ./model-Q5_K_M.gguf\n"
+    assert plan.commands[0][1] == str(export.MERGE) and plan.commands[0][-1] == str(folder / "merged")
+    assert plan.commands[1][1].endswith("convert_hf_to_gguf.py") and plan.commands[1][-1] == "f16"
+    assert plan.commands[2][-1] == "Q5_K_M" and "--quantize" not in plan.commands[3]
+    assert len(plan.commands) == len(plan.steps) == 4
+    assert plan.disk_mb == int(1000 + 1000 + 360 + 360) + 1 and plan.ram_mb == 1000 + export.MERGE_RAM_EXTRA_MB
+
+
+def test_merged_route_without_llama_quantize_or_converter(tmp_path):
+    base = base_folder(tmp_path, 1000)
+    adapter = adapter_folder(tmp_path, base)
+    converter = ollama.LlamaCpp(convert_hf=llama(tmp_path, quantize=False) / "convert_hf_to_gguf.py")
+    plan = export.plan_export(adapter, "merged", "", "", "Q4_K_M", "/py", str(base), converter)
+    assert plan.modelfile == "FROM ./model-f16.gguf\n" and plan.commands[-1][-2:] == ["--quantize", "q4_K_M"]
+    bare = export.plan_export(adapter, "merged", "qwen3:8b", "", "", "/py", str(base), ollama.LlamaCpp())
+    assert bare.modelfile == "FROM ./merged\n" and len(bare.commands) == 2
+    assert any("convert_hf_to_gguf.py was not found" in note for note in bare.notes)
+    assert any("ollama show --modelfile qwen3:8b" in note for note in bare.notes)
+
+
+@pytest.mark.parametrize("route, ollama_base, quantize, base, reason", [
+    ("adapter", "", "", None, "needs ollama_base"),
+    ("merged", "", "", None, "local folder"),
+    ("other", "q:1b", "", None, "adapter or merged"),
+    ("merged", "", "Q3", None, "one of Q4_K_M"),
+])
+def test_refusals_say_why(tmp_path, route, ollama_base, quantize, base, reason):
+    adapter = adapter_folder(tmp_path)
+    plan = export.plan_export(adapter, route, ollama_base, "", quantize, "/py", base, ollama.LlamaCpp())
+    assert reason in plan.refusal and not plan.commands
+    assert "adapter_config.json missing" in export.plan_export(tmp_path, llama=ollama.LlamaCpp()).refusal
+
+
+def test_written_plan_and_the_runner_follow_export_json(tmp_path):
+    base = base_folder(tmp_path)
+    adapter = adapter_folder(tmp_path, base)
+    plan = export.plan_export(adapter, "merged", "", "m", "", "/py", None, ollama.LlamaCpp())
+    export.write_plan(plan)
+    state = json.loads((adapter.parent / "export" / "export.json").read_text())
+    assert state["status"] == "planned" and state["command_lines"][-1].startswith("ollama create m -f")
+    assert (adapter.parent / "export" / "Modelfile").read_text() == "FROM ./merged\n"
+    ran = []
+    assert export.run_export(plan, lambda command: ran.append(command) or (1 if command[0] == "ollama" else 0)) == 1
+    state = json.loads((adapter.parent / "export" / "export.json").read_text())
+    assert state["status"] == "failed" and state["step"] == 1 and len(ran) == 2
+    assert export.run_export(plan, lambda command: 0) == 0
+    assert json.loads((adapter.parent / "export" / "export.json").read_text())["status"] == "finished"
+
+
+def test_command_line_export_needs_run_to_run(tmp_path, monkeypatch, capsys):
+    base = base_folder(tmp_path)
+    adapter = adapter_folder(tmp_path, base)
+    monkeypatch.setattr(export, "find_llamacpp", lambda binary="": ollama.LlamaCpp())
+    assert export.export_ollama(adapter, "", "m", False, "/py", route="merged") == 0
+    out = capsys.readouterr().out
+    assert "Commands (run them yourself, or add --run)" in out and "lora_merge.py" in out
+    ran = []
+    assert export.export_ollama(adapter, "", "m", True, "/py", route="merged", runner=lambda c: ran.append(c) or 0) == 0
+    assert ran[-1][:3] == ["ollama", "create", "m"]
+    assert export.export_ollama(adapter, "", "m", False, "/py", route="adapter") == 2      # no Ollama base
+
+
+def test_merge_helpers():
+    assert merge.merged_dtype({"torch_dtype": "float16"}) == "float16"
+    assert merge.merged_dtype({"torch_dtype": "bfloat16"}) == "bfloat16"
+    assert merge.merged_dtype({"torch_dtype": "float32"}) == "bfloat16"
+    assert merge.merged_dtype({"text_config": {"torch_dtype": "float16"}}) == "float16"
+    assert merge.dtype_argument("4.55.2") == "torch_dtype" and merge.dtype_argument("5.15.0") == "dtype"
+    assert merge.dtype_argument("dev") == "dtype"
+
+
+def test_merge_refuses_folders_that_are_not_a_model(tmp_path, capsys):
+    assert merge.main(["--base", str(tmp_path), "--adapter", str(tmp_path), "--out", str(tmp_path / "o")]) == 2
+    assert "config.json missing" in capsys.readouterr().err
+
+
+def test_a_real_merge_on_the_cpu(tmp_path):
+    for name in ("torch", "transformers", "peft", "tokenizers"):
+        pytest.importorskip(name)
+    import torch
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM
+
+    from tests.support import tiny_causal_lm as tiny
+
+    base = tiny.model_folder(tmp_path / "base")
+    model = get_peft_model(AutoModelForCausalLM.from_pretrained(str(base)),
+                           LoraConfig(r=4, lora_alpha=8, target_modules=["q_proj", "v_proj"], init_lora_weights=False))
+    model.save_pretrained(str(tmp_path / "adapter"))
+    ids = torch.tensor([[2, 7, 8, 9]])
+    with torch.no_grad():
+        expected = model(input_ids=ids).logits
+    assert merge.main(["--base", str(base), "--adapter", str(tmp_path / "adapter"), "--out", str(tmp_path / "m")]) == 0
+    merged = AutoModelForCausalLM.from_pretrained(str(tmp_path / "m"), dtype=torch.float32)
+    with torch.no_grad():
+        assert torch.allclose(merged(input_ids=ids).logits, expected, atol=5e-2)       # saved in bf16
+    assert (tmp_path / "m" / "tokenizer_config.json").is_file() and sys.modules.get("peft")

@@ -1,0 +1,139 @@
+ shop/models.py               |   1 +
+ tests/test_repro_currency.py | 117 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 118 insertions(+)
+
+diff --git a/shop/models.py b/shop/models.py
+index 5ba133b..a810306 100644
+--- a/shop/models.py
++++ b/shop/models.py
+@@ -6,6 +6,7 @@ class Item:
+     name: str
+     unit_price: float
+     quantity: int = 1
++    currency: str = "EUR"
+ 
+     @property
+     def amount(self) -> float:
+diff --git a/tests/test_repro_currency.py b/tests/test_repro_currency.py
+new file mode 100644
+index 0000000..ed58a08
+--- /dev/null
++++ b/tests/test_repro_currency.py
+@@ -0,0 +1,117 @@
++"""Reproduction tests for currency support in shop items."""
++import json
++import tempfile
++from pathlib import Path
++
++import pytest
++
++from shop.models import Item
++from shop.storage import save, load
++
++
++def test_item_has_default_currency():
++    """Item should have a currency field with default value EUR."""
++    item = Item(name="Apple", unit_price=1.25)
++    assert hasattr(item, "currency")
++    assert item.currency == "EUR"
++
++
++def test_item_can_set_currency():
++    """Item can be created with a specific currency."""
++    item = Item(name="Bread", unit_price=2.00, currency="USD")
++    assert item.currency == "USD"
++
++
++def test_save_persists_currency():
++    """save() must persist the currency value in JSON files."""
++    items = [Item(name="Test", unit_price=10.00, currency="GBP")]
++    
++    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
++        path = Path(f.name)
++    
++    try:
++        save(items, path)
++        content = path.read_text(encoding="utf-8")
++        
++        # Check that currency is in the JSON
++        assert "currency" in content
++        assert '"GBP"' in content
++        
++        # Verify we can parse it back
++        data = json.loads(content)
++        assert len(data) == 1
++        assert data[0]["currency"] == "GBP"
++    finally:
++        path.unlink()
++
++
++def test_load_restores_currency():
++    """load() must read currency from JSON if present."""
++    items = [Item(name="Test", unit_price=5.00, currency="JPY")]
++    
++    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
++        path = Path(f.name)
++    
++    try:
++        save(items, path)
++        loaded_items = load(path)
++        
++        assert len(loaded_items) == 1
++        assert loaded_items[0].currency == "JPY"
++    finally:
++        path.unlink()
++
++
++def test_old_json_loads_as_eur():
++    """Backward compatibility: old JSON files without currency key must load as EUR."""
++    # Simulate an old JSON file without currency field
++    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
++        content = json.dumps([{"name": "OldItem", "unit_price": 3.00, "quantity": 2}], indent=2)
++        path = Path(f.name)
++    
++    try:
++        path.write_text(content, encoding="utf-8")
++        loaded_items = load(path)
++        
++        assert len(loaded_items) == 1
++        assert loaded_items[0].currency == "EUR"  # Default for old files
++    finally:
++        path.unlink()
++
++
++def test_invoice_prints_currency():
++    """invoice.py render must print each amount followed by currency code."""
++    from shop.invoice import render
++    
++    items = [Item(name="Apple", unit_price=1.25, quantity=3, currency="EUR")]
++    result = render(items)
++    
++    # Check that the output contains "12.75 EUR" (amount + currency)
++    assert "12.75 EUR" in result
++
++
++def test_invoice_raises_value_error_on_multiple_currencies():
++    """An invoice whose items use more than one currency must raise ValueError."""
++    from shop.invoice import render
++    
++    items = [
++        Item(name="Apple", unit_price=1.00, quantity=2, currency="EUR"),
++        Item(name="Bread", unit_price=2.00, quantity=1, currency="USD")  # Different currency!
++    ]
++    
++    with pytest.raises(ValueError):
++        render(items)
++
++
++def test_invoice_single_currency_no_error():
++    """An invoice with items using the same currency should work normally."""
++    from shop.invoice import render
++    
++    items = [
++        Item(name="Apple", unit_price=1.00, quantity=2, currency="EUR"),
++        Item(name="Bread", unit_price=2.00, quantity=1, currency="EUR")  # Same currency
++    ]
++    
++    result = render(items)
++    assert "TOTAL" in result
++

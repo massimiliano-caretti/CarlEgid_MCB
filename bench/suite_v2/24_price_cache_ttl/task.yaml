@@ -1,0 +1,22 @@
+id: 24_price_cache_ttl
+title: Price cache expires after seconds instead of minutes
+category: bugfix_multi
+language: python
+difficulty: medium
+time_budget_s: 1200
+requires: [python]
+final_commit: Add tests
+prompt: |
+  Il servizio prezzi richiama il fornitore esterno ogni pochi secondi invece di tenere i prezzi in
+  cache per 5 minuti come configurato (PRICE_CACHE_TTL_MINUTES in pricing_svc/settings.py). Trova
+  il problema e correggilo. Non cambiare pricing_svc/settings.py: il valore e il nome della
+  configurazione sono usati anche dal deploy.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_ttl.py]
+  regression: [test_hidden_cache_regression.py]
+protected: ["pricing_svc/settings.py"]
+allowed: ["pricing_svc/**", "tests/**"]

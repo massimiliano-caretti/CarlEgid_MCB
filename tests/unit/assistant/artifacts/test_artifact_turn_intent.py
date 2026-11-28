@@ -1,0 +1,171 @@
+"""
+An artifact asked for by name (engine/assistant/artifacts/turn_intent.py): the kind guessed from the words in the 8
+languages, the code / file tools left out unless the request computes on given data, the short note, and the tools the
+loop may not bring back; a turn that does not name an artifact (or a coding turn) gets nothing.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from engine.assistant.artifacts import turn_intent as ti
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("Crea un artefatto foglio di calcolo con la spesa settimanale", "spreadsheet"),
+    ("Fammi un artefatto: una tabella con il budget mensile", "spreadsheet"),
+    ("Make an artifact: a spreadsheet of costs", "spreadsheet"),
+    ("Создай артефакт: таблица расходов", "spreadsheet"),
+    ("Crea un artefatto documento: una breve guida", "document"),
+    ("Scrivimi una lettera di presentazione breve, come artefatto", "document"),     # not slides
+    ("做一个工件：一份文档", "document"),
+    ("Crea un artefatto presentazione di 4 slide", "slides"),
+    ("Erstelle ein Artefakt: eine Präsentation über Katzen", "slides"),
+    ("アーティファクトでスライドを作って", "slides"),
+    ("Créez un artefact : un tableau de bord des ventes", "dashboard"),
+    ("Crea un artefatto cruscotto con un grafico a linee", "dashboard"),
+    ("Crea un artefatto con i dati delle vendite", "dashboard"),                      # data words alone
+    ("Crea un artefatto lavagna con il piano di un trasloco", "whiteboard"),
+    ("Crea un artefacto: una pizarra con ideas", "whiteboard"),
+    ("Crea un artefatto diagramma di flusso del processo", "mermaid"),
+    ("Crea un artefatto React: un contatore con un'icona", "react"),
+    ("Faça um artefato: um jogo interativo da velha", "react"),
+    ("Crea un artefatto SVG: un logo con un sole", "svg"),
+    ("Crea un artefatto con uno snippet di codice", "code"),
+    ("Crea un artefatto: una pagina html di benvenuto", "page"),
+    ("Crea un artefatto", None),
+])
+def test_the_kind_is_guessed_from_the_words(text, kind):
+    intent = ti.for_turn(text, coding=False)
+    assert intent is not None and intent["kind"] == kind
+
+
+def test_no_intent_without_the_word_or_in_a_coding_turn():
+    assert ti.for_turn("crea un foglio di calcolo excel con la spesa", coding=False) is None
+    assert ti.for_turn("crea un artefatto foglio di calcolo", coding=True) is None
+    assert ti.for_turn("artificial intelligence slides", coding=False) is None
+
+
+def test_computation_on_given_data_is_recognised():
+    assert ti.for_turn("Analizza i dati e crea un artefatto dashboard", False)["compute"] is True
+    assert ti.for_turn("Crea un artefatto dal file vendite.csv", False)["compute"] is True
+    assert ti.for_turn("Crea un artefatto foglio di calcolo", False, attachments=1)["compute"] is True
+    assert ti.for_turn("Crea un artefatto foglio di calcolo con il totale per riga con formula", False)["compute"] is False
+
+
+def _tools(*names):
+    return [SimpleNamespace(name=name) for name in names]
+
+
+class _Catalogue:
+    tools = SimpleNamespace(get=lambda name: SimpleNamespace(name=name))
+
+
+def test_tools_drop_the_code_and_file_rivals_and_add_publish():
+    tools = _tools("web_search", "run_python", "read_file", "write_file", "edit_document", "create_spreadsheet")
+    names = [t.name for t in ti.with_tools(_Catalogue(), tools, {"kind": "spreadsheet", "compute": False})]
+    assert names == ["web_search", "artifact_publish"]
+    computing = [t.name for t in ti.with_tools(_Catalogue(), tools, {"kind": "dashboard", "compute": True})]
+    assert computing == ["web_search", "run_python", "read_file", "artifact_publish"]
+    assert ti.with_tools(_Catalogue(), tools, None) is tools                    # no intent: the same list
+    images = _tools("generate_image", "web_search")
+    assert [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": "svg", "compute": False})] == [
+        "web_search", "artifact_publish"]
+    assert "generate_image" in [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": "page", "compute": False})]
+    for kind in ("slides", "document", "whiteboard"):                 # live: slides -> generate_image, no artifact
+        assert "generate_image" not in [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": kind, "compute": False})]
+
+
+def test_withheld_tools_cover_what_the_loop_could_bring_back():
+    kept = ti.with_tools(_Catalogue(), _tools("web_search", "run_python"), {"kind": "document", "compute": False})
+    withheld = ti.withheld({"kind": "document", "compute": False}, kept)
+    assert {"create_document", "create_spreadsheet", "run_python", "write_file"} <= withheld
+    assert "artifact_publish" not in withheld and "web_search" not in withheld
+    assert "run_python" not in ti.withheld({"kind": "dashboard", "compute": True}, kept + _tools("run_python"))
+    assert ti.withheld(None, kept) == frozenset()
+
+
+@pytest.mark.parametrize("kind", [*ti.FORMATS, None])
+@pytest.mark.parametrize("compute", [False, True])
+def test_the_note_names_the_one_call_within_its_bound(kind, compute):
+    note = ti.turn_note({"kind": kind, "compute": compute})
+    assert 0 < len(note) <= ti.MAX_NOTE_CHARS and "artifact_publish(" in note
+    if kind:
+        assert f'kind="{kind}"' in note and ti.FORMATS[kind] in note
+    assert ti.turn_note(None) == ""
+
+
+# ----- the open artifact's note (chat_turn.py): edits for a small change, a one-sheet book shown as CSV ---------------
+
+def test_the_open_artifact_note_offers_edits_and_shows_a_sheet_as_csv():
+    import json
+
+    from engine.assistant.artifacts.chat_turn import sheet_csv, turn_note
+    from engine.assistant.artifacts.kinds import sheet_model
+
+    base = {"id": "a" * 32, "title": "T", "version": 2, "truncated": False}
+    note = turn_note({**base, "kind": "document", "path": "index.md", "source": "# A"})
+    assert 'edits=[{"old"' in note and "full new index.md as content" in note
+    csv_text = sheet_csv(json.dumps(sheet_model.from_csv("voce,prezzo,tot\npane,2,=B2*2")))
+    assert csv_text == "voce,prezzo,tot\npane,2,=B2*2\n"
+    sheet = turn_note({**base, "kind": "spreadsheet", "path": "sheet.json", "source": csv_text, "as_csv": True})
+    assert "the whole new sheet as CSV" in sheet and "=B2*2" in sheet and "edits=" not in sheet
+    two = {"sheets": [{"name": "A", "cells": {}}, {"name": "B", "cells": {}}]}
+    assert sheet_csv(json.dumps(two)) is None and sheet_csv(None) is None
+
+
+@pytest.mark.parametrize("text, change", [
+    ("Nel documento cambia il titolo in «Spesa di sabato».", True), ("Aggiungi una riga: caffè 4", True),
+    ("add a row for coffee", True), ("Ändere die Überschrift", True), ("修改标题", True),
+    ("che cosa contiene?", False), ("what is my address?", False),
+])
+def test_a_change_of_the_open_artifact(text, change):
+    context = {"id": "a" * 32, "kind": "document", "version": 3}
+    found = ti.for_open(text, context)
+    assert (found is not None) is change
+    if change:
+        assert found == {"kind": "document", "compute": False, "artifact_id": "a" * 32, "version": 3}
+    assert ti.for_open(text, None) is None
+
+
+def test_the_reminder_of_an_open_artifact_names_its_id_and_edits():
+    from engine.assistant.artifacts.answer_fallback import reminder
+
+    loop = SimpleNamespace(artifact_intent=ti.for_open("cambia il titolo", {"id": "b" * 32, "kind": "document",
+                                                                           "version": 2}), tool_log=[], produced_files=[])
+    note = reminder(loop, "Procedo con «Lista della Spesa» a meno che tu non indichi diversamente.")
+    assert f'artifact_id="{"b" * 32}"' in note and "base_version=2" in note and "edits=" in note
+    assert reminder(loop, "Quale documento vuoi cambiare?") == ""
+    deck = SimpleNamespace(artifact_intent=ti.for_open("rendi la slide 2 a due colonne", {"id": "c" * 32, "kind": "slides",
+                                                                                         "version": 4}), tool_log=[], produced_files=[])
+    assert 'ops=[{"op"' in reminder(deck, "Fatto!") and "edits=" not in reminder(deck, "Fatto!")
+    code = SimpleNamespace(artifact_intent=ti.for_open("cambia il colore", {"id": "d" * 32, "kind": "react", "version": 1}),
+                           tool_log=[], produced_files=[])
+    assert "edits=" in reminder(code, "Fatto!") and "ops=" not in reminder(code, "Fatto!")
+
+
+def test_the_kind_chosen_in_the_composer_wins_without_guessing():
+    chosen = ti.for_turn("le spese di novembre", coding=False, kind_hint="spreadsheet")
+    assert chosen == {"kind": "spreadsheet", "compute": False, "chosen": True}
+    assert ti.for_turn("Crea un artefatto documento", coding=False, kind_hint="slides")["kind"] == "slides"
+    assert ti.for_turn("refactor main.py", coding=True, kind_hint="react")["kind"] == "react"   # the user's choice
+    assert ti.for_turn("analizza vendite.csv", coding=False, kind_hint="dashboard")["compute"] is True
+    assert ti.for_turn("un piano", coding=False, kind_hint="slides", plan=True) is None        # a plan stays a plan
+    assert ti.for_turn("ciao", coding=False, kind_hint="nonsense") is None
+    assert ti.for_turn("ciao", coding=False, kind_hint=None) is None                           # nothing changes
+    note = ti.turn_note(chosen)
+    assert note.startswith("The user chose the output: an ARTIFACT (kind spreadsheet).") and len(note) <= ti.MAX_NOTE_CHARS
+    assert 'artifact_publish(kind="spreadsheet"' in note
+    voice = ti.turn_note(ti.for_turn("leggi questo testo", coding=False, kind_hint="voice"))
+    assert 'kind="voice"' in voice and "read aloud" in voice
+
+
+def test_a_dashboard_on_a_connector_names_the_source_line():
+    intent = ti.for_turn("Crea un artefatto cruscotto dei miei task di Todoist", coding=False)
+    assert intent == {"kind": "dashboard", "compute": False, "live": True}
+    note = ti.turn_note(intent)
+    assert "source: s connector=" in note and len(note) <= ti.MAX_NOTE_CHARS
+    assert "live" not in ti.for_turn("Crea un artefatto cruscotto delle vendite", coding=False)
+    assert "live" not in ti.for_turn("Crea un artefatto documento sul calendario", coding=False)

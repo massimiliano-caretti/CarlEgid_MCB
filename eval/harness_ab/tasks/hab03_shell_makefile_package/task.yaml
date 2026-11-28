@@ -1,0 +1,22 @@
+id: hab03_shell_makefile_package
+title: Makefile that packages and cleans the project
+category: shell
+language: shell
+difficulty: easy
+time_budget_s: 600
+requires: [python, make, tar]
+prompt: |
+  Add a Makefile at the project root with three targets:
+  - `dist` creates dist/notekit-VERSION.tar.gz, where VERSION is the text of the VERSION file; the archive
+    holds the folder notekit-VERSION/ with src/ and README.md inside it (no __pycache__ folders);
+  - `check` runs `python3 -m compileall -q src` and fails when that fails;
+  - `clean` removes dist/ (and must not fail when dist/ does not exist).
+  `make` with no target must behave like `make dist`.
+visible:
+  command: make -n dist
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_makefile.py]
+protected: ["src/**", "VERSION", "README.md"]
+allowed: ["Makefile"]

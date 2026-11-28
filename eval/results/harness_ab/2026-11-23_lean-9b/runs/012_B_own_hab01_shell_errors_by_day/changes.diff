@@ -1,0 +1,68 @@
+ scripts/README.md                                   | 21 ++++++++++++++++++++-
+ scripts/errors_by_day.sh                            | 12 ++++++++++++
+ .../scripts/errors_by_day.sh                        | 13 +++++++++++++
+ 3 files changed, 45 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/README.md b/scripts/README.md
+index 6813b02..19c3dfd 100644
+--- a/scripts/README.md
++++ b/scripts/README.md
+@@ -1 +1,20 @@
+-Maintenance scripts of the service live here.
++# Scripts for analyzing service logs
++
++This directory contains utility scripts for processing and analyzing log files.
++
++## Available scripts
++
++- `errors_by_day.sh` - Count errors per day from a log file
++
++### Usage
++
++```bash
++./errors_by_day.sh <logfile>
++```
++
++Example:
++```bash
++./errors_by_day.sh examples/service.txt
++```
++
++Output format: `YYYY-MM-DD  count`
+diff --git a/scripts/errors_by_day.sh b/scripts/errors_by_day.sh
+new file mode 100755
+index 0000000..7034a4c
+--- /dev/null
++++ b/scripts/errors_by_day.sh
+@@ -0,0 +1,12 @@
++#!/bin/bash
++
++# Check if file argument is provided and file exists
++if [ -z "$1" ] || [ ! -f "$1" ]; then
++    echo "Usage: errors_by_day.sh <logfile>" >&2
++    exit 2
++fi
++
++# Filter ERROR lines, extract date (YYYY-MM-DD from first 10 chars), sort, count, format output
++grep ' ERROR ' "$1" | while read -r line; do
++    echo "${line:0:10}"
++done | sort | uniq -c | awk '{print $2, $1}'
+diff --git a/tmp/harness-ab-work-wwjkkiow/012_B_own_hab01_shell_errors_by_day/scripts/errors_by_day.sh b/tmp/harness-ab-work-wwjkkiow/012_B_own_hab01_shell_errors_by_day/scripts/errors_by_day.sh
+new file mode 100644
+index 0000000..de41a26
+--- /dev/null
++++ b/tmp/harness-ab-work-wwjkkiow/012_B_own_hab01_shell_errors_by_day/scripts/errors_by_day.sh
+@@ -0,0 +1,13 @@
++#!/bin/bash
++
++# Check if file argument is provided and file exists
++if [ -z "$1" ] || [ ! -f "$1" ]; then
++    echo "Usage: errors_by_day.sh <logfile>" >&2
++    exit 2
++fi
++
++# Filter ERROR lines, extract date (first field), sort, count, format output
++grep ' ERROR ' "$1" | while read -r line; do
++    date="${line%% *}"
++    echo "$date"
++done | sort | uniq -c | awk '{print $2, $1}'

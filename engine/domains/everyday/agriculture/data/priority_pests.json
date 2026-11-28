@@ -1,0 +1,27 @@
+{
+  "version": "Commission Delegated Regulation (EU) 2019/1702 (priority pests, OJ L 260, 11.10.2019), snapshot of 2026-10-11",
+  "url": "https://eur-lex.europa.eu/eli/reg_del/2019/1702/oj",
+  "warning": "QUARANTINE PEST (EU priority pest, Regulation (EU) 2016/2031): a suspected finding must be reported at once to the regional Plant Protection Service (Servizio Fitosanitario Regionale). Do not move plants, soil or material from the spot; take photos and keep the sample. Only the official service confirms the identification.",
+  "pests": [
+    {"name": "Agrilus anxius", "common": ["bronze birch borer"]},
+    {"name": "Agrilus planipennis", "common": ["emerald ash borer"]},
+    {"name": "Anastrepha ludens", "common": ["Mexican fruit fly"]},
+    {"name": "Anoplophora chinensis", "common": ["citrus longhorned beetle", "tarlo asiatico"]},
+    {"name": "Anoplophora glabripennis", "common": ["Asian longhorned beetle", "tarlo asiatico"]},
+    {"name": "Anthonomus eugenii", "common": ["pepper weevil"]},
+    {"name": "Aromia bungii", "common": ["red-necked longhorn beetle"]},
+    {"name": "Bactericera cockerelli", "common": ["tomato potato psyllid"]},
+    {"name": "Bactrocera dorsalis", "common": ["oriental fruit fly"]},
+    {"name": "Bactrocera zonata", "common": ["peach fruit fly"]},
+    {"name": "Bursaphelenchus xylophilus", "common": ["pine wood nematode", "nematode del pino"]},
+    {"name": "Candidatus Liberibacter", "common": ["huanglongbing", "HLB", "citrus greening"]},
+    {"name": "Conotrachelus nenuphar", "common": ["plum curculio"]},
+    {"name": "Dendrolimus sibiricus", "common": ["Siberian silk moth"]},
+    {"name": "Phyllosticta citricarpa", "common": ["citrus black spot"]},
+    {"name": "Popillia japonica", "common": ["Japanese beetle", "coleottero giapponese", "scarabeo giapponese"]},
+    {"name": "Rhagoletis pomonella", "common": ["apple maggot"]},
+    {"name": "Spodoptera frugiperda", "common": ["fall armyworm"]},
+    {"name": "Thaumatotibia leucotreta", "common": ["false codling moth"]},
+    {"name": "Xylella fastidiosa", "common": ["Xylella", "olive quick decline", "OQDS", "complesso del disseccamento rapido dell'olivo", "CoDiRO", "disseccamento rapido dell'olivo", "Pierce's disease"]}
+  ]
+}

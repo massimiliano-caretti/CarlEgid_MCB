@@ -1,0 +1,16 @@
+ accounts/validation.py | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/accounts/validation.py b/accounts/validation.py
+new file mode 100644
+index 0000000..aae4cfa
+--- /dev/null
++++ b/accounts/validation.py
+@@ -0,0 +1,7 @@
++import re
++
++
++def is_valid_email(address: str) -> bool:
++    """Check if the given email address is valid."""
++    EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
++    return bool(EMAIL_PATTERN.match(address.strip()))

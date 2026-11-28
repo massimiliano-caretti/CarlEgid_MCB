@@ -1,0 +1,17 @@
+# L5 of TODO.md's LAUNCH PLAN: one end-to-end path per area, its result checked deterministically. Before any run.
+id: l5-area-paths
+item: L5.2
+fixed_at: "2026-10-26T00:00:00+00:00"
+hypothesis: every launch area's path succeeds in at least 19 of 20 runs on the reference machine
+metrics:
+  - {name: success, direction: higher}
+conditions: [full_profile]
+baseline: full_profile
+sample:
+  n: 20
+  rationale: >-
+    20 runs per area: 19 / 20 is the point criterion; even 20 / 20 has a Wilson lower bound of 0.84, so this run can
+    flag an unreliable area but cannot certify 95 %; the interval is reported with every rate
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds: {min_successes_of_20: 19}
+sets: {test: bench/latency/area_paths.py AREAS v1, tuning: none}

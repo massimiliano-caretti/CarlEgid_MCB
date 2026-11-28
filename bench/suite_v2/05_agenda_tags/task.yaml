@@ -1,0 +1,24 @@
+id: 05_agenda_tags
+title: Tags and tag filters for the agenda
+category: feature_multi
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  Vorrei poter etichettare gli eventi dell'agenda con dei tag.
+  - Event deve avere un campo `tags` (frozenset di stringhe, vuoto di default); i tag si salvano
+    normalizzati: minuscoli e senza spazi ai lati. EventStore.add(...) accetta un argomento opzionale
+    `tags` (qualsiasi iterabile di stringhe).
+  - Nelle query (agenda/query.py) aggiungi il filtro `tag:nome`; più filtri tag vanno in AND
+    ("tag:lavoro tag:urgente" = eventi con entrambi i tag), il confronto non distingue maiuscole.
+  - format_events (agenda/cli.py) mostra i tag dopo il titolo, ordinati, tra parentesi quadre:
+    "Riunione [lavoro, urgente]". Senza tag la riga resta identica a oggi.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_tags.py]
+  regression: [test_hidden_agenda_regression.py]
+allowed: ["agenda/**", "tests/**", "README.md"]

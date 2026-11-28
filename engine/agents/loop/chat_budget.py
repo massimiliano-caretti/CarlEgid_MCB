@@ -1,0 +1,182 @@
+"""
+What a chat turn may spend, delegated work included, kept by the harness (live 2026-10-31: asked the trains from a city to
+its airport she delegated to `travel` 4 times in a row, each INCOMPLETE after 21 steps; the turn ran 2h15 and ended with no
+answer). The turn is the DelegationTurn every sub-agent of the turn shares; chat_turn is set by the chat runner (never
+for a coding or plan turn), so a long coding task, and a coder started from a chat, are not limited here.
+
+  time     agent.chat_turn_seconds (0 = off) from the start of the turn: at the next step boundary of the main run or of
+           a delegated run the loop stops and closes with TurnNoticesMixin._closing_answer (no tools). A step in
+           progress is not interrupted. Deep and heavy effort ask for long work and are not limited; her time
+           notice comes before that closing answer only when it is incomplete (incomplete())
+  repeat   a delegation that came back incomplete or not accepted is refused when asked again of the same agent
+           (delegation/helpers.py repeat_refusal), and the main run then closes the same way
+  retry    the automatic retry of a run of a chat turn fits in what is left of the run's own budget (retry_steps)
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Any
+
+from engine.core.i18n import mark
+
+LONG_EFFORTS = ("deep", "heavy")
+
+
+def turn_of(loop: Any) -> Any:
+    """The DelegationTurn of a chat turn this run belongs to, as main run or delegated (None = not one)."""
+    turn = getattr(getattr(loop, "_ctx", None), "delegation", None)
+    return turn if getattr(turn, "chat_turn", False) is True else None
+
+
+def chat_run(loop: Any) -> bool:
+    """A conversation with the user, or a run delegated from one; never a coding run."""
+    config = getattr(loop, "_config", None)
+    if getattr(config, "coding", True):
+        return False
+    return bool(getattr(config, "stream_to_user", False)) or turn_of(loop) is not None
+
+
+def _turn_seconds(loop: Any, turn: Any) -> float:
+    """agent.chat_turn_seconds for this turn (0 = no time budget: off, or deep / heavy effort)."""
+    agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+    seconds = getattr(agent, "chat_turn_seconds", 0)
+    if not isinstance(seconds, (int, float)) or seconds <= 0 or getattr(turn, "effort", "") in LONG_EFFORTS:
+        return 0.0
+    if getattr(getattr(loop, "_config", None), "program", False) is True:
+        # a program task (owner 2026-11-25): write, run, look, fix takes longer than a talk; its own, longer budget
+        program = getattr(agent, "program_turn_seconds", 0)
+        if isinstance(program, (int, float)) and program > seconds:
+            return float(program)
+    return float(seconds)
+
+
+def _time_over(loop: Any, turn: Any) -> bool:
+    seconds = _turn_seconds(loop, turn)
+    return bool(seconds) and time.monotonic() - turn.started >= seconds
+
+
+def time_left(loop: Any) -> tuple[float, float] | None:
+    """(seconds left, seconds of the budget) of the chat turn this run belongs to (None = no turn or no budget)."""
+    turn = turn_of(loop)
+    if turn is None or getattr(getattr(loop, "_config", None), "coding", True):
+        return None
+    seconds = _turn_seconds(loop, turn)
+    return (max(0.0, seconds - (time.monotonic() - turn.started)), seconds) if seconds else None
+
+
+def paused(loop: Any, seconds: float) -> None:
+    """The user took `seconds` to answer a dialog of the turn (a permission): his time, not the turn's work, so the
+    turn's clock moves on by it (23/11: a smile approved after 9 minutes closed the turn by its time after 1 step)."""
+    turn = turn_of(loop)
+    if turn is not None and seconds > 0:
+        turn.started += float(seconds)
+
+
+def must_close(loop: Any) -> bool:
+    """The run stops here and closes without tools (asked at the step boundaries)."""
+    turn = turn_of(loop)
+    if turn is None or getattr(loop._config, "coding", True):
+        return False
+    refused = turn.must_answer and loop._config.stream_to_user      # the other agents of a parallel call may finish
+    if not refused and not _time_over(loop, turn):
+        return False
+    loop._trace.event("chat_turn_closed", "a delegation refused" if refused else "time budget of the chat turn over",
+                      problem=False)
+    loop._closed_by_time = not refused
+    return True
+
+
+def stop_text(loop: Any) -> str:
+    """The trace line of a run that left its step loop: its step limit, or the turn's time (live 2026-11-17: "stopped at
+    the limit of 15 steps" for a chat turn closed by its 300 s after ONE step)."""
+    steps = getattr(getattr(loop, "_config", None), "max_steps", 0)
+    if getattr(loop, "_closed_by_time", False) is True:
+        return f"stopped by the time budget of the chat turn after {getattr(loop, 'steps', 0)} of {steps} steps"
+    return f"stopped at the limit of {steps} steps"
+
+
+# Live 2026-11-06 06:40 (qwen3-vl:8b, its thinking variant): the weather was read, the turn's time ran out in her
+# reasoning, the closing answer came back empty, and the chat got "Ho raggiunto il limite di 8 passaggi senza completare
+# il compito" after ONE step - false, and a machine's words. Her own words now, with what a tool already wrote for the
+# person in their language (READY: the weather's summary by part of the day), shown as it is.
+TIME_NOTICE = mark("Sorry, I took too long over this and stopped before I could answer you properly.")
+READY_NOTICE = mark("Here is what I had already found:")
+AGAIN_NOTICE = mark("Ask me again and I will try to be quicker.")
+READY = re.compile(r"^Summary[^\n]*\(computed by CarlEgid in the person's language[^\n]*\n((?:.+\n?)+?)(?:\n|$)",
+                   re.MULTILINE)
+
+
+def ready_part(loop: Any) -> str:
+    """What a tool of the turn already wrote for the person, in their language ("" when none did)."""
+    for output in reversed([str(item) for item in getattr(loop, "tool_outputs", []) or []]):
+        found = READY.search(output)
+        if found:
+            return found.group(1).strip()
+    return ""
+
+
+def closing_notice(loop: Any, language: str) -> str:
+    """The turn closed by its time (never its steps): her own words, and what is ready ("" = not closed by time)."""
+    if not getattr(loop, "_closed_by_time", False):
+        return ""
+    from engine.core.i18n import localized, msg
+
+    ready = ready_part(loop)
+    words = [localized(msg(TIME_NOTICE), language)]
+    words += [f"{localized(msg(READY_NOTICE), language)}\n\n{ready}"] if ready \
+        else [localized(msg(AGAIN_NOTICE), language)]
+    return "\n\n".join(words)
+
+
+# The owner, 2026-11-16: "risposta interrotta per timeout" only when the answer really is incomplete, never on a
+# complete answer that met the timer. A closing answer is INCOMPLETE when it is empty, cut in mid-sentence (its last
+# line ends with no closing mark: a word, a comma, a colon announcing what never came), leaves a code block open,
+# promises work still to come ("sto ancora cercando", "ti farò sapere", "let me check"), or announces N items and
+# lists fewer. Language-light: the marks are universal; the promises are Italian and English (her two languages).
+ENDS = re.compile(r"[.!?…)\]»”\"'*_`>|]\s*$|[\U0001F300-\U0001FAFF☀-➿]\s*$")
+PROMISE = re.compile(r"(?<!\w)(?:sto\s+ancora\s+(?:cercando|controllando|lavorando|verificando)|ti\s+far[òo]\s+sapere|"
+                     r"continuo\s+(?:a\s+cercare|dopo|tra\s+poco)|un\s+(?:attimo|momento)\s+e\s+(?:ti|te)|"
+                     r"ora\s+(?:cerco|controllo|verifico|guardo)|adesso\s+(?:cerco|controllo|verifico|guardo)|"
+                     r"(?:i\s+am|i'm)\s+still\s+(?:looking|searching|checking|working)|let\s+me\s+(?:check|look|search)|"
+                     r"i(?:'ll|\s+will)\s+(?:get\s+back|let\s+you\s+know|check|look))(?!\w)", re.IGNORECASE)
+COUNTED = re.compile(r"(?<!\w)(?:ecco\s+(?:le\s+|i\s+|gli\s+)?|here\s+are\s+(?:the\s+)?)(\d|due|tre|quattro|cinque|sei|"
+                     r"sette|otto|nove|dieci|two|three|four|five|six|seven|eight|nine|ten)\s", re.IGNORECASE)
+NUMBERS = {"due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7, "otto": 8, "nove": 9, "dieci": 10,
+           "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+\S", re.MULTILINE)
+
+
+def incomplete(text: str) -> bool:
+    """The closing answer is not a finished answer (see ENDS and the comment above): the time notice is due."""
+    text = str(text or "").strip()
+    if not text or text.count("```") % 2:
+        return True
+    last = text.splitlines()[-1]
+    listed = ITEM.match(last) is not None and not last.rstrip().endswith((",", ":", ";"))   # a list's last item
+    if not listed and not ENDS.search(last):
+        return True
+    if PROMISE.search(text):
+        return True
+    counted = COUNTED.search(text)
+    if counted:
+        word = counted.group(1).lower()
+        wanted = int(word) if word.isdigit() else NUMBERS[word]
+        items = len(ITEM.findall(text[counted.end():]))
+        if items and items < wanted:
+            return True
+    return False
+
+
+def retry_steps(loop: Any) -> int | None:
+    """The steps an automatic retry of this run may take (None = not a chat turn's run, no limit from here)."""
+    turn = turn_of(loop)
+    if turn is None or getattr(loop._config, "coding", True):
+        return None
+    return 0 if _time_over(loop, turn) else max(0, int(loop._config.max_steps) - int(loop.steps))
+
+
+__all__ = ["chat_run", "closing_notice", "incomplete", "must_close", "paused", "ready_part", "retry_steps", "stop_text",
+           "time_left",
+           "turn_of"]

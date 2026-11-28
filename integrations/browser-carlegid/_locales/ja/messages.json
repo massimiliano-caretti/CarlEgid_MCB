@@ -1,0 +1,262 @@
+{
+  "extName": {
+    "message": "CarlEgid で説明"
+  },
+  "extDescription": {
+    "message": "ローカルアシスタント CarlEgid に、ページで選択した内容の説明・要約・翻訳・描写を頼めます。送信されるのは選択または質問した内容だけです。"
+  },
+  "actionTitle": {
+    "message": "このページについて CarlEgid に質問"
+  },
+  "menuExplain": {
+    "message": "CarlEgid で説明"
+  },
+  "menuSummarize": {
+    "message": "要約"
+  },
+  "menuTranslate": {
+    "message": "翻訳"
+  },
+  "menuAsk": {
+    "message": "CarlEgid に質問…"
+  },
+  "menuDescribeImage": {
+    "message": "この画像を説明"
+  },
+  "menuSummarizeLink": {
+    "message": "このページを要約"
+  },
+  "menuSummarizeTab": {
+    "message": "開いているページを要約"
+  },
+  "labelExplain": {
+    "message": "説明"
+  },
+  "labelSummarize": {
+    "message": "要約"
+  },
+  "labelTranslate": {
+    "message": "翻訳"
+  },
+  "labelAsk": {
+    "message": "質問"
+  },
+  "labelDescribeImage": {
+    "message": "画像の説明"
+  },
+  "labelSummarizePage": {
+    "message": "ページの要約"
+  },
+  "labelPageQuestion": {
+    "message": "ページについての質問"
+  },
+  "labelFollowup": {
+    "message": "追加の質問"
+  },
+  "openOptions": {
+    "message": "オプション"
+  },
+  "panelWaiting": {
+    "message": "ページのテキストを選択して右クリックし、「CarlEgid で説明」を選んでください（画像やリンクを右クリックすることもできます）。回答はここに表示されます。"
+  },
+  "panelNotPaired": {
+    "message": "拡張機能はまだ CarlEgid とペアリングされていません。オプションを開き、CarlEgid の 設定 > 連携 で取得したトークンを貼り付けてください。"
+  },
+  "panelThinking": {
+    "message": "CarlEgid が考えています…"
+  },
+  "panelBusy": {
+    "message": "現在の回答が終わるまでお待ちください。"
+  },
+  "panelUsingTool": {
+    "message": "使用中：$TOOL$",
+    "placeholders": {
+      "tool": {
+        "content": "$1"
+      }
+    }
+  },
+  "panelErrorPrefix": {
+    "message": "エラー："
+  },
+  "panelPermission": {
+    "message": "CarlEgid が許可を求めています："
+  },
+  "panelAllow": {
+    "message": "今回だけ許可"
+  },
+  "panelDeny": {
+    "message": "拒否"
+  },
+  "panelStop": {
+    "message": "停止"
+  },
+  "panelCopy": {
+    "message": "コピー"
+  },
+  "panelCopied": {
+    "message": "コピーしました"
+  },
+  "panelContinue": {
+    "message": "CarlEgid で続ける"
+  },
+  "panelFollowupPlaceholder": {
+    "message": "続けて質問する…"
+  },
+  "panelSend": {
+    "message": "送信"
+  },
+  "panelCancel": {
+    "message": "キャンセル"
+  },
+  "panelAskPrompt": {
+    "message": "選択したテキストについての質問："
+  },
+  "panelAskPlaceholder": {
+    "message": "例：この主張は正しいですか？"
+  },
+  "panelPrivacy": {
+    "message": "CarlEgid に送信されるのは選択または質問した内容だけです。拡張機能はページについて質問したときにのみそのページを読み取り、ページ上で操作することはありません。"
+  },
+  "panelPageTextSent": {
+    "message": "ページのテキスト付き"
+  },
+  "panelSelectionSent": {
+    "message": "ページで選択したテキスト付き"
+  },
+  "popupTitle": {
+    "message": "このページについて質問"
+  },
+  "popupPlaceholder": {
+    "message": "このページについて質問を入力…"
+  },
+  "popupAsk": {
+    "message": "質問する"
+  },
+  "popupIncludePage": {
+    "message": "ページのテキスト（または選択範囲）を送信"
+  },
+  "popupPrivacy": {
+    "message": "質問とともにこのページのタイトルとアドレス、チェック時はそのテキストが送信されます（「質問」をクリックしたときにのみ読み取ります）。"
+  },
+  "errorNotPaired": {
+    "message": "拡張機能がペアリングされていません。CarlEgid の 設定 > 連携 のトークンをオプションに貼り付けてください。"
+  },
+  "errorUnreachable": {
+    "message": "$URL$ の CarlEgid に接続できません。エンジンは起動していますか？",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "CarlEgid で説明：オプション"
+  },
+  "optionsPrivacy": {
+    "message": "プライバシー: 拡張機能が CarlEgid に送信するのは、明示的に選択または質問した内容（選択テキスト、ページのタイトルとアドレス、リンクまたは画像）と、ページについて質問したときのそのテキストだけです。ページを読み取るのはクリックしたときだけで、自動では読み取らず、ページ上でクリックや入力をすることもありません。"
+  },
+  "optConnection": {
+    "message": "接続"
+  },
+  "optEngineUrl": {
+    "message": "エンジンのアドレス"
+  },
+  "optEngineUrlHelp": {
+    "message": "CarlEgid エンジンのアドレス：このコンピューターでは https://127.0.0.1:8770、または CarlEgid の設定に表示されるネットワークアドレス。"
+  },
+  "optToken": {
+    "message": "ペアリングトークン"
+  },
+  "optTokenHelp": {
+    "message": "CarlEgid で生成してください：設定 > 連携 > トークンを生成、その後ここに貼り付けます。"
+  },
+  "optInterfaceUrl": {
+    "message": "インターフェースのアドレス（任意）"
+  },
+  "optInterfaceUrlHelp": {
+    "message": "「CarlEgid で続ける」で使用します。空欄の場合はエンジンのホストとインターフェースのポートを使います。"
+  },
+  "optAnswers": {
+    "message": "回答"
+  },
+  "optLanguage": {
+    "message": "回答の言語"
+  },
+  "optLanguageAuto": {
+    "message": "CarlEgid のインターフェースと同じ"
+  },
+  "optSendImageData": {
+    "message": "ブラウザーが許可する場合は画像そのものを送信（それ以外はアドレスのみ）"
+  },
+  "optSendPageText": {
+    "message": "ページについての質問でそのテキストを送信（クリックしたときに、そのタブでのみ読み取り）"
+  },
+  "optSendScreenshot": {
+    "message": "ページの表示部分のキャプチャも送信（画像モデル用）"
+  },
+  "optPageHelp": {
+    "message": "ページを読み取るのは質問したときだけです: ツールバーの質問または「開いているページを要約」。ブラウザが保護するページ（設定、拡張機能ストア）は決して読み取りません。"
+  },
+  "optMenus": {
+    "message": "表示するメニュー項目"
+  },
+  "optSave": {
+    "message": "保存"
+  },
+  "optSaved": {
+    "message": "保存しました。"
+  },
+  "optTest": {
+    "message": "接続をテスト"
+  },
+  "optTestOk": {
+    "message": "CarlEgid に接続しました。"
+  },
+  "optTestOkUser": {
+    "message": "$USER$ として CarlEgid に接続しました。",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorUnreachableTls": {
+    "message": "$URL$ で CarlEgid に接続できません。エンジンは起動していますか？起動している場合は、このブラウザーに CarlEgid のローカル認証局を一度インストールしてください: $CERT$ を開きます（docs/LOCAL_CERTIFICATE.md 参照）。",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "cert": {
+        "content": "$2"
+      }
+    }
+  },
+  "agentToggle": {
+    "message": "CarlEgid にこのブラウザーの使用を許可"
+  },
+  "agentOnStatus": {
+    "message": "オン：CarlEgid はタブを開いて操作でき、あなたが共有したタブでも操作できます。送信、投稿、購入、ログインの前には確認を求め、パスワードは決して読みません。"
+  },
+  "agentOffStatus": {
+    "message": "オフ：CarlEgid はあなたのタブを見ることも使うこともできません。CarlEgid にこのブラウザーで作業させたいときだけオンにしてください。"
+  },
+  "agentShareTab": {
+    "message": "このタブを CarlEgid と共有"
+  },
+  "agentUnshareTab": {
+    "message": "このタブの共有をやめる"
+  },
+  "agentStop": {
+    "message": "停止"
+  },
+  "agentPermissionDenied": {
+    "message": "ページで操作するには CarlEgid にページへのアクセスが必要です：ブラウザーが許可しませんでした。"
+  },
+  "agentUnavailable": {
+    "message": "CarlEgid の設定では、このブラウザーの使用は許可されていません（所有者のブラウザーのみ、browser_agent.user_browser が off でない場合）。"
+  },
+  "agentBadgeTitle": {
+    "message": "CarlEgid がこのブラウザーを使用中です：停止するにはこのメニューを開いてください"
+  }
+}

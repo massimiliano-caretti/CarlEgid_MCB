@@ -1,0 +1,541 @@
+# Artifacts ("Artefatti") — design
+
+The owner's request (2026-11-15): CarlEgid gets an **Artifacts** section with every function an artifact system offers:
+pages the assistant (or the user) makes once and then keeps, opens, updates, shares and uses, outside any single chat.
+Written from scratch with CarlEgid's own names (rule "original, not copied"); it reuses what CarlEgid has (the canvas
+versions idea, the sandboxed HTML preview of engine/api/routes/files/files.py, shared_links / share_dialog.js, the
+canonical tool model, typed routes, the 8 i18n catalogs).
+
+## 1. What an artifact is
+
+A self-contained page with an id, a title, a one-line description, a short icon word, an owner (user id), a kind and
+its files:
+
+  kind       page (HTML) · document (Markdown rendered as a styled page) · slides (a deck) · dashboard (data + charts)
+             · design (a free canvas of shapes)            — the kinds of §5; "page" is the default
+  files      the entry file (index.html, or index.md for a document) plus supporting files (CSS, JS, JSON data,
+             images, fonts) served next to it under relative paths
+  versions   every publish is a new immutable version (number, time, author: "assistant" | "user" | "page", a short
+             label); the current one is the newest; any version can be viewed, compared (text diff of the entry
+             file) and restored (a restore is itself a new version)
+  visibility private (default: only its owner) · shared (a link that CarlEgid serves to whoever has it: another
+             account of this CarlEgid or a LAN device; never the Internet unless the owner's remote access is on)
+  pinned     per user, shown first in the gallery and in the sidebar
+  capabilities  declared by the artifact at publish (§4); none = a plain static page
+
+Storage (main database, framework tables, not person tables: an artifact belongs to an account):
+  artifacts(id, user_id, title, description, icon, kind, visibility, share_token, current_version, created_at,
+            updated_at, conversation_id NULL, capabilities JSON)
+  artifact_versions(artifact_id, version, created_at, author, label, manifest JSON {path: {sha256, size, type}})
+  artifact_pins(user_id, artifact_id, pinned_at)
+  files content-addressed on disk: <data_dir>/artifacts/<id>/blobs/<sha256> (a version only lists hashes, so an
+  unchanged file costs nothing); limits: 16 MB per page and per text file, 15 MB per binary, 255 files per publish,
+  511 files / 256 MB per version (named constants)
+  migration step 14 of the main store (engine/storage/main_migrations.py), backup manifest entry "artifacts" INCLUDE.
+
+Sharing and collaboration (migration step 17, members.py, collab.py):
+  artifact_members(artifact_id, user_id, role, added_by, added_at)   accounts of this CarlEgid it is shared with:
+            viewer (opens it, its versions, source, diff, export; saves a copy), commenter (+ comments), editor
+            (+ publishes versions from the panel, the page's own Save and a restore; never its declarations, folder,
+            sharing or deletion: the owner's). A member opens the page by HIS key (store.view_key(record, member=id):
+            '<expiry>.<user id>.<signature>', checked against the table at every request, so a removed member is out
+            at once) and it is served in the opaque sandbox like a share link. A viewer's comment calls answer 403.
+  artifacts.shared_version   the version the share link shows (NULL = always the latest): /a/<id>/@<token>/ serves
+            it and no other version (/v/<n>/ of another: 404)
+  artifacts.embed, embed_origins   OFF by default; on only WITH named sites (the owner, 2026-11-16: never any site),
+            the artifacts origin's share-link page (still opaque) gets frame-ancestors the interface + those sites; the
+            last site removed turns it off, step 19 turned off the embeds saved without sites; the owner's key and
+            members' keys never change
+  artifact_grants   (step 19) the capabilities an account always allows an artifact's page (runtime/grants.py)
+  artifacts.folder   one optional folder name (artifact_publish `folder`, PUT .../folder, the page's folder chips)
+  artifact_versions.author_id   the account that published a version ("another account" in the history)
+  "Save a copy" (POST .../copy {title, key?}): the version the caller sees (by role, or by the share link's key: the
+  fixed version then) as a new private artifact of his, version 1 by "user", label = title ("Copy of ..."); the
+  declarations come along; the owner's permissions, the database, comments and the asset store do not (a page that
+  loads `_assets/` of the original keeps pointing at it).
+
+Each artifact's own chat (migration step 18, chats.py): artifact_chats(artifact_id, user_id, conversation_id,
+  created_at), one conversation per artifact and account (owner or member), made at the first message of its chat pane
+  (§7) and left out of the sidebar's list; deleting the artifact drops the row (ON DELETE CASCADE) and the chat shows
+  up in the sidebar again.
+  GET /api/artifacts/{id}/chat -> {artifact_id, chat_id | null}; POST -> {artifact_id, chat_id, created}
+  (routes/files/artifact_chat.py).
+
+## 2. Serving (security first)
+
+  GET /a/<id>/            the current version's entry file; /a/<id>/v/<n>/ a given version; /a/<id>/<path> its files
+  Served with a strict CSP: scripts and styles only inline, from the artifact's own files, or from an allowlist of
+  CDNs (cdnjs.cloudflare.com, cdn.jsdelivr.net/npm, unpkg.com) — and only when interface.html_preview_network is on;
+  no fetch / XHR to anywhere except the page's own runtime bridge (§4); framed by the interface in a sandboxed
+  iframe (allow-scripts, never allow-same-origin with the interface's origin: the page gets an opaque origin).
+  Markdown documents are rendered server side into a styled HTML page (light / dark).
+  A private artifact answers 404 to anyone but its owner; a shared one checks its share token.
+  As built (ART-A, engine/assistant/artifacts/serving.py): the key sits in the address, /a/<id>/@<key>/[v/<n>/]<path>,
+  so the page's relative files carry it; the key is the share token (while shared) or the owner's signed key (bound to
+  the artifact and its owner, 12 h; `view_url` = `frame_url` of the record). The owner's session (or ?view=<key>) is
+  sent on to that form; the session token never stays in a page address. Assets: /a/<id>/@<key>/_assets/<asset id>.
+  Reserved first path segments of a file: `v`, `_assets`, `@...`. The CSP header carries `sandbox allow-scripts
+  allow-popups allow-modals allow-downloads`, so a page opened in its own tab has an opaque origin too — except the
+  owner's own page on the artifacts origin, below.
+
+  The artifacts origin (the owner, 2026-11-15: "serve artifacts from their own origin, like the big assistants do").
+  Measured: Chrome gives an opaque-origin document a throw-away HTTP cache partition, so every open of a React
+  dashboard downloaded its libraries again (~1.34 MB) despite `immutable`; a script fetched by the opaque page from
+  another, real origin is not cached either (probe: same 1.0 MB at each open), so only a real origin for the page
+  helps. As built:
+  - `server.artifacts_port` (default 8772, 0 = off: everything as before) is a second socket of the ENGINE process
+    (engine/app/listeners.py): no process more for the launchers (Linux, macOS, Windows unchanged), the same TLS
+    certificate (it names hosts, not ports), the same network gate and Host check (DNS rebinding). A request is
+    told apart by the socket it reached (the ASGI scope's server port), which no client can forge — not by a header.
+  - On that socket (engine/api/artifacts_origin.py) only GET / HEAD of `/a/...` answer; any other path, method or a
+    WebSocket is 404. No credential is accepted: Cookie, Authorization, X-CarlEgid-* and `?token=` are dropped, a
+    Set-Cookie never leaves. A page there opens by the key in its address only — the bare `/a/<id>/` is 404 even
+    from this computer (otherwise a page could open a sibling artifact in a same-origin popup and read it).
+  - The owner's page (his signed view key) is served there WITHOUT the CSP `sandbox`: it is already another origin
+    than the interface (another port), so it reaches neither the interface's DOM, its storage nor the session token;
+    `frame-ancestors` names the interface at the same host name only; `default-src 'none'`, `connect-src 'none'`,
+    `frame-src 'none'`, `worker-src 'none'`, `form-action 'none'` stay. A share link (another account's page) keeps the
+    opaque sandbox there too, and so do the shipped examples.
+  - The interface (runtime-config `artifacts_url`) frames a page of that origin with `sandbox="allow-scripts
+    allow-same-origin allow-popups allow-modals allow-downloads allow-forms"` — allow-same-origin keeps the ARTIFACTS
+    origin, never the interface's (artifacts_api.js frameSandbox gives it only to a frame on that origin). Gallery
+    miniatures, examples and a share link's frame stay opaque (`allow-scripts`): many pages of the one origin side
+    by side in one window could otherwise script each other through `parent.frames`. Only the one open viewer
+    frame has the real origin. The bridge (artifact_bridge.js frameOrigin / acceptable) answers a frame on the
+    artifacts origin only from EXACTLY that origin (an opaque frame: "null"), from its own frame window, with its
+    nonce; its answers go to that origin, never "*". The page adopts the nonce also at a hash change (it may have
+    loaded before the viewer added it: a cached page commits sooner).
+  - One address per library and per hour: such a page loads the vendored libraries from `/a/_vendor/<file>`
+    (public, sha256-pinned code, no key, `immutable`: one copy in the browser for every artifact; the opaque pages
+    and the exports keep their own relative `_vendor/` copy), and the owner's key's expiry is rounded up to the hour
+    (store.view_key: valid 12-13 h), so every open within the hour asks for the same addresses.
+  - Old links keep working: a browser navigation (Sec-Fetch-Mode: navigate) to `/a/...` at the engine's or the
+    interface's address is sent on (307) to the artifacts origin, with the owner's key when he came by his session;
+    the interface's own fetch of a file and clients without Sec-Fetch headers are served there as before, sandboxed.
+  - Storage (isolation.py, the page's very first script): all artifacts share one origin, so localStorage,
+    IndexedDB and the host's cookies would be shared between them. localStorage / sessionStorage become an in-memory
+    store of the page load, indexedDB / caches throw a SecurityError (as on the opaque origin before), document.cookie
+    is "" and ignores writes, a BroadcastChannel is private to the page load. No honest page ever writes to the
+    origin's real storage, so there is nothing of one artifact for another to read. The persistent per-artifact store
+    is the runtime `storage` capability (§4), kept by the engine.
+
+  Measured (2026-11-15, headless Chrome, a React dashboard with recharts + lucide-react framed by the interface,
+  scratchpad measure_artifact_cache.py; median of 7): an open again 1 339 580 -> 1 078 bytes, chart drawn 128 -> 82 ms
+  on this computer; another artifact with the same libraries 1 364 010 -> 28 633 bytes; the first open unchanged.
+
+  Threat model of the artifacts origin (an artifact's code is untrusted: written by the model, possibly steered by
+  a prompt injection, or by another account):
+  | Threat | Before (opaque) | Now | Boundary |
+  | --- | --- | --- | --- |
+  | Page reads the interface (DOM, token in its localStorage, API with the session) | blocked | blocked | different origin (port); no credential accepted on the artifacts socket; connect-src 'none' |
+  | Page calls the engine API | blocked | blocked | connect-src 'none'; the artifacts socket answers /a/ only; no session there |
+  | Page frames itself into another site (clickjacking) | frame-ancestors this host | frame-ancestors = the interface origin only | CSP |
+  | Page A reads page B (DOM, key, bridge nonce) | blocked (each opaque) | blocked: only one real-origin frame per window (miniatures opaque); B's address needs B's key; bare /a/ 404 | interface + engine rule |
+  | Another account's shared page | opaque | opaque (sandbox kept) | CSP sandbox by key type |
+  | Page A reads data page B stored in localStorage / IndexedDB | no storage at all | honest pages store nothing in the origin (in-memory shim) | isolation.py — defence in depth |
+  | A hostile page reaches the origin's raw storage (a fresh about:blank realm: measured, it works) | n/a | possible, but it finds only what other hostile pages put there | residual, documented |
+  | Page reads non-HttpOnly cookies of OTHER services on the same host (any port) through such a raw realm | blocked | possible for the owner's own pages (never for shared ones) | residual; `server.artifacts_port: 0` returns to the opaque sandbox |
+  | Exfiltration by navigating its own frame / a popup to an outside address | possible | possible (unchanged: navigation is not covered by CSP) | only what the page already knows |
+  | Messages forged to the interface's bridge | origin "null" + frame + nonce | exact artifacts origin + frame + nonce | artifact_bridge.js |
+  | Session token in a page address | never | never (the key in the path; `?token=` dropped there) | engine |
+  Phones in single-address mode load the artifacts origin at its own port with the same certificate: with CarlEgid's
+  local authority installed nothing more is asked; with a self-signed certificate (tls_local_authority: false) a
+  browser that keeps exceptions per host and port (Firefox) asks once more for the new port.
+
+## 3. API (typed routes, engine/api/contracts/artifacts.py)
+
+  GET    /api/artifacts                       ?scope=mine|shared|all&kind=&q=&pinned=&conversation_id=  the gallery
+                                              list (conversation_id: only the artifacts that chat created)
+  POST   /api/artifacts                       create {title, description, icon, kind, files[{path, content|base64,
+                                              type}], capabilities}  -> the artifact with its url; no files: the
+                                              kind's empty artifact (§5)
+  POST   /api/artifacts/import                multipart file (+ kind?, title?, conversation_id?): an office file made
+                                              into a new spreadsheet / document / slides / dashboard (§5)
+  GET    /api/artifacts/{id}                  the record + versions list
+  PUT    /api/artifacts/{id}                  publish a new version {files (added / replaced; null removes), label,
+                                              title?, description?}; refused when based on an older version unless
+                                              force (conflict answer carries the current version)
+  POST   /api/artifacts/{id}/restore          {version}
+  GET    /api/artifacts/{id}/versions/{n}/diff?against=m
+  POST   /api/artifacts/{id}/pin | /unpin
+  POST   /api/artifacts/{id}/share            {visibility} -> share url (rotating the token revokes the old link)
+  DELETE /api/artifacts/{id}                  permanent, after the interface's confirmation; files removed
+  GET    /api/artifacts/{id}/files            the files of the current (or ?version=) version
+  GET    /api/artifacts/{id}/source           ?path=&version=: one file's text as stored (the kind's source by
+                                              default; no bridge script, no rendering): the panel's Code view and Copy
+  POST   /api/artifacts/{id}/assets           upload an image / video / PDF / font to the artifact's asset store
+  GET    /api/artifacts/folders               the caller's folders {name, count}   (routes/files/artifact_collab.py)
+  GET    /api/artifacts/{id}/members?find=    {members, candidates, found} (owner only; display names, never
+                                               e-mails): candidates = the accounts he already knows (shared with
+                                               before, who shared with him, project members, who commented), found =
+                                               the accounts named EXACTLY by find (name or username, case aside)
+  GET    /api/artifact-grants                 the caller's always-allowed capabilities; DELETE .../{id}/{capability}
+  PUT    /api/artifacts/{id}/members/{user}   {role}; DELETE revokes
+  PUT    /api/artifacts/{id}/link             {shared_version?, embed?, embed_origins?}
+  PUT    /api/artifacts/{id}/folder           {folder}
+  POST   /api/artifacts/{id}/copy             {title?, key?}: Save a copy
+  A member gets GET {id} / files / source / diff / export (role viewer+), PUT / restore / assets (editor), 403 below
+  his role, 404 for anything of the owner's; DELETE /api/artifacts/shared/{id} also leaves a membership.
+  Comments, the database and the runtime: §4.
+
+## 4. Runtime capabilities (what a page can do beyond static HTML)
+
+Declared per artifact (capabilities JSON); the interface injects a small bridge `window.carlegid` into the sandboxed
+page and answers its postMessage calls through the engine — never direct network:
+  storage    per-viewer key-value (kept per user and artifact on the server, so it survives devices)
+  db         a shared document database of the artifact: collections of JSON documents; get / set / update / delete /
+             list / query (simple field filters); every viewer with access reads and writes it; the assistant reads and
+             writes it through the artifact_data tool (§6); size and row limits
+  viewer     who is viewing: {user_id, display name, is_owner} (never an email)
+  ask        the page may ask CarlEgid a question (one model call, no tools, the owner's model routing, rate-limited,
+             off unless declared AND allowed by the owner at first use)
+  files      the viewer may add a file (kept in the artifact's asset store) or the page may hand the viewer a file to
+             save (download)
+  comments   threads on the artifact (and optionally on an element anchor): create / reply / resolve; a comment can be
+             addressed to the assistant, which then gets a notification to answer it
+  connectors the page reads live data through CarlEgid's connectors it names ({"connectors": ["todoist"]}):
+             carlegid.connectors.call(name, operation, args). READS only (a write is refused whatever the connector's
+             writes say), each connector off until the owner allows it for this artifact (artifact_permissions
+             "connector:<name>"; viewers other than the owner only with "connector:<name>:shared", off by default),
+             the connector on in CarlEgid, arguments checked, rate-limited, the answer marked untrusted and cut at
+             200 000 characters (runtime/connectors.py). "Connect a connector" on the artifacts page attaches one.
+  chat_files the page reads a file uploaded to the chat that made the artifact (carlegid.files.list / read), read-only,
+             at most 10 MB, the artifact's owner only unless declared {"chat_files": {"viewers": true}}; a file of
+             another chat is never found
+  speech     text to speech with CarlEgid's own voices (runtime/speech.py, routes engine/api/routes/files/
+             artifact_speech.py): carlegid.speech.voices() (Piper voices on disk, every Kokoro voice in the local
+             Hugging Face cache, the owner's saved voices for the owner only), speak({text, voice, speed, pitch,
+             exaggeration, cfg, language, format, engine}) -> a queued job (one synthesis at a time in the engine; the page
+             polls job(id): place in the queue, sentences done) whose audio goes to the asset store with its duration
+             and waveform peaks; preview(voice, engine) (its own sentence, kept in memory, a data: address); record() (the
+             interface records from its microphone in a dialog: the frame keeps its sandbox), clone({name, sample,
+             consent: true, engine}) and deleteVoice(name) (OWNER ONLY; consent required; the sample checked: audio type and
+             signature, 5-60 s, not silent; saved as the save_voice tool saves one, data/voices/<user>/<name>.wav +
+             .json with consent_declared_at; a deleted voice goes to .trash/<time>/; Chatterbox's audio watermark is
+             always on). A saved voice speaks with "qwen3tts" (Qwen3-TTS 0.6B Base, the default for a new voice),
+             "chatterbox" (the voices saved before), "whisperspeech" or "whisperspeech_medium" (WhisperSpeech small /
+             medium, experimental, best for English), each in its own environment and offered only when it and its
+             models are on this computer: voices() gives clone_engines [{id, available, reason, best_for, default,
+             experimental}] and each saved voice its engines / speaks_with; when another engine fails Chatterbox
+             reads and the job's result carries a notice),
+             share(allowed) (the owner: viewers of the shared link may generate, "speech:shared", off by
+             default, never with his saved voices), download(asset, wav|mp3) (saved by the interface). Limits: 50 000
+             characters for the owner of CarlEgid, server.network_tts_max_chars for anybody else; per viewer and
+             artifact 12 a minute / 200 an hour; at most 8 jobs waiting (2 per viewer). Offline, nothing installed
+Every capability call is checked server side against the declaration and the viewer's access. The owner's global
+choice (Settings > Artifacts, /api/artifact-policy, runtime/policy.py, <data_dir>/artifact_policy.json): pages that
+ask CarlEgid and pages that read connectors are each "ask me for each artifact" (the default, as before) or "never"
+(refused everywhere by the engine and at once by the bridge; the per-artifact decisions are kept). A viewer who is
+not the owner is warned once per artifact before his first write to its shared db ("what you write here is visible
+to the owner and to the others"; refusing writes nothing). The bridge also takes a
+"selection" notice from the page (text the viewer asked about, at most 2000 characters): carlegid.selection(text,
+anchor) from a page's own editor, or the small "Ask CarlEgid" button the bridge shows over a selection in the text
+kinds (page, document, code, slides, react). That button opens a small menu of quick actions: Improve, Explain,
+Shorten, Translate, Ask... (the "selection" notice carries `action`); the message box gets a short instruction and
+the quote, and the message carries `artifact_action` (the turn note asks for an `edits` publish for improve /
+shorten, an answer in the chat for explain / translate).
+Pages written for a chat assistant work unchanged: `window.claude.complete(prompt)` is carlegid.ask (when ask is
+declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (when chat_files is declared).
+
+## 5. Kinds / templates
+
+  document   Markdown with headings, tables, code, math; rendered as a styled, printable page with an editor in the
+             page ("Edit": rich text over contenteditable, toolbar for styles, lists, checklist, quote, code, link,
+             table, image from the artifact's files, undo / redo, word count; Save writes Markdown back, assets/
+             md_convert.js); export .md / .html / .pdf, .docx / .odt / .rtf through LibreOffice
+  slides     a deck from a Markdown or JSON outline (kinds/slides_model.py), seven layouts (title, title and content,
+             two columns, image and text, section, quote, big number), five themes of CarlEgid's own (warm, dark,
+             minimal, bold, academic) and an accent colour, per slide alignment and text size, speaker notes. The page
+             is an editor: a thumbnail strip (drag or Alt+arrows to reorder, add with a layout, duplicate, delete),
+             click-to-edit regions with a small toolbar (bold, italic, lists, alignment, text size), images (the
+             artifact's files, or one from this computer: the asset store when `files` is declared, else a data:
+             picture inside the deck, at most 1600 px / 4 MB), undo / redo; Save writes slides.md back (slides.json
+             for a JSON deck; assets/slides_model.js mirrors the Python writer, tested in node). Presenting: arrows,
+             space, PageUp/Down, Home/End, 1-9 (two digits in a deck of 10+), F full screen, N notes, P presenter view,
+             Esc, swipe; the presenter view (current, next, notes, timer with pause / reset, clock) opens in a second
+             window, a blob: page that only exchanges postMessage with the deck (each side accepts the other window
+             only: a sandboxed page cannot reach into a window it opens), else split in the page. Exports .pptx
+             (python-pptx when installed: layouts on the title placeholder + text boxes, theme colours and fonts,
+             bullet levels, pictures, notes), .pdf (print), .odp (LibreOffice), .png (a .zip, one 1600 x 900 picture
+             per slide through a headless Chrome / Chromium, no network), .html (the deck with the presentation, its
+             pictures inside), .md, .json. slides.md comment lines (never shown): <!-- layout: quote; align: center;
+             size: 1 -->, <!-- theme: dark; accent: #2a78d6 -->, <!-- column --> between two columns
+  dashboard  ("Data") data files (CSV / JSON) + chart specs rendered by CarlEgid's own chart component (bar, stacked
+             bar, line, area, scatter with a trend line, pie, table, KPI tiles; "agg" groups rows by x: sum avg count
+             min max last); every chart drawn again in the page at its real width (labels keep their size on a wide
+             window), whole numbers without ".0"; filters (a date range, a category) applied to every chart with
+             that column; data from the artifact's db (a collection, live) or from a CONNECTOR QUERY: "sources"
+             [{id, connector, operation, args, path}] (the `connectors` capability, reads only, the owner allows each
+             connector per artifact; the kind declares connectors + db itself, kinds.declared / Kind.needs), the
+             last answer kept in the db (collection _dashboard_cache, written by the owner) so the page opens with
+             it and then refreshes; each chart's Source (file, collection or connector query) on demand, "Updated at
+             hh:mm", Refresh and an auto-refresh choice (off by default, remembered in the browser when it can);
+             under the charts every data file as a table to sort and filter
+  spreadsheet  sheet.json ({sheets: [{name, cells: {"A1": {v | f, fmt, dec, b, i, u, align, c, bg, wrap, bd, note}},
+             colWidths, freeze, freezeCols, merges, hiddenRows, hiddenCols, rowHeights, cf, validation, charts,
+             filter}], active}; kinds/sheet_model.py + sheet_extras.py) or a .csv, edited in the page: a grid of
+             CarlEgid's own that draws only the cells in sight (rows and columns; frozen rows / columns any number,
+             held by position: sticky), sheet tabs, selection, keyboard, formula bar, copy / paste of ranges as TSV,
+             undo / redo (a cell edit keeps only its cells), insert / delete / hide rows and columns, column widths,
+             number formats (dates and times in the browser's locale through Intl), bold / italic / underline, text
+             and fill colour, borders, wrap (the row grows), merged cells, notes (a corner mark, read by hovering),
+             conditional formats (greater / less / between / equal / text contains / top-bottom N / colour scale /
+             data bar), validation (a dropdown list from items or a range, strict or not; a check box), a filter
+             view per column, find & replace, sort, autofill, charts from a range (bar / line / pie / area /
+             scatter, CarlEgid's own SVG, floating at a cell: move, resize, edit), sum / average / count of the
+             selection; its own formula engine (assets/formula*.js, a parser without eval: + - * / ^ & comparisons,
+             array constants {1,2;3,4}, operators element by element over ranges, A1 / $A$1 / A1:B5 / Sheet2!A1,
+             ~200 function names: math and statistics, the *IFS family, text, logic and information, lookup
+             (VLOOKUP HLOOKUP XLOOKUP XMATCH INDEX MATCH OFFSET INDIRECT...), dynamic arrays that spill into the
+             cells right and below (UNIQUE SORT SORTBY FILTER SEQUENCE TRANSPOSE TAKE DROP VSTACK HSTACK..., #SPILL!
+             when blocked), dates, finance (PMT FV PV NPV IRR RATE NPER IPMT PPMT...); the Italian names too
+             (SOMMA, SE, CERCA.VERT, CONTA.SE... from assets/formula_names.json, ";" between arguments); a
+             dependency graph that recomputes only what reads an edited cell (formula_graph.js); #REF! #DIV/0!
+             #VALUE! #NAME? #N/A #NUM! #CIRC! #SPILL! #CALC!); a formula keeps its last computed value (v, an array
+             its size sp and values sa) for the exports; export .xlsx (openpyxl: formulas in Excel's English names
+             with the _xlfn prefixes, a spilled array as an array formula, styles, merges, notes as comments, frozen
+             panes, hidden rows / columns, conditional formats, validation, charts, the filter; read back the same
+             way), .ods / .pdf (LibreOffice from that .xlsx), .csv (the active sheet), .json, .html
+  whiteboard ("Lavagna") board.json: an endless canvas drawn on in the page (pan / zoom, pen, rectangle, ellipse,
+             line, arrow, sticky notes, text, eraser, select / move / resize, colours, stroke widths, undo / redo, zoom
+             to fit); export .svg (made from board.json), .png (CarlEgid's rasterizer), .json, .html
+The office kinds (document, spreadsheet, whiteboard, slides) share assets/office.js: Save (and Ctrl+S) publishes a
+new version through window.carlegid.publish (a downloaded file outside CarlEgid), a dot shows unsaved changes, a
+selection (text, a range of cells, shapes) offers "Ask CarlEgid" (the "selection" notice: {text <= 2000 chars, a
+range as "Sheet!A1:B2\n" + its TSV, anchor {selector, offset}}), and the interface's {carlegid: 1, event:
+"version", version} message reloads a page without unsaved changes or asks "Reload / Keep my changes". Their labels
+come translated in the page (kinds/page_text.py: the #carlegid-texts island from the interface catalogs).
+LibreOffice is used only through CarlEgid's sandboxed path (kinds/office.py -> engine/formats/common/programs.py:
+no network, macros disabled, a throw-away profile, time and output limits) and never installed by CarlEgid.
+
+Simple sources (CarlEgid's local model, e.g. a 9B model through Ollama, gets them right; the artifact_publish tool
+names one per kind): the kinds accept what a small model writes and convert it themselves, repairing rather than
+refusing (kinds/lenient.py: a whole file in ``` fences, // and /* */ comments, trailing commas, smart quotes):
+  spreadsheet  sheet.csv (or CSV written as the content, a Markdown table, sheets/<Name>.csv for several sheets):
+               , ; tab or | separators, decimal commas (1.234,56), € and %, dates (2026-03-01, 01/03/2026), a
+               header row (bold, frozen), cells starting with = are formulas (=IF(A1>3,"x","y") stays whole in a
+               comma file); JSON shapes too (a bare sheet, a list of rows or of records). Folded into sheet.json
+               (the simple file is removed from the version; given again later, it replaces the book)
+  document     Markdown (a fenced document is unwrapped)
+  slides       Markdown, a slide per "# " title or "---" (only "## " titles also split); slides.json repaired
+  dashboard    a CSV plus lines "chart: line x=month y=revenue,cost title=..." (types also in Italian: barre,
+               linee, aree, impilate, torta, tabella, punti, kpi; options agg, source, trend, unit, wide), "source:
+               tasks connector=todoist operation=list_tasks filter=today" and "filter: date column=due" in
+               dashboard.txt, as the content, or at the top of the CSV; nothing but a CSV gets a bar chart; columns
+               matched ignoring case; a missing data file is the only CSV
+  voice        script.txt / the content: the text to read, first line "voice: sara" (a bare voice name or id)
+  whiteboard   board.txt / the content: "title: ...", "note: ...", "note pink: ...", "box: ...", "circle: ...",
+               "text: ...", "arrow: A -> B" (by text or #n; a name never listed gets a note), "line: A -- B",
+               "- item" (a note), "## Section" (a new row); laid out on a grid by kinds/board_text.py
+When a source cannot be used the kind answers at most 3 short problems naming the file and line
+("sheet.json line 4 column 12: Expecting ',' delimiter").
+
+Empty artifacts: POST /api/artifacts with a kind and no files makes the kind's blank (kinds.blank(name, title): an
+empty document, deck, sheet, board, canvas, dashboard, component, diagram, image, snippet or page).
+Office files: POST /api/artifacts/import (multipart file, kind?, title?, conversation_id?) makes a new artifact
+(importing.py): .xlsx .xlsm .ods .xls .numbers .csv .tsv -> spreadsheet (or dashboard with kind=dashboard);
+.docx .odt .rtf .doc .pages .wpd .md .txt -> document (pictures kept as images/imageN.*); .pptx .odp .ppt .key ->
+slides (titles, bullets, tables, notes). Formats Python cannot read go through LibreOffice first.
+  voice      ("Voce", a text-to-speech studio) voice.json ({text, voice, settings, history}) or script.txt (the
+             text, with optional first lines "voice: sara", "speed: 1.1", "language: it", "format: mp3"; Italian
+             keys too); the page: a large editor with a character counter, a voice panel (search, language / engine
+             / gender filters, a preview button each), speed / pitch (Piper, Kokoro) or expressiveness / guidance
+             (saved voices) with Reset, Generate with progress, a player with the waveform (play, seek, download wav
+             / mp3), the history (play, download, reuse settings, delete), "My voices" (clone from a recording or a
+             file with the consent box; delete). An artifact of the kind always declares `speech`
+             (Kind.capabilities, merged on create and publish); exports .txt, .json, .html
+  design     a free canvas of shapes and text, edited by the user in the page (office.js: Save, Ctrl+S, the newer-
+             version notice), saved as a new version; design tokens in design.json ("tokens": colors, fonts, spacing,
+             radii, sizes) that shapes name ("fill": "{colors.primary}", "radius": "{radii.md}"), kept as references
+             on save; a design with "role": "system" is a design system (a token sheet edited in place) that other
+             designs and decks import with "system": "<artifact id>": the core reads it at publish for the artifact's
+             owner (design_systems.py: his own, or one shared with him that he opened with its current link, never
+             another account's private one) and keeps a snapshot _system/tokens.json in the version (exports and
+             restores look the same); a deck takes the system's accent and fonts. Export .json .svg .html .png .pdf
+             .zip (design.json, design.svg, index.html, tokens.json)
+  react      one component file (App.jsx / App.tsx, default export) mounted with the vendored React 18; it may import
+             react, react-dom, lucide-react, recharts, lodash (and lodash/<fn>), papaparse, xlsx, d3 (and d3-*),
+             mathjs, all vendored, a version shipping only those it imports; a misspelt named import is refused
+             with the near names. Compiled once at publish with the vendored Babel in Node.js (sandboxed, no
+             network; a syntax error refuses the publish with its line), else by Babel in the page when Node.js is
+             missing. Tailwind-style class names get their CSS written at publish (no Tailwind download). The
+             libraries and the compiled file are served as immutable (a second open loads them from the browser's
+             cache), the page itself with an ETag. Errors shown in the page; export .jsx, .html (standalone,
+             libraries inlined)
+  mermaid    diagram.mmd drawn by the vendored Mermaid (securityLevel strict), light / dark, an SVG button in the page;
+             export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason)
+  svg        image.svg shown centred after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG
+             elements only, no foreignObject, no handler, no external address); export the sanitised .svg, .html,
+             .png (headless browser, else CarlEgid's built-in rasterizer)
+  code       one source file snippet.<ext> of any language, line numbers (never copied) and highlighting; export the
+             file as written (source) and .html
+The libraries are pinned files of the engine (engine/assistant/artifacts/kinds/vendor/, VENDOR.md: versions, sha256,
+licenses), never a CDN: a rendered version carries them under _vendor/, loaded by relative <script src> (the
+artifact's own files, allowed by the CSP). They are the same bytes at every publish, so the content-addressed store
+keeps one blob per artifact, and the core never reads them back as sources.
+Each kind is a template the assistant fills with data; the template's own files are fixed.
+
+## 6. Tools for the model (canonical tool model, one tool per file)
+
+  artifact_publish   create or update (by id) with files; returns the url and the version
+  artifact_read      the record and a file's content (or the version list)
+  artifact_list      the user's artifacts (scope, kind, query)
+  artifact_data      the artifact database: get / list / query / set / update / delete / batch
+  artifact_comments  read / reply to the comments of an artifact
+  Deleting is never a model tool: only the user deletes, from the interface.
+
+artifact_publish for a small local model (tools/artifacts/publish_args.py): `kind` also as a synonym or in another
+language ("foglio di calcolo" -> spreadsheet), `files` as a list, a {path: content} dict or one {path, content}
+object, `content` as the kind's simple source, and `edits` [{old, new, path?}] for a small change of an existing
+artifact (each old found once; otherwise nothing is published and the reply names the nearest line).
+
+Edit operations (assistant/artifacts/edits/, tools/artifacts/publish_ops.py; art-chat 2026-11-16): a 9B model fails
+at rewriting a whole deck or sheet and at copying text exactly for `edits` (measured live, before / after table in the
+art-chat report), so artifact_publish also takes `ops` [{op, at, text}] (and `cells` {"B3": "=SUM(B1:B2)"}) addressed
+by NUMBER as the turn note shows the current state; numbers name the state before the call; each op is applied on the
+version read, a wrong one publishes nothing and answers one line ("op 2 (delete): there is no slide 7 (the deck has
+4)"). The aliases a model writes beside them (slides=[...], section={...}, theme="dark") are read too.
+  slides       add (after slide n) / replace / delete / move (to) / theme / notes / layout / rename; the note lists
+               "--- Slide 2 [content]" with each slide's Markdown (layout line, Notes:)
+  spreadsheet  cells (set / clear, typed as in the grid, the style kept), add_row, insert_row / delete_row,
+               insert_column / delete_column (own-sheet formula references, charts, merges, rules follow; a deleted
+               cell's reference becomes #REF!), chart {type, range, series?, title, at} (series: only those columns drawn), format {at, text: bold | currency...};
+               the note shows "row | A | B | C" lines with formulas as =...
+  document     replace / add (after a section; 1 = under the title) / delete / rename / move by section number or
+               heading; a section is a heading with its sub-sections (the title holds only its introduction); the
+               note shows the outline then the text (a long one: the sections the message names in full); a text
+               without headings keeps the source view and `edits`
+  whiteboard   add (board lines: note:, box:, arrow: A -> B, new things in a row under the drawing), delete (its
+               arrows go too) / replace / color / move by #n or text; the note lists "#2 note yellow: Boxes",
+               "arrow: #2 -> #3" (arrows read from their ends' geometry)
+  dashboard    add / replace / delete a chart line ("line x=mese y=costi"), rename (title), the data file's add_row /
+               delete_row / cells; the note lists "Chart 1: bar x=... y=..." and the data under column letters
+A document's note (the owner, 2026-11-16) is its raw Markdown with `edits` (83% live against 67% for the numbered
+sections); the section ops stay an option named in one line of the note.
+The hybrid plan (assistant/artifacts/plans/, request_plan.py; the owner, 2026-11-16: "per non perdere niente"):
+before the model, a deterministic parser cuts the message (Italian, English) into its requests and reads each one it
+fully understands into the kind's ops: slide moves ("sposta la slide 4 dopo la prima", "mettila prima della
+seconda", "swap slides 2 and 4"), deletions, duplicates, renames, themes, layouts; sheet charts ("un grafico a barre
+dei prezzi", "di B2:B10"), computed columns ("una colonna Totale con Prezzo per Quantità", "IVA 22% sul prezzo"),
+total rows, rows, values, deletions, formats; dashboard charts, KPIs, tables, type changes, two series in one chart,
+data rows; whiteboard notes / boxes with arrows, colours, renames, deletions, the title; a document's structure
+(delete / rename / move a section, the title, a table of contents). The SURE part is published at once (label "From
+your message") and the note says what was done and lists the requests left in the user's words (a slide number that
+moved is annotated "slide 3 (now slide 4, «Risparmio»)"); with nothing left the model only confirms (no publish
+tool, no reminder). A GUESS (a "-la" whose slide is named only earlier in the chat, a chart over columns that are not
+side by side) is published only when the model's own change failed, changed nothing or never came. A mistyped
+artifact id (or none, in an update) means the open artifact (tools/artifacts/common.py target_id).
+Measured live (2026-11-16, qwen3.5:9b, 32 edit requests, a fresh chat each; success = the change made and nothing
+else broken): before slides 2/7, spreadsheet 3/7, document 5/6, dashboard 3/6, whiteboard 4/6 (three turns stalled 10
+minutes on a read_file permission nobody answered); with ops, two runs: slides 11/14, spreadsheet 10/14, document
+8/12, dashboard 11/12, whiteboard 8/12. What still fails: moving a slide ("after the first"), a sheet chart, a
+compound sheet request, scope creep (other sections or slides rewritten too).
+The open artifact's note of these kinds (chat_turn.state_note) is that view plus one line of how to call (op names
+and placeholders only: concrete example ops were copied into unrelated calls); the turn withholds the file / code
+tools (read_file, run_python, create_document...) and artifact_read when the view is whole; the change
+written in the answer instead of a call (after the one reminder) is published by edit_fallback.py when it is a json
+block of ops, or one fenced block of the whole source that keeps the artifact recognisable (half its headings / slide
+titles, the sheet's header row); anything else is left as it is.
+
+An artifact asked for by name (assistant/artifacts/turn_intent.py; not in coding turns, not with an artifact open):
+the kind is guessed from the words (8 languages), a short note names the one artifact_publish call and the kind's
+simple format, and the code / file tools that a 9B model used instead (run_python, write_file, create_spreadsheet,
+create_document, generate_image for an svg...) are left out of the turn and cannot be brought back by name or
+find_tools, unless the request computes on given data (an attachment, "analizza", a file name). An answer with no
+publish gets one reminder (final_rewrites); if the turn still ends without one, CarlEgid publishes itself
+(answer_fallback.py) the answer's single fenced block of the kind (or a Markdown table / board lines), or imports
+the office file the turn produced, with the same chat card and a line "I made the artifact ...". With an artifact
+open, a change asked of it and not published gets the same one reminder (with its id and edits); a one-sheet book is
+shown to the model as CSV with its formulas and written back as content.
+
+## 7. Interface ("Artefatti")
+
+  A sidebar entry "Artefatti" with the pinned ones (and "/artifacts") opens the artifacts page (#/artifacts,
+  interface/js/components/artifacts_page.js): a full view in place of the chat, the sidebar kept; a chat picked in
+  the sidebar, New chat or another address brings the chat back. A serif heading; the pill tabs All | Yours | Shared
+  with you and, on the same row, four bare icon buttons (artifact_home_bar.js): search (an inline field), filter (a
+  popover: kind, pinned only, sort), list / grid view (remembered in the browser) and + (a blank of any kind, From an
+  example, Import a file, Ask in a chat, Open a shared link, Connect a connector). A one-time tip, dismissible. "Create
+  something new": six coloured tiles with our own dot-grid texture (Documents, Presentations, Spreadsheet, Design,
+  Data, Whiteboard; a kind the engine does not store yet is dim, GET /api/artifacts/kinds) and a "+" tile with the
+  other kinds; a tile makes a blank (POST /api/artifacts {kind, title} without files: the kind's blank, else the
+  interface's minimal source) and opens it full screen (artifact_create.js). Then the entries of the tab: cards with
+  a LIVE miniature of each page (the same sandboxed frame as the panel, allow-scripts only, frame_url of the list
+  row: the owner's signed key, never the session token; made only when seen, at most 12 at once: artifact_tiles.js)
+  or rows (kind icon, title, kind, updated, owner: artifact_rows.js). "…" opens, pins, connects a connector, opens in
+  a new tab, deletes with confirmation. The examples CarlEgid ships (engine/assistant/artifacts/examples, previewed at
+  /a/_example/<name>/ without a runtime bridge) open from + > From an example, with "Use as a base" and "Customize in
+  chat". "Shared with you" (engine/assistant/artifacts/seen.py, main migration step 16 artifact_seen): another
+  account's artifact opened by its share link (POST /api/artifacts/shared {link}: still shared, that token) stays in
+  the list while that link works (a rotated link or a private artifact drops it), with its owner's name; it opens
+  read-only on its share link (artifact_shared.js); "Remove from my list" leaves the artifact untouched. An artifact
+  shared with his ACCOUNT is listed there too with its role ("Shared by Ada · Can edit") and opens in the full viewer
+  within that role (opaque frame, Restore for an editor, no Share / Delete / folder).
+  Share dialog (artifact_share.js): People (artifact_share_people.js: role pickers, Remove, Add a person), Link
+  (private / shared, Copy, Rotate, "Which version the link shows": always the latest / this version), Embed
+  (artifact_share_embed.js: a switch, off by default, lit green when on; on, the sites box: embedding starts only
+  with at least one named site; the <iframe> snippet). Add a person lists only the accounts the owner already knows;
+  anyone else is found by the exact name or username ("Find").
+  Changes (artifact_changes.js): the Code view's "Changes" toggle overlays the diff with the previous version (added
+  lines highlighted, removed ones struck, line diff computed in the browser from the two sources); a new version
+  arriving in the open panel shows "Updated to v3 · 7 lines changed" with "Compare with the previous" (also in "…").
+  Folders and Save a copy (artifact_collab_menu.js): chips over the entries (All folders · each · Not in a folder),
+  "Move to a folder" and "Save a copy" in the card and panel menus (Save a copy also in the shared view's header). A chat card
+  when the assistant publishes or updates one; a live publish of the artifact already open moves the panel to the new
+  version ("Updated to v3").
+
+  Working on an artifact from the chat (sized for the local model): while the panel shows one of the user's own
+  artifacts, a chip "<kind icon> title ×" sits above the message box and every message carries its id
+  (artifact_chat_chip.js); the engine then reads its CURRENT version into a short turn note (id, kind, title,
+  version, the source file cut at 6000 characters, "call artifact_publish with artifact_id and base_version and the
+  full new file") and offers artifact_publish + artifact_read and no other artifact tool (chat_turn.py); another
+  account's id is ignored. "Ask CarlEgid" over a selection puts "At this point: «…»" in the message box and sends the
+  selection, so the note carries only the selected lines and 20 around them. An answer with exactly one code block of
+  the source's language (and no publish) gets "Apply to the artifact": one click publishes it on the version read
+  (artifact_apply.js), never on its own.
+
+  The chat inside an artifact (artifact_chat_pane.js, artifact_chat_thread.js, artifact_chat_suggestions.js; art-chat
+  2026-11-16): every view of an artifact the user may change (the artifacts page's full view, the panel beside a chat,
+  one shared with his account as an editor) has a chat pane on its LEFT, like a design tool's: collapsible (a strip
+  with the chat icon; the header's chat switch, lit green while shown), resizable (the width remembered), a bottom
+  sheet on a phone; open by default in the full view, closed beside a chat (whose own chip still works). It continues
+  the artifact's own conversation (§1, step 18): its history reopens with the artifact; a message goes through POST
+  /api/chat with that conversation_id and the artifact_id (+ the page's selection while the pane is open: the page's
+  "Ask CarlEgid" then fills the pane's box, not the chat's); the answer streams, Stop stops it, a version published
+  moves the view at once (change highlight, the version arrows grow) and shows "Version 4" in the answer. Composer:
+  text (Enter sends), Attach, Send / Stop; the kind's suggestion chips while the chat is empty (a chip ending in "…"
+  fills the box, the others send). "Open this chat in the chat view" goes to the conversation. Its turns run with
+  the persona's self OFF for that request only (self_note false from the pane, and the engine turns it off for an
+  artifact's own chat: chats.is_artifact_chat); the global self is never switched. These chats stay out of the
+  sidebar. A deck always declares `files` (image uploads go to its asset store, also for a deck made before).
+  "Allow / Always allow" (artifact_consent.js, runtime/grants.py): a page or a React app asks its viewer before its
+  first use of its shared data, comments, files, chat files or voices in each opening; "Always allow" is kept per
+  artifact and account and listed in Settings > Artifacts ("Always allowed", Revoke). CarlEgid's own kinds never ask.
+
+  The viewer is a panel on the right of the conversation (split view: the chat keeps working beside it;
+  interface/js/components/artifact_panel.js), resizable with a drag handle (the width is remembered), full screen,
+  and over the whole chat under 768 px. Its header: the kind icon and title; "‹ v2 of 3 ›" through the versions (an
+  older one shows a banner with Restore); Preview | Code (the source, numbered and highlighted, from /source); Copy;
+  Download (the version's files and the kind's export formats); Share; "…" (Customize: a new chat that starts with a
+  request naming the artifact, Pin, Open in a new tab, Version history with compare, Comments when declared, Delete
+  with confirmation); Close. When the page throws, the runtime bridge sends an "error" notice (never answered, checked
+  like every call: own frame, origin "null", nonce; a few per load) and the panel shows "This artifact has an error —
+  Try fixing", which puts the error, the artifact's id and title in the composer. A topbar button lists the
+  artifacts of the open chat (?conversation_id=). Keyboard: Escape closes the panel's open menu, then full screen,
+  then the panel (with the focus in it; the chat's Escape does not also run); in full screen the focus stays inside;
+  the panel is a region named "Artifact panel: <title>"; Ctrl+Shift+A hides the panel or opens the last artifact
+  again, Ctrl+. switches Preview / Code (artifact_keys.js, listed in /help).
+
+  The composer's "+" > Artifact picks the kind the NEXT message makes (Document, Spreadsheet, Presentation,
+  Dashboard, Whiteboard, Page, React, Diagram, Voice; a removable pill): the message carries `artifact_kind` and
+  turn_intent.py makes that kind without guessing (not in a plan turn). An artifact turn sends the stream event
+  "artifact_writing" {kind, chosen} at once and the panel shows "Writing the artifact…" with the seconds going by
+  and, when the model writes a fenced block in the answer, its text as it grows (artifact_writing.js): Ollama sends
+  nothing of a tool call until it is whole (measured: 2 chunks, both at the end), so this is the first thing seen. Icons: Lucide (ISC, interface/assets/icons/lucide/LICENSE,
+  inlined by js/utils/lucide_icons.js); the palette is our own warm one (css/artifacts.css --art-*), light and
+  dark, nothing copied from other products. Without the panel's container the same viewer opens in a dialog.
+
+## 8. Off / on
+
+The section itself is ON (an owner request, additive: nothing changes in chats until an artifact is made). The `ask`
+capability and every connector of the `connectors` capability are OFF until the owner allows them per artifact. Every module small (<= 600 lines), English, tested.

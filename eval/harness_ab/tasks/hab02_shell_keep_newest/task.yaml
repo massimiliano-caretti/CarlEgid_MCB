@@ -1,0 +1,19 @@
+id: hab02_shell_keep_newest
+title: Fix a log rotation script that breaks on spaces
+category: shell
+language: shell
+difficulty: easy
+time_budget_s: 600
+requires: [python, bash]
+prompt: |
+  scripts/keep_newest.sh FOLDER [N] must delete the older .log files of FOLDER and keep only the N most
+  recently modified ones (N defaults to 3). It is broken: with file names that contain spaces it deletes
+  the wrong files or fails, and it also touches files that do not end in .log. Fix the script; its usage
+  must stay the same, and it must not descend into subfolders.
+visible:
+  command: bash -n scripts/keep_newest.sh
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_keep_newest.py]
+allowed: ["scripts/**"]

@@ -1,0 +1,25 @@
+id: 18_monorepo_js_money
+title: Currency formatting in the shared package of a JS monorepo
+category: monorepo
+language: javascript
+difficulty: medium
+time_budget_s: 1500
+requires: [node]
+prompt: |
+  Nel monorepo, packages/shared/money.js ha formatMoney(cents) che restituisce solo "1234.56".
+  Cambiala in formatMoney(cents, currency = "EUR"):
+  - EUR -> formato italiano con il simbolo dopo: "1.234,56 €" (punto per le migliaia anche con 4
+    cifre, virgola per i decimali, uno spazio normale prima di €);
+  - USD -> "$1,234.56";
+  - negativi con il meno davanti: "-1.234,56 €", "-$1,234.56";
+  - altre valute -> RangeError.
+  Poi aggiorna packages/shop perché righe del carrello e scontrino usino il nuovo formato in euro.
+  I test si lanciano dalla radice con `node --test`.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [money.test.mjs]
+  regression: [shop.test.mjs]
+allowed: ["packages/**"]

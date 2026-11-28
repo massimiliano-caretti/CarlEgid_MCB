@@ -1,0 +1,262 @@
+{
+  "extName": {
+    "message": "Explicar com o CarlEgid"
+  },
+  "extDescription": {
+    "message": "Peça ao seu assistente local CarlEgid para explicar, resumir, traduzir ou descrever o que seleciona numa página. Só é enviado o que seleciona ou pergunta."
+  },
+  "actionTitle": {
+    "message": "Perguntar ao CarlEgid sobre esta página"
+  },
+  "menuExplain": {
+    "message": "Explicar com o CarlEgid"
+  },
+  "menuSummarize": {
+    "message": "Resumir"
+  },
+  "menuTranslate": {
+    "message": "Traduzir"
+  },
+  "menuAsk": {
+    "message": "Perguntar ao CarlEgid…"
+  },
+  "menuDescribeImage": {
+    "message": "Descrever esta imagem"
+  },
+  "menuSummarizeLink": {
+    "message": "Resumir esta página"
+  },
+  "menuSummarizeTab": {
+    "message": "Resumir a página aberta"
+  },
+  "labelExplain": {
+    "message": "Explicar"
+  },
+  "labelSummarize": {
+    "message": "Resumir"
+  },
+  "labelTranslate": {
+    "message": "Traduzir"
+  },
+  "labelAsk": {
+    "message": "Pergunta"
+  },
+  "labelDescribeImage": {
+    "message": "Descrever imagem"
+  },
+  "labelSummarizePage": {
+    "message": "Resumir página"
+  },
+  "labelPageQuestion": {
+    "message": "Pergunta sobre a página"
+  },
+  "labelFollowup": {
+    "message": "Seguimento"
+  },
+  "openOptions": {
+    "message": "Opções"
+  },
+  "panelWaiting": {
+    "message": "Selecione texto numa página, clique com o botão direito e escolha «Explicar com o CarlEgid» (ou clique com o botão direito numa imagem ou ligação). A resposta aparece aqui."
+  },
+  "panelNotPaired": {
+    "message": "A extensão ainda não está associada ao CarlEgid: abra as opções e cole o token de CarlEgid Definições > Integrações."
+  },
+  "panelThinking": {
+    "message": "O CarlEgid está a pensar…"
+  },
+  "panelBusy": {
+    "message": "Aguarde que a resposta atual termine."
+  },
+  "panelUsingTool": {
+    "message": "A usar: $TOOL$",
+    "placeholders": {
+      "tool": {
+        "content": "$1"
+      }
+    }
+  },
+  "panelErrorPrefix": {
+    "message": "Erro:"
+  },
+  "panelPermission": {
+    "message": "O CarlEgid pede permissão:"
+  },
+  "panelAllow": {
+    "message": "Permitir uma vez"
+  },
+  "panelDeny": {
+    "message": "Recusar"
+  },
+  "panelStop": {
+    "message": "Parar"
+  },
+  "panelCopy": {
+    "message": "Copiar"
+  },
+  "panelCopied": {
+    "message": "Copiado"
+  },
+  "panelContinue": {
+    "message": "Continuar no CarlEgid"
+  },
+  "panelFollowupPlaceholder": {
+    "message": "Faça outra pergunta…"
+  },
+  "panelSend": {
+    "message": "Enviar"
+  },
+  "panelCancel": {
+    "message": "Cancelar"
+  },
+  "panelAskPrompt": {
+    "message": "A sua pergunta sobre o texto selecionado:"
+  },
+  "panelAskPlaceholder": {
+    "message": "p. ex. Esta afirmação está correta?"
+  },
+  "panelPrivacy": {
+    "message": "Só é enviado ao CarlEgid o que seleciona ou pergunta. A extensão lê uma página apenas quando pergunta sobre ela e nunca age nas páginas."
+  },
+  "panelPageTextSent": {
+    "message": "Com o texto da página"
+  },
+  "panelSelectionSent": {
+    "message": "Com o texto selecionado na página"
+  },
+  "popupTitle": {
+    "message": "Perguntar sobre esta página"
+  },
+  "popupPlaceholder": {
+    "message": "Faça uma pergunta sobre esta página…"
+  },
+  "popupAsk": {
+    "message": "Perguntar"
+  },
+  "popupIncludePage": {
+    "message": "Enviar o texto da página (ou a sua seleção)"
+  },
+  "popupPrivacy": {
+    "message": "Com a sua pergunta são enviados o título e o endereço desta página e, se assinalado, o seu texto, lido apenas quando clica em Perguntar."
+  },
+  "errorNotPaired": {
+    "message": "A extensão não está associada: cole nas opções o token de CarlEgid Definições > Integrações."
+  },
+  "errorUnreachable": {
+    "message": "Não é possível contactar o CarlEgid em $URL$. O motor está em execução?",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Explicar com o CarlEgid: opções"
+  },
+  "optionsPrivacy": {
+    "message": "Privacidade: a extensão envia ao CarlEgid apenas o que seleciona ou pergunta explicitamente (texto selecionado, título e endereço da página, um link ou uma imagem) e, quando pergunta sobre a página, o seu texto. Lê uma página apenas quando clica, nunca sozinha, e nunca clica nem escreve nela."
+  },
+  "optConnection": {
+    "message": "Ligação"
+  },
+  "optEngineUrl": {
+    "message": "Endereço do motor"
+  },
+  "optEngineUrlHelp": {
+    "message": "Endereço do motor do CarlEgid: https://127.0.0.1:8770 neste computador, ou o endereço de rede indicado nas definições do CarlEgid."
+  },
+  "optToken": {
+    "message": "Token de associação"
+  },
+  "optTokenHelp": {
+    "message": "Gere-o no CarlEgid: Definições > Integrações > Gerar um token, e cole-o aqui."
+  },
+  "optInterfaceUrl": {
+    "message": "Endereço da interface (opcional)"
+  },
+  "optInterfaceUrlHelp": {
+    "message": "Usado por «Continuar no CarlEgid». Deixe vazio para usar o anfitrião do motor com a porta da interface."
+  },
+  "optAnswers": {
+    "message": "Respostas"
+  },
+  "optLanguage": {
+    "message": "Idioma das respostas"
+  },
+  "optLanguageAuto": {
+    "message": "O mesmo da interface do CarlEgid"
+  },
+  "optSendImageData": {
+    "message": "Enviar a própria imagem quando o navegador o permitir (caso contrário, só o endereço)"
+  },
+  "optSendPageText": {
+    "message": "As perguntas sobre a página enviam o seu texto (lido apenas quando clica, nesse separador)"
+  },
+  "optSendScreenshot": {
+    "message": "Enviar também uma captura da parte visível da página (para o modelo de visão)"
+  },
+  "optPageHelp": {
+    "message": "A página é lida apenas quando pergunta sobre ela: a pergunta da barra de ferramentas ou \"Resumir a página aberta\". As páginas protegidas pelo navegador (definições, lojas de extensões) nunca são lidas."
+  },
+  "optMenus": {
+    "message": "Itens de menu a mostrar"
+  },
+  "optSave": {
+    "message": "Guardar"
+  },
+  "optSaved": {
+    "message": "Guardado."
+  },
+  "optTest": {
+    "message": "Testar a ligação"
+  },
+  "optTestOk": {
+    "message": "Ligado ao CarlEgid."
+  },
+  "optTestOkUser": {
+    "message": "Ligado ao CarlEgid como $USER$.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorUnreachableTls": {
+    "message": "O CarlEgid não está acessível em $URL$. O motor está em execução? Se estiver, instale uma vez neste navegador a autoridade de certificação local do CarlEgid: abra $CERT$ (veja docs/LOCAL_CERTIFICATE.md).",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "cert": {
+        "content": "$2"
+      }
+    }
+  },
+  "agentToggle": {
+    "message": "Deixar o CarlEgid usar este navegador"
+  },
+  "agentOnStatus": {
+    "message": "Ligado: o CarlEgid pode abrir abas e agir nelas, e nas abas que você compartilhar. Ele pergunta antes de enviar, publicar, comprar ou fazer login, e nunca lê senhas."
+  },
+  "agentOffStatus": {
+    "message": "Desligado: o CarlEgid não pode ver nem usar suas abas. Ligue só enquanto quiser que o CarlEgid trabalhe neste navegador."
+  },
+  "agentShareTab": {
+    "message": "Compartilhar esta aba com o CarlEgid"
+  },
+  "agentUnshareTab": {
+    "message": "Parar de compartilhar esta aba"
+  },
+  "agentStop": {
+    "message": "Parar"
+  },
+  "agentPermissionDenied": {
+    "message": "O CarlEgid precisa de acesso às páginas para agir nelas: o navegador não concedeu."
+  },
+  "agentUnavailable": {
+    "message": "As configurações do CarlEgid não permitem que ele use este navegador (só o do proprietário, quando browser_agent.user_browser não está em off)."
+  },
+  "agentBadgeTitle": {
+    "message": "O CarlEgid está usando este navegador: abra este menu para pará-lo"
+  }
+}

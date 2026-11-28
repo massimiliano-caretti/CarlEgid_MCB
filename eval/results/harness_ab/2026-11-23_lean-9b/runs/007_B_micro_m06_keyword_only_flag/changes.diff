@@ -1,0 +1,31 @@
+ notify/__init__.py | 9 +++++++++
+ notify/send.py     | 2 +-
+ 2 files changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/notify/__init__.py b/notify/__init__.py
+index e69de29..3c386bc 100644
+--- a/notify/__init__.py
++++ b/notify/__init__.py
+@@ -0,0 +1,9 @@
++from .send import send
++
++
++def remind(user: str, task: str) -> str:
++    return send(user=user, message=f"remember {task}", urgent=False)
++
++
++def alarm(user: str, reason: str) -> str:
++    return send(user=user, message=f"ALARM {reason}", urgent=True)
+diff --git a/notify/send.py b/notify/send.py
+index 99fd972..7e28c62 100644
+--- a/notify/send.py
++++ b/notify/send.py
+@@ -1,7 +1,7 @@
+ OUTBOX: list[str] = []
+ 
+ 
+-def send(user: str, message: str, urgent: bool) -> str:
++def send(user: str, message: str, *, urgent: bool = False) -> str:
+     """Queues a message; urgent ones are marked with a leading '!'."""
+     line = f"{'!' if urgent else ''}{user}: {message}"
+     OUTBOX.append(line)

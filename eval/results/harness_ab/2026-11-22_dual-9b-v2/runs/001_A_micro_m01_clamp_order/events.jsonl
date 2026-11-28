@@ -1,0 +1,8 @@
+{"t": 1795378258.008, "type": "status", "text": "Locating the code involved", "key": "Locating the code involved"}
+{"t": 1795378285.353, "type": "attachment"}
+{"t": 1795378285.353, "type": "attachment"}
+{"t": 1795378285.353, "type": "activity", "phase": "working", "label": "", "detail": "", "prompt_tokens": 0, "output_tokens": 0, "num_ctx": 0, "elapsed_s": 27.5}
+{"t": 1795378285.357, "type": "status", "text": "Analysing the problem before acting", "key": "Analysing the problem before acting"}
+{"t": 1795378287.829, "type": "status", "text": "Answer interrupted", "key": "Answer interrupted"}
+{"t": 1795378287.844, "type": "activity", "phase": "done", "label": "", "detail": "", "prompt_tokens": 0, "output_tokens": 0, "num_ctx": 0, "elapsed_s": 30.0, "turn": {"elapsed_s": 30.0, "output_tokens": 0, "tokens_per_s": null, "steps": 0, "phases": {"seconds": {"waiting_loading": 0.0, "permission": 0.0, "prefill": 0.0, "generation": 0.0, "tools_search": 0.0, "tests_review": 0.0, "compaction": 0.0, "other": 30.0}}, "turn_kind": {"kind": "coding", "reason": "the message refers to code", "run_id": "c1c058047a334677a2e1783e286656f7", "votes": true}}}
+{"t": 1795378287.844, "type": "done"}

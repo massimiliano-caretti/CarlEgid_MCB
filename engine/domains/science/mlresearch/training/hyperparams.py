@@ -1,0 +1,225 @@
+"""
+UNS-4: the optional hyperparameters of a LoRA / QLoRA run (finetune_read plan, finetune_run start, the Training page,
+scripts/training/train_lora.py --hyper). Standard library only: the engine, the plan script and the page share it.
+
+  FIELDS              every override with its type, bounds and what the plan does without it (the one catalogue the
+                      tools' argument schema, the page's form and the YAML config are made from)
+  validate(raw)       the overrides normalised; ValueError naming every value out of bounds
+  compatibility(...)  why this plan cannot use them here (installed peft, backend, method), "" when it can
+  resolved(...)       every value the run trains with, overridden or the plan's own (the run's config record)
+
+An absent override leaves the plan exactly as before: the plan and the worker read a value only when it is given.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+ALL_LINEAR = "all-linear"
+DEFAULT_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
+SCHEDULERS = ("linear", "cosine", "cosine_with_restarts", "polynomial", "constant", "constant_with_warmup",
+              "inverse_sqrt")
+OPTIMIZERS = ("default", "adamw_torch", "adamw_torch_fused", "adafactor", "sgd", "adamw_bnb_8bit",
+              "paged_adamw_8bit", "paged_adamw_32bit")
+BNB_OPTIMIZERS = ("adamw_bnb_8bit", "paged_adamw_8bit", "paged_adamw_32bit")
+MODULE_NAME = re.compile(r"^[A-Za-z_][\w.]{0,63}$")
+MAX_TARGETS = 32
+# The first peft release with each option (its LoraConfig field / helper)
+PEFT_SINCE = {"use_rslora": (0, 7), "use_dora": (0, 9), "loftq": (0, 10)}
+
+
+class Field:
+    """One override (a plain class: no dataclass generation at import, the tools' specs import this module)."""
+
+    __slots__ = ("kind", "summary", "default", "brief", "low", "high", "choices")
+
+    def __init__(self, kind: str, summary: str, default: str, brief: str, low: float | None = None,
+                 high: float | None = None, choices: tuple[str, ...] = ()):
+        self.kind = kind                   # number | integer | boolean | choice | modules
+        self.summary = summary             # the page's label
+        self.default = default             # what the plan does without the override (shown, never applied)
+        self.brief = brief                 # the tools' argument description (find_tools: kept short)
+        self.low, self.high, self.choices = low, high, choices
+
+
+FIELDS: dict[str, Field] = {
+    "learning_rate": Field("number", "Peak learning rate", "2e-4", "absent 2e-4", 1e-7, 1e-2),
+    "lora_alpha": Field("integer", "LoRA alpha (scaling = alpha / rank)", "2 x rank", "absent 2 x rank", 1, 4096),
+    "lora_dropout": Field("number", "Dropout on the LoRA input", "0.05 (unsloth backend: 0)", "absent 0.05", 0.0, 0.5),
+    "target_modules": Field("modules", "Linear modules that get an adapter, or all-linear",
+                            "all-linear (unsloth backend: the 7 attention and MLP projections)",
+                            "module names or [all-linear] (absent)"),
+    "use_dora": Field("boolean", "DoRA: weight-decomposed LoRA (more memory, slower steps)", "off", "DoRA"),
+    "use_rslora": Field("boolean", "Rank-stabilised LoRA: scaling alpha / sqrt(rank)", "off", "rank-stabilised LoRA"),
+    "loftq": Field("boolean", "LoftQ initialisation of the adapter against the 4-bit base (QLoRA only)", "off",
+                   "LoftQ init, QLoRA only"),
+    "lr_scheduler": Field("choice", "Learning-rate schedule", "cosine", "absent cosine", choices=SCHEDULERS),
+    "optimizer": Field("choice", "Optimizer (the HF Trainer's names)",
+                       "mlresearch.training_optimizer, else the Trainer's default", "absent: the plan's",
+                       choices=OPTIMIZERS),
+    "warmup_ratio": Field("number", "Share of the steps spent warming up", "0.05", "absent 0.05", 0.0, 0.5),
+    "gradient_accumulation": Field("integer", "Batches per optimizer step", "16 examples per step / batch",
+                                   "absent 16 / batch", 1, 1024),
+    "weight_decay": Field("number", "AdamW weight decay", "0 (the Trainer's default)", "absent 0", 0.0, 1.0),
+    "max_grad_norm": Field("number", "Gradient clipping norm (0 = none)", "1.0 (the Trainer's default)",
+                           "absent 1.0", 0.0, 100.0),
+}
+
+
+# --------------------------------------------------------------------------- #
+# Validation
+# --------------------------------------------------------------------------- #
+
+def _targets(value: Any) -> Any:
+    """target_modules: a list of names (or a comma-separated text); ["all-linear"] / "all-linear" -> ALL_LINEAR."""
+    names = [part.strip() for part in value.split(",")] if isinstance(value, str) else value
+    if not isinstance(names, (list, tuple)) or not names:
+        raise ValueError("a list of module names, or all-linear")
+    names = [str(name).strip() for name in names if str(name).strip()]
+    if names == [ALL_LINEAR]:
+        return ALL_LINEAR
+    bad = [name for name in names if not MODULE_NAME.match(name)]
+    if bad or not names or len(names) > MAX_TARGETS:
+        raise ValueError(f"1 to {MAX_TARGETS} module names such as q_proj (not {', '.join(bad) or 'none'})")
+    return list(dict.fromkeys(names))
+
+
+def _one(name: str, field: Field, value: Any) -> Any:
+    if field.kind == "boolean":
+        if isinstance(value, bool):
+            return value
+        raise ValueError("true or false")
+    if field.kind == "choice":
+        if str(value) in field.choices:
+            return str(value)
+        raise ValueError(f"one of {', '.join(field.choices)}")
+    if field.kind == "modules":
+        return _targets(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError("a number")
+    try:
+        number = float(value)
+    except ValueError:
+        raise ValueError("a number") from None
+    if field.kind == "integer":
+        if number != int(number):
+            raise ValueError("a whole number")
+        number = int(number)
+    if not (field.low <= number <= field.high):
+        raise ValueError(f"between {field.low:g} and {field.high:g}")
+    return number
+
+
+def validate(raw: dict | None) -> dict:
+    """The given overrides, normalised (absent / None keys left out); ValueError lists every refused value."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("hyperparameters: a mapping of name -> value")
+    clean, problems = {}, []
+    for name, value in raw.items():
+        field = FIELDS.get(name)
+        if field is None:
+            problems.append(f"{name}: unknown (known: {', '.join(FIELDS)})")
+            continue
+        if value is None:
+            continue
+        try:
+            clean[name] = _one(name, field, value)
+        except ValueError as exc:
+            problems.append(f"{name}: {exc}")
+    if problems:
+        raise ValueError("hyperparameters refused: " + "; ".join(problems))
+    return clean
+
+
+def of_arguments(args: dict) -> dict:
+    """The overrides among a tool call's (or a page form's) arguments, validated."""
+    return validate({name: args[name] for name in FIELDS if args.get(name) is not None})
+
+
+# --------------------------------------------------------------------------- #
+# What the installed packages, the backend and the method allow
+# --------------------------------------------------------------------------- #
+
+def _version(text: Any) -> tuple[int, ...]:
+    parts = []
+    for piece in str(text or "").split(".")[:2]:
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def compatibility(hyper: dict, method: str, backend: str, packages: dict, accelerator: str,
+                  has_safetensors: bool = True) -> str:
+    """Why these overrides cannot run with this plan here ("" = they can). Nothing is installed or substituted."""
+    peft = packages.get("peft")
+    for name, since in PEFT_SINCE.items():
+        if hyper.get(name) and peft and peft != "unknown" and _version(peft) < since:
+            return f"{name} needs peft >= {'.'.join(map(str, since))} (installed: {peft})"
+    if backend == "unsloth":
+        for name in ("use_dora", "loftq"):
+            if hyper.get(name):
+                return (f"{name} is not offered by the unsloth backend's loader: choose the carlegid, peft or liger "
+                        "backend (mlresearch.training_backend)")
+        if hyper.get("target_modules") == ALL_LINEAR:
+            return "the unsloth backend takes a list of module names, not all-linear"
+    if hyper.get("loftq"):
+        if method != "qlora":
+            return ("LoftQ initialises the adapter against the 4-bit base: this plan trains a 16-bit base (lora), "
+                    "where LoftQ does nothing useful")
+        if hyper.get("use_dora"):
+            return "LoftQ with DoRA is not supported by peft's LoftQ initialisation"
+        if not has_safetensors:
+            return "LoftQ reads the base weights from *.safetensors files: this model folder has none"
+    optimizer = hyper.get("optimizer")
+    if optimizer in BNB_OPTIMIZERS and (accelerator != "cuda" or not packages.get("bitsandbytes")):
+        return f"optimizer {optimizer} needs bitsandbytes on an NVIDIA (CUDA) GPU"
+    return ""
+
+
+# --------------------------------------------------------------------------- #
+# The values a run trains with
+# --------------------------------------------------------------------------- #
+
+def resolved(plan: dict, hyper: dict) -> dict:
+    """Every hyperparameter of the run: the override, else what the plan and the worker use without one."""
+    unsloth = plan.get("backend") == "unsloth"
+    return {"learning_rate": plan.get("learning_rate"), "lora_alpha": plan.get("lora_alpha"),
+            "lora_dropout": hyper.get("lora_dropout", 0.0 if unsloth else 0.05),
+            "target_modules": hyper.get("target_modules", list(DEFAULT_TARGETS) if unsloth else ALL_LINEAR),
+            "use_dora": bool(hyper.get("use_dora", False)), "use_rslora": bool(hyper.get("use_rslora", False)),
+            "loftq": bool(hyper.get("loftq", False)), "lr_scheduler": hyper.get("lr_scheduler", "cosine"),
+            "optimizer": plan.get("optim") or "default", "warmup_ratio": hyper.get("warmup_ratio", 0.05),
+            "gradient_accumulation": plan.get("grad_accum"), "weight_decay": hyper.get("weight_decay", 0.0),
+            "max_grad_norm": hyper.get("max_grad_norm", 1.0)}
+
+
+def describe() -> list[dict]:
+    """The catalogue for a form: name, kind, summary, bounds or choices, and the plan's own choice."""
+    rows = []
+    for name, field in FIELDS.items():
+        row: dict[str, Any] = {"name": name, "kind": field.kind, "summary": field.summary, "default": field.default}
+        if field.low is not None:
+            row.update(min=field.low, max=field.high)
+        if field.choices:
+            row["choices"] = list(field.choices)
+        rows.append(row)
+    return rows
+
+
+def schema_properties() -> dict:
+    """
+    The JSON Schema properties of the overrides (the tools' operation arguments, read through find_tools): short, the
+    bounds left to validate(), which names them in its refusal.
+    """
+    props: dict[str, dict] = {}
+    for name, field in FIELDS.items():
+        if field.kind == "modules":
+            props[name] = {"type": "array", "items": {"type": "string"}, "description": field.brief}
+            continue
+        props[name] = {"type": "string" if field.kind == "choice" else field.kind, "description": field.brief}
+        if field.choices:
+            props[name]["enum"] = list(field.choices)
+    return props

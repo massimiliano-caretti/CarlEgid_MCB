@@ -1,0 +1,5 @@
+title: Refactoring di codice duplicato
+prompt: users.py e orders.py contengono la stessa validazione dell'email copiata due
+  volte. Spostala in un nuovo modulo validators.py come funzione is_valid_email(email)
+  e usala in entrambi i file. Il comportamento non deve cambiare.
+check: pytest

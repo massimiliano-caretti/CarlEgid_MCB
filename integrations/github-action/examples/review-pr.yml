@@ -1,0 +1,55 @@
+# "Review this PR" with CarlEgid on a self-hosted runner of the owner's computer.
+# Copy into .github/workflows/ of the repository to review. The engine runs on the same computer as the runner
+# (nothing listens to the Internet); CarlEgid only reads (plan mode, read tools); the review is posted by gh in a
+# separate step, with the workflow's own token: the action itself never pushes, commits or comments.
+name: CarlEgid review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write          # gh pr comment only
+
+concurrency:
+  group: carlegid-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: [self-hosted, carlegid]          # the labels given to the runner on the owner's computer
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The diff of the pull request
+        run: git diff "origin/${{ github.base_ref }}...HEAD" > "$RUNNER_TEMP/pr.diff"
+
+      - name: CarlEgid reviews the diff
+        id: review
+        # In the CarlEgid repository itself: uses: ./integrations/github-action
+        uses: OWNER/CarlEgid/integrations/github-action@main
+        with:
+          engine-url: https://127.0.0.1:8770
+          token: ${{ secrets.CARLEGID_TOKEN }}
+          prompt: >-
+            Review this pull request diff: bugs, risky changes, missing tests. Be concrete, cite file and line,
+            and finish with a one-line verdict.
+          context-file: ${{ runner.temp }}/pr.diff
+          permission-mode: plan
+          allowed-tools: read_file,search_code,list_directory
+          max-turns: "25"
+          output-format: json
+          fail-on-error: "false"
+
+      - name: Post the review as a comment
+        if: steps.review.outputs.exit-code == '0' && steps.review.outputs.result != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW: ${{ steps.review.outputs.result }}
+        run: |
+          printf '### CarlEgid review\n\n%s\n' "$REVIEW" > "$RUNNER_TEMP/review.md"
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/review.md"

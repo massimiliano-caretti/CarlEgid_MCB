@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- CarlEgid mark, simplified for the 16 px editor title bar (same shape and colours as media/carlegid.svg) -->
+  <defs><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dc2626"/><stop offset="1" stop-color="#f43f5e"/></linearGradient><linearGradient id="ge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#38bdf8"/></linearGradient><mask id="me"><rect x="-100" y="-100" width="200" height="200" fill="#fff"/><rect x="36" y="-29" width="60" height="16" fill="#000"/><rect x="36" y="13" width="60" height="16" fill="#000"/></mask></defs>
+  <g transform="translate(8,8) scale(0.09)"><path d="M -8 -80 A 80 80 0 0 0 -8 80 V 40 A 40 40 0 0 1 -8 -40 Z" fill="#e11d48"/><mask id="mb"><rect x="-100" y="-100" width="200" height="200" fill="#fff"/><rect x="34" y="-34" width="60" height="20" fill="#000"/><rect x="34" y="14" width="60" height="20" fill="#000"/></mask><path d="M 8 -80 A 80 80 0 0 1 8 80 Z" fill="#2563eb" mask="url(#mb)"/></g>
+</svg>

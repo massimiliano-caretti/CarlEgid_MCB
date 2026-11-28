@@ -1,0 +1,293 @@
+"""
+Who can do what when several people use CarlEgid together.
+
+Two levels:
+  owner         whoever uses CarlEgid from this computer, or an account with the
+                "admin" role. Has every power: access to the computer (code, shell,
+                desktop, email), any file, settings, backups, users.
+  user          an account connected from another device of the network. Has its own
+                chats, memory, documents and generations, but no access to the
+                computer: the agent can use only the files of its chats and open
+                only public sites.
+
+Nobody enters from the network as a guest: the guest is the owner at their computer.
+Requests from the Internet (public addresses) are always refused.
+"""
+
+from __future__ import annotations
+
+import functools
+import ipaddress
+import socket
+from dataclasses import dataclass
+from typing import Any, Callable, Iterable
+from urllib.parse import urlsplit
+
+from starlette.requests import HTTPConnection
+
+from engine.core.i18n import msg
+from engine.core.platform.network import is_local_network, is_this_computer
+
+ROLE_ADMIN = "admin"
+ROLE_USER = "user"
+ROLES = (ROLE_ADMIN, ROLE_USER)
+
+
+@dataclass(frozen=True)
+class Access:
+    user: dict[str, Any] | None
+    local: bool                       # request from this computer
+
+    @property
+    def user_id(self) -> str | None:
+        return self.user["id"] if self.user else None
+
+    @property
+    def owner(self) -> bool:
+        """An admin account, or this computer with nobody signed in. A signed-in USER account is never the owner, from
+        this computer too (live 2026-11-06: another account, signed in at the owner's PC, got the owner's person's
+        inner life)."""
+        if self.user:
+            return self.user.get("role") == ROLE_ADMIN
+        return self.local
+
+    @property
+    def restricted(self) -> bool:
+        return not self.owner
+
+
+def client_host(connection: HTTPConnection) -> str | None:
+    return connection.client.host if connection.client else None
+
+
+def is_local_request(connection: HTTPConnection) -> bool:
+    return is_this_computer(client_host(connection))
+
+
+def user_is_owner(user: dict[str, Any] | None) -> bool:
+    """For scheduled tasks (no HTTP request): the guest is the owner."""
+    return user is None or user.get("role") == ROLE_ADMIN
+
+
+# Routes reachable from the network without signing in (the others require an account)
+PUBLIC_PATHS = {"/api/health", "/api/version", "/api/tls/authority.crt", "/api/config", "/api/auth/login", "/api/auth/register", "/api/auth/me"}
+
+
+def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, Any] | None]) -> tuple[int, str] | None:
+    """
+    Check shared by every request: None when the request can go on, otherwise
+    (HTTP code, reason). `find_user` is called only when needed (requests from the network).
+    """
+    host = client_host(connection)
+    if is_this_computer(host):
+        return None
+    server = connection.scope.get("server")
+    if not is_local_network(host, str(server[0]) if server else None):      # LAN, or a peer of this computer's VPN
+        return 403, msg("CarlEgid accepts connections only from the local network")
+    path = connection.url.path
+    if path in PUBLIC_PATHS or path.startswith("/v1/"):       # /v1 has its own API key
+        return None
+    if path.startswith("/api/browser/"):                     # browser extension: its own pairing token (routes_browser.py)
+        return None
+    if connection.scope.get("method") == "GET" and path.startswith("/api/shared/"):
+        return None                                           # shared read-only chats: the link is the key
+    if connection.scope.get("method") == "GET" and path.startswith("/a/"):
+        return None                                           # artifact pages: the key in the address, or 404
+    # Files by id are secret links (images in <img> tags send no headers)
+    if (connection.scope.get("method") == "GET" and path.startswith("/api/files/") and path.count("/") == 3
+            and not path.endswith("/by-path")):
+        return None
+    if find_user() is None:
+        return 401, msg("Sign-in required: sign in with your account")
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Reverse proxies (server.trusted_proxy)
+# ---------------------------------------------------------------------------
+# A request from this computer counts as the owner. Behind a reverse proxy on this computer (nginx, Caddy, `tailscale
+# serve`) every request would arrive from 127.0.0.1, so the proxy must be named in server.trusted_proxy: its
+# X-Forwarded-For then gives the real client, which follows the normal rules. With no trusted proxy (the default) a
+# request from this computer carrying proxy headers is refused instead of being taken for the owner; the headers of
+# any other peer are ignored (anybody can write them).
+
+PROXY_HEADERS = ("x-forwarded-for", "forwarded", "x-real-ip")
+FORWARDED_SCOPE_KEY = "carlegid.forwarded"      # set on a request whose client was given by a trusted proxy
+
+
+def trusted_networks(values: Iterable[str] | None) -> tuple:
+    """server.trusted_proxy as networks (an address is a /32 or /128 network); invalid entries are skipped."""
+    networks = []
+    for value in values or ():
+        try:
+            networks.append(ipaddress.ip_network(str(value).strip(), strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
+def _hop_address(value: str):
+    """One X-Forwarded-For entry as an address ("1.2.3.4", "1.2.3.4:5678", "[::1]:80", "::1"); None if invalid."""
+    value = value.strip().strip('"')
+    if value.startswith("["):
+        value = value[1:value.find("]")] if "]" in value else value[1:]
+    elif value.count(":") == 1:
+        value = value.split(":", 1)[0]
+    try:
+        address = ipaddress.ip_address(value.split("%", 1)[0])
+    except ValueError:
+        return None
+    return address.ipv4_mapped if address.version == 6 and address.ipv4_mapped else address
+
+
+def _trusted(address, networks: tuple) -> bool:
+    return address is not None and any(address.version == network.version and address in network
+                                       for network in networks)
+
+
+def forwarded_client(peer: str | None, headers, networks: tuple) -> tuple[str | None, tuple[int, str] | None]:
+    """
+    (client, problem): the address the access rules must use for this request, or the reason to refuse it.
+      - peer not a trusted proxy: the peer itself; refused when it is this computer and carries proxy headers
+        (an untrusted proxy: its clients would be taken for the owner);
+      - trusted proxy: the rightmost X-Forwarded-For entry that is not a trusted proxy (the entries on its left were
+        written by the client); a proxy on another computer cannot make its client this computer.
+    """
+    has_proxy_headers = any(name in headers for name in PROXY_HEADERS)
+    peer_address = _hop_address(peer or "")
+    if not _trusted(peer_address, networks):
+        if has_proxy_headers and is_this_computer(peer):
+            return peer, (403, msg("Request through a reverse proxy refused: name the proxy in server.trusted_proxy "
+                                   "(otherwise its clients would count as the owner of this computer)"))
+        return peer, None
+    chain = [item for value in headers.getlist("x-forwarded-for") for item in value.split(",") if item.strip()]
+    if not chain:
+        if has_proxy_headers:
+            return peer, (403, msg("Request through a reverse proxy refused: the proxy must send X-Forwarded-For"))
+        return peer, None                              # the proxy's computer itself, connected directly
+    client = None
+    for hop in reversed(chain):
+        client = _hop_address(hop)
+        if client is None:
+            return peer, (400, msg("Invalid X-Forwarded-For header"))
+        if not _trusted(client, networks):
+            break
+    if is_this_computer(str(client)) and not is_this_computer(peer):
+        client = peer_address                          # "127.0.0.1" from a proxy on another computer is that computer
+    return str(client), None
+
+
+# ---------------------------------------------------------------------------
+# Browser protections: DNS rebinding (Host) and cross-site requests (Origin)
+# ---------------------------------------------------------------------------
+# A web page cannot read the API (CORS), but without these checks it could still drive it: with DNS rebinding its
+# own name points to 127.0.0.1 (the request then carries the attacker's Host), and a "simple" cross-site POST
+# (text/plain, form) reaches the routes without a preflight. Clients that are not browsers (CLI, VS Code, scripts)
+# send no Origin and use an address of this computer, so they are not affected.
+
+LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+TEST_CLIENT_HOST = "testserver"            # Starlette's TestClient (only when the request really comes from it)
+
+
+def split_host(value: str | None) -> str:
+    """Host name of a Host header or URL netloc, lowercase, without port and IPv6 brackets."""
+    value = (value or "").strip().lower()
+    if value.startswith("["):
+        return value[1:value.find("]")] if "]" in value else value[1:]
+    if value.count(":") == 1:
+        value = value.split(":", 1)[0]
+    return value.rstrip(".")
+
+
+@functools.lru_cache(maxsize=1)
+def machine_names() -> frozenset[str]:
+    """Names of this computer (its host name and the mDNS form name.local)."""
+    try:
+        name = socket.gethostname().strip().lower().rstrip(".")
+    except OSError:
+        return frozenset()
+    if not name:
+        return frozenset()
+    short = name.split(".", 1)[0]
+    return frozenset({name, short, f"{short}.local"})
+
+
+def is_own_host(host: str, *, lan_access: bool, server_address: str | None = None,
+                extra_names: Iterable[str] = ()) -> bool:
+    """True when `host` (a Host header value) names this computer: loopback, its own addresses or names."""
+    name = split_host(host)
+    if not name:
+        return False
+    try:
+        address = ipaddress.ip_address(name)
+    except ValueError:
+        address = None
+    if address is not None:
+        mapped = address.ipv4_mapped if address.version == 6 else None
+        if address.is_loopback or address.is_unspecified or (mapped is not None and mapped.is_loopback):
+            return True                             # 0.0.0.0 too: browsers send it to this computer (no DNS involved)
+        # The address the connection arrived on is this computer's by definition (also secondary network cards)
+        return lan_access and (is_this_computer(name) or (server_address is not None and split_host(server_address) == name))
+    if name in LOOPBACK_NAMES or name.endswith(".localhost"):
+        return True
+    return name in machine_names() or name in {split_host(n) for n in extra_names}
+
+
+def is_interface_origin(origin: str, *, interface_port: int, lan_access: bool, server_address: str | None = None,
+                        extra_names: Iterable[str] = ()) -> bool:
+    """The origin of the CarlEgid web interface (any address of this computer, the interface port)."""
+    try:
+        parts = urlsplit(origin or "")
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https") or port != interface_port or not parts.hostname:
+        return False
+    return is_own_host(parts.hostname if ":" not in parts.hostname else f"[{parts.hostname}]", lan_access=lan_access,
+                       server_address=server_address, extra_names=extra_names)
+
+
+def _from_test_client(connection: HTTPConnection) -> bool:
+    """Starlette's TestClient marks its requests with this extension; uvicorn never sets it."""
+    return "http.response.debug" in (connection.scope.get("extensions") or {})
+
+
+def _same_origin_as_host(origin: str, host: str | None, extra_names: Iterable[str]) -> bool:
+    """The Origin names the host the request was sent to, and that host is one of server.allowed_hosts."""
+    try:
+        name = (urlsplit(origin or "").hostname or "").lower().rstrip(".")
+    except ValueError:
+        return False
+    return bool(name) and name == split_host(host) and name in {split_host(n) for n in extra_names}
+
+
+def browser_problem(connection: HTTPConnection, *, interface_port: int, lan_access: bool,
+                    extension_origin: Callable[[str], bool] | None = None,
+                    extra_names: Iterable[str] = ()) -> tuple[int, str] | None:
+    """
+    Host and Origin check shared by every request (None = it can go on):
+      - the Host must be an address or name of this computer (DNS rebinding);
+      - requests that change something (and WebSockets) carrying an Origin must come from the CarlEgid interface
+        (or, on /api/browser/, from the browser extension): other web pages are refused (cross-site requests).
+    """
+    headers = connection.headers
+    server = connection.scope.get("server")
+    server_address = str(server[0]) if server else None
+    host = headers.get("host")
+    if host is not None:
+        own = is_own_host(host, lan_access=lan_access, server_address=server_address, extra_names=extra_names)
+        if not own and not (split_host(host) == TEST_CLIENT_HOST and _from_test_client(connection)):
+            return 403, msg("Request refused: CarlEgid answers only at the addresses of this computer")
+    origin = headers.get("origin")
+    method = connection.scope.get("method") or "GET"
+    if origin is None or (connection.scope["type"] == "http" and method in SAFE_METHODS):
+        return None
+    if is_interface_origin(origin, interface_port=interface_port, lan_access=lan_access, server_address=server_address,
+                           extra_names=extra_names):
+        return None
+    if connection.scope.get(FORWARDED_SCOPE_KEY) and _same_origin_as_host(origin, host, extra_names):
+        return None                    # through a trusted proxy: the page it serves at one of the allowed_hosts names
+    if extension_origin is not None and connection.url.path.startswith("/api/browser/") and extension_origin(origin):
+        return None
+    return 403, msg("Request refused: it comes from a web page that is not the CarlEgid interface")

@@ -1,0 +1,51 @@
+# Contrast prompts (detailed style). Line N is paired with line N of verbosity_succinct.txt.
+Explain in detail what a hash table is, how hashing and collisions work, and give a worked example.
+Give a thorough explanation of why airplanes fly, covering lift, wing shape, angle of attack and common misconceptions.
+Write a detailed multi-paragraph explanation of photosynthesis, including the light and dark reactions.
+Explain at length what a compiler does, walking through each stage from parsing to code generation.
+Describe in depth what causes the seasons, with the role of axial tilt, sunlight angle and day length.
+Give an extensive explanation of inflation: its causes, how it is measured, and its effects on people.
+Explain carefully what a mutex is, why it is needed, how it is used, and what can go wrong with examples.
+Describe DNA in detail: its structure, how it stores information, and how it is copied.
+Give a complete, step-by-step explanation of why the sky is blue, including Rayleigh scattering and sunsets.
+Explain latency thoroughly, how it differs from bandwidth, where it comes from, and how to reduce it.
+Write a detailed guide to REST APIs: resources, verbs, status codes, statelessness and a full example.
+Explain at length the difference between RAM and storage, with analogies, speeds, costs and use cases.
+Give an in-depth description of what an operating system does, covering processes, memory, files and devices.
+Explain gradient descent in detail, with the intuition, the update rule, learning rates and pitfalls.
+Describe black holes thoroughly: how they form, event horizons, Hawking radiation and how we observe them.
+Explain git rebase in depth, with diagrams in words, comparisons to merge, and when to avoid it.
+Give a detailed explanation of how a solar panel turns sunlight into electricity, step by step.
+Explain vaccines at length: how they train the immune system, the different types, and how they are tested.
+Describe in detail what a firewall does, the kinds of firewalls, rules, and typical configurations.
+Write a thorough essay on the purpose of unit tests, with examples, best practices and common mistakes.
+Explain entropy in depth, from thermodynamics to information theory, with several concrete examples.
+Give a detailed explanation of load balancers: algorithms, health checks, layers 4 and 7, and trade-offs.
+Explain thoroughly what a DNS resolver does, walking through a full lookup from root servers to the answer.
+Describe supply and demand in detail, with curves, equilibrium, shifts and real-world examples.
+Explain at length why we sleep, covering memory, repair, hormones and what happens when we do not.
+Explain recursion carefully, with a step-by-step trace, a real-world analogy and a discussion of base cases.
+Give a detailed explanation of API keys: what they are, how they are issued, stored, rotated and secured.
+Write an extensive introduction to machine learning, covering supervised, unsupervised and reinforcement learning.
+Explain the greenhouse effect in depth, with the physics of radiation, the main gases and the consequences.
+Describe software containers thoroughly, how they differ from virtual machines, and how images and layers work.
+Explain prime numbers in detail, their properties, how to test for them, and why they matter in cryptography.
+Give a thorough explanation of what HTTPS adds over HTTP, covering TLS handshakes, certificates and threats.
+Explain database indexes at length, with B-trees, query plans, write costs and examples of good and bad indexes.
+Describe neural networks in depth: neurons, layers, activation functions, training and a small worked example.
+Explain compound interest thoroughly, with the formula, a year-by-year example and comparisons to simple interest.
+Give a detailed overview of the immune system, its innate and adaptive parts, and how they cooperate.
+Explain virtual machines at length: hypervisors, isolation, performance costs and typical uses.
+Explain in depth why metals conduct electricity, covering free electrons, band theory and temperature effects.
+Describe in detail what a CPU cache does, cache levels, cache lines, misses and their effect on performance.
+Write a thorough explanation of functions in programming, with parameters, return values, scope and examples.
+Explain plate tectonics at length: the plates, their boundaries, earthquakes, volcanoes and the evidence for it.
+Give a detailed explanation of encryption, symmetric and asymmetric keys, and how they are used together.
+Describe microservices thoroughly, their benefits, their costs, communication patterns and when to avoid them.
+Explain in depth how the speed of light is used in physics, from relativity to measuring astronomical distances.
+Explain garbage collectors in detail: reference counting, tracing, generations, pauses and tuning.
+Write a detailed explanation of what an algorithm is, with history, properties, examples and complexity.
+Describe recessions at length: how they are defined, their causes, their effects and how governments respond.
+Explain thoroughly what a router does, covering routing tables, packets, NAT and home versus internet routers.
+Give an in-depth explanation of threads in computing, with scheduling, shared memory, races and examples.
+Explain evolution by natural selection in detail, with variation, inheritance, selection pressure and examples.

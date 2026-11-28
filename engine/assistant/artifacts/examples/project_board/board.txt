@@ -1,0 +1,9 @@
+note: Ideas for the garden
+note: Herbs near the kitchen
+note: Tomatoes in the sun
+box: Buy seeds
+box: Prepare the soil
+box: Plant in April
+arrow: Buy seeds -> Prepare the soil
+arrow: Prepare the soil -> Plant in April
+text: Spring plan

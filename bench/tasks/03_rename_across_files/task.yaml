@@ -1,0 +1,4 @@
+title: Rinomina in piu' file
+prompt: Rinomina la funzione calc_total in compute_total in tutto il progetto (definizione
+  e ogni uso), senza cambiarne il comportamento.
+check: pytest

@@ -1,0 +1,189 @@
+// The document kind, HTML back to Markdown (the editor's Save): CarlEgidMarkdown.fromNode(element) -> text in the
+// Markdown the document kind renders (markdown.py): headings, paragraphs, hard breaks, **bold**, *italic*,
+// ++underline++, ~~strike~~, ==mark==, `code`, links, images, math (its data-tex), lists (nested, numbered, tasks),
+// quotes, fenced code, pipe tables with alignment, rules. Works on any DOM-like tree (nodeType, nodeName,
+// childNodes, getAttribute, textContent), so it runs in a page and in node's tests alike. Unknown elements give
+// their content; scripts, styles and buttons give nothing.
+(function (root) {
+  "use strict";
+  var BLOCKS = { P: 1, DIV: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1,
+                 TABLE: 1, HR: 1, SECTION: 1, ARTICLE: 1, MAIN: 1, HEADER: 1, FOOTER: 1, FIGURE: 1, ASIDE: 1, NAV: 1 };
+  var SKIP = { SCRIPT: 1, STYLE: 1, BUTTON: 1, TEMPLATE: 1, SELECT: 1, TEXTAREA: 1, NOSCRIPT: 1 };
+  var MARKS = { STRONG: "**", B: "**", EM: "*", I: "*", DEL: "~~", S: "~~", STRIKE: "~~", INS: "++", U: "++", MARK: "==" };
+
+  function name(node) { return String(node.nodeName || "").toUpperCase(); }
+  function attr(node, key) { return node.getAttribute ? node.getAttribute(key) || "" : ""; }
+  function kids(node) { return Array.prototype.slice.call(node.childNodes || []); }
+  function isBlock(node) {
+    if (node.nodeType !== 1) return false;
+    var tag = name(node);
+    if (tag === "MATH") return attr(node, "display") === "block";
+    if (/\bmath-block\b/.test(attr(node, "class"))) return true;
+    return !!BLOCKS[tag];
+  }
+  function escapeText(text) {
+    return text.replace(/([\\`*_[\]<>$|])/g, "\\$1").replace(/(~~|==|\+\+)/g, function (m) { return "\\" + m.charAt(0) + m.charAt(1); });
+  }
+  function escapeStart(line) {
+    return line.replace(/^(\s*)([#>+-]|\d+[.)])(?=\s)/, function (all, space, mark) { return space + "\\" + mark; });
+  }
+
+  // ----- inline ------------------------------------------------------------------------------------------------
+  function inline(node) {
+    var out = "";
+    kids(node).forEach(function (child) { out += inlineNode(child); });
+    return out;
+  }
+  function wrap(text, mark) {
+    var match = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+    return match[2] ? match[1] + mark + match[2] + mark + match[3] : text;
+  }
+  function inlineNode(node) {
+    if (node.nodeType === 3) return escapeText(String(node.nodeValue || node.textContent || "").replace(/[\s\u00a0]+/g, " "));
+    if (node.nodeType !== 1) return "";
+    var tag = name(node);
+    if (SKIP[tag]) return "";
+    if (tag === "BR") return "\\\n";
+    if (tag === "INPUT") return "";
+    if (attr(node, "data-tex")) {
+      var tex = attr(node, "data-tex");
+      return isBlock(node) ? "\n$$\n" + tex + "\n$$\n" : "$" + tex + "$";
+    }
+    if (tag === "CODE") {
+      var code = String(node.textContent || "").replace(/\n/g, " "), ticks = "`";
+      while (code.indexOf(ticks) >= 0) ticks += "`";
+      return code ? ticks + (code.charAt(0) === "`" ? " " : "") + code + (code.slice(-1) === "`" ? " " : "") + ticks : "";
+    }
+    if (tag === "A") {
+      var label = inline(node).trim(), href = attr(node, "href");
+      if (!href) return label;
+      return "[" + (label || href) + "](" + href.replace(/[()\s]/g, function (c) { return encodeURIComponent(c); }) + ")";
+    }
+    if (tag === "IMG") {
+      var src = attr(node, "src");
+      return src ? "![" + attr(node, "alt").replace(/[[\]]/g, "") + "](" + src.replace(/[()\s]/g, function (c) { return encodeURIComponent(c); }) + ")" : "";
+    }
+    var mark = MARKS[tag], style = attr(node, "style");
+    var text = inline(node);
+    if (!mark && /font-weight:\s*(bold|[6-9]00)/.test(style)) mark = "**";
+    if (!mark && /font-style:\s*italic/.test(style)) mark = "*";
+    if (!mark && /text-decoration[^;]*line-through/.test(style)) mark = "~~";
+    if (!mark && /text-decoration[^;]*underline/.test(style)) mark = "++";
+    return mark ? wrap(text, mark) : text;
+  }
+
+  // ----- blocks ------------------------------------------------------------------------------------------------
+  // the children of a container as Markdown blocks; inline runs between blocks become paragraphs
+  function blocks(node, out) {
+    var run = [];
+    function flush() {
+      if (!run.length) return;
+      var text = run.map(inlineNode).join("");
+      paragraph(text, out);
+      run = [];
+    }
+    kids(node).forEach(function (child) {
+      if (child.nodeType === 1 && SKIP[name(child)]) return;
+      if (isBlock(child)) { flush(); block(child, out); } else run.push(child);
+    });
+    flush();
+    return out;
+  }
+  function paragraph(text, out) {
+    var lines = text.replace(/[ \t]+\n/g, "\n").split("\n").map(function (line) { return escapeStart(line.trim()); });
+    var body = lines.join("\n").replace(/^(\\\n)+|(\\\n?)+$/g, "").trim();
+    if (body) out.push(body);
+  }
+  function block(node, out) {
+    var tag = name(node);
+    if (/^H[1-6]$/.test(tag)) {
+      var text = inline(node).replace(/\\\n/g, " ").replace(/\s+/g, " ").trim();
+      if (text) out.push(new Array(+tag.charAt(1) + 1).join("#") + " " + text);
+      return;
+    }
+    if (tag === "HR") { out.push("---"); return; }
+    if (tag === "PRE") {
+      var codeNode = kids(node).filter(function (c) { return name(c) === "CODE"; })[0], cls = codeNode ? attr(codeNode, "class") : "";
+      var lang = (/language-([\w+#.-]+)/.exec(cls) || [])[1] || "", body = String(node.textContent || "").replace(/\n$/, "");
+      var fence = "```";
+      while (body.indexOf(fence) >= 0) fence += "`";
+      out.push(fence + lang + "\n" + body + "\n" + fence);
+      return;
+    }
+    if (tag === "BLOCKQUOTE") {
+      var inner = blocks(node, []).join("\n\n");
+      if (inner) out.push(inner.split("\n").map(function (line) { return line ? "> " + line : ">"; }).join("\n"));
+      return;
+    }
+    if (tag === "UL" || tag === "OL") { out.push(list(node, 0)); return; }
+    if (tag === "TABLE") { var made = table(node); if (made) out.push(made); return; }
+    if (tag === "MATH" || attr(node, "data-tex")) { out.push("$$\n" + attr(node, "data-tex") + "\n$$"); return; }
+    if (tag === "P") { paragraph(inline(node), out); return; }
+    if (tag === "LI") { out.push(list({ childNodes: [node], nodeName: "UL", nodeType: 1, getAttribute: function () { return ""; } }, 0)); return; }
+    blocks(node, out);
+  }
+  function checkbox(li) {
+    var found = null;
+    (function walk(node) {
+      kids(node).some(function (c) {
+        if (found !== null || (c.nodeType === 1 && (name(c) === "UL" || name(c) === "OL"))) return found !== null;
+        if (c.nodeType === 1 && name(c) === "INPUT" && attr(c, "type") === "checkbox") {
+          found = c.checked !== undefined ? !!c.checked : c.getAttribute("checked") !== null && c.getAttribute("checked") !== undefined && attr(c, "checked") !== "false";
+          return true;
+        }
+        if (c.nodeType === 1) walk(c);
+        return found !== null;
+      });
+    })(li);
+    if (found === null && /\bchecklist\b/.test(attr(li.parentNode || {}, "class") || "")) found = attr(li, "data-checked") === "true";
+    return found;
+  }
+  function list(node, depth) {
+    var ordered = name(node) === "OL", start = parseInt(attr(node, "start"), 10) || 1, lines = [], number = start;
+    kids(node).forEach(function (li) {
+      if (li.nodeType !== 1 || name(li) !== "LI") return;
+      var marker = ordered ? number++ + ". " : "- ", task = checkbox(li), pad = new Array(depth + 1).join(ordered ? "   " : "  ");
+      if (task !== null) marker += task ? "[x] " : "[ ] ";
+      var own = [], nested = [];
+      kids(li).forEach(function (c) { if (c.nodeType === 1 && (name(c) === "UL" || name(c) === "OL")) nested.push(c); else own.push(c); });
+      var holder = { childNodes: own, nodeType: 1, nodeName: "DIV", getAttribute: function () { return ""; } };
+      var text = blocks(holder, []).join("\n").split("\n").map(function (line, i) { return i ? pad + "  " + line : line; }).join("\n");
+      lines.push(pad + marker + text);
+      nested.forEach(function (sub) { lines.push(list(sub, depth + 1)); });
+    });
+    return lines.join("\n");
+  }
+  function cell(node) { return inline(node).replace(/\\\n|\n/g, " ").replace(/\s+/g, " ").trim() || " "; }
+  function table(node) {
+    var rows = [];
+    (function walk(n) {
+      kids(n).forEach(function (c) {
+        if (c.nodeType !== 1) return;
+        if (name(c) === "TR") rows.push(c); else if (name(c) !== "TABLE") walk(c);
+      });
+    })(node);
+    if (!rows.length) return "";
+    var cells = rows.map(function (r) { return kids(r).filter(function (c) { return name(c) === "TD" || name(c) === "TH"; }); });
+    var width = Math.max.apply(null, cells.map(function (r) { return r.length; }));
+    if (!width) return "";
+    var head = cells[0], aligns = [];
+    for (var i = 0; i < width; i++) {
+      var style = head[i] ? attr(head[i], "style") + ";" + attr(head[i], "align") : "", a = (/text-align:\s*(\w+)|^;(\w+)/.exec(style) || []);
+      var al = a[1] || a[2] || "";
+      aligns.push(al === "center" ? ":-:" : al === "right" ? "--:" : "---");
+    }
+    function line(r) {
+      var parts = [];
+      for (var j = 0; j < width; j++) parts.push(r[j] ? cell(r[j]) : " ");
+      return "| " + parts.join(" | ") + " |";
+    }
+    return [line(head), "| " + aligns.join(" | ") + " |"].concat(cells.slice(1).map(line)).join("\n");
+  }
+
+  function fromNode(node) {
+    return blocks(node, []).join("\n\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  }
+
+  root.CarlEgidMarkdown = { fromNode: fromNode, escapeText: escapeText };
+  if (typeof module === "object" && module.exports) module.exports = root.CarlEgidMarkdown;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,23 @@
+# Intel GPUs (Arc, Iris Xe): /dev/dri for Ollama's Vulkan backend and for CarlEgid's own llama-server (a Vulkan or
+# SYCL build in the carlegid-llamacpp volume; SYCL also needs the oneAPI runtime in that build's folder). The engine
+# runs unprivileged, so it joins the host's render group: RENDER_GID=$(getent group render | cut -d: -f3).
+#   RENDER_GID=... docker compose -f scripts/install/docker/compose.yaml -f scripts/install/docker/compose.intel.yaml up -d --build
+x-intel-devices: &intel
+  devices:
+    - /dev/dri
+  group_add:
+    - "${VIDEO_GID:-44}"
+    - "${RENDER_GID:?set RENDER_GID: getent group render | cut -d: -f3}"
+
+services:
+  ollama:
+    <<: *intel
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_VULKAN: "1"
+  engine:
+    <<: *intel
+    image: carlegid:${CARLEGID_TAG:-local}-vulkan
+    build:
+      args:
+        VULKAN: "1"

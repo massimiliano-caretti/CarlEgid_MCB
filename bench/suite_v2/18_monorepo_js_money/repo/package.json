@@ -1,0 +1,7 @@
+{
+  "name": "bakery-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": { "test": "node --test" }
+}

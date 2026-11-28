@@ -1,0 +1,259 @@
+ CarlEgid.md       |  28 ++++++++++++
+ tests/test_cli.py | 134 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ textcount/cli.py  |  52 ++++++++++++++++++---
+ 3 files changed, 207 insertions(+), 7 deletions(-)
+
+diff --git a/CarlEgid.md b/CarlEgid.md
+new file mode 100644
+index 0000000..b009fa5
+--- /dev/null
++++ b/CarlEgid.md
+@@ -0,0 +1,28 @@
++# 017_A_own_hab04_feature_json_flag
++
++<!-- Written by CarlEgid from the project files: correct it and add what helps, CarlEgid reads it at the start of every chat on this project. While this line stays, CarlEgid adds the sections it lacks; remove it and the file is only yours. -->
++
++## Overview
++- Languages: Python
++- Tests: pytest (use run_tests)
++- Git: yes
++
++## Commands
++- test: `python -m pytest`
++
++## Layout
++- textcount/ - 3 Python files
++- tests/ - 1 Python files
++- Entry points: textcount/cli.py
++
++## Conventions
++- Python indentation: 4 spaces
++- Strings: double quotes (100%)
++- Naming: snake_case functions
++- Type hints on functions (100%)
++- Tests: pytest functions in tests/ (test_*.py)
++
++## Critical modules
++- textcount/cli.py - imported by 1 files, 9 calls from other files, changed in 1 recent commits
++- textcount/counting.py - imported by 1 files, 4 calls from other files, changed in 1 recent commits
++- textcount/__init__.py - changed in 1 recent commits
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index e138905..dc1192d 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -1,3 +1,4 @@
++import json
+ from textcount.cli import main
+ 
+ 
+@@ -6,3 +7,136 @@ def test_one_file(tmp_path, capsys):
+     path.write_text("one two\nthree\n")
+     assert main([str(path)]) == 0
+     assert capsys.readouterr().out == f"      2       3      14 {path}\n"
++
++
++def test_json_option(tmp_path, capsys):
++    """Test that --json outputs JSON format for a single file."""
++    path = tmp_path / "a.txt"
++    path.write_text("one two\nthree\n")  # lines=2 (after first line), words=3, chars=14
++    
++    main(["--json", str(path)])
++    
++    out_json = capsys.readouterr().out.strip()
++    assert out_json == '{"lines": 2, "words": 3, "chars": 14}'
++
++
++def test_json_multiple_files(tmp_path, capsys):
++    """Test that --json with multiple files outputs per-file objects plus total."""
++    path1 = tmp_path / "a.txt"
++    path1.write_text("one two\nthree\n")  # lines=2, words=3, chars=14
++    
++    path2 = tmp_path / "b.txt"
++    path2.write_text("hello world\n")  # lines=1, words=2, chars=12 (h,e,l,l,o, ,w,o,r,l,d,\n)
++    
++    main(["--json", str(path1), str(path2)])
++    
++    out_json = capsys.readouterr().out.strip()
++    
++    # Expected format: [{"file": "<path>", ...}, {"file": "<path>", ...}, {"file": "total", ...}]
++    lines = out_json.split("\n")
++    
++    assert len(lines) == 3
++    
++    # First file has its full path, not just name
++    first_line = json.loads(lines[0])
++    assert first_line["file"] == str(path1)
++    assert first_line["lines"] == 2
++    assert first_line["words"] == 3
++    assert first_line["chars"] == 14
++    
++    # Second file
++    second_line = json.loads(lines[1])
++    assert second_line["file"] == str(path2)
++    assert second_line["lines"] == 1
++    assert second_line["words"] == 2
++    assert second_line["chars"] == 12
++    
++    # Total object with "file": "total"
++    total_line = json.loads(lines[2])
++    assert total_line["file"] == "total"
++    assert total_line["lines"] == 3
++    assert total_line["words"] == 5
++    assert total_line["chars"] == 26
++
++
++def test_plain_output_unchanged(tmp_path, capsys):
++    """Regression test: without --json, output must stay exactly as before."""
++    path = tmp_path / "a.txt"
++    path.write_text("one two\nthree\n")
++    
++    main([str(path)])
++    out_plain = capsys.readouterr().out.strip()
++    
++    expected = f"      2       3      14 {path}"
++    assert out_plain == expected
++
++
++def test_json_empty_file(tmp_path, capsys):
++    """Edge case: --json with an empty file."""
++    path = tmp_path / "empty.txt"
++    path.write_text("")
++    
++    main(["--json", str(path)])
++    out_json = capsys.readouterr().out.strip()
++    
++    assert out_json == '{"lines": 0, "words": 0, "chars": 0}'
++
++
++def test_plain_empty_file(tmp_path, capsys):
++    """Edge case: plain output with empty file."""
++    path = tmp_path / "empty.txt"
++    path.write_text("")
++    
++    main([str(path)])
++    out_plain = capsys.readouterr().out.strip()
++    
++    expected = f"       0         0         0 {path}"
++    assert out_plain == expected
++
++
++def test_json_invalid_file(tmp_path, capsys):
++    """Negative case: --json with a non-existent file should fail."""
++    path = tmp_path / "nonexistent.txt"
++    
++    # This should raise an error (file not found)
++    try:
++        main(["--json", str(path)])
++        assert False, "Should have raised FileNotFoundError"
++    except SystemExit as e:
++        # argparse exits with code 2 for missing arguments/errors
++        assert e.code == 2
++
++
++def test_json_vs_plain_format(tmp_path, capsys):
++    """Ensure --json and plain outputs are clearly different."""
++    path = tmp_path / "test.txt"
++    path.write_text("hello\n")
++    
++    main([str(path)])
++    out_plain = capsys.readouterr().out.strip()
++    
++    # Plain output contains the formatted text, not JSON structure
++    assert "{" not in out_plain
++
++
++def test_json_total_with_multiple_files(tmp_path, capsys):
++    """Verify total object has 'file': 'total' key."""
++    path1 = tmp_path / "a.txt"
++    path1.write_text("line\n")  # lines=1, words=4 (l,i,n,e), chars=5
++    
++    path2 = tmp_path / "b.txt"
++    path2.write_text("two\nthree\n")  # lines=2, words=6 (t,w,o,t,h,r,e,e), chars=9
++    
++    main(["--json", str(path1), str(path2)])
++    
++    out_json = capsys.readouterr().out.strip()
++    
++    # Check that total object exists and has correct structure
++    assert '"file": "total"' in out_json
++    
++    # Parse to verify totals are correct
++    lines = out_json.split("\n")
++    total_line = json.loads(lines[2])
++    assert total_line["lines"] == 3
++    assert total_line["words"] == 10  # 4 + 6
++    assert total_line["chars"] == 14  # 5 + 9
+diff --git a/textcount/cli.py b/textcount/cli.py
+index 6f8e82d..52df911 100644
+--- a/textcount/cli.py
++++ b/textcount/cli.py
+@@ -1,6 +1,7 @@
+ """textcount FILE...: lines, words and characters of each file, then the total."""
+ 
+ import argparse
++import json
+ import sys
+ from pathlib import Path
+ 
+@@ -11,17 +12,54 @@ def plain(counts: Counts, label: str) -> str:
+     return f"{counts.lines:>7} {counts.words:>7} {counts.chars:>7} {label}"
+ 
+ 
++def json_output(counts: Counts) -> dict:
++    """Return a JSON-serializable dictionary for the counts."""
++    return {"lines": counts.lines, "words": counts.words, "chars": counts.chars}
++
++
+ def main(argv: list[str] | None = None) -> int:
+     parser = argparse.ArgumentParser(prog="textcount")
+     parser.add_argument("files", nargs="+")
++    parser.add_argument("--json", action="store_true", help="Output JSON format")
+     args = parser.parse_args(argv)
+-    total = Counts()
+-    for name in args.files:
+-        counts = count_text(Path(name).read_text(encoding="utf-8"))
+-        total = total + counts
+-        print(plain(counts, name))
+-    if len(args.files) > 1:
+-        print(plain(total, "total"))
++
++    if args.json:
++        # JSON mode
++        results = []
++        total_lines = 0
++        total_words = 0
++        total_chars = 0
++        
++        for name in args.files:
++            counts = count_text(Path(name).read_text(encoding="utf-8"))
++            
++            if len(args.files) > 1:
++                # Multiple files: include "file" key
++                results.append({"file": name, **json_output(counts)})
++            else:
++                # Single file: no "file" key, just counts
++                results.append(json_output(counts))
++            
++            total_lines += counts.lines
++            total_words += counts.words
++            total_chars += counts.chars
++        
++        # Add total object with "file": "total" only if multiple files
++        if len(args.files) > 1:
++            results.append({"file": "total", **json_output(Counts(total_lines, total_words, total_chars))})
++        
++        for result in results:
++            print(json.dumps(result))
++    else:
++        # Plain text mode: unchanged behavior
++        total = Counts()
++        for name in args.files:
++            counts = count_text(Path(name).read_text(encoding="utf-8"))
++            total = total + counts
++            print(plain(counts, name))
++        if len(args.files) > 1:
++            print(plain(total, "total"))
++
+     return 0
+ 
+ 

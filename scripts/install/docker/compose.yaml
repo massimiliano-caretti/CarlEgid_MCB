@@ -1,0 +1,81 @@
+# =====================================================================
+#  CarlEgid with Docker: the engine, the web interface and Ollama (CPU; GPUs: add one of the files below).
+#    docker compose -f scripts/install/docker/compose.yaml up -d --build              CPU
+#      ... -f scripts/install/docker/compose.nvidia.yaml                              NVIDIA (Container Toolkit)
+#      ... -f scripts/install/docker/compose.rocm.yaml                                AMD (ROCm; set RENDER_GID)
+#      ... -f scripts/install/docker/compose.intel.yaml                               Intel (Vulkan; set RENDER_GID)
+#  Then open http://127.0.0.1:8771 on this computer.
+#  Host networking (Linux): CarlEgid listens on this computer's loopback as in a normal install, so it can tell the
+#  owner at this computer from a device of the network (it refuses the Internet either way); nothing is published
+#  on other addresses unless server.lan_access is switched on. Ollama already running on this computer: start only
+#  `engine interface` (the ollama service would find port 11434 taken).
+#  Volumes: carlegid-state (data, settings, logs), carlegid-models (/models, read-only: bind your models folder in
+#  compose.override.yaml), carlegid-llamacpp (/opt/llama.cpp: unpacked llama.cpp builds), ollama (Ollama's models).
+#  Nothing is downloaded at run time but what you pull yourself (ollama pull <model>).
+# =====================================================================
+name: carlegid
+
+x-carlegid: &carlegid
+  image: carlegid:${CARLEGID_TAG:-local}
+  build:
+    context: ../../..
+    dockerfile: scripts/install/docker/Dockerfile
+    args:
+      PROFILE: ${CARLEGID_PROFILE:-full}
+      UID: ${CARLEGID_UID:-1000}
+      GID: ${CARLEGID_GID:-1000}
+  network_mode: host
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  engine:
+    <<: *carlegid
+    command: ["engine"]
+    volumes:
+      - carlegid-state:/var/lib/carlegid
+      - carlegid-models:/models:ro
+      - carlegid-llamacpp:/opt/llama.cpp:ro
+    depends_on:
+      ollama:
+        condition: service_started
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "/opt/carlegid/scripts/install/docker/healthcheck.py", "engine"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+
+  interface:
+    <<: *carlegid
+    command: ["interface"]
+    volumes:
+      - carlegid-state:/var/lib/carlegid
+    depends_on:
+      engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "/opt/carlegid/scripts/install/docker/healthcheck.py", "interface"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.15}
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  carlegid-state:
+  carlegid-models:
+  carlegid-llamacpp:
+  ollama:

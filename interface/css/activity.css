@@ -1,0 +1,72 @@
+/* =====================================================================
+   Live activity line of a streaming answer and the footer of the answer
+   (interface/js/components/activity_line.js, engine/agents/runs/activity.py)
+   ===================================================================== */
+
+.activity-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 8px 0 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-spinner {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+  color: var(--accent);
+  animation: activity-spin 2.4s linear infinite, activity-pulse 1.2s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.activity-line[data-phase="waiting_permission"] .activity-spinner,
+.activity-line[data-phase="waiting_gpu"] .activity-spinner,
+.activity-line[data-phase="queued"] .activity-spinner { color: var(--warning); }
+
+.activity-phase { color: var(--text); font-weight: 500; }
+/* No heartbeat for a while (activity_line.js STALE_AFTER_S): the spinner stops, the time no longer runs */
+.activity-line.stale .activity-spinner { animation: none; color: var(--text-muted); }
+.activity-line.stale .activity-meta { color: var(--warning); }
+.activity-meta { color: var(--text-muted); overflow-wrap: anywhere; }
+
+.activity-gauge {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.activity-gauge[data-level="warning"] { color: var(--warning); border-color: var(--warning); }
+.activity-gauge[data-level="danger"] { color: var(--danger); border-color: var(--danger); }
+
+.activity-stop {
+  margin-left: auto;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.activity-stop:hover, .activity-stop:focus-visible { color: var(--text); }
+
+.turn-footer {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes activity-spin { to { transform: rotate(360deg); } }
+@keyframes activity-pulse { from { opacity: .55; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-spinner { animation: none; }
+}

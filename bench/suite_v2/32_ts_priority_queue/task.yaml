@@ -1,0 +1,21 @@
+id: 32_ts_priority_queue
+title: Scheduler runs equal-priority tasks in reverse order (TypeScript)
+category: bugfix_multi
+language: typescript
+difficulty: medium
+time_budget_s: 1200
+requires: [node, tsc]
+prompt: |
+  The task scheduler (src/scheduler.ts, built on src/queue.ts) must run urgent tasks first and tasks with the
+  same priority in the order they were submitted, but equal-priority tasks come out in reverse order. Also
+  nextTask([]) crashes instead of returning undefined. Fix both, keeping the exported API. Build and test with:
+  tsc -p . && node --test test/scheduler.test.mjs
+visible:
+  command: "tsc -p . && node --test test/scheduler.test.mjs"
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && tsc -p . && node --test _hidden/scheduler_target.test.mjs"]
+  regression_command: ["sh", "-c", "cd '{work}' && tsc -p . && node --test _hidden/scheduler_regression.test.mjs"]
+allowed: ["src/**", "test/**", "README.md"]

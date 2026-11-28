@@ -1,0 +1,5 @@
+# Development tools of CarlEgid (installed in the engine's environment next to engine.txt; never needed to run it).
+# Exact versions that are known to work: dev.lock.txt (pip install -r requirements/dev.lock.txt).
+# pytest is in engine.txt: the coding verification runs it too.
+ruff>=0.16                       # lint gate (ruff.toml), stage 1 of scripts/ci/verify.sh
+import-linter>=2.15              # import-direction contracts (.importlinter, tests/test_structure.py)

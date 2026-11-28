@@ -1,0 +1,175 @@
+"""
+The slides kind's page: the editor (a toolbar, the thumbnail strip, the slide being edited, the speaker notes), the
+deck itself (one <section> per slide: what prints, and the page without script), the presentation and the presenter
+view; and the same deck without the editor for the html / pdf / png exports.
+
+  render_page(deck, title, images, editor=True, export=False)   the whole HTML page
+  LABELS        the page's labels (translated in the page: page_text.island)
+The page's scripts: office.js (save, Ask CarlEgid, newer version), md_convert.js (the edited regions back to
+Markdown), slides_model.js (a slide's markup, slides.md / slides.json written back), slides_editor.js,
+slides_show.js (presentation, presenter view); the export page carries slides_show.js only.
+"""
+
+from __future__ import annotations
+
+import json
+from html import escape
+
+from engine.assistant.artifacts.kinds.base import asset
+from engine.assistant.artifacts.kinds.office_icons import icon as office_icon
+from engine.assistant.artifacts.kinds.page_text import island
+from engine.assistant.artifacts.kinds.slides_layouts import deck_style, slide_html, theme_css
+from engine.assistant.artifacts.kinds.slides_model import INLINE, LAYOUTS, THEMES, Deck
+from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.core.i18n import mark
+
+EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_editor.js")
+LAYOUT_NAMES = {"title": mark("Title"), "content": mark("Title and content"), "two-column": mark("Two columns"),
+                "image-text": mark("Image and text"), "section": mark("Section"), "quote": mark("Quote"),
+                "big-number": mark("Big number")}
+THEME_NAMES = {"warm": mark("Warm"), "dark": mark("Dark"), "minimal": mark("Minimal"), "bold": mark("Bold"),
+               "academic": mark("Academic")}
+PLACEHOLDERS = {"title": mark("Click to add a title"), "subtitle": mark("Click to add a subtitle"),
+                "body": mark("Click to add text"), "left": mark("Click to add text"),
+                "right": mark("Click to add text"), "quote": mark("Click to add a quote"),
+                "attribution": mark("Who said it"), "number": "42%", "caption": mark("What the number means")}
+LABELS = (
+    mark("Slides"), mark("New slide"), mark("Duplicate slide"), mark("Delete slide"), mark("Layout"), mark("Bold"),
+    mark("Italic"), mark("Bulleted list"), mark("Numbered list"), mark("Align left"), mark("Align centre"),
+    mark("Align right"), mark("Smaller text"), mark("Larger text"), mark("Image"), mark("Theme"),
+    mark("Accent colour"), mark("Default accent"), mark("Speaker notes"), mark("Click to add speaker notes"),
+    mark("Present"), mark("Presenter view"), mark("Edited in the slides"), mark("Slide {number}"),
+    mark("Slide {number} of {count}"), mark("Next slide"), mark("Previous slide"), mark("End of the deck"),
+    mark("Notes"), mark("No notes for this slide"), mark("Full screen"), mark("Exit"), mark("Pause"),
+    mark("Resume"), mark("Reset the timer"), mark("Elapsed"), mark("Next"),
+    mark("Click to add an image"), mark("Choose an image"), mark("Images of this artifact"),
+    mark("From this computer"), mark("Description"), mark("Insert image"), mark("Cancel"),
+    mark("Remove image"), mark("The image is too large (at most {size} MB)"), mark("Not an image"),
+    mark("Drag to reorder; Alt+arrows move the selected slide"), mark("Moved to position {number}"),
+    mark("The popup was blocked: the presenter view opens here"), mark("Slide deleted"), mark("A deck keeps one slide"),
+    *LAYOUT_NAMES.values(), *THEME_NAMES.values(), *PLACEHOLDERS.values(),
+)
+
+ICONS = {      # 24 x 24 line icons drawn for the slide editor (office_icons.py has the shared ones)
+    "copy": "M8 8h11v11H8zM5 15V5h10",
+    "present": "M4 5h16v11H4zM12 16v4M8 20h8M10 8.5v4l3.5-2z",
+    "presenter": "M3 5h11v8H3zM17 5h4M17 9h4M17 13h4M6 17h5M8.5 13v4",
+    "notes": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+    "smaller": "M3 18l4-10 4 10M4.5 14.5h5M15 12h6",
+    "larger": "M3 18l4-10 4 10M4.5 14.5h5M15 12h6M18 9v6",
+    "layout": "M4 5h16v14H4zM4 10h16M11 10v9",
+    "reset": "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4",
+}
+
+
+def _icon(name: str) -> str:
+    path = ICONS.get(name)
+    if not path:
+        return office_icon(name)
+    return ('<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+            'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            f'<path d="{path}"/></svg>')
+
+
+def _button(action: str, label: str, icon_name: str = "", extra: str = "", text: bool = False,
+            primary: bool = False) -> str:
+    shown = _icon(icon_name)
+    words = f'<span data-t="{escape(label, quote=True)}">{escape(label)}</span>' if text or not shown else ""
+    classes = ' class="primary"' if primary else ""
+    return (f'<button type="button" data-act="{action}"{classes} data-t-title="{escape(label, quote=True)}" '
+            f'data-t-label="{escape(label, quote=True)}" title="{escape(label, quote=True)}"{extra}>'
+            f'{shown}{words}</button>')
+
+
+def _select(action: str, label: str, options: dict[str, str], chosen: str) -> str:
+    items = "".join(f'<option value="{value}"{" selected" if value == chosen else ""} data-t="{escape(name)}">'
+                    f'{escape(name)}</option>' for value, name in options.items())
+    return (f'<select data-act="{action}" data-t-title="{escape(label)}" data-t-label="{escape(label)}" '
+            f'title="{escape(label)}">{items}</select>')
+
+
+def _toolbar(deck: Deck) -> str:
+    groups = (
+        _button("undo", "Undo", "undo") + _button("redo", "Redo", "redo"),
+        _button("add", "New slide", "plus", text=True) + _button("duplicate", "Duplicate slide", "copy")
+        + _button("delete", "Delete slide", "trash"),
+        _select("layout", "Layout", LAYOUT_NAMES, "content"),
+        _button("bold", "Bold", "bold") + _button("italic", "Italic", "italic")
+        + _button("bullets", "Bulleted list", "list") + _button("numbers", "Numbered list", "list-ordered"),
+        _button("align-left", "Align left", "align-left") + _button("align-center", "Align centre", "align-center")
+        + _button("align-right", "Align right", "align-right"),
+        _button("smaller", "Smaller text", "smaller") + _button("larger", "Larger text", "larger"),
+        _button("image", "Image", "image"),
+        _select("theme", "Theme", THEME_NAMES, deck.theme)
+        + f'<input type="color" data-act="accent" value="{escape(deck.accent or "#ae5630")}" '
+          'data-t-title="Accent colour" data-t-label="Accent colour" title="Accent colour">'
+        + _button("accent-reset", "Default accent", "reset"),
+        _button("notes", "Speaker notes", "notes", extra=' aria-pressed="true"'),
+    )
+    tools = "".join(f'<span class="group">{group}</span>' for group in groups)
+    return ('<div class="office-bar sl-bar" role="toolbar" aria-label="Slides" hidden>'
+            f'{tools}<span class="spacer"></span><span class="office-status" aria-live="polite"></span>'
+            '<span class="office-dot"></span>'
+            + _button("present", "Present", "present", text=True)
+            + _button("presenter", "Presenter view", "presenter")
+            + _button("save", "Save", "", text=True, primary=True) + "</div>")
+
+
+def _workspace() -> str:
+    return ('<div class="sl-work" hidden>'
+            '<nav class="sl-strip" aria-label="Slides" data-t-label="Slides">'
+            '<ol class="sl-thumbs" role="listbox" aria-label="Slides" data-t-label="Slides"></ol>'
+            f'<button type="button" class="sl-add" data-act="add">{_icon("plus")}'
+            '<span data-t="New slide">New slide</span></button>'
+            '<p class="sl-hint" data-t="Drag to reorder; Alt+arrows move the selected slide">'
+            'Drag to reorder; Alt+arrows move the selected slide</p></nav>'
+            '<div class="sl-center"><div class="sl-stage"><div class="sl-canvas"></div></div>'
+            '<div class="sl-notes-pane"><div class="sl-notes-head" data-t="Speaker notes">Speaker notes</div>'
+            '<div class="sl-notes-edit" contenteditable="true" role="textbox" aria-multiline="true" '
+            'data-t-label="Speaker notes"></div></div></div>'
+            '<span class="sl-live visually-hidden" aria-live="polite"></span></div>')
+
+
+def _show() -> str:
+    """The presentation (full window) and the presenter view used when no second window can open."""
+    bar = ('<div class="sl-show-bar">'
+           + _button("show-prev", "Previous slide", "", text=False) + '<span class="sl-show-count"></span>'
+           + _button("show-next", "Next slide", "", text=False) + _button("show-notes", "Notes", "notes")
+           + _button("show-presenter", "Presenter view", "presenter") + _button("show-full", "Full screen", "fit")
+           + _button("show-exit", "Exit", "", text=True) + "</div>")
+    return ('<div class="sl-show" hidden role="dialog" aria-roledescription="presentation">'
+            '<div class="sl-show-stage"></div><div class="sl-show-notes" hidden></div>'
+            '<div class="sl-progress" aria-hidden="true"><div class="sl-progress-bar"></div></div>'
+            + bar + '<span class="sl-show-live visually-hidden" aria-live="polite"></span></div>')
+
+
+def page_data(deck: Deck, images: tuple[str, ...]) -> dict:
+    """The editor's island: the deck's settings and each slide's Markdown regions (their HTML is the deck's)."""
+    slides = [{"layout": slide.layout, "align": slide.align, "size": slide.size, "image": slide.image,
+               "image_alt": slide.image_alt, "md": dict(slide.regions), "notes": slide.notes} for slide in deck.slides]
+    return {"title": deck.title, "theme": deck.theme, "accent": deck.accent, "format": deck.format,
+            "system": deck.system, "layouts": {name: list(regions) for name, regions in LAYOUTS.items()},
+            "inline": sorted(INLINE), "themes": list(THEMES), "placeholders": PLACEHOLDERS,
+            "images": list(images), "slides": slides}
+
+
+def render_page(deck: Deck, title: str, images: tuple[str, ...] = (), editor: bool = True,
+                extra_style: str = "") -> str:
+    sections = "\n".join(slide_html(slide, index) for index, slide in enumerate(deck.slides))
+    if not sections:
+        sections = '<section class="slide" data-layout="section"><div class="slide-inner"><h1>(empty deck)</h1></div></section>'
+    style = deck_style(deck) + extra_style
+    attribute = f' style="{escape(style, quote=True)}"' if style else ""
+    deck_html = f'<main class="deck" aria-label="{escape(title, quote=True)}">\n{sections}\n</main>'
+    css = asset("office.css") + theme_css() + asset("slides.css")
+    if not editor:
+        present = ('<div class="sl-export-bar">' + _button("export-present", "Present", "present", text=True)
+                   + "</div>")
+        root = f'<div class="sl-root sl-theme-{deck.theme} sl-export"{attribute}>{present}{deck_html}{_show()}</div>'
+        return page(title, root + island(LABELS, common=False), css,
+                    asset("office.js") + "\n" + asset("slides_show.js") + "\nwindow.CarlEgidSlideShow.standalone();")
+    root = (f'<div class="sl-root sl-theme-{deck.theme}"{attribute}>{_toolbar(deck)}{_workspace()}{deck_html}'
+            f'{_show()}</div>')
+    data = json_island(json.dumps(page_data(deck, images), ensure_ascii=False))
+    return page(title, root + island(LABELS), css + asset("slides_editor.css"),
+                "\n".join(asset(name) for name in EDITOR_SCRIPTS), data)

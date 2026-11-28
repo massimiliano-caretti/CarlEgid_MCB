@@ -1,0 +1,37 @@
+protected files changed: tests/test_repro_currency.py
+[target] exit 1
+.F...                                                                    [100%]
+=================================== FAILURES ===================================
+_________________________ test_invoice_shows_the_code __________________________
+
+    def test_invoice_shows_the_code():
+        text = render([Item("cable", 6.25, 2, "USD"), Item("plug", 1.0, 1, "USD")])
+        assert "12.50 USD" in text
+>       assert text.splitlines()[-1].endswith("13.50 USD")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x7137c55a6470>('13.50 USD')
+E        +    where <built-in method endswith of str object at 0x7137c55a6470> = 'TOTAL               13.50'.endswith
+
+_hidden/test_hidden_currency.py:17: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_currency.py::test_invoice_shows_the_code - Asserti...
+1 failed, 4 passed in 0.04s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________________ test_amounts_and_total ____________________________
+
+    def test_amounts_and_total():
+        text = render([Item("pen", 1.5, 4), Item("pad", 3.2)])
+        lines = text.splitlines()
+        assert len(lines) == 3
+        assert "6.00 EUR" in lines[0] and "3.20 EUR" in lines[1]
+>       assert lines[2].startswith("TOTAL") and "9.20 EUR" in lines[2]
+E       AssertionError: assert (True and '9.20 EUR' in 'TOTAL               9.20')
+E        +  where True = <built-in method startswith of str object at 0x70770dcc21a0>('TOTAL')
+E        +    where <built-in method startswith of str object at 0x70770dcc21a0> = 'TOTAL               9.20'.startswith
+
+_hidden/test_hidden_currency_regression.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_currency_regression.py::test_amounts_and_total - A...
+1 failed in 0.03s

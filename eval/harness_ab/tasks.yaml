@@ -1,0 +1,25 @@
+# Task set of the harness A/B (scripts/eval/harness_ab.py). Every task is in the v2 task format of the coding
+# bench (bench/suite_v2/README.md): repo/ is copied into a throwaway git workspace, the agent sees only the prompt,
+# hidden/ is graded after the run. `ref` is <suite>/<folder>: micro = bench/suite_micro, v2 = bench/suite_v2,
+# own = eval/harness_ab/tasks. `category` is the decision category (a balanced set: three tasks each).
+# `minutes` is the size a fast local model needs (a prior for the planner, replaced by measured times).
+categories: [bugfix, feature, refactor, multi_file, test_writing, shell]
+tasks:
+  - {ref: micro/m01_clamp_order, category: bugfix, minutes: 3}
+  - {ref: micro/m02_failing_test_words, category: bugfix, minutes: 4}
+  - {ref: micro/m07_two_stock_bugs, category: bugfix, minutes: 4}
+  - {ref: micro/m04_order_discount, category: feature, minutes: 4}
+  - {ref: own/hab04_feature_json_flag, category: feature, minutes: 4}
+  - {ref: v2/20_js_emitter_once_off, category: feature, minutes: 8}
+  - {ref: micro/m05_rename_dist_km, category: refactor, minutes: 4}
+  - {ref: micro/m06_keyword_only_flag, category: refactor, minutes: 4}
+  - {ref: own/hab05_refactor_shared_validation, category: refactor, minutes: 4}
+  - {ref: own/hab06_multi_currency, category: multi_file, minutes: 6}
+  - {ref: v2/08_split_utils_module, category: multi_file, minutes: 8}
+  - {ref: v2/10_utcnow_migration, category: multi_file, minutes: 8}
+  - {ref: micro/m08_write_tests_password, category: test_writing, minutes: 4}
+  - {ref: own/hab07_tests_booking_slots, category: test_writing, minutes: 4}
+  - {ref: v2/13_write_tests_ledger, category: test_writing, minutes: 8}
+  - {ref: own/hab01_shell_errors_by_day, category: shell, minutes: 3}
+  - {ref: own/hab02_shell_keep_newest, category: shell, minutes: 4}
+  - {ref: own/hab03_shell_makefile_package, category: shell, minutes: 4}

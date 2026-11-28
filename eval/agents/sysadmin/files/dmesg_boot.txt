@@ -1,0 +1,2 @@
+[    1.234] ACPI: bus type PCI registered
+[  123.456] ata1.00: failed command: READ FPDMA QUEUED

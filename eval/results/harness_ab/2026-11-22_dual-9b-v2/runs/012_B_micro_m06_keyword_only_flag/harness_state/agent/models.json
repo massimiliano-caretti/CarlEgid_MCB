@@ -1,0 +1,14 @@
+{
+  "providers": {
+    "carlegid": {
+      "baseUrl": "https://127.0.0.1:8770/v1",
+      "api": "openai-completions",
+      "apiKey": "$CARLEGID_HARNESS_API_KEY",
+      "models": [
+        {
+          "id": "qwen3.5:9b"
+        }
+      ]
+    }
+  }
+}

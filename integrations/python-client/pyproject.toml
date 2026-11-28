@@ -1,0 +1,26 @@
+[project]
+name = "carlegid-sdk"
+dynamic = ["version"]
+description = "CarlEgid from scripts, other projects, folders and notebooks: carlegid_sdk (typed queries, sessions, permission callbacks, custom tools, structured answers, own MCP tools) and carlegid_client (the HTTP client underneath); standard library only"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+pydantic = ["pydantic>=2"]
+
+[project.scripts]
+carlegid-sdk = "carlegid_sdk.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["carlegid_client", "carlegid_sdk"]
+
+[tool.setuptools.dynamic]
+version = {attr = "carlegid_sdk.version.__version__"}
+
+# The old distribution name carlegid-client is the alias in carlegid-client-alias/ (no code of its own, it depends
+# on carlegid-sdk): `pip install ./integrations/python-client ./integrations/python-client/carlegid-client-alias`.

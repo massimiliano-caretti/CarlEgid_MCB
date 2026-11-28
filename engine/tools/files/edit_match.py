@@ -1,0 +1,366 @@
+"""
+Where an edit_file / multi_edit old_text is in the file, and what to tell the model when it is not
+(engine/tools/files/edit.py).
+
+agent.edit_matching chooses how an old_text is placed:
+  exact     (default) the edit applies only where old_text occurs EXACTLY, once (or every occurrence with
+            replace_all), as Claude Code's Edit tool. A miss is an error that shows the model what to copy: how many
+            times the text occurs and at which lines, or the closest region of the file (numbered lines, the first line
+            that differs, "only whitespace differs" when that is the case) and the advice to read the file again. The
+            similarity search only SUGGESTS: nothing is written on a near match. A file the chat has not read (or
+            written) cannot be edited, unless old_text has at least KNOWN_MIN_LINES lines and occurs exactly once
+            (it shows the current text). One tolerance: the same block with every line shifted by the same
+            indentation is applied, new_text shifted alike (shifted_replacement).
+            A block with only a few lines off in their leading whitespace (the others exact) is applied too,
+            those lines of new_text taking the file's indentation (reindented_replacement).
+  tolerant  the behaviour before exact matching, byte for byte: line-edge whitespace tolerated on a unique block,
+            near-match apply (near_match.py, agent.edit_near_match), the local apply model on a miss (fast_apply.py)
+            and an exact, unique old_text accepted without a read.
+The tolerant search itself (_find_tolerant, _reindent, closest_lines) lives here too and is used by both: by tolerant
+mode to apply, by exact mode only to describe the miss.
+"""
+
+from __future__ import annotations
+
+import difflib
+from typing import Any
+
+from engine.tools.files import near_match
+
+EXACT, TOLERANT = "exact", "tolerant"
+CLOSEST_MATCH_LINES = 6
+REGION_MARK = "\nClosest lines "            # start of the region part of a miss (the line-range window replaces it)
+REGION_HEAD = REGION_TAIL = 8                # lines of a long closest region shown at its start and its end
+MAX_OCCURRENCES = 6                          # occurrences of an ambiguous old_text listed with their lines
+MAX_QUOTED_CHARS = 100                       # a line quoted in "first difference" at most this long
+
+
+# --------------------------------------------------------------------------- #
+# The setting
+# --------------------------------------------------------------------------- #
+
+def mode_of(settings: Any) -> str:
+    """agent.edit_matching of `settings` (the turn's overridden view): exact unless it says tolerant."""
+    from engine.agents.strategy.strategy_overrides import agent_of
+
+    value = getattr(agent_of(settings), "edit_matching", EXACT)
+    return TOLERANT if str(value or "").strip().lower() == TOLERANT else EXACT
+
+
+def tolerant(context: Any) -> bool:
+    """The edit tools of this call place old_text as before exact matching (module docstring)."""
+    return mode_of(getattr(getattr(context, "services", None), "settings", None)) == TOLERANT
+
+
+# --------------------------------------------------------------------------- #
+# Tolerant search: leading / trailing whitespace of each line ignored
+# --------------------------------------------------------------------------- #
+
+def _normalized(line: str) -> str:
+    return line.strip()
+
+
+def tolerant_starts(content: str, old_text: str) -> list[int]:
+    """0-based first lines of the blocks equal to old_text when each line's edge whitespace is ignored."""
+    lines = content.splitlines(keepends=True)
+    wanted = [_normalized(line) for line in old_text.strip("\n").splitlines()]
+    if not wanted or not any(wanted):
+        return []
+    return [i for i in range(len(lines) - len(wanted) + 1)
+            if all(_normalized(lines[i + j]) == wanted[j] for j in range(len(wanted)))]
+
+
+def _find_tolerant(content: str, old_text: str) -> tuple[int, int] | None:
+    """
+    Searches for old_text ignoring spaces at the start/end of each line. Returns (start, end) in
+    characters of the matching block of lines, only if the match is unique.
+    """
+    starts = tolerant_starts(content, old_text)
+    if len(starts) != 1:
+        return None
+    lines = content.splitlines(keepends=True)
+    size = len(old_text.strip("\n").splitlines())
+    begin = sum(len(line) for line in lines[:starts[0]])
+    end = begin + sum(len(line) for line in lines[starts[0]:starts[0] + size])
+    return begin, end
+
+
+def _reindent(new_text: str, old_block: str, old_text: str) -> str:
+    """If the model got the indentation of the fragment wrong, the new part takes the real one of the file."""
+    def indent(text: str) -> str:
+        first = next((line for line in text.splitlines() if line.strip()), "")
+        return first[:len(first) - len(first.lstrip())]
+    real, given = indent(old_block), indent(old_text)
+    if real == given:
+        return new_text
+    fixed = []
+    for line in new_text.splitlines(keepends=True):
+        fixed.append(real + line[len(given):] if line.startswith(given) and line.strip() else line)
+    result = "".join(fixed)
+    return result if old_block.endswith("\n") == result.endswith("\n") else result + ("\n" if old_block.endswith("\n") else "")
+
+
+# --------------------------------------------------------------------------- #
+# Exact mode: an old_text that proves the file's current text
+# --------------------------------------------------------------------------- #
+
+KNOWN_MIN_LINES = 3                          # non-blank lines of an old_text that stands for a read (exact mode)
+
+
+def proves_current_text(old_text: str) -> bool:
+    """An old_text long enough that, found EXACTLY once, it shows the model has the file's current text.
+
+    Live 2026-11-17 (chat 00000000, 06:39): edit_file came with an old_text of 12,912 characters, the whole
+    face_detector.py exactly as it was (written and read in the chat on 7/11, before restarts), and was refused with
+    "read the file first": the model never read it again and the turn went on without the edit. A file the chat never
+    read is accepted when such an old_text occurs exactly once (edit._load); a file changed since the chat read it is
+    still refused (file_versions.changed_since_read), and a short old_text still needs the read.
+    """
+    return sum(1 for line in (old_text or "").splitlines() if line.strip()) >= KNOWN_MIN_LINES
+
+
+# --------------------------------------------------------------------------- #
+# Exact mode: the same block shifted by a uniform indentation
+# --------------------------------------------------------------------------- #
+
+def _shift(file_line: str, wanted: str) -> tuple[str, str] | None:
+    """("add", D) when file_line == D + wanted, ("drop", D) when wanted == D + file_line, D whitespace; None else."""
+    if file_line == wanted:
+        return ("add", "")
+    if file_line.endswith(wanted) and not file_line[:len(file_line) - len(wanted)].strip():
+        return ("add", file_line[:len(file_line) - len(wanted)])
+    if wanted.endswith(file_line) and not wanted[:len(wanted) - len(file_line)].strip():
+        return ("drop", wanted[:len(wanted) - len(file_line)])
+    return None
+
+
+def shifted_replacement(content: str, old_text: str, new_text: str) -> str | None:
+    """content with old_text -> new_text when old_text is ONE block of whole lines of the file with every line
+    shifted by the same indentation (each line, blank ones aside, has D more or D less), new_text shifted alike.
+
+    Live 2026-11-17 (chat 00000000): qwen3.5:9b copied a method from read_file with two spaces too many on every
+    line (the line-number padding); "only whitespace differs, it is not applied" came back twice, and with it a
+    strategy reset. A uniform shift changes nothing relative to the file once new_text takes the same shift, so it
+    is applied; a block that is not unique, a mixed shift, or a new_text line indented less than the shift to drop
+    stays the exact-mode miss (None).
+    """
+    wanted = old_text.split("\n")
+    if wanted and wanted[-1] == "":
+        wanted = wanted[:-1]
+    if not wanted or not any(line.strip() for line in wanted):
+        return None
+    lines = content.split("\n")
+    found: list[tuple[int, tuple[str, str]]] = []
+    for start in range(len(lines) - len(wanted) + 1):
+        shift: tuple[str, str] | None = None
+        for offset, line in enumerate(wanted):
+            have = lines[start + offset]
+            if not line.strip():
+                if have.strip():
+                    break
+                continue
+            this = _shift(have, line)
+            if this is None or this[1] == "" or (shift is not None and this != shift):
+                break
+            shift = this
+        else:
+            if shift is not None:
+                found.append((start, shift))
+                if len(found) > 1:
+                    return None
+    if len(found) != 1:
+        return None
+    start, (how, prefix) = found[0]
+    shifted = []
+    for line in new_text.split("\n"):
+        if not line.strip():
+            shifted.append(line)
+        elif how == "add":
+            shifted.append(prefix + line)
+        elif line.startswith(prefix):
+            shifted.append(line[len(prefix):])
+        else:
+            return None
+    new_lines = shifted[:-1] if old_text.endswith("\n") and shifted and shifted[-1] == "" else shifted
+    return "\n".join(lines[:start] + new_lines + lines[start + len(wanted):])
+
+
+def _indent(line: str) -> str:
+    return line[:len(line) - len(line.lstrip(" \t"))]
+
+
+def reindented_replacement(content: str, old_text: str, new_text: str) -> str | None:
+    """content with old_text -> new_text when old_text is ONE block of whole lines of the file whose lines differ from
+    it only in their leading whitespace on a FEW lines (at most as many as the exact ones), and each indentation of
+    old_text stands for one indentation of the file: new_text's lines with that indentation take the file's.
+
+    Live 2026-11-17 evening (chat 00000000): old_text's first line "          return faces" had 10 spaces, the file 8,
+    the other nine lines exact; refused three times, then the whole file was rewritten with write_file. A block that
+    is not unique, with more lines off than exact, or an indentation of old_text standing for two of the file stays
+    the exact-mode miss (None).
+    """
+    wanted = old_text.split("\n")
+    if wanted and wanted[-1] == "":
+        wanted = wanted[:-1]
+    if sum(1 for line in wanted if line.strip()) < 2:
+        return None
+    lines = content.split("\n")
+    found: list[tuple[int, dict[str, str]]] = []
+    for start in range(len(lines) - len(wanted) + 1):
+        mapping: dict[str, str] = {}
+        exact = off = 0
+        for offset, line in enumerate(wanted):
+            have = lines[start + offset]
+            if not line.strip():
+                if have.strip():
+                    break
+                continue
+            if have.lstrip(" \t") != line.lstrip(" \t") or mapping.setdefault(_indent(line), _indent(have)) != _indent(have):
+                break
+            exact, off = (exact + 1, off) if have == line else (exact, off + 1)
+        else:
+            if off and exact >= off:
+                found.append((start, mapping))
+                if len(found) > 1:
+                    return None
+    if len(found) != 1:
+        return None
+    start, mapping = found[0]
+    fixed = [mapping.get(_indent(line), _indent(line)) + line.lstrip(" \t") if line.strip() else line
+             for line in new_text.split("\n")]
+    new_lines = fixed[:-1] if old_text.endswith("\n") and fixed and fixed[-1] == "" else fixed
+    return "\n".join(lines[:start] + new_lines + lines[start + len(wanted):])
+
+
+def closest_lines(content: str, old_text: str, first_line: int = 1) -> str:
+    """The lines of the file most similar to the first line searched for (helps the model correct itself)."""
+    first = next((line.strip() for line in old_text.splitlines() if line.strip()), "")
+    lines = content.splitlines()
+    scored = sorted(((difflib.SequenceMatcher(None, first, line.strip()).ratio(), number, line)
+                     for number, line in enumerate(lines, first_line)), reverse=True)[:CLOSEST_MATCH_LINES]
+    return "\n".join(f"{number:>5}  {line}" for score, number, line in sorted(scored, key=lambda item: item[1]) if score > 0.4)
+
+
+def best_match_block(content: str, old_text: str, upto_marker: str = "[upto]") -> tuple[int, int] | None:
+    """
+    (first, last) 1-based lines of the block of the file most similar to old_text, as many lines as old_text has.
+    Candidate starts come from the lines most similar to each of the first non-empty lines of old_text (linear in the
+    file, near_match.candidate_starts); each candidate block is compared whole. None for an empty file or text, or when
+    nothing is similar.
+    """
+    lines = [line.strip() for line in content.splitlines()]
+    wanted = [line.strip() for line in old_text.replace(upto_marker, "\n").strip("\n").splitlines()]
+    if not lines or not any(wanted):
+        return None
+    size = min(len(wanted), len(lines))
+    starts = near_match.candidate_starts(lines, wanted, size)
+    if not starts:
+        return None
+    target = "\n".join(wanted[:size])
+    best = max(sorted(starts), key=lambda start: difflib.SequenceMatcher(
+        None, target, "\n".join(lines[start:start + size])).ratio())
+    return best + 1, best + size
+
+
+# --------------------------------------------------------------------------- #
+# Exact mode: the errors of a miss (several occurrences, none)
+# --------------------------------------------------------------------------- #
+
+LONG_HINT = "read_file them, or use HEAD[upto]TAIL"     # what to do with the lines a long region omits
+
+
+def _numbered(lines: list[str], first: int, last: int, omitted_hint: str = LONG_HINT) -> str:
+    """Lines first..last (1-based) numbered as read_file shows them; a long block keeps its start and its end."""
+    numbers = list(range(first, last + 1))
+    if len(numbers) > REGION_HEAD + REGION_TAIL:
+        omitted = len(numbers) - REGION_HEAD - REGION_TAIL
+        shown = [f"{n:>5}  {lines[n - 1]}" for n in numbers[:REGION_HEAD]]
+        shown.append(f"  ... {omitted} lines omitted ({omitted_hint}) ...")
+        return "\n".join(shown + [f"{n:>5}  {lines[n - 1]}" for n in numbers[-REGION_TAIL:]])
+    return "\n".join(f"{n:>5}  {lines[n - 1]}" for n in numbers)
+
+
+def occurrence_lines(content: str, old_text: str) -> list[int]:
+    """1-based first line of every (non-overlapping, as str.count counts them) occurrence of old_text."""
+    found, start = [], content.find(old_text)
+    while start != -1:
+        found.append(content.count("\n", 0, start) + 1)
+        start = content.find(old_text, start + len(old_text))
+    return found
+
+
+def ambiguous(content: str, old_text: str, count: int) -> str:
+    """Several exact occurrences: where each one starts, with the line before it (context the model can add)."""
+    lines, starts = content.splitlines(), occurrence_lines(content, old_text)
+    where = ", ".join(str(n) for n in starts[:MAX_OCCURRENCES]) + (", ..." if len(starts) > MAX_OCCURRENCES else "")
+    shown = "\n".join(_numbered(lines, max(1, n - 1), n) for n in starts[:MAX_OCCURRENCES])
+    return (f"the text to replace appears {count} times (at lines {where}): add context lines to make it unique "
+            f"or use replace_all=true. Where it starts (with the line before):\n{shown}")
+
+
+def _indent_words(prefix: str) -> str:
+    tabs, spaces = prefix.count("\t"), prefix.count(" ")
+    parts = [f"{tabs} tab{'s' * (tabs != 1)}"] * bool(tabs) + [f"{spaces} space{'s' * (spaces != 1)}"] * bool(spaces)
+    return " + ".join(parts) or "none"
+
+
+def _whitespace_detail(file_line: str, wanted_line: str, subject: str = "old_text") -> str:
+    """How a line of the file and its line of `subject` differ when only their edge whitespace does."""
+    have = file_line[:len(file_line) - len(file_line.lstrip())]
+    given = wanted_line[:len(wanted_line) - len(wanted_line.lstrip())]
+    if have != given:
+        return f"indentation: the file has {_indent_words(have)}, {subject} {_indent_words(given)}"
+    return "trailing spaces at the end of the line"
+
+
+def _quoted(line: str) -> str:
+    text = line.strip()
+    return repr(text if len(text) <= MAX_QUOTED_CHARS else text[:MAX_QUOTED_CHARS] + "...")
+
+
+def _first_difference(lines: list[str], first: int, wanted: list[str], subject: str = "old_text") -> str:
+    """The first line of the region that differs from its line of `subject`, said in one sentence."""
+    for offset, line in enumerate(wanted):
+        number = first + offset
+        if number > len(lines):
+            return f" {subject} has more lines than the file from line {first}."
+        have = lines[number - 1]
+        if have == line:
+            continue
+        if have.strip() == line.strip():
+            return f" First difference at line {number}: only whitespace ({_whitespace_detail(have, line, subject)})."
+        return f" First difference at line {number}: the file has {_quoted(have)}, {subject} has {_quoted(line)}."
+    return ""
+
+
+NOT_FOUND = "text to replace not found in the file: old_text must match it exactly, every space and line included."
+
+
+def not_found(content: str, old_text: str, upto_marker: str = "[upto]", head: str = NOT_FOUND,
+              subject: str = "old_text", omitted_hint: str = LONG_HINT) -> str:
+    """
+    No exact occurrence: `head`, then the closest region of the file to copy `subject` from (REGION_MARK starts it).
+    A block equal but for edge whitespace is named as such; otherwise the most similar block (best_match_block) with
+    its first differing line. Nothing is applied. apply_patch says "the hunk" (engine/tools/files/patch/applying.py).
+    """
+    lines = content.splitlines()
+    wanted = old_text.strip("\n").splitlines()
+    starts = tolerant_starts(content, old_text)
+    if starts:
+        first, last = starts[0] + 1, starts[0] + len(wanted)
+        detail = (_first_difference(lines, first, wanted, subject).replace(" First difference",
+                                                                           " The first difference is")
+                  or " The difference is in the line breaks at its start or end.")
+        others = (f" ({len(starts)} blocks match when whitespace is ignored; the first is shown)"
+                  if len(starts) > 1 else "")
+        return (f"{head} Only whitespace differs from lines {first}-{last}{others}, it is not applied.{detail}"
+                f"{REGION_MARK}{first}-{last} (current content, numbered; copy {subject} exactly from here):\n"
+                f"{_numbered(lines, first, last, omitted_hint)}")
+    block = best_match_block(content, old_text, upto_marker)
+    if block is None:
+        return f"{head} Nothing similar is in the file: read it again (read_file) and copy the exact text."
+    first, last = block
+    return (f"{head}{_first_difference(lines, first, wanted, subject)}"
+            f"{REGION_MARK}{first}-{last}, the most similar region (current content, numbered; copy {subject} exactly "
+            f"from here, or read_file it again if it is not the place):\n"
+            f"{_numbered(lines, first, last, omitted_hint)}")

@@ -1,0 +1,46 @@
+/* =====================================================================
+   "To do for you": sidebar badge, panel and chat card (user_actions_panel.js)
+   ===================================================================== */
+
+.sidebar-badge {
+  margin-left: auto; min-width: 18px; height: 18px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 999px; background: var(--bg-hover); color: var(--text);
+  font-size: 11px; line-height: 18px; text-align: center; font-weight: 600;
+}
+.sidebar-badge.high { background: var(--warning); color: #000; }   /* black: 5:1 on the light theme's amber too (UI audit 27/11) */
+
+.user-action-card, .user-action-item {
+  flex: 1 1 100%; width: 100%; box-sizing: border-box; min-width: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+}
+.user-action-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.user-action-card-title { font-size: 12px; }
+.user-action-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.user-action-title { overflow-wrap: anywhere; }
+.user-action-why { margin: 0; color: var(--text-soft); }
+.user-action-item p, .user-action-card p { margin: 0; }
+
+.user-action-priority {
+  font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted);
+}
+.user-action-priority.priority-high { border-color: var(--warning); color: var(--warning); }
+.user-action-due { font-size: 12px; color: var(--text-muted); }
+.user-action-due.late { color: var(--danger); }
+
+.user-action-command { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.user-action-command pre {
+  flex: 1 1 auto; min-width: 0; margin: 0; padding: 8px 10px; overflow-x: auto;
+  background: var(--bg-code); border-radius: var(--radius-sm); font: 12.5px/1.5 var(--font-mono);
+}
+.user-action-detected {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px;
+  padding: 6px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.user-action-tabs .choice-chip.active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.user-action-new { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+.user-action-new input { flex: 1 1 180px; min-width: 0; }
+
+/* Filters of the to-do list: status tabs and the project */
+.user-action-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.user-action-filters .user-action-tabs { margin: 0; }

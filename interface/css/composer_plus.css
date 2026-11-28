@@ -1,0 +1,285 @@
+/* =====================================================================
+   The message box with the grouped controls (components/composer_menus.js, composer_menu_core.js,
+   composer_tools.js, composer_connectors.js): a rounded warm box, "+" and tools on the left, pills, the model, the
+   microphone and a round Send on the right; the menus above it (a sheet at the bottom on a phone).
+   Its tokens (--cmp-*) derive from the app's warm ones (tokens.css), dark and light with the rest of the app.
+   Settings > Interface > Classic controls keeps the old box (composer.css only).
+   ===================================================================== */
+
+:root {
+  /* derived from the app's warm tokens (tokens.css) */
+  --cmp-box: var(--bg-elevated);
+  --cmp-border: var(--border);
+  --cmp-border-focus: var(--carlegid-ring);                 /* the CarlEgid green ring (kept: the owner, 2026-11-15) */
+  --cmp-menu: var(--bg-elevated);
+  --cmp-hover: var(--bg-hover);
+  --cmp-text: var(--text);
+  --cmp-soft: var(--text-soft);
+  --cmp-muted: var(--text-muted);
+  --cmp-accent: var(--accent);
+  --cmp-on-accent: var(--on-accent);
+  --cmp-accent-soft: var(--accent-soft);
+  --cmp-danger: var(--danger);
+  --cmp-danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --cmp-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 22px rgba(0, 0, 0, .28);
+  --cmp-menu-shadow: var(--shadow);
+}
+:root[data-theme="light"] { --cmp-shadow: 0 1px 2px rgba(70, 50, 30, .05), 0 6px 22px rgba(70, 50, 30, .08); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --cmp-shadow: 0 1px 2px rgba(70, 50, 30, .05), 0 6px 22px rgba(70, 50, 30, .08); }
+}
+
+/* --- The box ------------------------------------------------------------------------------------------------- */
+.composer.compact-row {
+  gap: 4px;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--cmp-border);
+  border-radius: 20px;
+  background: var(--cmp-box);
+  color: var(--cmp-text);
+  box-shadow: var(--cmp-shadow);
+}
+.composer.compact-row:focus-within { border-color: var(--cmp-border-focus);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--carlegid-ring) 40%, transparent), var(--cmp-shadow); }
+.composer.compact-row.drag-over { border-color: var(--cmp-accent); }
+.composer.compact-row textarea { padding: 2px 6px 6px; font-size: 15px; color: var(--cmp-text); }
+.composer.compact-row textarea::placeholder { color: var(--cmp-muted); }
+.composer.compact-row .composer-row { gap: 6px; min-height: 34px; }
+.composer.compact-row .icon-button { width: 32px; height: 32px; border-radius: 8px; color: var(--cmp-soft); }
+.composer.compact-row .icon-button:hover { background: var(--cmp-hover); color: var(--cmp-text); }
+.composer.compact-row .icon-button svg, .composer.compact-row .send-button svg { width: 18px; height: 18px; }
+/* "+" and tools: outlined squares on the left */
+.composer.compact-row :is(.plus-menu-button, .tools-menu-button) { border: 1px solid var(--cmp-border); }
+.composer.compact-row :is(.plus-menu-button, .tools-menu-button)[aria-expanded="true"] { background: var(--cmp-hover); color: var(--cmp-text); }
+.composer.compact-row .camera-menu-button.on { color: var(--cmp-accent); }
+/* The paperclip-and-camera button: the two icons small, side by side, in the size of one button */
+.composer .plus-menu-button .combo-icons { display: inline-flex; align-items: center; gap: 1px; }
+.composer .plus-menu-button .combo-icons svg { width: 13px; height: 13px; }
+.composer.compact-row .plus-menu-button.on { color: var(--cmp-accent); }
+.composer.compact-row .voice-menu-button { width: 20px; margin-left: -6px; }
+.composer.compact-row .voice-menu-button svg { width: 14px; height: 14px; }
+
+/* --- Send and Stop: round, the accent colour --------------------------------------------------------------- */
+.composer.compact-row .send-button, .composer.compact-row .stop-button {
+  width: 32px; height: 32px; border-radius: 50%; background: var(--cmp-accent); color: var(--cmp-on-accent);
+}
+.composer.compact-row .send-button:hover:not(:disabled), .composer.compact-row .icon-button.stop-button:hover {
+  background: var(--cmp-accent); color: var(--cmp-on-accent); filter: brightness(1.08); }
+.composer.compact-row .send-button:disabled { opacity: .4; }
+.composer.compact-row .send-button svg { stroke-width: 2.4; }
+.composer.compact-row .stop-button svg { width: 12px; height: 12px; fill: currentColor; }
+.composer.compact-row.busy.empty .send-button { display: none; }      /* working, nothing typed: Stop in its place */
+.composer.compact-row .voice-mode-button { border-radius: 50%; background: var(--cmp-hover); color: var(--cmp-text); }
+.composer.compact-row .voice-mode-button.active { background: var(--cmp-accent); color: var(--cmp-on-accent); }
+
+/* --- The model selector moved into the row: a compact text dropdown, its list opening upwards ------------- */
+.composer-model-slot { display: inline-flex; min-width: 0; }
+.composer-model-slot .model-selector-button { gap: 4px; padding: 5px 8px; font-size: 13px; font-weight: 500; color: var(--cmp-soft); }
+.composer-model-slot .model-selector-button:hover { background: var(--cmp-hover); color: var(--cmp-text); }
+.composer-model-slot .model-selector-button > span:first-child { display: none; }    /* the assistant's name */
+.composer-model-slot .model-selector-button .model-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: inherit; }
+.composer-model-slot .model-selector-button svg { width: 14px; height: 14px; }
+.composer-model-slot .dropdown { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; width: min(380px, calc(100vw - 32px));
+  max-height: min(60vh, 520px); }
+
+/* --- Pills: the settings away from their usual state ------------------------------------------------------- */
+.composer-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.composer-pills:empty { display: none; }
+.composer-pill, .composer.compact-row .composer-mode-chip {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 2px 8px 2px 9px;
+  border: 1px solid transparent; border-radius: 999px; background: var(--cmp-accent-soft); color: var(--cmp-accent);
+  font-size: 12.5px; font-weight: 500; white-space: nowrap;
+}
+.composer-pill svg { width: 14px; height: 14px; }
+.composer-pill svg:last-child:not(:first-child) { width: 12px; height: 12px; opacity: .7; }
+.composer-pill:hover svg:last-child { opacity: 1; }
+.composer-pill.danger, .composer.compact-row .composer-mode-chip.danger { background: var(--cmp-danger-soft); color: var(--cmp-danger); }
+.composer-pill:hover { border-color: currentColor; }
+
+/* --- Menus ------------------------------------------------------------------------------------------------- */
+.composer-menu {
+  position: fixed; z-index: 70; display: flex; flex-direction: column; width: max-content; min-width: 250px;
+  max-width: min(340px, calc(100vw - 16px)); max-height: 70vh; overflow-y: auto; padding: 5px;
+  border: 1px solid var(--cmp-border); border-radius: 14px; background: var(--cmp-menu); color: var(--cmp-text);
+  box-shadow: var(--cmp-menu-shadow);
+}
+.composer-menu.tools-menu, .composer-menu.plus-menu { width: 320px; }
+.composer-menu-section { display: flex; flex-direction: column; gap: 1px; padding: 3px 0; }
+.composer-menu-section + .composer-menu-section { margin-top: 3px; padding-top: 6px; border-top: 1px solid var(--cmp-border); }
+.composer-menu-title { padding: 4px 10px 3px; font-size: 11.5px; font-weight: 600; color: var(--cmp-muted); letter-spacing: .02em; }
+.composer-menu .composer-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--cmp-text); font-size: 13.5px; text-align: left;
+}
+.composer-menu .composer-menu-item:hover, .composer-menu .composer-menu-item:focus-visible { background: var(--cmp-hover); outline: none; }
+.composer-menu .composer-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--cmp-accent); }
+.composer-menu .composer-menu-item.on:not(.composer-menu-switch) { color: var(--cmp-accent); }
+.composer-menu .composer-menu-item svg { flex: none; width: 17px; height: 17px; color: var(--cmp-soft); }
+.composer-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-menu-row { display: flex; align-items: center; gap: 2px; }
+.composer-menu-row .composer-menu-item { flex: 1; min-width: 0; }
+.composer-menu-gear { width: 30px !important; height: 30px !important; color: var(--cmp-muted) !important; }
+.composer-menu-gear:hover { background: var(--cmp-hover) !important; color: var(--cmp-text) !important; }
+.composer-menu-gear svg { width: 15px; height: 15px; }
+/* Switches */
+.composer-switch-track { flex: none; position: relative; width: 30px; height: 17px; border-radius: 9px; background: var(--cmp-border); transition: background .15s; }
+.composer-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--cmp-menu); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: left .15s; }
+.composer-menu-switch.on .composer-switch-track { background: var(--carlegid-ring); }   /* on: CarlEgid green */
+.composer-menu-switch.on .composer-switch-track::after { left: 15px; }
+.composer-menu-switch.danger.on .composer-switch-track { background: var(--cmp-danger); }
+/* Choices (an existing <select>) and notes */
+.composer-menu-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px;
+  padding: 3px 10px; font-size: 13.5px; color: var(--cmp-text); }
+.composer-menu-choice select { max-width: 170px; border-color: var(--cmp-border); background: var(--cmp-box); color: var(--cmp-soft); }
+.composer-menu-note { padding: 6px 10px; font-size: 12.5px; color: var(--cmp-muted); }
+.composer-menu-list { display: flex; flex-direction: column; gap: 1px; }
+.composer-menu-state { font-size: 11.5px; color: var(--cmp-muted); }
+.composer-menu-state.on { color: var(--cmp-accent); }
+.composer-menu-state.error { color: var(--cmp-danger); }
+@media (prefers-reduced-motion: reduce) { .composer-switch-track, .composer-switch-track::after { transition: none; } }
+
+/* --- Phone: the menus are a sheet at the bottom, the row keeps one line ------------------------------------- */
+.composer-menu.sheet {
+  left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 75vh; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0; border-bottom: 0;
+}
+.composer-menu.sheet::before { content: ""; align-self: center; flex: none; width: 36px; height: 4px; margin: 2px 0 6px;
+  border-radius: 2px; background: var(--cmp-border); }
+.composer-menu.sheet .composer-menu-item { min-height: 44px; font-size: 15px; }
+@media (max-width: 600px) {
+  .composer.compact-row { border-radius: 18px; padding: 10px 8px 8px; }
+  .composer.compact-row .composer-row { gap: 2px; }
+  .composer-model-slot .model-selector-button .model-name { max-width: 84px; }
+  .composer-pill .composer-pill-label { display: none; }
+  .composer-pill { padding: 2px 6px; }
+}
+
+/* --- The context ring (the owner, 2026-11-16): a circle that fills with the context in use, only the percentage
+   inside; a click compacts the chat (chat_controller.js) ------------------------------------------------------- */
+.composer .context-meter { position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; margin: 0; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  background: conic-gradient(var(--carlegid-ring) calc(var(--pct, 0) * 1%), var(--border) 0); flex-shrink: 0; }
+.composer .context-meter[hidden] { display: none; }
+.composer .context-meter.high { background: conic-gradient(var(--warning) calc(var(--pct, 0) * 1%), var(--border) 0); }
+.composer .context-meter .context-pct { display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%; background: var(--bg-app); color: var(--text-muted);
+  font: 600 9px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.composer .context-meter:hover .context-pct { color: var(--text); }
+
+/* --- Every button of the chat box the same size (the owner, 2026-11-16): 32 px high, round icons 32 x 32 ------ */
+.composer .composer-row :is(.icon-button, .send-button, .model-pill, .voice-mode-button) { width: 32px; height: 32px;
+  min-width: 32px; padding: 0; }
+.composer .composer-row .toggle-chip { height: 32px; min-width: 32px; display: inline-flex;
+  align-items: center; justify-content: center; padding: 0 10px; }
+
+/* --- The memory clock as in Claude (the owner, 2026-11-16): a small clock then "20m", as tall as the other buttons */
+.composer .memory-clock { height: 32px; margin: 0; padding: 0 8px; gap: 5px; border-radius: 8px; font-size: 13px;
+  font-weight: 500; color: var(--cmp-soft, var(--text-muted)); }
+.composer .memory-clock .memory-dot { display: inline-flex; width: auto; height: auto; border: none; background: none; }
+.composer .memory-clock .memory-dot svg { width: 16px; height: 16px; }
+.composer .memory-clock.warm .memory-dot { color: var(--carlegid-ring); background: none; }
+.composer .memory-clock.cold.loaded .memory-dot { color: var(--accent); }
+
+/* --- Agents inside the chat box, as in Claude (the owner, 2026-11-16): as tall as the other buttons ------------- */
+.composer .composer-row .agents-badge { height: 32px; margin: 0; align-items: stretch; }
+.composer .composer-row .agents-badge .agents-switch, .composer .composer-row .agents-badge .agents-badge-toggle,
+.composer .composer-row .agents-badge .agents-badge-count { padding: 0 8px; }
+.composer .composer-row .agents-badge .agents-badge-toggle { padding-left: 2px; }
+.composer .composer-row .agents-badge .agents-badge-list { bottom: calc(100% + 6px); top: auto; }
+
+/* --- Every icon of the box bordered and aligned, all 32 px (the owner, 2026-11-16): the paperclip, the camera, the
+   commands, the voice face, the power button, the context ring, the clock ------------------------------------- */
+.composer .composer-row { align-items: center; }
+.composer .composer-row :is(.icon-button, .model-pill, .voice-mode-button, .memory-clock) {
+  box-sizing: border-box; height: 32px; border: 1px solid var(--cmp-border, var(--border)); border-radius: 8px; }
+.composer .composer-row :is(.voice-mode-button, .model-pill) { border-radius: 50%; }
+.composer .composer-row .voice-mode-button .voice-face { width: 24px; height: 24px; border-radius: 50%; }
+/* CarlEgid answers: its CE mark, whole and with a little air, instead of a face */
+.voice-mode-button .voice-face[data-who="carlegid"],
+.composer .composer-row .voice-mode-button .voice-face[data-who="carlegid"] { object-fit: contain; padding: 2px; box-sizing: border-box; border-radius: 0; }
+.composer .composer-row .context-meter { box-sizing: border-box; border: 1px solid var(--cmp-border, var(--border)); }
+.composer .composer-row :is(.send-button, .stop-button) { border: none; }
+
+/* --- R like the other buttons (the owner, 2026-11-16): bordered, empty inside, 32 px; green border
+   and letters when on, grey when off --------------------------------------------------------------------------- */
+.composer .composer-row .remote-switch { box-sizing: border-box; height: 32px; min-width: 32px;
+  margin: 0; padding: 0 10px; border: 1px solid var(--cmp-border, var(--border)); border-radius: 8px;
+  background: transparent; color: var(--text-muted); font: 700 12px/1 var(--font-sans); }
+.composer .composer-row .remote-switch.on { border-color: var(--carlegid-ring);
+  color: var(--carlegid-ring); background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+.composer .composer-row .remote-switch.error { border-color: var(--warning); color: var(--warning); background: transparent; }
+body.model-unloaded .composer .composer-row :is(.remote-switch, .toggle-chip).on {
+  border-color: var(--cmp-border, var(--border)); color: var(--text-muted); background: transparent; }
+
+/* --- The model's name in the box bordered like the other buttons, 32 px high (the owner, 2026-11-16) ------------- */
+.composer .composer-model-slot .model-selector-button { box-sizing: border-box; height: 32px; padding: 0 10px;
+  border: 1px solid var(--cmp-border, var(--border)); border-radius: 8px; }
+
+/* --- The row's icons: the same small space between every two (6 px, no own margins), and when the window is too
+   narrow for one line the last ones go to a second line below (the owner, 2026-11-16) ------------------------- */
+.composer .composer-row, .composer.compact-row .composer-row { flex-wrap: wrap; column-gap: 6px; row-gap: 6px; }
+.composer .composer-row > *, .composer .composer-row .composer-switch-slot > *, .composer .composer-row .composer-pills > * {
+  margin-left: 0; margin-right: 0; }
+.composer .composer-row .composer-switch-slot, .composer .composer-row .composer-pills { display: inline-flex; gap: 6px; }
+.composer.compact-row .voice-menu-button { margin-left: 0; }
+.composer .composer-row .spacer { min-width: 0; }
+
+/* --- The text and the microphone on one line, the icons below a thin divider, all on one row when the window
+   allows (the owner, 2026-11-16, as in Claude) ------------------------------------------------------------------ */
+.composer .composer-input-line { display: flex; align-items: flex-end; gap: 6px; }
+.composer .composer-input-line textarea { flex: 1; min-width: 0; }
+.composer .composer-input-line :is(.mic-button, .voice-menu-button) { flex-shrink: 0; margin-bottom: 4px; }
+.composer .composer-row { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--cmp-border, var(--border)); }
+
+/* --- The order of the box's icons, left to right (the owner, 2026-11-16): power, R, +, paperclip,
+   commands, context ring, cache clock, Agents, model, camera, search and tools, the avatar's face, then Send ----- */
+.composer .composer-row .composer-switch-slot { display: contents; }
+.composer .composer-row > *, .composer .composer-row .composer-switch-slot > * { order: 125; }
+.composer .composer-row .model-pill { order: 10; }
+.composer .composer-row .remote-switch { order: 40; }
+.composer .composer-row .plus-menu-button { order: 50; }
+.composer .composer-row .attach-button { order: 60; }
+.composer .composer-row .commands-button { order: 70; }
+.composer .composer-row .context-meter { order: 80; }
+.composer .composer-row .memory-clock { order: 90; }
+.composer .composer-row .agents-badge { order: 100; }
+.composer .composer-row .composer-model-slot { order: 110; }
+.composer .composer-row .camera-menu-button { order: 120; }
+.composer .composer-row .tools-menu-button { order: 130; }
+.composer .composer-row .voice-mode-button { order: 140; }
+.composer .composer-row .spacer { order: 150; }
+.composer .composer-row :is(.send-button, .stop-button) { order: 160; }
+.composer .composer-row .remote-switch { text-transform: uppercase; }
+
+/* --- Send: a green arrow when it can send, a red square while she works (Stop), grey with the model down or
+   nothing to send; the model's name green while the model is up, like the other switches ------------------------ */
+.composer.compact-row .send-button, .composer .send-button { background: var(--carlegid-ring); color: #fff; }
+.composer .send-button:disabled, body.model-unloaded .composer .send-button { background: #8a8f98; color: #fff; opacity: 1; }
+.composer.compact-row .stop-button, .composer .stop-button { background: var(--danger, #d64545); color: #fff;
+  border-radius: 50%; }
+body:not(.model-unloaded) .composer .composer-model-slot .model-selector-button { border-color: var(--carlegid-ring);
+  color: var(--carlegid-ring); background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+
+/* --- The context ring (the owner, 2026-11-16): a thin grey circumference, only the filled part thick; inside the
+   box's own grey, never black --------------------------------------------------------------------------------- */
+.composer .composer-row .context-meter { border: 1px solid var(--cmp-border, var(--border));
+  background: conic-gradient(var(--carlegid-ring) calc(var(--pct, 0) * 1%), transparent 0); }
+.composer .composer-row .context-meter.high {
+  background: conic-gradient(var(--warning) calc(var(--pct, 0) * 1%), transparent 0); }
+.composer .composer-row .context-meter .context-pct { width: 24px; height: 24px; background: var(--cmp-box);
+  color: var(--cmp-soft, var(--text-muted)); }
+
+/* --- The avatar's face in black and white until a model is loaded, in colour once it is (the owner, 2026-11-16) */
+body:not(.model-loaded) .composer .voice-mode-button .voice-face { filter: grayscale(1); }
+body.model-loaded .composer .voice-mode-button .voice-face { filter: none; opacity: 1; }
+
+/* --- All the icons on one row whenever the window allows (the owner, 2026-11-16): the box a little wider than the
+   messages on large windows, the model's name shorter ------------------------------------------------------------ */
+/* The box as wide as its row of icons, no space left over (the owner, 2026-11-16); never wider than the window */
+.composer.compact-row { width: fit-content; max-width: calc(100% - 16px); box-sizing: border-box; }
+.composer.compact-row .composer-row { flex-wrap: nowrap; }
+@media (max-width: 1000px) { .composer.compact-row { width: auto; } .composer.compact-row .composer-row { flex-wrap: wrap; } }
+.composer.compact-row .composer-input-line textarea { width: 100%; }
+.composer .composer-model-slot .model-selector-button .model-name { max-width: 110px; }

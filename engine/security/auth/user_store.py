@@ -1,0 +1,272 @@
+"""
+Optional user accounts and sign-in sessions.
+
+Without accounts CarlEgid works as a "guest" (user_id = None): everything stays
+as before. Whoever creates an account (user name + password) gets:
+  - their own chats, visible only after signing in
+  - their own long-term memory (CarlEgid remembers who they are and what they said)
+  - their own permanent instructions
+
+Sessions use a random token handed to the browser; the database stores only
+its SHA-256 hash, so a copy of the database does not allow anyone to be
+impersonated.
+"""
+
+from __future__ import annotations
+
+import functools
+import hashlib
+import re
+import secrets
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from engine.security.auth.access_policy import ROLE_ADMIN, ROLE_USER, ROLES
+from engine.security.auth import totp
+from engine.security.auth.password_hashing import hash_password, verify_password
+from engine.core.i18n import msg
+from engine.core.ids import new_id, utc_now_iso
+from engine.storage.database import Database
+
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{3,32}$")
+MIN_PASSWORD_LENGTH = 6
+SESSION_LIFETIME = timedelta(days=60)
+LAST_SEEN_UPDATE_INTERVAL = timedelta(minutes=10)
+SESSION_ID_CHARS = 16          # prefix of the token hash used as public session id
+
+
+class AuthError(ValueError):
+    """Invalid credentials or registration data (the text, created with msg(), is shown to the user)."""
+
+
+class TotpRequired(AuthError):
+    """Password accepted, but the account has two-step sign-in: the authenticator code is needed."""
+
+
+@functools.lru_cache(maxsize=1)
+def _dummy_password_hash() -> str:
+    """Verified when the user name does not exist (the same work as a real check); no password matches it."""
+    return hash_password(secrets.token_urlsafe(16))
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+GENDERS = ("masculine", "feminine", "neutral")      # the user's own (the owner, 2026-11-06): his circle's colour
+
+
+def _gender(value: str | None) -> str:
+    """A valid gender ("" = not chosen: accounts of before); anything else refused."""
+    gender = (value or "").strip().lower()
+    if gender and gender not in GENDERS:
+        raise AuthError(msg("Choose masculine, feminine or neutral"))
+    return gender
+
+
+def _user_to_dict(row) -> dict[str, Any]:
+    keys = row.keys() if hasattr(row, "keys") else ()
+    return {"id": row["id"], "username": row["username"], "display_name": row["display_name"],
+            "role": row["role"] or ROLE_USER, "totp_enabled": bool(row["totp_enabled"]), "created_at": row["created_at"],
+            "gender": (row["gender"] if "gender" in keys else "") or ""}
+
+
+class UserStore:
+    def __init__(self, database: Database):
+        self._db = database
+        self._last_totp_counter: dict[str, int] = {}     # user id -> time step of the last code used to sign in
+
+    # ------------------------------------------------------------------ #
+    # Account
+    # ------------------------------------------------------------------ #
+
+    def register(self, username: str, password: str, display_name: str | None = None, role: str = ROLE_USER,
+                 gender: str | None = None) -> dict[str, Any]:
+        username = (username or "").strip()
+        gender = _gender(gender)
+        if not USERNAME_PATTERN.match(username):
+            raise AuthError(msg("Invalid user name: 3-32 characters among letters, digits, dot, hyphen and underscore"))
+        if len(password or "") < MIN_PASSWORD_LENGTH:
+            raise AuthError(msg("The password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
+        if self._db.query("SELECT 1 FROM users WHERE username = ?", (username,)):
+            raise AuthError(msg("User name already in use"))
+        user_id = new_id()
+        try:
+            with self._db.transaction() as conn:
+                conn.execute(
+                    "INSERT INTO users (id, username, display_name, password_hash, role, created_at, gender) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (user_id, username, (display_name or username).strip()[:60], hash_password(password),
+                     role if role in ROLES else ROLE_USER, utc_now_iso(), gender),
+                )
+        except sqlite3.IntegrityError as exc:      # the same name registered at the same moment (UNIQUE NOCASE)
+            raise AuthError(msg("User name already in use")) from exc
+        return self.get(user_id)
+
+    def authenticate(self, username: str, password: str, code: str | None = None) -> dict[str, Any]:
+        rows = self._db.query("SELECT * FROM users WHERE username = ?", ((username or "").strip(),))
+        # An unknown user name costs the same scrypt derivation as a known one: the answer time does not reveal
+        # which accounts exist
+        stored = rows[0]["password_hash"] if rows else _dummy_password_hash()
+        if not verify_password(password or "", stored) or not rows:
+            raise AuthError(msg("Wrong user name or password"))
+        if rows[0]["totp_enabled"]:
+            if not code:
+                raise TotpRequired(msg("Enter the code from your authenticator app"))
+            counter = totp.matching_counter(rows[0]["totp_secret"], code)
+            # A code works once: the same (or an older) code cannot sign in again within its validity window
+            if counter is None or counter <= self._last_totp_counter.get(rows[0]["id"], -1):
+                raise AuthError(msg("Wrong authenticator code"))
+            self._last_totp_counter[rows[0]["id"]] = counter
+        return _user_to_dict(rows[0])
+
+    # ------------------------------------------------------------------ #
+    # Two-step sign-in (TOTP)
+    # ------------------------------------------------------------------ #
+
+    def begin_totp_setup(self, user_id: str) -> str:
+        """
+        Creates a new secret (not active until the first code is confirmed) and returns it. Refused while two-step
+        sign-in is active: a stolen session must not be able to turn it off without the password (/totp/disable).
+        """
+        secret = totp.new_secret()
+        with self._db.transaction() as conn:
+            changed = conn.execute("UPDATE users SET totp_secret = ? WHERE id = ? AND totp_enabled = 0",
+                                   (secret, user_id)).rowcount
+        if not changed:
+            raise AuthError(msg("Two-step sign-in is already active: turn it off first"))
+        return secret
+
+    def confirm_totp(self, user_id: str, code: str) -> bool:
+        """Activates two-step sign-in when the code proves the authenticator app was set up correctly."""
+        rows = self._db.query("SELECT totp_secret FROM users WHERE id = ?", (user_id,))
+        if not rows or not totp.verify(rows[0]["totp_secret"] or "", code):
+            return False
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE users SET totp_enabled = 1 WHERE id = ?", (user_id,))
+        return True
+
+    def disable_totp(self, user_id: str) -> None:
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?", (user_id,))
+
+    def find_by_username(self, username: str) -> dict[str, Any] | None:
+        rows = self._db.query("SELECT * FROM users WHERE username = ?", ((username or "").strip().lstrip("@"),))
+        return _user_to_dict(rows[0]) if rows else None
+
+    def get(self, user_id: str) -> dict[str, Any] | None:
+        rows = self._db.query("SELECT * FROM users WHERE id = ?", (user_id,))
+        return _user_to_dict(rows[0]) if rows else None
+
+    def update_profile(self, user_id: str, display_name: str | None = None, new_password: str | None = None,
+                       gender: str | None = None) -> dict[str, Any]:
+        if new_password is not None and len(new_password) < MIN_PASSWORD_LENGTH:
+            raise AuthError(msg("The password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
+        with self._db.transaction() as conn:
+            if display_name:
+                conn.execute("UPDATE users SET display_name = ? WHERE id = ?", (display_name.strip()[:60], user_id))
+            if new_password:
+                conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_password), user_id))
+            if gender:
+                conn.execute("UPDATE users SET gender = ? WHERE id = ?", (_gender(gender), user_id))
+        return self.get(user_id)
+
+    # ------------------------------------------------------------------ #
+    # User management (owner only)
+    # ------------------------------------------------------------------ #
+
+    def list_users(self) -> list[dict[str, Any]]:
+        rows = self._db.query(
+            "SELECT u.*, (SELECT MAX(last_seen) FROM sessions s WHERE s.user_id = u.id) AS last_seen "
+            "FROM users u ORDER BY u.created_at")
+        return [{**_user_to_dict(row), "last_seen": row["last_seen"]} for row in rows]
+
+    def admin_count(self) -> int:
+        return self._db.query("SELECT COUNT(*) AS n FROM users WHERE role = ?", (ROLE_ADMIN,))[0]["n"]
+
+    def set_role(self, user_id: str, role: str) -> dict[str, Any]:
+        if role not in ROLES:
+            raise AuthError(msg("Invalid role: {role}", role=role))
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        return self.get(user_id)
+
+    def reset_password(self, user_id: str, new_password: str) -> None:
+        """New password set by the owner: the open sessions are closed."""
+        if len(new_password or "") < MIN_PASSWORD_LENGTH:
+            raise AuthError(msg("The password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_password), user_id))
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
+    def delete(self, user_id: str) -> bool:
+        """Deletes the account (and its sessions). The data is deleted with account_cleanup."""
+        with self._db.transaction() as conn:
+            return conn.execute("DELETE FROM users WHERE id = ?", (user_id,)).rowcount > 0
+
+    # ------------------------------------------------------------------ #
+    # Personal permanent instructions
+    # ------------------------------------------------------------------ #
+
+    def get_instructions(self, user_id: str) -> str:
+        rows = self._db.query("SELECT instructions FROM users WHERE id = ?", (user_id,))
+        return (rows[0]["instructions"] or "") if rows else ""
+
+    def set_instructions(self, user_id: str, text: str) -> str:
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE users SET instructions = ? WHERE id = ?", (text, user_id))
+        return text
+
+    # ------------------------------------------------------------------ #
+    # Sessions
+    # ------------------------------------------------------------------ #
+
+    def create_session(self, user_id: str, user_agent: str = "", address: str = "") -> str:
+        """Creates a session and returns the token to hand to the browser."""
+        token = secrets.token_urlsafe(32)
+        now = utc_now_iso()
+        with self._db.transaction() as conn:
+            conn.execute("INSERT INTO sessions (token_hash, user_id, created_at, last_seen, user_agent, address) VALUES (?, ?, ?, ?, ?, ?)",
+                         (_token_hash(token), user_id, now, now, user_agent[:300], address[:64]))
+        return token
+
+    def list_sessions(self, user_id: str, current_token: str | None = None) -> list[dict[str, Any]]:
+        """Devices signed in to the account, most recently used first. The id is a prefix of the token hash."""
+        current = _token_hash(current_token) if current_token else ""
+        rows = self._db.query("SELECT * FROM sessions WHERE user_id = ? ORDER BY last_seen DESC", (user_id,))
+        return [{"id": row["token_hash"][:SESSION_ID_CHARS], "created_at": row["created_at"], "last_seen": row["last_seen"],
+                 "user_agent": row["user_agent"] or "", "address": row["address"] or "", "current": row["token_hash"] == current}
+                for row in rows]
+
+    def revoke_session(self, user_id: str, session_id: str) -> bool:
+        if len(session_id) != SESSION_ID_CHARS or not session_id.isalnum():
+            return False
+        with self._db.transaction() as conn:
+            return conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash LIKE ?", (user_id, f"{session_id}%")).rowcount > 0
+
+    def revoke_other_sessions(self, user_id: str, current_token: str) -> int:
+        with self._db.transaction() as conn:
+            return conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user_id, _token_hash(current_token))).rowcount
+
+    def user_for_token(self, token: str | None) -> dict[str, Any] | None:
+        if not token:
+            return None
+        rows = self._db.query(
+            "SELECT u.*, s.last_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+            (_token_hash(token),),
+        )
+        if not rows:
+            return None
+        last_seen = datetime.fromisoformat(rows[0]["last_seen"])
+        if datetime.now(timezone.utc) - last_seen > SESSION_LIFETIME:
+            self.delete_session(token)
+            return None
+        if datetime.now(timezone.utc) - last_seen > LAST_SEEN_UPDATE_INTERVAL:
+            with self._db.transaction() as conn:
+                conn.execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (utc_now_iso(), _token_hash(token)))
+        return _user_to_dict(rows[0])
+
+    def delete_session(self, token: str) -> None:
+        with self._db.transaction() as conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))

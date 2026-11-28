@@ -1,0 +1,167 @@
+"""
+Serving an artifact's page (docs/ARTIFACTS.md §2): the address of a page, the Content-Security-Policy and headers of
+every served file, a Markdown document rendered into a styled page.
+
+  /a/<id>/[@<key>/][v/<n>/]<path>        a file of the current (or the given) version; "" = the entry file
+  /a/<id>/[@<key>/]_assets/<asset id>    a file of the asset store
+
+The key is the share token of a shared artifact or the owner's signed key (store.ArtifactStore.view_key): it sits in
+the path so the page's relative files carry it too. The policy sandboxes the page (an opaque origin: no cookie, no
+storage and no API of the interface) except the owner's own page on the artifacts origin (server.artifacts_port,
+engine/api/artifacts_origin.py: another origin than the interface already, its storage kept per page by
+isolation.py), allows scripts, styles, images and fonts only inline or from this artifact's own
+files (and from the CDN allowlist only when interface.html_preview_network is on), and no fetch / XHR / WebSocket at
+all: the runtime bridge of §4 is postMessage to the framing interface.
+
+Caching (cache_control, etag): the libraries (_vendor/), the compiled files (_build/) and the assets are immutable, so
+a second open loads them from the browser's cache; the page itself is revalidated (ETag = sha256, 304 when unchanged).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass
+
+from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.kinds.vendored import BUILD as BUILD_PREFIX
+from engine.assistant.artifacts.kinds.vendored import PREFIX as VENDOR_PREFIX
+from engine.assistant.artifacts.store import ENTRY_HTML, entry_path, is_text
+
+CDN_SOURCES = ("https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net/npm/", "https://unpkg.com")
+SANDBOX = "sandbox allow-scripts allow-popups allow-modals allow-downloads"     # never allow-same-origin
+
+
+@dataclass(frozen=True)
+class PageAddress:
+    key: str | None = None
+    version: int | None = None
+    path: str = ""
+    asset: str | None = None
+
+
+def parse_address(rest: str) -> PageAddress | None:
+    """What follows /a/<id>/, or None when it names nothing an artifact can serve."""
+    parts = str(rest or "").split("/")
+    key = None
+    if parts and parts[0].startswith("@"):
+        key = parts.pop(0)[1:] or None
+    version = None
+    if parts and parts[0] == "v":
+        if len(parts) < 2 or not parts[1].isdigit() or len(parts[1]) > 9:
+            return None
+        version, parts = int(parts[1]), parts[2:]
+    if parts and parts[0] == "_assets":
+        return PageAddress(key, version, "", parts[1]) if len(parts) == 2 and version is None else None
+    return PageAddress(key, version, "/".join(parts))
+
+
+def page_prefix(artifact_id: str, key: str | None = None, version: int | None = None) -> str:
+    """The address a page is served under (always ending with '/')."""
+    return f"/a/{artifact_id}/" + (f"@{key}/" if key else "") + (f"v/{version}/" if version else "")
+
+
+def resolve(kind: str, manifest: dict, path: str) -> tuple[str | None, bool]:
+    """(the file a requested path serves, True when the address needs a trailing '/' first). Only the manifest's own
+    paths are ever returned: '..', absolute paths and anything not published are simply not found."""
+    if path in ("", "/"):
+        return entry_path(kind, manifest), False
+    if path.endswith("/"):
+        index = path + ENTRY_HTML
+        return (index if index in manifest else None), False
+    if path in manifest:
+        return path, False
+    return (None, True) if f"{path}/{ENTRY_HTML}" in manifest else (None, False)
+
+
+def _host_source(host: str) -> str:
+    return f"[{host}]" if ":" in host and not host.startswith("[") else host
+
+
+def content_security_policy(origin: str, artifact_id: str, host: str, network: bool, *, sandboxed: bool = True,
+                            ancestor: str | None = None) -> str:
+    """The policy of every file of one artifact: `origin` is scheme://host:port of the request, `host` its name.
+    sandboxed=False only on the artifacts origin for the owner's own page (§2: another origin than the interface, so
+    no opaque sandbox is needed and the HTTP cache works); `ancestor` then is the one origin that may frame it."""
+    own = f"{origin.rstrip('/')}/a/{artifact_id}/"
+    if not sandboxed:                       # the libraries one address for every artifact (shared_vendor)
+        own += f" {origin.rstrip('/')}{SHARED_VENDOR}"
+    cdn = (" " + " ".join(CDN_SOURCES)) if network else ""
+    name = _host_source(host)
+    ancestors = ancestor if ancestor else f"'self' http://{name}:* https://{name}:*"
+    return "; ".join(((SANDBOX,) if sandboxed else ()) + (
+        "default-src 'none'", f"script-src {own} 'unsafe-inline'{cdn}", f"style-src {own} 'unsafe-inline'{cdn}",
+        f"img-src {own} data: blob:", f"media-src {own} data: blob:", f"font-src {own} data:{cdn}", "connect-src 'none'",
+        "frame-src 'none'", "worker-src 'none'", "object-src 'none'", "form-action 'none'", "base-uri 'none'",
+        f"frame-ancestors {ancestors}"))
+
+
+# The vendored libraries at one address for every artifact of the artifacts origin: public code (pinned by sha256,
+# vendored.py), so no key; a page served there without the sandbox loads them from it, and the browser keeps one copy
+# for all of them (each page's own _vendor/ copy stays served for the opaque pages and the exports)
+SHARED_VENDOR_ID = "_vendor"
+SHARED_VENDOR = f"/a/{SHARED_VENDOR_ID}/"
+VENDOR_SCRIPT = re.compile(r'(<script\b[^>]*?\bsrc=")_vendor/([A-Za-z0-9._-]{1,120})(")', re.IGNORECASE)
+
+
+def shared_vendor_file(name: str) -> tuple[bytes, str] | None:
+    """(bytes, type) of a vendored library by its file name, None for anything else."""
+    for library, filename in vendored.FILES.items():
+        if filename == name:
+            return vendored.data(library), "text/javascript"
+    return None
+
+
+def shared_vendor(html: str) -> str:
+    """The page with its <script src="_vendor/<library>"> tags pointed at SHARED_VENDOR (known libraries only)."""
+    known = set(vendored.FILES.values())
+    return VENDOR_SCRIPT.sub(lambda m: m.group(1) + SHARED_VENDOR + m.group(2) + m.group(3) if m.group(2) in known
+                             else m.group(0), html)
+
+
+def cache_control(path: str = "", asset: bool = False) -> str:
+    """Immutable for what never changes at its address: a vendored library (public code, a new version gets a new
+    name), a compiled file named by its sha256 (_build/) and an asset of the asset store (its id); everything else,
+    the page first, is checked again at each open (no-cache: a 304 when unchanged, see etag)."""
+    if path.startswith(VENDOR_PREFIX):
+        return "public, max-age=31536000, immutable"
+    if asset or path.startswith(BUILD_PREFIX):
+        return "private, max-age=31536000, immutable"
+    return "private, no-cache"
+
+
+def etag(data: bytes) -> str:
+    """The strong validator of a served file: its sha256 (the same bytes the content-addressed store keeps)."""
+    return '"' + hashlib.sha256(data).hexdigest() + '"'
+
+
+def not_modified(if_none_match: str | None, tag: str) -> bool:
+    """The browser already holds these bytes (If-None-Match lists the tag, or "*")."""
+    given = [part.strip().removeprefix("W/") for part in str(if_none_match or "").split(",")]
+    return tag in given or "*" in given
+
+
+def response_headers(policy: str, path: str = "", asset: bool = False, tag: str = "") -> dict[str, str]:
+    """Headers of a served artifact file. CORS "*" lets the sandboxed page (origin "null") load its own module scripts
+    and fonts: the address already carries the key, and connect-src 'none' keeps the page itself from reading any."""
+    headers = {"Content-Security-Policy": policy, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+               "Cache-Control": cache_control(path, asset), "Access-Control-Allow-Origin": "*"}
+    if tag:
+        headers["ETag"] = tag
+    return headers
+
+
+def media_type(mime: str) -> str:
+    return f"{mime}; charset=utf-8" if is_text(mime) else mime
+
+
+# --------------------------------------------------------------------------- #
+# Markdown documents (kind document)
+# --------------------------------------------------------------------------- #
+
+
+def markdown_page(text: str, title: str) -> str:
+    """A self-contained, printable page (light / dark) of a Markdown document stored without its rendered index.html:
+    the document kind's own renderer (raw HTML shown as text, dangerous link schemes dropped)."""
+    from engine.assistant.artifacts.kinds.document import render_page
+    return render_page(text, title)

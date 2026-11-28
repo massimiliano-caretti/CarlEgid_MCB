@@ -1,0 +1,46 @@
+{
+  "speeds": {
+    "today": "Speeds(load_s=20.8, prefill_tps=1509.6, decode_tps=48.62)",
+    "big": "Speeds(load_s=30.3, prefill_tps=87.4, decode_tps=2.34)"
+  },
+  "measures": [
+    {
+      "residency": "today",
+      "model": "qwen3.5:9b",
+      "cold_s": 4.0,
+      "warm_s": 0.8,
+      "decode_s": 2.0,
+      "prompt_tokens": 1254,
+      "completion_tokens": 96,
+      "load_s": 3.2,
+      "prefill_tps": 1509.6,
+      "decode_tps": 48.62
+    },
+    {
+      "residency": "big",
+      "model": "qwen3.8:27b-pi",
+      "cold_s": 44.9,
+      "warm_s": 14.6,
+      "decode_s": 42.0,
+      "prompt_tokens": 1297,
+      "completion_tokens": 96,
+      "load_s": 30.3,
+      "prefill_tps": 87.4,
+      "decode_tps": 2.34
+    },
+    {
+      "residency": "today",
+      "model": "qwen3.5:9b",
+      "cold_s": 23.6,
+      "warm_s": 2.7,
+      "decode_s": 14.1,
+      "prompt_tokens": 1254,
+      "completion_tokens": 96,
+      "load_s": 20.8,
+      "prefill_tps": 459.1,
+      "decode_tps": 6.79
+    }
+  ],
+  "switch_s": 30.3,
+  "seconds": 148.8
+}

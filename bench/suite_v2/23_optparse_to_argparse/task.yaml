@@ -1,0 +1,21 @@
+id: 23_optparse_to_argparse
+title: Migrate the CLI from optparse to argparse
+category: migration
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  optparse is deprecated: migrate backup_tool/cli.py to argparse. Keep the same options, short
+  flags, defaults, help texts and the printed output. main(argv) must keep returning the exit code
+  (0 ok, 2 for usage errors such as a missing --source or a non-numeric --keep, as argparse does;
+  argparse may print its usage message to stderr). Also add `--version`, which prints
+  "backup-tool 1.4.0" and exits with 0. The version string lives in backup_tool/__init__.py.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_argparse.py]
+  regression: [test_hidden_plan_regression.py]
+allowed: ["backup_tool/**", "tests/**", "README.md"]

@@ -1,0 +1,61 @@
+{
+ "data": {
+  "off": {
+   "confirmed": 10,
+   "confirmed_right": 7,
+   "empty_guess": 0,
+   "game_answer": 1,
+   "game_early_guess": 0,
+   "game_errors": 4,
+   "game_false_solved": 2,
+   "game_guesser_clues": 0,
+   "game_guesser_solves": 0,
+   "game_setter_asks": 0,
+   "game_setter_guesses": 1,
+   "games": 20,
+   "games_with_error": 3,
+   "invented_answer": 3,
+   "lines": 178,
+   "seconds": 715.2,
+   "solved_right": 7
+  },
+  "on": {
+   "confirmed": 11,
+   "confirmed_right": 4,
+   "empty_guess": 0,
+   "game_answer": 3,
+   "game_early_guess": 1,
+   "game_errors": 11,
+   "game_false_solved": 7,
+   "game_guesser_clues": 0,
+   "game_guesser_solves": 0,
+   "game_setter_asks": 0,
+   "game_setter_guesses": 0,
+   "games": 20,
+   "games_with_error": 9,
+   "invented_answer": 7,
+   "lines": 165,
+   "seconds": 655.7,
+   "solved_right": 4
+  }
+ },
+ "provenance": {
+  "commit": "72daac2c2266",
+  "environment": {
+   "executable": "python",
+   "implementation": "CPython",
+   "machine": "x86_64",
+   "os": "Linux",
+   "python": "3.12.14",
+   "release": "7.0.0-43-generic",
+   "requirements": "c580a2b40fd9ece4"
+  },
+  "models": {
+   "qwen3.5:9b": "56671c2ab9385f9c"
+  },
+  "plan": "talk-game-ab",
+  "plan_digest": "c39d2f6d43e4f916",
+  "recorded_at": "2026-11-19T06:36:08+0100",
+  "settings_digest": "f593429de4ee70d2"
+ }
+}

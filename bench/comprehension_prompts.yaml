@@ -1,0 +1,60 @@
+# =====================================================================
+#  Curated variants of CarlEgid's model-facing comprehension texts, for scripts/evolve/evolve_comprehension.py (P22).
+#  Data, not code: a variant is tried only on a STAGING engine (staging.prompt_overrides of its own configuration,
+#  honoured only with CARLEGID_STAGING=1); the live engine always uses the built-in text.
+#  Keys: the allow-list of engine/agents/prompts/prompt_overrides.py (OVERRIDABLE). The baseline (the built-in text) is
+#  always a candidate and is not repeated here. Every text is validated before a run: same placeholders as the
+#  built-in text ({request} {plan} {max} for the extraction requests, {unknowns} where the built-in line has it),
+#  the GOAL: / UNKNOWN: / ASSUME: / DONE WHEN: markers of the contract request, no line breaks in the note lines,
+#  the length limit of the key. Literal braces must be doubled ({{ }}).
+#  Names: lowercase identifiers, unique per key.
+# =====================================================================
+
+variants:
+  extraction_contract:
+    material_unknowns: |-
+      [Requirements] Before starting, list the concrete, checkable requirements of the user's request{plan}: one per line, numbered (1., 2., ...), in the user's own words. Include EVERY constraint, also the negative ones (what must not change, files not to touch, API to keep, language, style, tests). At most {max} lines. After the list you MAY add these lines (omit any that has nothing to say):
+      GOAL: <the goal in one sentence>
+      UNKNOWN: <only a decision the user must make: not in the request, not findable in the project or with a tool, and it would change the result; usually there is none> (at most 3)
+      ASSUME: <a sensible default you will apply and state instead of asking> (at most 4)
+      DONE WHEN: <a checkable success criterion> (at most 5)
+      Only these lines: no tools, no comments.
+
+      Request:
+      {request}
+    goal_first: |-
+      [Requirements] First, in one line, GOAL: <what the user wants in the end, in one sentence>. Then list the concrete, checkable requirements of the user's request{plan}: one per line, numbered (1., 2., ...), in the user's own words, EVERY constraint included (what must not change, files not to touch, API to keep, language, answer format and length, tests). At most {max} lines. Then, only when there is something to say:
+      UNKNOWN: <a fact missing from the request and the project that would change the result> (at most 3)
+      ASSUME: <an assumption you will make instead of asking> (at most 4)
+      DONE WHEN: <a checkable success criterion> (at most 5)
+      Only these lines: no tools, no comments.
+
+      Request:
+      {request}
+    concise: |-
+      [Requirements] List the checkable requirements of the request{plan}, numbered, one per line, in the user's words, negative constraints included (do not change / keep / language / format / tests). At most {max} lines. Optional lines after the list:
+      GOAL: <one sentence>
+      UNKNOWN: <a missing fact that changes the result> (at most 3)
+      ASSUME: <a default you will apply> (at most 4)
+      DONE WHEN: <a checkable criterion> (at most 5)
+      Nothing else, no tools.
+
+      Request:
+      {request}
+
+  clarify_first:
+    whole_answer: "Ask first: your whole reply in this turn is ONE short question to the user (ask_user when available, else plain text ending with '?'); no other tool, no partial work, no list of questions"
+    brief_why: "Clarify first: ask the user ONE short question (with ask_user; without it, as your whole answer), saying in a few words why the answer changes the result; do not start the work in this turn"
+
+  clarify_covers:
+    decide: "The question asks the user to decide: {unknowns}"
+
+  clarify_default:
+    options: "Offer two or three concrete options in the question, your default first (\"I'll proceed with X unless you say otherwise\")"
+
+  assume:
+    no_question: "Do not ask about: {unknowns} - pick a sensible default for each, state it in one line, and do the work"
+    state_first: "Unclear: {unknowns}. Choose reasonable defaults, start your answer with the assumptions in one line, then complete the task"
+
+  unknowns:
+    defaults: "Not specified: {unknowns} - choose a reasonable default, say which, and do not ask"

@@ -1,0 +1,256 @@
+"""
+Settings of the coding review round of 2026-10-12 (docs/CODING_REVIEW_2026-10-12.md, TODO I209): edit-time lint,
+self-review, write scope, near-match edits, turn termination, requirements, speed switches. A base class of
+AgentSettings (agent.py), so they are read as `settings.agent.<name>` like every other agent setting.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass
+class CodingReviewSettings:
+    # Coding/plan turns: the decisions and their reasons of the folded part kept by rules after the summary and in the
+    # mid-turn task state (engine/agents/virtual_context/decisions.py); False = exactly the old behaviour
+    compaction_decisions: bool = True
+    # Lint right after every write (engine/coding/analysis/edit_lint.py): project = the critical diagnostics plus the
+    # project's own linter (ruff.toml / [tool.ruff] / an eslint configuration) on the lines written in the turn, with the
+    # problems listed in the tool result | critical = the critical diagnostics alone (the result text exactly as before)
+    edit_lint: str = "project"
+    # The project's formatter (engine/coding/assist/auto_format.py) on the turn's lines right after each write, also in
+    # lean turns, so the model sees formatted diffs and real line numbers; false = at the end of the turn only
+    format_on_edit: bool = True
+    # New language-server errors right after each write (engine/coding/analysis/edit_lsp.py): VS Code's own diagnostics
+    # (turns from its panel) or an already running language server's | warnings = errors and warnings | off = as before
+    edit_lsp_diagnostics: str = "auto"
+    # mypy / pyright in the batch-end static checks when the project configures them (engine/coding/verification/
+    # type_checks.py), from this verification level: standard (default) | thorough (as before) | off
+    type_checks: str = "standard"
+    # python_session runs in the open project (current folder, the project first on sys.path, like run_python) and keeps
+    # the chat's outputs/ for its files (engine/tools/code/python_session.py); False = the chat's working folder as before
+    python_session_in_project: bool = True
+    # Coding turns with an open project (engine/security/permissions/write_scope.py): project = writes, edits, patches
+    # and files created by commands OUTSIDE the project and the chat's working folder are refused without a dialog;
+    # ask = today's permission dialog. CarlEgid's own repository and data folder are refused in both modes
+    write_scope: str = "project"
+    # auto decides from what was MEASURED for the model on this machine when enough exists (engine/llm/catalogue/
+    # model_card.py loop_fit): tool-call reliability below run_model_min_reliability or search/replace edits failing at
+    # least half the time = safe mode, measured fine = the loop whatever the size; size class "small" only when nothing
+    # is measured. False = the size class alone, as before
+    agentless_measured: bool = True
+    # Safe mode on a failing-test request: the test named by the user is the acceptance criterion. False = a patch
+    # that leaves it failing is still applied, labelled PARTIAL (what still fails, fix hint); true = such a patch is
+    # rejected and the agent loop starts from the localization
+    agentless_require_named_test: bool = False
+    # One plan per coding turn (engine/agents/loop/one_plan.py): when the initial analysis runs, its call also lists
+    # the requirements (and the Intent Contract lines) in the same answer, so the requirements side question is not
+    # asked, and the PLAN step of the coding method no longer asks for an update_working_memory plan (the analysis is
+    # the plan; the tool stays available). False = the three plans as before, every prompt and call byte-identical
+    one_plan_per_turn: bool = False
+    # edit_file / multi_edit result (engine/tools/files/edit.py edit_excerpt): unchanged lines shown AFTER each changed
+    # region of the numbered excerpt (the lines before are at most 5, never more than this). 8 = the excerpt as always
+    edit_result_context_lines: int = 8
+    # A general (not coder-tuned) small instruct model may serve as the apply model (coder models are still preferred;
+    # owner decision 14a: on, nothing is downloaded)
+    apply_model_general: bool = True
+    # Near-match apply of edit_file / multi_edit (engine/tools/files/edit.py): an old_text remembered slightly wrong is
+    # applied to the one block of the file it almost matches (apply_patch's margin rule), the result shows the replaced
+    # original lines: off | auto (models of size class small / medium) | on
+    edit_near_match: str = "auto"
+    # How edit_file / multi_edit / apply_patch place their text (engine/tools/files/edit_match.py): exact = only an
+    # exact, unique match (or replace_all; a patch's @@ line breaks a tie) is applied, a miss is an error showing the
+    # occurrences or the closest region to copy, a file not read in the chat cannot be edited, a "... existing code
+    # ..." sketch (write_file, replace_symbol) is refused; tolerant = as before: line-edge whitespace tolerated, fuzz
+    # and near-match apply (edit_near_match), the apply model on a miss or a sketch, an exact unique old_text accepted
+    # without a read
+    edit_matching: str = "exact"
+    # Text SEARCH/REPLACE edit blocks written in the answer (```edit path, <<<<<<< SEARCH / ======= / >>>>>>> REPLACE)
+    # recognised as edit_file / multi_edit calls (engine/agents/loop/edit_blocks.py): off | auto (size class small, or
+    # measured edit_file failures >= 50%) | on; when on for a model its sticky edit note shows the form
+    text_edit_blocks: str = "auto"
+    # think(thought) scratchpad tool of coding turns (engine/tools/orchestration/turn_control.py): off | auto (models
+    # without the thinking capability, size class small / medium, not lean) | on
+    think_tool: str = "auto"
+    # Delegated coder (delegate_task(agent='coder'), the Arena and team runs): its prompt carries the coding method,
+    # the project notes (CarlEgid.md / AGENTS.md / CLAUDE.md, the knowledge digest), the repo map and the small-model
+    # examples like a coding turn of the main loop (engine/agents/specialists/coder_context.py); False = the role
+    # prompt and the workspace only, as before
+    coder_project_context: bool = True
+    # Self-review note at the end of coding turns that changed files (engine/coding/assist/self_review.py): the turn's diff
+    # and a short quality checklist, one extra model round at most. auto = verification standard or thorough and more
+    # than self_review_min_lines changed lines (never in lean or fast turns) | on = every turn that changed files | off
+    self_review: str = "auto"
+    self_review_min_lines: int = 30
+    # Changed files the request does not name, the localization did not pick and the changed code does not call
+    # (engine/coding/assist/scope_check.py): one information note at turn end and a row of the verification card
+    unrelated_hunks_note: bool = True
+    # ... and when less than this share of the turn's time budget is left (engine/agents/strategy/strategy_budget/:
+    # the request's time_budget_s, else adaptive_strategies_budget_s); 0 = the time left never skips it
+    review_min_budget_share: float = 0.25
+    # run_tests calls of the reviewer on a target that does not exist: answered with the project's test files instead
+    # of running, and not counted as review steps, this many times per review (0 = run and counted, as before)
+    review_target_corrections: int = 2
+    # At "standard" too, when the turn added or changed tests and they pass: a cheap sample (6 mutants, 60 s at most);
+    # the survivors are told to the model once (never blocking) and shown in the verification card
+    mutation_on_new_tests: bool = True
+    # Test-integrity guard (engine/coding/verification/integrity_guard.py): pre-existing tests the turn removed, skipped,
+    # emptied or asserted less, expected values changed with the code under test, backup / duplicate test files block
+    # the end of the turn once (informational when the request asks to change the tests); False = not checked
+    test_integrity_guard: bool = True
+    # Probe cap (same module): after this many print-only scripts with no edit or test run in between, the next one is
+    # not run (its result says why) until an edit or a run_tests happens; a probe never counts as progress. 0 = no cap
+    probe_cap: int = 3
+    # Conventions detected on sample files (engine/coding/knowledge/conventions_digest.py): a compact block in the
+    # project notes of coding turns when neither CarlEgid.md nor the knowledge file documents conventions (stable
+    # prompt, cached per project); False = the notes exactly as before
+    conventions_digest: bool = True
+    # The reviewer may report a `maintainability` category (duplicated logic, dead code, naming inconsistent with the
+    # surrounding file, comment noise): severity low, never blocking, shown in the card, sent to a fix round only when
+    # the project's "Review guidelines" mention maintainability. False = correctness only (such findings are dropped)
+    review_maintainability: bool = True
+    # wrap_up_note_budgeted: a turn whose caller gave it a time budget (request.time_budget_s: the coding benchmark,
+    # an automation) gets the wrap-up notes even with wrap_up_note off: one when 20% of the time is left, one at the
+    # last 3 steps of the step limit. Turns without such a budget are unchanged (byte-identical)
+    wrap_up_note_budgeted: bool = True
+    # finish_on_repeated_summary: a step announcing the end of the work (Summary / Complete / all requirements met)
+    # whose only tool calls cannot change the project (run_tests, memory/todo updates, read-only tools and commands),
+    # twice in a row: the calls are dropped and the text is the final answer, so the end-of-turn gates run
+    # (engine/agents/loop/finish_rules.py). Coding turns only; a step with an edit is never cut. False = as before
+    finish_on_repeated_summary: bool = True
+    # test_rerun_no_progress: a run_tests (or the same test shell command) with no file change and no other command
+    # since the previous test run is NOT progress (it counts towards no_progress_limit); the third such re-run of a
+    # turn adds one note ("finish or change something"). False = every new successful call is progress, as before
+    test_rerun_no_progress: bool = True
+    # finish_when_green (2026-10-25, P2-10): the stall warning of a coding turn whose files changed and whose last test
+    # run passed asks for the final answer (one note) instead of a strategy reset (finish_rules.done_when_green).
+    # False = as before
+    finish_when_green: bool = False
+    # agentless_fix_only: the safe mode never runs on a request to write tests or refactor that asks for no fix
+    # (engine/coding/strategies/agentless.py not_a_fix; 189 s on a write-tests task). False = as before
+    agentless_fix_only: bool = True
+    # same_pattern_sweep: an expression the turn's diff removed and still present elsewhere in the project gets one
+    # note at the end of the turn (engine/coding/analysis/ripple/same_pattern.py; one step, only when it fires)
+    same_pattern_sweep: bool = True
+    # check_stated_dates: a weekday a coding step states against the calendar gets the true one in the next request,
+    # once a turn, no extra call (engine/agents/loop/date_check.py note_reasoning). False = as before
+    check_stated_dates: bool = True
+    # repro_finish_gate: a bug fix whose reproduction test never failed before it, or still fails, gets one note asking
+    # for red then green (engine/coding/analysis/reproduction.py end_note). Off: its cost in budget is not measured
+    repro_finish_gate: bool = False
+    # finish_diff_note: a coding turn that edited something reads its own diff (at most about 300 tokens) in one note
+    # before the end (engine/agents/loop/finish_notes.py). Off: one more model step on every such turn
+    finish_diff_note: bool = False
+    # edit_keep_rejected: an edit the syntax guard refuses stays on the server and edit_file(fix_rejected, start_line,
+    # end_line) patches it by line (engine/tools/files/rejected_edit.py). Off = the model writes it again
+    edit_keep_rejected: bool = False
+    # test_rerun_cache: run_tests with the same command and target, when no file under the project changed since the
+    # last run (sizes and modification times), serves the last result with one line "(unchanged since the last run)"
+    # instead of running the tests again (engine/tools/code/test_rerun_cache.py); the cache lasts one turn
+    test_rerun_cache: bool = True
+    # text_tools_after_parse_errors: after this many backend tool-call parse errors in one turn (Ollama cannot read
+    # the model's call markup: "XML syntax error ... element <function> closed by </parameter>" with Qwen3-Coder) the
+    # rest of the turn runs without native tool definitions: the tools are described in a step note and the calls are
+    # read from the text (engine/agents/loop/tool_call_repair.py). 0 = every parse error is retried natively, as before
+    text_tools_after_parse_errors: int = 2
+    # requirements_model_extraction: the requirements checklist of a multi-line or bulleted coding request is listed
+    # by the resident model (one side question) whatever its length, the deterministic line split staying the
+    # fallback (engine/agents/modes/requirements.py). False = the model only for requests over 60 words, as before
+    requirements_model_extraction: bool = True
+    # evidence_ledger: an edit adding calls to a library the model may not know (not used elsewhere in the project,
+    # installed after its training cutoff, installed version off the lockfile, not installed) gets claims with the
+    # version read offline (engine/coding/knowledge/versions.py), the sources for THAT version and a request to run a
+    # check; lookup_api / read_file / fetch_webpage / the API card attach sources, type checks / targeted runs / tests
+    # confirm or contradict; one note at the final answer while claims stay uncertain; confirmed facts cached per
+    # (package, version, environment). Replaces the knowledge-cutoff note. False = prompts exactly as before
+    evidence_ledger: bool = False
+    # task_ledger: a structured task state per chat (engine/coding/turn/task_ledger.py): requirements and invariants,
+    # open assumptions, decisions with the alternatives discarded, evidence, debugging hypotheses / experiments,
+    # residual work and the plan grouped by system boundary; kept in the working memory and the durable task state,
+    # carried whole through compactions, fresh restarts and crash resumes. False = nothing changes (byte-identical)
+    task_ledger: bool = False
+    # debug_experiment_gate: the debugging loop symptom -> hypotheses -> prediction -> experiment -> result ->
+    # decision (engine/agents/modes/debug_experiments.py): note = a fix that edits a second subsystem while two
+    # hypotheses are still open and no experiment told them apart gets one note (never a block). off = as before
+    debug_experiment_gate: str = "off"
+    # investigation: /investigate <goal> opens a per-chat notebook (engine/agents/modes/investigation.py): nothing
+    # happens until the owner types it, and a chat without one is byte-identical. Not measured yet; false = no tool,
+    # no note, the command is plain text.
+    # blueprints: a coding task of several needs gets a blueprint in the project (.carlegid/blueprints, engine/coding/
+    # blueprint/): needs with scenarios and measures, steps with their files and order, proofs run to settle each
+    # need, a deterministic audit before the work. The library and its command line work on their own; the
+    # agent's use is off until the paired benchmark measures it (phase C). False = turns exactly as before
+    blueprints: bool = False
+    investigation: bool = True
+    investigation_suggest: bool = True      # a turn that hit a wall suggests the mode, once per chat
+    investigation_note_chars: int = 1400    # the notebook's summary in the turn note
+    # coding_lean_tools: the base tools of a coding turn are the lean set plus find_tools (explore too in a project of
+    # 30+ source files); the rest of CODING_TOOLS is not sent but stays callable by name and through find_tools
+    # (engine/agents/tool_choice/tool_selector/coding_base.py). False = CODING_TOOLS as before. Off: the audit of
+    # 2026-10-31 models -21% generation, but whether it costs tasks is the paired benchmark's question
+    coding_lean_tools: bool = False
+    # coding_keyword_guard: in a coding turn the tool keywords ignore quoted code, paths and identifiers
+    # (test_due_on_sunday adds no calendar tool) and add at most 2 tools; the ones cut stay callable by name
+    coding_keyword_guard: bool = True
+    # coding_no_personal_context: a coding turn carries no memory index, no space section, a one-line date, only the
+    # memories at least context_budget.HIGH_SIMILARITY similar to the request (feedback memories always: they say how
+    # to work) and no agents note for a mere text similarity. False = the personal context as before (41% of the system prompt in the audit's trace)
+    coding_no_personal_context: bool = True
+    # coding_short_method: LEAN_CODING_MODE and the answer rules replace the general method, CODING_MODE and the memory
+    # guide in the full profile too, under a coding identity. False = as before. Off: the short method has not won its
+    # A/B yet (harness_profile.py: the question of the benchmark), and it drops the rules on delegation and todos
+    coding_short_method: bool = False
+    # coding_single_plan: the initial analysis is the plan of a coding turn: the method no longer asks for an
+    # update_working_memory plan and the tool is not sent (still callable by name), also in the turns too short for an
+    # analysis, so the prefix stays the same across a chat. False = as before
+    coding_single_plan: bool = True
+    # coding_trust_failing_test: a failing test shown by the pre-fetch is the reproduction (no reproduction-test,
+    # acceptance or REPRODUCE orders, the stages start after it, the code shown counts as read), and a script under the
+    # project's scripts/ or a new file nothing imports is scratch for the debugging stages
+    # (engine/coding/analysis/failing_test_reproduced.py). False = as before
+    coding_trust_failing_test: bool = True
+    # step_note_expiry: at each compaction of a coding turn only the latest step note of a kind stays (recitation and
+    # recap share one slot; static checks, automatic tests, step back, reflection, recall): window.expired_step_notes.
+    # False = they stay until a trim
+    step_note_expiry: bool = True
+    # probe_cap_strict: only a change to a file reopens the scripts (engine/coding/strategies/probe_scripts.py), inline
+    # `python -c` / `node -e` commands count, and the cap's refusal arrives as a note before the next generation.
+    # False = a test run reopens them and the refusal comes after the script was written, as before
+    probe_cap_strict: bool = True
+    # Procedure guards of a coding turn (live 2026-11-06, chat 00000000: 75 steps, 0 of 29 tests passing, "complete"):
+    # one_python: run_python, run_tests, install_package and python / pip of run_shell use one interpreter (the
+    # project's venv, else python_executable: engine/tools/code/python_shims.py); install_package skips what is already
+    # installed there. install_timeout_s: pip's time limit (a CUDA torch is > 2 GB; command_timeout_s if larger).
+    # untested_edits_limit: edits of a project with tests before the next one is refused until run_tests (0 = off).
+    # plan_gate: a task the difficulty estimate marks for a plan writes no file before update_todos holds the plan.
+    # missing_library_gate: a write importing a library that is NOT INSTALLED is followed by a blocking note, and the
+    # next write is refused until install_package, a run, or a change of library. False / 0 = as before
+    one_python: bool = True
+    install_timeout_s: float = 1800.0
+    untested_edits_limit: int = 12
+    plan_gate: bool = True
+    missing_library_gate: bool = True
+    # pre_step_budget_share: share of a request's time budget the work before the first step may take, deterministic
+    # steps first (engine/agents/strategy/pre_step_budget.py). 0 = no cap. Off (the audit's value is 0.08): it means
+    # fewer localized ranges on slow machines, and only the paired benchmark can price that
+    pre_step_budget_share: float = 0.0
+    # coding_compact_results: edit results without the diff when the numbered excerpt is shown, run_python results
+    # without the script's path when it worked, list_directory without dates and padding also outside a project.
+    # False = the longer texts as before. A repeated run_tests result is short either way (test_rerun_cache.repeat_output)
+    coding_compact_results: bool = True
+    # coding_quiet_notes: in coding turns no static-check note with no new error (warnings go on the final card), no
+    # automatic recall. False = as before. No reflection note when the failing tests changed, with or without it
+    # (loop/progress.py _failing_tests_moved)
+    coding_quiet_notes: bool = True
+    # Hooks and commands of Claude Code's format (engine/coding/workspace/claude_hooks.py, engine/agents/custom/
+    # file_commands.py): claude_hooks reads the project's .claude/settings.json "hooks" block (authorized like
+    # CarlEgid.md); stop_hook_continuations caps the times a Stop / SubagentStop hook's "block" makes one run go on;
+    # file_commands lists .claude/commands and .carlegid/commands (project and home) as "/" commands. False = not read
+    claude_hooks: bool = True
+    stop_hook_continuations: int = 2
+    file_commands: bool = True
+    # project_mcp: the open folder's .mcp.json servers are offered after the owner approves that list once (engine/
+    # integrations/mcp_project.py; a changed file asks again). read_claude_home: the owner's ~/.claude/CLAUDE.md
+    # (memory.claude_instructions_file) joins the instructions next to CarlEgid.md. False = not read
+    project_mcp: bool = True
+    read_claude_home: bool = True

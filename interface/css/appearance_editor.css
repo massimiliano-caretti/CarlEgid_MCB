@@ -1,0 +1,54 @@
+/* =====================================================================
+   The appearance editor (UNS-20, js/components/appearance_editor.js): loaded with it, never at start-up.
+   The samples read the same rules as the page (css/appearance.css: data-wallpaper-tile, data-font-preview).
+   ===================================================================== */
+
+.look-editor { display: grid; gap: 14px; margin: 10px 0 4px; }
+.look-group { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.look-group legend { width: 100%; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+.look-choice {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated); cursor: pointer;
+}
+.look-choice:hover { background: var(--bg-hover); }
+.look-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.look-choice:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.look-choice:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.look-note { color: var(--text-muted); font-size: 12px; }
+
+/* Theme cards: a small window in that theme */
+.look-cards .look-choice { flex-direction: column; align-items: stretch; width: 132px; padding: 8px; }
+.look-theme-sample { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: 1fr 1fr; gap: 4px; height: 60px;
+  padding: 5px; border-radius: 6px; background: #faf9f5; border: 1px solid #e0d9cc; }
+.look-theme-sample i { border-radius: 3px; background: #ebe6dc; }
+.look-theme-sample i:first-child { grid-row: span 2; background: #f4f1ea; }
+.look-theme-sample i:last-child { background: #ae5630; opacity: .8; }
+.look-theme-sample[data-sample="dark"] { background: #262624; border-color: #48453f; }
+.look-theme-sample[data-sample="dark"] i { background: #383632; }
+.look-theme-sample[data-sample="dark"] i:first-child { background: #1f1e1c; }
+.look-theme-sample[data-sample="dark"] i:last-child { background: #d9825b; }
+.look-theme-sample[data-sample="system"] { background: linear-gradient(135deg, #faf9f5 50%, #262624 50%); }
+
+/* Accent swatches */
+.look-swatch { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+
+/* Fonts: one row each, its name written in it */
+.look-list { flex-direction: column; }
+.look-list .look-choice { justify-content: flex-start; }
+.look-font-sample { width: 34px; font-size: 18px; text-align: center; }
+.look-size-sample { line-height: 1; }
+
+/* Wallpaper tiles: the same layers as the page, in small */
+.look-tiles .look-choice { flex-direction: column; width: 104px; padding: 6px; gap: 4px; font-size: 13px; }
+.look-tile {
+  display: block; width: 100%; height: 60px; border-radius: 6px; border: 1px solid var(--border-soft);
+  background-color: var(--bg-app); background-image: var(--wp-image, none); background-size: var(--wp-size, auto);
+  background-repeat: var(--wp-repeat, no-repeat); background-position: var(--wp-position, center);
+}
+.look-tile[data-wallpaper-tile="none"] { background-image: none; }
+.look-picture { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 560px) {
+  .look-cards .look-choice { width: calc(50% - 4px); }
+  .look-tiles .look-choice { width: calc(33.33% - 6px); }
+}

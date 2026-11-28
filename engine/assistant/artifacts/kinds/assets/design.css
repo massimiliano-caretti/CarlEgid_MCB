@@ -1,0 +1,47 @@
+/* The design kind: the office toolbar over a canvas that fills the width (phone included), the token swatches and
+   the token sheet of a design system. */
+main.design { padding: 0 0 2rem; max-width: 100%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.design-bar .ic { flex: none; }
+.design-bar .tk-fill { gap: 6px; }
+.tk-swatches[hidden] { display: none; }
+.tk-swatch { width: 22px !important; min-width: 22px !important; height: 22px !important; padding: 0 !important;
+  border-radius: 50% !important; border: 1px solid var(--of-border) !important; cursor: pointer; }
+.tk-swatch:hover { box-shadow: 0 0 0 2px var(--of-accent-soft); }
+.tk-from { font: 12px/1 system-ui, sans-serif; color: var(--of-muted); margin-left: 6px; }
+.stage { position: relative; margin: 12px 16px 0; border: 1px solid var(--of-border); border-radius: 8px;
+  overflow: auto; background: var(--of-surface); }
+.canvas-svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; }
+.canvas-svg [data-id] { cursor: move; }
+.canvas-svg .selection { fill: none; stroke: var(--of-accent); stroke-width: 1.5; stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke; pointer-events: none; }
+.canvas-svg .handle { fill: var(--of-surface); stroke: var(--of-accent); stroke-width: 2; cursor: nwse-resize;
+  vector-effect: non-scaling-stroke; }
+.text-editor { position: absolute; z-index: 3; font: inherit; color: var(--of-ink); background: var(--of-surface);
+  border: 2px solid var(--of-accent); border-radius: 4px; padding: 4px; resize: both; min-width: 8em; }
+.hint { font-size: .85em; margin: .6em 16px 0; }
+.tk-sheet { margin: 12px 16px 0; padding: 14px 16px; border: 1px solid var(--of-border-soft); border-radius: 12px;
+  background: var(--of-surface); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 22px; }
+.tk-sheet > h2, .tk-sheet > p { grid-column: 1 / -1; margin: 0; }
+.tk-sheet > h2 { font-size: 1.1rem; }
+.tk-group h3 { margin: 0 0 8px; font: 600 12px/1.4 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--of-muted); }
+.tk-items { display: flex; flex-direction: column; gap: 6px; }
+.tk-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 7.5rem); gap: 8px; align-items: center; }
+.tk-item code { font-size: 12.5px; color: var(--of-ink-2); overflow: hidden; text-overflow: ellipsis; }
+.tk-item input { font: 13px/1.2 system-ui, sans-serif; min-width: 0; width: 100%; padding: 5px 7px; border-radius: 7px;
+  border: 1px solid var(--of-border); background: var(--of-bg); color: var(--of-ink); }
+.tk-item input[type=color] { padding: 2px; height: 28px; }
+.tk-item input.tk-bad { border-color: #c0392b; }
+.tk-chip { width: 28px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.tk-sample { font-size: 13px; white-space: nowrap; overflow: hidden; }
+.tk-measure { display: block; height: 10px; width: min(var(--tk-value), 30px); background: var(--of-accent); border-radius: 2px; }
+.tk-measure.tk-radii { height: 26px; width: 26px; border-radius: min(var(--tk-value), 13px); background: var(--of-accent-soft);
+  border: 2px solid var(--of-accent); }
+.tk-measure.tk-sizes { width: 10px; height: min(var(--tk-value), 28px); }
+.tk-add { margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; font: 500 12.5px/1 system-ui, sans-serif;
+  border: 1px dashed var(--of-border); border-radius: 7px; padding: 6px 9px; background: transparent; color: var(--of-ink-2);
+  cursor: pointer; }
+.tk-add:hover { border-color: var(--of-accent); color: var(--of-accent-strong); }
+@media (max-width: 600px) { .stage, .tk-sheet { margin-inline: 16px; } }
+@media print { .toolbar, .hint, .tk-add { display: none !important; } .stage { border: 0; margin: 0; } }

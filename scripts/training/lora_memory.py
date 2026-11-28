@@ -1,0 +1,96 @@
+"""
+Memory and disk estimates of a LoRA run (used by train_lora.py's plan; pure arithmetic, no torch).
+
+The logits term follows the loss path: the plain HF loss keeps the full token x vocab logits in the model's dtype,
+their fp32 copy and its gradient; the chunked loss (lora_loss.py, I213 A1) keeps one chunk of fp32 logits and its
+gradient plus the fp32-free gradient of the head's input. The recomputation term (A2) adds, for every decoder layer
+that is NOT recomputed in the backward, that layer's working activations.
+"""
+
+from __future__ import annotations
+
+import math
+
+MB = 1024 * 1024
+CUDA_OVERHEAD_MB = 900              # CUDA context, cuBLAS workspaces, allocator fragmentation
+WORKING_FACTOR = 34                 # bytes per token x hidden of one decoder layer's saved activations (bf16)
+RECOMPUTE_MARGIN = 0.8              # selective recomputation spends at most this share of the room left
+OUTER_MODULES = ("lm_head", "embed_tokens")   # adapted once (vocab x hidden), not per decoder layer
+DORA_WIDTH = 5.5                    # DoRA: the widest adapted matrix ~ hidden x (this x hidden), bf16, x2 (W + BA)
+
+
+def chunk_tokens(tokens: int, hidden: int, vocab: int) -> int:
+    """Same rule as lora_loss.chunk_tokens (kept torch-free here): a chunk of logits ~ the batch's hidden states."""
+    chunks = max(1, math.ceil(vocab / max(1, hidden)))
+    size = max(1, math.ceil(max(1, tokens) / chunks))
+    return min(max(1, tokens), 1 << (size - 1).bit_length())
+
+
+def logits_bytes(tokens: int, hidden: int, vocab: int, chunked: bool) -> float:
+    """Peak bytes of the loss: full logits (fp32 + gradient, x2 margin as before) or one chunk + d hidden."""
+    if not chunked:
+        return tokens * vocab * 4 * 2
+    chunk = chunk_tokens(tokens, hidden, vocab)
+    return chunk * vocab * 4 * 2 + tokens * hidden * 2
+
+
+def layer_working_bytes(model, tokens: int) -> float:
+    """One decoder layer's activations kept for the backward when it is not recomputed."""
+    return tokens * model.hidden * 2 * WORKING_FACTOR
+
+
+def lora_params(model, rank: int, targets=None) -> float:
+    """Adapter parameters: q,k,v,o,gate,up,down per layer (dims ~ hidden) by default, else the targets named."""
+    if targets is None or targets == "all-linear":
+        return rank * model.hidden * 2 * 7 * model.n_layers
+    inner = [name for name in targets if name.rsplit(".", 1)[-1] not in OUTER_MODULES]
+    outer = len(targets) - len(inner)
+    return rank * model.hidden * 2 * len(inner) * model.n_layers + outer * rank * (model.vocab + model.hidden)
+
+
+def dora_bytes(model) -> float:
+    """DoRA's extra peak: the weight-norm copy of the widest adapted matrix (bf16, W and W + BA)."""
+    return model.hidden * model.hidden * DORA_WIDTH * 2 * 2
+
+
+def estimate_mb(model, quant: str, seq_len: int, batch: int, rank: int, chunked: bool = False,
+                full_layers: int = 0, targets=None, dora: bool = False) -> int:
+    """
+    Rough peak VRAM of LoRA training with gradient checkpointing (weights + adapter state + activations + logits);
+    full_layers = decoder layers kept without recomputation (selective recomputation); targets / dora: UNS-4.
+    """
+    params = model.params_b * 1e9
+    weights = params * (0.55 if quant == "4bit" else 2.0)
+    adapter = lora_params(model, rank, targets)
+    adapter_state = adapter * 16                                      # weights, grads, Adam moments (fp32)
+    tokens = seq_len * batch
+    activations = tokens * model.hidden * model.n_layers * 2 * 2      # checkpointed layer inputs (bf16) x2 margin
+    working = layer_working_bytes(model, tokens)                      # one layer recomputed during backward
+    kept = layer_working_bytes(model, tokens) * max(0, min(full_layers, model.n_layers))
+    logits = logits_bytes(tokens, model.hidden, model.vocab, chunked)
+    extra = dora_bytes(model) if dora else 0
+    return int((weights + adapter_state + activations + working + kept + logits + extra) / MB) + CUDA_OVERHEAD_MB
+
+
+def layers_without_recompute(model, seq_len: int, batch: int, need_mb: int, budget_mb: int) -> int:
+    """
+    Selective recomputation: how many decoder layers fit WITHOUT being recomputed in the room the plan leaves
+    (budget - estimate with every layer recomputed), at most RECOMPUTE_MARGIN of that room, at most all layers.
+    """
+    room = (budget_mb - need_mb) * MB * RECOMPUTE_MARGIN
+    per_layer = layer_working_bytes(model, seq_len * batch)
+    if room <= 0 or per_layer <= 0:
+        return 0
+    return int(min(model.n_layers, room // per_layer))
+
+
+def estimate_disk_mb(model, rank: int, keep: int = 2, targets=None) -> tuple[int, int]:
+    """
+    (the disk the run writes, what it still writes after a checkpoint): `keep` checkpoints (adapter fp32 + its Adam
+    moments + tokenizer and trainer state), the adapter, the merged 16-bit model and a 4-bit GGUF of it (upper bound).
+    """
+    params = lora_params(model, rank, targets)
+    adapter = params * 4 / MB
+    checkpoint = params * 12 / MB + 50
+    outputs = adapter + model.params_b * 1e9 * (2.0 + 0.6) / MB
+    return int(max(1, keep) * checkpoint + outputs), int(outputs)

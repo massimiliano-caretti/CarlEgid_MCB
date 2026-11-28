@@ -1,0 +1,23 @@
+id: 20_js_emitter_once_off
+title: once/off and unsubscribe for the event emitter
+category: feature_multi
+language: javascript
+difficulty: easy
+time_budget_s: 1200
+requires: [node]
+prompt: |
+  Add to the Emitter in src/emitter.js:
+  - `once(event, fn)`: the listener runs at most once;
+  - `off(event, fn)`: removes a listener; it must also remove a listener registered with `once`
+    when given the original fn; removing an unknown listener does nothing;
+  - `on` (and `once`) must return an unsubscribe function.
+  Listeners added or removed while an event is being emitted must not affect that emission.
+  Then make Store.subscribe (src/store.js) return the unsubscribe function too, and add tests.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [emitter_features.test.mjs]
+  regression: [store_regression.test.mjs]
+allowed: ["src/**", "test/**", "README.md"]

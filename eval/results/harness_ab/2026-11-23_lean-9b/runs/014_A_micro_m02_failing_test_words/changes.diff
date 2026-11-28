@@ -1,0 +1,45 @@
+ CarlEgid.md        | 23 +++++++++++++++++++++++
+ textstats/count.py |  2 +-
+ 2 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/CarlEgid.md b/CarlEgid.md
+new file mode 100644
+index 0000000..7edf615
+--- /dev/null
++++ b/CarlEgid.md
+@@ -0,0 +1,23 @@
++# 014_A_micro_m02_failing_test_words
++
++<!-- Written by CarlEgid from the project files: correct it and add what helps, CarlEgid reads it at the start of every chat on this project. While this line stays, CarlEgid adds the sections it lacks; remove it and the file is only yours. -->
++
++## Overview
++- Languages: Python
++- Tests: pytest (use run_tests)
++- Git: yes
++
++## Commands
++- test: `python -m pytest`
++
++## Layout
++- textstats/ - 2 Python files
++- tests/ - 1 Python files
++
++## Conventions
++- Python indentation: 4 spaces
++- Tests: pytest functions in tests/ (test_*.py)
++
++## Critical modules
++- textstats/count.py - imported by 1 files, 3 calls from other files, changed in 1 recent commits
++- textstats/__init__.py - imported by 1 files, changed in 1 recent commits
+diff --git a/textstats/count.py b/textstats/count.py
+index 0814b83..1bec22c 100644
+--- a/textstats/count.py
++++ b/textstats/count.py
+@@ -1,6 +1,6 @@
+ import re
+ 
+-WORD = re.compile(r"[A-Za-z]+")
++WORD = re.compile(r"\b[A-Za-z]+(?:[-'][A-Za-z]+)*\b")
+ 
+ 
+ def word_count(text: str) -> int:

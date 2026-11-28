@@ -1,0 +1,45 @@
+ textcount/cli.py | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/textcount/cli.py b/textcount/cli.py
+index 6f8e82d..6e1f6ad 100644
+--- a/textcount/cli.py
++++ b/textcount/cli.py
+@@ -1,6 +1,7 @@
+ """textcount FILE...: lines, words and characters of each file, then the total."""
+ 
+ import argparse
++import json
+ import sys
+ from pathlib import Path
+ 
+@@ -11,17 +12,27 @@ def plain(counts: Counts, label: str) -> str:
+     return f"{counts.lines:>7} {counts.words:>7} {counts.chars:>7} {label}"
+ 
+ 
++def to_json(counts: Counts, label: str) -> dict:
++    return {"lines": counts.lines, "words": counts.words, "chars": counts.chars, "file": label}
++
++
+ def main(argv: list[str] | None = None) -> int:
+     parser = argparse.ArgumentParser(prog="textcount")
+     parser.add_argument("files", nargs="+")
++    parser.add_argument("--json", action="store_true", help="Print output as JSON")
+     args = parser.parse_args(argv)
+     total = Counts()
+     for name in args.files:
+         counts = count_text(Path(name).read_text(encoding="utf-8"))
+         total = total + counts
+-        print(plain(counts, name))
++        if args.json:
++            print(json.dumps(to_json(counts, name), ensure_ascii=False))
++        else:
++            print(plain(counts, name))
+     if len(args.files) > 1:
+-        print(plain(total, "total"))
++        result = to_json(total, "total")
++        if args.json:
++            print(json.dumps(result, ensure_ascii=False))
+     return 0
+ 
+ 

@@ -1,0 +1,275 @@
+/* =====================================================================
+   Sidebar: the mark and its toggle, New chat, the Chats / Projects / Artifacts rows, Recents (the history grouped by
+   date), the quiet "More" group, the user row and the engine line. Collapsed on a computer it is a rail of icons
+   (app_shell.js); on a phone it is a drawer over the chat (layout.css).
+   ===================================================================== */
+
+.sidebar {
+  width: var(--sidebar-width);
+  flex: none;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 6px;
+  gap: 2px;
+  transition: width .2s ease, transform .2s ease;
+  overflow: hidden;
+}
+
+.sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 4px 10px 8px; min-height: 48px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; letter-spacing: .06em; font-size: 15px; }
+.brand-logo { width: 30px; height: 30px; flex: none; display: block; }
+/* The CE mark in three dimensions, turning slowly (the owner, 2026-11-27): a coin 7 px thick: the mark, six layers behind
+   it (its thickness, darker), turning on its vertical axis once every 12 s; its MCB badge stays still. With
+   "reduce motion" asked by the system it stands still, facing the user (WCAG 2.3.3) */
+.brand-mark { perspective: 220px; }
+.brand-coin {
+  position: relative; display: block; width: 30px; height: 30px; transform-style: preserve-3d;
+  animation: brand-turn 12s linear infinite;
+}
+.brand-coin img { --z: 0; position: absolute; inset: 0; width: 30px; height: 30px; backface-visibility: visible; }
+.brand-coin .brand-layer { transform: translateZ(calc(var(--z) * -1px)); filter: brightness(.62); }
+.brand-coin .brand-back { transform: translateZ(-7px) rotateY(180deg); filter: brightness(.85); }
+@keyframes brand-turn { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { .brand-coin { animation: none; } }
+/* The logo (interface/assets/carlegid-logo.svg): the CE mark with its MCB badge, then the monoline wordmark, its C red
+   and its E blue, the other letters in the text colour of the theme */
+.brand-mark { position: relative; flex: none; width: 30px; height: 30px; }
+.brand-badge {
+  position: absolute; left: 27px; top: 23px; padding: 0 3.5px; border-radius: 999px;
+  background: linear-gradient(90deg, #dc2626, #1d4ed8); color: #fff; border: 1.5px solid var(--bg-sidebar);
+  font-size: 7px; font-weight: 700; letter-spacing: .05em; line-height: 1.25;
+}
+.brand-wordmark { height: 25px; width: auto; flex: none; color: var(--text); margin-left: 28px; }
+
+/* --- Rows: New chat, Chats, Projects, Artifacts, More -------------------------------------------------------- */
+.sidebar-nav { display: flex; flex-direction: column; gap: 1px; }
+.sidebar-row, .sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+.sidebar-row:hover, .sidebar-link:hover { background: var(--bg-hover); }
+.sidebar-row svg, .sidebar-link svg { width: 18px; height: 18px; color: var(--text-soft); }
+.row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-row.active, .sidebar-row[aria-expanded="true"]:not(.more-toggle) { background: var(--bg-hover); }
+
+.new-chat-row { position: relative; display: flex; align-items: center; margin-bottom: 4px; }
+.new-chat-button { font-weight: 500; }
+.new-chat-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 26px; height: 26px; margin: -4px -4px -4px -4px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+}
+.new-chat-icon svg { width: 18px; height: 18px; color: var(--on-accent); stroke-width: 2; }
+.new-chat-button .row-label { margin-left: 4px; }
+.new-chat-button:hover .new-chat-icon { background: var(--accent-strong); }
+/* the temporary chat's ghost in a ring as large as New chat's circle (the owner, 2026-11-27); green while it is on */
+.temporary-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+  width: 26px; height: 26px; margin: -4px; border-radius: 50%; border: 1.5px solid var(--text-soft);
+}
+.sidebar-row .temporary-icon svg { width: 15px; height: 15px; }
+.temporary-button .row-label { margin-left: 4px; }
+.temporary-button.on .temporary-icon { border-color: var(--carlegid-ring); }
+.temporary-button.on .temporary-icon svg { color: var(--carlegid-ring); }
+/* CANC beside "Temporary chat" (the owner, 2026-11-27): a bordered word, only while a temporary chat is open */
+.temporary-row { position: relative; display: flex; align-items: center; }
+.temporary-row .temporary-button { flex: 1; min-width: 0; }
+.temporary-delete {
+  position: absolute; right: 6px; height: 24px; padding: 0 9px; border-radius: 999px;
+  border: 1.5px solid var(--text-soft); background: var(--bg-sidebar); color: var(--text);
+  font: inherit; font-weight: 600; font-size: 11px; letter-spacing: .03em; cursor: pointer; white-space: nowrap;
+}
+.temporary-delete:hover { border-color: var(--text); background: var(--bg-hover); }
+.temporary-delete[hidden], .app.sidebar-collapsed .temporary-delete { display: none; }
+.new-chat-menu-button { position: absolute; right: 2px; width: 30px; height: 30px; opacity: 0; transition: opacity .15s; }
+.new-chat-row:hover .new-chat-menu-button, .new-chat-menu-button:focus-visible, .new-chat-menu-button[aria-expanded="true"] { opacity: 1; }
+.new-chat-menu-button svg { width: 15px; height: 15px; }
+
+.sidebar-row-group { position: relative; display: flex; align-items: center; }
+.row-extra { position: absolute; right: 2px; width: 30px; height: 30px; opacity: 0; transition: opacity .15s; }
+.sidebar-row-group:hover .row-extra, .row-extra:focus-visible { opacity: 1; }
+.row-extra svg { width: 15px; height: 15px; }
+
+/* The projects under their row (the list's own title is replaced by the row) */
+.project-list { padding: 0 0 4px 18px; }
+.project-list .projects-title { display: none; }
+
+/* --- Recents ----------------------------------------------------------------------------------------------------- */
+.conversation-list { flex: 1; min-height: 0; overflow-y: auto; margin: 10px -4px 0; padding: 0 4px; }
+.recents-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 4px; }
+.recents-title { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+.sidebar-search svg { width: 15px; height: 15px; }
+.sidebar-search:focus-within { background: var(--bg-elevated); box-shadow: inset 0 0 0 1px var(--border); }
+.sidebar-search input { flex: 1; min-width: 0; padding: 2px 0; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; }
+.sidebar-search input::placeholder { color: var(--text-muted); }
+
+.conversation-group-title {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 12px 10px 3px;
+}
+
+.conversation-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+.conversation-item:hover { background: var(--bg-hover); }
+.conversation-item.active { background: color-mix(in srgb, var(--bg-hover) 85%, var(--text) 4%); }
+.conversation-item .conversation-title {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.conversation-item .pin-mark { color: var(--accent); margin-left: 6px; }
+.conversation-item .item-menu-button { opacity: 0; width: 28px; height: 28px; margin-right: 2px; }
+.conversation-item .item-menu-button svg { width: 16px; height: 16px; }
+.conversation-item:hover .item-menu-button,
+.conversation-item.active .item-menu-button,
+.conversation-item:focus-within .item-menu-button,
+.conversation-item .item-menu-button[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .conversation-item .item-menu-button { opacity: 1; } }
+.conversation-item input.rename-input {
+  flex: 1;
+  margin: 3px;
+  padding: 4px 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  outline: none;
+}
+
+.archived-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 4px 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  font-size: 13px;
+}
+
+/* --- More: the extra sections, grouped quietly ------------------------------------------------------------------ */
+.sidebar-more { border-top: 1px solid var(--border-soft); padding-top: 4px; margin-top: 4px; }
+.more-toggle { color: var(--text-soft); }
+.more-caret { display: inline-flex; transition: transform .15s; }
+.more-caret svg { width: 15px; height: 15px; }
+.more-toggle[aria-expanded="true"] .more-caret { transform: rotate(180deg); }
+.sidebar-more-list { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 4px; max-height: 40vh; overflow-y: auto; }
+.sidebar-more-list .sidebar-link { padding-left: 14px; font-size: 13.5px; min-height: 34px; }
+/* its titled groups (app_shell.js startMoreGroups): a quiet heading that folds its entries */
+.more-group-title {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 28px; padding: 6px 10px 3px 12px;
+  border: none; border-radius: var(--radius-sm); background: transparent; color: var(--text-soft);
+  font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; text-align: left; white-space: nowrap;
+}
+.more-group-title:hover { background: var(--bg-hover); color: var(--text); }
+.more-group-title svg { width: 14px; height: 14px; color: var(--text-soft); }
+.more-group-title .more-caret svg { width: 13px; height: 13px; }
+.more-group-title[aria-expanded="false"] .more-caret { transform: rotate(-90deg); }
+.more-group-list { display: flex; flex-direction: column; gap: 1px; }
+
+/* --- Footer: the user row and the engine line --------------------------------------------------------------------- */
+.sidebar-footer { border-top: 1px solid var(--border-soft); padding-top: 6px; display: flex; flex-direction: column; gap: 0; }
+.user-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px;
+  border: none; border-radius: var(--radius-md); background: transparent; color: var(--text); text-align: left;
+}
+.user-row:hover, .user-row[aria-expanded="true"] { background: var(--bg-hover); }
+.user-row .avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--text); color: var(--bg-app); font-weight: 600; font-size: 13px;
+}
+.user-row .avatar.guest { background: var(--bg-hover); color: var(--text-soft); box-shadow: inset 0 0 0 1px var(--border); }
+.user-row .avatar svg { width: 16px; height: 16px; }
+.user-row .user-caret { margin-left: auto; color: var(--text-muted); }
+.user-row .user-caret svg { width: 15px; height: 15px; }
+.account-name { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.account-name strong { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-name small { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.engine-status { display: flex; align-items: center; gap: 7px; padding: 2px 10px 2px 12px; font-size: 11.5px; color: var(--text-muted); min-width: 0; }
+.engine-status .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.engine-status .dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.engine-status.ok .dot { background: var(--success); }
+.engine-status.error .dot { background: var(--danger); }
+
+/* --- Context menu of a chat (rename / pin / archive / delete) and of "New chat" -------------------------------- */
+.context-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 200px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+}
+.context-menu button svg { width: 16px; height: 16px; color: var(--text-soft); }
+.context-menu button:hover, .context-menu button:focus-visible { background: var(--bg-hover); outline: none; }
+.context-menu button.danger, .context-menu button.danger svg { color: var(--danger); }
+
+/* Projects */
+.projects-title { display: flex; align-items: center; justify-content: space-between; }
+.small-icon { width: 24px; height: 24px; }
+.small-icon svg { width: 14px; height: 14px; }
+.project-count { padding-right: 10px; font-size: 12px; }
+.conversation-title svg { width: 14px; height: 14px; vertical-align: -2px; }
+.project-banner { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--bg-elevated); border: 1px solid var(--border-soft); }
+.project-banner-title { display: flex; align-items: center; gap: 8px; }
+.project-banner-actions { display: flex; gap: 6px; }
+
+/* Chats in which CarlEgid is still working (the answer continues even when the page is closed) */
+.working-dot {
+  display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%;
+  background: var(--accent); animation: working-pulse 1.2s ease-in-out infinite;
+}
+@keyframes working-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }

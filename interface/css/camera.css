@@ -1,0 +1,112 @@
+/* =====================================================================
+   Camera mode: movable preview, privacy indicator, snapshot
+   ===================================================================== */
+
+.camera-button.camera-on { background: var(--danger); color: #fff; }
+
+.camera-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 140px;
+  z-index: 55;
+  width: min(280px, calc(100vw - 32px));
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  touch-action: none;
+}
+.camera-panel[hidden] { display: none; }
+
+.camera-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  cursor: grab;
+  user-select: none;
+  font-size: 12px;
+}
+.camera-header:active { cursor: grabbing; }
+.camera-header .spacer { flex: 1; }
+
+/* Privacy indicator: always visible while the camera is on */
+.camera-indicator { display: inline-flex; align-items: center; gap: 6px; color: var(--danger); font-weight: 600; }
+.camera-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: camera-blink 1.6s infinite;
+}
+@keyframes camera-blink { 50% { opacity: .35; } }
+
+.camera-video-wrap { background: #000; line-height: 0; }
+.camera-video-wrap video { width: 100%; max-height: 40vh; object-fit: contain; }
+.camera-video-wrap video.mirrored { transform: scaleX(-1); }
+
+.camera-controls { display: flex; align-items: center; gap: 2px; padding: 4px 6px; }
+.camera-controls .icon-button.small,
+.camera-header .icon-button.small,
+.camera-snapshot .icon-button.small { width: 30px; height: 30px; }
+.camera-hint { margin-left: 4px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.camera-snapshot { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-top: 1px solid var(--border-soft); font-size: 12px; }
+.camera-snapshot[hidden] { display: none; }
+.camera-snapshot img { width: 48px; height: 36px; object-fit: cover; border-radius: var(--radius-sm); }
+.camera-snapshot span { flex: 1; }
+
+/* Screen sharing: the same panel, placed beside the camera's by default */
+.camera-panel.screen-panel { right: 320px; }
+
+/* Highlight boxes drawn over the frozen frame ("which one / where" questions) */
+.camera-highlight { position: relative; border-top: 1px solid var(--border-soft); }
+.camera-highlight[hidden] { display: none; }
+.camera-highlight-frame { position: relative; line-height: 0; background: #000; }
+/* The frame box is exactly the image (no letterboxing): the box percentages map onto the image itself */
+.camera-highlight-frame img { display: block; width: 100%; height: auto; }
+.camera-highlight-box {
+  position: absolute;
+  border: 2px solid var(--warning, #f5a623);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .6);
+  pointer-events: none;
+}
+.camera-highlight-box span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 100%;
+  padding: 1px 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #000;
+  background: var(--warning, #f5a623);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.camera-highlight-close { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; background: var(--bg-elevated); }
+
+@media (max-width: 640px) {
+  .camera-panel { width: min(200px, calc(100vw - 32px)); right: 16px; bottom: 150px; }
+  .camera-panel.screen-panel { right: 16px; bottom: 380px; }
+  .camera-hint { display: none; }
+}
+
+/* "Remember where I put this": the photo of a memory, in the chat (recall_where) and in the memory panel */
+.memory-photo-card { margin: 6px 0; max-width: 360px; }
+.memory-photo-card img { display: block; width: 100%; border-radius: var(--radius-sm); cursor: zoom-in; }
+.memory-photo-card figcaption { margin-top: 4px; font-size: 12px; }
+.memory-item-photo { display: block; max-width: 220px; margin-top: 6px; border-radius: var(--radius-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-dot { animation: none; }
+}
+
+/* Security cameras dialog (/cameras, security_cameras.js): the list and the live MJPEG view */
+.security-camera-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
+.security-camera-row .button { margin-left: auto; }
+.security-camera-live { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.security-camera-image { max-width: 100%; border-radius: 6px; background: #000; }

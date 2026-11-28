@@ -1,0 +1,8 @@
+title: Errore da un traceback
+prompt: "Eseguendo l'app ottengo questo errore:\n\n ```\n Traceback (most recent call\
+  \ last):\n   File \"app.py\", line 8, in <module>\n     main()\n   File \"app.py\"\
+  , line 5, in main\n     config = load_config(\"settings.ini\")\n   File \"config_loader.py\"\
+  , line 15, in load_config\n     timeout = int(section[\"timeout\"])\n KeyError:\
+  \ 'timeout'\n ```\n\n Il file di configurazione dell'utente puo' non avere la chiave\
+  \ timeout: in quel caso deve valere 30. Correggi."
+check: pytest

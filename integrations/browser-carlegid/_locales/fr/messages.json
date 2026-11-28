@@ -1,0 +1,262 @@
+{
+  "extName": {
+    "message": "Expliquer avec CarlEgid"
+  },
+  "extDescription": {
+    "message": "Demandez à votre assistant local CarlEgid d'expliquer, résumer, traduire ou décrire ce que vous sélectionnez sur une page. Seul ce que vous sélectionnez ou demandez est envoyé."
+  },
+  "actionTitle": {
+    "message": "Interroger CarlEgid sur cette page"
+  },
+  "menuExplain": {
+    "message": "Expliquer avec CarlEgid"
+  },
+  "menuSummarize": {
+    "message": "Résumer"
+  },
+  "menuTranslate": {
+    "message": "Traduire"
+  },
+  "menuAsk": {
+    "message": "Demander à CarlEgid…"
+  },
+  "menuDescribeImage": {
+    "message": "Décrire cette image"
+  },
+  "menuSummarizeLink": {
+    "message": "Résumer cette page"
+  },
+  "menuSummarizeTab": {
+    "message": "Résumer la page ouverte"
+  },
+  "labelExplain": {
+    "message": "Expliquer"
+  },
+  "labelSummarize": {
+    "message": "Résumer"
+  },
+  "labelTranslate": {
+    "message": "Traduire"
+  },
+  "labelAsk": {
+    "message": "Question"
+  },
+  "labelDescribeImage": {
+    "message": "Décrire l'image"
+  },
+  "labelSummarizePage": {
+    "message": "Résumer la page"
+  },
+  "labelPageQuestion": {
+    "message": "Question sur la page"
+  },
+  "labelFollowup": {
+    "message": "Question de suivi"
+  },
+  "openOptions": {
+    "message": "Options"
+  },
+  "panelWaiting": {
+    "message": "Sélectionnez du texte sur une page, faites un clic droit et choisissez « Expliquer avec CarlEgid » (ou clic droit sur une image ou un lien). La réponse apparaît ici."
+  },
+  "panelNotPaired": {
+    "message": "L'extension n'est pas encore associée à CarlEgid : ouvrez les options et collez le jeton de CarlEgid Paramètres > Intégrations."
+  },
+  "panelThinking": {
+    "message": "CarlEgid réfléchit…"
+  },
+  "panelBusy": {
+    "message": "Attendez la fin de la réponse en cours."
+  },
+  "panelUsingTool": {
+    "message": "Utilise : $TOOL$",
+    "placeholders": {
+      "tool": {
+        "content": "$1"
+      }
+    }
+  },
+  "panelErrorPrefix": {
+    "message": "Erreur :"
+  },
+  "panelPermission": {
+    "message": "CarlEgid demande une autorisation :"
+  },
+  "panelAllow": {
+    "message": "Autoriser une fois"
+  },
+  "panelDeny": {
+    "message": "Refuser"
+  },
+  "panelStop": {
+    "message": "Arrêter"
+  },
+  "panelCopy": {
+    "message": "Copier"
+  },
+  "panelCopied": {
+    "message": "Copié"
+  },
+  "panelContinue": {
+    "message": "Continuer dans CarlEgid"
+  },
+  "panelFollowupPlaceholder": {
+    "message": "Poser une autre question…"
+  },
+  "panelSend": {
+    "message": "Envoyer"
+  },
+  "panelCancel": {
+    "message": "Annuler"
+  },
+  "panelAskPrompt": {
+    "message": "Votre question sur le texte sélectionné :"
+  },
+  "panelAskPlaceholder": {
+    "message": "p. ex. Cette affirmation est-elle exacte ?"
+  },
+  "panelPrivacy": {
+    "message": "Seul ce que vous sélectionnez ou demandez est envoyé à CarlEgid. L'extension ne lit une page que lorsque vous posez une question à son sujet et n'agit jamais sur les pages."
+  },
+  "panelPageTextSent": {
+    "message": "Avec le texte de la page"
+  },
+  "panelSelectionSent": {
+    "message": "Avec le texte sélectionné sur la page"
+  },
+  "popupTitle": {
+    "message": "Question sur cette page"
+  },
+  "popupPlaceholder": {
+    "message": "Posez une question sur cette page…"
+  },
+  "popupAsk": {
+    "message": "Demander"
+  },
+  "popupIncludePage": {
+    "message": "Envoyer le texte de la page (ou votre sélection)"
+  },
+  "popupPrivacy": {
+    "message": "Le titre et l'adresse de cette page et, si la case est cochée, son texte sont envoyés avec votre question, lus uniquement quand vous cliquez sur Demander."
+  },
+  "errorNotPaired": {
+    "message": "L'extension n'est pas associée : collez dans les options le jeton de CarlEgid Paramètres > Intégrations."
+  },
+  "errorUnreachable": {
+    "message": "CarlEgid est injoignable à $URL$. Le moteur est-il démarré ?",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Expliquer avec CarlEgid : options"
+  },
+  "optionsPrivacy": {
+    "message": "Confidentialité : l'extension n'envoie à CarlEgid que ce que vous sélectionnez ou demandez explicitement (texte sélectionné, titre et adresse de la page, un lien ou une image) et, quand vous posez une question sur la page, son texte. Elle ne lit une page que lorsque vous cliquez, jamais d'elle-même, et ne clique ni n'écrit jamais dessus."
+  },
+  "optConnection": {
+    "message": "Connexion"
+  },
+  "optEngineUrl": {
+    "message": "Adresse du moteur"
+  },
+  "optEngineUrlHelp": {
+    "message": "Adresse du moteur CarlEgid : https://127.0.0.1:8770 sur cet ordinateur, ou l'adresse réseau indiquée dans les paramètres de CarlEgid."
+  },
+  "optToken": {
+    "message": "Jeton d'association"
+  },
+  "optTokenHelp": {
+    "message": "Générez-le dans CarlEgid : Paramètres > Intégrations > Générer un jeton, puis collez-le ici."
+  },
+  "optInterfaceUrl": {
+    "message": "Adresse de l'interface (facultatif)"
+  },
+  "optInterfaceUrlHelp": {
+    "message": "Utilisée par « Continuer dans CarlEgid ». Laissez vide pour utiliser l'hôte du moteur avec le port de l'interface."
+  },
+  "optAnswers": {
+    "message": "Réponses"
+  },
+  "optLanguage": {
+    "message": "Langue des réponses"
+  },
+  "optLanguageAuto": {
+    "message": "Celle de l'interface de CarlEgid"
+  },
+  "optSendImageData": {
+    "message": "Envoyer l'image elle-même quand le navigateur le permet (sinon seulement son adresse)"
+  },
+  "optSendPageText": {
+    "message": "Les questions sur la page envoient son texte (lu uniquement quand vous cliquez, dans cet onglet)"
+  },
+  "optSendScreenshot": {
+    "message": "Envoyer aussi une capture de la partie visible de la page (pour le modèle de vision)"
+  },
+  "optPageHelp": {
+    "message": "La page n'est lue que lorsque vous posez une question à son sujet : la question de la barre d'outils ou « Résumer la page ouverte ». Les pages protégées par le navigateur (paramètres, boutiques d'extensions) ne sont jamais lues."
+  },
+  "optMenus": {
+    "message": "Éléments de menu à afficher"
+  },
+  "optSave": {
+    "message": "Enregistrer"
+  },
+  "optSaved": {
+    "message": "Enregistré."
+  },
+  "optTest": {
+    "message": "Tester la connexion"
+  },
+  "optTestOk": {
+    "message": "Connecté à CarlEgid."
+  },
+  "optTestOkUser": {
+    "message": "Connecté à CarlEgid en tant que $USER$.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorUnreachableTls": {
+    "message": "CarlEgid n'est pas joignable à $URL$. Le moteur est-il lancé ? Si oui, installe une fois dans ce navigateur l'autorité de certification locale de CarlEgid : ouvre $CERT$ (voir docs/LOCAL_CERTIFICATE.md).",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "cert": {
+        "content": "$2"
+      }
+    }
+  },
+  "agentToggle": {
+    "message": "Laisser CarlEgid utiliser ce navigateur"
+  },
+  "agentOnStatus": {
+    "message": "Activé : CarlEgid peut ouvrir des onglets et y agir, ainsi que dans les onglets que vous partagez. Il vous demande avant d'envoyer, de publier, d'acheter ou de se connecter, et ne lit jamais les mots de passe."
+  },
+  "agentOffStatus": {
+    "message": "Désactivé : CarlEgid ne peut ni voir ni utiliser vos onglets. Activez-le seulement pendant que vous voulez que CarlEgid travaille dans ce navigateur."
+  },
+  "agentShareTab": {
+    "message": "Partager cet onglet avec CarlEgid"
+  },
+  "agentUnshareTab": {
+    "message": "Ne plus partager cet onglet"
+  },
+  "agentStop": {
+    "message": "Arrêter"
+  },
+  "agentPermissionDenied": {
+    "message": "CarlEgid a besoin d'accéder aux pages pour y agir : le navigateur ne l'a pas accordé."
+  },
+  "agentUnavailable": {
+    "message": "Les réglages de CarlEgid ne lui permettent pas d'utiliser ce navigateur (seulement celui du propriétaire, si browser_agent.user_browser n'est pas off)."
+  },
+  "agentBadgeTitle": {
+    "message": "CarlEgid utilise ce navigateur : ouvrez ce menu pour l'arrêter"
+  }
+}

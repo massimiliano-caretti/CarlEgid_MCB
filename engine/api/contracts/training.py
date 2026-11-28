@@ -1,0 +1,66 @@
+"""Answers of the Training page's routes (engine/api/routes/system/training.py, UNS-1): the fields the page reads."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.api.contracts import Contract
+
+
+class TrainingCatalog(Contract):
+    """What the page offers to pick: local models, datasets, saved configurations, the hyperparameter fields."""
+
+    models: list[dict]
+    datasets: list[dict]
+    configs: list[dict]
+    fields: list[dict]
+    defaults: dict
+    kinds: list[dict] = []                 # UNS-28: lora, embedding, voice (and vision, on hold)
+
+
+class TrainingState(Contract):
+    """The runs newest first, the active one's handle, the queue and whether its worker runs."""
+
+    runs: list[dict]
+    active: str
+    queue: list[dict]
+    queue_running: bool
+
+
+class TrainingResult(Contract):
+    """A tool operation's structured result (finetune_read / finetune_run): its operation and fields."""
+
+    operation: str
+
+
+class TrainingStart(Contract):
+    """A start: run now (the tool's result in `started`) or queued (the entry in `queued`)."""
+
+    started: dict | None = None
+    queued: dict | None = None
+
+
+class TrainingConfig(Contract):
+    """A configuration's checked arguments (and its YAML text when asked)."""
+
+    args: dict
+    text: str | None = None
+
+
+class TrainingConfigSaved(Contract):
+    name: str
+    path: str
+
+
+class TrainingRemoved(Contract):
+    removed: bool
+    id: Any = None
+
+
+class TrainingLogs(Contract):
+    """UNS-10: a run's training-log folders (empty when it wrote none) and the commands to look at them."""
+
+    folder: str
+    tensorboard: str
+    wandb: str
+    commands: list[str]

@@ -1,0 +1,56 @@
+/* =====================================================================
+   The Cache cleanup page (js/components/cache_cleanup_page.js, UNS-25): a full view in place of the chat. Loaded by
+   the page when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.cache-cleanup-page { display: none; }
+body.cache-cleanup-page-open .main > :not(.cache-cleanup-page) { display: none !important; }
+body.cache-cleanup-page-open .cache-cleanup-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.cache-cleanup-inner { max-width: 960px; margin: 0 auto; padding: 28px 40px 72px; }
+.cache-cleanup-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
+.cache-cleanup-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.cache-cleanup-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+.cache-cleanup-state { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.cache-cleanup-summary { margin: 4px 0; font-size: 15px; color: var(--text-soft); }
+.cache-cleanup-note-line { margin: 0 0 12px; color: var(--text-muted); font-size: 12px; }
+.cache-cleanup-busy {
+  margin: 8px 0; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 13px;
+  background: color-mix(in srgb, var(--warning, var(--danger)) 10%, transparent); color: var(--text);
+}
+.cache-cleanup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+
+/* ---------------------------------------------------------------- groups and rows */
+.cache-cleanup-section { border-top: 1px solid var(--border-soft); padding: 16px 0 6px; }
+.cache-cleanup-section-title { margin: 0 0 8px; font: 600 15px var(--font-sans); }
+.cache-cleanup-list { list-style: none; margin: 0; padding: 0; }
+.cache-cleanup-item {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 9px 4px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.cache-cleanup-item:last-child { border-bottom: none; }
+.cache-cleanup-check { margin-top: 3px; }
+.cache-cleanup-check:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cache-cleanup-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; cursor: pointer; }
+.cache-cleanup-name { font-size: 14px; color: var(--text); }
+.cache-cleanup-what { font-size: 12px; color: var(--text-soft); }
+.cache-cleanup-note { font-size: 12px; color: var(--danger); }
+.cache-cleanup-path {
+  font: 11px var(--font-mono); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cache-cleanup-size { font: 13px var(--font-mono); color: var(--text-soft); white-space: nowrap; text-align: right; }
+
+/* ---------------------------------------------------------------- the confirmation */
+.cache-cleanup-plan-list { margin: 6px 0 10px; padding-left: 18px; font-size: 13px; }
+.cache-cleanup-plan-list code { font: 12px var(--font-mono); overflow-wrap: anywhere; }
+.cache-cleanup-plan-heading { margin: 8px 0 0; font-size: 13px; color: var(--text-soft); }
+
+@media (max-width: 860px) {
+  .cache-cleanup-inner { padding: 16px 16px 56px; }
+  .cache-cleanup-sidebar-button { display: inline-block; }
+  .cache-cleanup-item { grid-template-columns: auto 1fr; }
+  .cache-cleanup-size { grid-column: 2; text-align: left; }
+}

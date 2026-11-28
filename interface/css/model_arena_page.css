@@ -1,0 +1,82 @@
+/* =====================================================================
+   The Model Arena page (js/components/model_arena_page.js, UNS-6): a full view in place of the chat. Loaded by the
+   page when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.model-arena-page { display: none; }
+body.model-arena-page-open .main > :not(.model-arena-page) { display: none !important; }
+body.model-arena-page-open .model-arena-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.model-arena-inner { max-width: 1180px; margin: 0 auto; padding: 28px 40px 72px; }
+.model-arena-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.model-arena-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.arena-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+
+/* ---------------------------------------------------------------- the question */
+.arena-form { display: flex; flex-direction: column; gap: 10px; }
+.arena-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; }
+.arena-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.arena-field-label { font-size: 13px; color: var(--text-soft); }
+.arena-field-hint { font-size: 12px; color: var(--text-muted); }
+.arena-input {
+  min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font: 13px var(--font-sans);
+}
+.arena-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.arena-prompt { min-height: 84px; resize: vertical; }
+.arena-options summary { cursor: pointer; color: var(--text-soft); font-size: 13px; margin: 2px 0 8px; }
+.arena-options[open] { display: flex; flex-direction: column; gap: 10px; }
+.arena-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); }
+.arena-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.arena-status { min-height: 1.4em; margin: 4px 0 10px; font-size: 13px; color: var(--text-muted); }
+.arena-empty { color: var(--text-muted); font-size: 13px; }
+
+/* ---------------------------------------------------------------- the two answers */
+.arena-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.arena-column {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: var(--bg-elevated);
+}
+.arena-column-title { margin: 0; font: 600 14px var(--font-mono); overflow-wrap: anywhere; }
+.arena-column-state { font-size: 12px; color: var(--text-soft); text-transform: uppercase; letter-spacing: .04em; }
+.arena-column-state.failed { color: var(--danger); text-transform: none; letter-spacing: 0; }
+.arena-answer { min-height: 120px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
+.arena-reasoning-box summary { cursor: pointer; font-size: 12px; color: var(--text-muted); }
+.arena-reasoning { white-space: pre-wrap; font-size: 12px; color: var(--text-muted); max-height: 240px; overflow-y: auto; }
+.arena-metric-list { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 0; font-size: 12px; }
+.arena-metric-list dt { color: var(--text-muted); }
+.arena-metric-list dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.arena-note { margin: 6px 0 0; font-size: 12px; color: var(--warning); }
+
+/* ---------------------------------------------------------------- the vote and the results */
+.arena-vote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+.arena-vote[hidden] { display: none; }
+.arena-vote-label { font-weight: 600; margin-right: 4px; }
+.arena-section { border-top: 1px solid var(--border-soft); margin-top: 18px; padding-top: 14px; }
+.arena-section-title { margin: 0 0 10px; font: 600 15px var(--font-sans); }
+.arena-wins { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.arena-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.arena-table th { text-align: left; font-weight: 600; color: var(--text-soft); border-bottom: 1px solid var(--border); padding: 4px 6px; }
+.arena-table td { padding: 4px 6px; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- the leaderboard (js/components/model_arena_ratings.js) */
+.arena-ratings { display: flex; flex-direction: column; gap: 10px; }
+.arena-ratings-picker { max-width: 360px; }
+.arena-ratings-basis, .arena-ratings-gate { margin: 0; font-size: 13px; color: var(--text-soft); }
+.arena-ratings-note { margin: 0; font-size: 12px; color: var(--text-muted); }
+.arena-ratings-table { width: 100%; max-width: 640px; border-collapse: collapse; font-size: 13px; }
+.arena-ratings-table caption { caption-side: top; text-align: left; padding: 0 0 6px; font-size: 12px; color: var(--text-muted); }
+.arena-ratings-table th, .arena-ratings-table td { padding: 4px 6px; border-bottom: 1px solid var(--border-soft); text-align: left; }
+.arena-ratings-table thead th { font-weight: 600; color: var(--text-soft); border-bottom-color: var(--border); }
+.arena-ratings-table tbody th { font: 500 13px var(--font-mono); overflow-wrap: anywhere; }
+.arena-ratings-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arena-ratings-table tbody tr:first-child th { font-weight: 700; }
+
+@media (max-width: 860px) {
+  .model-arena-inner { padding: 16px 16px 56px; }
+  .arena-sidebar-button { display: inline-block; }
+  .arena-columns { grid-template-columns: 1fr; }
+}

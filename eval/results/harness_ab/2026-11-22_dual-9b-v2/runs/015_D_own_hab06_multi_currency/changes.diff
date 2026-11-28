@@ -1,0 +1,170 @@
+ HYPOTHESES.md                | 28 ++++++++++++++++
+ shop/invoice.py              |  7 +++-
+ shop/models.py               |  1 +
+ shop/storage.py              |  4 +--
+ tests/test_repro_currency.py | 76 ++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 113 insertions(+), 3 deletions(-)
+
+diff --git a/HYPOTHESES.md b/HYPOTHESES.md
+new file mode 100644
+index 0000000..825b5c1
+--- /dev/null
++++ b/HYPOTHESES.md
+@@ -0,0 +1,28 @@
++# Hypotheses for Currency Support Implementation Failure
++
++## Hypothesis 1: shop/models.py Item dataclass lacks currency field
++**Cause:** The `Item` dataclass is defined without a `currency` parameter in its constructor. As a dataclass, it auto-generates `__init__()` from the annotated fields, but since `currency` isn't declared, it can't be passed to the constructor.
++
++**How to test:** 
++- Check if adding `currency: str = "EUR"` as a field annotation makes tests pass
++- Verify that dataclass-generated `__init__` includes currency parameter after fix
++
++## Hypothesis 2: shop/storage.py save() doesn't include currency in JSON output
++**Cause:** The save function only writes `name`, `unit_price`, and `quantity` to the JSON, omitting `currency`. This means even if we add currency to Item, it won't be persisted.
++
++**How to test:**
++- After fixing models.py, check that saved JSON includes `"currency"` field
++- Verify load() can read back the currency value from JSON
++
++## Hypothesis 3: shop/invoice.py render() doesn't handle currencies or validate mixed currencies
++**Cause:** The current render function only prints amounts as plain numbers without currency codes and has no logic to detect/raise on mixed currencies.
++
++**How to test:**
++- After fixing models.py, check that rendered output includes "EUR" suffix
++- Verify that passing items with different currencies raises ValueError
++
++## Hypothesis 4: shop/storage.py load() doesn't default currency to EUR for legacy files
++**Cause:** The load function uses `row.get("quantity", 1)` but no equivalent handling for missing "currency". It would fail or use undefined value if currency key is absent.
++
++**How to test:**
++- Create a JSON file without currency field and verify load() returns items with currency="EUR"
+diff --git a/shop/invoice.py b/shop/invoice.py
+index df4bfd3..5890bf8 100644
+--- a/shop/invoice.py
++++ b/shop/invoice.py
+@@ -3,7 +3,12 @@ from shop.models import Item
+ 
+ def render(items: list[Item]) -> str:
+     """One line per item, then the total."""
+-    lines = [f"{item.name:<20}{item.quantity:>4} x {item.unit_price:.2f} = {item.amount:.2f}" for item in items]
++    # Check for mixed currencies and raise ValueError if found
++    currencies = {item.currency for item in items}
++    if len(currencies) > 1:
++        raise ValueError(f"Invoice contains items with multiple currencies: {', '.join(sorted(currencies))}")
++    
++    lines = [f"{item.name:<20}{item.quantity:>4} x {item.unit_price:.2f} = {item.amount:.2f} {item.currency}" for item in items]
+     total = round(sum(item.amount for item in items), 2)
+     lines.append(f"{'TOTAL':<20}{total:.2f}")
+     return "\n".join(lines)
+diff --git a/shop/models.py b/shop/models.py
+index 5ba133b..a810306 100644
+--- a/shop/models.py
++++ b/shop/models.py
+@@ -6,6 +6,7 @@ class Item:
+     name: str
+     unit_price: float
+     quantity: int = 1
++    currency: str = "EUR"
+ 
+     @property
+     def amount(self) -> float:
+diff --git a/shop/storage.py b/shop/storage.py
+index f223f91..479c9bc 100644
+--- a/shop/storage.py
++++ b/shop/storage.py
+@@ -5,10 +5,10 @@ from shop.models import Item
+ 
+ 
+ def save(items: list[Item], path: Path) -> None:
+-    rows = [{"name": i.name, "unit_price": i.unit_price, "quantity": i.quantity} for i in items]
++    rows = [{"name": i.name, "unit_price": i.unit_price, "quantity": i.quantity, "currency": i.currency} for i in items]
+     Path(path).write_text(json.dumps(rows, indent=2), encoding="utf-8")
+ 
+ 
+ def load(path: Path) -> list[Item]:
+     rows = json.loads(Path(path).read_text(encoding="utf-8"))
+-    return [Item(row["name"], row["unit_price"], row.get("quantity", 1)) for row in rows]
++    return [Item(row["name"], row["unit_price"], row.get("quantity", 1), row.get("currency", "EUR")) for row in rows]
+diff --git a/tests/test_repro_currency.py b/tests/test_repro_currency.py
+new file mode 100644
+index 0000000..a55aa58
+--- /dev/null
++++ b/tests/test_repro_currency.py
+@@ -0,0 +1,76 @@
++"""Reproduction tests for currency support - these must FAIL on current code."""
++
++import json
++import pytest
++from pathlib import Path
++
++from shop.invoice import render
++from shop.models import Item
++from shop.storage import load, save
++
++
++def test_item_has_currency_attribute():
++    """Requirement 1: Item should have a currency attribute with default EUR."""
++    item = Item("pen", 1.5)
++    assert hasattr(item, "currency")
++    assert item.currency == "EUR"
++
++
++def test_item_currency_can_be_set():
++    """Item currency can be explicitly set to other currencies."""
++    item_eur = Item("pen", 1.5, currency="EUR")
++    item_usd = Item("pen", 1.5, currency="USD")
++    assert item_eur.currency == "EUR"
++    assert item_usd.currency == "USD"
++
++
++def test_storage_save_includes_currency(tmp_path):
++    """Requirement 4: save() must persist the currency field."""
++    items = [Item("pen", 1.5, quantity=2, currency="EUR")]
++    
++    # Save and read back as JSON to inspect
++    save(items, tmp_path / "items.json")
++    content = (tmp_path / "items.json").read_text()
++    
++    # The saved JSON should include "currency" field
++    data = json.loads(content)
++    assert "currency" in data[0]
++    assert data[0]["currency"] == "EUR"
++
++
++def test_storage_load_defaults_to_eur_for_legacy(tmp_path):
++    """Requirement 5: load() must default to EUR for legacy files without currency."""
++    
++    # Create a legacy JSON file without currency field
++    legacy_json = json.dumps([{"name": "pen", "unit_price": 1.5, "quantity": 2}])
++    (tmp_path / "legacy.json").write_text(legacy_json)
++    
++    loaded_items = load(tmp_path / "legacy.json")
++    assert len(loaded_items) == 1
++    assert loaded_items[0].currency == "EUR"
++
++
++def test_invoice_prints_currency_code():
++    """Requirement 2: render() must print amount followed by currency code."""
++    item = Item("pen", 1.5, quantity=4, currency="EUR")
++    result = render([item])
++    
++    # Should show something like "pen      x 1.50 = 6.00 EUR"
++    assert "EUR" in result
++
++
++def test_invoice_raises_valueerror_for_mixed_currencies():
++    """Requirement 3: invoice with mixed currencies must raise ValueError."""
++    item_eur = Item("pen", 1.5, currency="EUR")
++    item_usd = Item("pad", 2.0, currency="USD")
++    
++    with pytest.raises(ValueError):
++        render([item_eur, item_usd])
++
++
++def test_invoice_empty_list_prints_total_only():
++    """Edge case: empty invoice prints only TOTAL line."""
++    result = render([])
++    assert "TOTAL" in result
++    assert "0.0" in result
++

@@ -1,0 +1,20 @@
+[target] exit 1
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+________________________ test_keyword_only_with_default ________________________
+
+    def test_keyword_only_with_default():
+        parameter = inspect.signature(send).parameters["urgent"]
+>       assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+E       assert <_ParameterKind.POSITIONAL_OR_KEYWORD: 1> is <_ParameterKind.KEYWORD_ONLY: 3>
+E        +  where <_ParameterKind.POSITIONAL_OR_KEYWORD: 1> = <Parameter "urgent: bool = False">.kind
+E        +  and   <_ParameterKind.KEYWORD_ONLY: 3> = <class 'inspect.Parameter'>.KEYWORD_ONLY
+E        +    where <class 'inspect.Parameter'> = inspect.Parameter
+
+_hidden/test_hidden_signature.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_signature.py::test_keyword_only_with_default - ass...
+1 failed, 1 passed in 0.02s
+[regression] exit 0
+.                                                                        [100%]
+1 passed in 0.01s

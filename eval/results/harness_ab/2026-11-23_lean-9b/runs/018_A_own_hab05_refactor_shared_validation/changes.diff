@@ -1,0 +1,128 @@
+ CarlEgid.md              | 25 +++++++++++++++++++++++++
+ accounts/profile.py      |  6 ++----
+ accounts/signup.py       | 10 ++--------
+ accounts/validation.py   |  9 +++++++++
+ tests/test_validation.py | 29 +++++++++++++++++++++++++++++
+ 5 files changed, 67 insertions(+), 12 deletions(-)
+
+diff --git a/CarlEgid.md b/CarlEgid.md
+new file mode 100644
+index 0000000..6ec09af
+--- /dev/null
++++ b/CarlEgid.md
+@@ -0,0 +1,25 @@
++# 018_A_own_hab05_refactor_shared_validation
++
++<!-- Written by CarlEgid from the project files: correct it and add what helps, CarlEgid reads it at the start of every chat on this project. While this line stays, CarlEgid adds the sections it lacks; remove it and the file is only yours. -->
++
++## Overview
++- Languages: Python
++- Tests: pytest (use run_tests)
++- Git: yes
++
++## Commands
++- test: `python -m pytest`
++
++## Layout
++- accounts/ - 4 Python files
++- tests/ - 2 Python files
++
++## Conventions
++- Python indentation: 4 spaces
++- Tests: pytest functions in tests/ (test_*.py)
++
++## Critical modules
++- accounts/validation.py - imported by 3 files, 8 calls from other files
++- accounts/profile.py - imported by 1 files, 2 calls from other files, changed in 1 recent commits
++- accounts/signup.py - imported by 1 files, 2 calls from other files, changed in 1 recent commits
++- accounts/__init__.py - changed in 1 recent commits
+diff --git a/accounts/profile.py b/accounts/profile.py
+index 7568e59..eeab14c 100644
+--- a/accounts/profile.py
++++ b/accounts/profile.py
+@@ -1,11 +1,9 @@
+-import re
+-
+-EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
++from accounts.validation import is_valid_email
+ 
+ 
+ def change_email(user: dict, new_email: str) -> dict:
+     """Changes a user's e-mail address after checking it."""
+-    if not EMAIL_PATTERN.match(new_email.strip()):
++    if not is_valid_email(new_email):
+         raise ValueError("invalid e-mail address")
+     user["email"] = new_email.strip().lower()
+     return user
+diff --git a/accounts/signup.py b/accounts/signup.py
+index eb6eddb..7cade0b 100644
+--- a/accounts/signup.py
++++ b/accounts/signup.py
+@@ -1,15 +1,9 @@
+-import re
+-
+-_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
+-
+-
+-def _email_ok(address: str) -> bool:
+-    return bool(_EMAIL.match(address.strip()))
++from accounts.validation import is_valid_email
+ 
+ 
+ def register(users: dict, name: str, email: str) -> dict:
+     """Adds a user; the e-mail must be valid and not used yet (case-insensitive)."""
+-    if not _email_ok(email):
++    if not is_valid_email(email):
+         raise ValueError("invalid e-mail address")
+     key = email.strip().lower()
+     if key in users:
+diff --git a/accounts/validation.py b/accounts/validation.py
+new file mode 100644
+index 0000000..9c89883
+--- /dev/null
++++ b/accounts/validation.py
+@@ -0,0 +1,9 @@
++import re
++
++
++_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
++
++
++def is_valid_email(address: str) -> bool:
++    """Validates an e-mail address using a shared regex pattern."""
++    return bool(_EMAIL.match(address.strip()))
+diff --git a/tests/test_validation.py b/tests/test_validation.py
+new file mode 100644
+index 0000000..9d9b02c
+--- /dev/null
++++ b/tests/test_validation.py
+@@ -0,0 +1,29 @@
++import pytest
++
++from accounts.validation import is_valid_email
++
++
++def test_is_valid_email_basic():
++    """Valid email addresses return True."""
++    assert is_valid_email("user@example.com")
++    assert is_valid_email("test.user+tag@sub.domain.org")
++
++
++def test_is_valid_email_with_whitespace():
++    """Emails with surrounding whitespace are valid after stripping."""
++    assert is_valid_email("  user@example.com  ")
++
++
++def test_is_valid_email_invalid_address():
++    """Invalid email addresses return False."""
++    assert not is_valid_email("not-an-address")
++
++
++def test_is_valid_email_missing_at():
++    """Missing @ symbol returns False."""
++    assert not is_valid_email("userexample.com")
++
++
++def test_is_valid_email_no_domain():
++    """No domain part returns False."""
++    assert not is_valid_email("@example.com")

@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CarlEgid</title>
+  <link rel="stylesheet" href="panel.css">
+  <style>
+    body { display: block; height: auto; max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 20px; display: flex; align-items: center; gap: 8px; }
+    fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 16px; padding: 10px 14px; }
+    legend { font-weight: 600; padding: 0 4px; }
+    label.field { display: block; margin: 8px 0; font-weight: 600; }
+    label.field input, label.field select { display: block; width: 100%; margin-top: 4px; font: inherit; padding: 6px 8px;
+      border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-weight: normal; }
+    label.check { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+    .help { font-size: 12px; color: var(--muted); font-weight: normal; margin: 2px 0 0; }
+    .row { align-items: center; margin-top: 12px; }
+    #result { margin-left: 8px; }
+    .ok { color: #2e7d32; }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon-48.png" alt="" width="28" height="28"><span data-i18n="optionsTitle"></span></h1>
+  <p class="muted" data-i18n="optionsPrivacy"></p>
+  <form id="form">
+    <fieldset>
+      <legend data-i18n="optConnection"></legend>
+      <label class="field"><span data-i18n="optEngineUrl"></span>
+        <input id="engineUrl" type="url" required placeholder="http://127.0.0.1:8770">
+        <p class="help" data-i18n="optEngineUrlHelp"></p>
+      </label>
+      <label class="field"><span data-i18n="optToken"></span>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="gbx_…">
+        <p class="help" data-i18n="optTokenHelp"></p>
+      </label>
+      <label class="field"><span data-i18n="optInterfaceUrl"></span>
+        <input id="interfaceUrl" type="url" placeholder="http://127.0.0.1:8771">
+        <p class="help" data-i18n="optInterfaceUrlHelp"></p>
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="optAnswers"></legend>
+      <label class="field"><span data-i18n="optLanguage"></span>
+        <select id="language"></select>
+      </label>
+      <label class="check"><input id="sendImageData" type="checkbox"><span data-i18n="optSendImageData"></span></label>
+      <label class="check"><input id="sendPageText" type="checkbox"><span data-i18n="optSendPageText"></span></label>
+      <label class="check"><input id="sendScreenshot" type="checkbox"><span data-i18n="optSendScreenshot"></span></label>
+      <p class="help" data-i18n="optPageHelp"></p>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="optMenus"></legend>
+      <div id="menus"></div>
+    </fieldset>
+    <div class="row">
+      <button type="submit" class="primary" data-i18n="optSave"></button>
+      <button type="button" id="test" data-i18n="optTest"></button>
+      <span id="result" aria-live="polite"></span>
+    </div>
+  </form>
+  <script src="common.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

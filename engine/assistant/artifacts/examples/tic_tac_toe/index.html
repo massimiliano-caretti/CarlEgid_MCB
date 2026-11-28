@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic-tac-toe</title>
+<style>
+  :root { --bg: #f6f1e8; --ink: #2b2520; --soft: #8a7f71; --cell: #fffdf9; --x: #c2643f; --o: #4a6fa5; --line: #e2d8c8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #24211d; --ink: #f0e9de; --soft: #a39787; --cell: #2f2b26; --line: #45403a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, sans-serif; }
+  main { text-align: center; padding: 16px; }
+  h1 { font: 600 28px Georgia, serif; margin: 0 0 4px; }
+  #status { color: var(--soft); margin: 0 0 20px; min-height: 1.4em; }
+  .board { display: grid; grid-template-columns: repeat(3, 96px); gap: 10px; justify-content: center; }
+  .cell { width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 14px; background: var(--cell);
+    font: 700 44px system-ui; cursor: pointer; color: var(--ink); transition: transform .1s; }
+  .cell:hover:enabled { transform: translateY(-2px); }
+  .cell.x { color: var(--x); } .cell.o { color: var(--o); }
+  .cell.win { background: color-mix(in srgb, var(--x) 14%, var(--cell)); }
+  .score { display: flex; gap: 24px; justify-content: center; margin: 22px 0 14px; color: var(--soft); }
+  .score b { color: var(--ink); }
+  button.again { border: 0; border-radius: 10px; padding: 10px 20px; background: var(--ink); color: var(--bg); font: 600 15px system-ui; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tic-tac-toe</h1>
+  <p id="status">You are X. Your move.</p>
+  <div class="board" id="board"></div>
+  <div class="score"><span>You <b id="you">0</b></span><span>Draws <b id="draws">0</b></span><span>Computer <b id="cpu">0</b></span></div>
+  <button class="again" id="again">New game</button>
+</main>
+<script>
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const board = document.getElementById("board");
+  const status = document.getElementById("status");
+  const score = { you: 0, draws: 0, cpu: 0 };
+  let cells = Array(9).fill("");
+  let over = false;
+
+  const winner = (grid) => {
+    for (const line of LINES) {
+      const [a, b, c] = line;
+      if (grid[a] && grid[a] === grid[b] && grid[a] === grid[c]) return { mark: grid[a], line };
+    }
+    return grid.every(Boolean) ? { mark: "draw", line: [] } : null;
+  };
+
+  // A small minimax: the computer never loses, but it prefers the quickest win
+  const best = (grid, mark) => {
+    const result = winner(grid);
+    if (result) return { score: result.mark === "O" ? 10 : result.mark === "X" ? -10 : 0 };
+    let pick = null;
+    grid.forEach((value, i) => {
+      if (value) return;
+      grid[i] = mark;
+      const score = best(grid, mark === "O" ? "X" : "O").score * 0.9;
+      grid[i] = "";
+      if (!pick || (mark === "O" ? score > pick.score : score < pick.score)) pick = { score, index: i };
+    });
+    return pick;
+  };
+
+  const finish = (result) => {
+    over = true;
+    if (result.mark === "draw") { score.draws += 1; status.textContent = "A draw. Well played."; }
+    else if (result.mark === "X") { score.you += 1; status.textContent = "You win!"; }
+    else { score.cpu += 1; status.textContent = "The computer wins this one."; }
+    result.line.forEach((i) => board.children[i].classList.add("win"));
+    for (const key of Object.keys(score)) document.getElementById(key).textContent = score[key];
+  };
+
+  const draw = () => {
+    board.replaceChildren(...cells.map((value, i) => {
+      const cell = document.createElement("button");
+      cell.className = "cell" + (value ? " " + value.toLowerCase() : "");
+      cell.textContent = value;
+      cell.disabled = Boolean(value) || over;
+      cell.setAttribute("aria-label", value ? "Square " + (i + 1) + ": " + value : "Square " + (i + 1));
+      cell.addEventListener("click", () => play(i));
+      return cell;
+    }));
+  };
+
+  const play = (i) => {
+    if (over || cells[i]) return;
+    cells[i] = "X";
+    let result = winner(cells);
+    if (!result) {
+      cells[best(cells, "O").index] = "O";
+      result = winner(cells);
+    }
+    draw();
+    if (result) finish(result); else status.textContent = "Your move.";
+  };
+
+  document.getElementById("again").addEventListener("click", () => {
+    cells = Array(9).fill(""); over = false; status.textContent = "You are X. Your move."; draw();
+  });
+  draw();
+</script>
+</body>
+</html>

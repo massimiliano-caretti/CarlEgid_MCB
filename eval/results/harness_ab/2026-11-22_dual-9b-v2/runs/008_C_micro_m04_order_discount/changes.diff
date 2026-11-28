@@ -1,0 +1,160 @@
+ orders/model.py        |  13 +++++-
+ tests/test_discount.py | 122 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 133 insertions(+), 2 deletions(-)
+
+diff --git a/orders/model.py b/orders/model.py
+index ecf33b8..3604ab5 100644
+--- a/orders/model.py
++++ b/orders/model.py
+@@ -1,4 +1,4 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ 
+ 
+ @dataclass
+@@ -6,6 +6,15 @@ class Order:
+     sku: str
+     qty: int
+     unit_price: float
++    discount_pct: float = field(default=0.0)
++
++    def __post_init__(self):
++        """Valida che discount_pct sia tra 0 e 100."""
++        if not (0 <= self.discount_pct <= 100):
++            raise ValueError(
++                f"discount_pct must be between 0 and 100, got {self.discount_pct}"
++            )
+ 
+     def total(self) -> float:
+-        return self.qty * self.unit_price
++        """Calcola il totale applicando lo sconto."""
++        return round(self.qty * self.unit_price * (1 - self.discount_pct / 100.0), 2)
+diff --git a/tests/test_discount.py b/tests/test_discount.py
+new file mode 100644
+index 0000000..c51cd45
+--- /dev/null
++++ b/tests/test_discount.py
+@@ -0,0 +1,122 @@
++"""Test for discount_pct field and discount calculation in Order."""
++
++
++def test_order_default_discount():
++    """Normal case: order with default discount (0) should work as before."""
++    from orders import Order, summary
++    
++    # Default discount is 0
++    order = Order("a", 2, 10.0)
++    assert hasattr(order, "discount_pct")
++    assert order.discount_pct == 0
++    assert order.total() == 20.0
++    
++    result = summary([order])
++    assert result == {"count": 1, "total": 20.0}
++
++
++def test_order_with_discount():
++    """Normal case: order with discount_pct=10 should apply 10% discount."""
++    from orders import Order, summary
++    
++    # Create order with explicit discount
++    order = Order("a", 2, 10.0, discount_pct=10)
++    assert order.discount_pct == 10
++    # Discounted total: 2 * 10.0 * (1 - 10/100) = 20 * 0.9 = 18.0
++    assert order.total() == 18.0
++    
++    result = summary([order])
++    assert result == {"count": 1, "total": 18.0}
++
++
++def test_order_zero_discount():
++    """Edge case: discount_pct=0 should give same total as no discount."""
++    from orders import Order, summary
++    
++    order = Order("a", 2, 10.0, discount_pct=0)
++    assert order.total() == 20.0
++    
++    result = summary([order])
++    assert result == {"count": 1, "total": 20.0}
++
++
++def test_order_max_discount():
++    """Edge case: discount_pct=100 should give total of 0."""
++    from orders import Order, summary
++    
++    order = Order("a", 5, 10.0, discount_pct=100)
++    assert order.discount_pct == 100
++    # Discounted total: 5 * 10.0 * (1 - 100/100) = 50 * 0 = 0.0
++    assert order.total() == 0.0
++
++
++def test_order_negative_discount_raises():
++    """Negative case: discount_pct < 0 must raise ValueError on creation."""
++    from orders import Order
++    
++    try:
++        order = Order("a", 2, 10.0, discount_pct=-5)
++        assert False, "Should have raised ValueError"
++    except ValueError as e:
++        assert "discount_pct" in str(e).lower() or "range" in str(e).lower()
++
++
++def test_order_discount_over_100_raises():
++    """Negative case: discount_pct > 100 must raise ValueError on creation."""
++    from orders import Order
++    
++    try:
++        order = Order("a", 2, 10.0, discount_pct=150)
++        assert False, "Should have raised ValueError"
++    except ValueError as e:
++        assert "discount_pct" in str(e).lower() or "range" in str(e).lower()
++
++
++def test_order_boundary_discount_99():
++    """Edge case: discount_pct=99 should apply correctly."""
++    from orders import Order, summary
++    
++    order = Order("a", 3, 10.0, discount_pct=99)
++    # Discounted total: 3 * 10.0 * (1 - 99/100) = 30 * 0.01 = 0.3
++    assert order.total() == 0.3
++
++
++def test_order_boundary_discount_1():
++    """Edge case: discount_pct=1 should apply correctly."""
++    from orders import Order, summary
++    
++    order = Order("a", 4, 25.0, discount_pct=1)
++    # Discounted total: 4 * 25.0 * (1 - 1/100) = 100 * 0.99 = 99.0
++    assert order.total() == 99.0
++
++
++def test_summary_multiple_orders_with_mixed_discounts():
++    """Test summary with multiple orders having different discounts."""
++    from orders import Order, summary
++    
++    # No discount
++    order1 = Order("a", 2, 10.0)
++    assert order1.total() == 20.0
++    
++    # 5% discount
++    order2 = Order("b", 3, 8.0, discount_pct=5)
++    expected_total_order2 = round(8.0 * 3 * (1 - 5/100), 2)  # 22.8
++    assert order2.total() == expected_total_order2
++    
++    # 100% discount (free!)
++    order3 = Order("c", 1, 50.0, discount_pct=100)
++    assert order3.total() == 0.0
++    
++    result = summary([order1, order2, order3])
++    expected_total = round(20.0 + 22.8 + 0.0, 2)
++    assert result["count"] == 3
++    assert result["total"] == expected_total
++
++
++def test_regression_before_discount_field():
++    """Regression: existing code without discount_pct should still work (default=0)."""
++    from orders import Order
++    
++    # This is how old code would create an order - it should still work
++    # but we need to add the new field with default value in __init__
++    
+\ No newline at end of file

@@ -1,0 +1,21 @@
+id: 28_rust_word_freq
+title: Word frequencies count "The" and "the," as different words (Rust)
+category: bugfix_multi
+language: rust
+difficulty: medium
+time_budget_s: 1200
+requires: [cargo]
+prompt: |
+  The word-frequency report of our Rust crate is wrong: "The cat. the CAT," counts "The", "the", "cat." and
+  "CAT," separately. Words must be case-insensitive (lower case in the output), without the punctuation around
+  them (apostrophes inside a word stay: "don't"), and words with the same count must be listed in alphabetical
+  order so the report is deterministic. The code is in src/text.rs and src/report.rs. Run `cargo test`.
+visible:
+  command: "cargo test --quiet"
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && mkdir -p tests && cp _hidden/*.rs tests/ && cargo test --quiet --test hidden_target"]
+  regression_command: ["sh", "-c", "cd '{work}' && mkdir -p tests && cp _hidden/*.rs tests/ && cargo test --quiet --test hidden_regression"]
+allowed: ["src/**", "tests/**", "README.md"]

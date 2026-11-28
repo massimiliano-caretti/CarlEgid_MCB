@@ -1,0 +1,69 @@
+ rangeutil/clamp.py  | 11 +++++++----
+ tests/test_clamp.py | 32 ++++++++++++++++++++++++++++++++
+ 2 files changed, 39 insertions(+), 4 deletions(-)
+
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..303adfc 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,7 +1,10 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
+-    if value < low:
+-        return low
+-    if value > high:
+-        return high
++    # Normalize bounds so that min_bound <= max_bound
++    min_bound = min(low, high)
++    max_bound = max(low, high)
++    if value < min_bound:
++        return min_bound
++    if value > max_bound:
++        return max_bound
+     return value
+diff --git a/tests/test_clamp.py b/tests/test_clamp.py
+index 6b29f06..209391f 100644
+--- a/tests/test_clamp.py
++++ b/tests/test_clamp.py
+@@ -2,9 +2,41 @@ from rangeutil import clamp
+ 
+ 
+ def test_inside():
++    """Normal case: value inside bounds."""
+     assert clamp(5, 0, 10) == 5
+ 
+ 
+ def test_outside():
++    """Value outside bounds on either side."""
+     assert clamp(-3, 0, 10) == 0
+     assert clamp(42, 0, 10) == 10
++
++
++def test_reversed_bounds_regression():
++    """Regression: bounds given in reverse order - should normalize them.
++    
++    clamp(5, 10, 0) means value=5 with bounds [10, 0], which normalizes to [0, 10].
++    Since 5 is inside [0, 10], it should return 5, not 10.
++    """
++    assert clamp(5, 10, 0) == 5
++
++
++def test_reversed_bounds_edge():
++    """Another reversed bounds case: value at the higher bound when reversed."""
++    # With low=10, high=0 -> normalized to [0, 10]
++    # Value 10 should be clamped to itself (at upper bound)
++    assert clamp(10, 10, 0) == 10
++
++
++def test_reversed_bounds_low_value():
++    """Reversed bounds with value at lower bound."""
++    # With low=0, high=10 -> normalized to [0, 10]  
++    # Value 0 should be clamped to itself (at lower bound)
++    assert clamp(0, 10, 0) == 0
++
++
++def test_reversed_bounds_negative():
++    """Reversed bounds with value outside the range."""
++    # With low=2, high=5 -> normalized to [2, 5]
++    # Value -3 should be clamped to lower bound (2)
++    assert clamp(-3, 5, 2) == 2

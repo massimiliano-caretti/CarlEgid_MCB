@@ -1,0 +1,260 @@
+{
+ "width": 1200,
+ "height": 780,
+ "background": "#f6f1e8",
+ "shapes": [
+  {
+   "type": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 72,
+   "fill": "#2b2520"
+  },
+  {
+   "type": "text",
+   "x": 40,
+   "y": 22,
+   "w": 300,
+   "h": 30,
+   "text": "Plant Diary",
+   "size": 26,
+   "color": "#f6f1e8",
+   "weight": "bold"
+  },
+  {
+   "type": "text",
+   "x": 860,
+   "y": 26,
+   "w": 320,
+   "h": 24,
+   "text": "Today   Plants   Calendar",
+   "size": 18,
+   "color": "#d8cdbd"
+  },
+  {
+   "type": "text",
+   "x": 40,
+   "y": 110,
+   "w": 600,
+   "h": 44,
+   "text": "Good morning. 3 plants need water.",
+   "size": 34,
+   "color": "#2b2520",
+   "weight": "bold"
+  },
+  {
+   "type": "rect",
+   "x": 40,
+   "y": 190,
+   "w": 360,
+   "h": 260,
+   "fill": "#fffdf9",
+   "stroke": "#e2d8c8",
+   "stroke_width": 2,
+   "radius": 16
+  },
+  {
+   "type": "ellipse",
+   "x": 80,
+   "y": 220,
+   "w": 110,
+   "h": 110,
+   "fill": "#a8c3a0"
+  },
+  {
+   "type": "text",
+   "x": 80,
+   "y": 350,
+   "w": 300,
+   "h": 30,
+   "text": "Monstera",
+   "size": 24,
+   "color": "#2b2520",
+   "weight": "bold"
+  },
+  {
+   "type": "text",
+   "x": 80,
+   "y": 390,
+   "w": 300,
+   "h": 24,
+   "text": "Water today \u00b7 bright shade",
+   "size": 17,
+   "color": "#8a7f71"
+  },
+  {
+   "type": "rect",
+   "x": 420,
+   "y": 190,
+   "w": 360,
+   "h": 260,
+   "fill": "#fffdf9",
+   "stroke": "#e2d8c8",
+   "stroke_width": 2,
+   "radius": 16
+  },
+  {
+   "type": "ellipse",
+   "x": 460,
+   "y": 220,
+   "w": 110,
+   "h": 110,
+   "fill": "#e7b9a0"
+  },
+  {
+   "type": "text",
+   "x": 460,
+   "y": 350,
+   "w": 300,
+   "h": 30,
+   "text": "Calathea",
+   "size": 24,
+   "color": "#2b2520",
+   "weight": "bold"
+  },
+  {
+   "type": "text",
+   "x": 460,
+   "y": 390,
+   "w": 300,
+   "h": 24,
+   "text": "Mist the leaves \u00b7 humid",
+   "size": 17,
+   "color": "#8a7f71"
+  },
+  {
+   "type": "rect",
+   "x": 800,
+   "y": 190,
+   "w": 360,
+   "h": 260,
+   "fill": "#fffdf9",
+   "stroke": "#e2d8c8",
+   "stroke_width": 2,
+   "radius": 16
+  },
+  {
+   "type": "ellipse",
+   "x": 840,
+   "y": 220,
+   "w": 110,
+   "h": 110,
+   "fill": "#c9c1e0"
+  },
+  {
+   "type": "text",
+   "x": 840,
+   "y": 350,
+   "w": 300,
+   "h": 30,
+   "text": "Snake plant",
+   "size": 24,
+   "color": "#2b2520",
+   "weight": "bold"
+  },
+  {
+   "type": "text",
+   "x": 840,
+   "y": 390,
+   "w": 300,
+   "h": 24,
+   "text": "Fine for 9 more days",
+   "size": 17,
+   "color": "#8a7f71"
+  },
+  {
+   "type": "rect",
+   "x": 40,
+   "y": 490,
+   "w": 1120,
+   "h": 250,
+   "fill": "#efe7da",
+   "radius": 16
+  },
+  {
+   "type": "text",
+   "x": 80,
+   "y": 520,
+   "w": 500,
+   "h": 30,
+   "text": "This week",
+   "size": 24,
+   "color": "#2b2520",
+   "weight": "bold"
+  },
+  {
+   "type": "line",
+   "x": 80,
+   "y": 690,
+   "w": 1040,
+   "h": 0,
+   "stroke": "#c9bba6",
+   "stroke_width": 2
+  },
+  {
+   "type": "rect",
+   "x": 120,
+   "y": 610,
+   "w": 60,
+   "h": 80,
+   "fill": "#c2643f",
+   "radius": 8
+  },
+  {
+   "type": "rect",
+   "x": 280,
+   "y": 580,
+   "w": 60,
+   "h": 110,
+   "fill": "#c2643f",
+   "radius": 8
+  },
+  {
+   "type": "rect",
+   "x": 440,
+   "y": 640,
+   "w": 60,
+   "h": 50,
+   "fill": "#c2643f",
+   "radius": 8
+  },
+  {
+   "type": "rect",
+   "x": 600,
+   "y": 570,
+   "w": 60,
+   "h": 120,
+   "fill": "#c2643f",
+   "radius": 8
+  },
+  {
+   "type": "rect",
+   "x": 760,
+   "y": 620,
+   "w": 60,
+   "h": 70,
+   "fill": "#d9b8a5",
+   "radius": 8
+  },
+  {
+   "type": "rect",
+   "x": 920,
+   "y": 600,
+   "w": 60,
+   "h": 90,
+   "fill": "#d9b8a5",
+   "radius": 8
+  },
+  {
+   "type": "text",
+   "x": 80,
+   "y": 700,
+   "w": 1040,
+   "h": 24,
+   "text": "Mon        Tue        Wed        Thu        Fri        Sat",
+   "size": 16,
+   "color": "#8a7f71"
+  }
+ ]
+}

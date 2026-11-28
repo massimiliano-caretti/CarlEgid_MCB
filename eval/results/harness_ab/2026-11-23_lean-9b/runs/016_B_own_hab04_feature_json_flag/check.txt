@@ -1,0 +1,67 @@
+[target] exit 1
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____________________________ test_single_file_json _____________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5223/test_single_file_json0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7a559f573c20>
+
+    def test_single_file_json(tmp_path, capsys):
+        path = tmp_path / "a.txt"
+        path.write_text("alpha beta\ngamma\n")
+        assert main(["--json", str(path)]) == 0
+        out = capsys.readouterr().out.strip()
+>       assert list(json.loads(out).items()) == [("lines", 2), ("words", 3), ("chars", 17)]
+E       AssertionError: assert [('lines', 2)...json0/a.txt')] == [('lines', 2)...('chars', 17)]
+E         
+E         Left contains one more item: ('file', '/tmp/pytest-of-user/pytest-5223/test_single_file_json0/a.txt')
+E         Use -v to get more diff
+
+_hidden/test_hidden_json.py:11: AssertionError
+___________________________ test_several_files_json ____________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5223/test_several_files_json0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7a554fec1640>
+
+    def test_several_files_json(tmp_path, capsys):
+        first, second = tmp_path / "a.txt", tmp_path / "b.txt"
+        first.write_text("x y\n")
+        second.write_text("z\n\n")
+        assert main([str(first), str(second), "--json"]) == 0
+        rows = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+>       assert [list(row) for row in rows] == [["file", "lines", "words", "chars"]] * 3
+E       AssertionError: assert [['lines', 'w...ars', 'file']] == [['file', 'li...ds', 'chars']]
+E         
+E         At index 0 diff: ['lines', 'words', 'chars', 'file'] != ['file', 'lines', 'words', 'chars']
+E         Use -v to get more diff
+
+_hidden/test_hidden_json.py:20: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_json.py::test_single_file_json - AssertionError: a...
+FAILED _hidden/test_hidden_json.py::test_several_files_json - AssertionError:...
+2 failed in 0.03s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________________ test_plain_output_unchanged __________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5224/test_plain_output_unchanged0')
+capsys = <_pytest.capture.CaptureFixture object at 0x722259f5bd40>
+
+    def test_plain_output_unchanged(tmp_path, capsys):
+        first, second = tmp_path / "a.txt", tmp_path / "b.txt"
+        first.write_text("x y\n")
+        second.write_text("z\n\n")
+        assert main([str(first), str(second)]) == 0
+>       assert capsys.readouterr().out == (f"      1       2       4 {first}\n      2       1       3 {second}\n"
+                                           "      3       3       7 total\n")
+E       AssertionError: assert '      1     ...nged0/b.txt\n' == '      1     ...    7 total\n'
+E         
+E         Skipping 181 identical leading characters in diff, use -v to show
+E           ged0/b.txt
+E         -       3       3       7 total
+
+_hidden/test_hidden_plain.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_plain.py::test_plain_output_unchanged - AssertionE...
+1 failed in 0.02s

@@ -1,0 +1,19 @@
+# What the image never gets (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile)
+**/.git
+**/__pycache__
+**/*.py[cod]
+**/node_modules
+data
+config/settings.local.yaml
+**/*.local.yaml
+!config/settings.local.example.yaml
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/secrets
+dist
+bench
+tests
+.pytest_cache
+.ruff_cache

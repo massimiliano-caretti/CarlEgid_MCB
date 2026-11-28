@@ -1,0 +1,4 @@
+[project]
+name = "route_planner"
+version = "1.8.1"
+dependencies = ["geo_core>=2.3"]

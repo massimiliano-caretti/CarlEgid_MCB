@@ -1,0 +1,76 @@
+/* The browser pane beside the chat (UNS-26, js/components/browser_pane.js): loaded with the pane, never at start-up */
+
+.browser-pane {
+  position: relative;
+  flex: none;
+  width: min(40vw, 640px);
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  overflow-y: auto;
+}
+.browser-pane[hidden] { display: none; }
+.browser-pane.held { box-shadow: inset 3px 0 0 var(--warning); }
+
+.browser-pane-header { display: flex; align-items: center; gap: 8px; }
+.browser-pane-title { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
+.browser-pane-icon { display: inline-flex; width: 18px; height: 18px; }
+.browser-pane-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.browser-pane-live { font-size: 12px; color: var(--carlegid-ring); }
+.browser-pane.held .browser-pane-live { color: var(--warning); }
+
+.browser-pane-bar { display: flex; gap: 6px; align-items: center; }
+.browser-pane-address { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font: inherit; font-size: 13px; }
+.browser-pane-address:focus-visible, .browser-pane-stage:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.browser-pane-notes { display: flex; flex-direction: column; gap: 4px; }
+.browser-pane-note { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--text-soft); }
+.browser-pane-note.warn { color: var(--danger); }
+.browser-pane-note.held { color: var(--warning); font-weight: 600; }
+.browser-pane-note.muted { color: var(--text-muted); overflow-wrap: anywhere; }
+
+.browser-pane-controls, .browser-pane-held-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.browser-pane-held-tools[hidden], .browser-pane-banner[hidden] { display: none; }
+.browser-pane-type { flex: 1; min-width: 120px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font: inherit; font-size: 13px; }
+
+.browser-pane-banner { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-sm);
+  background: var(--accent-soft); font-size: 12.5px; }
+.browser-pane-banner-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.browser-pane-stage { position: relative; min-height: 160px; border: 1px solid var(--border-soft); border-radius: var(--radius-md);
+  background: var(--bg-app); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.browser-pane-picture { display: block; width: 100%; height: auto; user-select: none; }
+.browser-pane-picture[hidden], .browser-pane-empty[hidden] { display: none; }
+.browser-pane.held .browser-pane-stage { cursor: crosshair; border-color: var(--warning); }
+.browser-pane-empty { margin: 0; padding: 24px; color: var(--text-muted); font-size: 13px; text-align: center; }
+
+.browser-pane-history summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.browser-pane-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.browser-pane-step { display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px; align-items: baseline; font-size: 12.5px;
+  padding: 3px 4px; border-radius: var(--radius-sm); }
+.browser-pane-step.viewing { background: var(--accent-soft); }
+.browser-pane-step-time { color: var(--text-muted); font-family: var(--font-mono); font-size: 11.5px; }
+.browser-pane-step-who { font-weight: 600; }
+.browser-pane-step.by-user .browser-pane-step-who { color: var(--warning); }
+.browser-pane-step-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* The chip of the top bar: the WEB chip's dot, lit while the chat's browser is open */
+.browser-pane-chip { display: inline-flex; align-items: center; gap: 5px; }
+.browser-pane-chip.on .web-activity-led { background: var(--carlegid-ring); box-shadow: 0 0 6px var(--carlegid-ring); }
+
+/* Phone width: a sheet over the lower part of the chat (the top bar and its controls stay reachable) */
+@media (max-width: 767px) {
+  .browser-pane { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; min-width: 0; max-height: 72dvh; z-index: 46;
+    border-left: none; border-top: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: var(--shadow); padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); }
+  .browser-pane.held { box-shadow: var(--shadow), inset 0 3px 0 var(--warning); }
+  .browser-pane-step { grid-template-columns: auto 1fr auto; }
+  .browser-pane-step-time { display: none; }
+}

@@ -1,0 +1,21 @@
+# 3b / L2.2 of TODO.md: the pre-act phases' share of an easy coding task, and whether skipping them changes the
+# outcome. Written before any run.
+id: l2-prepare-share
+item: L2.2
+fixed_at: "2026-10-26T00:00:00+00:00"
+hypothesis: >-
+  On the easy micro tasks the planning phases before the first file read take over 10 % of the turn and skipping
+  them (difficulty-gated) resolves the same tasks
+metrics:
+  - {name: prepare_share, direction: lower}
+  - {name: resolved, direction: higher}
+conditions: [gated, full]
+baseline: full
+sample:
+  n: 40
+  rationale: >-
+    the 8 micro tasks x 5 repeats per condition, paired by task and repeat; the resolved rates compared by McNemar
+    on the 40 pairs (a drop of 2 or more tasks is reported with its interval)
+analysis: {test: mcnemar, confidence: 0.95, correction: holm}
+thresholds: {max_prepare_share_easy: 0.10, max_resolved_loss: 0.0}
+sets: {test: bench/suite_micro (easy tasks), tuning: none}

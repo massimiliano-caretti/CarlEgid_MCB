@@ -1,0 +1,55 @@
+# Does a blueprint (engine/coding/blueprint/, agent.blueprints) make CarlEgid's coding turns better without costing
+# too much? Written before any run with a real model (phase C of the blueprint system, 2026-11-06). The blueprint
+# code was built and tested on fake models only: it was never tuned on bench/suite_v2 (tuning: none for this
+# switch; the harness itself was tuned on v2 before, the same for both arms). Runs: scripts/bench/blueprints_ab.py;
+# report and decision: scripts/bench/blueprints_ab_report.py (the rule below is coded there, constant by constant).
+id: blueprints-ab
+item: CODING.BLUEPRINTS.C
+fixed_at: "2026-11-06T17:30:00+01:00"
+hypothesis: >-
+  On the same local model and tasks, coding turns with agent.blueprints on (B) pass the hidden tests at least as
+  often as with it off (A), within a margin of 5 points, and are better on at least one of pass rate, scope /
+  protected-file violations or mutants killed, at no more than 1.3x the median wall time and 1.5x the median tokens.
+metrics:
+  - {name: hidden_pass, direction: higher}             # primary: every hidden test of the task passes
+  - {name: seconds, direction: lower}                  # wall time of the run, failures and timeouts included
+  - {name: model_calls, direction: lower}              # the turn's calls plus the blueprint side calls
+  - {name: tokens, direction: lower}                   # prompt + output, blueprint side calls estimated (chars / 4)
+  - {name: violations, direction: lower}               # files changed out of scope + protected files changed
+  - {name: mutants_killed, direction: higher}          # test-writing tasks
+  - {name: review_lines, direction: lower}             # changed lines of the diff a person reviews
+conditions: [blueprints_off, blueprints_on]
+baseline: blueprints_off
+sample:
+  n: 96
+  rationale: >-
+    the 32 bench/suite_v2 tasks x 3 repetitions = 96 paired (task, repetition) units per arm, 192 runs; McNemar
+    detects a pass-rate difference of about 0.15 at alpha 0.05 with power about 0.8 when about 30 % of the pairs are
+    discordant (Connor 1987); a smaller difference is reported with its interval, never as a win. The per-size split
+    (direct / light / full, the size arm B recorded for the task) is descriptive unless a size has >= 8 tasks.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+thresholds:
+  noninferiority_margin: -0.05     # the one-sided 95 % low end (90 % bootstrap interval) of pass B - A must be above
+  alpha: 0.05                      # McNemar on the paired units for "better on pass rate"
+  time_ceiling_ratio: 1.3          # median per-task wall seconds B / A at most
+  token_ceiling_ratio: 1.5         # median per-task tokens B / A at most
+  repetitions: 3
+sets: {test: bench/suite_v2 (32 tasks, hidden tests), tuning: none}
+frozen:
+  arms: >-
+    the same engine, commit and settings for both arms; only the request's "blueprints" field differs (true / false:
+    engine/agents/modes/blueprint_turn.enabled), so agent.blueprints in the settings does not matter
+  order: >-
+    interleaved: for each repetition, for each task, both arms one after the other in an order drawn from a hash
+    of (repetition, task); one run at a time; resumable (a graded block is never run again; an infrastructure
+    failure is retried once)
+  budget: the task's time_budget_s for both arms; temperature 0; effort normal; one attempt per block
+  thermal: the run pauses at a CPU package temperature >= 92 C and resumes below 80 C (never one arm hot)
+  statistics: >-
+    exact McNemar on the paired units; exact sign test on the per-task majority over the repetitions (ties are no
+    evidence); Wilcoxon signed-rank (exact up to 25 pairs) and a bootstrap 95 % interval of the median per-task
+    difference for seconds and tokens; Wilson intervals of the pass rates; infrastructure failures out of the pairs
+  decision: >-
+    ON only when non-inferior AND better on at least one of pass rate (significant), violations, mutants killed
+    AND within both cost ceilings; otherwise OFF with every failed clause named; per size the same rule decides
+    which sizes may be switched on

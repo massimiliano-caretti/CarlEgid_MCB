@@ -1,0 +1,45 @@
+# Engine and interface environment (e.g. conda env "chatbot_llm", Python 3.12): direct dependencies.
+# Exact versions that are known to work: engine.lock.txt (pip install -r requirements/engine.lock.txt).
+# System tools used when present (never installed by CarlEgid): ollama, ripgrep, bubblewrap, git, node, pandoc.
+fastapi>=0.142
+uvicorn>=0.54
+starlette>=1.7
+pydantic>=2.13
+pydantic-core>=2.46             # from_json: exact, fast JSON of the stored embedding vectors (engine/memory/vector_cache.py)
+httpx>=0.28
+websockets>=17
+PyYAML>=6.0
+Jinja2>=3.1                     # the synthetic data builder's sandboxed templates (engine/domains/science/mlresearch/data_builder)
+numpy>=2.5
+pillow>=12
+ddgs>=9.16                       # web search
+jedi>=0.20                       # Python navigation / refactors without a language server
+tree-sitter-language-pack>=1.21  # code structure of JS/TS and other languages
+pytest>=9                        # test runner of the coding verification (and of CarlEgid's own tests)
+mcp>=2.3                         # MCP connectors
+jsonschema>=4.26                 # strict tool argument / result validation (agent.tool_argument_validation)
+packaging>=26                    # PEP 440 versions (offline vulnerability matching)
+pypdf>=6.19                      # documents
+python-docx>=1.2
+python-pptx>=1.0
+openpyxl>=3.1
+faster-whisper>=1.2              # speech to text
+av>=19
+piper-tts>=1.8                   # text to speech
+vosk>=0.3.45                     # wake word
+caldav>=3.3                      # calendar
+icalendar>=7.3
+mss>=10.2                        # screenshots
+segno>=1.6                       # QR codes (pairing)
+cryptography>=50                 # TLS certificate for LAN access
+pywebpush>=2.5                   # push notifications
+py-vapid>=1.9
+# OUTLIER_MCB (optional, the self's creative engine: personality.creativity.outlier, TODO_PERSONALITY R20.1, PD44):
+#   the owner's own MIT library, pure Python, zero runtime dependencies. NOT a line above on purpose:
+#   - development (this computer): an EDITABLE install of the owner's local checkout, nothing downloaded:
+#       pip install --no-index --no-deps --no-build-isolation -e "<the OUTLIER_MCB checkout>"
+#   - the GitHub export: pinned to an exact commit of the owner's GitHub repo (a commit that is pushed there and whose
+#     __version__ is the one tested), uncommented as a requirement of the exported requirements/engine.txt:
+#       OUTLIER_MCB @ git+https://github.com/massimiliano-caretti/OUTLIER_MCB@<commit>   # 2.1.0 tested on 2026-10-16
+#     (the commit of the local checkout on 2026-10-16: bc5a86c0be40d9d9322021a10e6fec05550a81ed). `carlegid doctor`
+#     shows the installed version and path ("Creative engine: OUTLIER_MCB").

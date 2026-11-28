@@ -1,0 +1,40 @@
+- id: fee_boundary
+  file: wallet/ledger.py
+  find: "if amount > self.LARGE_WITHDRAWAL:"
+  replace: "if amount >= self.LARGE_WITHDRAWAL:"
+- id: overdraft_boundary
+  file: wallet/ledger.py
+  find: "if total > self.balance(account):"
+  replace: "if total >= self.balance(account):"
+- id: fee_rounding
+  file: wallet/ledger.py
+  find: "rounding=ROUND_HALF_UP"
+  replace: "rounding=\"ROUND_DOWN\""
+- id: zero_amount_allowed
+  file: wallet/ledger.py
+  find: "if amount <= 0:"
+  replace: "if amount < 0:"
+- id: self_transfer_allowed
+  file: wallet/ledger.py
+  find: "if source == target:"
+  replace: "if source == target and False:"
+- id: fee_not_recorded
+  file: wallet/ledger.py
+  find: "            self.history.append((\"fee\", account, fee))"
+  replace: "            pass"
+- id: reopen_allowed
+  file: wallet/ledger.py
+  find: "if account in self._balances:"
+  replace: "if account in self._balances and False:"
+- id: unknown_balance_zero
+  file: wallet/ledger.py
+  find: "raise ValueError(f\"unknown account {account}\") from None"
+  replace: "return Decimal(\"0\")"
+- id: three_decimals_allowed
+  file: wallet/ledger.py
+  find: "exponent < -2"
+  replace: "exponent < -3"
+- id: transfer_target_unchecked
+  file: wallet/ledger.py
+  find: "        self.balance(target)\n"
+  replace: "        self._balances.setdefault(target, Decimal(\"0\"))\n"

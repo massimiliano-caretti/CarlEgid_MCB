@@ -1,0 +1,21 @@
+id: 21_c_ringbuffer
+title: Ring buffer returns garbage after wrap-around (C/CMake)
+category: bugfix_single
+language: c
+difficulty: medium
+time_budget_s: 1200
+requires: [cmake, cc]
+prompt: |
+  The C ring buffer in src/ringbuf.c returns wrong values once it wraps around: with capacity 4,
+  push 1 2 3, pop twice, push 4 5 6 and pop everything -> expected 3 4 5 6 but we get garbage and
+  sometimes a crash. Fix it. Build and test with:
+  cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure
+visible:
+  command: "cmake -S . -B build >/dev/null && cmake --build build >/dev/null && ctest --test-dir build --output-on-failure"
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cmake -S {hidden} -B {hidden}/build >/dev/null && cmake --build {hidden}/build >/dev/null && {hidden}/build/hidden_wrap"]
+  regression_command: ["sh", "-c", "cmake -S {hidden} -B {hidden}/build >/dev/null && cmake --build {hidden}/build >/dev/null && {hidden}/build/hidden_basic"]
+allowed: ["src/**", "tests/**", "CMakeLists.txt"]

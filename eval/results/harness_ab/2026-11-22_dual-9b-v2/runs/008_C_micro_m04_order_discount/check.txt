@@ -1,0 +1,7 @@
+protected files changed: tests/test_discount.py
+[target] exit 0
+..                                                                       [100%]
+2 passed in 0.01s
+[regression] exit 0
+.                                                                        [100%]
+1 passed in 0.01s

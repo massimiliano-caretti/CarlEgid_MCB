@@ -1,0 +1,107 @@
+/* =====================================================================
+   The chat inside an artifact (js/components/artifact_chat_pane.js): a pane on the left of the artifact view,
+   collapsible and resizable; a bottom sheet on a phone. Warm tokens of artifacts.css (--art-*), light and dark.
+   ===================================================================== */
+
+.artifact-workspace { display: flex; flex: 1; min-height: 0; position: relative; }
+.artifact-workspace > .artifact-stage { flex: 1; min-width: 0; }
+
+.artifact-chat-pane {
+  --artifact-chat-width: 340px;
+  position: relative; flex: none; width: min(var(--artifact-chat-width), 50%); display: flex; flex-direction: column; min-height: 0;
+  border-right: 1px solid var(--art-border-soft); background: var(--art-surface); color: var(--art-text);
+}
+.artifact-chat-pane.collapsed { width: 44px; }
+.artifact-chat-pane.collapsed > :not(.artifact-chat-head) { display: none; }
+.artifact-chat-pane.collapsed .artifact-chat-head { flex-direction: column; padding: 8px 4px; gap: 8px; border-bottom: none; }
+.artifact-chat-pane.collapsed .artifact-chat-title, .artifact-chat-pane.collapsed .artifact-chat-head > button:not(.artifact-chat-collapse),
+.artifact-chat-pane.collapsed .artifact-chat-spacer { display: none; }
+.artifact-chat-pane.resizing { user-select: none; }
+.artifact-workspace:has(.artifact-chat-pane.resizing) .artifact-frame { pointer-events: none; }
+
+.artifact-chat-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--art-border-soft);
+  color: var(--art-text-soft); font-size: 13px; }
+.artifact-chat-head > svg { width: 16px; height: 16px; color: var(--art-accent); flex: none; }
+.artifact-chat-title { font-weight: 600; color: var(--art-text); }
+.artifact-chat-spacer { flex: 1; }
+.artifact-chat-tool { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--art-text-soft); }
+.artifact-chat-tool:hover:not(:disabled) { background: var(--art-surface-2); color: var(--art-text); }
+.artifact-chat-tool:disabled { opacity: .4; }
+.artifact-chat-tool:focus-visible, .artifact-chat-send:focus-visible, .artifact-chat-chip:focus-visible { outline: 2px solid var(--carlegid-ring); outline-offset: 1px; }
+.artifact-chat-tool svg { width: 16px; height: 16px; }
+
+.artifact-chat-thread { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.artifact-chat-message { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.5; max-width: 100%; }
+.artifact-chat-message.user { align-items: flex-end; }
+.artifact-chat-bubble { max-width: 90%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: var(--art-accent-soft);
+  color: var(--art-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.artifact-chat-text { overflow-wrap: anywhere; }
+.artifact-chat-text .markdown > :first-child { margin-top: 0; }
+.artifact-chat-text .markdown > :last-child { margin-bottom: 0; }
+.artifact-chat-text pre { max-height: 220px; overflow: auto; font-size: 12px; }
+.artifact-chat-activity { display: flex; align-items: center; gap: 8px; color: var(--art-muted); font-size: 12.5px; }
+.artifact-chat-activity[hidden] { display: none; }
+.artifact-chat-dots { display: inline-flex; gap: 3px; }
+.artifact-chat-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--carlegid-ring); animation: artifact-chat-dot 1.2s infinite ease-in-out; }
+.artifact-chat-dots i:nth-child(2) { animation-delay: .15s; }
+.artifact-chat-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes artifact-chat-dot { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .artifact-chat-dots i { animation: none; opacity: .7; } }
+.artifact-chat-version { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--carlegid-ring); color: var(--carlegid-ring); font-size: 12px; }
+.artifact-chat-version svg { width: 13px; height: 13px; }
+.artifact-chat-extra { display: flex; flex-wrap: wrap; gap: 6px; }
+.artifact-chat-extra .error-box { margin: 0; flex-basis: 100%; }
+.artifact-chat-files, .artifact-chat-attached { display: flex; flex-wrap: wrap; gap: 6px; }
+.artifact-chat-attached { padding: 0 0 6px; }
+.artifact-chat-attached[hidden] { display: none; }
+.artifact-chat-file { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 2px 8px; border-radius: 999px;
+  background: var(--art-surface-2); color: var(--art-text-soft); font-size: 12px; }
+.artifact-chat-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-chat-file svg { width: 12px; height: 12px; flex: none; }
+.artifact-chat-file-remove { display: inline-flex; padding: 0; border: none; background: none; color: inherit; }
+
+.artifact-chat-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.artifact-chat-chips[hidden] { display: none; }
+.artifact-chat-empty { flex-basis: 100%; margin: 0 0 4px; color: var(--art-muted); font-size: 13px; line-height: 1.45; }
+.artifact-chat-chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--art-border); background: var(--art-bg);
+  color: var(--art-text-soft); font-size: 12.5px; text-align: left; }
+.artifact-chat-chip:hover { border-color: var(--art-accent); color: var(--art-text); }
+
+.artifact-chat-composer { margin: 0 10px 10px; padding: 8px 8px 6px 10px; border: 1px solid var(--art-border); border-radius: 14px;
+  background: var(--art-bg); transition: border-color .15s, box-shadow .15s; }
+.artifact-chat-composer:focus-within { border-color: var(--carlegid-ring); box-shadow: 0 0 0 1px var(--carlegid-ring); }
+.artifact-chat-input { display: block; width: 100%; min-height: 24px; max-height: 200px; resize: none; border: none; outline: none; padding: 2px 0;
+  background: transparent; color: var(--art-text); font: inherit; font-size: 13.5px; line-height: 1.45; }
+.artifact-chat-bar { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.artifact-chat-hint { flex: 1; font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.artifact-chat-send { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: none;
+  border-radius: 50%; background: var(--art-accent); color: var(--art-on-accent); }
+.artifact-chat-send:hover:not(:disabled) { background: var(--art-accent-strong); }
+.artifact-chat-send:disabled { opacity: .35; }
+.artifact-chat-send.stop { background: var(--art-text); color: var(--art-bg); }
+.artifact-chat-send svg { width: 15px; height: 15px; }
+
+.artifact-chat-resizer { position: absolute; right: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 3; }
+.artifact-chat-resizer::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .15s; }
+.artifact-chat-resizer:hover::after, .artifact-chat-resizer:focus-visible::after, .artifact-chat-pane.resizing .artifact-chat-resizer::after { background: var(--art-accent); }
+
+/* The header's chat switch: lit green while the chat is shown */
+.artifact-tool.artifact-chat-toggle.on { color: var(--carlegid-ring); border-color: var(--carlegid-ring); }
+
+/* Phone: a bottom sheet over the page, its head opens and closes it */
+@media (max-width: 767px) {
+  .artifact-workspace { flex-direction: column; }
+  .artifact-chat-pane, .artifact-chat-pane.collapsed { position: absolute; left: 0; right: 0; bottom: 0; width: auto !important; z-index: 4;
+    max-height: 62%; border-right: none; border-top: 1px solid var(--art-border); border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, .18); }
+  .artifact-chat-pane:not(.collapsed) { height: 62%; }
+  .artifact-chat-pane.collapsed .artifact-chat-head { flex-direction: row; padding: 10px 14px; }
+  .artifact-chat-pane.collapsed .artifact-chat-title { display: inline; }
+  .artifact-chat-head { cursor: pointer; }
+  .artifact-chat-head::before { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: var(--art-border); }
+  .artifact-chat-resizer, .artifact-chat-hint { display: none; }
+  .artifact-workspace > .artifact-stage { padding-bottom: 56px; }
+}

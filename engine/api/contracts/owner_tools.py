@@ -1,0 +1,183 @@
+"""
+Response contracts of the owner's maintenance pages: the trash, the sandbox's limited network, CarlEgid's gender, the
+llama.cpp backend, API keys, the operations view, the model catalogue, the client configurations and the release of
+idle components (engine/api/routes/system/{trash,sandbox_network,identity,llamacpp,api_keys,health}.py).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.api.contracts import Contract
+
+
+class TrashEntry(Contract):
+    """An entry still in the trash (engine/storage/trash.py TrashEntry)."""
+
+    id: str
+    original: str
+    kind: str                    # file | folder | link
+    trashed_at: str
+
+
+class TrashList(Contract):
+    entries: list[TrashEntry]
+    days: int                    # how long an entry stays (safety.trash_days)
+
+
+class TrashEmptied(Contract):
+    removed: int
+
+
+class TrashRestored(Contract):
+    restored_to: str
+
+
+class SandboxNetwork(Contract):
+    """The sandbox's limited network (engine/sandbox/network/settings.py) with the allowlist in force."""
+
+    mode: str                    # off | offline | all
+    presets: list[str]
+    hosts: list[str]
+    checked_presets: list[str]
+    modes: list[str]
+    groups: list[dict[str, Any]]
+    allowlist: list[str]
+    enforced: dict[str, bool]    # bubblewrap, https
+    max_hosts: int
+
+
+class AssistantGender(Contract):
+    gender: str
+    chosen: bool                 # chosen in the interface
+    choices: list[str]
+
+
+class LlamaCppStatus(Contract):
+    """GET /api/llamacpp (engine/llm/backends/llamacpp/detection.py status)."""
+
+    binary: str | None
+    docs_url: str
+    models: list[dict[str, Any]]
+    speculation: dict[str, Any]
+    # the accelerator, the llama.cpp builds found, the one in use and a missing one's release asset (hardware.py)
+    hardware: dict[str, Any] | None = None
+
+
+class ApiKeyRecord(Contract):
+    """A key as the list shows it, never its hash (engine/security/auth/api_keys.py _public)."""
+
+    id: str
+    name: str
+    prefix: str
+    scope: str
+    target: str | None
+    expires_at: str | None
+    created_at: str
+    expired: bool
+
+
+class ApiKeyList(Contract):
+    keys: list[ApiKeyRecord]
+    scopes: list[str]
+
+
+class ApiKeyCreated(Contract):
+    key: str                     # the plain key: shown only here
+    record: ApiKeyRecord
+
+
+class OperationsView(Contract):
+    """GET /api/system/operations (engine/maintenance/doctor.py operations_view)."""
+
+    models: list[Any]
+    users: list[dict[str, Any]]
+    turns: dict[str, Any]
+    jobs: list[dict[str, Any]]
+    automations: list[dict[str, Any]]
+    mcp: list[Any]
+    backups: dict[str, Any]
+    recent_errors: list[Any]
+
+
+class ModelCatalogue(Contract):
+    """GET /api/system/model-catalogue (engine/llm/catalogue/model_catalogue.py catalogue_report)."""
+
+    machine: dict[str, Any]
+    ollama: bool
+    installed: list[str]
+    has_chat_model: bool
+    uses: dict[str, Any]
+    models: list[dict[str, Any]]
+    proposals: Any
+    source: str
+
+
+class ClientConfigs(Contract):
+    """GET /api/system/client-configs (engine/integrations/client_configs.py): never the key unless revealed."""
+
+    base_url: str
+    model: str
+    key_set: bool
+    key_masked: str
+    revealed: bool
+    acp: dict[str, Any]
+    clients: list[dict[str, Any]]
+    # the context the engine gives the chosen model (tokens; None: no model or not installed): `carlegid start claude`
+    # sets Claude Code's window and compaction from it, so it compacts before the engine refuses a long request
+    context_window: int | None = None
+
+
+class ClientConfigProbe(Contract):
+    """POST /api/system/client-configs/test: /v1/models of this engine as a client would call it."""
+
+    ok: bool
+    status: int
+    url: str
+    detail: str
+    elapsed_ms: int
+
+
+class ReleasedComponent(Contract):
+    name: str
+    freed: Any                   # what was freed, or "error: ..."
+
+
+class Released(Contract):
+    released: list[ReleasedComponent]
+
+
+class ProjectTrustEntry(Contract):
+    """One project's answer about the programs found inside it (engine/coding/workspace/project_trust.py)."""
+
+    root: str
+    allowed: bool
+    at: int                      # when it was answered (epoch seconds)
+    reason: str
+
+
+class ProjectTrustList(Contract):
+    projects: list[ProjectTrustEntry]
+    mode: str                    # agent.project_local_tools: ask_downloaded | trust
+
+
+class LlamaCppSwitches(Contract):
+    """GET / PUT /api/llamacpp/switches (engine/llm/backends/llamacpp/switch_settings.py page_state): every switch
+    with its saved value, the value in use and this llama-server's support, the local models' own fields, the
+    guarded restart's state; a save adds the keys written and the backup of the old file."""
+
+    binary: str | None
+    version: str
+    switches: list[dict[str, Any]]
+    added: list[str]
+    extra_args: list[Any]
+    overlap: list[str]
+    pending: list[str]
+    local_models: list[dict[str, Any]]
+    restart: dict[str, Any]
+
+
+class IdleRestart(Contract):
+    """GET / POST / DELETE /api/system/restart-when-idle (engine/app/idle_restart.py): the guarded restart's state."""
+
+    state: str

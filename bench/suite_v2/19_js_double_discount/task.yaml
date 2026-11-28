@@ -1,0 +1,21 @@
+id: 19_js_double_discount
+title: Discount code applied twice at checkout
+category: bugfix_multi
+language: javascript
+difficulty: medium
+time_budget_s: 1200
+requires: [node]
+prompt: |
+  Customers report that with the code SAVE10 a 50.00 € cart (plus 5.90 € shipping) is charged
+  46.40 € instead of 50.90 €, and the subtotal shown in the cart is already discounted. Find where
+  the discount is applied and fix it so every code is applied exactly once, on the cart subtotal. Do not change the tests in
+  test/ (they describe the expected behaviour) and keep the exported functions' names.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [checkout.test.mjs]
+  regression: [pricing_regression.test.mjs]
+protected: ["test/**"]
+allowed: ["src/**"]

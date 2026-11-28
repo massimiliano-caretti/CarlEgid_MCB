@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+# TEMPLATE (scripts/release/package_manifests.py)
+PackageIdentifier: "@PACKAGE_ID@"
+PackageVersion: "@VERSION@"
+PackageLocale: "en-US"
+Publisher: "@PUBLISHER@"
+PackageName: "CarlEgid"
+PackageUrl: "@HOMEPAGE@"
+License: "@LICENSE@"
+ShortDescription: "Local AI assistant: chat, coding agent and tools on your own models, offline."
+Description: |-
+  CarlEgid runs on your computer with local models (Ollama, or its own llama.cpp backend on NVIDIA, AMD, Intel
+  or CPU). Data and settings stay in %LOCALAPPDATA%\CarlEgid. No model is downloaded for you.
+Moniker: "carlegid"
+Tags:
+  - "ai"
+  - "assistant"
+  - "llm"
+  - "local"
+  - "offline"
+ManifestType: "defaultLocale"
+ManifestVersion: "1.12.0"

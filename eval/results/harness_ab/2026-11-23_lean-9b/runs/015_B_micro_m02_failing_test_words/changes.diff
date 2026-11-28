@@ -1,0 +1,17 @@
+ textstats/count.py | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/textstats/count.py b/textstats/count.py
+index 0814b83..7746bea 100644
+--- a/textstats/count.py
++++ b/textstats/count.py
+@@ -1,6 +1,8 @@
+ import re
+ 
+-WORD = re.compile(r"[A-Za-z]+")
++# Words include letters, and hyphens/apostrophes between letters connect parts of a word
++# e.g., "well-known" and "don't" are single words
++WORD = re.compile(r"[A-Za-z]+(?:[-'][A-Za-z]+)*")
+ 
+ 
+ def word_count(text: str) -> int:

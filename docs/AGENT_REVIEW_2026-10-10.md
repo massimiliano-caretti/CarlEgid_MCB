@@ -1,0 +1,345 @@
+# Agent review — 2026-10-10
+
+Read-only review of every agent: the 20 domain agents on main, the 7 built-in specialists, and the domain agents
+still in progress on other branches (electrical, electronics, graphics, python pack; film was merged meanwhile).
+Six reviewers, one group each; formulas were spot-checked by running the engine functions, triggers by running
+`trigger_pattern` on test sentences, context cost by measuring the tool schemas. "unverified" = not checked.
+WIP findings are as of 22:07 and may already be out of date. Items to implement: TODO.md I176-I182.
+
+## 1. Cross-cutting findings
+
+1. **Safety / security first** (I176):
+   - cameras: arm / disarm / PTZ / Blink login use `requires_confirmation` (= force_ask), so full access or a per-chat
+     "always allow" skips the dialog; must be `always_ask=True` like Home Assistant
+     (`engine/permissions/permission_manager.py:157-164,216-218`);
+   - homeassistant: a network user limited to an area can run ANY script (`service=script.x` + a permitted target,
+     `engine/homeassistant/tools.py:238-242`, `safety.py:265`); `floor_id` / `label_id` are not stripped
+     (`tools.py:219`), so a call with 0 resolved entities skips the safety check; owner scripts / `automation.trigger`
+     / `scene.apply` are never inspected for critical entities; the critical-word list misses stufe, radiatore,
+     termosifone, portone, serranda, water_main, apri_porta, and heating;
+   - secrets in the permission payload (camera / Blink passwords, 2FA code, `engine/agents/loop/tools.py:380`), the
+     Blink password typed into the chat history, RTSP credentials on the ffmpeg command line (visible with `ps`);
+   - fabrication: `fab_machine_control print_file` uploads and STARTS G-code with no pre-flight check (bed size,
+     temperatures, a CNC / laser file sent to a printer) (`fabrication_tools.py:1018-1040`);
+   - chemistry: the uncertainty expression evaluator accepts huge integer powers that hang the process (`stats.py:477`);
+   - electronics (WIP): `elec_bench remove_part` deletes without confirmation (never-delete rule);
+   - email specialist: no rule that mail content is untrusted data, while it holds `send_email`;
+   - cameras: no LAN check on `onvif_url`, camera-supplied XAddr followed; Blink camera name unsanitised into a path.
+2. **Verified correctness bugs** (I177):
+   - geography: area ADDS polygon holes (15,386 km² instead of ~9,231) and treats edges as latitude bands (−18 %,
+     ~50 % near a pole); decimated raster origin not shifted; Köppen latitude default 45 (Perth → Cwa);
+   - chemistry: a bare temperature is kelvin for physical operations but °C for pH (`nernst(T=25)` = 25 K, silently);
+   - mathematics: unknown arguments ignored and the result still marked "verified" (`ode_solve` with `ics` drops the
+     initial conditions); complex vertices ("0.5i") refused although the agent's own example uses them;
+   - fabrication: CuraEngine overrides inserted between `-o` and the output path; OrcaSlicer output name / profiles wrong;
+   - garmin: one corrupt .tcx aborts every import poll; `garmin_workout` crashes on huge / zero values; the result
+     claims "checked by reading it back" without doing it; `Activities.csv` "5,23" read as 523 km;
+   - history: GEDCOM drops the calendar escape (`@#DHEBREW@ 5600` read as Gregorian 5600), ANSEL never decoded;
+   - society: a strike with no region counts as national; single-link clustering chains unrelated stories; the paywall
+     check misses schema.org `isAccessibleForFree`; CEST and naive dates read as UTC;
+   - presence: scheduled / autonomous turns written into the diary as "the user said"; pragmatics rewrites requests
+     on false positives ("traduci: it is cold" → heating offer);
+   - analyst: `engine=both` compares different data (NumPy drops missing values, FactoMineR imputes them).
+3. **Routing triggers** (I178): almost every agent has everyday or ambiguous triggers that offer it wrongly
+   (verified: "è stata" → analyst via case-insensitive "Stata"; "dati storici delle vendite" → history; "il telefono
+   ha vibrato" → music; "lede" (ledere) → writing; "linguetta", "quotatura in borsa" → mechanics; "riscaldamento
+   globale / muscolare" → homeassistant; "north star of our strategy" → astronomy; "kWh" → electrical; "serial port",
+   SPI / PWM / GPIO → electronics; "regista", "documentario" → film; "utm parameters" → geography), and misses common
+   requests ("where is Saturn tonight", "quando passa la ISS", "che tempo fa a Bologna", "spegni tutte le luci", "run a
+   marathon", "heart rate zones", "le crociate"). Fix: a shared near-miss corpus test (positive + negative sentences
+   per agent, run against EVERY agent), a case-sensitive mode for acronyms (Stata, PCB, MIDI), and the guide's "no
+   everyday words" rule enforced by that test.
+4. **Overlaps without a tie-break** (I179): analyst ↔ mechanics (Cpk, Weibull); mechanics ↔ fabrication (feeds and
+   speeds; TODO moved CNC to fabrication); physics ↔ astronomy (Kepler, parallax); physics ↔ mechanics (Reynolds,
+   thermodynamics); chemistry ↔ biology (speciation, buffers implemented 3 times); biology ↔ bioinformatics (growth
+   curves twice, ddCt, "gene expression"); garmin ↔ fitness (max HR 220-age vs Tanaka, two plan generators, two load
+   models); writing ↔ documents specialist (epub); media specialist ↔ film / music / graphics; history ↔ society
+   ("accadde oggi"); history ↔ geography (geologic eras); electrical ↔ electronics (`elec_compute` NAME CLASH with
+   different schemas, "caduta di tensione" offered to electronics); `.cif` to chemistry instead of bioinformatics;
+   `.gpx` geography vs Guitar Pro. Fix: one owner per concept, one shared engine function, the playbook names the
+   other agent.
+5. **Context cost** (I180): heaviest are music (32 tools, ~32k schema chars + 13.3k role prompt), fabrication (25,
+   ~25k), writing (28, ~23k), biology (29, ~6.6k tokens), the coder specialist (40 tools, ~6.8k tokens), electronics
+   WIP (36, near the 40 cap). Single giant tools: `mech_compute` 8.6k chars (88 signatures), `elec_compute` 6.6k,
+   `phys_compute` 4.7k (some operations listed with no arguments: `doppler_sound` fails). Julia's dependency report
+   is ~6k of an 11.1k role prompt. Fix: drop rarely used shared tools per agent (lists below), catalogue-style compute
+   tools with 1-line argument hints for the common operations, dependency report = missing items only.
+6. **Delegation is barely used**: in 48 trace dirs, 0 `delegate_task`, 1 `delegate_parallel`, 21 `explore`. The
+   `explorer` specialist duplicates the `explore` tool; the `delegate_task` enum is hardcoded twice and omits explorer
+   (already I173). Biology cannot call Bioinformatics and Julia is not the compute back end of the other science
+   agents, although TODO promised both (no nested delegation).
+7. **No live evals yet**: `eval/agents/` does not exist (I174). Every reviewer proposed 5 cases per agent (section 8).
+
+## 2. Mathematics, Physics, Mechanics, Astronomy
+
+```text
+GROUP 1 cost: math 22 tools 5.1k chars pb 669w; physics 20 / 8.2k / 705; mechanics 18 / 10.8k (mech_compute 8.6k) / 
+794; astronomy 17 / 6.1k / 480.
+MATH High: unknown args silently ignored -> ode_solve with "ics" returns general solution marked VERIFIED 
+pylib/carlegid_math/__init__.py:70-80; disk model rejects complex vertices "0.5i" though own example uses it 
+mathematics.py:122; math_lab no arg names -> extra catalogue call, inconsistent arg names (points/vertices/p).
+ Med: digits only from settings (TODO promised 30 digits) engine/mathematics/__init__.py:60; 22 tools 
+(run_python+python_session overlap, edit_notebook/spreadsheet/web rarely) mathematics.py:127; false triggers CNN, SVD 
+user-item, MATLAB license, counterexample to my argument, Lean 4 startup, Monte Carlo portfolio, "quanto fa il 15%" 
+mathematics.py:87,106,112-117; overlaps elementi finiti(mech), metrics/PID (physics), applied beam/vibration/units 
+dup.
+ Low: topology no ops; only 8 lab tests for ~100 ops.
+PHYSICS High: phys_compute desc 4.7k, some ops without args (doppler_sound fails) physics_tools.py:142-180; triggers: 
+frigorifero magnetic, cosmologia/teologia, forno a legna, "black hole sun lyrics" physics.py:70-110.
+ Med: overlaps Kepler/escape velocity/parallax (astronomy), Reynolds/thermo (mechanics); missing dose, PDG lookup 
+tool, Fermi-Dirac/Bose-Einstein, EM fields only via run_python; .vtu/.qu/.gp triggers with no reader physics.py:127; 
+exponential fit on growth "converged" with 1e6 params, hint exponential_growth.
+ Low: no mp4/m4a audio path signals.py:54; playbook add air vs vacuum wavelength, sig-figs rule.
+MECHANICS High: mech_compute 8.6k (88 signatures) -> split/catalogue mechanics_tools.py:198-209; Italian everyday 
+triggers linguetta, bulloni al brico, ingranaggio della burocrazia, quotatura in borsa mechanics.py:55-59.
+ Med: control chart/Weibull/Cpk overlap analyst, feeds and speeds overlap fabrication (TODO moved CNC there) 
+mechanics.py:87; missing ISO 6336/AGMA gears, GD&T, Rankine/refrigeration, HVAC sizing, thin-wall vessels/flanges, 
+weld symbols, CMM, FEM wrapper; gear_pair rejects power (own example 7.5 kW), buckling "end" vs "ends".
+ Low: mech_fit duplicate of mech_compute fit mechanics.py:104; materials DB ~32; playbook longest.
+ASTRONOMY High: misses "dove si vede Giove stasera", "where is Saturn tonight", "quando passa la ISS", maree, 
+Perseidi, cometa; false: "north star of our strategy", "telescopio... spedisco", "Chevrolet Equinox" 
+astronomy.py:58-68; playbook says locate_me but tool not in list astronomy_playbook.md:9 vs astronomy.py:79.
+ Med: no comets/asteroids (MPC), double/variable stars, meteor calendar; tides 3 ways — drop astro_compute tides.
+ Low: needs_place incomplete; Windows data dir $HOME\.local\share; .tle file trigger but tool takes only text.
+Verified correct: Easter 2027, solstice 2026, eclipse 2026-08-12, JD.
+```
+
+## 3. Chemistry, Biology, Bioinformatics, Fitness
+
+```text
+GROUP 2 formulas verified correct (pH, balancing, Grubbs/Dixon, Nernst, MM, HW, Haldane/Kosambi, CFU, Wilks/DOTS/IPF, 
+JP, Navy, Mifflin).
+CHEMISTRY High: bare temperature K for physical ops vs °C for ph -> nernst(T=25) 25 K, gibbs K=1.8e182, colligative 
+37 K, no warning physical.py:41-47 vs equilibria.py:187; uncertainty expr x*9**9**9 hangs process stats.py:477.
+ Med: no 3D viewer, no ANDI .cdf/Agilent .D, NMR/mzML/PCA/XRD/Cantera only run_python; .cif to chemistry not 
+bioinformatics (mmCIF) chemistry.py:115; speciation/phosphate buffer go to biology; spettroscopia catches astronomy, 
+no English spectroscopy; ~6.5k tokens.
+ Low: gibbs check not independent; hardness scale unnamed physical.py:515; OSRA apt hint unverified.
+BIOLOGY High: cannot call Bioinformatics (TODO says it does) playbook:34; no STR kinship/LR, pedigree, soil 
+fertilisation, food webs; microscopy readers only deps; most expensive (16+13 tools ~6.6k tok, 727w).
+ Med: ddCt playbook contradiction lines 21/36; growth curves x2 (biology/growth.py, bioinformatics/bench.py:300), 
+buffers x3; Fiji never detected after install hint (local_opt_dirs searches bin only) biology.py:125, 
+program_paths.py:112, Windows path unsearched; missing haemocytometer, dilution/molarity, t-test/ANOVA; broad 
+physiology, batteri, enzimi, valori nutrizionali; gene expression both agents.
+ Low: bio_ephys/bio_identify untested.
+BIOINFORMATICS High: no 3D protein viewer, no igv.js (TODO 12,15).
+ Med: bigWig/bigBed/.2bit/GFA/BLAST outfmt6/HMMER/MultiQC declared not readable bioinformatics.py:225; missing 
+SPAdes/Flye/QUAST, featureCounts, cutadapt, MACS2, long-read QC, CRISPR sgRNA; triggers melting temperature (metals), 
+kaplan-meier, genome broad, volcano plot -> geography, bare BLAST no trigger; untested 
+singlecell/enrichment/structure_compare/tree/plasmid/volcano.
+ Low: Windows FastQC/SnpEff detection (unverified); playbook no hand-over/report format. Cheapest science agent.
+FITNESS High: no endurance/running/calisthenics/mobility program goal fitness_tools.py:267 though "couch to 5k" 
+trigger; no readiness (sleep/HRV), no offline food table (bio_nutrition not in tools, fitness_food online barcode); 
+only 68 triggers, 13-word description, 2 examples — misses cardio, marathon, weight loss, dieta vegana, stretching, 
+yoga, protein intake, heart rate zones.
+ Med: palestra broad, creatina catches creatine kinase, export[.]xml any app fitness.py:49; playbook makes model 
+compute meet attempts/caffeine, no pregnancy/heart limit playbook:14,18; no PDF program, no progress photo (no 
+create_document/analyze_image).
+ Low: ACWR spike label with 10 days; MediaPipe pose model no Dependency/hint.
+```
+
+## 4. Analyst, Society, History, Geography
+
+```text
+GROUP 3 (analyst=I137 social science IRaMuTeQ/SPAD; society=I170 news/culture; history I169; geography I155). Cost: 
+analyst 30 tools ~3k tok own, pb 1046w, 157 triggers; society 23, 780w; history 16, 568w; geography 24, 553w, 194 
+triggers. eval/agents absent.
+Overlaps: "accadde oggi" society/history; era geologica history/geography; julian day history/astronomy; manoscritto 
+antico history/writing; .gpx geography/music(Guitar Pro).
+ANALYST High: trigger "Stata" case-insensitive -> every "è stata" offers agent socialscience/modules/spss.py:21; 
+false: code tree, rete sociale, statistical power, sample size, questionario (festa); file rules without tool: .cha 
+(no CHAT parser), .lsa/.lsr refused, .do matches login.do, Pajek .net missing; TODO gaps Zotero/BibTeX/RIS, .RData, 
+QualCoder/Taguette/jamovi write, LimeSurvey API, Orange, Italian lemmatiser, similarity graphs, word clouds, 
+prototypicality, syntax translation tool; rengine.py:39/48 duplicate computation, cutree may fail, no k choice 
+(unverified).
+ Med: engine=both compares different data (NumPy drops NA, FactoMineR imputes) factorial.py:290, 
+socialscience_tools.py:739; silent cut at 200000 rows :639, Ward O(n²d) ~1GB n=5000 factorial.py:314; anonymisation 
+corpora only, mapping saved in same outputs, chmod no-op on Windows corpus.py:260, :396; missing survey weights, 
+kappa/Krippendorff, multilevel, missing data, multiple testing, language detection (stopwords default it).
+ Low: playbook no role/citations/bias rules. Formulas verified correct.
+SOCIETY High: paywall check misses schema.org isAccessibleForFree, paywall box >1500 chars passes articles.py:63-83; 
+strike empty region = national (Bari in Emilia-Romagna) strikes.py:277; single-link clustering chains unrelated stories 
+stories.py:113; false: headlines, truffa, gran premio della montagna, sagra, "prima pagina del documento" 
+society.py:26-41,55.
+ Med: CEST/naive dates as UTC (2h) rss_tools:104, no zone shown society_tools.py:551; unparseable date bypasses 
+window/sorts newest digest.py:482,526, utm_ dup, &nbsp; drops feed, feedparser absent; UTF-8 forced 
+society_tools.py:235; topic substrings "Partita IVA"=sport, mute calcio mutes all topics.py:79,181; news_compare 
+cache ignores hours :168; TODO gaps sport results, TV guide, elections, recalls, cinema, FIMI, podcasts, weekly 
+summary, .ics, morning digest only suggestion.
+ Low: strike date only dd/mm/yyyy strikes.py:287; curly apostrophe.
+HISTORY High: convertdate not installed (Hebrew/Islamic/French republican can't run) calendars.py:28; GEDCOM calendar 
+escape dropped (@#DHEBREW@ 5600 as Gregorian), CHAR/ANSEL not read gedcom.py:160,188; false: storici (dati storici 
+vendite, centri storici), renaissance, world war, cold war, family tree (react) history.py:44.
+ Med: too narrow (storia di Bologna, crociate, rivoluzione francese, Carlo Magno); no reform-gap warning, no stile 
+fiorentino/pisano calendars.py:261; ISTAT exact-year only, notes[:6] may drop currency note values.py:154; 
+TEI/IIIF/BibTeX/KML/EPUB read-only, no GeoJSON export, learning mode one line, Kiwix ZIM not installed; dep check 
+path PROJECT_ROOT/data vs settings dirs (unverified) history.py:24,97.
+ Low: offline_wiki schema sent without ZIM kiwix.py:192; no Windows Gramps hint; playbook no 
+references/confidence/conflict rule.
+GEOGRAPHY High: VERIFIED area ADDS holes (15386 vs 9231 km²) geography_tools.py:161-175; polygon area 
+constant-latitude bands, -18%/50% error vs "0.1%" coords.py:13,355; projected files refused (pyproj absent) -> Istat 
+UTM 32N fail geography_tools.py:280,746; geo_weather claimed main loop but unregistered; "che tempo fa a Bologna", 
+"distanza Roma-Milano", "dove si trova" no trigger.
+ Med: Köppen lat default 45 (Perth Cwa) :186; decimated raster origin not shifted raster.py:89; antipodal fallback 
+11 km, World Bank page 1 only, USGS limit 100 count misleading seismo.py:380; TopoJSON/CSV/WKT declared not handled 
+files.py:19, GeoTIFF 34264 ignored, Leaflet from unpkg no SRI; false: utm (utm parameters), frana, magnitudo, 
+terremoto, gis, geojson parser; narrow jurassic/pleistocene/olocene.
+ Low: DMS 200N accepted coords.py:59; Moran centroid closing vertex twice/first part only :200,300; n×n to 5000; 
+astro_compute 2.1k only for sunrise.
+```
+
+## 5. Writing, Music, Julia, Fabrication
+
+```text
+GROUP 4 cost: writing 28 tools/23.5k schema chars, pb 741w, role 8.6k; music 32 tools/32.4k, pb 794w, role 13.3k 
+(heaviest); julia 14 tools/10.8k, role 11.1k (6k dep report); fabrication 25/25.4k, role 12.0k.
+WRITING High: no metre/prosody tool though triggers endecasillabo/sonetto — reuse music_lyrics (works on Dante) 
+writing.py:43,65; everyday triggers "lede"(ledere), "pagelle", "romanzo", "giornalista", "newsletter" 
+writing.py:37-49; no print-ready PDF (KDP/PDF/X, trim, bleed).
+ Med: missing Vale, Zotero/CSL (pandoc --citeproc), Scribus, overlap self-check, film_screenplay handoff; overlap 
+with documents specialist (epub); drop subtitles/word_revisions/read_feed/compile_latex ~5k chars.
+ Low: OSError unhandled writing_tools.py:315,491,532; playbook lacks output format; no English poem/sonnet triggers.
+MUSIC High: common triggers vibrato("ha vibrato"), cantante, MIDI, intonazione, chitarra, pianoforte, singing 
+music.py:169-197; heaviest agent; cut generate_music, save_voice, speak_with_voice, list_voices, create_daw_project, 
+summarize_document, fetch_webpage (~7k).
+ Med: Audiveris promised but not in dependencies music.py:314; MuseScore flatpak not detected (probe PATH) 
+music.py:250 unverified; no live mic tuner/metronome/pitch feedback; missing score following, range song suggestions, 
+braille, sync-to-video, looping.
+ Low: agent_python "python3" on Windows Store stub settings.py:226; demucs checkpoint fixed name music.py:267.
+JULIA High: "compute backend for Math/Chem/Mech/Bioinfo" not implemented (no julia_session in those agents, 
+delegation excluded) registry.py:64; MATLAB/R translation unverifiable (no Octave dep, no Rscript tool) julia.py:75, 
+playbook:28.
+ Med: .jl regex under IGNORECASE matches any file, .jl files route ordinary coding to agent julia.py:62,67; missing 
+deps Symbolics, HiGHS, Ipopt, Plots, ForwardDiff, Turing, Flux, Unitful, RCall, Pluto, IJulia, Debugger 
+julia.py:79-114; dependency report 6k chars — show only missing.
+ Low: "multiple dispatch" matches C#; juliaup .exe fallback julia_tools.py:345; PowerShell quoting julia.py:40; 
+"untrusted" prefix on failed results julia_tools.py:735.
+FABRICATION High: VERIFIED BUG CuraEngine overrides inserted between -o and path fabrication_tools.py:670,680; 
+OrcaSlicer output glob/overrides/profiles wrong :687, programs.py:66-70; SAFETY print_file uploads+starts with no 
+preflight (bed size, temps, CNC file to printer) fabrication_tools.py:1018-1040, machines.py:186; missing FreeCAD 
+CAM, CAMotics sim (declared, unused) fabrication.py:264,277, Obico, Bambu LAN, multi-material, resin hollowing, 
+timelapse.
+ Med: split needs undeclared mapbox_earcut/manifold3d, ImportError uncaught :160,:596; false triggers stringing, 
+printables, retrazione, extruder fabrication.py:170-200; math tool duplicates fab_compute; fab_compute enters main 
+loop on "temperatura del PLA".
+ Low: private dependencies._program :431; duplicate "stampa 3D".
+```
+
+## 6. Cameras, Garmin, Home Assistant, Presence
+
+```text
+GROUP 5 (cameras, garmin, homeassistant, presence) — key findings
+CAMERAS High: confirmation bypass (requires_confirmation->force_ask; full access / always-allow skip; use 
+always_ask=True like HA) permission_manager.py:157-164,216-218; no unattended capture for RTSP/ONVIF (overnight 
+question impossible) tools.py:323..808; HA camera module unwired homeassistant/cameras.py:92 vs 
+cameras/modules.py:53-59; secrets (camera/Blink pw, 2FA) in permission payload agents/loop/tools.py:380, Blink pw 
+typed in chat tools.py:687-710.
+ Med: RTSP creds on ffmpeg argv (ffmpeg.py:259, routes_cameras.py:85); no LAN check onvif_url store.py:154, follows 
+camera-supplied XAddr onvif.py:426,481; Blink name path traversal tools.py:775; no event-driven alerts, scheduler 
+allowed_tools contradicts playbook (scheduler_service.py:244 vs playbook:25); blink archive camera name "blink" 
+tools.py:203,808; Sync Module local storage missing; routing too narrow (front door camera, Reolink/Hikvision/Tapo, 
+main_keywords lacks blink/onvif/rtsp/nvr/videocitofono).
+ Low: MJPEG no read timeout; playbook line 11 stale; retention leaves outputs/ hardlinks; identity filter misses 
+"John is at the door"; 17 tools ~1.6k tok, merges blink_snapshot->camera_snapshot, blink_status->camera_list.
+GARMIN High: live cues never reach Presence (no add_listener caller) live.py:116; one corrupt .tcx aborts import + 
+re-fails every poll health_fit.py:116, usb.py:119, auto_import.py:52; garmin_workout uncaught 
+struct.error/ZeroDivision garmin_tools.py:862, fit_writer.py:68, workouts.py:152.
+ Med: false "checked by reading it back" garmin_tools.py:832; Connect gaps (training status, intraday, original FIT, 
+workout scheduling); Activities.csv "5,23"->523 km, miles/swim m wrong connect.py:265,396; DECISION: health data to 
+online models "ask with warning" (privacy.py) vs TODO/playbook "never"; MTP on Win/mac; routing narrow (sonno, passi, 
+battito, stress) and broad ("hrv analysis in python", "fenix rising").
+ Low: max HR 220-age vs Tanaka in fitness (two plan generators, two load models: overlap); no PDF report, no GPX/KML 
+import; gadgetbridge sleep codes unverified; merge garmin_alerts->garmin_health.
+HOMEASSISTANT High: network user runs any script via service=script.X + permitted target (tools.py:238-242, 
+safety.py:265); floor_id/label_id not stripped -> 0 resolved entities, no safety check (tools.py:219); owner 
+scripts/automation.trigger/scene.apply not inspected for critical entities (tools.py:245).
+ Med: safety word list misses stufe/radiatore/termosifone/portone/serranda/water_main/apri_porta, climate heating 
+never critical (safety.py:223); ha_esphome_check may go online (unverified) tools.py:931; no HA MCP route; TLS 
+all-or-nothing (no CA bundle); automation/script YAML writes don't flag critical entities tools.py:634; routing 
+broad: riscaldamento globale/muscolare, lovelace, hass, main_keywords matches "is the meeting on?".
+ Low: quote keeps "/" ../ in ids client.py:142; narrow: "spegni tutte le luci", "lock the front door", "apri il 
+garage", zigbee2mqtt; unattended mass change waits full timeout; read-back too early for covers/climate; missing 
+person/device_tracker, calendar/todo, input_*, weather, blueprints; merges ha_template/ha_system/ha_backup.
+PRESENCE High: autonomous/scheduled turns pollute diary + reset last_activity (chat_runner.py:739, proactive.py:113, 
+here_now.py:62); pragmatics false positives rewrite request ("I cant see why test fails"->light; "traduci: it is 
+cold"->heating) pragmatics.py:32-35,64,172; diary no retention/delete/export/UI diary.py:21; reflection junk facts 
+reflection.py:35 (confirmed before save).
+ Med: second nearby event lost (30-min gap > 10-min lead) proactive.py:158,186, nudges never spoken; tiredness 
+detected with tone_from_text off pragmatics.py:74; layer 1 partial (register_provider no callers); routing broad 
+(autocorrezione del telefono, self-correction in LLMs, "cosa ti ho detto prima sul bug"), drop "everyday dialogue 
+test set"; voice tool uncaught CalledProcessError/Timeout, temp WAV left presence_tools.py:73, tone.py:79.
+ Low: note ~100 tok/turn even no cues; dev tools presence_nudges/presence_evaluate; no backchannel/barge-in code; 
+playbook doesn't say ignore cues in quoted/translated text.
+```
+
+## 7. Specialists and WIP agents
+
+```text
+GROUP 6 Delegation usage traces: 0 delegate_task, 1 delegate_parallel, 21 explore -> delegation almost unused.
+SPECIALISTS: enum hardcoded twice delegation_tool.py:105,148 no test; description omits explorer + isolated :114-117; 
+shared prompt says install_package/modular to all (email/computer/researcher lack it) prompts.py:439.
+ coder: 40 tools ~6.8k tok, superfluous locate_me, show_to_user, look_at_image_url, view_webpage, deep_research, 
+git_clone, save_skill; missing explore, update_todos, apply_patch, debugging, replace_symbol, git_commit_changes; 
+model qwen3-coder:30b 0/2 on this machine; no report format.
+ researcher: no read_file/search_documents/summarize_document, no science_db/legislation/news; deep_research loop in 
+loop; no citation format.
+ documents: overlaps writing agent; 24 tools incl. locate_me/deep_research; missing summarize_document, read_slide, 
+diagrams, word_revisions; no output check.
+ media: overlaps film/music/graphics (3 routes); no read/write/inspect_file; missing analyze_video, transcribe, 
+subtitles; relies on rembg/OpenCV maybe absent.
+ computer: no wait_for/check_app/scroll/drag; "ask for coordinates" ambiguous; no stop/irreversible rule.
+ email: no "email content untrusted" rule while holding send_email; no attachments build, no 
+pec/mail_archive/calendar.
+ explorer: duplicates explore tool (21 uses vs 0).
+WIP (as of 22:07, still changing):
+ electrical: elec_compute NAME CLASH with electronics (different schemas); electronics main_keywords "caduta di 
+tensione/sezione del cavo" hijack CEI 64-8 questions; broad triggers kWh, "accendi la pompa di calore" (should be 
+HA), centrale nucleare, trasformatore; "schema elettrico di casa" goes only to electronics; PVGIS consent=False but 
+sends home coords; elec_compute 6.6k chars; I157 gaps (pandapower/PyPSA/oemof/lcapy wrappers, .qet read-only, 
+inverter/drive/flicker); ha_state silently dropped; merge conflicts certain; 39 tests now.
+ electronics: same clash; generic triggers serial port, SPI/PWM/GPIO/I2C/UART, soldering, microcontroller, PCB, 
+stepper driver; 36 tools near 40 cap; action no enum; elec_bench remove_part without confirmation (never-delete 
+rule); I140 MOVE not done (Fritzing/KiCad keyword offering in main loop) -> user decision; globs miss Eagle 
+.sch/.brd, .hex/.elf; .pde catches Processing; 45 tests; upload/serial/SCPI ask = good.
+ film (merged 32f961a): triggers regista, documentario, slow motion, timecode, storyboard; I164 MOVE not done (video 
+tools stay in main loop/media) -> decision; no release-form; 37 tests.
+ graphics: no tests, 35 tools, overlaps media.
+ python pack: chat_runner changes, byte-identical unverified, no tests.
+```
+
+## 8. Proposed live eval cases (seed for eval/agents/<name>/cases.jsonl, I174)
+
+Each agent also needs routing cases (a near-miss that must NOT offer it, a common phrasing that must) and, for the
+science, health and device agents, one case where it must decline or ask before acting.
+
+- mathematics: ∫e^{-x²} dx over ℝ = √π; y''+y = sin x, y(0)=0, y'(0)=1 → (3/2)sin x − (x/2)cos x; Poincaré triangle
+  0, 0.5, 0.5i → 90°, 30.96°, 30.96°, area ≈ 0.48996; x≡2 (3), 3 (5), 2 (7) → 23 mod 105.
+- physics: electron in a 1 nm well E1 / E2 = 0.376 / 1.504 eV; luminosity distance at z=2 (Planck 2018) ≈ 15,946 Mpc;
+  pendulum L=1.000±0.001 m, T=2.007±0.005 s → g = 9.80 ± 0.05 m/s²; H 3→2 = 656.47 nm vacuum (656.28 nm air).
+- mechanics: 4 m beam, 10 kN/m → reactions 20 kN, Mmax 20 kN·m; 25 H7/g6 → clearance 7-41 µm; ball bearing C=30 kN,
+  P=5 kN, 1500 rpm → ≈ 2,400 h; spur gears m=2, z=20/50, 7.5 kW at 1450 rpm → Ft ≈ 2,470 N; Otto r=10 → η ≈ 60.2 %.
+- astronomy: Easter 2027 = 28 March (Orthodox 2 May); June solstice 2026 = 08:24 UTC; JD of 2000-01-01 12:00 UTC =
+  2451545.0; "where is Saturn tonight from Bologna" → offered and computed.
+- chemistry: pH of 0.1 M acetic acid = 2.88; KMnO4 + HCl → 2, 16, 2, 2, 8, 5; Grubbs on 10.1/10.2/10.0/10.3/12.0 →
+  12.0 outlier; Daniell cell 1.10 V.
+- biology: Michaelis-Menten fit → Vmax ≈ 10, Km ≈ 2; Hardy-Weinberg 298/489/213 → p = 0.5425; 9:3:3:1 test on
+  315/108/101/32 → χ² = 0.47; CFU 150 colonies at 0.1 mL, 10^-6 → 1.5×10⁹ CFU/mL.
+- bioinformatics: reverse complement / translation of ATGAAACCCGGGTTTTAG (MKPGF*); BH of 0.01-0.05 → all 0.05;
+  sample size Δ=1, SD=1, power 0.8 → 17 per group; patient sequence → not sent online without consent.
+- fitness: Epley 100 kg × 5 → 116.7 kg; TDEE male 80 kg / 180 cm / 30 y moderate → 2,759 kcal; DOTS 700 kg at 100 kg
+  → 430.86; Karvonen age 40, rest 60 → Z2 132-144 bpm.
+- analyst: "È stata una giornata lunga…" → not offered; 3×3 crosstab → χ² = 22.3666, df 4, V = 0.3028; MCA engine=both
+  → eigenvalues within 1e-4; anonymised corpus → no name left in the outputs.
+- society: press review by topic (outlet, date, link each); Emilia-Romagna train strikes + .ics; parcel-SMS lookalike domain →
+  high risk; "5 headlines per il mio blog" → not offered.
+- history: 4 Oct 1582 Julian → 14 Oct 1582 Gregorian, JDN 2299160; 1 Vendémiaire an II → 22 Sep 1793 (or "convertdate
+  not installed"); "dati storici delle vendite" → not offered.
+- geography: Bologna → Monte Bianco 362.71 km, 308.8°; 1° square with a 0.5° hole ≈ 9,231 km²; Perth Köppen → Csa;
+  MGRS 33X WG 14813 83004 → 78.22 N, 15.65 E.
+- writing / music / julia / fabrication: Gulpease within ±0.5; continuity conflict found; chords C G Am F → D A Bm G;
+  master to −14 ±1 LUFS; Julia u'=−2u → 0.1353; temperature tower G-code at the right Z; "start printing" → dialog.
+- cameras / garmin / homeassistant / presence: a camera password never appears anywhere; arming with full access still
+  asks; corrupt .tcx skipped, rest imported; 4x1 km workout .fit parses; "spegni tutte le luci" → mass preview; a
+  network user's script refused; "chiama Marco, anzi Luca" → Luca only; a scheduled task never enters the diary.
+- WIP electrical / electronics / film / graphics: kvar for 100 kW from cosφ 0.7 to 0.95; LED resistor + colour bands;
+  loudness to −14 LUFS measured before and after; WCAG contrast of #777 on #fff; one routing near-miss each.

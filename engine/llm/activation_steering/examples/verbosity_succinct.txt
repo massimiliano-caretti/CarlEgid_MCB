@@ -1,0 +1,52 @@
+# Target prompts (terse style). Line N is paired with line N of verbosity_verbose.txt.
+# Direction = succinct - verbose: NEGATIVE ffn scale -> shorter answers, POSITIVE -> longer answers.
+In one sentence, what is a hash table?
+Briefly: why do airplanes fly?
+Give a one-line definition of photosynthesis.
+In a few words, what does a compiler do?
+Answer tersely: what causes the seasons?
+One sentence: what is inflation?
+Quickly, what is a mutex?
+In under ten words, what is DNA?
+Short answer: why is the sky blue?
+Define latency in one short sentence.
+In one line, what is a REST API?
+Briefly, what is the difference between RAM and storage?
+Tersely: what does an operating system do?
+In one sentence, explain gradient descent.
+Short and plain: what is a black hole?
+One line: what does git rebase do?
+Give a two-word answer: what powers a solar panel?
+In one sentence, what is a vaccine?
+Briefly state what a firewall does.
+Concisely: what is the purpose of unit tests?
+In one sentence, what is entropy?
+Quick answer: what is a load balancer?
+In one line, what does a DNS resolver do?
+Briefly, what is supply and demand?
+One sentence: why do we sleep?
+Tersely define recursion.
+Short answer: what is an API key?
+In one sentence, what is machine learning?
+Briefly: what is the greenhouse effect?
+One line: what is a container in software?
+In a few words, what is a prime number?
+Concise answer: what does HTTPS add over HTTP?
+In one sentence, what is a database index?
+Briefly, what is a neural network?
+Short answer: what is compound interest?
+In one sentence, what is the immune system?
+One line: what is a virtual machine?
+Tersely: why do metals conduct electricity?
+In one sentence, what does a CPU cache do?
+Briefly: what is a function in programming?
+Short answer: what is plate tectonics?
+In one sentence, what is encryption?
+Quick definition: what is a microservice?
+One line: what is the speed of light used for in physics?
+Briefly, what is a garbage collector?
+In one sentence, what is an algorithm?
+Short answer: what is a recession?
+Tersely: what does a router do?
+In one sentence, what is a thread in computing?
+Briefly: what is evolution by natural selection?

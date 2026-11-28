@@ -1,0 +1,17 @@
+/* Crash-safe resume: card at the end of an interrupted chat, marker in the sidebar (components/resume_card.js) */
+.resume-card {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+}
+.resume-card p { margin: 4px 0; }
+.resume-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.resume-card-header svg { width: 18px; height: 18px; fill: none; stroke: var(--warning); stroke-width: 1.8; }
+.resume-card-hint { font-size: 12px; }
+.resume-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.interrupted-dot {
+  display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%;
+  background: var(--warning);
+}

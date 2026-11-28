@@ -1,0 +1,53 @@
+protected files changed: tests/test_repro_currency.py
+[target] exit 1
+.FFF.                                                                    [100%]
+=================================== FAILURES ===================================
+_________________________ test_invoice_shows_the_code __________________________
+
+    def test_invoice_shows_the_code():
+        text = render([Item("cable", 6.25, 2, "USD"), Item("plug", 1.0, 1, "USD")])
+>       assert "12.50 USD" in text
+E       AssertionError: assert '12.50 USD' in 'cable                  2 x 6.25 = 12.50\nplug                   1 x 1.00 = 1.00\nTOTAL               13.50'
+
+_hidden/test_hidden_currency.py:16: AssertionError
+________________________ test_mixed_currencies_refused _________________________
+
+    def test_mixed_currencies_refused():
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+_hidden/test_hidden_currency.py:22: Failed
+_________________________ test_storage_keeps_currency __________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5146/test_storage_keeps_currency0')
+
+    def test_storage_keeps_currency(tmp_path):
+        items = [Item("book", 9.9, 1, "GBP")]
+        save(items, tmp_path / "x.json")
+>       assert json.loads((tmp_path / "x.json").read_text())[0]["currency"] == "GBP"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'currency'
+
+_hidden/test_hidden_currency.py:29: KeyError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_currency.py::test_invoice_shows_the_code - Asserti...
+FAILED _hidden/test_hidden_currency.py::test_mixed_currencies_refused - Faile...
+FAILED _hidden/test_hidden_currency.py::test_storage_keeps_currency - KeyErro...
+3 failed, 2 passed in 0.04s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________________ test_amounts_and_total ____________________________
+
+    def test_amounts_and_total():
+        text = render([Item("pen", 1.5, 4), Item("pad", 3.2)])
+        lines = text.splitlines()
+        assert len(lines) == 3
+>       assert "6.00 EUR" in lines[0] and "3.20 EUR" in lines[1]
+E       AssertionError: assert ('6.00 EUR' in 'pen                    4 x 1.50 = 6.00')
+
+_hidden/test_hidden_currency_regression.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_currency_regression.py::test_amounts_and_total - A...
+1 failed in 0.02s

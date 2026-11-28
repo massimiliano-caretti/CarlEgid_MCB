@@ -1,0 +1,1322 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://carlegid.local/schemas/stream_events.schema.json",
+ "title": "CarlEgid stream events",
+ "description": "Server-Sent Events of the engine (engine/core/stream_event_types.py). Each event is a JSON object with a \"type\"; clients ignore event types and fields they do not know.",
+ "type": "object",
+ "required": [
+  "type"
+ ],
+ "properties": {
+  "type": {
+   "type": "string"
+  }
+ },
+ "$defs": {
+  "conversation": {
+   "type": "object",
+   "description": "conversation in use (created when new)",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "omitted",
+   "properties": {
+    "type": {
+     "const": "conversation"
+    },
+    "conversation": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "conversation"
+   ],
+   "additionalProperties": true
+  },
+  "history": {
+   "type": "object",
+   "description": "history updated after the user message was saved",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "omitted",
+   "properties": {
+    "type": {
+     "const": "history"
+    },
+    "messages": {
+     "type": "array"
+    },
+    "partial": {
+     "type": "boolean"
+    },
+    "after_seq": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "messages"
+   ],
+   "additionalProperties": true
+  },
+  "message_start": {
+   "type": "object",
+   "description": "a new assistant message begins",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "message_start"
+    },
+    "message_id": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string"
+    },
+    "speaker": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "message_id",
+    "model"
+   ],
+   "additionalProperties": true
+  },
+  "token": {
+   "type": "object",
+   "description": "text fragment of the answer",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "lab"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "token"
+    },
+    "text": {
+     "type": "string"
+    },
+    "ffn": {},
+    "attn": {}
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": true
+  },
+  "thinking": {
+   "type": "object",
+   "description": "fragment of the reasoning",
+   "x-streams": [
+    "chat",
+    "recipe"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "thinking"
+    },
+    "text": {
+     "type": "string"
+    },
+    "ffn": {},
+    "attn": {}
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": true
+  },
+  "tool_call": {
+   "type": "object",
+   "description": "the agent calls a tool",
+   "x-streams": [
+    "chat",
+    "recipe"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "tool_call"
+    },
+    "call_id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "arguments": {
+     "type": "object"
+    },
+    "agent": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "arguments",
+    "call_id",
+    "name"
+   ],
+   "additionalProperties": true
+  },
+  "tool_result": {
+   "type": "object",
+   "description": "result of a tool",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "mcp"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "tool_result"
+    },
+    "name": {
+     "type": "string"
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "output": {
+     "type": "string"
+    },
+    "call_id": {
+     "type": "string"
+    },
+    "agent": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "attachments": {
+     "type": "array"
+    },
+    "files": {
+     "type": "array"
+    },
+    "error_kind": {
+     "type": "string"
+    },
+    "structured": {},
+    "blocked": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "name",
+    "ok",
+    "output"
+   ],
+   "additionalProperties": true
+  },
+  "permission_request": {
+   "type": "object",
+   "description": "the agent asks the user for permission",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "arena",
+    "mcp",
+    "terminal"
+   ],
+   "x-replay": "resolved",
+   "properties": {
+    "type": {
+     "const": "permission_request"
+    },
+    "request_id": {
+     "type": "string"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "arguments": {
+     "type": "object"
+    },
+    "summary": {
+     "type": "string"
+    },
+    "warning": {
+     "type": "string"
+    },
+    "folder": {
+     "type": "string"
+    },
+    "summary_key": {
+     "type": "string"
+    },
+    "summary_params": {
+     "type": "object"
+    },
+    "warning_key": {
+     "type": "string"
+    },
+    "warning_params": {
+     "type": "object"
+    },
+    "guardian": {
+     "type": "object"
+    },
+    "elicitation": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "arguments",
+    "folder",
+    "request_id",
+    "summary",
+    "tool",
+    "warning"
+   ],
+   "additionalProperties": true
+  },
+  "permission_resolved": {
+   "type": "object",
+   "description": "the permission request has been decided",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "arena",
+    "mcp",
+    "terminal"
+   ],
+   "x-replay": "resolved",
+   "properties": {
+    "type": {
+     "const": "permission_resolved"
+    },
+    "request_id": {
+     "type": "string"
+    },
+    "decision": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "decision",
+    "request_id"
+   ],
+   "additionalProperties": true
+  },
+  "attachment": {
+   "type": "object",
+   "description": "produced file or card (image, video, etc.)",
+   "x-streams": [
+    "chat",
+    "recipe"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "attachment"
+    },
+    "file": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "file"
+   ],
+   "additionalProperties": true
+  },
+  "status": {
+   "type": "object",
+   "description": "status message (e.g. \"starting ComfyUI...\")",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "mcp",
+    "terminal"
+   ],
+   "x-replay": "last",
+   "properties": {
+    "type": {
+     "const": "status"
+    },
+    "text": {
+     "type": "string"
+    },
+    "key": {
+     "type": "string"
+    },
+    "params": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": true
+  },
+  "user_interjection": {
+   "type": "object",
+   "description": "a message written by the user during the work has been taken in",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "user_interjection"
+    },
+    "message": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "message"
+   ],
+   "additionalProperties": true
+  },
+  "message_end": {
+   "type": "object",
+   "description": "assistant message completed and saved",
+   "x-streams": [
+    "chat",
+    "recipe"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "message_end"
+    },
+    "message": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "message"
+   ],
+   "additionalProperties": true
+  },
+  "message_withdrawn": {
+   "type": "object",
+   "description": "the assistant message being streamed is dropped and not saved",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "message_withdrawn"
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "id"
+   ],
+   "additionalProperties": true
+  },
+  "title": {
+   "type": "object",
+   "description": "automatic title of the conversation",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "title"
+    },
+    "conversation_id": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "provisional": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "type",
+    "conversation_id",
+    "title"
+   ],
+   "additionalProperties": true
+  },
+  "context_usage": {
+   "type": "object",
+   "description": "context window used by the next model request",
+   "x-streams": [
+    "chat",
+    "recipe"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "context_usage"
+    },
+    "used": {
+     "type": "integer"
+    },
+    "window": {
+     "type": "integer"
+    },
+    "archived_items": {
+     "type": "integer"
+    },
+    "archived_tokens": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "type",
+    "used",
+    "window"
+   ],
+   "additionalProperties": true
+  },
+  "media": {
+   "type": "object",
+   "description": "command for the interface's media player",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "media"
+    },
+    "id": {
+     "type": "string"
+    },
+    "action": {
+     "type": "string"
+    },
+    "value": {}
+   },
+   "required": [
+    "type",
+    "action",
+    "id",
+    "value"
+   ],
+   "additionalProperties": true
+  },
+  "preview": {
+   "type": "object",
+   "description": "a page / app preview to show next to the chat",
+   "x-streams": [
+    "chat",
+    "recipe"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "preview"
+    },
+    "preview": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "preview"
+   ],
+   "additionalProperties": true
+  },
+  "memory_learned": {
+   "type": "object",
+   "description": "a correction of the user became a feedback rule (Undo offered)",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "memory_learned"
+    },
+    "memory_id": {
+     "type": "string"
+    },
+    "rule": {
+     "type": "string"
+    },
+    "created": {
+     "type": "boolean"
+    },
+    "previous": {
+     "anyOf": [
+      {
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "conversation_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "conversation_id",
+    "created",
+    "memory_id",
+    "previous",
+    "rule"
+   ],
+   "additionalProperties": true
+  },
+  "artifact_writing": {
+   "type": "object",
+   "description": "an artifact turn starts: the interface shows the artifact being written",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "artifact_writing"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "chosen": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "type",
+    "chosen",
+    "kind"
+   ],
+   "additionalProperties": true
+  },
+  "rule_proposal": {
+   "type": "object",
+   "description": "a rule proposal written in the background",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "rule_proposal"
+    },
+    "proposal_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "proposal_id"
+   ],
+   "additionalProperties": true
+  },
+  "activity": {
+   "type": "object",
+   "description": "live activity indicator: phase, elapsed time, tokens, context",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "live",
+   "properties": {
+    "type": {
+     "const": "activity"
+    },
+    "phase": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "detail": {
+     "type": "string"
+    },
+    "progress": {},
+    "agent": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "model": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "step": {
+     "type": "integer"
+    },
+    "elapsed_s": {
+     "type": "number"
+    },
+    "phase_elapsed_s": {
+     "type": "number"
+    },
+    "output_tokens": {
+     "type": "integer"
+    },
+    "prompt_tokens": {
+     "type": "integer"
+    },
+    "context_used": {
+     "type": "integer"
+    },
+    "num_ctx": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tokens_per_s": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "running_tools": {
+     "type": "integer"
+    },
+    "heartbeat": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "think": {},
+    "turn": {
+     "type": "object"
+    },
+    "report": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
+  },
+  "agents": {
+   "type": "object",
+   "description": "running sub-agents of the turn (the whole current list)",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "live",
+   "properties": {
+    "type": {
+     "const": "agents"
+    },
+    "agents": {
+     "type": "array"
+    },
+    "count": {
+     "type": "integer"
+    },
+    "now": {
+     "type": "number"
+    },
+    "kept": {
+     "type": "integer"
+    },
+    "done": {
+     "type": "array"
+    }
+   },
+   "required": [
+    "type",
+    "agents",
+    "count",
+    "now"
+   ],
+   "additionalProperties": true
+  },
+  "resume": {
+   "type": "object",
+   "description": "a reconnection (or a resync) starts: redraw, then the replay",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "generated",
+   "properties": {
+    "type": {
+     "const": "resume"
+    },
+    "conversation_id": {
+     "type": "string"
+    },
+    "after_seq": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "type",
+    "after_seq",
+    "conversation_id"
+   ],
+   "additionalProperties": true
+  },
+  "resync": {
+   "type": "object",
+   "description": "this listener fell too far behind: the replay follows at once",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "generated",
+   "properties": {
+    "type": {
+     "const": "resync"
+    },
+    "conversation_id": {
+     "type": "string"
+    },
+    "dropped": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "type",
+    "conversation_id",
+    "dropped"
+   ],
+   "additionalProperties": true
+  },
+  "replay_gap": {
+   "type": "object",
+   "description": "events in the middle of a very long turn were not kept",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "generated",
+   "properties": {
+    "type": {
+     "const": "replay_gap"
+    },
+    "omitted": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "type",
+    "omitted"
+   ],
+   "additionalProperties": true
+  },
+  "error": {
+   "type": "object",
+   "description": "error",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "arena",
+    "lab",
+    "mcp",
+    "terminal",
+    "agent_map"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "error"
+    },
+    "text": {
+     "type": "string"
+    },
+    "key": {
+     "type": "string"
+    },
+    "params": {
+     "type": "object"
+    },
+    "error": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
+  },
+  "done": {
+   "type": "object",
+   "description": "end of the answer (the stream closes)",
+   "x-streams": [
+    "chat",
+    "recipe",
+    "arena",
+    "lab",
+    "mcp",
+    "terminal",
+    "agent_map"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "done"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
+  },
+  "recipe_result": {
+   "type": "object",
+   "description": "outcome of a recipe run and its checks",
+   "x-streams": [
+    "recipe"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "recipe_result"
+    },
+    "title": {
+     "type": "string"
+    },
+    "conversation_id": {
+     "type": "string"
+    },
+    "attempts": {
+     "type": "integer"
+    },
+    "outcome": {
+     "type": "string"
+    },
+    "checks": {
+     "type": "array"
+    },
+    "steps": {
+     "type": "array"
+    },
+    "failed_step": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "attempts",
+    "checks",
+    "conversation_id",
+    "outcome",
+    "title"
+   ],
+   "additionalProperties": true
+  },
+  "arena_update": {
+   "type": "object",
+   "description": "an Arena attempt applied or refused",
+   "x-streams": [
+    "arena"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "arena_update"
+    },
+    "arena": {
+     "type": "object"
+    },
+    "denied": {
+     "type": "boolean"
+    },
+    "applied": {}
+   },
+   "required": [
+    "type",
+    "arena"
+   ],
+   "additionalProperties": true
+  },
+  "start": {
+   "type": "object",
+   "description": "a steering lab generation starts",
+   "x-streams": [
+    "lab"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "start"
+    },
+    "prompt_tokens": {
+     "type": "integer"
+    },
+    "in_think": {
+     "type": "boolean"
+    },
+    "steered": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "type",
+    "in_think",
+    "prompt_tokens",
+    "steered"
+   ],
+   "additionalProperties": true
+  },
+  "progress": {
+   "type": "object",
+   "description": "progress of a steering lab job",
+   "x-streams": [
+    "lab"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "progress"
+    },
+    "done": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "type",
+    "done",
+    "total"
+   ],
+   "additionalProperties": true
+  },
+  "result": {
+   "type": "object",
+   "description": "a result of a steering lab job (fields of the job)",
+   "x-streams": [
+    "lab"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "result"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
+  },
+  "terminal_state": {
+   "type": "object",
+   "description": "the chat's terminals changed (shell, processes)",
+   "x-streams": [
+    "terminal"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "terminal_state"
+    },
+    "shell": {
+     "type": "object"
+    },
+    "processes": {
+     "type": "array"
+    }
+   },
+   "required": [
+    "type",
+    "processes",
+    "shell"
+   ],
+   "additionalProperties": true
+  },
+  "terminal_output": {
+   "type": "object",
+   "description": "new output of one of the chat's terminals",
+   "x-streams": [
+    "terminal"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "terminal_output"
+    },
+    "source": {
+     "type": "string"
+    },
+    "data": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "integer"
+    },
+    "missed": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "type",
+    "data",
+    "missed",
+    "offset",
+    "source"
+   ],
+   "additionalProperties": true
+  },
+  "terminal_result": {
+   "type": "object",
+   "description": "a command the person typed has ended",
+   "x-streams": [
+    "terminal"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "terminal_result"
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "ran": {
+     "type": "boolean"
+    },
+    "exit_code": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "output": {
+     "type": "string"
+    },
+    "cwd": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "cwd",
+    "exit_code",
+    "ok",
+    "output",
+    "ran"
+   ],
+   "additionalProperties": true
+  },
+  "complete": {
+   "type": "object",
+   "description": "a steering lab job finished (its final figures)",
+   "x-streams": [
+    "lab"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "complete"
+    },
+    "prompt_eval_count": {
+     "type": "integer"
+    },
+    "eval_count": {
+     "type": "integer"
+    },
+    "done_reason": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "shape": {
+     "type": "array"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": true
+  },
+  "agent_board": {
+   "type": "object",
+   "description": "every agent of the chat's agents map",
+   "x-streams": [
+    "agent_map"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "agent_board"
+    },
+    "agents": {
+     "type": "array"
+    },
+    "now": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "type",
+    "agents",
+    "now"
+   ],
+   "additionalProperties": true
+  },
+  "agent_update": {
+   "type": "object",
+   "description": "agents of the map that changed (summaries)",
+   "x-streams": [
+    "agent_map"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "agent_update"
+    },
+    "agents": {
+     "type": "array"
+    },
+    "now": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "type",
+    "agents",
+    "now"
+   ],
+   "additionalProperties": true
+  },
+  "agent_detail": {
+   "type": "object",
+   "description": "the followed agent in full",
+   "x-streams": [
+    "agent_map"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "agent_detail"
+    },
+    "agent": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "agent"
+   ],
+   "additionalProperties": true
+  },
+  "agent_step": {
+   "type": "object",
+   "description": "a step of the followed agent",
+   "x-streams": [
+    "agent_map"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "agent_step"
+    },
+    "id": {
+     "type": "string"
+    },
+    "step": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "id",
+    "step"
+   ],
+   "additionalProperties": true
+  },
+  "agent_gone": {
+   "type": "object",
+   "description": "an agent left the map (dismissed)",
+   "x-streams": [
+    "agent_map"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "agent_gone"
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "id"
+   ],
+   "additionalProperties": true
+  }
+ }
+}

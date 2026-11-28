@@ -1,0 +1,130 @@
+{
+  "name": "carlegid-vscode",
+  "displayName": "CarlEgid G:001.0608",
+  "description": "%extension.description%",
+  "version": "1.608.0",
+  "publisher": "carlegid",
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.82.0" },
+  "categories": ["Other", "Testing", "Linters"],
+  "activationEvents": ["onStartupFinished", "onWebviewPanel:carlegid.chat", "onWebviewPanel:carlegid.run", "onWebviewPanel:carlegid.audio"],
+  "main": "./extension.js",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "contributes": {
+    "commands": [
+      { "command": "carlegid.openChat", "title": "%command.openChat%", "category": "CarlEgid", "icon": { "light": "media/carlegid-button.svg", "dark": "media/carlegid-button.svg" } },
+      { "command": "carlegid.ask", "title": "%command.ask%", "category": "CarlEgid" },
+      { "command": "carlegid.newChat", "title": "%command.newChat%", "category": "CarlEgid" },
+      { "command": "carlegid.openInBrowser", "title": "%command.openInBrowser%", "category": "CarlEgid" },
+      { "command": "carlegid.openCompanion", "title": "%command.openCompanion%", "category": "CarlEgid" },
+      { "command": "carlegid.stop", "title": "%command.stop%", "category": "CarlEgid", "icon": "$(debug-stop)" },
+      { "command": "carlegid.signIn", "title": "%command.signIn%", "category": "CarlEgid", "icon": "$(account)" },
+      { "command": "carlegid.signOut", "title": "%command.signOut%", "category": "CarlEgid" },
+      { "command": "carlegid.selection.explain", "title": "%command.explain%", "category": "CarlEgid" },
+      { "command": "carlegid.selection.refactor", "title": "%command.refactor%", "category": "CarlEgid" },
+      { "command": "carlegid.selection.tests", "title": "%command.tests%", "category": "CarlEgid" },
+      { "command": "carlegid.selection.bugs", "title": "%command.bugs%", "category": "CarlEgid" },
+      { "command": "carlegid.fixDiagnostic", "title": "%command.fixDiagnostic%", "category": "CarlEgid" },
+      { "command": "carlegid.verifyWorkspace", "title": "%command.verifyWorkspace%", "category": "CarlEgid" },
+      { "command": "carlegid.reviewDiff", "title": "%command.reviewDiff%", "category": "CarlEgid" },
+      { "command": "carlegid.reviewBranch", "title": "%command.reviewBranch%", "category": "CarlEgid" },
+      { "command": "carlegid.securityReview", "title": "%command.securityReview%", "category": "CarlEgid" },
+      { "command": "carlegid.initProject", "title": "%command.initProject%", "category": "CarlEgid" },
+      { "command": "carlegid.openRunPage", "title": "%command.openRunPage%", "category": "CarlEgid" },
+      { "command": "carlegid.clearProblems", "title": "%command.clearProblems%", "category": "CarlEgid" },
+      { "command": "carlegid.refresh", "title": "%command.refresh%", "category": "CarlEgid" },
+      { "command": "carlegid.review.refresh", "title": "%command.reviewRefresh%", "category": "CarlEgid", "icon": "$(refresh)" },
+      { "command": "carlegid.review.openDiff", "title": "%command.openDiff%", "category": "CarlEgid", "icon": "$(diff)" },
+      { "command": "carlegid.review.acceptHunk", "title": "%command.acceptHunk%", "category": "CarlEgid", "icon": "$(check)" },
+      { "command": "carlegid.review.rejectHunk", "title": "%command.rejectHunk%", "category": "CarlEgid", "icon": "$(discard)" },
+      { "command": "carlegid.review.acceptFile", "title": "%command.acceptFile%", "category": "CarlEgid", "icon": "$(check-all)" },
+      { "command": "carlegid.review.rejectFile", "title": "%command.rejectFile%", "category": "CarlEgid", "icon": "$(discard)" },
+      { "command": "carlegid.review.acceptAll", "title": "%command.acceptAll%", "category": "CarlEgid", "icon": "$(check-all)" },
+      { "command": "carlegid.review.rejectAll", "title": "%command.rejectAll%", "category": "CarlEgid", "icon": "$(close-all)" },
+      { "command": "carlegid.review.undoTurn", "title": "%command.undoTurn%", "category": "CarlEgid", "icon": "$(history)" },
+      { "command": "carlegid.toggleCompletion", "title": "%command.toggleCompletion%", "category": "CarlEgid" },
+      { "command": "carlegid.liveDiff.open", "title": "%command.openLiveDiff%", "category": "CarlEgid", "icon": "$(diff)" },
+      { "command": "carlegid.togglePlanMode", "title": "%command.togglePlanMode%", "category": "CarlEgid", "icon": "$(checklist)" },
+      { "command": "carlegid.openChats", "title": "%command.openChats%", "category": "CarlEgid" },
+      { "command": "carlegid.newChatPanel", "title": "%command.newChatPanel%", "category": "CarlEgid", "icon": { "light": "media/carlegid-button.svg", "dark": "media/carlegid-button.svg" } }
+    ],
+    "keybindings": [
+      { "command": "carlegid.ask", "key": "ctrl+alt+e", "mac": "cmd+alt+e" },
+      { "command": "carlegid.openChat", "key": "ctrl+alt+shift+e", "mac": "cmd+alt+shift+e" }
+    ],
+    "viewsContainers": {
+      "activitybar": [ { "id": "carlegid", "title": "CarlEgid", "icon": "media/carlegid.svg" } ]
+    },
+    "views": {
+      "carlegid": [
+        { "id": "carlegid.review", "name": "%view.review%", "icon": "$(diff)" },
+        { "id": "carlegid.plan", "name": "%view.plan%", "icon": "$(checklist)" }
+      ]
+    },
+    "viewsWelcome": [
+      { "view": "carlegid.review", "contents": "%view.review.welcome%" }
+    ],
+    "submenus": [
+      { "id": "carlegid.editor", "label": "CarlEgid" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "submenu": "carlegid.editor", "group": "1_modification@90" }
+      ],
+      "carlegid.editor": [
+        { "command": "carlegid.selection.explain", "when": "editorHasSelection", "group": "1_selection@1" },
+        { "command": "carlegid.selection.refactor", "when": "editorHasSelection", "group": "1_selection@2" },
+        { "command": "carlegid.selection.tests", "when": "editorHasSelection", "group": "1_selection@3" },
+        { "command": "carlegid.selection.bugs", "when": "editorHasSelection", "group": "1_selection@4" },
+        { "command": "carlegid.fixDiagnostic", "group": "2_fix@1" },
+        { "command": "carlegid.review.openDiff", "group": "3_review@1" }
+      ],
+      "editor/title": [
+        { "command": "carlegid.newChatPanel", "when": "config.carlegid.editorTitleButton", "group": "navigation@100" }
+      ],
+      "view/title": [
+        { "command": "carlegid.review.acceptAll", "when": "view == carlegid.review && carlegid.hasChanges", "group": "navigation@1" },
+        { "command": "carlegid.review.rejectAll", "when": "view == carlegid.review && carlegid.hasChanges", "group": "navigation@2" },
+        { "command": "carlegid.review.undoTurn", "when": "view == carlegid.review", "group": "navigation@3" },
+        { "command": "carlegid.review.refresh", "when": "view == carlegid.review", "group": "navigation@4" },
+        { "command": "carlegid.openChat", "when": "view == carlegid.plan", "group": "navigation@1" }
+      ],
+      "view/item/context": [
+        { "command": "carlegid.review.acceptHunk", "when": "view == carlegid.review && viewItem == carlegid.hunk.pending", "group": "inline@1" },
+        { "command": "carlegid.review.rejectHunk", "when": "view == carlegid.review && viewItem =~ /^carlegid\\.hunk/", "group": "inline@2" },
+        { "command": "carlegid.review.acceptFile", "when": "view == carlegid.review && viewItem == carlegid.file.pending", "group": "inline@1" },
+        { "command": "carlegid.review.rejectFile", "when": "view == carlegid.review && viewItem =~ /^carlegid\\.file/", "group": "inline@2" },
+        { "command": "carlegid.review.openDiff", "when": "view == carlegid.review && viewItem =~ /^carlegid\\.file/", "group": "1_open@1" },
+        { "command": "carlegid.review.undoTurn", "when": "view == carlegid.review && viewItem == carlegid.point", "group": "inline@1" }
+      ],
+      "commandPalette": [
+        { "command": "carlegid.review.acceptHunk", "when": "false" },
+        { "command": "carlegid.review.rejectHunk", "when": "false" },
+        { "command": "carlegid.review.acceptFile", "when": "false" },
+        { "command": "carlegid.review.rejectFile", "when": "false" },
+        { "command": "carlegid.selection.explain", "when": "editorHasSelection" },
+        { "command": "carlegid.selection.refactor", "when": "editorHasSelection" },
+        { "command": "carlegid.selection.tests", "when": "editorHasSelection" },
+        { "command": "carlegid.selection.bugs", "when": "editorHasSelection" }
+      ]
+    },
+    "configuration": {
+      "title": "CarlEgid",
+      "properties": {
+        "carlegid.engineUrl": { "type": "string", "default": "auto", "description": "%config.engineUrl%" },
+        "carlegid.interfaceUrl": { "type": "string", "default": "auto", "description": "%config.interfaceUrl%" },
+        "carlegid.caFile": { "type": "string", "default": "", "description": "%config.caFile%" },
+        "carlegid.companionBrowser": { "type": "string", "default": "", "description": "%config.companionBrowser%" },
+        "carlegid.model": { "type": "string", "default": "qwen3.5:9b", "description": "%config.model%" },
+        "carlegid.language": { "type": "string", "default": "auto", "enum": ["auto", "it", "en", "de", "es", "fr", "pt", "ru", "ja", "zh"], "description": "%config.language%" },
+        "carlegid.effort": { "type": "string", "default": "auto", "enum": ["auto", "fast", "normal", "deep", "heavy"], "description": "%config.effort%" },
+        "carlegid.shareContext": { "type": "boolean", "default": true, "description": "%config.shareContext%" },
+        "carlegid.completion.enabled": { "type": "boolean", "default": true, "description": "%config.completion.enabled%" },
+        "carlegid.completion.debounceMs": { "type": "number", "default": 150, "minimum": 0, "maximum": 2000, "description": "%config.completion.debounceMs%" },
+        "carlegid.completion.relatedChars": { "type": "number", "default": 1200, "minimum": 0, "maximum": 4000, "description": "%config.completion.relatedChars%" },
+        "carlegid.editorTitleButton": { "type": "boolean", "default": true, "description": "%config.editorTitleButton%" },
+        "carlegid.liveDiff": { "type": "string", "default": "inline", "enum": ["inline", "diffEditor", "off"], "enumDescriptions": ["%config.liveDiff.inline%", "%config.liveDiff.diffEditor%", "%config.liveDiff.off%"], "description": "%config.liveDiff%" }
+      }
+    }
+  }
+}

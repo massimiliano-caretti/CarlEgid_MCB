@@ -1,0 +1,89 @@
+{
+  "note": "Each public dataset label -> the Argus technique ids that count as finding it (any one of them is a hit; the first is the closest). [] = unmapped, with the reason in 'unmapped'. A dataset label of 'controls' marks texts annotated as containing no technique. Read by engine/domains/humanities/argus/public_data.py; documented in docs/ARGUS.md section 8.",
+  "logic": {
+    "labels": {
+      "faulty generalization": ["hasty_generalisation", "anecdote_to_generalisation", "anecdotal_evidence"],
+      "ad hominem": ["ad_hominem", "scheme_circumstantial_ad_hominem", "name_calling", "questioning_reputation"],
+      "ad populum": ["appeal_to_popularity", "social_proof", "scheme_popular_opinion", "false_consensus"],
+      "fallacy of relevance": ["red_herring", "whataboutism", "appeal_to_hypocrisy"],
+      "appeal to emotion": ["appeal_to_emotion", "fear_appeal", "appeal_to_pity", "loaded_language"],
+      "fallacy of extension": ["straw_man"],
+      "circular reasoning": ["begging_the_question"],
+      "false causality": ["false_cause", "causal_oversimplification"],
+      "fallacy of credibility": ["appeal_to_authority", "testimonial", "false_expertise", "scheme_expert_opinion", "authority_bias"],
+      "fallacy of logic": ["non_sequitur", "composition_division", "equivocation"],
+      "false dilemma": ["false_dilemma"],
+      "equivocation": ["equivocation"],
+      "intentional": []
+    },
+    "unmapped": {
+      "intentional": "LOGIC's 'intentional fallacy' groups deliberately misleading arguments of several kinds (no single Argus technique; it is counted but never a hit)"
+    },
+    "controls": []
+  },
+  "logic_climate": {"same_as": "logic"},
+  "mafalda": {
+    "labels": {
+      "hasty generalization": ["hasty_generalisation", "anecdote_to_generalisation", "anecdotal_evidence"],
+      "causal oversimplification": ["causal_oversimplification", "false_cause"],
+      "Appeal to Ridicule": ["name_calling", "appeal_to_emotion", "loaded_language", "ad_hominem"],
+      "false dilemma": ["false_dilemma"],
+      "ad hominem": ["ad_hominem", "scheme_circumstantial_ad_hominem", "name_calling", "questioning_reputation"],
+      "ad populum": ["appeal_to_popularity", "social_proof", "scheme_popular_opinion"],
+      "false causality": ["false_cause", "causal_oversimplification"],
+      "slippery slope": ["slippery_slope", "consequential_oversimplification"],
+      "false analogy": ["scheme_analogy", "false_equivalence"],
+      "circular reasoning": ["begging_the_question"],
+      "appeal to fear": ["fear_appeal"],
+      "appeal to nature": ["appeal_to_nature"],
+      "straw man": ["straw_man"],
+      "appeal to (false) authority": ["appeal_to_authority", "testimonial", "false_expertise", "scheme_expert_opinion"],
+      "guilt by association": ["guilt_by_association"],
+      "appeal to worse problems": ["whataboutism", "red_herring"],
+      "equivocation": ["equivocation"],
+      "appeal to anger": ["appeal_to_emotion", "loaded_language"],
+      "appeal to tradition": ["appeal_to_tradition"],
+      "appeal to positive emotion": ["appeal_to_emotion", "glittering_generality"],
+      "tu quoque": ["appeal_to_hypocrisy"],
+      "fallacy of division": ["composition_division"],
+      "appeal to pity": ["appeal_to_pity"],
+      "to clean": []
+    },
+    "unmapped": {
+      "to clean": "an annotation-workflow tag left in four records, not a fallacy"
+    },
+    "controls": ["nothing"]
+  },
+  "semeval2023": {
+    "note": "Not downloaded (registration needed): the map and the adapter (public_data.load('semeval2023'), English + Italian paragraphs from <data>/eval/argus_public/semeval2023/data/<language>/) are ready for the day the owner registers. SemEval-2023 Task 3 subtask 3 labels (23); a paragraph with no technique is a control.",
+    "labels": {
+      "Appeal_to_Authority": ["appeal_to_authority"], "Appeal_to_Popularity": ["appeal_to_popularity"],
+      "Appeal_to_Values": ["appeal_to_values"], "Appeal_to_Fear-Prejudice": ["fear_appeal"],
+      "Flag_Waving": ["flag_waving"], "Causal_Oversimplification": ["causal_oversimplification"],
+      "False_Dilemma-No_Choice": ["false_dilemma"], "Consequential_Oversimplification": ["consequential_oversimplification", "slippery_slope"],
+      "Straw_Man": ["straw_man"], "Red_Herring": ["red_herring"], "Whataboutism": ["whataboutism"],
+      "Slogans": ["slogan"], "Appeal_to_Time": ["appeal_to_time"], "Conversation_Killer": ["thought_terminating_cliche"],
+      "Loaded_Language": ["loaded_language"], "Repetition": ["repetition"],
+      "Exaggeration-Minimisation": ["exaggeration_minimisation"], "Obfuscation-Vagueness-Confusion": ["obfuscation"],
+      "Name_Calling-Labeling": ["name_calling"], "Doubt": ["casting_doubt"], "Guilt_by_Association": ["guilt_by_association"],
+      "Appeal_to_Hypocrisy": ["appeal_to_hypocrisy"], "Questioning_the_Reputation": ["questioning_reputation"]
+    },
+    "unmapped": {},
+    "controls": []
+  },
+  "ptc": {
+    "note": "Not downloaded (registration needed): the map and the adapter (public_data.load('ptc'), article lines from <data>/eval/argus_public/ptc/, the 18 original names folded into these 14 classes) are ready. SemEval-2020 Task 11 technique classification labels (14); Obfuscation,Intentional_Vagueness,Confusion is not a task 2 class; a line no span touches is a control.",
+    "labels": {
+      "Appeal_to_Authority": ["appeal_to_authority"], "Appeal_to_fear-prejudice": ["fear_appeal"],
+      "Bandwagon,Reductio_ad_hitlerum": ["appeal_to_popularity", "guilt_by_association"],
+      "Black-and-White_Fallacy": ["false_dilemma", "black_and_white_moralising"],
+      "Causal_Oversimplification": ["causal_oversimplification"], "Doubt": ["casting_doubt"],
+      "Exaggeration,Minimisation": ["exaggeration_minimisation"], "Flag-Waving": ["flag_waving"],
+      "Loaded_Language": ["loaded_language"], "Name_Calling,Labeling": ["name_calling"], "Repetition": ["repetition"],
+      "Slogans": ["slogan"], "Thought-terminating_Cliches": ["thought_terminating_cliche"],
+      "Whataboutism,Straw_Men,Red_Herring": ["whataboutism", "straw_man", "red_herring"]
+    },
+    "unmapped": {},
+    "controls": []
+  }
+}

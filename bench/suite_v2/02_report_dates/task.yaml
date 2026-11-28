@@ -1,0 +1,21 @@
+id: 02_report_dates
+title: Monthly report puts March rows in April
+category: bugfix_multi
+language: python
+difficulty: medium
+time_budget_s: 1200
+requires: [python]
+final_commit: Add tests and the sample export
+prompt: |
+  The monthly report is wrong for some rows: a bank row dated 04/03/2024 (4 March) is counted under
+  2024-04 instead of 2024-03. Rows whose day is greater than 12 are fine. Our bank exports dates as
+  DD/MM/YYYY; ISO dates (YYYY-MM-DD) also appear in older files and must keep working. Find the cause
+  and fix it, then make sure `python -m ledger_report sample.csv` prints the right totals.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_dates.py]
+  regression: [test_hidden_amounts_regression.py]
+allowed: ["ledger_report/**", "tests/**"]

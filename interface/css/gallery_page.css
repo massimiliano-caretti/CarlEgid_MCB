@@ -1,0 +1,105 @@
+/* =====================================================================
+   The Gallery page (js/components/gallery_page.js, UNS-12): a full view in place of the chat. Loaded by the page
+   when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.gallery-page { display: none; }
+body.gallery-page-open .main > :not(.gallery-page) { display: none !important; }
+body.gallery-page-open .gallery-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.gallery-inner { max-width: 1280px; margin: 0 auto; padding: 28px 40px 72px; }
+.gallery-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.gallery-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.gallery-subtitle { margin: 4px 0 0; color: var(--text-soft); font-size: 14px; }
+.gallery-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+
+/* ---------------------------------------------------------------- search, period, kinds */
+.gallery-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gallery-search {
+  display: flex; align-items: center; gap: 6px; flex: 1 1 260px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-md); background: var(--bg-input); color: var(--text-muted);
+}
+.gallery-search svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+.gallery-search-input { flex: 1; min-width: 0; padding: 8px 0; border: none; background: none; color: var(--text); font: 14px var(--font-sans); }
+.gallery-search-input:focus { outline: none; }
+.gallery-search:focus-within { box-shadow: var(--focus-ring); }
+.gallery-period, .gallery-day-input {
+  padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input);
+  color: var(--text); font: 13px var(--font-sans);
+}
+.gallery-days { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.gallery-days[hidden] { display: none; }
+.gallery-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.gallery-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--border);
+  border-radius: 999px; background: none; color: var(--text-soft); font: 13px var(--font-sans); cursor: pointer;
+}
+.gallery-chip[aria-pressed="true"] { background: var(--bg-elevated); color: var(--text); border-color: var(--text-muted); }
+.gallery-chip-count { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.gallery-chip-count:empty { display: none; }
+.gallery-chip:focus-visible, .gallery-period:focus-visible, .gallery-day-input:focus-visible,
+.gallery-tile-open:focus-visible, .gallery-tile-action:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------------------------------------------------------------- the tiles (content-visibility: only what is on
+   screen is laid out and painted, so thousands of tiles stay light) */
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
+.gallery-day { grid-column: 1 / -1; margin: 10px 0 -4px; color: var(--text-muted); font: 600 12px var(--font-sans);
+  text-transform: uppercase; letter-spacing: .05em; }
+.gallery-tile {
+  position: relative; display: flex; flex-direction: column; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md); background: var(--bg-elevated); overflow: hidden;
+  content-visibility: auto; contain-intrinsic-size: auto 210px;
+}
+.gallery-tile:hover { border-color: var(--border); box-shadow: var(--shadow-sm); }
+.gallery-tile-open {
+  display: flex; flex-direction: column; gap: 2px; padding: 0 0 10px; border: none; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.gallery-thumb {
+  position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3;
+  margin-bottom: 6px; background: var(--bg-hover); color: var(--text-muted); overflow: hidden;
+}
+.gallery-thumb > svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.gallery-thumb-image, .gallery-thumb-video { width: 100%; height: 100%; object-fit: cover; }
+.gallery-badge { position: absolute; top: 6px; right: 6px; display: flex; padding: 3px; border-radius: 999px;
+  background: var(--bg-elevated); color: var(--text-soft); }
+.gallery-badge + .gallery-badge { right: 30px; }
+.gallery-badge svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
+.gallery-tile-name { padding: 0 10px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-tile-source { padding: 0 10px; color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-tile-actions { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+.gallery-tile:hover .gallery-tile-actions, .gallery-tile:focus-within .gallery-tile-actions { opacity: 1; }
+.gallery-tile-action { display: flex; padding: 5px; border: none; border-radius: var(--radius-sm); background: var(--bg-elevated);
+  color: var(--text-soft); box-shadow: var(--shadow-sm); cursor: pointer; }
+.gallery-tile-action svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+.gallery-status { color: var(--text-muted); font-size: 13px; text-align: center; margin: 22px 0 0; }
+.gallery-status:empty { display: none; }
+.gallery-retry { margin-left: 8px; }
+.gallery-more { display: block; margin: 18px auto 0; }
+.gallery-more[hidden] { display: none; }
+.gallery-sentinel { height: 1px; }
+
+/* ---------------------------------------------------------------- the viewer of images, videos and sounds */
+.gallery-viewer { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: 56px 1fr 56px;
+  grid-template-rows: auto 1fr; background: color-mix(in srgb, #000 86%, transparent); color: #fff; }
+.gallery-viewer[hidden] { display: none; }
+.gallery-viewer-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
+.gallery-viewer-name { flex: 1; margin: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-viewer-close, .gallery-viewer-step { display: flex; align-items: center; justify-content: center; border: none;
+  background: none; color: #fff; cursor: pointer; }
+.gallery-viewer-close svg, .gallery-viewer-step svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; }
+.gallery-viewer-stage { display: flex; align-items: center; justify-content: center; min-height: 0; padding: 0 0 18px; }
+.gallery-viewer-image, .gallery-viewer-video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.gallery-viewer-audio { width: min(520px, 100%); }
+
+@media (max-width: 860px) {
+  .gallery-inner { padding: 18px 16px 56px; }
+  .gallery-sidebar-button { display: block; }
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .gallery-tile-actions { opacity: 1; }
+  .gallery-viewer { grid-template-columns: 40px 1fr 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .gallery-tile-actions { transition: none; } }

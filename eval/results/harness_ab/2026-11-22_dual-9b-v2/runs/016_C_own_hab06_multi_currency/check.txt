@@ -1,0 +1,66 @@
+protected files changed: tests/test_repro_currency.py
+[target] exit 1
+      AttributeError: 'Item' object has no attribute 'currency'
+
+_hidden/test_hidden_currency.py:11: AttributeError
+_________________________ test_invoice_shows_the_code __________________________
+
+    def test_invoice_shows_the_code():
+>       text = render([Item("cable", 6.25, 2, "USD"), Item("plug", 1.0, 1, "USD")])
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Item.__init__() takes from 3 to 4 positional arguments but 5 were given
+
+_hidden/test_hidden_currency.py:15: TypeError
+________________________ test_mixed_currencies_refused _________________________
+
+    def test_mixed_currencies_refused():
+        with pytest.raises(ValueError):
+>           render([Item("a", 1.0, 1, "USD"), Item("b", 1.0, 1, "EUR")])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: Item.__init__() takes from 3 to 4 positional arguments but 5 were given
+
+_hidden/test_hidden_currency.py:23: TypeError
+_________________________ test_storage_keeps_currency __________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5126/test_storage_keeps_currency0')
+
+    def test_storage_keeps_currency(tmp_path):
+>       items = [Item("book", 9.9, 1, "GBP")]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Item.__init__() takes from 3 to 4 positional arguments but 5 were given
+
+_hidden/test_hidden_currency.py:27: TypeError
+__________________________ test_old_files_load_as_eur __________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-5126/test_old_files_load_as_eur0')
+
+    def test_old_files_load_as_eur(tmp_path):
+        (tmp_path / "old.json").write_text(json.dumps([{"name": "pen", "unit_price": 1.5, "quantity": 2}]))
+>       assert load(tmp_path / "old.json") == [Item("pen", 1.5, 2, "EUR")]
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Item.__init__() takes from 3 to 4 positional arguments but 5 were given
+
+_hidden/test_hidden_currency.py:35: TypeError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_currency.py::test_default_currency - AttributeErro...
+FAILED _hidden/test_hidden_currency.py::test_invoice_shows_the_code - TypeErr...
+FAILED _hidden/test_hidden_currency.py::test_mixed_currencies_refused - TypeE...
+FAILED _hidden/test_hidden_currency.py::test_storage_keeps_currency - TypeErr...
+FAILED _hidden/test_hidden_currency.py::test_old_files_load_as_eur - TypeErro...
+5 failed in 0.04s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________________ test_amounts_and_total ____________________________
+
+    def test_amounts_and_total():
+        text = render([Item("pen", 1.5, 4), Item("pad", 3.2)])
+        lines = text.splitlines()
+        assert len(lines) == 3
+>       assert "6.00 EUR" in lines[0] and "3.20 EUR" in lines[1]
+E       AssertionError: assert ('6.00 EUR' in 'pen                    4 x 1.50 = 6.00')
+
+_hidden/test_hidden_currency_regression.py:9: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_currency_regression.py::test_amounts_and_total - A...
+1 failed in 0.02s

@@ -1,0 +1,36 @@
+{
+ "note": "Files over the line limit (code 600, tests 800, JS 600) with their length when listed. The list only shrinks: split a file, then run `python tests/test_structure.py --shrink`.",
+ "files": {
+  "engine/coding/runtime_trace/py_tracer.py": 877,
+  "engine/sandbox/helpers/math_engine.py": 823,
+  "engine/sandbox/helpers/pylib/carlegid_arrays.py": 914,
+  "engine/sandbox/helpers/pylib/carlegid_math/algebra.py": 624,
+  "engine/sandbox/helpers/pylib/carlegid_math/analysis.py": 773,
+  "engine/sandbox/helpers/pylib/carlegid_math/noneuclid.py": 612,
+  "integrations/cli/carlegid_cli/app.py": 617,
+  "integrations/vscode-carlegid/src/chat_panel.js": 721,
+  "interface/js/components/camera_mode.js": 749,
+  "interface/js/components/media_player.js": 766,
+  "interface/js/components/settings_panel.js": 767,
+  "interface/js/components/turn_views.js": 841,
+  "scripts/bench/profile_runs.py": 815,
+  "scripts/bench/run_rag_bench.py": 661,
+  "scripts/eval/run_agent_eval.py": 706,
+  "scripts/evolve/evolve_comprehension.py": 619,
+  "scripts/release/smoke_live.py": 825,
+  "tests/unit/agents/specialists/test_curated_memory_team.py": 934,
+  "tests/unit/coding/verification/test_agent_loop_fixes.py": 820,
+  "tests/unit/coding/verification/test_security_gate_mutation.py": 804,
+  "tests/unit/formats/medical_imaging/test_medimaging_dicom.py": 823,
+  "tests/unit/formats/photos/test_photos_formats.py": 840,
+  "tests/unit/knowledge/test_document_rag.py": 827,
+  "tests/unit/security/permissions/test_sandbox_and_impact.py": 848
+ },
+ "coded_names": [
+  "tests/clients/test_review_r13_cli.py",
+  "tests/clients/test_review_round10_jetbrains.py",
+  "tests/interface/test_review_round10_interface.py",
+  "tests/tooling/test_review_round10_scripts.py",
+  "tests/unit/formats/health/test_medsignals_I58_tool.py"
+ ]
+}

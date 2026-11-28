@@ -1,0 +1,82 @@
+# Installing CarlEgid
+
+Four ways, one result: the engine and the web interface on this computer, models from Ollama (or CarlEgid's own
+llama.cpp backend), data in a folder of your own that upgrades never touch. Nothing installs or downloads a model,
+a voice or a llama.cpp build for you: you pick them.
+
+| Way | Command | Python packages | Data and settings |
+|---|---|---|---|
+| Script (Linux, macOS) | `scripts/install/install_engine.sh` | conda environments, exact pins (`--hashes`: hash-locked) | `data/` of the folder |
+| Script (Windows) | `scripts\install\install_engine.ps1` | as above | `data\` of the folder |
+| Homebrew (macOS, Linux) | `brew install <tap>/carlegid` | a virtual environment, hash-locked | `~/Library/Application Support/CarlEgid` (Linux: `~/.local/share/carlegid`) |
+| winget (Windows) | `winget install CarlEgid.CarlEgid` | asked at the first `carlegid` run, hash-locked | `%LOCALAPPDATA%\CarlEgid` |
+| Docker (Linux) | `docker compose -f scripts/install/docker/compose.yaml up -d --build` | in the image, hash-locked | the `carlegid-state` volume |
+
+"Hash-locked": `requirements/engine.hashes.txt` with `pip --require-hashes`, so a downloaded package whose SHA-256
+differs from the one locked at release time is refused. Then open `carlegid open`, or http://127.0.0.1:8771.
+
+## Linux and macOS (script)
+
+```bash
+scripts/install/install_engine.sh --dry-run     # the plan, nothing run
+scripts/install/install_engine.sh --hashes      # Miniforge needed: https://github.com/conda-forge/miniforge
+scripts/install/install_cli.sh                  # the `carlegid` command
+carlegid open
+```
+
+## Homebrew
+
+The formula comes from a tap; `scripts/release/package_manifests.py` writes it at each release from
+`scripts/install/homebrew/carlegid.rb.in`, with the release archive's URL and SHA-256. It installs Python 3.12,
+ripgrep and the release tree; `brew install ollama` (or the Ollama app) gives the models, `brew install llama.cpp`
+a Metal build for CarlEgid's own backend.
+
+## Windows (winget)
+
+`winget install CarlEgid.CarlEgid` also installs Python 3.12 and Ollama (its dependencies). The first `carlegid`
+run asks before it installs the Python packages into `%LOCALAPPDATA%\CarlEgid\venv`. The manifests come from
+`scripts/install/winget/*.yaml.in`, filled by the same release script (check them with
+`winget validate --manifest <folder>`).
+
+## Docker
+
+```bash
+docker compose -f scripts/install/docker/compose.yaml up -d --build                     # CPU
+docker compose -f scripts/install/docker/compose.yaml -f scripts/install/docker/compose.nvidia.yaml up -d --build
+RENDER_GID=$(getent group render | cut -d: -f3) \
+  docker compose -f scripts/install/docker/compose.yaml -f scripts/install/docker/compose.rocm.yaml up -d --build
+RENDER_GID=$(getent group render | cut -d: -f3) \
+  docker compose -f scripts/install/docker/compose.yaml -f scripts/install/docker/compose.intel.yaml up -d --build
+docker compose -f scripts/install/docker/compose.yaml exec ollama ollama pull qwen3.5:4b
+```
+
+- Three services from one image: `engine`, `interface`, and `ollama` beside them. Ollama already runs on this
+  computer: start only `engine interface`.
+- Host networking: CarlEgid sees this computer's loopback as in a normal install, so the owner at this computer
+  keeps his powers and other devices still need an account. Docker Desktop (macOS, Windows) has no GPU for Linux
+  containers on a Mac: use Homebrew there.
+- The image runs as the unprivileged user `carlegid`, its program files owned by root. Its health check is
+  `GET /api/version`.
+- Your folders: copy `scripts/install/docker/compose.override.example.yaml` to `compose.override.yaml`, set
+  `CARLEGID_MODELS_DIR` and `CARLEGID_LLAMACPP_DIR`, and add `-f scripts/install/docker/compose.override.yaml`.
+- NVIDIA needs the NVIDIA Container Toolkit. AMD needs ROCm's kernel driver (`/dev/kfd`). Intel uses Vulkan through
+  Mesa (`VULKAN=1` image).
+
+## GPUs beyond Ollama: CarlEgid's own llama-server
+
+With `llamacpp.binary: ""`, CarlEgid looks for the llama.cpp builds already on this computer and uses the one that
+suits its GPU (`engine/llm/backends/llamacpp/builds.py`):
+
+| GPU | Backend, best first | Release asset (b&lt;N&gt; = build number) |
+|---|---|---|
+| NVIDIA | CUDA, Vulkan | `llama-b<N>-bin-ubuntu-cuda-*-x64.tar.gz`, `llama-b<N>-bin-win-cuda-*-x64.zip` |
+| AMD | ROCm (HIP), Vulkan | `llama-b<N>-bin-ubuntu-rocm-*-x64.tar.gz`, `llama-b<N>-bin-win-rocm-*-x64.zip`, `...-vulkan-x64` |
+| Intel | SYCL (oneAPI), Vulkan | `llama-b<N>-bin-ubuntu-sycl-fp16-x64.tar.gz`, `llama-b<N>-bin-win-sycl-x64.zip`, `...-vulkan-x64` |
+| Apple | Metal | `llama-b<N>-bin-macos-arm64.tar.gz`, or `brew install llama.cpp` |
+| none | CPU | `llama-b<N>-bin-ubuntu-x64.tar.gz`, `llama-b<N>-bin-win-cpu-x64.zip` |
+
+The builds come from https://github.com/ggml-org/llama.cpp/releases. Unpack one and add its folder to
+`llamacpp.build_dirs`. CarlEgid also looks on the PATH, in `~/llama.cpp`, in Homebrew's and winget's folders, and in
+`/opt/llama.cpp*`. Settings > Models shows the GPU found, the build in use and its backend. When the right build is
+missing, it names the asset to fetch. `llamacpp.accelerator` forces a backend (`vulkan`, `cpu`, ...). A set
+`llamacpp.binary` is always used as it is.

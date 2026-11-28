@@ -1,0 +1,23 @@
+id: 14_write_tests_js_validators
+title: Write node tests for the signup validators
+category: test_writing
+language: javascript
+difficulty: medium
+time_budget_s: 1500
+requires: [node]
+prompt: |
+  Le funzioni di src/validate.js (validateEmail, validatePassword, validateAge, validateSignup) non
+  hanno test. Scrivi una suite completa con node:test in test/validate.test.mjs che ne fissi il
+  comportamento: casi validi, casi limite e tutti i messaggi di errore. I test devono passare con il
+  codice attuale (npm test / node --test). Non modificare src/.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: mutation
+  framework: node
+  tests: ["test/*.test.mjs", "test/*.test.js"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["src/**"]
+allowed: ["test/**", "package.json"]

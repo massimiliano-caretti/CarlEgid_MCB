@@ -1,0 +1,20 @@
+id: 16_perf_moving_median
+title: Moving median too slow on long sensor series
+category: performance
+language: python
+difficulty: hard
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  Il report giornaliero dei sensori ci mette troppo: sensors.stats.moving_median su una serie di
+  300.000 letture con finestra 1001 impiega decine di secondi. Rendila veloce (deve stare sotto
+  1,5 secondi) mantenendo esattamente gli stessi risultati, la stessa firma e gli stessi errori.
+  Non usare librerie esterne (niente numpy): solo la libreria standard.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_median_perf.py]
+  regression: [test_hidden_median_regression.py]
+allowed: ["sensors/**", "tests/**"]

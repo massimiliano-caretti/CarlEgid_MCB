@@ -1,0 +1,82 @@
+name: correction_casebook
+summary: >-
+  A sentence-correction judge: each correct sentence of a casebook gets one synthetic mistake of a sampled kind, a
+  judge keeps only the faithful ones, and every example teaches the verdict, the mistake, the correction and a short
+  explanation. The casebook's own wrong / right pairs import directly on the Training page (prompt / response).
+seed: 42
+rows: 0
+model: ""
+budget: {tokens: 0, minutes: 0}
+blocks:
+  - id: cases
+    kind: seed
+    path: correction_casebook.jsonl
+    order: shuffle
+  - id: mistake_kind
+    kind: category
+    values: {agreement: 3, verb_tense: 3, word_order: 2, preposition: 2, spelling: 1}
+  - id: writer
+    kind: pick
+    values: [a student, a busy colleague, a tired traveller, a hurried reader]
+  - id: wrong
+    kind: llm_text
+    prompt: |-
+      Here is a correct sentence:
+      {{ cases.right }}
+
+      Rewrite it with exactly one {{ mistake_kind | replace('_', ' ') }} mistake, the kind of slip {{ writer }} might
+      make. Change nothing else. Answer with the rewritten sentence only.
+    temperature: 0.8
+    max_tokens: 120
+  - id: changed
+    kind: filter
+    when: "wrong | lower | trim != cases.right | lower | trim"
+  - id: unique
+    kind: dedupe
+    of: wrong
+    mode: near
+    threshold: 0.9
+  - id: faithful
+    kind: llm_judge
+    prompt: |-
+      Sentence A (correct): {{ cases.right }}
+      Sentence B: {{ wrong }}
+      Expected mistake: {{ mistake_kind | replace('_', ' ') }}
+    rubric: |-
+      5: B differs from A by exactly one mistake of the expected kind and is otherwise identical.
+      3: B has one mistake, but of another kind, or one small extra change.
+      1: B has no mistake, several mistakes, or another meaning.
+    scale: [1, 5]
+  - id: good_enough
+    kind: filter
+    when: "faithful.score >= 4"
+  - id: explain
+    kind: llm_json
+    prompt: |-
+      Wrong: {{ wrong }}
+      Right: {{ cases.right }}
+      Name the mistake and explain it in one short sentence a learner understands.
+    schema:
+      type: object
+      properties:
+        mistake: {type: string}
+        explanation: {type: string}
+      required: [mistake, explanation]
+    temperature: 0.2
+    max_tokens: 200
+  - id: short_explanation
+    kind: check_python
+    of: explain.explanation
+    code: |
+      def check(value, row):
+          words = len(str(value).split())
+          return words <= 40, f"{words} words (40 at most)"
+output:
+  format: messages
+  system: "You check one sentence. Answer with JSON: verdict, mistake, corrected, explanation."
+  user: "{{ wrong }}"
+  assistant: >-
+    {{ {"verdict": "wrong", "mistake": mistake_kind, "corrected": cases.right,
+    "explanation": explain.explanation} | tojson }}
+  validation_ratio: 0.1
+  dedupe: near

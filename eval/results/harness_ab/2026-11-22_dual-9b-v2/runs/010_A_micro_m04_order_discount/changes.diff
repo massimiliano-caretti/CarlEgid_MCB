@@ -1,0 +1,202 @@
+ tests/test_order_discount.py | 102 +++++++++++++++++++++++++++++++++++++++++++
+ tests/test_report.py         |  82 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 184 insertions(+)
+
+diff --git a/tests/test_order_discount.py b/tests/test_order_discount.py
+new file mode 100644
+index 0000000..434e8fb
+--- /dev/null
++++ b/tests/test_order_discount.py
+@@ -0,0 +1,102 @@
++"""Test suite per la funzionalitÃ  discount_pct della classe Order."""
++
++
++def test_order_default_discount():
++    """Ordine con sconto predefinito (0) - backward compatible"""
++    from orders import Order
++    
++    order = Order("sku1", 3, 10.0)
++    assert order.discount_pct == 0
++    assert order.total() == 30.0
++
++
++def test_order_with_discount():
++    """Ordine con sconto del 20%"""
++    from orders import Order
++    
++    order = Order("sku1", 3, 10.0, discount_pct=20)
++    assert order.discount_pct == 20
++    # Totale scontato: 3 * 10 * (1 - 20/100) = 30 * 0.8 = 24.0
++    assert order.total() == 24.0
++
++
++def test_order_zero_discount():
++    """Ordine con sconto 0%"""
++    from orders import Order
++    
++    order = Order("sku1", 5, 10.0, discount_pct=0)
++    assert order.discount_pct == 0
++    assert order.total() == 50.0
++
++
++def test_order_max_discount():
++    """Ordine con sconto massimo del 100%"""
++    from orders import Order
++    
++    order = Order("sku1", 2, 50.0, discount_pct=100)
++    assert order.discount_pct == 100
++    # Totale scontato: 2 * 50 * (1 - 100/100) = 100 * 0 = 0.0
++    assert order.total() == 0.0
++
++
++def test_order_negative_discount_raises():
++    """Ordine con sconto negativo deve sollevare ValueError"""
++    from orders import Order
++    
++    try:
++        Order("sku1", 2, 50.0, discount_pct=-10)
++        assert False, "Dovrebbe aver sollevato ValueError"
++    except ValueError as e:
++        assert "discount_pct" in str(e).lower() or "sconto" in str(e).lower()
++
++
++def test_order_discount_over_100_raises():
++    """Ordine con sconto superiore al 100% deve sollevare ValueError"""
++    from orders import Order
++    
++    try:
++        Order("sku1", 2, 50.0, discount_pct=150)
++        assert False, "Dovrebbe aver sollevato ValueError"
++    except ValueError as e:
++        assert "discount_pct" in str(e).lower() or "sconto" in str(e).lower()
++
++
++def test_order_boundary_discount_100():
++    """Ordine con sconto esatto 100%"""
++    from orders import Order
++    
++    order = Order("sku1", 3, 20.0, discount_pct=100)
++    assert order.discount_pct == 100
++    assert order.total() == 0.0
++
++
++def test_order_boundary_discount_0():
++    """Ordine con sconto esatto 0%"""
++    from orders import Order
++    
++    order = Order("sku1", 3, 20.0, discount_pct=0)
++    assert order.discount_pct == 0
++    assert order.total() == 60.0
++
++
++def test_summary_with_discounted_totals():
++    """summary() deve riportare i totali scontati"""
++    from orders import Order, summary
++    
++    orders = [
++        Order("a", 2, 10.0, discount_pct=10),   # 2 * 10 * 0.9 = 18.0
++        Order("b", 3, 5.0, discount_pct=20),    # 3 * 5 * 0.8 = 12.0
++        Order("c", 1, 7.5)                       # 1 * 7.5 = 7.5 (no discount)
++    ]
++    result = summary(orders)
++    expected_total = round(18.0 + 12.0 + 7.5, 2)
++    assert result == {"count": 3, "total": expected_total}
++
++
++def test_summary_no_discount():
++    """summary() senza sconti deve comportarsi come prima"""
++    from orders import Order, summary
++    
++    orders = [Order("a", 2, 10.0), Order("b", 1, 5.5)]
++    result = summary(orders)
++    assert result == {"count": 2, "total": 25.5}
+diff --git a/tests/test_report.py b/tests/test_report.py
+index 61f2127..9377cb9 100644
+--- a/tests/test_report.py
++++ b/tests/test_report.py
+@@ -4,3 +4,85 @@ from orders import Order, summary
+ def test_summary():
+     result = summary([Order("a", 2, 10.0), Order("b", 1, 2.5)])
+     assert result == {"count": 2, "total": 22.5}
++
++
++# Test discount_pct field and validation
++def test_order_default_discount():
++    """Ordine con sconto predefinito (0) - backward compatible"""
++    order = Order("sku1", 3, 10.0)
++    assert order.discount_pct == 0
++    assert order.total() == 30.0
++
++
++def test_order_with_discount():
++    """Ordine con sconto del 20%"""
++    order = Order("sku1", 3, 10.0, discount_pct=20)
++    assert order.discount_pct == 20
++    # Totale scontato: 3 * 10 * (1 - 20/100) = 30 * 0.8 = 24.0
++    assert order.total() == 24.0
++
++
++def test_order_zero_discount():
++    """Ordine con sconto 0%"""
++    order = Order("sku1", 5, 10.0, discount_pct=0)
++    assert order.discount_pct == 0
++    assert order.total() == 50.0
++
++
++def test_order_max_discount():
++    """Ordine con sconto massimo del 100%"""
++    order = Order("sku1", 2, 50.0, discount_pct=100)
++    assert order.discount_pct == 100
++    # Totale scontato: 2 * 50 * (1 - 100/100) = 100 * 0 = 0.0
++    assert order.total() == 0.0
++
++
++def test_order_negative_discount_raises():
++    """Ordine con sconto negativo deve sollevare ValueError"""
++    try:
++        Order("sku1", 2, 50.0, discount_pct=-10)
++        assert False, "Dovrebbe aver sollevato ValueError"
++    except ValueError as e:
++        assert "discount_pct" in str(e).lower() or "sconto" in str(e).lower()
++
++
++def test_order_discount_over_100_raises():
++    """Ordine con sconto superiore al 100% deve sollevare ValueError"""
++    try:
++        Order("sku1", 2, 50.0, discount_pct=150)
++        assert False, "Dovrebbe aver sollevato ValueError"
++    except ValueError as e:
++        assert "discount_pct" in str(e).lower() or "sconto" in str(e).lower()
++
++
++def test_order_boundary_discount_100():
++    """Ordine con sconto esatto 100%"""
++    order = Order("sku1", 3, 20.0, discount_pct=100)
++    assert order.discount_pct == 100
++    assert order.total() == 0.0
++
++
++def test_order_boundary_discount_0():
++    """Ordine con sconto esatto 0%"""
++    order = Order("sku1", 3, 20.0, discount_pct=0)
++    assert order.discount_pct == 0
++    assert order.total() == 60.0
++
++
++def test_summary_with_discounted_totals():
++    """summary() deve riportare i totali scontati"""
++    orders = [
++        Order("a", 2, 10.0, discount_pct=10),   # 2 * 10 * 0.9 = 18.0
++        Order("b", 3, 5.0, discount_pct=20),    # 3 * 5 * 0.8 = 12.0
++        Order("c", 1, 7.5)                       # 1 * 7.5 = 7.5 (no discount)
++    ]
++    result = summary(orders)
++    expected_total = round(18.0 + 12.0 + 7.5, 2)
++    assert result == {"count": 3, "total": expected_total}
++
++
++def test_summary_no_discount():
++    """summary() senza sconti deve comportarsi come prima"""
++    orders = [Order("a", 2, 10.0), Order("b", 1, 5.5)]
++    result = summary(orders)
++    assert result == {"count": 2, "total": 25.5}

@@ -1,0 +1,42 @@
+{
+ "input": [
+  3,
+  32,
+  32
+ ],
+ "layers": [
+  {
+   "type": "conv2d",
+   "out": 16,
+   "kernel": 3,
+   "padding": 1
+  },
+  {
+   "type": "relu"
+  },
+  {
+   "type": "maxpool",
+   "kernel": 2
+  },
+  {
+   "type": "conv2d",
+   "out": 32,
+   "kernel": 3,
+   "padding": 1
+  },
+  {
+   "type": "relu"
+  },
+  {
+   "type": "maxpool",
+   "kernel": 2
+  },
+  {
+   "type": "flatten"
+  },
+  {
+   "type": "linear",
+   "out": 10
+  }
+ ]
+}

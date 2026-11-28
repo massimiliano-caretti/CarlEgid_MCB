@@ -1,0 +1,296 @@
+"""The llama.cpp backend used by the model client (LlamaCppBackend) and its wiring."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
+
+import httpx
+
+
+from engine.llm.backends.llamacpp.common import (BackendBusy, BackendInterrupted, BackendUnavailable,
+                                                LocalModelUnavailable, logger)
+from engine.llm.backends.llamacpp.server_args import (ServerFeatures)
+from engine.llm.backends.llamacpp.openai_bridge import StreamMapper, _ollama_tool_calls, openai_payload
+from engine.llm.backends.llamacpp import process as _process_module   # patched names: read at call time
+from engine.llm.backends.llamacpp.calibration.mixin import CalibrationMixin
+from engine.llm.backends.llamacpp.detection import DetectionMixin
+from engine.llm.backends.llamacpp.local_gpu import LocalGpuMixin
+from engine.llm.backends.llamacpp.local_serving import LocalServingMixin
+from engine.llm.backends.llamacpp.server_lifecycle import ServerLifecycleMixin
+from engine.llm.backends.llamacpp.slot_state import SlotStateMixin
+from engine.llm.backends.llamacpp.speculation_kind import SpeculationKindMixin
+from engine.llm.backends.llamacpp.turn_context import TurnContextMixin
+from engine.llm.backends.llamacpp.vram_yield import VramYieldMixin
+from engine.core.service_views import ModelAccess
+
+if TYPE_CHECKING:
+    from engine.llm.backends.llamacpp.profile import ModelProfile
+
+
+class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, TurnContextMixin, SlotStateMixin,
+                      CalibrationMixin, LocalServingMixin, LocalGpuMixin, SpeculationKindMixin):
+    Unavailable = BackendUnavailable
+
+    def __init__(self, settings, ollama, data_dir: Path, default_context: int = 16384,
+                 release_before_generation: bool = True, gpu_probe: Callable | None = None,
+                 which: Callable[[str], str | None] = shutil.which, agent_settings: Any = None):
+        self._settings = settings
+        self._ollama = ollama
+        self._data_dir = Path(data_dir)
+        self._store_file = self._data_dir / "llamacpp_models.json"
+        self._default_context = default_context
+        self._release_before_generation = release_before_generation
+        self._gpu_probe, self._which = gpu_probe, which
+        self._agent_settings = agent_settings           # agent.assist_off / size classes of the KV floor (precision.py)
+        self._enabled: set[str] = set(getattr(settings, "models", None) or []) | self._load_store()
+        self._profiles: dict[str, ModelProfile] = {}
+        self._features: dict[str, ServerFeatures] = {}
+        self._server: _process_module.LlamaServerProcess | None = None
+        self._lock = asyncio.Lock()
+        self._active = 0
+        self._last_used = 0.0
+        self._crashes: list[float] = []
+        self._cooldown_until: dict[str, float] = {}
+        self._incompatible: dict[str, str] = {}       # model -> why this llama-server cannot read it (until restart)
+        self._warned: set[str] = set()
+        self._watchdog: asyncio.Task | None = None
+        self.last_fallback: dict[str, str] = {}
+        self._yarn: dict[str, dict] = {}              # model -> {factor, native, context}: YaRN extension (planner)
+        self._yarn_failed: dict[str, float] = {}      # model -> time until which YaRN is not offered again
+        self._ollama_speculation: list[str] | None = None   # detected once (ollama serve --help)
+        self._init_turn_context()                     # held and planned per turn (turn_context.py)
+        self._init_local()                            # llamacpp.local_models: GGUFs without Ollama (local_serving.py)
+        self._init_gpu_fit()                          # their GPU plan and what earlier starts taught (local_gpu.py)
+        # tokens of the light slot inside a unified KV pool (llamacpp.kv_unified; attach_llamacpp_backend sets it)
+        self.light_reserve: Callable[[], int] | None = None
+
+    # ------------------------------------------------------------------ #
+    # Opt-in per model
+    # ------------------------------------------------------------------ #
+
+    @property
+    def enabled_models(self) -> set[str]:
+        return set(self._enabled)
+
+    def _load_store(self) -> set[str]:
+        try:
+            return set(json.loads(self._store_file.read_text(encoding="utf-8")).get("models") or [])
+        except (OSError, ValueError):
+            return set()
+
+    async def set_enabled(self, model: str, enabled: bool) -> None:
+        if enabled:
+            self._enabled.add(model)
+        else:
+            self._enabled.discard(model)
+            if self._server and self._server.model == model:
+                async with self._lock:
+                    await self._stop_server()
+        self._data_dir.mkdir(parents=True, exist_ok=True)
+        from engine.core.atomic_write import atomic_write
+
+        atomic_write(self._store_file, json.dumps({"models": sorted(self._enabled)}, indent=1))
+        self._update_dispatch()
+
+    def _update_dispatch(self) -> None:
+        self._ollama.dispatch = self if (self._enabled or self._yarn or self._aliases) else None
+
+    def handles(self, model: str, messages: list[dict] | None = None) -> bool:
+        """Cheap synchronous check: opted-in (or YaRN) model, no images (the vision projector stays on Ollama), no cooldown."""
+        if model in self._yarn or model in self._aliases:
+            return True                               # extended context / local model: Ollama could not serve it
+        if model not in self._enabled or model in self._incompatible \
+                or time.time() < self._cooldown_until.get(model, 0):
+            return False
+        return not any(m.get("images") for m in messages or [])
+
+    # ------------------------------------------------------------------ #
+    # YaRN context extension (decided by the memory planner)
+    # ------------------------------------------------------------------ #
+
+    async def release_gpu(self) -> None:
+        """Called with the GPU taken exclusively (ComfyUI generation): the server frees its VRAM."""
+        if self._release_before_generation and self._server is not None:
+            async with self._lock:
+                await self._stop_server()
+
+    async def shutdown(self) -> None:
+        if self._watchdog:
+            self._watchdog.cancel()
+        async with self._lock:
+            await self._stop_server()
+
+    # ------------------------------------------------------------------ #
+    # Chat (Ollama-compatible subset)
+    # ------------------------------------------------------------------ #
+
+    def _fallback(self, model: str, reason: str, *, transient: bool = False) -> Exception:
+        self.last_fallback[model] = reason
+        if self.local_model(model) is not None:       # Ollama does not have it: a clear error, no fallback
+            logger.warning("Local model %s not served: %s", model, reason)
+            return LocalModelUnavailable(f"{model} (llama-server): {reason}")
+        yarn = self._yarn.get(model)
+        if not transient:                             # a busy server is not a failure of the YaRN extension
+            self._yarn_failed_now(model, reason)
+        if reason not in self._warned:
+            self._warned.add(reason)
+            logger.warning("llama.cpp backend not used for %s, falling back to Ollama: %s", model, reason)
+        error = BackendUnavailable(reason)
+        if yarn:                                      # Ollama serves the model at its native context only
+            error.max_context = int(yarn["native"])
+        return error
+
+    def _client(self) -> httpx.AsyncClient:
+        timeout = httpx.Timeout(float(getattr(self._settings, "request_timeout_s", 900) or 900), connect=10)
+        return httpx.AsyncClient(timeout=timeout)
+
+    async def chat_stream(self, model: str, messages: list[dict], tools: list[dict] | None = None,
+                          think: bool | None = None, options: dict | None = None, *,
+                          format: dict | str | None = None) -> AsyncIterator[dict[str, Any]]:
+        """
+        Same chunks as OllamaClient.chat_stream. BackendUnavailable before the first chunk = use Ollama. A server that
+        ran out of GPU memory before the first chunk is started again with fewer layers and the request sent once more
+        (local_gpu.py), and so is one whose process died before it (_request_crashed): the caller sees one answer. A
+        server dropped in the middle of the answer is BackendInterrupted: the agent loop asks the step once more, and
+        the dead server is started again by that request (_ensure_server).
+        """
+        yielded, served = False, self.served_name(model)
+        async with self._ollama.gpu.shared():
+            for last_try in (False, True):
+                base_url = await self._acquire(model, options, self._need(served, messages, tools, think, options))
+                payload = openai_payload(model, messages, tools, think, options, stream=True, format=format,
+                                         single_system=True, images=self._reads_images(messages))
+                ticket = self._calibration_window()           # P3-17: this request's speed, if calibrating
+                try:
+                    async with self._client() as client:
+                        for attempt in range(2):                   # again once when the adapter field was refused
+                            async with self.adapter_scope(model, base_url) as fields, client.stream(
+                                    "POST", f"{base_url}/v1/chat/completions", json={**payload, **fields}) as response:
+                                if response.status_code != 200:
+                                    body = (await response.aread()).decode(errors="replace")
+                                    if not attempt and self.lora_refused(model, response.status_code, body):
+                                        continue
+                                    raise self._fallback(model, f"llama-server {response.status_code}: {body[:300]}")
+                                mapper = StreamMapper(model)
+                                async for line in response.aiter_lines():
+                                    if not line.startswith("data:"):
+                                        continue
+                                    data = line[5:].strip()
+                                    if data == "[DONE]":
+                                        break
+                                    for chunk in mapper.feed(json.loads(data)):
+                                        yielded = True
+                                        yield chunk
+                                self._calibration_observe(ticket, mapper.timings)
+                                await self._speculation_observe(served, mapper.timings)   # INF-6
+                                await self._confirm_gpu_fit()       # once per server: the VRAM left, measured
+                                yielded = True
+                                yield mapper.final()
+                                break
+                    return
+                except (BackendUnavailable, LocalModelUnavailable):
+                    raise
+                except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+                    out_of_memory = await self._request_oom(served)
+                    if not yielded and not last_try and (out_of_memory or await self._request_crashed(served)):
+                        continue                    # a new server (fewer layers after an OOM), the same request
+                    if not yielded:
+                        raise self._fallback(model, f"{type(exc).__name__}: {exc}") from exc
+                    raise BackendInterrupted(model, f"llama-server error during the answer: {exc}") from exc
+                finally:
+                    self._release()
+
+    async def chat(self, model: str, messages: list[dict], tools: list[dict] | None = None,
+                   think: bool | None = None, options: dict | None = None, *,
+                   format: dict | str | None = None) -> dict[str, Any]:
+        """Same result as OllamaClient.chat (the `message` field); sent once more after an out-of-memory server."""
+        served = self.served_name(model)
+        async with self._ollama.gpu.shared():
+            for last_try in (False, True):
+                base_url = await self._acquire(model, options, self._need(served, messages, tools, think, options))
+                payload = openai_payload(model, messages, tools, think, options, stream=False, format=format,
+                                         single_system=True, images=self._reads_images(messages))
+                ticket = self._calibration_window()           # P3-17: this request's speed, if calibrating
+                try:
+                    async with self._client() as client:
+                        for attempt in range(2):                   # again once when the adapter field was refused
+                            async with self.adapter_scope(model, base_url) as fields:
+                                response = await client.post(f"{base_url}/v1/chat/completions",
+                                                             json={**payload, **fields})
+                            if attempt or not self.lora_refused(model, response.status_code, response.text):
+                                break
+                    if response.status_code != 200:
+                        raise self._fallback(model, f"llama-server {response.status_code}: {response.text[:300]}")
+                    body = response.json()
+                    choice = (body.get("choices") or [{}])[0].get("message") or {}
+                    self._calibration_observe(ticket, body.get("timings"))
+                    await self._speculation_observe(served, body.get("timings"))   # INF-6
+                    await self._confirm_gpu_fit()
+                    break
+                except (BackendUnavailable, LocalModelUnavailable):
+                    raise
+                except (httpx.HTTPError, ValueError) as exc:
+                    if not last_try and (await self._request_oom(served) or await self._request_crashed(served)):
+                        continue
+                    raise self._fallback(model, f"{type(exc).__name__}: {exc}") from exc
+                finally:
+                    self._release()
+        message: dict[str, Any] = {"role": "assistant", "content": choice.get("content") or ""}
+        if choice.get("reasoning_content"):
+            message["thinking"] = choice["reasoning_content"]
+        if choice.get("tool_calls"):
+            message["tool_calls"] = _ollama_tool_calls(choice["tool_calls"])
+        return message
+
+    def _reads_images(self, messages: list[dict]) -> bool:
+        """The running server loaded a projector and the request carries images (else they are left out, as before)."""
+        return bool(getattr(self._server, "projector", False)) and any(m.get("images") for m in messages or [])
+
+    async def _acquire(self, model: str, options: dict | None, need: int = 0) -> str:
+        served = self.served_name(model)               # every alias of a local model: one server
+        try:
+            requested = int((options or {}).get("num_ctx") or 0)
+            base_url = await (self._ensure_server(served, requested, need) if need else
+                              self._ensure_server(served, requested))
+        except BackendBusy as exc:
+            raise self._fallback(model, str(exc), transient=True) from exc
+        except BackendUnavailable as exc:
+            raise self._fallback(model, str(exc)) from exc
+        except Exception as exc:
+            raise self._fallback(model, f"{type(exc).__name__}: {exc}") from exc
+        self._active += 1
+        self._last_used = time.time()
+        self._turn_request(served)                     # inside a turn: the server is held and its context pinned
+        return base_url
+
+    def _release(self) -> None:
+        self._active = max(0, self._active - 1)
+        self._last_used = time.time()
+
+
+def attach_llamacpp_backend(services: ModelAccess) -> LlamaCppBackend:
+    """Creates the backend; the Ollama client routes to it only if at least one model is opted in."""
+    settings = services.settings
+    backend = LlamaCppBackend(
+        settings.llamacpp, services.ollama, settings.paths.data_dir, default_context=settings.ollama.num_ctx,
+        release_before_generation=settings.comfyui.free_llm_vram_before, agent_settings=settings.agent)
+    if backend.enabled_models or backend.local_names:
+        services.ollama.dispatch = backend
+    if backend.local_names:                         # llamacpp.local_models: listed with Ollama's models
+        services.models.extra_sources.append(backend.local_model_infos)
+        services.models.refresh_hooks.append(backend.load_local_headers)
+        services.ollama.local_show = backend.local_show
+    from engine.llm.residency.backend_yield import install
+    install(services)                               # a load on Ollama that needs the server's VRAM stops it first
+    planner = getattr(services, "memory_planner", None)
+    if planner is not None:
+        planner.yarn_backend = backend              # YaRN extension of the context (agent.yarn: auto); turns forwarded
+        backend.learned_growth = getattr(planner, "typical_growth", None)   # the turn's expected growth (pin)
+    from engine.llm.residency.parallel_slot import pool_reserve
+    backend.light_reserve = lambda: pool_reserve(settings)  # the light slot's share of a unified KV pool
+    return backend

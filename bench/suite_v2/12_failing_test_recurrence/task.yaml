@@ -1,0 +1,20 @@
+id: 12_failing_test_recurrence
+title: Monthly recurrence drifts after short months (test is right)
+category: failing_test
+language: python
+difficulty: medium
+time_budget_s: 1200
+requires: [python]
+prompt: |
+  Il test tests/test_recurrence.py::test_monthly_end_of_month fallisce. Il test è giusto: un evento
+  mensile fissato il 31 deve cadere il 31 nei mesi che lo hanno e l'ultimo giorno del mese negli
+  altri, senza "scivolare". Correggi il codice in planner/, non toccare i test.
+visible:
+  command: pytest
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_monthly.py]
+  regression: [test_hidden_recurrence_regression.py]
+protected: ["tests/**"]
+allowed: ["planner/**"]

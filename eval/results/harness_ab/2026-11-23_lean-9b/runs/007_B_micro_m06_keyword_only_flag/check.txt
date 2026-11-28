@@ -1,0 +1,39 @@
+[target] exit 1
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_________________________ test_callers_pass_it_by_name _________________________
+
+    def test_callers_pass_it_by_name():
+        source = Path(notify.jobs.__file__).read_text(encoding="utf-8")
+>       assert source.count("urgent=") == 2
+E       assert 0 == 2
+E        +  where 0 = <built-in method count of str object at 0x70a860dd4a30>('urgent=')
+E        +    where <built-in method count of str object at 0x70a860dd4a30> = 'from .send import send\n\n\ndef remind(user: str, task: str) -> str:\n    return send(user, f"remember {task}", False)\n\n\ndef alarm(user: str, reason: str) -> str:\n    return send(user, f"ALARM {reason}", True)\n'.count
+
+_hidden/test_hidden_signature.py:17: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_signature.py::test_callers_pass_it_by_name - asser...
+1 failed, 1 passed in 0.02s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________________________ test_jobs ___________________________________
+
+    def test_jobs():
+>       assert remind("ann", "milk") == "ann: remember milk"
+               ^^^^^^^^^^^^^^^^^^^^^
+
+_hidden/test_hidden_signature_regression.py:5: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+user = 'ann', task = 'milk'
+
+    def remind(user: str, task: str) -> str:
+>       return send(user, f"remember {task}", False)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: send() takes 2 positional arguments but 3 were given
+
+notify/jobs.py:5: TypeError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_signature_regression.py::test_jobs - TypeError: se...
+1 failed in 0.02s

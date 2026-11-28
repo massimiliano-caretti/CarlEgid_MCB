@@ -1,0 +1,279 @@
+"""
+The .pptx of a deck, drawn slide by slide on blank 16:9 slides with python-pptx (imported by the caller only when it
+is installed): each layout's boxes where the page puts them, the theme's background, ink, accent and fonts (the
+deck's accent colour and an imported design system's included), bold / italic runs, bullet and numbered lists with
+their levels, the slide's alignment and text size, the image of an image-text slide (a file of the version, an asset
+given to the export, or a data: image), the speaker notes.
+
+  draw(deck, colours, title, source) -> bytes
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import re
+
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.util import Emu, Inches, Pt
+
+from engine.assistant.artifacts.kinds.slides_model import Deck, Slide
+
+WIDE, HIGH = Emu(12192000), Emu(6858000)          # 13.333 x 7.5 in, PowerPoint's own 16:9
+LEFT = 0.9
+FULL = 13.333 - 2 * LEFT
+ALIGN = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}
+SCALE = {-2: .8, -1: .9, 0: 1, 1: 1.1, 2: 1.22, 3: 1.36}
+_ITEM = re.compile(r"^( *)([-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?(.*)$")
+_HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
+_RUN = re.compile(r"(\*\*[^*]+\*\*|__[^_]+__|(?<![\w*])\*[^*\s][^*]*\*(?!\w)|(?<![\w_])_[^_\s][^_]*_(?!\w))")
+_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_MARKS = re.compile(r"~~|==|\+\+|`")
+_DATA = re.compile(r"^data:image/(?:png|jpeg|gif|webp|avif);base64,([A-Za-z0-9+/=]+)$")
+_ASSET = re.compile(r"/_assets/([A-Za-z0-9_-]{1,64})$")
+
+
+def _as_png(data: bytes) -> bytes | None:
+    """A WebP / AVIF picture (a download_file of the chat, 2026-11-16) as PNG bytes; None without Pillow or for svg."""
+    try:
+        from PIL import Image as Picture
+        with Picture.open(io.BytesIO(data)) as picture:
+            out = io.BytesIO()
+            picture.convert("RGBA").save(out, "PNG")
+            return out.getvalue()
+    except Exception:                           # Pillow missing, or not a raster picture it reads
+        return None
+
+
+def _rgb(hex_colour: str) -> RGBColor:
+    text = hex_colour.lstrip("#")
+    if len(text) == 3:
+        text = "".join(char * 2 for char in text)
+    try:
+        return RGBColor.from_string(text[:6].upper())
+    except ValueError:
+        return RGBColor(0x2B, 0x26, 0x20)
+
+
+def _font(stack: str) -> str:
+    """The first family of a CSS font list that an office suite knows (generic names mapped)."""
+    first = stack.split(",")[0].strip().strip("\"'")
+    generic = {"system-ui": "Calibri", "-apple-system": "Calibri", "sans-serif": "Calibri", "serif": "Georgia",
+               "ui-serif": "Georgia", "monospace": "Consolas"}
+    return generic.get(first, first) or "Calibri"
+
+
+def _blocks(markdown: str) -> list[tuple[str, int, str]]:
+    """(kind "bullet" | "number" | "text", level, inline Markdown) of a region's lines."""
+    found = []
+    fenced = False
+    for line in markdown.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        if not stripped or stripped in ("---", "$$") or stripped.startswith("<!--"):
+            continue
+        if fenced:
+            found.append(("text", 0, line))
+            continue
+        item = _ITEM.match(line)
+        if item:
+            kind = "number" if item.group(2)[0].isdigit() else "bullet"
+            found.append((kind, min(len(item.group(1)) // 2, 4), item.group(3)))
+            continue
+        heading = _HEADING.match(line)
+        found.append(("text", 0, heading.group(1) if heading else stripped.lstrip("> ").rstrip("\\")))
+    return found
+
+
+def _runs(paragraph, text: str, size: float, colour: str, font: str, italic: bool = False, bold: bool = False):
+    text = _LINK.sub(r"\1", text)
+    for part in _RUN.split(text):
+        if not part:
+            continue
+        strong = part.startswith(("**", "__")) and len(part) > 4
+        emphasis = not strong and part[0] in "*_" and part[-1] == part[0] and len(part) > 2
+        inner = part[2:-2] if strong else part[1:-1] if emphasis else part
+        run = paragraph.add_run()
+        run.text = _MARKS.sub("", inner).replace("\\", "")
+        run.font.size, run.font.name = Pt(size), font
+        run.font.bold = bold or strong or None
+        run.font.italic = italic or emphasis or None
+        run.font.color.rgb = _rgb(colour)
+
+
+def _bullet(paragraph, kind: str, level: int, colour: str) -> None:
+    props = paragraph._p.get_or_add_pPr()
+    indent = 342900 + level * 342900
+    props.set("marL", str(indent))
+    props.set("indent", str(-285750))
+    for tag in ("a:buClr", "a:buChar", "a:buAutoNum", "a:buNone"):
+        for old in props.findall(qn(tag)):
+            props.remove(old)
+    colour_el = props.makeelement(qn("a:buClr"), {})
+    colour_el.append(colour_el.makeelement(qn("a:srgbClr"), {"val": colour.lstrip("#")[:6].upper()}))
+    props.append(colour_el)
+    if kind == "number":
+        props.append(props.makeelement(qn("a:buAutoNum"), {"type": "arabicPeriod"}))
+    else:
+        props.append(props.makeelement(qn("a:buChar"), {"char": "•"}))
+
+
+def _box(page, left: float, top: float, width: float, height: float, anchor=MSO_ANCHOR.TOP):
+    shape = page.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+    frame = shape.text_frame
+    frame.word_wrap = True
+    frame.vertical_anchor = anchor
+    for side in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
+        setattr(frame, side, Emu(0))
+    return frame
+
+
+class _Painter:
+    def __init__(self, deck: Deck, colours: dict, source):
+        self.deck, self.colours, self.source = deck, colours, source
+        self.head, self.body = _font(colours.get("head", "")), _font(colours.get("body", ""))
+
+    def text(self, page, slide: Slide, markdown: str, box: tuple, size: float, colour: str = "", head: bool = False,
+             italic: bool = False, bold: bool = False, anchor=MSO_ANCHOR.TOP, lists: bool = True,
+             title: bool = False) -> None:
+        if not markdown.strip():
+            return
+        frame = self._title_frame(page, box, anchor) if title else _box(page, *box, anchor=anchor)
+        size *= SCALE.get(slide.size, 1)
+        colour = colour or self.colours["ink"]
+        first = True
+        for kind, level, line in (_blocks(markdown) if lists else [("text", 0, " ".join(markdown.split()))]):
+            paragraph = frame.paragraphs[0] if first else frame.add_paragraph()
+            first = False
+            paragraph.alignment = ALIGN.get(slide.align, PP_ALIGN.LEFT)
+            paragraph.space_after = Pt(size * .45)
+            if kind != "text":
+                paragraph.level = level
+                _bullet(paragraph, kind, level, self.colours["accent"])
+            _runs(paragraph, line, size, colour, self.head if head else self.body, italic, bold)
+
+    @staticmethod
+    def _title_frame(page, box: tuple, anchor):
+        """The slide's title placeholder moved into the box: an outline (and an import) finds the title there."""
+        shape = page.shapes.title
+        left, top, width, height = box
+        shape.left, shape.top, shape.width, shape.height = Inches(left), Inches(top), Inches(width), Inches(height)
+        frame = shape.text_frame
+        frame.word_wrap, frame.vertical_anchor = True, anchor
+        for side in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
+            setattr(frame, side, Emu(0))
+        frame.paragraphs[0].text = ""
+        return frame
+
+    @staticmethod
+    def _drop_empty_title(page) -> None:
+        shape = page.shapes.title
+        if shape is not None and not shape.text_frame.text.strip():
+            shape._element.getparent().remove(shape._element)
+
+    def background(self, page, colour: str) -> None:
+        fill = page.background.fill
+        fill.solid()
+        fill.fore_color.rgb = _rgb(colour)
+
+    def rect(self, page, left: float, top: float, width: float, height: float, colour: str) -> None:
+        shape = page.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = _rgb(colour)
+        shape.line.fill.background()
+        shape.shadow.inherit = False
+
+    def image(self, page, slide: Slide, box: tuple) -> None:
+        data = self._image_bytes(slide.image)
+        if not data:
+            return
+        from pptx.parts.image import Image
+        try:
+            found = Image.from_blob(data)
+            width, height = found.size if found.ext else (0, 0)       # .ext: a format python-pptx embeds
+        except Exception:                       # not a picture python-pptx reads (webp, avif, svg...): as a PNG
+            data = _as_png(data)
+            if data is None:
+                return
+            width, height = Image.from_blob(data).size
+        left, top, box_w, box_h = box
+        scale = min(box_w / max(width, 1), box_h / max(height, 1))
+        shown_w, shown_h = width * scale, height * scale
+        page.shapes.add_picture(io.BytesIO(data), Inches(left + (box_w - shown_w) / 2),
+                                Inches(top + (box_h - shown_h) / 2), Inches(shown_w), Inches(shown_h))
+
+    def _image_bytes(self, src: str) -> bytes | None:
+        found = _DATA.match(src or "")
+        if found:
+            return base64.b64decode(found.group(1))
+        asset = _ASSET.search(src or "")
+        value = self.source.get(f"_assets/{asset.group(1)}" if asset else src)
+        return value if isinstance(value, bytes) else None
+
+    def slide(self, deck_pages, slide: Slide) -> None:
+        page = deck_pages.add_slide(self.layout)
+        c, get = self.colours, slide.text
+        bold_cover = self.deck.theme == "bold" and slide.layout in ("title", "section")
+        ink = c["on_accent"] if bold_cover else c["ink"]
+        ink2 = c["on_accent"] if bold_cover else c["ink2"]
+        self.background(page, c["accent"] if bold_cover else c["surface"] if slide.layout == "section" else c["bg"])
+        weight = int(c.get("weight", "600")) >= 600
+        if slide.layout == "title":
+            self.rect(page, LEFT, 2.25, 1.2, .09, ink if bold_cover else c["accent"])
+            self.text(page, slide, get("title"), (LEFT, 2.5, FULL, 1.9), 54, ink, head=True, bold=weight,
+                      anchor=MSO_ANCHOR.BOTTOM, lists=False, title=True)
+            self.text(page, slide, get("subtitle"), (LEFT, 4.6, FULL, 2.0), 24, ink2)
+        elif slide.layout == "section":
+            self.rect(page, 0, 0, .2, 7.5, ink if bold_cover else c["accent"])
+            self.text(page, slide, get("title"), (LEFT, 2.3, FULL, 1.8), 44, ink, head=True, bold=weight,
+                      anchor=MSO_ANCHOR.BOTTOM, lists=False, title=True)
+            self.text(page, slide, get("subtitle"), (LEFT, 4.3, FULL, 2.0), 22, ink2)
+        elif slide.layout == "quote":
+            self.text(page, slide, "“", (LEFT, .9, 1.5, 1.6), 110, c["accent"], head=True, lists=False)
+            self.text(page, slide, get("quote"), (1.7, 2.0, 9.9, 3.2), 34, ink, head=True, italic=True,
+                      anchor=MSO_ANCHOR.MIDDLE)
+            if get("attribution"):
+                self.text(page, slide, "— " + get("attribution"), (1.7, 5.4, 9.9, .8), 20, ink2, lists=False)
+        elif slide.layout == "big-number":
+            self.text(page, slide, get("title").upper(), (LEFT, 1.5, FULL, .7), 18, ink2, lists=False, title=True)
+            self.text(page, slide, get("number"), (LEFT, 2.2, FULL, 2.4), 120, c["accent"], head=True, bold=weight,
+                      lists=False)
+            self.text(page, slide, get("caption"), (LEFT, 4.8, FULL, 1.6), 24, ink)
+        else:
+            columns = slide.layout in ("two-column", "image-text")
+            title_width = FULL
+            self.text(page, slide, get("title"), (LEFT, .6, title_width, 1.1), 34, ink, head=True, bold=weight,
+                      lists=False, title=True)
+            if self.deck.theme == "academic" and get("title"):
+                self.rect(page, LEFT, 1.72, FULL, .03, c["accent"])
+            half = (FULL - .4) / 2
+            if slide.layout == "two-column":
+                self.text(page, slide, get("left"), (LEFT, 1.95, half, 4.9), 22, ink)
+                self.text(page, slide, get("right"), (LEFT + half + .4, 1.95, half, 4.9), 22, ink)
+            elif slide.layout == "image-text":
+                self.text(page, slide, get("body"), (LEFT, 1.95, half, 4.9), 22, ink)
+                self.image(page, slide, (LEFT + half + .4, 1.95, half, 4.9))
+            elif not columns:
+                self.text(page, slide, get("body"), (LEFT, 1.95, FULL, 4.9), 22, ink)
+        self._drop_empty_title(page)
+        if slide.notes:
+            page.notes_slide.notes_text_frame.text = _LINK.sub(r"\1", _MARKS.sub("", slide.notes.replace("**", "")))
+
+
+def draw(deck: Deck, colours: dict, title: str, source) -> bytes:
+    made = Presentation()
+    made.slide_width, made.slide_height = WIDE, HIGH
+    made.core_properties.title = title
+    painter = _Painter(deck, colours, source)
+    painter.layout = made.slide_layouts[5]                  # title only: the title placeholder, nothing else
+    for slide in deck.slides:
+        painter.slide(made.slides, slide)
+    out = io.BytesIO()
+    made.save(out)
+    return out.getvalue()

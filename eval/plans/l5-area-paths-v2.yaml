@@ -1,0 +1,21 @@
+# L5.1 / L5.2 of TODO_LIST: one end-to-end path per area on the three profiles, its result checked
+# deterministically (bench/latency/area_paths.py AREAS v2). A new plan, not an edit of l5-area-paths (AREAS v1): v2
+# adds research, voice, media, automations and a domain agent, the expected tool of each path, the profile and the
+# doctor read before the runs. Written before any run.
+id: l5-area-paths-v2
+item: L5.2
+fixed_at: "2026-11-10T16:00:00+01:00"
+hypothesis: every launch area's path that its profile runs succeeds in at least 19 of 20 runs on the reference machine
+metrics:
+  - {name: success, direction: higher}
+conditions: [minimal_profile, coding_profile, full_profile]
+baseline: full_profile
+sample:
+  n: 20
+  rationale: >-
+    20 runs per area and profile: 19 / 20 is the point criterion; even 20 / 20 has a Wilson lower bound of 0.84, so
+    this run can flag an unreliable area but cannot certify 95 %; the interval is reported with every rate. An area
+    its profile leaves out, or whose doctor check fails, is reported as not run, never as a failure
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds: {min_successes_of_20: 19}
+sets: {test: bench/latency/area_paths.py AREAS v2, tuning: none}

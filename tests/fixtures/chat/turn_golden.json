@@ -1,0 +1,538 @@
+{
+ "coding": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "read_file",
+    {
+     "path": "pkg/__init__.py"
+    }
+   ],
+   [
+    "tool_result",
+    "read_file",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "The bug is in add: it subtracts."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "The bug is in add: it subtracts."
+   ],
+   [
+    "title",
+    "Fix the bug in the add..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "ca4e25188ec95724",
+   "ca4e25188ec95724"
+  ],
+  "sent": [
+   "f488e7efa32ba40e",
+   "063d8fedfdf2d8c0"
+  ],
+  "tools": [
+   "edit_file",
+   "read_file",
+   "recall_context",
+   "search_code",
+   "think"
+  ]
+ },
+ "delegation": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "delegate_task",
+    {
+     "agent": "researcher",
+     "task": "Find what notes.txt says"
+    }
+   ],
+   [
+    "status",
+    "Agent researcher at work with m-golden"
+   ],
+   [
+    "tool_result",
+    "delegate_task",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "It says hello."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "It says hello."
+   ],
+   [
+    "title",
+    "Ask the researcher what notes.txt says"
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "1bd128743de553a5",
+   "fdbc7628f836be3f",
+   "1bd128743de553a5"
+  ],
+  "requests": 3,
+  "sent": [
+   "ffbb34b08feac83e",
+   "08aede20dc5b1d0c",
+   "666a0fa58a1896c7"
+  ]
+ },
+ "error": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I could not finish this answer: an internal error. Nothing is running now and your message is saved: send it again when you want."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I could not finish this answer: an internal error. Nothing is running now and your message is saved: send it again when you want."
+   ],
+   [
+    "error",
+    "RuntimeError: backend exploded"
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "1bd128743de553a5"
+  ],
+  "sent": [
+   "85a9affb204f1c29"
+  ]
+ },
+ "missing_model": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "error",
+    "Model not available: not-installed. Import it or choose another one."
+   ],
+   [
+    "done"
+   ]
+  ]
+ },
+ "multi_turn": {
+  "events": [
+   [
+    [
+     "conversation"
+    ],
+    [
+     "history",
+     1,
+     true
+    ],
+    [
+     "context_usage"
+    ],
+    [
+     "message_start",
+     "m-golden"
+    ],
+    [
+     "token",
+     "Hello! How can I help?"
+    ],
+    [
+     "message_end",
+     "assistant",
+     "Hello! How can I help?"
+    ],
+    [
+     "title",
+     "Hi there"
+    ],
+    [
+     "done"
+    ]
+   ],
+   [
+    [
+     "conversation"
+    ],
+    [
+     "history",
+     1,
+     true
+    ],
+    [
+     "context_usage"
+    ],
+    [
+     "message_start",
+     "m-golden"
+    ],
+    [
+     "token",
+     "Paris is the capital of France."
+    ],
+    [
+     "message_end",
+     "assistant",
+     "Paris is the capital of France."
+    ],
+    [
+     "done"
+    ]
+   ]
+  ],
+  "messages_sent": [
+   2,
+   4
+  ],
+  "prompts": [
+   "1bd128743de553a5",
+   "1bd128743de553a5"
+  ],
+  "same_stable_prefix": true,
+  "sent": [
+   "ffc34a6fa121551d",
+   "b2b9cca2f4f5c98f"
+  ]
+ },
+ "normal": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "read_file",
+    {
+     "path": "notes.txt"
+    }
+   ],
+   [
+    "tool_result",
+    "read_file",
+    false
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "It says hello."
+   ],
+   [
+    "message_withdrawn"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Done."
+   ],
+   [
+    "message_withdrawn"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Done.\n\nNote: read_file failed (ERROR: file does not exist: <path> so that step was not done."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Done.\n\nNote: read_file failed (ERROR: file does not exist: <path> so that step was not done."
+   ],
+   [
+    "title",
+    "Read notes.txt and summarise it"
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "1bd128743de553a5",
+   "1bd128743de553a5",
+   "1bd128743de553a5"
+  ],
+  "sent": [
+   "85a9affb204f1c29",
+   "0ca5747f836fc99c",
+   "d1262dd94a724660"
+  ],
+  "tools": [
+   "read_file",
+   "recall_context"
+  ]
+ },
+ "reconnect": {
+  "events": [
+   [
+    "resume"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Partial answer."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Partial answer."
+   ],
+   [
+    "title",
+    "Read notes.txt and summarise it"
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "1bd128743de553a5"
+  ],
+  "sent": [
+   "85a9affb204f1c29"
+  ]
+ },
+ "regenerate": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    false
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Second answer."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Second answer."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "1bd128743de553a5",
+   "1bd128743de553a5"
+  ],
+  "saved": [
+   [
+    "user",
+    "Tell me a fact"
+   ],
+   [
+    "assistant",
+    "Second answer."
+   ]
+  ],
+  "sent": [
+   "4aa19c6d6539f3cb",
+   "4aa19c6d6539f3cb"
+  ]
+ },
+ "stop": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Working on "
+   ],
+   [
+    "status",
+    "Answer interrupted"
+   ],
+   [
+    "done"
+   ]
+  ],
+  "prompts": [
+   "1bd128743de553a5"
+  ],
+  "saved": [
+   [
+    "user",
+    "Read notes.txt and summarise it"
+   ],
+   [
+    "assistant",
+    "Working on \n\n*[answer interrupted]*"
+   ]
+  ],
+  "sent": [
+   "85a9affb204f1c29"
+  ]
+ }
+}

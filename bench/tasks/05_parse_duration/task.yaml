@@ -1,0 +1,3 @@
+title: Implementare da una specifica
+prompt: Implementa parse_duration in durations.py seguendo la docstring.
+check: pytest

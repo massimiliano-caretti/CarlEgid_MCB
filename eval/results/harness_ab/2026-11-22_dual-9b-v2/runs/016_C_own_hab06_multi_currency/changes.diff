@@ -1,0 +1,117 @@
+ tests/test_repro_currency.py | 108 +++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 108 insertions(+)
+
+diff --git a/tests/test_repro_currency.py b/tests/test_repro_currency.py
+new file mode 100644
+index 0000000..178a113
+--- /dev/null
++++ b/tests/test_repro_currency.py
+@@ -0,0 +1,108 @@
++"""Test di riproduzione per il supporto valuta - devono fallire prima della fix."""
++
++import json
++import tempfile
++import pytest
++
++from shop.models import Item
++from shop.storage import save, load
++from shop.invoice import render
++
++
++class TestCurrencySupport:
++    """Test che verificano il comportamento atteso del supporto valuta."""
++
++    def test_item_has_currency_field(self):
++        """Item deve avere un campo currency con default EUR."""
++        item = Item("pen", 1.5)
++        assert hasattr(item, "currency")
++        assert item.currency == "EUR"
++
++    def test_item_can_set_currency(self):
++        """Item può impostare una valuta diversa da EUR."""
++        item = Item("pen", 1.5, currency="USD")
++        assert item.currency == "USD"
++
++    def test_invoice_prints_currency_code(self):
++        """L'invoice deve stampare importo seguito dal codice valuta (es. '12.50 EUR')."""
++        items = [Item("pen", 12.5, currency="EUR")]
++        output = render(items)
++        assert "12.50 EUR" in output
++
++    def test_invoice_multi_currency_raises_valueerror(self):
++        """Un invoice con articoli in più valute deve sollevare ValueError."""
++        items = [
++            Item("pen", 10, currency="EUR"),
++            Item("pad", 20, currency="USD")
++        ]
++        with pytest.raises(ValueError) as exc_info:
++            render(items)
++        assert "multi-currency" in str(exc_info.value).lower()
++
++    def test_storage_saves_currency(self):
++        """Il save deve salvare il campo currency nel JSON."""
++        items = [Item("pen", 1.5, quantity=4, currency="USD")]
++        
++        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
++            path = f.name
++        
++        save(items, path)
++        
++        # Verifica che il JSON contenga la chiave currency
++        data = json.load(open(path))
++        assert "currency" in data[0]
++        assert data[0]["currency"] == "USD"
++
++    def test_storage_loads_currency(self):
++        """Il load deve ricaricare correttamente il campo currency."""
++        items = [Item("pen", 1.5, quantity=4, currency="GBP")]
++        
++        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
++            path = f.name
++        
++        save(items, path)
++        loaded_items = load(path)
++        
++        assert len(loaded_items) == 1
++        assert loaded_items[0].currency == "GBP"
++
++    def test_backward_compatibility_old_json(self):
++        """I file JSON scritti prima (senza currency) devono caricarsi come EUR."""
++        # Simula un vecchio file JSON senza campo currency
++        old_data = [{"name": "pen", "unit_price": 1.5, "quantity": 4}]
++        
++        with tempfile.NamedTemporaryFile(suffix=".json", delete=False, encoding="utf-8") as f:
++            json.dump(old_data, f)
++            path = f.name
++        
++        loaded_items = load(path)
++        
++        assert len(loaded_items) == 1
++        assert loaded_items[0].name == "pen"
++        # Il default deve essere EUR
++        assert loaded_items[0].currency == "EUR"
++
++    def test_mixed_old_and_new_json(self):
++        """Mix di vecchi e nuovi file JSON devono caricarsi correttamente."""
++        # Vecchio file senza currency
++        old_data = [{"name": "pen", "unit_price": 1.5}]
++        
++        with tempfile.NamedTemporaryFile(suffix=".json", delete=False, encoding="utf-8") as f:
++            json.dump(old_data, f)
++            path_old = f.name
++        
++        # Nuovo file con currency
++        new_item = Item("pad", 3.0, currency="USD")
++        
++        with tempfile.NamedTemporaryFile(suffix=".json", delete=False, encoding="utf-8") as f:
++            save([new_item], f.name)
++            path_new = f.name
++        
++        loaded_old = load(path_old)
++        loaded_new = load(path_new)
++        
++        assert len(loaded_old) == 1
++        assert loaded_old[0].currency == "EUR"  # default per vecchi file
++        
++        assert len(loaded_new) == 1
++        assert loaded_new[0].currency == "USD"

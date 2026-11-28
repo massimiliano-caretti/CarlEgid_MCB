@@ -1,0 +1,22 @@
+id: 08_split_utils_module
+title: Split utils.py into a textkit package
+category: rename_move
+language: python
+difficulty: easy
+time_budget_s: 1200
+requires: [python]
+prompt: |
+  utils.py has become a grab bag. Split it into a package:
+  - textkit/strings.py with slugify and truncate
+  - textkit/misc.py with parse_bool and chunked
+  - textkit/__init__.py re-exporting the four functions
+  Then delete utils.py and update every import in the project (blog/ and tests/). The functions must
+  behave exactly as before.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_textkit.py]
+  regression: [test_hidden_blog_regression.py]
+allowed: ["textkit/**", "blog/**", "tests/**", "utils.py", "README.md"]

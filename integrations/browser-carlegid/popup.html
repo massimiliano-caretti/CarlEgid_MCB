@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CarlEgid</title>
+  <link rel="stylesheet" href="panel.css">
+  <style>
+    body { width: 340px; height: auto; display: block; padding: 12px; }
+    h1 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+    #page { font-size: 12px; margin-bottom: 8px; word-break: break-word; }
+    .row { margin-top: 8px; justify-content: space-between; align-items: center; }
+    label.check { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; }
+    #agent { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+    #agent.on { border-top: 2px solid #c62828; }
+    #agent .row { justify-content: flex-start; }
+    #agent-stop { background: #c62828; color: #fff; border-color: #c62828; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon-32.png" alt="" width="18" height="18"><span data-i18n="popupTitle"></span></h1>
+  <div id="page" class="muted"></div>
+  <p id="not-paired" class="error hidden" data-i18n="panelNotPaired"></p>
+  <form id="form">
+    <textarea id="question" rows="4" data-i18n-placeholder="popupPlaceholder"></textarea>
+    <label class="check"><input id="include-page" type="checkbox"><span data-i18n="popupIncludePage"></span></label>
+    <div class="row">
+      <button id="options" type="button" class="link-button" data-i18n="openOptions"></button>
+      <button type="submit" class="primary" data-i18n="popupAsk"></button>
+    </div>
+  </form>
+  <p class="muted small" data-i18n="popupPrivacy"></p>
+  <section id="agent">
+    <label class="check"><input id="agent-toggle" type="checkbox"><strong data-i18n="agentToggle"></strong></label>
+    <p id="agent-status" class="muted small"></p>
+    <div class="row">
+      <button id="agent-stop" type="button" class="hidden" data-i18n="agentStop"></button>
+      <button id="agent-share" type="button" class="hidden" data-i18n="agentShareTab"></button>
+    </div>
+  </section>
+  <script src="common.js"></script>
+  <script src="agent_control.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

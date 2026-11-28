@@ -1,0 +1,257 @@
+"""Model servers and model choice: Ollama, llama.cpp, steering, router, residency, editor completion, virtual context."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+
+
+@dataclass
+class OllamaSettings:
+    base_url: str = "http://127.0.0.1:11434"
+    default_model: str = "qwen3.5:4b"
+    vision_model: str = "qwen3.5:4b"
+    title_model: str = "qwen3.5:4b"
+    vision_model_quality: str = "qwen3-vl:8b"
+    vision_quality_min_vram_mb: int = 6500
+    # vision_owner_framing: every request to the vision model says the image is the asking user's own (their screen,
+    # webcam, paper) so text, numbers and formulas are transcribed; a refusal is retried once with a stronger framing,
+    # then reported as a refusal (engine/assistant/vision_service.py). Off = the vision requests are byte-identical
+    vision_owner_framing: bool = True
+    num_ctx: int = 16384                # context when the adaptive window cannot decide (model size unknown)
+    keep_alive: str = "30m"             # how long Ollama keeps a model loaded after the last request
+    # A turn that starts after keep_alive since the chat's last request (the model was unloaded: the whole prompt is
+    # re-read anyway) drops the past turns' notes, with their old time, her old state and old memories, at no cost
+    # (engine/llm/context/context_builder/window.drop_cold_notes). false = they stay until a compaction (as before)
+    cold_drops_past_notes: bool = False
+    # latest_note_only (the owner, 2026-11-05): EVERY turn drops the past turns' notes, not only a cold one. Measured
+    # that day (chat 00000000, lfm2.5:8b): 12 past notes, each with another "my own state right now", were 54% of a
+    # 40k-token prompt (the 15% share rule never fired below 70% of the window); the model read twelve selves. The cost:
+    # a turn right after another re-reads the prompt (about 4 s more on that model) instead of extending its cache
+    latest_note_only: bool = False
+    gpu_layers: int | str = "auto"
+    request_timeout_s: float = 900
+    # Adaptive context window (engine/llm/residency/memory_planner/): the largest context whose KV cache keeps on the GPU
+    # the layers that fit there anyway, capped by the model maximum and by a quality cap per model size
+    adaptive_context: bool = True
+    # Quality cap: billions of parameters (up to) -> max tokens; "any" = every larger model
+    context_caps: dict[str, int] = field(default_factory=lambda: {"14": 65536, "any": 131072})
+    cpu_max_reread_s: float = 90        # CPU only: a full re-read of the context stays under this (measured speed)
+    max_reread_s: float = 60            # with a GPU: the same from the MEASURED prompt speed only (0 = no limit)
+    context_vram_reserve_mb: int = 0    # VRAM kept free beside the model; 0 = automatic (512 MB + 5% of the VRAM)
+    # num_ctx never above the model's maximum; a prompt that cannot fit it is refused with a clear message instead of
+    # being silently cut at its start by Ollama (engine/llm/context/call_context.py). false = no cap, no refusal (as before)
+    context_overflow_guard: bool = True
+    # The learned per-model correction of the token estimate is kept in data/token_calibration.json across restarts
+    persist_token_calibration: bool = True
+    # Small models at 4 bits or less (engine/llm/residency/precision.py): suggest = never changed, advice in the log and
+    # the doctor | prefer = the installed higher-precision variant of the same model that fits | off. Never a download
+    precision_variant: str = "suggest"
+    # Ollama's limit of models loaded at once (OLLAMA_MAX_LOADED_MODELS of the Ollama SERVER): None = detected
+    # (engine/llm/residency/ollama_limits.py: the systemd override, the server's environment, CarlEgid's own, else 3);
+    # a positive integer overrides it, for a remote or containerised Ollama whose environment cannot be read
+    max_loaded_models: int | None = None
+
+
+@dataclass
+class LlamaCppSettings:
+    """Optional llama.cpp backend for MoE models larger than the VRAM (engine/llm/backends/llamacpp/). Off by default."""
+    binary: str = ""                    # path of llama-server ("" = look it up on the PATH); never installed by CarlEgid
+    # UNS-29: with binary "", the present build that suits this computer's accelerator (engine/llm/backends/llamacpp/
+    # builds.py): auto, or a backend (cuda, rocm, vulkan, sycl, metal, openvino, cpu). Never downloaded; a missing build
+    # is named in Settings > Models with its official release asset
+    accelerator: str = "auto"
+    build_dirs: list[str] = field(default_factory=list)   # folders holding unpacked llama.cpp builds (3 levels down)
+    models: list[str] = field(default_factory=list)   # opted-in Ollama models (also toggled in Settings > Models)
+    port: int = 0                       # 0 = a free local port
+    context: int = 0                    # 0 = ollama.num_ctx (raised when a request needs more)
+    # The context of a MoE follows what the request needs (+ a margin) and grows only while that costs no expert layer
+    # on the GPU (KV cache VRAM pushes experts to the CPU and slows generation). false = the planner's context (as before)
+    context_for_speed: bool = True
+    n_cpu_moe: int | str = "auto"       # "auto" = computed from the free VRAM; a number = layers whose experts stay in RAM
+    cache_type: str = "q8_0"            # KV cache type (f16, q8_0, q4_0)
+    flash_attn: bool = True
+    parallel: int = 1                   # slots: 1 = the whole context for each request (others queue)
+    # With parallel >= 2: one KV pool shared by the slots (--kv-unified, only when this build's --help lists it),
+    # sized context + the light slot's reserve (server.light_lane_slot_ctx) instead of parallel x context; each slot
+    # capped at the context (--kv-unified-per-slot). false = a full KV cache per slot (as before). kv_pool.py
+    kv_unified: bool = False
+    threads: int = 0                    # 0 = llama.cpp default
+    # P3-17: a bounded search of -t / -tb / -ub measured on this machine, one candidate per NATURAL server start on an
+    # idle CPU, persisted per machine fingerprint + model (data/llamacpp_calibration.json); a candidate that fails to
+    # start falls back to the incumbent at once. Options set by the user are never searched. false = as before
+    self_calibration: bool = False
+    vram_reserve_mb: int = 0            # 0 = automatic (max(1 GB, 8% of the VRAM))
+    # GPU layers of a local dense model with n_gpu_layers auto (engine/llm/backends/llamacpp/gpu_fit.py): auto =
+    # llama.cpp's own --fit when this build lists it (it measures the model, its KV cache, compute buffers and draft),
+    # keeping free the reserve, the adapters' share and what earlier out-of-memory failures taught; off = CarlEgid's
+    # estimate as -ngl. Either way an out-of-memory start or first request is retried once with fewer layers
+    fit: str = "auto"
+    idle_timeout_s: float = 600         # the server is stopped after this much inactivity (0 = never)
+    # A call to ANOTHER model on Ollama whose load needs the VRAM the idle server holds stops the server first (as
+    # Ollama evicts an idle model); never while one of its own requests runs, never for a small call that fits beside
+    # it. false = the server keeps its VRAM until its idle timeout (as before)
+    yield_to_ollama: bool = True
+    # A running turn that sent a request to the server keeps it: no idle stop and no VRAM given to another model
+    # between two steps (a tool may run for minutes while the server is idle). false = idle timeout and yield as before
+    hold_during_turn: bool = True
+    # A server started inside a turn plans its context for the turn's usual growth (learned per model: the request's
+    # need + the 90th percentile of how much past turns grew past their first prompt), so the turn does not restart it
+    # with a cold re-read; fewer expert layers on the GPU from the start, bounded by that growth. false = need x 1.25
+    pin_turn_context: bool = True
+    # The same model restarted for a larger context: the slot's prompt cache is saved before the stop and restored
+    # after the start (POST /slots/0, when the build lists --slot-save-path) instead of a cold re-read. false = re-read
+    save_slot_on_restart: bool = True
+    startup_timeout_s: float = 300
+    request_timeout_s: float = 900
+    extra_args: list[str] = field(default_factory=list)
+    # UNS-17 switches (engine/llm/backends/llamacpp/switches.py, Settings > llama.cpp switches), each passed only with
+    # the option this llama-server lists; the defaults add nothing. extra_args still come last and win
+    mmap: str = "auto"                  # auto | on | off | direct (DirectIO): how the GGUF is read into memory
+    mlock: bool = False                 # keep the model in RAM (never swapped)
+    cache_ram_mb: int | str = "auto"    # prompt cache in RAM: auto = llama.cpp's default, -1 = no limit, 0 = off, N MiB
+    ctx_checkpoints: int | str = "auto"  # context checkpoints per slot: auto = llama.cpp's default, N (0 = none)
+    vision: bool = True                 # a local model's projector (local_models.<name>.mmproj) is loaded when set
+    mmproj_offload: bool = True         # the projector on the GPU (false = on the CPU, its VRAM left to the layers)
+    # Speculative decoding (only the options the installed llama-server lists in --help): auto | off. A draft model
+    # (GGUF path or Ollama model name) is used when set, else prompt-lookup n-gram speculation when supported
+    speculative: str = "auto"
+    draft_model: str = ""
+    draft_max: int = 0                  # most tokens drafted per step (0 = llama.cpp default)
+    # INF-6: prompt-lookup n-gram speculation chosen by the kind of the turn that STARTS the server (b12359 has no
+    # per-request switch): on for code-edit and quoting turns, off for free chat; a model's own draft (MTP) is
+    # never changed and no restart happens for it (speculation_kind.py). false = as before (speculative alone)
+    speculation_per_turn: bool = False
+    # Plain GGUF models served without Ollama (engine/llm/backends/llamacpp/local_models.py): name -> {gguf, adapters:
+    # {key: path}, default_adapter, draft: {type, path}, n_gpu_layers: auto | N, thinking, context, mmproj}. {} = none
+    local_models: dict[str, dict] = field(default_factory=dict)
+
+
+@dataclass
+class RemoteModelsSettings:
+    """
+    The user's OpenAI-compatible endpoints as main chat models (engine/llm/backends/openai_compatible). Off by default.
+    endpoints: name -> {base_url, models, list_models, context_window, router, network_users, tools, vision,
+    timeout_s} (engine/core/settings/integration_sections.py RemoteEndpointSection); their models are listed as
+    "<model>@<name>". The address and the API key live in the secret store (engine/integrations/remote_model_secrets.py).
+    """
+    enabled: bool = False
+    endpoints: dict[str, dict] = field(default_factory=dict)
+    # UNS-27: the panel's provider connections (Settings > Models > Remote providers, owner only; the API key in the
+    # secret store). Independent of `enabled`; never picked by the router, never for network users, other accounts or
+    # a person unless the owner assigns the model (engine/llm/backends/openai_compatible/providers.py)
+    anthropic: bool = False             # Anthropic's own Messages API: models "<model>@anthropic"
+    openrouter: bool = False            # OpenRouter (OpenAI-compatible): models "<model>@openrouter"
+
+
+@dataclass
+class ModelFoldersSettings:
+    """
+    UNS-27: Hugging Face model folders (safetensors) and MLX folders in paths.models_dir (engine/llm/loaders). A
+    safetensors folder is converted ONCE to a GGUF beside it, on the owner's consent, then served like any local GGUF;
+    MLX runs only on macOS with Apple silicon and mlx-lm installed. Nothing is installed or downloaded.
+    """
+    scan: bool = False                  # list the convertible folders in the model menu (the panel lists them anyway)
+    gguf_type: str = "q8_0"             # default output: f16 | bf16 | q8_0 (converter) | Q4_K_M ... (llama-quantize)
+    low_priority: bool = True           # the conversion runs at the lowest CPU / disk priority (chat first)
+    converter: str = ""                 # llama.cpp's convert_hf_to_gguf.py ("" = searched beside llama-server, $LLAMA_CPP_DIR)
+    converter_python: str = ""          # Python with torch + transformers for it ("" = searched among the environments)
+    mlx: bool = False                   # MLX folders as chat models (macOS on Apple silicon only)
+    mlx_python: str = ""                # Python with mlx-lm ("" = this interpreter, else a sibling environment)
+    mlx_idle_timeout_s: float = 600     # the MLX server stops after this much inactivity (frees the unified memory)
+    mlx_startup_timeout_s: float = 300
+
+
+@dataclass
+class SteeringSettings:
+    """Optional directional steering backend for Hugging Face models (engine/llm/activation_steering). Off by default."""
+    python: str = ""                    # Python of the worker (needs torch + transformers); "" = auto-detected
+    models: list[dict] = field(default_factory=list)   # steered models (also managed in Settings > Steering)
+    directions_dir: str = ""            # folder of the direction files (.f32, .npy, .safetensors) ("" = <data_dir>/steering)
+    port: int = 0                       # 0 = a free local port
+    idle_timeout_s: float = 600         # the worker is stopped after this much inactivity (0 = never)
+    startup_timeout_s: float = 600      # start + model load
+    request_timeout_s: float = 900
+    vram_reserve_mb: int = 0            # 0 = automatic (max(512 MB, 5% of the VRAM))
+    max_new_tokens: int = 2048          # when the request does not set num_predict
+
+
+@dataclass
+class RouterSettings:
+    enabled: bool = True
+    fast_model: str = "qwen3.5:4b"
+    agent_model: str = "qwen3.5:9b"
+    outcome_escalation: bool = True       # a fast-model answer regenerated / corrected by the user, or a failed fast
+    # A coding turn ("auto" model) goes to the agent model from its first step, not after a failed fast turn; a model
+    # chosen by the user, fast effort and cost-aware routing (performance.cost_aware_routing) still win. False = the
+    # keyword / classifier routing as before
+    coding_to_agent_model: bool = True
+    # A personal conversation turn the router gives to the fast model ("auto" model: a greeting, "che fai adesso?")
+    # goes to this model when it is installed; images, the camera or the microphone keep the fast model, which sees
+    # images. "" = the fast model as before. The owner, 2026-11-03: the 4b model's short answers were the source of
+    # the evening's errors ("hai dormito bene stasera?" at 22:49, a family that never spoke)
+    conversation_model: str = ""
+    # network_uses_loaded_model (the owner, 2026-11-06): a user connected from the network, with the model on Auto,
+    # uses the chat model already loaded, never one loaded for him (this computer serves them: its memory and heat).
+    # False = the usual route (as before)
+    network_uses_loaded_model: bool = False
+
+
+@dataclass
+class ResidencySettings:
+    """Model residency (engine/llm/residency/residency.py): auxiliary models never evict the loaded model."""
+    enabled: bool = True                     # False = auxiliary work always uses its configured model (old behaviour)
+    idle_seconds: float = 45                 # deferred auxiliary work runs after this long without an active turn
+    warm_up_default_model: bool = True       # at start-up, load the default model in the background
+    # D86 (engine/llm/residency/residency.py "chat cache"): side calls never wipe the prompt cache of an active chat
+    defer_side_calls: bool = True            # side calls on the chat's model wait until the chat is quiet
+    chat_quiet_seconds: float = 0            # 0 = adaptive (the user's usual reply gap, idle_seconds..600 s)
+    extend_chat_prefix: str = "auto"         # auto = continuation of the chat prefix on full-attention models | off
+    second_slot: str = "auto"                # auto = OLLAMA_NUM_PARALLEL >= 2: side calls use the other slot | off
+    suggestions_keep_cache: bool = True      # follow-up suggestions skipped while they would wipe the chat's cache
+    side_calls_yield: bool = True            # a side call in flight stops for a chat turn (engine/llm/residency/side_calls.py)
+    # A side call of the turn (agentless, reviewer) overwrote the chat's prompt in its single slot: read it again once
+    # in the background after the turn, so the next message starts warm. auto | off (off = no extra request)
+    rewarm_chat_cache: str = "auto"
+    external_wait_s: float = 300.0           # another program's model in use: wait at most this long (0 = never)
+
+@dataclass
+class EditorCompletionSettings:
+    """
+    Inline tab completion of the VS Code extension (engine/integrations/editor_completion.py): fill-in-the-middle
+    with a small installed model that supports it; never evicts the loaded model (residency policy).
+    """
+    enabled: bool = True                     # False = the endpoint always answers "disabled"
+    model: str = "auto"                      # auto = the smallest installed FIM-capable model; or a model name
+    use_resident: bool = True                # the loaded model may complete when it supports FIM and nothing else fits
+    max_tokens: int = 64                     # tokens of one completion
+    max_lines: int = 8                       # lines of a multi-line completion (at an empty line)
+    prefix_chars: int = 3000                 # text before the cursor sent to the model at most
+    suffix_chars: int = 1000                 # text after the cursor at most
+    related_chars: int = 1200                # snippets of other open files (all together) at most
+    temperature: float = 0.1
+    num_ctx: int = 4096                      # context a completion model is loaded with (when it is not loaded yet)
+    timeout_s: float = 4.0                   # a loaded model; the first request (model loading) gets load_timeout_s
+    load_timeout_s: float = 60.0
+    cache_entries: int = 256
+
+
+@dataclass
+class VirtualContextSettings:
+    """
+    Virtual context (engine/agents/virtual_context): what leaves the context window of a chat is archived (masked
+    tool outputs, trimmed messages, dropped notes, older copies of files) and comes back on demand (recall_context)
+    or automatically when the latest content refers to it.
+    """
+    enabled: bool = True
+    auto_recall: bool = True                 # recall at step boundaries (appended as a step note)
+    auto_recall_share: float = 0.10          # room of one automatic recall, share of the history budget
+    auto_recall_cooldown_steps: int = 8      # the same chunk is not recalled again within this many steps
+    auto_recall_max_chunks: int = 3          # chunks per automatic recall
+    auto_recall_max_per_turn: int = 6        # automatic recall notes per turn at most
+    recall_max_tokens: int = 2000            # default size limit of a recall_context result
+    file_working_set: bool = True            # a file read again: older copies in the window become handles
+    embeddings: bool = True                  # hybrid search (BM25 alone when the embedding model would evict)
+    embed_batch: int = 16
+    index_max_lines: int = 10                # lines of the session index (older blocks are merged)

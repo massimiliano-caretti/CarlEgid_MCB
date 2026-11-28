@@ -1,0 +1,20 @@
+ rangeutil/clamp.py | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..f030740 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,7 +1,8 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
+-    if value < low:
+-        return low
+-    if value > high:
+-        return high
++    lb, ub = sorted([low, high])
++    if value < lb:
++        return lb
++    if value > ub:
++        return ub
+     return value

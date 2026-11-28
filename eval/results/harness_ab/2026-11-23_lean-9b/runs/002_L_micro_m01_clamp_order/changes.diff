@@ -1,0 +1,47 @@
+ CarlEgid.md        | 23 +++++++++++++++++++++++
+ rangeutil/clamp.py |  4 ++++
+ 2 files changed, 27 insertions(+)
+
+diff --git a/CarlEgid.md b/CarlEgid.md
+new file mode 100644
+index 0000000..47b9dc6
+--- /dev/null
++++ b/CarlEgid.md
+@@ -0,0 +1,23 @@
++# 002_L_micro_m01_clamp_order
++
++<!-- Written by CarlEgid from the project files: correct it and add what helps, CarlEgid reads it at the start of every chat on this project. While this line stays, CarlEgid adds the sections it lacks; remove it and the file is only yours. -->
++
++## Overview
++- Languages: Python
++- Tests: pytest (use run_tests)
++- Git: yes
++
++## Commands
++- test: `python -m pytest`
++
++## Layout
++- rangeutil/ - 2 Python files
++- tests/ - 1 Python files
++
++## Conventions
++- Python indentation: 4 spaces
++- Tests: pytest functions in tests/ (test_*.py)
++
++## Critical modules
++- rangeutil/clamp.py - imported by 2 files, 3 calls from other files, changed in 1 recent commits
++- rangeutil/__init__.py - changed in 1 recent commits
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..0b8f241 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,5 +1,9 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
++    # Ensure low <= high by swapping if necessary
++    if low > high:
++        low, high = high, low
++    
+     if value < low:
+         return low
+     if value > high:

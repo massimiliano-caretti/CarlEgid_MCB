@@ -1,0 +1,14 @@
+/* =====================================================================
+   Dragging the pinned chats of the sidebar (js/components/sidebar_order.js, UNS-19). Loaded by it at the first drag
+   or move (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- dragging the pinned chats */
+.conversation-item.dragging { opacity: .45; }
+.conversation-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.conversation-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.pin-drop-zone {
+  margin: 4px 8px; padding: 10px; border: 1px dashed var(--accent); border-radius: var(--radius-sm);
+  color: var(--text-soft); font-size: 13px; text-align: center;
+}
+.pin-drop-zone.over { background: var(--accent-soft); }

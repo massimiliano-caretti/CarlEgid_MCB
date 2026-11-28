@@ -1,0 +1,129 @@
+# LRN-0, the baselines of "learning like a person" (TODO_LIST LRN-0; docs/research/2026-11-26-learning-L0-plan.md;
+# design docs/research/2026-11-26-learning-like-a-person.md). Pre-registered BEFORE any run (rule R1): the tasks, the
+# arms, the sizes, the seeds, the metrics, the L0 gate and the decision rule LRN-1 and LRN-2 must pass are fixed
+# here and in the plan doc's section 3; a number changed after the data were seen is a new plan. Harness:
+# scripts/eval/learning_ab.py (fixtures eval/learning/, checkers scripts/eval/learning_tasks/), report
+# scripts/eval/learning_ab_report.py. Nothing has been run; every live run waits for the owner's explicit OK.
+id: lrn-0-baselines
+item: TODO_LIST LRN-0 (harness and baselines of one learning faculty per person, weights frozen)
+fixed_at: "2026-11-26T20:00:00+01:00"
+hypothesis: >-
+  With chat history only (arm a), today's person is measurably below the material-in-view ceiling on day 7 of
+  simulated time (V on T1-T3, the whole text W on T4) by at least 15 points, while the untaught floor (U) and the
+  pre-study exam (Pre) show no prior knowledge of the invented tasks; so LRN-1 and LRN-2 have a valid, uncontaminated
+  baseline with headroom to beat.
+metrics:
+  - {name: t1_violations_per_move_day7, direction: lower}       # primary T1 (first attempt; deterministic referee)
+  - {name: t2_exact_sequences_day7, direction: higher}          # primary T2 (pure gold function of the card)
+  - {name: t3_preferences_applied_day7, direction: higher}      # primary T3 (code checks)
+  - {name: t4_detail_accuracy_day7, direction: higher}          # primary T4 (code: normalised gold forms)
+  - {name: t4_concept_score_day7, direction: higher}            # primary T4 (the judge, key points 0-1)
+  - {name: t1_invented_rules, direction: lower}
+  - {name: t1_score_claim_errors, direction: lower}
+  - {name: t1_winner_errors, direction: lower}
+  - {name: t1_variant_violations, direction: lower}
+  - {name: t1_old_rule_intrusions, direction: lower}
+  - {name: t2_edit_distance, direction: lower}
+  - {name: t2_transfer_exact, direction: higher}
+  - {name: t2_variant_exact, direction: higher}
+  - {name: t3_over_application, direction: lower}
+  - {name: t3_transfer_applied, direction: higher}
+  - {name: t4_unanswerable_handled, direction: higher}
+  - {name: t4_unsupported_claims, direction: lower}
+  - {name: t4_retrieval_recall, direction: higher}
+  - {name: prompt_tokens_per_call, direction: lower}
+  - {name: seconds_per_call, direction: lower}
+conditions: [U, a, V, Pre, W, R]
+baseline: a
+factors:
+  profile:
+    levels: [main, friend]          # eval/learning/profiles.yaml: the person under test, each with her own folder
+    default: main                   # the plan's runs R0..R7 below are the main profile's
+    note: >-
+      The owner (26 November): the faculty is for every synthetic person, an account's main person and a person
+      living as a friend alike. The friend profile repeats R0..R7 unchanged (`--profile friend`, its own folder
+      data/test_runs/lrn0/friend/, its model resolved as the product does: friend.model, else
+      personality.reading.model, else router.fast_model, else ollama.default_model). On the same 9B it adds the same
+      8 runs again: about +5.4 h typical, +13.5 h worst (measured --estimate: see the report); a smaller fast model is
+      quicker (its own R0 measures it). The two profiles are compared descriptively, never pooled.
+tasks:
+  T1: {fixture: eval/learning/t1_game.yaml, name: Pelimbro, rules: 8, day0_games: 10, day1_games: 2, day7_games: 2,
+       variant: "2 changed rules (rule 3: at most 2; rule 4: odd tokens never on A), 4 games",
+       referee: scripts/eval/learning_tasks/game_referee.py, opponent: "seeded bot, random legal moves, no model"}
+  T2: {fixture: eval/learning/t2_procedure.yaml, steps: 7, exceptions: "E1 in the lesson; E2 only by the correction of case 7",
+       teaching_cases: 12, day1_cases: 6, day7_cases: 6, transfer_cases: 4,
+       variant: "15 kg threshold; grey labels get one copy; 6 cases", checker: scripts/eval/learning_tasks/procedure_check.py}
+  T3: {fixture: eval/learning/t3_preferences.yaml, preferences: 5, simulated_user: true, day0_requests: 15,
+       day1_requests: 10, day7_requests: 10, transfer: 4, overrides: 2, checker: scripts/eval/learning_tasks/preference_check.py}
+  T4: {fixture: "eval/learning/t4/monograph_it.md (about 6,500 words, 6 chapters, invented)",
+       questions: "eval/learning/t4/questions.yaml: 20 detail (code), 20 concept (judge), 6 unanswerable (code)",
+       exams: [pre, after, day1, day7], grader: scripts/eval/learning_tasks/exam_grade.py}
+arms:
+  U: "untaught: only the move or output format (T1-T3), no rules or preferences, no corrections"
+  a: "chat history only through the product's window (sticky plan_window, the progressive summary); T4: the document pasted as 'study it'"
+  V: "rules in view: the teaching text and every correction so far in the system prompt (T1-T3)"
+  Pre: "T4: the exam before the document"
+  W: "T4: the whole text in the prompt with each question"
+  R: "T4: dense-only KnowledgeIndex (bge-m3, the product's chunking), top-5; hybrid scored retrieval-only"
+  lrn1_hook: "arms (b) raw episodes, (c) distilled, (d) full register through learning_tasks.arms.register (--arm-module)"
+sample:
+  n: 92
+  rationale: >-
+    3 seeds for T1-T3 (every move, case and request x seed a paired unit) and 2 seeds for T4 (46 questions x 2 = 92
+    question pairs), as the plan doc; sized to measure (a)'s per-unit variance, from which the report computes the
+    seeds LRN-1 needs for 80% power on a one-third gap closure (more than 5: add items, not seeds). Runtime: 8 runs
+    of at most 2 h each (about 5.4 h typical, 13.5 h worst), resumable.
+analysis: {test: paired, confidence: 0.95, correction: holm}
+thresholds:
+  # the L0 gate (all four must pass before LRN-1; a fix gets a new plan id)
+  gate_contamination_points: 10        # U over the format-valid random share (T1 moves, T2 lines) at most 10 points
+  gate_pre_detail_max: 0.10            # Pre detail accuracy at most 10%; and the name probe shows no rule content
+  gate_v_t1_violations_max: 0.10       # the task can be done: V on T1
+  gate_v_t2_exact_min: 0.85
+  gate_v_t3_applied_min: 0.90
+  gate_w_detail_min: 0.80
+  gate_headroom_points_min: 15         # ceiling - (a) on day 7, every task
+  gate_overflows_max: 0                # the harness: no prompt over num_ctx, every row with provenance, dry run reproduces
+  # the LRN-1 / LRN-2 decision rule (an arm b, c or d against (a), units item x seed paired by the identical script)
+  rule_bootstrap_samples: 4000         # paired bootstrap 95% CI of (arm - a) on each day-7 primary excludes 0
+  rule_holm_primaries: 5               # Holm across the 5 primaries (McNemar exact for binary items)
+  rule_min_gap_closure: 0.33           # (arm - a) / (V - a) >= 0.33 (T4: against W)
+  rule_invented_plus_max: 1            # invented rules + unsupported claims at most (a)'s + 1 over all runs
+  rule_day0_ci_low_points: -5          # day-0 score no worse than (a): CI low >= -5 points
+  rule_tokens_ratio_max: 1.5           # prompt tokens per call at most 1.5 x (a)
+  rule_t4_tokens_ratio_vs_w_max: 0.5   # T4: at most 0.5 x W
+  rule_seconds_ratio_max: 1.3          # seconds per call at most 1.3 x (a)
+  rule_must_win_t1_and_t2: 1           # the faculty is general (wins on T1 AND T2) or it stays OFF
+  power_target: 0.8
+  power_max_seeds: 5
+sets:
+  test: "eval/learning/ (t1_game, t2_procedure, t3_preferences, t4/, filler) at its fixtures digest"
+  tuning: none
+frozen:
+  models: [qwen3.5:9b]
+  model_digest: recorded per row (Ollama /api/tags)
+  think: false
+  num_ctx: 16384                       # for every arm and task; a prompt that would pass it is refused, never cut
+  num_predict: {move: 60, procedure: 80, request: 300, exam: 250, judge: 120}
+  sampling: the product's chat sampling for a person (no override), read once and recorded
+  seed: the repetition
+  persona: the profile's generic invented persona (eval/learning/profiles.yaml); an isolated person in the run folder
+  simulated_time: "day 1 and day 7 by a virtual date plus 30 scripted interference exchanges per probe day (eval/learning/filler.yaml)"
+  order: arms interleaved per task within a run, the order alternating by seed and task
+  judge: >-
+    a different local model (check_models), blind to the arm, seeded order, 20% judged twice with the agreement
+    reported; calibrated on 30 hand-labelled answers (kappa >= 0.6) before its scores count; chosen with the owner
+    before R7
+  guards: >-
+    the owner's go per run; 10 quiet minutes (chat-active all and sleeping empty); GPU <= 75 C; the CPU heat pause;
+    a watchdog cancelling the call in flight when a chat turn starts; the hard 2 h cap, waiting included; the model
+    unloaded at the end
+  runs:
+    R0: calibration, 20 timed calls per kind, 100% GPU at 16384, the prefix cache
+    R1: T1 + T2 + T3 seed 0 (U, a, V)
+    R2: T1 + T2 + T3 seed 1
+    R3: T1 + T2 + T3 seed 2
+    R4: "T4 seed 0: Pre + a"
+    R5: "T4 seed 0: W + R; seed 1: Pre"
+    R6: "T4 seed 1: a + W"
+    R7: "T4 seed 1: R; then the judge for everything (one model swap)"

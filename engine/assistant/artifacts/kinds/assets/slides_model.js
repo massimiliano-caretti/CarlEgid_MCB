@@ -1,0 +1,191 @@
+// The slides kind, the deck in the page: the model read from the editor's island, a slide's markup by its layout (the
+// same as slides_layouts.py), layout changes that keep the text, and the outline written back as slides.md (the
+// rules of slides_model.py: comment lines for layout, align, size, theme, accent) or slides.json.
+//
+//   CarlEgidSlideModel.create(data)               the deck: {title, theme, accent, format, system, slides: [slide]}
+//   CarlEgidSlideModel.blank(layout)              a new empty slide; .copy(slide) a duplicate
+//   CarlEgidSlideModel.setLayout(slide, layout)   the text moved into the new layout's regions (none lost: kept aside)
+//   CarlEgidSlideModel.element(doc, slide, index, options)   <section class="slide"> ({placeholder(name), editable})
+//   CarlEgidSlideModel.toMarkdown(deck) / toJSON(deck)        the outline text (regions' Markdown in slide.md)
+// A slide: {id, layout, align, size, image, image_alt, md: {region: Markdown}, html: {region: safe HTML}, notes,
+// notesHtml, stale: {region: true}}; html comes from the engine's render (or the user's own typing), md is written
+// again only for the stale regions (md_convert.js), so an untouched region keeps its Markdown as it was.
+// Pure apart from element(): runs in node for the tests.
+(function (root) {
+  "use strict";
+  var LAYOUTS = {
+    "title": ["title", "subtitle"], "content": ["title", "body"], "two-column": ["title", "left", "right"],
+    "image-text": ["title", "body"], "section": ["title", "subtitle"], "quote": ["quote", "attribution"],
+    "big-number": ["title", "number", "caption"]
+  };
+  var INLINE = { title: 1, attribution: 1, number: 1, caption: 1 };
+  var CARRY = {          // where a region's text comes from when the new layout has it and the old one did not
+    body: ["left", "quote", "subtitle", "caption", "right"], left: ["body", "quote", "subtitle"],
+    right: [], quote: ["body", "left", "subtitle", "title"], subtitle: ["body", "caption", "left"],
+    caption: ["subtitle", "body"], title: [], number: [], attribution: []
+  };
+  var BLOCKY = /^\s*(?:[-*+]\s|\d{1,9}[.)]\s|\||```|~~~|>|!\[)/;
+  var HEADING = /^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+  var counter = 0;
+
+  function id() { counter += 1; return "s" + counter + "-" + Math.random().toString(36).slice(2, 7); }
+  function own(object, key) { return Object.prototype.hasOwnProperty.call(object, key); }
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+
+  function slideFrom(item) {
+    return {
+      id: id(), layout: LAYOUTS[item.layout] ? item.layout : "content", align: item.align || "left",
+      size: item.size | 0, image: item.image || "", image_alt: item.image_alt || "", md: clone(item.md || {}),
+      html: clone(item.html || {}), notes: item.notes || "", notesHtml: item.notesHtml || "", stale: {}
+    };
+  }
+  function create(data) {
+    data = data || {};
+    if (data.layouts) LAYOUTS = data.layouts;
+    if (data.inline) { INLINE = {}; data.inline.forEach(function (name) { INLINE[name] = 1; }); }
+    return { title: data.title || "", theme: data.theme || "warm", accent: data.accent || "", format: data.format || "md",
+             system: data.system || "", slides: (data.slides || []).map(slideFrom) };
+  }
+  function blank(layout) { return slideFrom({ layout: layout || "content" }); }
+  function copy(slide) { var made = clone(slide); made.id = id(); return made; }
+
+  function filled(slide, name) { return !!((slide.md[name] || "").trim() || (slide.html[name] || "").trim()); }
+  function setLayout(slide, layout) {
+    if (!LAYOUTS[layout] || slide.layout === layout) return slide;
+    var before = LAYOUTS[slide.layout] || [], after = LAYOUTS[layout];
+    after.forEach(function (name) {
+      if (filled(slide, name)) return;
+      var from = (CARRY[name] || []).filter(function (other) {
+        return before.indexOf(other) >= 0 && after.indexOf(other) < 0 && filled(slide, other);
+      })[0];
+      if (!from) return;
+      slide.md[name] = slide.md[from] || "";
+      slide.html[name] = slide.html[from] || "";
+      if (slide.stale[from]) slide.stale[name] = true;
+      delete slide.md[from]; delete slide.html[from]; delete slide.stale[from];
+    });
+    slide.layout = layout;
+    return slide;
+  }
+
+  // ----- the outline written back (mirrors slides_model.py body_markdown / deck_markdown / deck_json) ----------
+  function text(slide, name) { return String(slide.md[name] || "").trim(); }
+  function bodyMarkdown(slide) {
+    var get = function (name) { return text(slide, name); };
+    var head = get("title") && slide.layout !== "quote" ? ["# " + get("title")] : [];
+    var parts;
+    if (slide.layout === "title" || slide.layout === "section") parts = head.concat([get("subtitle")]);
+    else if (slide.layout === "two-column") parts = head.concat([get("left"), "<!-- column -->", get("right")]);
+    else if (slide.layout === "image-text") {
+      parts = head.concat(slide.image ? ["![" + (slide.image_alt || "") + "](" + slide.image + ")"] : []).concat([get("body")]);
+    } else if (slide.layout === "quote") {
+      var quoted = get("quote") ? get("quote").split("\n").map(function (line) { return line.trim() ? "> " + line : ">"; }).join("\n") : "";
+      parts = [quoted, get("attribution") ? "— " + get("attribution") : ""];
+    } else if (slide.layout === "big-number") parts = head.concat([get("number"), get("caption")]);
+    else parts = head.concat([get("body")]);
+    return parts.filter(function (part) { return part; }).join("\n\n").trim();
+  }
+  function titleAndRest(lines) {
+    for (var at = 0; at < lines.length; at++) {
+      if (!lines[at].trim()) continue;
+      var match = HEADING.exec(lines[at]);
+      return match ? [match[1], lines.slice(at + 1)] : ["", lines];
+    }
+    return ["", lines];
+  }
+  function autoLayout(index, title, rest) {
+    var lines = rest.split("\n").filter(function (line) { return line.trim(); });
+    if (index === 0 && title && lines.length <= 3 && !lines.some(function (line) { return BLOCKY.test(line); })) return "title";
+    if (index > 0 && title && !lines.length) return "section";
+    return "content";
+  }
+  function toMarkdown(deck) {
+    return deck.slides.map(function (slide, index) {
+      var body = bodyMarkdown(slide), split = titleAndRest(body.split("\n"));
+      var settings = slide.layout === autoLayout(index, split[0], split[1].join("\n")) ? [] : ["layout: " + slide.layout];
+      if (slide.align && slide.align !== "left") settings.push("align: " + slide.align);
+      if (slide.size) settings.push("size: " + slide.size);
+      if (index === 0 && deck.theme && deck.theme !== "warm") settings.push("theme: " + deck.theme);
+      if (index === 0 && deck.accent) settings.push("accent: " + deck.accent);
+      var lines = [];
+      if (body.indexOf("# ") === 0) {
+        var cut = body.indexOf("\n");
+        lines.push(cut < 0 ? body : body.slice(0, cut));
+        body = cut < 0 ? "" : body.slice(cut + 1).trim();
+      }
+      if (settings.length) lines.push("<!-- " + settings.join("; ") + " -->");
+      if (body) lines.push("", body);
+      if ((slide.notes || "").trim()) lines.push("", "Notes: " + slide.notes.trim());
+      return lines.join("\n").trim();
+    }).join("\n\n---\n\n") + "\n";
+  }
+  function toJSON(deck) {
+    var out = { title: deck.title || "", theme: deck.theme || "warm" };
+    if (deck.accent) out.accent = deck.accent;
+    if (deck.system) out.system = deck.system;
+    out.slides = deck.slides.map(function (slide) {
+      var item = { layout: slide.layout };
+      (LAYOUTS[slide.layout] || []).forEach(function (name) { if (text(slide, name)) item[name] = text(slide, name); });
+      if (slide.layout === "image-text" && slide.image) { item.image = slide.image; item.image_alt = slide.image_alt || ""; }
+      if ((slide.notes || "").trim()) item.notes = slide.notes.trim();
+      if (slide.align && slide.align !== "left") item.align = slide.align;
+      if (slide.size) item.size = slide.size;
+      return item;
+    });
+    return out;
+  }
+
+  // ----- a slide's markup (slides_layouts.py slide_html) ----------------------------------------------------------
+  function element(doc, slide, index, options) {
+    options = options || {};
+    var section = doc.createElement("section");
+    section.className = "slide";
+    section.setAttribute("data-layout", slide.layout);
+    section.setAttribute("data-align", slide.align || "left");
+    section.setAttribute("data-size", String(slide.size | 0));
+    section.setAttribute("aria-roledescription", "slide");
+    var plainTitle = String(slide.md.title || "").replace(/[*_`~=+\\]/g, "").trim();
+    section.setAttribute("aria-label", (index + 1) + ". " + (plainTitle || (options.slideLabel ? options.slideLabel(index + 1) : "Slide " + (index + 1))));
+    var inner = doc.createElement("div");
+    inner.className = "slide-inner";
+    (LAYOUTS[slide.layout] || []).forEach(function (name) {
+      var region = doc.createElement(name === "title" ? "h1" : "div");
+      region.className = "sl-r sl-" + name;
+      region.setAttribute("data-region", name);
+      region.innerHTML = slide.html[name] || "";        // the engine's safe HTML, or what the user typed here
+      if (options.placeholder) region.setAttribute("data-ph", options.placeholder(name));
+      if (options.editable) {
+        region.setAttribute("contenteditable", "true");
+        region.setAttribute("role", "textbox");
+        if (!INLINE[name]) region.setAttribute("aria-multiline", "true");
+        if (options.placeholder) region.setAttribute("aria-label", options.placeholder(name));
+      }
+      inner.appendChild(region);
+    });
+    if (slide.layout === "image-text") {
+      var figure = doc.createElement("figure");
+      figure.className = "sl-figure";
+      figure.setAttribute("data-region", "image");
+      if (slide.image) {
+        var image = doc.createElement("img");
+        image.setAttribute("src", slide.image);
+        image.setAttribute("alt", slide.image_alt || "");
+        figure.appendChild(image);
+      } else if (options.placeholder) figure.setAttribute("data-ph", options.placeholder("image"));
+      if (options.editable) { figure.setAttribute("tabindex", "0"); figure.setAttribute("role", "button"); }
+      inner.appendChild(figure);
+    }
+    section.appendChild(inner);
+    var notes = doc.createElement("aside");
+    notes.className = "notes";
+    notes.innerHTML = slide.notesHtml || "";
+    section.appendChild(notes);
+    return section;
+  }
+
+  var api = { LAYOUTS: function () { return LAYOUTS; }, INLINE: function () { return INLINE; }, create: create,
+              blank: blank, copy: copy, setLayout: setLayout, toMarkdown: toMarkdown, toJSON: toJSON,
+              bodyMarkdown: bodyMarkdown, element: element, own: own };
+  root.CarlEgidSlideModel = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,146 @@
+"""
+Backend and memory choices of a fine-tuning plan (scripts/training/lora_backends.py, lora_memory.py; I213 A1, A5,
+A7) with fake facts: which backend, why, what is missing and the command to install it (never run), the optimizer
+and the allocator only where they work, the chunked loss in the memory estimate, --backend on the command line.
+"""
+
+from __future__ import annotations
+
+import importlib
+from types import SimpleNamespace
+
+import pytest
+
+from tests.support.script_folders import add_script_folders
+
+add_script_folders("training")
+backends = importlib.import_module("lora_backends")
+memory = importlib.import_module("lora_memory")
+trainer = importlib.import_module("train_lora")
+
+BASE = {"torch": "2.11.0", "transformers": "5.15.0", "peft": "0.21.2", "accelerate": "1.15.0", "bitsandbytes": "0.50.2"}
+
+
+def env(**extra):
+    return trainer.EnvFacts("/env/bin/python", {**BASE, **extra})
+
+
+def hardware(backend="cuda", free_mb=7000):
+    gpus = [] if backend == "cpu" else [trainer.GpuFacts("GPU", free_mb + 500, free_mb, 8.6, True)]
+    return trainer.HardwareFacts(vendor={"cuda": "nvidia", "hip": "amd"}.get(backend, "none"), gpus=gpus,
+                                 ram_mb=32000, backend=backend)
+
+
+def model(vocab=151936):
+    return trainer.ModelFacts(path="/m", params_b=1.5, n_layers=28, hidden=1536, vocab=vocab, context_length=32768)
+
+
+DATA = trainer.DatasetFacts(train=200, validation=20, p95_tokens=3000, max_tokens=9000)
+
+
+def test_auto_is_carlegid_with_the_chunked_loss_and_the_cuda_allocator():
+    choice = backends.choose(backends.TrainingOptions(), env(), hardware())
+    assert choice.backend == "carlegid" and "no measured comparison" in choice.reason and not choice.refusal
+    assert choice.chunked_loss and not choice.packing and choice.optim == "" and choice.recompute == "all"
+    assert choice.alloc_env == {"PYTORCH_ALLOC_CONF": "expandable_segments:True"}
+
+
+@pytest.mark.parametrize("backend", ["hip", "xpu", "mps", "cpu"])
+def test_no_allocator_setting_where_it_is_not_known_to_work(backend):
+    assert backends.allocator_env(backend, "2.11") == {}
+    choice = backends.choose(backends.TrainingOptions(optimizer="paged_8bit"), env(), hardware(backend))
+    assert choice.alloc_env == {} and choice.optim == "" and any("bitsandbytes" in n for n in choice.notes)
+
+
+def test_older_torch_reads_the_cuda_named_variable():
+    assert backends.allocator_env("cuda", "2.4.1") == {"PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
+
+
+def test_eight_bit_optimizers_only_with_bitsandbytes_on_nvidia():
+    paged = backends.choose(backends.TrainingOptions(optimizer="paged_8bit"), env(), hardware())
+    assert paged.optim == "paged_adamw_8bit"
+    plain = backends.TrainingOptions(optimizer="8bit")
+    assert backends.choose(plain, env(), hardware()).optim == "adamw_bnb_8bit"
+    without = trainer.EnvFacts("/env/bin/python", {k: v for k, v in BASE.items() if k != "bitsandbytes"})
+    assert backends.choose(plain, without, hardware()).optim == ""
+
+
+def test_the_peft_baseline_switches_nothing_on():
+    options = backends.TrainingOptions(backend="peft", packing=True, optimizer="paged_8bit", recompute="auto")
+    choice = backends.choose(options, env(), hardware())
+    assert (choice.chunked_loss, choice.packing, choice.optim, choice.alloc_env, choice.recompute) == \
+        (False, False, "", {}, "all")
+
+
+def test_missing_liger_and_unsloth_are_reported_with_the_install_never_run():
+    liger = backends.choose(backends.TrainingOptions(backend="liger"), env(), hardware())
+    assert "liger-kernel is not installed" in liger.refusal and liger.install == [
+        "/env/bin/python -m pip install liger-kernel   # BSD-2-Clause"]
+    assert "Triton" in backends.choose(backends.TrainingOptions(backend="liger"), env(), hardware("cpu")).refusal
+    found = backends.choose(backends.TrainingOptions(backend="liger"), env(liger_kernel="0.6.1"), hardware())
+    assert not found.refusal and found.liger and not found.chunked_loss and backends.estimate_chunked(found)
+    unsloth = backends.choose(backends.TrainingOptions(backend="unsloth"), env(unsloth="2026.10"), hardware())
+    assert "unsloth_zoo not installed" in unsloth.refusal and unsloth.install[0].startswith("conda create")
+    ready = backends.choose(backends.TrainingOptions(backend="unsloth"), env(unsloth="1", unsloth_zoo="1"), hardware())
+    assert not ready.refusal
+    assert "NVIDIA" in backends.choose(backends.TrainingOptions(backend="unsloth"), env(), hardware("hip")).refusal
+
+
+def test_packing_needs_a_boundary_aware_transformers():
+    on = backends.choose(backends.TrainingOptions(packing=True), env(), hardware())
+    assert on.packing
+    old = backends.choose(backends.TrainingOptions(packing=True), env(transformers="4.46.0"), hardware())
+    assert not old.packing and any("grouped by length" in note for note in old.notes)
+
+
+def test_options_come_from_the_settings_and_bad_values_fall_back():
+    settings = SimpleNamespace(mlresearch=SimpleNamespace(training_backend="nonsense", training_packing=True,
+                                                          training_optimizer="paged_8bit", training_recompute="x"))
+    options = backends.options_of(settings)
+    assert (options.backend, options.packing, options.optimizer, options.recompute, options.chunked_loss) == \
+        ("auto", True, "paged_8bit", "all", True)
+    from engine.core.settings import MlResearchSettings
+    assert backends.options_of(SimpleNamespace(mlresearch=MlResearchSettings())) == backends.TrainingOptions()
+
+
+def test_the_estimate_learns_the_chunked_logits():
+    facts = model()
+    full = memory.estimate_mb(facts, "none", 4096, 1, 16)
+    chunked = memory.estimate_mb(facts, "none", 4096, 1, 16, chunked=True)
+    saved = full - chunked
+    assert saved > 4000                                   # 4096 x 151936 fp32 logits + gradient: ~4.6 GB
+    assert memory.logits_bytes(4096, 1536, 151936, True) < memory.logits_bytes(4096, 1536, 151936, False) / 20
+
+
+def test_the_plan_records_the_backend_and_fits_more_with_the_chunked_loss():
+    small_gpu = hardware(free_mb=6500)
+    chunked = trainer.plan_training(small_gpu, env(), model(), DATA)
+    plain = trainer.plan_training(small_gpu, env(), model(), DATA, options=backends.TrainingOptions(backend="peft"))
+    assert chunked.ok and plain.ok and chunked.backend == "carlegid" and plain.backend == "peft"
+    assert chunked.chunked_loss and not plain.chunked_loss
+    assert chunked.seq_len * chunked.batch_size > plain.seq_len * plain.batch_size or chunked.method == "lora" != plain.method
+    refused = trainer.plan_training(small_gpu, env(), model(), DATA, options=backends.TrainingOptions(backend="liger"))
+    assert not refused.ok and refused.reason.startswith("backend liger:") and "liger-kernel" in refused.install[-1]
+    selective = trainer.plan_training(hardware(free_mb=20000), env(), model(), DATA,
+                                      options=backends.TrainingOptions(recompute="auto"))
+    assert selective.ok and selective.full_layers > 0 and selective.estimated_mb <= selective.budget_mb
+
+
+def test_the_command_line_backend_and_the_plan_line(tmp_path, capsys):
+    import json
+    folder = tmp_path / "base"
+    folder.mkdir()
+    (folder / "config.json").write_text(json.dumps({"model_type": "qwen2", "num_hidden_layers": 28, "hidden_size": 1536,
+                                                    "vocab_size": 151936, "max_position_embeddings": 32768,
+                                                    "torch_dtype": "bfloat16"}))
+    with (folder / "model.safetensors").open("wb") as handle:
+        handle.truncate(3 * 10 ** 9)
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "train.jsonl").write_text(json.dumps({"messages": [{"role": "user", "content": "x" * 400}]}) + "\n")
+    code = trainer.main(["--base-model", str(folder), "--data", str(data), "--backend", "unsloth"],
+                        hardware=hardware(), env=env())
+    out = capsys.readouterr().out
+    assert code == 2 and "backend unsloth" in out and "conda create -n carlegid_unsloth" in out
+    assert trainer.main(["--base-model", str(folder), "--data", str(data)], hardware=hardware(), env=env()) == 0
+    assert "Backend: carlegid" in capsys.readouterr().out

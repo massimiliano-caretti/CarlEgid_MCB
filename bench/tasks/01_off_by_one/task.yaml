@@ -1,0 +1,4 @@
+title: Bug in una somma di intervallo
+prompt: I test in test_mathutils.py falliscono. Trova il bug in mathutils.py e correggilo,
+  poi verifica che i test passino.
+check: pytest

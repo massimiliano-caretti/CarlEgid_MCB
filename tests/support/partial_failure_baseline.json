@@ -1,0 +1,14 @@
+{
+ "engine/domains/arts/music/voice.py": 1,
+ "engine/domains/computing/julia/session.py": 3,
+ "engine/domains/computing/sysadmin/disks.py": 2,
+ "engine/domains/computing/sysadmin/network.py": 1,
+ "engine/domains/engineering/electronics/instruments.py": 1,
+ "engine/domains/engineering/vehicles/dtc.py": 1,
+ "engine/domains/everyday/travel/bookings.py": 1,
+ "engine/domains/humanities/teacher/reading.py": 1,
+ "engine/domains/science/chemistry/molecules.py": 1,
+ "engine/domains/science/chemistry/tools/molar_mass.py": 1,
+ "engine/domains/science/mlresearch/registry.py": 1,
+ "engine/domains/science/physics/constants.py": 1
+}

@@ -1,0 +1,140 @@
+ CarlEgid.md                  | 24 ++++++++++++++
+ orders/model.py              | 11 +++++--
+ tests/test_order_discount.py | 74 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 107 insertions(+), 2 deletions(-)
+
+diff --git a/CarlEgid.md b/CarlEgid.md
+new file mode 100644
+index 0000000..4877839
+--- /dev/null
++++ b/CarlEgid.md
+@@ -0,0 +1,24 @@
++# 007_D_micro_m04_order_discount
++
++<!-- Written by CarlEgid from the project files: correct it and add what helps, CarlEgid reads it at the start of every chat on this project. While this line stays, CarlEgid adds the sections it lacks; remove it and the file is only yours. -->
++
++## Overview
++- Languages: Python
++- Tests: pytest (use run_tests)
++- Git: yes
++
++## Commands
++- test: `python -m pytest`
++
++## Layout
++- orders/ - 3 Python files
++- tests/ - 2 Python files
++
++## Conventions
++- Python indentation: 4 spaces
++- Tests: pytest functions in tests/ (test_*.py)
++
++## Critical modules
++- orders/model.py - imported by 2 files, 19 calls from other files, changed in 1 recent commits
++- orders/__init__.py - imported by 2 files, changed in 1 recent commits
++- orders/report.py - imported by 1 files, 1 calls from other files, changed in 1 recent commits
+diff --git a/orders/model.py b/orders/model.py
+index ecf33b8..3fca1be 100644
+--- a/orders/model.py
++++ b/orders/model.py
+@@ -1,4 +1,4 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ 
+ 
+ @dataclass
+@@ -6,6 +6,13 @@ class Order:
+     sku: str
+     qty: int
+     unit_price: float
++    discount_pct: float = field(default=0.0)
++
++    def __post_init__(self):
++        """Validate discount_pct is between 0 and 100 (inclusive)."""
++        if not (0 <= self.discount_pct <= 100):
++            raise ValueError(f"discount_pct must be between 0 and 100, got {self.discount_pct}")
+ 
+     def total(self) -> float:
+-        return self.qty * self.unit_price
++        """Calculate total with discount applied."""
++        return round(self.qty * self.unit_price * (1 - self.discount_pct / 100), 2)
+diff --git a/tests/test_order_discount.py b/tests/test_order_discount.py
+new file mode 100644
+index 0000000..eca96d2
+--- /dev/null
++++ b/tests/test_order_discount.py
+@@ -0,0 +1,74 @@
++"""Tests for Order discount_pct field and validation."""
++
++import pytest
++from orders import Order
++
++
++def test_order_default_discount():
++    """Normal case: Order with default discount (0) should work as before."""
++    order = Order("widget", 3, 10.0)
++    assert order.discount_pct == 0
++    assert order.total() == 30.0
++
++
++def test_order_with_discount_25():
++    """Normal case: Order with 25% discount."""
++    order = Order("widget", 4, 10.0, discount_pct=25)
++    assert order.discount_pct == 25
++    # Total should be qty * unit_price * (1 - discount/100)
++    expected_total = round(4 * 10.0 * (1 - 25 / 100), 2)
++    assert order.total() == expected_total
++
++
++def test_order_discount_zero():
++    """Edge case: Order with 0% discount should equal no discount."""
++    order = Order("widget", 5, 8.0, discount_pct=0)
++    assert order.discount_pct == 0
++    assert order.total() == round(5 * 8.0, 2)
++
++
++def test_order_discount_hundred():
++    """Edge case: Order with 100% discount (free)."""
++    order = Order("widget", 3, 20.0, discount_pct=100)
++    assert order.discount_pct == 100
++    assert order.total() == round(3 * 20.0 * (1 - 100 / 100), 2)
++
++
++def test_order_negative_discount_raises():
++    """Negative case: discount < 0 should raise ValueError."""
++    with pytest.raises(ValueError, match="discount_pct must be between"):
++        Order("widget", 2, 5.0, discount_pct=-10)
++
++
++def test_order_discount_over_100_raises():
++    """Negative case: discount > 100 should raise ValueError."""
++    with pytest.raises(ValueError, match="discount_pct must be between"):
++        Order("widget", 2, 5.0, discount_pct=150)
++
++
++def test_order_boundary_discount_99():
++    """Edge case: discount at boundary 99."""
++    order = Order("widget", 2, 10.0, discount_pct=99)
++    assert order.discount_pct == 99
++    expected_total = round(2 * 10.0 * (1 - 99 / 100), 2)
++    assert order.total() == expected_total
++
++
++def test_order_boundary_discount_1():
++    """Edge case: discount at boundary 1."""
++    order = Order("widget", 2, 10.0, discount_pct=1)
++    assert order.discount_pct == 1
++    expected_total = round(2 * 10.0 * (1 - 1 / 100), 2)
++    assert order.total() == expected_total
++
++
++def test_order_boundary_discount_999():
++    """Negative case: discount > 100 should raise ValueError."""
++    with pytest.raises(ValueError, match="discount_pct must be between"):
++        Order("widget", 2, 5.0, discount_pct=999)
++
++
++def test_order_boundary_discount_minus_1():
++    """Negative case: negative discount should raise ValueError."""
++    with pytest.raises(ValueError, match="discount_pct must be between"):
++        Order("widget", 2, 5.0, discount_pct=-1)

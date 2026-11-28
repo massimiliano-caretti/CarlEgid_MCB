@@ -1,0 +1,251 @@
+/* =====================================================================
+   Artifacts ("Artefatti"): the panel beside the chat, its header and menus, the Code view, the sidebar entry and the
+   chat card (the page and its cards: artifacts_page.css). Their tokens (--art-*) derive from the app's warm ones
+   (tokens.css), so they follow the theme switch (data-theme) and the system's preference with the rest of the app.
+   ===================================================================== */
+
+:root {
+  /* derived from the app's warm tokens (tokens.css): the section follows the theme with the rest of the app */
+  --art-bg: var(--bg-app);
+  --art-surface: var(--bg-elevated);
+  --art-surface-2: var(--bg-hover);
+  --art-border: var(--border);
+  --art-border-soft: var(--border-soft);
+  --art-text: var(--text);
+  --art-text-soft: var(--text-soft);
+  --art-muted: var(--text-muted);
+  --art-accent: var(--accent);
+  --art-accent-strong: var(--accent-strong);
+  --art-accent-soft: var(--accent-soft);
+  --art-on-accent: var(--on-accent);
+  --art-code-bg: var(--bg-code);
+  --art-shadow: var(--shadow);
+  --art-radius: 10px;
+  --art-radius-lg: 12px;
+  /* their own: notices and the syntax colours of the Code view */
+  --art-warning-bg: rgba(226, 170, 74, .14);
+  --art-error-bg: rgba(222, 104, 86, .14);
+  --art-error: #ee8d7c;
+  --art-tok-comment: #8f8577; --art-tok-string: #b7c98a; --art-tok-number: #e3a96f; --art-tok-keyword: #e08f73;
+  --art-tok-tag: #e6b26b; --art-tok-attr: #9fc0d8; --art-tok-heading: #e9a07c;
+}
+:root[data-theme="light"] {
+  --art-warning-bg: rgba(214, 150, 40, .14); --art-error-bg: rgba(196, 72, 52, .1); --art-error: #b0402c;
+  --art-tok-comment: #8a7f70; --art-tok-string: #5f7a2e; --art-tok-number: #b35f1e; --art-tok-keyword: #a8452c;
+  --art-tok-tag: #96591a; --art-tok-attr: #3d6f8f; --art-tok-heading: #a2522f;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --art-warning-bg: rgba(214, 150, 40, .14); --art-error-bg: rgba(196, 72, 52, .1); --art-error: #b0402c;
+    --art-tok-comment: #8a7f70; --art-tok-string: #5f7a2e; --art-tok-number: #b35f1e; --art-tok-keyword: #a8452c;
+    --art-tok-tag: #96591a; --art-tok-attr: #3d6f8f; --art-tok-heading: #a2522f;
+  }
+}
+
+/* ---------------------------------------------------------------- the panel beside the chat */
+.artifact-panel {
+  position: relative;
+  flex: none;
+  width: min(48vw, 760px);
+  min-width: 340px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--art-border);
+  background: var(--art-bg);
+  color: var(--art-text);
+}
+.artifact-panel[hidden] { display: none; }
+.artifact-panel.fullscreen { position: fixed; inset: 0; width: 100% !important; z-index: 50; border-left: none; }
+.artifact-panel.resizing { user-select: none; }
+.artifact-panel.resizing .artifact-frame { pointer-events: none; }       /* the frame would swallow the drag */
+.artifact-panel-resizer { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; }
+.artifact-panel-resizer::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .15s; }
+.artifact-panel-resizer:hover::after, .artifact-panel-resizer:focus-visible::after, .artifact-panel.resizing .artifact-panel-resizer::after { background: var(--art-accent); }
+.artifact-panel.fullscreen .artifact-panel-resizer { display: none; }
+.artifact-panel-body, .artifact-viewer-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+
+/* The header: title on the left, the tools on the right */
+.artifact-header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--art-border-soft); min-height: 56px; }
+.artifact-heading { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.artifact-kind-icon { display: inline-flex; width: 32px; height: 32px; flex: none; align-items: center; justify-content: center;
+  border-radius: 8px; background: var(--art-accent-soft); color: var(--art-accent); }
+.artifact-kind-icon svg { width: 18px; height: 18px; }
+.artifact-heading-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.artifact-title { margin: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artifact-subtitle { font-size: 12px; color: var(--art-muted); }
+.artifact-header-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.artifact-tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; min-width: 32px; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--art-text-soft);
+  font-size: 13px; transition: background .15s, color .15s, border-color .15s;
+}
+.artifact-tool:hover:not(:disabled) { background: var(--art-surface-2); color: var(--art-text); }
+.artifact-tool:disabled { opacity: .35; cursor: default; }
+.artifact-tool:focus-visible, .artifact-segment:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 1px; }
+.artifact-tool svg { width: 16px; height: 16px; }
+.artifact-tool.compact { height: 26px; min-width: 26px; padding: 0 4px; }
+.artifact-tool.primary { background: var(--art-accent); color: var(--art-on-accent); padding: 0 12px; }
+.artifact-tool.primary:hover:not(:disabled) { background: var(--art-accent-strong); color: var(--art-on-accent); }
+.artifact-tool[aria-pressed="true"] { color: var(--art-accent); }
+.artifact-version-switch { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; margin-right: 4px; }
+.artifact-version-label { font-size: 12.5px; color: var(--art-text-soft); min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+.artifact-segmented { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--art-surface-2); margin-right: 4px; }
+.artifact-segment { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: none; border-radius: 7px;
+  background: transparent; color: var(--art-muted); font-size: 13px; }
+.artifact-segment svg { width: 15px; height: 15px; }
+.artifact-segment.on { background: var(--art-surface); color: var(--art-text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+
+/* Banners: an older version, the page's error */
+.artifact-version-banner, .artifact-error-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 8px 12px;
+  border-radius: var(--art-radius); font-size: 13px; color: var(--art-text); }
+.artifact-version-banner { background: var(--art-warning-bg); }
+.artifact-version-banner svg { width: 16px; height: 16px; color: var(--art-muted); }
+.artifact-version-banner > span { flex: 1; min-width: 180px; }
+.artifact-error-bar { flex-direction: column; align-items: stretch; background: var(--art-error-bg); }
+.artifact-error-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.artifact-error-row > svg { width: 16px; height: 16px; color: var(--art-error); }
+.artifact-error-title { flex: 1; font-weight: 600; color: var(--art-error); }
+.artifact-error-text { margin: 0; max-height: 160px; overflow: auto; padding: 8px; border-radius: 8px; background: var(--art-code-bg);
+  font: 12px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.artifact-version-banner[hidden], .artifact-error-bar[hidden], .artifact-error-text[hidden] { display: none; }
+
+/* The stage: the frame or the code, the history and comments beside them */
+.artifact-stage { position: relative; display: flex; gap: 8px; flex: 1; min-height: 0; padding: 10px 12px 12px; }
+.artifact-frame { flex: 1; min-width: 0; height: 100%; border: 1px solid var(--art-border-soft); border-radius: var(--art-radius);
+  background: #fff; }              /* a page without its own background reads as a browser page in both themes */
+.artifact-frame[hidden], .artifact-code-host[hidden] { display: none; }
+.artifact-code-host { flex: 1; min-width: 0; display: flex; min-height: 0; }
+.artifact-code { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--art-border-soft);
+  border-radius: var(--art-radius); background: var(--art-code-bg); overflow: hidden; }
+.artifact-code-path { display: flex; gap: 8px; padding: 6px 12px; font: 12px var(--font-mono); color: var(--art-muted);
+  border-bottom: 1px solid var(--art-border-soft); }
+.artifact-code-body { flex: 1; margin: 0; overflow: auto; font: 12.5px/1.55 var(--font-mono); color: var(--art-text); tab-size: 2; }
+.artifact-code-body code { display: block; min-width: max-content; padding: 6px 0; }
+.artifact-code-line { display: flex; }
+.artifact-code-number { position: sticky; left: 0; flex: none; width: 52px; padding: 0 12px 0 0; text-align: right; color: var(--art-muted);
+  background: var(--art-code-bg); user-select: none; opacity: .75; }
+.artifact-code-text { white-space: pre; padding-right: 16px; }
+.tok-comment { color: var(--art-tok-comment); font-style: italic; }
+.tok-string { color: var(--art-tok-string); }
+.tok-number { color: var(--art-tok-number); }
+.tok-keyword { color: var(--art-tok-keyword); }
+.tok-tag { color: var(--art-tok-tag); }
+.tok-attr { color: var(--art-tok-attr); }
+.tok-heading { color: var(--art-tok-heading); font-weight: 600; }
+.artifact-code-loading { margin: 16px; }
+
+.artifact-side, .artifact-comments-slot {
+  width: 320px; flex: none; overflow-y: auto; padding: 10px 12px;
+  border: 1px solid var(--art-border-soft); border-radius: var(--art-radius); background: var(--art-surface);
+}
+.artifact-side[hidden], .artifact-comments-slot[hidden] { display: none; }
+.artifact-side-header { display: flex; align-items: center; justify-content: space-between; }
+.artifact-side h3 { margin: 6px 0; font-size: 14px; }
+.artifact-versions { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.artifact-versions li { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--art-border-soft); border-radius: 8px; font-size: 13px; }
+.artifact-versions li.current { border-color: var(--art-accent); }
+.artifact-version-actions { display: flex; gap: 6px; }
+.artifact-compare .form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.artifact-compare select { padding: 4px 6px; border: 1px solid var(--art-border); border-radius: 8px; background: var(--art-bg); color: var(--art-text); }
+.artifact-diff { margin: 8px 0 0; padding: 8px; max-height: 50vh; overflow: auto; border-radius: 8px; background: var(--art-code-bg);
+  font: 12px/1.45 var(--font-mono); white-space: pre; }
+.artifact-diff .diff-add { display: block; background: color-mix(in srgb, var(--art-tok-string) 22%, transparent); }
+.artifact-diff .diff-del { display: block; background: color-mix(in srgb, var(--art-error) 22%, transparent); }
+.artifact-diff .diff-hunk, .artifact-diff .diff-meta { display: block; color: var(--art-muted); }
+.artifact-diff .diff-meta { font-weight: 600; }
+.artifact-diff .diff-context { display: block; }
+.artifact-badge { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px;
+  border: 1px solid var(--art-border); color: var(--art-text-soft); margin-left: 6px; }
+
+/* The dialog host (a page without the panel): the viewer's own header replaces the dialog's */
+.dialog.artifact-viewer { width: min(1280px, 100%); height: min(92vh, 960px); padding: 0; background: var(--art-bg); color: var(--art-text); }
+.dialog.artifact-viewer > .dialog-header, .dialog.artifact-viewer > .dialog-footer { display: none; }
+
+/* Menus: Download, "…", the chat's artifacts */
+.artifact-menu { min-width: 240px; max-width: min(340px, calc(100vw - 16px)); max-height: 70vh; overflow-y: auto; padding: 6px;
+  border: 1px solid var(--art-border); border-radius: var(--art-radius-lg); background: var(--art-surface); color: var(--art-text);
+  box-shadow: var(--art-shadow); }
+.context-menu.artifact-menu button.artifact-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px;
+  border-radius: 8px; text-align: left; }
+.context-menu.artifact-menu button.artifact-menu-item:hover { background: var(--art-surface-2); }
+.artifact-menu-item svg { width: 16px; height: 16px; color: var(--art-muted); }
+.artifact-menu-item.danger, .artifact-menu-item.danger svg { color: var(--art-error); }
+.artifact-menu-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.artifact-menu-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-menu-text .muted { font-size: 12px; color: var(--art-muted); }
+.artifact-menu-heading { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--art-muted); }
+
+/* The topbar's list of the chat's artifacts */
+.artifacts-chat-chip svg { width: 16px; height: 16px; }
+.artifact-chat-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; font-size: 11px; line-height: 18px;
+  text-align: center; background: var(--art-accent-soft); color: var(--art-accent); }
+
+/* ---------------------------------------------------------------- sidebar: the pinned artifacts under the entry */
+.artifact-pins { display: flex; flex-direction: column; gap: 1px; max-height: 30vh; overflow-y: auto; padding-left: 14px; }
+.artifact-pins[hidden] { display: none; }
+.artifact-pin-link { padding: 5px 10px; font-size: 13px; color: var(--text-soft); min-width: 0; }
+.artifact-pin-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-pin-link svg, .sidebar-link#open-artifacts svg { flex: none; }
+.artifact-pin-link svg { width: 15px; height: 15px; color: var(--art-accent); }
+
+/* ---------------------------------------------------------------- share */
+.artifact-share-choices { border: 1px solid var(--border); border-radius: var(--art-radius); padding: 8px 12px; margin: 8px 0; }
+.artifact-share-option { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.artifact-share-option > span { display: flex; flex-direction: column; }
+
+/* ---------------------------------------------------------------- chat card */
+.artifact-card { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 10px 12px; max-width: 520px;
+  border: 1px solid var(--art-border); border-radius: var(--art-radius-lg); background: var(--art-surface); color: var(--art-text);
+  transition: border-color .15s, box-shadow .15s; }
+.artifact-card.clickable { cursor: pointer; }
+.artifact-card.clickable:hover { border-color: var(--art-accent); box-shadow: var(--art-shadow); }
+.artifact-card-icon { display: inline-flex; width: 40px; height: 40px; flex: none; align-items: center; justify-content: center;
+  border-radius: var(--art-radius); background: var(--art-accent-soft); color: var(--art-accent); }
+.artifact-card-icon svg { width: 20px; height: 20px; }
+.artifact-card-text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.artifact-card-text .muted { font-size: 12.5px; color: var(--art-muted); }
+.artifact-card-open { display: inline-flex; align-items: center; gap: 4px; flex-direction: row; }
+.artifact-card-open svg { width: 15px; height: 15px; }
+
+/* ---------------------------------------------------------------- phone width: the panel covers the chat */
+@media (max-width: 767px) {
+  .artifact-panel { position: fixed; inset: 0; width: 100% !important; min-width: 0; z-index: 45; border-left: none; }
+  .artifact-panel-resizer { display: none; }
+  .artifact-header { flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .artifact-heading { flex-basis: 100%; }
+  .artifact-header-tools { width: 100%; justify-content: flex-start; }
+  .artifact-segment span, .artifact-tool.primary span { display: none; }
+  .artifact-tool.primary { padding: 0 8px; }
+  .artifact-stage { padding: 8px; }
+  .artifact-side, .artifact-comments-slot { position: absolute; inset: 8px; width: auto; z-index: 2; }
+  .dialog-backdrop:has(.artifact-viewer) { padding: 0; }
+  .dialog.artifact-viewer { height: 100%; max-height: 100vh; border-radius: 0; border: none; }
+  .artifact-card { flex-wrap: wrap; }
+  .artifacts-chat-chip .chip-label { display: none; }
+}
+
+/* ---------------------------------------------------------------- the open artifact in the message box */
+.composer-artifact-chip { display: flex; align-items: center; gap: 2px; width: max-content; min-width: 0; max-width: min(320px, 100%);
+  min-height: 28px; margin: 2px 0 4px; padding: 0 2px 0 9px; box-sizing: border-box; border: 1px solid var(--art-border); border-radius: 999px; background: var(--art-surface);
+  color: var(--art-text-soft); font-size: 12.5px; font-weight: 500; }
+.composer-artifact-chip[hidden] { display: none; }
+.composer-artifact-chip-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.composer-artifact-chip-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-artifact-chip-label svg { width: 14px; height: 14px; flex: none; color: var(--art-accent); }
+.composer-artifact-chip-remove { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none;
+  border: none; border-radius: 50%; background: transparent; color: var(--art-muted); cursor: pointer; }
+.composer-artifact-chip-remove:hover { background: var(--art-surface-2); color: var(--art-text); }
+.composer-artifact-chip-remove svg { width: 12px; height: 12px; }
+/* The artifact being written (artifact_writing.js): the panel's state before the artifact arrives */
+.artifact-writing { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.artifact-writing-clock { margin-left: auto; color: var(--art-muted); font-variant-numeric: tabular-nums; font-size: .9em; }
+.artifact-writing-body { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.artifact-writing-bar { position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; background: var(--art-accent-soft); }
+.artifact-writing-bar::after { content: ""; position: absolute; inset: 0; width: 35%; background: var(--art-accent);
+  animation: artifact-writing 1.4s ease-in-out infinite; }
+@keyframes artifact-writing { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.artifact-writing-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.5 var(--font-mono, ui-monospace, monospace);
+  color: var(--art-text-soft); }
+.artifact-writing-text:empty::before { content: ""; display: block; height: 1.2em; width: 60%; border-radius: 4px; background: var(--art-surface-2); }
+@media (prefers-reduced-motion: reduce) { .artifact-writing-bar::after { animation: none; width: 100%; opacity: .5; } }

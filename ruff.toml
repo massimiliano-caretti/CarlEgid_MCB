@@ -1,0 +1,17 @@
+# Ruff configuration of CarlEgid (lint only; the code is not auto-formatted).
+# The gate is deliberately small and meaningful: `ruff check engine scripts` must report nothing for these rules.
+# Wider rule sets (style, RUF012 on the tools' class-level `parameters` schemas...) are not enforced: those schemas
+# are shared on purpose.
+target-version = "py312"
+line-length = 120
+extend-exclude = ["data", "bench", "integrations/vscode-carlegid", "interface"]
+
+[lint]
+select = [
+    "F",    # pyflakes: undefined / unused names, unused imports and variables
+    "E9",   # syntax errors
+]
+
+[lint.per-file-ignores]
+# Facades of the split modules re-export names on purpose (`# noqa: F401` marks them; tests keep the same style)
+"tests/*" = ["F401", "F811", "F841"]

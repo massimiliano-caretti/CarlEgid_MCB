@@ -1,0 +1,18 @@
+# carlegid-client: the old distribution name of carlegid-sdk, kept as an alias (docs/SDK_PLAN.md section 1).
+# It holds no code: it depends on carlegid-sdk, which provides both import packages (carlegid_sdk and
+# carlegid_client). Install carlegid-sdk first, from this computer's folder (nothing is downloaded for it):
+#     pip install ./integrations/python-client ./integrations/python-client/carlegid-client-alias
+# Its version follows carlegid-sdk's (carlegid_sdk/version.py; tests/clients/test_sdk_package.py checks both).
+[project]
+name = "carlegid-client"
+version = "0.4.0"
+description = "Old name of carlegid-sdk (an alias with no code of its own: it installs carlegid-sdk)"
+requires-python = ">=3.10"
+dependencies = ["carlegid-sdk==0.4.0"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []

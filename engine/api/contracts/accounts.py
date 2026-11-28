@@ -1,0 +1,60 @@
+"""
+Response contracts of the accounts (engine/api/routes/system/auth.py) beyond sign-in: registration, the two-step
+sign-in, the signed-in devices and the owner's user management (sign-in itself: system.SignIn / Me / SignedOut).
+"""
+
+from __future__ import annotations
+
+from engine.api.contracts import Contract
+
+
+class Account(Contract):
+    """An account (engine/security/auth/user_store.py _user_to_dict): never its password or its secret."""
+
+    id: str
+    username: str
+    display_name: str
+    role: str                    # admin | user
+    totp_enabled: bool
+    created_at: str
+    gender: str
+
+
+class AccountListItem(Account):
+    last_seen: str | None        # the most recent use of any of its sessions
+
+
+class Registered(Contract):
+    user: Account
+    token: str
+
+
+class AccountOf(Contract):
+    """The signed-in account after a change of its two-step sign-in."""
+
+    user: Account
+
+
+class TotpSetup(Contract):
+    secret: str
+    uri: str                     # otpauth:// address, also drawn as qr_svg
+    qr_svg: str
+
+
+class SignedInDevice(Contract):
+    """A session of the account (user_store.list_sessions): the id is a prefix of the token's hash."""
+
+    id: str
+    created_at: str
+    last_seen: str
+    user_agent: str
+    address: str
+    current: bool
+
+
+class SessionRevoked(Contract):
+    revoked: bool
+
+
+class SessionsRevoked(Contract):
+    revoked: int                 # how many other devices were signed out

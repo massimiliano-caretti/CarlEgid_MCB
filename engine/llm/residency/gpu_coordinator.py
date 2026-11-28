@@ -1,0 +1,186 @@
+"""
+Coordination of the GPU among several users.
+
+There is only one VRAM: ComfyUI generations (images, video, music) first
+unload the language models from the GPU and then take all of it. With several
+people connected two rules are needed:
+  - requests to the language models can proceed together (shared access)
+  - a generation waits for the requests in progress to finish and then works
+    alone (exclusive access); generations queue up one after the other
+
+Generations take precedence: as soon as one is waiting, new requests
+to the language models wait until it has finished (otherwise it would never
+start with many active chats).
+
+A third, PREEMPTIBLE mode is for background GPU jobs of hours (a fine-tuning run, engine/domains/science/mlresearch/
+training/lease_keeper.py): the lease blocks nobody, the chat requests keep running beside it. When a chat turn needs
+the VRAM (its model is not loaded whole) or a generation takes the GPU, preempt_background asks every holder to give
+the VRAM back (the run checkpoints and pauses) and waits at most the holder's own wait; the holder resumes by itself
+later. While a lease is held, background_holders is not empty: the self's GPU activities wait (one GPU job at a time).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+logger = logging.getLogger(__name__)
+
+
+# --------------------------------------------------------------------------- #
+# Preemptible lease of a background GPU job
+# --------------------------------------------------------------------------- #
+
+class BackgroundLease:
+    def __init__(self, holder: str, wait_s: float):
+        self.holder = holder
+        self.wait_s = max(0.0, float(wait_s))     # how long a preemption waits for this holder to give the VRAM back
+        self.reason = ""
+        self._requested = asyncio.Event()
+        self._yielded = asyncio.Event()
+        self._yielded.set()                       # not holding the VRAM until the holder says so (holding)
+
+    @property
+    def requested(self) -> bool:
+        """A turn or a generation asked for the VRAM: the holder must pause."""
+        return self._requested.is_set()
+
+    def holding(self, value: bool) -> None:
+        """Whether the holder's job has the VRAM now (False: paused or not started, a preemption returns at once)."""
+        if value:
+            self._yielded.clear()
+        else:
+            self._yielded.set()
+
+    def resume(self) -> None:
+        """The holder takes the GPU again: the next preemption asks anew."""
+        self.reason = ""
+        self._requested.clear()
+
+    async def preempt(self, reason: str) -> bool:
+        """Asks the holder to pause; True once it has given way, False when its wait ran out."""
+        if not self._requested.is_set():
+            self.reason = reason
+            self._requested.set()
+        if self._yielded.is_set():
+            return True
+        try:
+            await asyncio.wait_for(self._yielded.wait(), timeout=self.wait_s)
+        except asyncio.TimeoutError:
+            logger.warning("GPU: %s did not give the VRAM back within %.0f s (%s)", self.holder, self.wait_s, reason)
+            return False
+        return True
+
+
+# --------------------------------------------------------------------------- #
+# The coordinator
+# --------------------------------------------------------------------------- #
+
+class GpuCoordinator:
+    def __init__(self):
+        self._condition = asyncio.Condition()
+        self._shared_users = 0            # requests to the language models in progress
+        self._exclusive_active = False    # generation in progress
+        self._exclusive_waiting = 0       # generations in the queue
+        # Other LLM servers holding VRAM (e.g. the optional llama.cpp backend) free it before a generation
+        self._release_hooks: list = []
+        self._leases: dict[str, BackgroundLease] = {}      # preemptible background jobs by holder
+
+    def add_release_hook(self, hook) -> None:
+        """Async callable run when a generation takes the GPU (after the requests in progress have finished)."""
+        if hook not in self._release_hooks:
+            self._release_hooks.append(hook)
+
+    def remove_release_hook(self, hook) -> None:
+        if hook in self._release_hooks:
+            self._release_hooks.remove(hook)
+
+    @property
+    def generation_busy(self) -> bool:
+        """True if a generation is in progress or queued (the chats will have to wait)."""
+        return self._exclusive_active or self._exclusive_waiting > 0
+
+    @property
+    def queued_generations(self) -> int:
+        return self._exclusive_waiting + (1 if self._exclusive_active else 0)
+
+    @property
+    def background_holders(self) -> list[str]:
+        """The background GPU jobs holding a preemptible lease (paused or not)."""
+        return sorted(self._leases)
+
+    @asynccontextmanager
+    async def preemptible(self, holder: str, wait_s: float = 120.0):
+        """A preemptible lease for a background GPU job: it blocks nobody; preempt_background asks it to pause."""
+        lease = BackgroundLease(holder, wait_s)
+        self._leases[holder] = lease
+        try:
+            yield lease
+        finally:
+            if self._leases.get(holder) is lease:
+                del self._leases[holder]
+
+    async def preempt_background(self, reason: str) -> bool:
+        """Every background job gives the VRAM back (each waited for at most its own wait); True when all did."""
+        leases = list(self._leases.values())
+        if not leases:
+            return True
+        results = await asyncio.gather(*(lease.preempt(reason) for lease in leases))
+        return all(results)
+
+    @property
+    def requests_in_progress(self) -> int:
+        """Requests to the language models running now (shared use)."""
+        return self._shared_users
+
+    async def release_all(self) -> int:
+        """
+        Run every release hook (the other LLM servers free their VRAM): the path a generation takes, also used by the
+        self's emergency unload (engine/assistant/personality/backends.py). Returns how many hooks ran without error.
+        """
+        released = 0
+        for hook in list(self._release_hooks):
+            try:
+                await hook()
+                released += 1
+            except Exception as exc:                 # a failed release must not block the caller
+                logger.warning("GPU release hook failed: %s", exc)
+        return released
+
+    @asynccontextmanager
+    async def shared(self):
+        """Shared use: a request to a language model."""
+        async with self._condition:
+            await self._condition.wait_for(lambda: not self._exclusive_active and self._exclusive_waiting == 0)
+            self._shared_users += 1
+        try:
+            yield
+        finally:
+            async with self._condition:
+                self._shared_users -= 1
+                self._condition.notify_all()
+
+    @asynccontextmanager
+    async def exclusive(self):
+        """Exclusive use: a ComfyUI generation."""
+        async with self._condition:
+            self._exclusive_waiting += 1
+            try:
+                await self._condition.wait_for(lambda: not self._exclusive_active and self._shared_users == 0)
+            except BaseException:
+                # Cancelled while queued: the requests it was holding back must be woken up (they wait for
+                # _exclusive_waiting == 0 and nobody else may notify them)
+                self._exclusive_waiting -= 1
+                self._condition.notify_all()
+                raise
+            self._exclusive_waiting -= 1
+            self._exclusive_active = True
+        try:
+            await self.preempt_background("a generation needs the whole GPU")
+            await self.release_all()
+            yield
+        finally:
+            async with self._condition:
+                self._exclusive_active = False
+                self._condition.notify_all()

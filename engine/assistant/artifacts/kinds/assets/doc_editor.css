@@ -1,0 +1,50 @@
+/* The document kind's editor: in view mode only an "Edit" pill at the top right; editing, a sticky toolbar over the
+   page and a soft frame around the text. */
+.doc-bar { position: fixed; top: 10px; right: 12px; left: auto; z-index: 20; background: transparent;
+  border: 0; padding: 0; }
+.doc-bar .doc-view { display: inline-flex; align-items: center; gap: 4px; }
+.doc-bar [data-act="edit"] { background: var(--of-surface); border: 1px solid var(--of-border); color: var(--of-ink);
+  box-shadow: var(--of-shadow); border-radius: 999px; padding: 0 14px 0 10px; }
+.doc-bar [data-act="edit"]:hover { background: var(--of-surface-2); }
+body.editing .doc-bar { position: sticky; top: 0; right: auto; left: 0; background: var(--of-surface);
+  border-bottom: 1px solid var(--of-border-soft); padding: 6px 12px; }
+.doc-tools[hidden], .doc-bar [hidden] { display: none !important; }
+.doc-tools { display: contents; }
+.doc-bar .word-count { color: var(--of-muted); font: 12px/1 system-ui, sans-serif; margin: 0 6px; white-space: nowrap; }
+body:not(.editing) .doc-bar .word-count, body:not(.editing) .doc-bar .office-dot, body:not(.editing) .doc-bar .office-status,
+body:not(.editing) .doc-bar [data-act="save"] { display: none; }
+body.editing main.document { outline: none; min-height: 60vh; caret-color: var(--of-accent); }
+body.editing main.document:focus-within { box-shadow: none; }
+main.document ::selection { background: var(--of-select); }
+main.document { font-family: var(--of-serif); font-size: 1.075rem; line-height: 1.7; color: var(--of-ink); }
+main.document h1, main.document h2, main.document h3, main.document h4 { font-family: var(--of-serif); font-weight: 600;
+  letter-spacing: -.01em; }
+main.document h1 { font-size: 2.1em; }
+main.document a { color: var(--of-accent-strong); }
+main.document blockquote { border-left-color: var(--of-accent); color: var(--of-ink-2); }
+main.document pre, main.document code, main.document table { font-family: ui-monospace, Menlo, Consolas, monospace; }
+main.document table { font-family: system-ui, sans-serif; font-size: .92em; }
+main.document th, main.document td { border-bottom-color: var(--of-border); }
+body.editing main.document td, body.editing main.document th { border: 1px dashed var(--of-border); min-width: 4em; }
+main.document ul.checklist { list-style: none; padding-left: 1.2em; }
+main.document input[type=checkbox] { accent-color: var(--of-accent); }
+body.editing main.document img { outline: 1px dashed var(--of-border); }
+.doc-pop { position: absolute; z-index: 30; min-width: 260px; max-width: min(420px, calc(100vw - 16px));
+  background: var(--of-surface); color: var(--of-ink); border: 1px solid var(--of-border); border-radius: 12px;
+  box-shadow: var(--of-shadow); padding: 12px; font: 13px/1.4 system-ui, sans-serif; display: grid; gap: 10px; }
+.doc-pop label { display: grid; gap: 4px; color: var(--of-ink-2); font-weight: 500; }
+.doc-pop input { font: inherit; color: var(--of-ink); background: var(--of-bg); border: 1px solid var(--of-border);
+  border-radius: 8px; padding: 7px 9px; }
+.doc-pop input:focus { outline: 2px solid var(--of-accent-soft); border-color: var(--of-accent); }
+.doc-pop .row { display: flex; gap: 6px; justify-content: flex-end; }
+.doc-pop button { font: 500 13px/1 system-ui, sans-serif; border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); }
+.doc-pop button.primary { background: var(--of-accent); border-color: var(--of-accent); color: var(--of-on-accent); }
+.doc-pop .table-grid { display: grid; grid-template-columns: repeat(6, 22px); gap: 3px; }
+.doc-pop .table-grid button { width: 22px; height: 22px; padding: 0; border-radius: 4px; background: var(--of-bg); }
+.doc-pop .table-grid button.on { background: var(--of-accent-soft); border-color: var(--of-accent); }
+.doc-pop .image-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.doc-pop .image-list button { padding: 0; height: 64px; overflow: hidden; }
+.doc-pop .image-list img { width: 100%; height: 100%; object-fit: cover; }
+.doc-pop .muted { color: var(--of-muted); margin: 0; }
+@media print { .doc-bar, .doc-pop { display: none !important; } }

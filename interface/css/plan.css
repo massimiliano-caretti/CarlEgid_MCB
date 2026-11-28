@@ -1,0 +1,45 @@
+/* --- Plan mode: plan card under the answer (components/plan_card.js) --- */
+.plan-card {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.plan-card.discarded { opacity: .65; border-color: var(--border); background: transparent; }
+.plan-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.plan-card-header svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 1.8; }
+.plan-status { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-soft); }
+.plan-status.status-approved { color: var(--accent); border-color: var(--accent); }
+.plan-status.status-discarded { color: var(--text-muted); }
+.plan-card-body .markdown > :first-child { margin-top: 0; }
+.plan-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.plan-editor {
+  width: 100%;
+  min-height: 220px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  resize: vertical;
+}
+
+/* --- Folder permissions (components/permission_rules.js) --------------- */
+.permission-rule .rule-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: 13px; }
+.rule-action { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); }
+.rule-action.rule-allow { color: var(--accent); border-color: var(--accent); }
+.rule-action.rule-ask { color: var(--warning); border-color: var(--warning); }
+.rule-action.rule-deny { color: var(--danger); border-color: var(--danger); }
+.permission-rule-form { align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.permission-rule-form .rule-path-field { flex: 1; min-width: 200px; }
+
+/* "Plan first is on": a change refused by the chat's plan mode (components/plan_blocked.js) */
+.plan-blocked-card {
+  margin: 8px 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.plan-blocked-card p { margin: 4px 0 8px; }
+.plan-blocked-actions { display: flex; flex-wrap: wrap; gap: 6px; }

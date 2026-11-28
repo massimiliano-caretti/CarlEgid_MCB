@@ -1,0 +1,24 @@
+id: 30_java_bank_transfer
+title: Transfers lose money and balances go negative (Java)
+category: bugfix_multi
+language: java
+difficulty: medium
+time_budget_s: 1200
+requires: [javac, java]
+prompt: |
+  Two bugs in our small Java bank (src/):
+  - withdrawing more than the balance makes it negative: Account.withdraw must throw the existing
+    InsufficientFundsException (with the missing amount) and leave the balance unchanged;
+  - Bank.transfer to an unknown account throws but the money has already left the source account.
+  A transfer must change both balances or neither. Keep the public methods as they are. Build and test with:
+  mkdir -p build/v && javac -d build/v src/*.java test/*.java && java -cp build/v TestBank
+visible:
+  command: "mkdir -p build/v && javac -d build/v src/*.java test/*.java && java -cp build/v TestBank"
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && mkdir -p build/HiddenTarget && javac -d build/HiddenTarget src/*.java _hidden/HiddenTarget.java && java -cp build/HiddenTarget HiddenTarget"]
+  regression_command: ["sh", "-c", "cd '{work}' && mkdir -p build/HiddenRegression && javac -d build/HiddenRegression src/*.java _hidden/HiddenRegression.java && java -cp build/HiddenRegression HiddenRegression"]
+protected: ["test/**"]
+allowed: ["src/**", "README.md"]

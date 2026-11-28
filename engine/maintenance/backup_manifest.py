@@ -1,0 +1,232 @@
+"""
+What a backup holds: the versioned manifest of every persistent store under data/.
+
+Every file or folder the engine writes at the top of the data folder is classified here, with its reason:
+  include      the user's data: archived and restored
+  credentials  keys, tokens, passwords: archived ONLY in an encrypted archive (settings.backup.encrypt), otherwise
+               left out and said so (the archive's manifest.json, the log, the create result)
+  exclude      rebuilt, re-downloaded or re-learned by itself, logs, caches, large media, the backups themselves:
+               never archived, never touched by a restore
+
+tests/unit/maintenance/test_backup_manifest.py scans the engine's sources for paths under the data folder and fails
+when one is not classified here: a new store is never silently left out of the backups.
+
+SQLite files are snapshotted with the SQLite backup API (sqlite3.Connection.backup, consistent even while another
+connection writes through a WAL), never copied as files; they are restored the same way, into the file in use.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+
+from engine.core import legacy_ids
+
+MANIFEST_VERSION = 2                     # 1 = the archives before the manifest (fixed list, no manifest.json)
+MANIFEST_NAME = "manifest.json"
+DATABASE_NAME = "chat_history.sqlite3"   # the engine's database: through Database.backup_to / restore_from
+SQLITE_HEADER = b"SQLite format 3\x00"
+SQLITE_SIDECARS = ("-wal", "-shm", "-journal")   # parts of a live database: never archived on their own
+
+INCLUDE, CREDENTIALS, EXCLUDE = "include", "credentials", "exclude"
+
+
+@dataclass(frozen=True)
+class Store:
+    name: str                 # file or folder at the top of the data folder
+    policy: str               # include | credentials | exclude
+    reason: str
+    skip: tuple[str, ...] = ()   # sub-folders of a folder store left out (large media), kept as they are on restore
+    skip_any: tuple[str, ...] = ()   # folder names left out at any depth (regenerable), kept as they are on restore
+    skip_suffixes: tuple[str, ...] = ()   # file types left out anywhere in the store (regenerable)
+
+
+def _stores(policy: str, reason: str, *names: str) -> tuple[Store, ...]:
+    return tuple(Store(name, policy, reason) for name in names)
+
+
+# the large media and regenerable caches of a home's media folder (engine/storage/media_places.py), out of the backup
+# as their folders of before were (cameras/archive, recordings, cache/)
+LARGE_MEDIA = ("camera_archive", "meeting_recordings", "medimaging", "piper_aligned")
+
+STORES: tuple[Store, ...] = (
+    Store(DATABASE_NAME, INCLUDE, "chats, messages, accounts, tasks: the engine's database"),
+    Store("memory", INCLUDE, "long-term memories and INSTRUCTIONS.md"),
+    Store("memory_photos", INCLUDE, "the images of the photo memories"),
+    Store("personality", INCLUDE, "the self (personality.sqlite3 by the SQLite backup API, its art and notes)"),
+    Store(legacy_ids.FRIEND_ID, INCLUDE, "the main person's friend (legacy folder): her own mind (personality.sqlite3), "
+          "log and talks"),
+    Store("Synthetic_Person", INCLUDE, "the synthetic persons, one folder each (engine/core/persons.py): mind, memories, "
+                                       "conversations, relationships, works, body, health, media (media_home.py; "
+                                       "the camera clips, meeting recordings, slice-viewer and Piper caches "
+                                       "left out)",
+          skip_any=LARGE_MEDIA),
+    Store("CARLEGID_SYSTEM", INCLUDE, "CarlEgid's own chats with each user, one folder per user (storage.chat_spaces: "
+                                      "the system's chat space, engine/core/persons.py system_conversations_file), "
+                                      "and its media folder (engine/storage/media_home.py; the camera clips, "
+                                      "meeting recordings, slice-viewer and Piper caches left out)",
+          skip_any=LARGE_MEDIA),
+    Store("voice_tempo.json", INCLUDE, "how fast the synthetic person speaks, per user (her window's slider)"),
+    Store("assistant_identity.json", INCLUDE, "the assistant's gender chosen by the owner (Settings)"),
+    Store("mcp_web.json", INCLUDE, "MCP-W switched on or off by the owner"),
+    Store("corrections", INCLUDE, "the registry of the persons' corrected errors (counts kept for ever, the last lines "
+          "per kind): history that cannot be re-created"),
+    Store("network_block.json", INCLUDE, "the users who blocked their Internet with the WEB button (kept after a restart)"),
+    Store("football", INCLUDE, "the football agent: the match archive (re-downloadable, a few MB) and what its "
+          "backtest measured (learned.json, not re-creatable without hours of computing)"),
+    Store("socialscience", EXCLUDE, "the sentiment lexicon downloaded by scripts/install/install_sentiment_resources.sh "
+          "(a public resource, downloaded again by the same script)"),
+    Store("connectors.json", INCLUDE, "the native connectors set in Settings > Connectors (their secrets are in secrets/)"),
+    Store("workflow_trust.json", INCLUDE, "the owner's consent to the workflow files of cloned or downloaded projects"),
+    Store("forge_bot.json", INCLUDE, "the @carlegid bot's cursors and drafts (each forge event answered once)"),
+    Store("llm_wiki", INCLUDE, "the LLM Wiki's sources, pages, history and log (engine/assistant/llm_wiki): the "
+          "owner's knowledge base, written by hand or by the model, not re-creatable"),
+    Store("argus", INCLUDE, "Argus's saved analyses per user (engine/domains/humanities/argus/store.py): reports the "
+          "users asked for, not re-creatable without the model run"),
+    Store("artifacts", INCLUDE, "the accounts' artifacts: every version's files (content-addressed blobs), the assets "
+          "and the key that signs the owners' page addresses (engine/assistant/artifacts/store.py)"),
+    Store("artifact_policy.json", INCLUDE, "the owner's Settings > Artifacts choices (pages asking CarlEgid, pages "
+          "reading connectors: ask per artifact or never; engine/assistant/artifacts/runtime/policy.py)"),
+    Store("agents_block.json", INCLUDE, "the accounts that blocked sub-agents with the red Agents button "
+          "(engine/core/platform/agents_block.py)"),
+    Store("llamacpp_calibration.json", EXCLUDE, "the measured llama-server -t / -tb / -ub per machine and model "
+          "(P3-17, engine/llm/backends/llamacpp/calibration/store.py): re-measured by itself on another machine"),
+    Store("home_safety", INCLUDE, "home safety's armed state and its decisions, labels only (never a frame or audio): "
+          "kept for the HS16-HS18 evaluation and the owner's review (engine/assistant/home_safety/store.py)"),
+    *_stores(INCLUDE, "the user's own settings and libraries", "behavior_profiles.json", "personas.json",
+             "output_styles.json", "saved_prompts.json", "context_overrides.json", "sandbox_network.json", "music_model.json",
+             "online_consents.json", "project_trust.json", "llamacpp_models.json", "steering_models.json",
+             "skills", "instruction_packs", "recipes"),
+    Store("plugins", INCLUDE, "the installed Claude Code plugins and their record (what is enabled, the owner's "
+                              "approvals); copies waiting for a confirmation are left out", skip=(".staging",)),
+    Store("proposals", INCLUDE, "the files of the proposals (screenshots, drafts)"),
+    Store("research_sites", INCLUDE, "each user's default allowed / blocked sites of a deep research (UNS-14)"),
+    Store("imported", INCLUDE, "files restored by an earlier person restore that met a different file at their "
+                               "place, named by their stored paths"),
+    *_stores(EXCLUDE, "old copies kept by hand before a change, not live data", "chat_history.before_rename.sqlite3",
+             "settings.local.yaml.before-trial-20261020"),
+    *_stores(INCLUDE, "the user's lists and pending items", "proposals.json", "user_actions.json", "pick_up.json",
+             "forge_watch.json", "editor_review", "knowledge_browsing"),
+    *_stores(INCLUDE, "records of a domain agent (registers, logs, diaries, term bases)", "agriculture", "business",
+             "cooking", "electronics", "fabrication", "fitness", "garmin", "health", "homeassistant", "music",
+             "presence", "psychology", "society", "teaching", "translation", "travel", "vehicles"),
+    Store("avatar_photo", INCLUDE, "CarlEgid's own animated photograph (AvaSynPer): the person's 3D heads (a few MB, "
+          "built from her photos); its program folder (venv, xdg) is re-installable", skip=("venv", "xdg")),
+    Store("cameras", INCLUDE, "the cameras the owner added (the clip archive is large media)", skip=("archive",)),
+    *_stores(INCLUDE, "voices and voiceprints the user made (small, not re-creatable)", "voices", "voiceprints"),
+    Store("media_studio", INCLUDE, "each account's Media studio chat ids (UNS-11): its results live in that chat"),
+    Store("pronunciation.json", INCLUDE, "the voice's pronunciation dictionary, shared and per user (UNS-24)"),
+    Store("appearance", INCLUDE, "each user's chosen look and own wallpaper picture (UNS-20)"),
+    Store("model_hub", INCLUDE, "the Model Hub's download log and the owner's remote-code approvals (UNS-9, UNS-23)"),
+    Store("model_arena", INCLUDE, "the owner's votes of the Model Arena (UNS-6): not re-creatable"),
+    Store("speculation_speeds.json", EXCLUDE, "speculation acceptance and speed per turn kind (INF-6): measured again "
+          "by the next turns"),
+    Store("llamacpp_gpu_fit.json", EXCLUDE, "the GPU layer fit llama-server learned on this machine (per model and "
+          "card): learned again by the next start"),
+    Store("ollama_template_copies.json", INCLUDE, "which local Ollama copy carries each model's edited chat template "
+          "(UNS-13): without it the copies would no longer be found"),
+    Store("model_conversions", EXCLUDE, "the measured disk speed of earlier model conversions (UNS-27): "
+          "measured again by the next conversion"),
+    Store("settings_backups", INCLUDE, "earlier versions of settings.local.yaml written by the settings pages before "
+          "each save (the llama.cpp switches): restore points"),
+    Store("training", INCLUDE, "fine-tuning: exported data, adapters, plans, metrics (D114; checkpoints, merged models "
+          "and GGUF files are regenerable)", skip_any=("checkpoints", "merged", "gguf"), skip_suffixes=(".gguf",)),
+    # Credentials: only inside an encrypted archive
+    Store("secrets", CREDENTIALS, "API keys, channel tokens, master keys"),
+    Store("ssh", CREDENTIALS, "the remote workspace's known_hosts: the host keys the owner accepted"),
+    Store("mcp_servers.json", CREDENTIALS, "MCP server configuration: may hold tokens in env / client_secret"),
+    Store("mcp_oauth_tokens.json", CREDENTIALS, "OAuth tokens of the connectors (sealed with a key in secrets/)"),
+    Store("MCP_W", EXCLUDE, "MCP servers installed from the Internet (npm / PyPI packages, re-installed from the registry; "
+          "their connector entries are in mcp_servers.json)"),
+    Store("push", CREDENTIALS, "the VAPID private key of the push notifications"),
+    Store("tls", CREDENTIALS, "the private key of the local HTTPS certificate (regenerated when missing)"),
+    Store("authority", CREDENTIALS, "data/tls/authority: the local certificate authority's private key (a lost one means installing a new authority on every device)"),
+    # Never archived
+    Store("backups", EXCLUDE, "the backups themselves"),
+    Store("environments", EXCLUDE, "container-task environments' setup logs and state, rebuilt by running the setup"),
+    Store("forge_bot_worktrees", EXCLUDE, "worktrees of @carlegid bot tasks: recreated, the work lives in their branches"),
+    Store("notify", EXCLUDE, "the empty working folder of agent.notify_command, nothing kept in it"),
+    Store("coding_harnesses", EXCLUDE, "the config and state folders CarlEgid writes for OpenCode, pi and Hermes "
+                                       "(engine/coding/harnesses/): rewritten at every run, no key kept in them"),
+    *_stores(EXCLUDE, "caches and runtime state, rebuilt by themselves", "cache", "run", "mcp", "llamacpp_slots",
+             "repo_index", "recipe_runs", "deletion_snapshots", "coding_evidence", "prompt_state"),
+    Store("location_last.json", EXCLUDE, "the last place found by the IP lookup, found again at the next start "
+                                         "(a backup restored elsewhere would carry an old place)"),
+    *_stores(EXCLUDE, "logs and traces", "logs", "traces", "comfyui.log", "llamacpp-server.log", "steering-worker.log",
+             "expert_calls.jsonl"),
+    *_stores(EXCLUDE, "measurements re-learned automatically", "token_calibration.json", "context_calibration.json",
+             "context_growth.json", "context_needs.json", "strategy_speeds.json", "stt_speed.json",
+             "tool_call_stats.json", "tool_reliability.json", "harness_outcomes.json", "model_tasks.json",
+             "edit_stats.json", "side_steps.json", "solution_costs.json"),
+    *_stores(EXCLUDE, "benchmark, evaluation and test results", "bench", "eval", "test_runs", "verification",
+             "ci", "results"),
+    *_stores(EXCLUDE, "coding work areas (git worktrees, checkpoints, arena runs)", "checkpoints", "worktrees",
+             "chat_worktrees", "arenas"),
+    Store("TEMPORARY_CHAT", EXCLUDE, "the temporary chats' own folders: never kept, removed when each chat ends "
+          "(engine/storage/temporary_chat); safe to empty by hand"),
+    *_stores(EXCLUDE, "large user files and media, kept where they are (copy the folder itself)", "files",
+             "workspace", "recordings", "trash"),
+    *_stores(EXCLUDE, "downloaded models and reference data (downloaded again)", "models", "history", "steering",
+             "secaudit", "biology", "knowledge_mail"),
+)
+
+BY_NAME: dict[str, Store] = {store.name: store for store in STORES}
+# What the archives before the manifest held (and what settings.backup.all_stores = false still archives)
+LEGACY_STORES: tuple[str, ...] = (DATABASE_NAME, "memory", "behavior_profiles.json", "personas.json",
+                                  "output_styles.json", "saved_prompts.json")
+
+
+def is_sqlite(path: Path) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(len(SQLITE_HEADER)) == SQLITE_HEADER
+    except OSError:
+        return False
+
+
+def is_sidecar(path: Path) -> bool:
+    return path.name.endswith(SQLITE_SIDECARS)
+
+
+def snapshot_sqlite(source: Path, target: Path) -> None:
+    """Consistent copy of a SQLite file through the backup API (read-only open: the source is never changed)."""
+    try:
+        connection = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.OperationalError:
+        connection = sqlite3.connect(source)
+    try:
+        destination = sqlite3.connect(target)
+        try:
+            connection.backup(destination)
+        finally:
+            destination.close()
+    finally:
+        connection.close()
+
+
+def check_sqlite(path: Path) -> str:
+    """'' when the snapshot passes the quick integrity check, otherwise what is wrong."""
+    try:
+        connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            (result,) = connection.execute("PRAGMA quick_check").fetchone()
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        return str(exc)
+    return "" if result == "ok" else str(result)
+
+
+def restore_sqlite(snapshot: Path, target: Path) -> None:
+    """Writes the snapshot into the target through the backup API: connections already open on it stay valid."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    source = sqlite3.connect(f"{snapshot.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        destination = sqlite3.connect(target)
+        try:
+            source.backup(destination)
+        finally:
+            destination.close()
+    finally:
+        source.close()

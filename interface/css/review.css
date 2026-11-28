@@ -1,0 +1,124 @@
+/* --- Review & honesty layer (components/verification_card.js, components/todo_panel.js) --- */
+.todo-panel {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.todo-panel-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.todo-counter { margin-left: auto; font-size: 12px; }
+.todo-list { list-style: none; margin: 0; padding: 0; }
+.todo-item { display: flex; gap: 8px; padding: 1px 0; line-height: 1.45; }
+.todo-mark { width: 1em; flex: none; color: var(--text-muted); }
+.todo-item.status-in_progress .todo-mark, .todo-item.status-in_progress .todo-text { color: var(--accent); font-weight: 600; }
+.todo-item.status-done .todo-mark { color: var(--accent); }
+.todo-item.status-done .todo-text { color: var(--text-muted); text-decoration: line-through; }
+.todo-item.status-cancelled .todo-text { color: var(--text-muted); text-decoration: line-through dotted; }
+.todo-item.requirement-met .todo-mark { color: var(--accent); }
+.todo-item.requirement-unmet .todo-mark, .todo-item.requirement-unmet .todo-text { color: var(--danger, #c0392b); }
+.todo-item.requirement-unchecked .todo-text { color: var(--text-muted); }
+
+.verification-card {
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.verification-card.status-issues { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); }
+.verification-card.status-ok { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.verification-card > summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; cursor: pointer; list-style: none;
+}
+.verification-card > summary::-webkit-details-marker { display: none; }
+.verification-card > summary svg { width: 16px; height: 16px; fill: none; stroke: var(--text-soft); stroke-width: 1.8; }
+.verification-status { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); }
+.verification-status.status-ok { color: var(--accent); border-color: var(--accent); }
+.verification-status.status-issues { color: var(--warning); border-color: var(--warning); }
+.verification-status.status-unverified { color: var(--text-muted); }
+.verification-summary { font-size: 12px; }
+.verification-body { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.verification-section-title { font-weight: 600; color: var(--text-soft); margin-bottom: 2px; }
+.verification-group { display: flex; flex-direction: column; gap: 8px; padding-left: 8px; border-left: 2px solid var(--border); }
+.verification-group-title { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.verification-row { padding: 1px 0; }
+.verification-row.ok { color: var(--accent); }
+.verification-row.bad { color: var(--danger); }
+.verification-row.warn { color: var(--warning); }
+.verification-row.muted, .verification-level { color: var(--text-muted); font-size: 12px; }
+.verification-list { margin: 2px 0 2px 18px; padding: 0; }
+.verification-list code, .verification-location { font-family: var(--font-mono); font-size: 12px; }
+.verification-finding { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 3px 0; }
+.verification-finding-text { flex: 1 1 260px; }
+.severity-badge { font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); text-transform: uppercase; }
+.severity-badge.severity-high { color: var(--danger); border-color: var(--danger); }
+.severity-badge.severity-medium { color: var(--warning); border-color: var(--warning); }
+.severity-badge.severity-low { color: var(--text-muted); }
+button.verification-location {
+  background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline;
+}
+.verification-note { font-size: 12px; }
+.verification-quote { font-style: italic; font-size: 12px; }
+.verification-problem {
+  margin: 2px 0; padding: 6px 8px; max-height: 160px; overflow: auto; white-space: pre-wrap;
+  background: var(--bg-code); border-radius: var(--radius-sm); font-size: 12px;
+}
+.verification-list li.bad, .verification-list li.bad code { color: var(--danger); }
+.verification-list li.warn { color: var(--warning); }
+.verification-screenshot {
+  display: block; max-width: 240px; max-height: 160px; margin-top: 4px; object-fit: cover; object-position: top;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: zoom-in;
+}
+
+/* "Here is what I understood" card (components/intent_card.js): compact, collapsible, unknowns highlighted */
+.intent-card {
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.intent-card.has-unknowns { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); }
+.intent-card > summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; cursor: pointer; list-style: none; min-width: 0;
+}
+.intent-card > summary::-webkit-details-marker { display: none; }
+.intent-card > summary svg { width: 16px; height: 16px; fill: none; stroke: var(--text-soft); stroke-width: 1.8; }
+.intent-goal-line { flex: 1 1 200px; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.intent-card[open] .intent-goal-line { display: none; }
+.intent-badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--warning); color: var(--warning); }
+.intent-body { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.intent-section-title { font-weight: 600; color: var(--text-soft); }
+.intent-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.intent-list { margin: 2px 0 2px 18px; padding: 0; }
+.intent-unknowns .intent-section-title, .intent-unknowns li { color: var(--warning); }
+.intent-actions { display: flex; justify-content: flex-end; }
+.todo-notes { margin-top: 4px; font-size: 12px; }
+
+/* External expert call (components/expert_card.js): what left this computer, collapsible */
+.expert-card {
+  margin: 8px 0; border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border));
+  border-radius: var(--radius-md); font-size: 13px;
+}
+.expert-card > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; cursor: pointer; }
+.expert-card > summary svg { width: 16px; height: 16px; fill: none; stroke: var(--text-soft); stroke-width: 1.8; }
+.expert-body { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.expert-message { max-height: 260px; overflow: auto; white-space: pre-wrap; font-size: 12px; margin: 0; }
+
+/* "Partially verified": nothing failed, some checks were skipped (engine/agents/review/card.py) */
+.verification-card.status-partial > summary .verification-status { color: var(--warning, #b7791f); }
+.verification-selection { margin: 4px 0 6px; }
+.verification-selection > summary { cursor: pointer; font-size: 12px; }
+
+/* --- Changes panel ("/changes", components/changes_panel.js) --- */
+.changes-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.changes-file { margin: 8px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; }
+.changes-file > summary { cursor: pointer; }
+.changes-counts { font-size: 12px; }
+.changes-hunk { margin: 8px 0; padding: 6px 8px; border-left: 3px solid var(--warning); background: color-mix(in srgb, var(--warning) 6%, transparent); }
+.changes-hunk.accepted { border-left-color: var(--accent); background: transparent; }
+.changes-hunk-header { display: flex; gap: 10px; align-items: baseline; font-size: 12px; margin-bottom: 4px; }
+.changes-hunk-lines { max-height: 240px; overflow: auto; margin: 4px 0; }
+.changes-reason { width: 100%; margin-top: 8px; }
+.verification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

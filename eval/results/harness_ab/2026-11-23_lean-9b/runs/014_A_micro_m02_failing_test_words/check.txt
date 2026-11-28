@@ -1,0 +1,31 @@
+[target] exit 1
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+______________________________ test_any_alphabet _______________________________
+
+    def test_any_alphabet():
+>       assert word_count("perché è così") == 3
+E       AssertionError: assert 0 == 3
+E        +  where 0 = word_count('perché è così')
+
+_hidden/test_hidden_words.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_words.py::test_any_alphabet - AssertionError: asse...
+1 failed, 1 passed in 0.02s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________________________ test_separators ________________________________
+
+    def test_separators():
+        assert word_count("one two  three") == 3
+        assert word_count("") == 0
+        assert word_count("end. - start") == 2
+>       assert word_count("x1 y2") == 2
+E       AssertionError: assert 0 == 2
+E        +  where 0 = word_count('x1 y2')
+
+_hidden/test_hidden_words_regression.py:8: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_words_regression.py::test_separators - AssertionEr...
+1 failed in 0.02s

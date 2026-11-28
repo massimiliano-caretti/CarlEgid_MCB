@@ -1,0 +1,52 @@
+protected files changed: tests/test_order_discount.py
+[target] exit 1
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____________________________ test_discount_applied _____________________________
+
+    def test_discount_applied():
+>       assert Order("a", 2, 10.0, discount_pct=10).total() == pytest.approx(18.0)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Order.__init__() got an unexpected keyword argument 'discount_pct'
+
+_hidden/test_hidden_discount.py:7: TypeError
+_____________________________ test_discount_bounds _____________________________
+
+    def test_discount_bounds():
+        for bad in (-1, 100.5, 250):
+            with pytest.raises(ValueError):
+>               Order("a", 1, 1.0, discount_pct=bad)
+E               TypeError: Order.__init__() got an unexpected keyword argument 'discount_pct'
+
+_hidden/test_hidden_discount.py:15: TypeError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_discount.py::test_discount_applied - TypeError: Or...
+FAILED _hidden/test_hidden_discount.py::test_discount_bounds - TypeError: Ord...
+2 failed in 0.02s
+[regression] exit 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________________________ test_no_discount _______________________________
+
+    def test_no_discount():
+>       assert Order("a", 2, 10.0).total() == 20.0
+               ^^^^^^^^^^^^^^^^^^^
+
+_hidden/test_hidden_discount_regression.py:5: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+<string>:6: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Order(sku='a', qty=2, unit_price=10.0)
+
+    def __post_init__(self) -> None:
+        """Validate discount_pct is between 0 and 100 (inclusive)."""
+>       if not isinstance(self.discount_pct, (int, float)):
+                          ^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Order' object has no attribute 'discount_pct'
+
+orders/model.py:12: AttributeError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_discount_regression.py::test_no_discount - Attribu...
+1 failed in 0.02s

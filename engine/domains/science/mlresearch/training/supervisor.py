@@ -1,0 +1,212 @@
+"""
+The supervisor of one fine-tuning run: the `train_lora.py --train` process (the engine's Python), parent of the
+worker that trains in the training Python.
+
+Before the start (and every resume): the disk must hold the plan's estimated disk + the margin (D114), else REFUSED.
+Then, every poll_s:
+  - the engine's lease (lease.json: a chat turn needs the VRAM, the owner is not away yet) and the heat
+    (thermal_guard: duty cycle / pause / stop) give the state the worker must follow, written into control.json
+    with the duty rest and the energy so far (the worker checks them at its next step);
+  - while the worker runs the GPU power draw is integrated into Wh and the hottest temperatures kept;
+  - a worker that exits PAUSED (it checkpointed and freed the VRAM) is started again from its last checkpoint once
+    the state is "run" again and the measured free VRAM holds the plan; DONE = finished; STOPPED (heat at fear, a cap,
+    the disk) = stopped, a resumable record; anything else = failed.
+A stop_request.json (finetune_run stop) is a STOP: the worker checkpoints first, the run is left STOPPED (resumable).
+SIGTERM (CarlEgid stops): the worker is asked to checkpoint, given GRACE_S, and the run is left RESUMABLE.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from engine.domains.science.mlresearch.training import run_files as files
+from engine.domains.science.mlresearch.training import run_record
+from engine.domains.science.mlresearch.training.run_meter import EnergyMeter, merge_segments
+from engine.domains.science.mlresearch.training.thermal_guard import HeatReading, ThermalPolicy
+
+GRACE_S = 120.0                   # SIGTERM: the worker's time to finish its step and write a checkpoint
+EXIT_REFUSED = 2
+
+
+# --------------------------------------------------------------------------- #
+# Probes (replaced by fakes in the tests)
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class Probes:
+    heat: Callable[[], HeatReading | None]
+    vram_free_mb: Callable[[], float | None]
+    clock: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], None] = time.sleep
+
+
+def live_probes(run_dir: Path) -> Probes:
+    """The real readings: the chips' heat through thermal_guard, nvidia-smi for the free VRAM."""
+    import asyncio
+
+    from engine.domains.science.mlresearch.training import thermal_guard
+    from engine.llm.residency.gpu_memory import query_gpu_memory
+
+    state = thermal_guard.new_state()
+
+    def heat() -> HeatReading | None:
+        try:
+            return asyncio.run(thermal_guard.read_heat(state))
+        except Exception as exc:                  # no sensor on this machine: the run is not stopped for it
+            print(f"thermal guard: no reading ({exc})", flush=True)
+            return None
+
+    def vram() -> float | None:
+        memory = asyncio.run(query_gpu_memory())
+        return float(memory.free_mb) if memory.available else None
+
+    return Probes(heat, vram)
+
+
+def worker_launcher(python: str, train_lora: Path, job_file: Path) -> Callable[[Path | None], Any]:
+    """Starts the worker in the training Python, Hugging Face offline, resuming from `checkpoint` when given."""
+    def launch(checkpoint: Path | None):
+        command = [python, str(train_lora), "--worker", str(job_file)]
+        if checkpoint is not None:
+            command += ["--from-checkpoint", str(checkpoint)]
+        environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1"}
+        return subprocess.Popen(command, cwd=str(train_lora.parents[2]), env=environment)
+    return launch
+
+
+# --------------------------------------------------------------------------- #
+# The loop
+# --------------------------------------------------------------------------- #
+
+class Supervisor:
+    def __init__(self, run_dir: Path, job: dict, launch: Callable[[Path | None], Any], probes: Probes):
+        self.run_dir, self.job, self._launch, self.probes = Path(run_dir), job, launch, probes
+        self.limits = job.get("limits") or {}
+        self.policy = ThermalPolicy(float(self.limits.get("duty_rest", 1.0)))
+        self.energy = EnergyMeter(float(files.read_json(self.run_dir / files.RUN).get("energy_wh") or 0.0))
+        self.worker: Any = None
+        self.terminating = False
+        self._status: tuple | None = None
+        self.started = probes.clock()
+
+    def _set(self, status: str, reason: str = "", **extra) -> None:
+        """run.json, written only when something in it changes."""
+        key = (status, reason, tuple(sorted(extra.items())))
+        if key != self._status:
+            self._status = key
+            run_record.set_status(self.run_dir, status, reason, **extra)
+
+    def terminate(self, *_args) -> None:
+        self.terminating = True
+
+    def _refusal(self) -> str:
+        plan = self.job.get("plan") or {}
+        need = float(plan.get("estimated_disk_mb") or 0.0)
+        latest = files.latest_checkpoint(self.run_dir)
+        if latest is not None:                    # a resume: what is already on disk is not needed again
+            need = max(0.0, need - files.folder_mb(self.run_dir / files.CHECKPOINTS))
+        return run_record.disk_refusal(self.run_dir, need, float(self.limits.get("disk_margin_mb") or 0.0))
+
+    def run(self) -> int:
+        refusal = self._refusal()
+        if refusal:
+            self._set(files.REFUSED, refusal, holds_gpu=False)
+            print(f"Not started: {refusal}", flush=True)
+            return EXIT_REFUSED
+        self._set(files.WAITING, "", supervisor_pid=os.getpid(), worker_pid=None, holds_gpu=False)
+        while True:
+            if self.terminating:
+                return self._interrupted()
+            heat = self.probes.heat() if self.limits.get("thermal_guard", True) else None
+            state, duty, reason = self.policy.decide(heat)
+            lease = files.read_json(self.run_dir / files.LEASE)
+            if state == files.GO and lease.get("state") == files.PAUSE:
+                state, reason = files.PAUSE, str(lease.get("reason") or "the GPU is needed by a chat turn")
+            asked = files.read_json(self.run_dir / files.STOP_REQUEST)
+            if asked:                                     # the owner's stop wins: the worker checkpoints, then stops
+                state, reason = files.STOP, str(asked.get("reason") or "stopped by the owner")
+            code = self._worker_poll(state, duty, reason, heat) if self.worker is not None else \
+                self._idle(state, reason)
+            if code is not None:
+                return code
+            self.probes.sleep(float(self.limits.get("poll_s") or 2.0))
+
+    def _idle(self, state: str, reason: str) -> int | None:
+        """No worker: start one when the state allows it and the VRAM holds the plan; a stop ends the run here."""
+        if state == files.STOP:
+            return self._end(files.STOPPED, reason)
+        if state != files.GO:
+            self._set(files.PAUSED if files.latest_checkpoint(self.run_dir) else files.WAITING, reason, holds_gpu=False)
+            return None
+        need = float((self.job.get("plan") or {}).get("estimated_mb") or 0.0)
+        free = self.probes.vram_free_mb() if (self.job.get("plan") or {}).get("device") == "cuda" else None
+        if free is not None and need and free < need:
+            self._set(files.WAITING, f"waiting for {need:.0f} MB of free VRAM ({free:.0f} MB now)", holds_gpu=False)
+            return None
+        files.write_json(self.run_dir / files.CONTROL, {"state": files.GO, "reason": "", "duty_rest": 0.0,
+                                                         "energy_wh": round(self.energy.energy_wh, 3)})
+        checkpoint = files.latest_checkpoint(self.run_dir)
+        self.worker = self._launch(checkpoint)
+        self._set(files.RUNNING, f"resumed from {checkpoint.name}" if checkpoint else "",
+                  worker_pid=getattr(self.worker, "pid", None), holds_gpu=True)
+        return None
+
+    def _worker_poll(self, state: str, duty: float, reason: str, heat: HeatReading | None) -> int | None:
+        self.energy.sample(self.probes.clock(), heat.power_w if heat else None, heat.temperatures if heat else None)
+        files.write_json(self.run_dir / files.CONTROL, {"state": state, "reason": reason, "duty_rest": duty,
+                                                         "energy_wh": round(self.energy.energy_wh, 3)})
+        files.update_json(self.run_dir / files.RUN, energy_wh=round(self.energy.energy_wh, 3),     # status reads them
+                          temperatures=dict(heat.temperatures) if heat and heat.temperatures else None)
+        code = self.worker.poll()
+        if code is None:
+            return None
+        self.worker = None
+        self.energy.gap()
+        exit_reason = str((files.read_json(self.run_dir / files.PROGRESS).get("exit") or {}).get("reason") or "")
+        self._write_metrics()
+        if code == files.EXIT_DONE:
+            return self._end(files.FINISHED, "", code)
+        if code == files.EXIT_PAUSED:
+            self._set(files.PAUSED, exit_reason or reason, worker_pid=None, holds_gpu=False)
+            return None
+        if code == files.EXIT_STOPPED:
+            return self._end(files.STOPPED, exit_reason or reason, files.EXIT_STOPPED)
+        return self._end(files.FAILED, f"the worker exited with code {code}", code or 1)
+
+    def _end(self, status: str, reason: str, code: int = files.EXIT_STOPPED) -> int:
+        latest = files.latest_checkpoint(self.run_dir)
+        self._write_metrics()
+        self._set(status, reason, worker_pid=None, holds_gpu=False, last_checkpoint=latest.name if latest else None)
+        print(f"Run {status}" + (f": {reason}" if reason else ""), flush=True)
+        return code
+
+    def _interrupted(self) -> int:
+        if self.worker is not None:
+            self.worker.send_signal(signal.SIGTERM)          # the worker checkpoints at its next step
+            try:
+                self.worker.wait(timeout=GRACE_S)
+            except subprocess.TimeoutExpired:
+                self.worker.kill()
+            self.worker = None
+        return self._end(files.RESUMABLE, "interrupted: CarlEgid stopped", files.EXIT_PAUSED)
+
+    def _write_metrics(self) -> None:
+        segments = files.read_lines(self.run_dir / files.METRICS / files.SEGMENTS)
+        files.write_json(self.run_dir / files.METRICS / files.RUN_METRICS,
+                         merge_segments(segments, self.energy.summary(), self.probes.clock() - self.started))
+
+
+def supervise(run_dir: Path, job: dict, launch: Callable[[Path | None], Any], probes: Probes) -> int:
+    """Runs the loop with SIGTERM routed to a resumable stop."""
+    supervisor = Supervisor(run_dir, job, launch, probes)
+    previous = signal.signal(signal.SIGTERM, supervisor.terminate)
+    try:
+        return supervisor.run()
+    finally:
+        signal.signal(signal.SIGTERM, previous)

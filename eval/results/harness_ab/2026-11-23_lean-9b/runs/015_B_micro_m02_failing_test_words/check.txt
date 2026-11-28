@@ -1,0 +1,17 @@
+[target] exit 1
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+______________________________ test_any_alphabet _______________________________
+
+    def test_any_alphabet():
+>       assert word_count("perché è così") == 3
+E       AssertionError: assert 2 == 3
+E        +  where 2 = word_count('perché è così')
+
+_hidden/test_hidden_words.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED _hidden/test_hidden_words.py::test_any_alphabet - AssertionError: asse...
+1 failed, 1 passed in 0.02s
+[regression] exit 0
+.                                                                        [100%]
+1 passed in 0.00s

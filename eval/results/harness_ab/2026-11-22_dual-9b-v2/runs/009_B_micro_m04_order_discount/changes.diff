@@ -1,0 +1,27 @@
+ orders/model.py | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/orders/model.py b/orders/model.py
+index ecf33b8..29a84ac 100644
+--- a/orders/model.py
++++ b/orders/model.py
+@@ -1,4 +1,4 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ 
+ 
+ @dataclass
+@@ -6,6 +6,12 @@ class Order:
+     sku: str
+     qty: int
+     unit_price: float
++    discount_pct: float = field(default=0.0)  # Optional discount percentage (0-100)
++
++    def __post_init__(self):
++        if not (0 <= self.discount_pct <= 100):
++            raise ValueError("discount_pct must be between 0 and 100")
+ 
+     def total(self) -> float:
+-        return self.qty * self.unit_price
++        subtotal = self.qty * self.unit_price
++        return subtotal - (subtotal * self.discount_pct / 100)

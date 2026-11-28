@@ -1,0 +1,95 @@
+ rangeutil/clamp.py  |  4 ++++
+ tests/test_clamp.py | 64 ++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 67 insertions(+), 1 deletion(-)
+
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..fb9f289 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,5 +1,9 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
++    # Normalize bounds so that low <= high
++    if low > high:
++        low, high = high, low
++    
+     if value < low:
+         return low
+     if value > high:
+diff --git a/tests/test_clamp.py b/tests/test_clamp.py
+index 6b29f06..1abbe41 100644
+--- a/tests/test_clamp.py
++++ b/tests/test_clamp.py
+@@ -2,9 +2,71 @@ from rangeutil import clamp
+ 
+ 
+ def test_inside():
++    """Normal case: value inside bounds."""
+     assert clamp(5, 0, 10) == 5
+ 
+ 
+-def test_outside():
++def test_outside_low():
++    """Value below lower bound."""
+     assert clamp(-3, 0, 10) == 0
++
++
++def test_outside_high():
++    """Value above upper bound."""
+     assert clamp(42, 0, 10) == 10
++
++
++def test_swapped_bounds_low_first():
++    """Regression test: bounds in swapped order (low < high)."""
++    # clamp(5, 10, 0): value=5 is between min and max of bounds [0, 10], so returns 5
++    assert clamp(5, 10, 0) == 5
++
++
++def test_swapped_bounds_high_first():
++    """Regression test: bounds in swapped order (high < low)."""
++    # When high < low, the interval is [min(low, high), max(low, high)]
++    assert clamp(5, 0, 10) == 5
++
++
++def test_swapped_bounds_value_between():
++    """Value between swapped bounds."""
++    # With bounds (10, 0), value should be clamped to [0, 10]
++    assert clamp(7, 10, 0) == 7
++
++
++def test_swapped_bounds_value_below():
++    """Value below both bounds when swapped."""
++    assert clamp(-5, 10, 0) == 0
++
++
++def test_swapped_bounds_value_above():
++    """Value above both bounds when swapped."""
++    assert clamp(15, 10, 0) == 10
++
++
++def test_equal_bounds():
++    """Both bounds equal - interval is a single point."""
++    assert clamp(5, 5, 5) == 5
++    assert clamp(3, 5, 5) == 5
++    assert clamp(7, 5, 5) == 5
++
++
++def test_negative_bounds():
++    """Bounds with negative values."""
++    assert clamp(-10, -20, -5) == -10
++    assert clamp(-15, -20, -5) == -15
++    assert clamp(-3, -20, -5) == -5
++
++
++def test_float_bounds():
++    """Bounds with float values."""
++    assert clamp(5.5, 0.0, 10.0) == 5.5
++    assert clamp(-1.5, 0.0, 10.0) == 0.0
++    assert clamp(12.3, 0.0, 10.0) == 10.0
++
++
++def test_swapped_float_bounds():
++    """Swapped float bounds."""
++    assert clamp(5.5, 10.0, 0.0) == 5.5
++    assert clamp(-1.5, 10.0, 0.0) == 0.0
++

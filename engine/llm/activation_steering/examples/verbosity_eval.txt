@@ -1,0 +1,6 @@
+# Evaluation prompts for the scale sweep (not used to build the direction)
+Explain why databases use indexes.
+What does DNS do?
+How does a refrigerator keep food cold?
+What is the difference between a process and a thread?
+Why do we have leap years?

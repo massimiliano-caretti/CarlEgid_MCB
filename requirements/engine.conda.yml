@@ -1,0 +1,6 @@
+name: chatbot_llm
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - ripgrep

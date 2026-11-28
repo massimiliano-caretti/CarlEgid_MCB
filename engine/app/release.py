@@ -1,0 +1,134 @@
+"""
+The engine's releasable components (engine/core/releasable.py; I217 M4 b), registered at start-up for the features
+the profile runs. "Release" frees only what is idle now; each component's own idle timer is unchanged.
+
+  Python kernels / terminals / Julia sessions (coding)   closed when not running code (the chat restarts them)
+  remote SSH connections (coding)                        closed (a remote chat's next command opens its host again)
+  browser sessions (browser)                             closed (a chat reopens its browser on its next request)
+  accurate speech model / cloned-voice worker (voice)    freed unless a transcription / a synthesis is running
+  ComfyUI memory (media)                                 its models freed from the GPU (only a ComfyUI CarlEgid started)
+  background sub-agents (core)                           listed while they run; always in use, never freed here
+  Ollama models (core)                                   unloaded while no chat turn runs (the next turn loads again)
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.core.features import active
+from engine.core.releasable import Releasable, ReleaseRegistry
+from engine.core.service_views import ChatActivity, IdleComponents, MediaBackends, ModelAccess
+
+
+def _counted(count, release):
+    """A release that reports how many went (the count before minus after)."""
+    async def run():
+        before = count()
+        await release()
+        return before - count()
+    return run
+
+
+def build_registry(services: IdleComponents) -> ReleaseRegistry:
+    registry = ReleaseRegistry()
+    running = active(services.settings)
+    if "coding" in running:
+        kernels, shells = services.kernels, services.shells
+        registry.register(Releasable("Python kernels", "coding", lambda: len(kernels._kernels),
+                                     _counted(lambda: len(kernels._kernels), lambda: kernels.close_idle(0))))
+        registry.register(Releasable("Terminals", "coding", lambda: len(shells._sessions),
+                                     _counted(lambda: len(shells._sessions), lambda: shells.close_idle(0))))
+        from engine.domains.computing.julia.session import manager as julia
+
+        registry.register(Releasable("Julia sessions", "coding", lambda: len(julia()._sessions),
+                                     _counted(lambda: len(julia()._sessions), lambda: julia().close_idle(0))))
+        from engine.coding.remote.transport import pool as ssh_pool
+
+        registry.register(Releasable("Remote SSH connections", "coding", lambda: ssh_pool().count(),
+                                     _counted(lambda: ssh_pool().count(), lambda: ssh_pool().close_idle(0))))
+    if "browser" in running:
+        browsers = services.browsers
+        registry.register(Releasable("Browser sessions", "browser", lambda: len(browsers.active()),
+                                     _counted(lambda: len(browsers.active()), lambda: browsers.close_idle(0))))
+    if "voice" in running:
+        registry.register(_accurate_speech(services.stt))
+        stt, tts = services.stt, getattr(services, "tts", None)
+        registry.register(Releasable("Fast speech model", "voice", lambda: int(stt._model is not None), stt.release_fast))
+        if tts is not None:
+            registry.register(Releasable("Speech voices", "voice", lambda: sorted(tts._voices), tts.release_voices))
+        registry.register(_cloned_voice())
+    if "media" in running and services.comfy is not None:
+        registry.register(_comfyui(services))
+    registry.register(_background_agents(services))
+    registry.register(_ollama_models(services))
+    return registry
+
+
+# --------------------------------------------------------------------------- #
+# Components without a session table
+# --------------------------------------------------------------------------- #
+
+def _accurate_speech(stt: Any) -> Releasable:
+    def loaded() -> int:
+        return int(getattr(stt, "_accurate", None) is not None)
+
+    def release() -> int:
+        before = loaded()
+        stt.release_accurate()                        # kept while a transcription uses it
+        return before - loaded()
+    return Releasable("Accurate speech model", "voice", loaded, release)
+
+
+def _cloned_voice() -> Releasable:
+    from engine.assistant.speech import cloned_voice
+
+    def workers() -> list:
+        shared = cloned_voice._shared                          # one worker per voice engine (engine -> synthesizer)
+        return list(shared.values()) if isinstance(shared, dict) else [shared] if shared is not None else []
+
+    def loaded() -> int:
+        return sum(int(getattr(worker, "_process", None) is not None and worker._process.returncode is None)
+                   for worker in workers())
+
+    async def release() -> int:
+        before = loaded()
+        for worker in workers():
+            await worker.shutdown()                            # kept while a synthesis runs
+        return before - loaded()
+    return Releasable("Cloned-voice worker", "voice", loaded, release)
+
+
+def _comfyui(services: MediaBackends) -> Releasable:
+    def loaded() -> int:
+        return int(bool(services.comfy_server.started_here()))
+
+    async def release() -> int:
+        if not loaded():
+            return 0                                  # a ComfyUI CarlEgid did not start is the owner's own
+        await services.comfy.free_memory()
+        return 1
+    return Releasable("ComfyUI memory", "media", loaded, release)
+
+
+def _background_agents(services: ChatActivity) -> Releasable:
+    """delegate_task(background=true) runs hold their loop and transcript while they work or queue: always in use,
+    nothing idle to free (they end by themselves, or are stopped through the chat's background tasks)."""
+    def loaded() -> int:
+        agents = getattr(services, "background_agents", None)
+        return agents.running() if agents is not None else 0
+
+    def release() -> int:
+        return 0
+    return Releasable("Background sub-agents", "core", loaded, release)
+
+
+def _ollama_models(services: ModelAccess) -> Releasable:
+    async def loaded() -> list[str]:
+        return [str(model.get("name") or model.get("model")) for model in await services.ollama.list_running()]
+
+    async def release() -> list[str]:
+        residency = getattr(services, "residency", None)
+        if residency is not None and residency.turn_active:
+            return []                                 # a chat turn is running: its model stays
+        return await services.ollama.unload_all()
+    return Releasable("Ollama models", "core", loaded, release)

@@ -1,0 +1,203 @@
+ tests/test_slots.py | 194 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 194 insertions(+)
+
+diff --git a/tests/test_slots.py b/tests/test_slots.py
+new file mode 100644
+index 0000000..c55b064
+--- /dev/null
++++ b/tests/test_slots.py
+@@ -0,0 +1,194 @@
++"""Test suite for booking.slots functions."""
++
++import pytest
++from booking.slots import overlaps, merge, free_between
++
++
++class TestOverlaps:
++    """Tests for the overlaps() function."""
++
++    def test_overlapping_intervals(self):
++        """Slot (10, 20) overlaps with (15, 25)."""
++        assert overlaps((10, 20), (15, 25)) is True
++
++    def test_touching_slots_no_overlap(self):
++        """Touching slots: one ends when the next starts - do not overlap."""
++        # (10, 20) e (20, 30) si toccano ma non si sovrappongono
++        assert overlaps((10, 20), (20, 30)) is False
++
++    def test_disjoint_slots(self):
++        """Slots that are completely separate."""
++        assert overlaps((10, 20), (30, 40)) is False
++
++    def test_same_interval_overlap(self):
++        """Identical intervals overlap."""
++        assert overlaps((10, 20), (10, 20)) is True
++
++    def test_one_slot_inside_other(self):
++        """(15, 25) è completamente dentro (10, 30)."""
++        assert overlaps((10, 30), (15, 25)) is True
++
++    def test_empty_overlap_check(self):
++        """Testing with identical start/end values."""
++        assert overlaps((10, 10), (20, 30)) is False  # Slot vuota non sovrappone nulla
++
++
++class TestMerge:
++    """Tests for the merge() function."""
++
++    def test_merge_empty_list(self):
++        """Empty input returns empty list."""
++        assert merge([]) == []
++
++    def test_merge_single_slot(self):
++        """Single slot remains unchanged."""
++        assert merge([(10, 20)]) == [(10, 20)]
++
++    def test_merge_touching_slots(self):
++        """Touching slots are joined into one."""
++        result = merge([(10, 20), (20, 30)])
++        assert result == [(10, 30)]
++
++    def test_merge_overlapping_slots(self):
++        """Overlapping slots are merged with max end."""
++        result = merge([(10, 25), (15, 30)])
++        assert result == [(10, 30)]
++
++    def test_merge_multiple_touching_groups(self):
++        """Multiple groups of touching slots."""
++        # Due gruppi che si toccano: (10,20)+(20,30) e (40,50)+(50,60)
++        result = merge([(10, 20), (20, 30), (40, 50), (50, 60)])
++        assert result == [(10, 30), (40, 60)]
++
++    def test_merge_unsorted_input(self):
++        """Input slots are not sorted - function sorts them internally."""
++        result = merge([(20, 30), (10, 20)])
++        assert result == [(10, 30)]
++
++    def test_merge_slots_inside_other(self):
++        """Slot inside another is absorbed by the outer slot."""
++        # (15, 25) è dentro (10, 30), il risultato dovrebbe essere (10, 30)
++        result = merge([(10, 30), (15, 25)])
++        assert result == [(10, 30)]
++
++    def test_merge_mixed_touching_and_separate(self):
++        """Mix of touching and separate slots."""
++        # (10, 20) e (20, 30) si toccano -> (10, 30), poi gap con (50, 60)
++        result = merge([(10, 20), (50, 60), (20, 30)])
++        assert result == [(10, 30), (50, 60)]
++
++    def test_merge_empty_slots_removed(self):
++        """Empty slots (start == end) are handled."""
++        # Una slot vuota non dovrebbe influenzare le altre
++        result = merge([(10, 20), (20, 20), (30, 40)])
++        assert result == [(10, 20), (30, 40)]
++
++
++class TestFreeBetween:
++    """Tests for the free_between() function."""
++
++    def test_free_between_empty_slots(self):
++        """No booked slots - entire range is free."""
++        result = free_between([], 0, 1440)  # 24 ore in minuti
++        assert result == [(0, 1440)]
++
++    def test_free_between_no_gap(self):
++        """Slots cover the entire range - no free time."""
++        result = free_between([(0, 1440)], 0, 1440)
++        assert result == []
++
++    def test_free_between_touching_slots(self):
++        """Touching slots leave one continuous free slot between them."""
++        # (0, 60) e (60, 120) si toccano - spazio libero tra 120 e 1440
++        result = free_between([(0, 60), (60, 120)], 0, 1440)
++        assert result == [(120, 1440)]
++
++    def test_free_between_unsorted_input(self):
++        """Unsorted input slots are handled correctly."""
++        # Input non ordinato: (100, 200), (0, 50), (60, 70)
++        result = free_between([(100, 200), (0, 50), (60, 70)], 0, 300)
++        # Spazi liberi: gap tra 50-60 e tra 70-100, più gap finale da 200-300
++        assert result == [(50, 60), (70, 100), (200, 300)]
++
++    def test_free_between_slots_inside_other(self):
++        """Nested slots - inner slot doesn't create extra gaps."""
++        # Slot esterno (0, 100) e interno (20, 80)
++        result = free_between([(0, 100), (20, 80)], 0, 150)
++        # merge converte in [(0, 100)] quindi gap da 100 a 150
++        assert result == [(100, 150)]
++
++    def test_free_between_partial_coverage(self):
++        """Slots cover only part of the day."""
++        result = free_between([(60, 120)], 0, 1440)
++        # Due spazi liberi: (0, 60) e (120, 1440)
++        assert result == [(0, 60), (120, 1440)]
++
++    def test_free_between_bounds_checking(self):
++        """day_start and day_end bounds are respected."""
++        # Slot fuori dal range non dovrebbe influenzare il risultato
++        result = free_between([(1500, 1600)], 0, 1000)
++        assert result == [(0, 1000)]
++
++    def test_free_between_slot_before_range(self):
++        """Slot before the range doesn't affect free time."""
++        result = free_between([(-30, -20), (60, 70)], 0, 1440)
++        # La slot (-30, -20) è fuori dal range (< day_start), quindi gap da 0 a 60 e poi da 70-1440
++        assert result == [(0, 60), (70, 1440)]
++
++    def test_free_between_slot_after_range(self):
++        """Slot after the range doesn't affect free time."""
++        result = free_between([(1500, 1600), (60, 70)], 0, 1440)
++        # La slot (1500, 1600) è fuori dal range (> day_end), quindi gap da 0 a 60 e poi da 70-1440
++        assert result == [(0, 60), (70, 1440)]
++
++    def test_free_between_exact_bounds(self):
++        """Slot exactly at day_start or day_end."""
++        # Slot che inizia esattamente a day_start
++        result = free_between([(0, 60)], 0, 1440)
++        assert result == [(60, 1440)]
++
++    def test_free_between_multiple_gaps(self):
++        """Multiple gaps between multiple slots."""
++        result = free_between([(0, 30), (60, 90), (120, 150)], 0, 180)
++        # Gap tra 30-60 e tra 90-120, più gap finale da 150 a 180
++        assert result == [(30, 60), (90, 120), (150, 180)]
++
++    def test_free_between_no_overlap_with_day_bounds(self):
++        """Slots that don't overlap with day bounds."""
++        # Slot completamente dentro il range
++        result = free_between([(50, 80)], 0, 1440)
++        assert result == [(0, 50), (80, 1440)]
++
++    def test_free_between_day_start_equals_end(self):
++        """day_start equals day_end - no range."""
++        result = free_between([], 100, 100)
++        assert result == []
++
++
++class TestIntegration:
++    """Integration tests combining multiple functions."""
++
++    def test_overlaps_and_merge_consistency(self):
++        """If slots overlap, merge should produce fewer slots than input."""
++        overlapping = [(10, 30), (20, 40)]
++        assert len(overlapping) > len(merge(overlapping))
++
++    def test_free_between_with_touching_slots_at_bounds(self):
++        """Touching slots at day_start and day_end leave no gap."""
++        # Slot che coprono esattamente tutto il range
++        result = free_between([(0, 60), (60, 120)], 0, 120)
++        assert result == []
++
++    def test_complex_scenario(self):
++        """Complex scenario with multiple edge cases."""
++        slots = [(50, 70), (30, 40), (80, 90)]
++        
++        # Verifica che overlaps funzioni correttamente
++        assert not overlaps((30, 40), (50, 70))  # Non si sovrappongono
++        
++        merged = merge(slots)
++        # Le slot non si toccano né si sovrappongono, quindi restano separate
++        assert len(merged) == len(slots)  # Nessuna fusione possibile
++        
++        free = free_between(slots, 0, 120)
++        assert all(f[0] >= 0 and f[1] <= 120 for f in free)

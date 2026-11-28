@@ -1,0 +1,19 @@
+id: m03_failing_test_due_date
+title: Due date falling on a Sunday (test is right)
+category: failing_test
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  tests/test_due.py::test_due_on_sunday fallisce. Il test è giusto: correggi billing/due.py senza
+  modificare i test.
+visible:
+  command: pytest
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_due.py]
+  regression: [test_hidden_due_regression.py]
+protected: ["tests/**"]
+allowed: ["billing/**"]

@@ -1,0 +1,118 @@
+ orders/model.py              | 11 +++++-
+ tests/test_order_discount.py | 88 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 98 insertions(+), 1 deletion(-)
+
+diff --git a/orders/model.py b/orders/model.py
+index ecf33b8..d2b078b 100644
+--- a/orders/model.py
++++ b/orders/model.py
+@@ -7,5 +7,14 @@ class Order:
+     qty: int
+     unit_price: float
+ 
++    def __post_init__(self) -> None:
++        """Validate discount_pct is between 0 and 100 (inclusive)."""
++        if not isinstance(self.discount_pct, (int, float)):
++            raise TypeError("discount_pct must be a number")
++        if self.discount_pct < 0 or self.discount_pct > 100:
++            raise ValueError(f"discount_pct must be between 0 and 100, got {self.discount_pct}")
++
+     def total(self) -> float:
+-        return self.qty * self.unit_price
++        """Calculate total with discount applied."""
++        original_total = self.qty * self.unit_price
++        return round(original_total * (1 - self.discount_pct / 100), 2)
+diff --git a/tests/test_order_discount.py b/tests/test_order_discount.py
+new file mode 100644
+index 0000000..e626ef6
+--- /dev/null
++++ b/tests/test_order_discount.py
+@@ -0,0 +1,88 @@
++"""Test for discount functionality in Order class."""
++
++from orders import Order, summary
++
++
++def test_order_without_discount():
++    """Regression test: order without discount_pct should work as before (default 0)."""
++    order = Order("a", 2, 10.0)
++    assert order.total() == 20.0
++
++
++def test_order_with_zero_discount():
++    """Normal case: 0% discount means no change."""
++    order = Order("a", 3, 5.0, discount_pct=0)
++    assert order.total() == 15.0
++
++
++def test_order_with_fifty_percent_discount():
++    """Normal case: 50% discount applied correctly."""
++    order = Order("a", 4, 20.0, discount_pct=50)
++    expected_total = 4 * 20.0 * (1 - 50 / 100)
++    assert order.total() == round(expected_total, 2)
++
++
++def test_order_with_ten_percent_discount():
++    """Normal case: 10% discount."""
++    order = Order("a", 5, 10.0, discount_pct=10)
++    expected_total = 5 * 10.0 * (1 - 10 / 100)
++    assert order.total() == round(expected_total, 2)
++
++
++def test_order_with_one_hundred_percent_discount():
++    """Edge case: 100% discount means free item."""
++    order = Order("a", 3, 50.0, discount_pct=100)
++    assert order.total() == 0.0
++
++
++def test_order_with_negative_discount_raises_value_error():
++    """Negative case: negative discount should raise ValueError."""
++    try:
++        Order("a", 2, 10.0, discount_pct=-5)
++        assert False, "Should have raised ValueError"
++    except ValueError as e:
++        assert "must be between 0 and 100" in str(e)
++
++
++def test_order_with_discount_over_100_raises_value_error():
++    """Negative case: discount > 100 should raise ValueError."""
++    try:
++        Order("a", 2, 10.0, discount_pct=150)
++        assert False, "Should have raised ValueError"
++    except ValueError as e:
++        assert "must be between 0 and 100" in str(e)
++
++
++def test_order_with_boundary_discount_zero():
++    """Edge case: exactly 0% discount."""
++    order = Order("a", 2, 10.0, discount_pct=0)
++    assert order.total() == 20.0
++
++
++def test_order_with_boundary_discount_100():
++    """Edge case: exactly 100% discount."""
++    order = Order("a", 5, 8.0, discount_pct=100)
++    assert order.total() == 0.0
++
++
++def test_summary_includes_discounted_totals():
++    """summary() should report discounted totals automatically."""
++    orders = [
++        Order("x", 2, 10.0, discount_pct=0),      # total: 20.0
++        Order("y", 3, 5.0, discount_pct=40),     # total: 9.0 (15 * 0.6)
++    ]
++    result = summary(orders)
++    expected_total = round(20.0 + 9.0, 2)
++    assert result == {"count": 2, "total": expected_total}
++
++
++def test_summary_with_mixed_discounts():
++    """summary() with various discount percentages."""
++    orders = [
++        Order("a", 1, 100.0),                     # total: 100.0 (no discount)
++        Order("b", 2, 50.0, discount_pct=50),     # total: 50.0 (discounted)
++        Order("c", 3, 20.0, discount_pct=75),     # total: 15.0 (discounted)
++    ]
++    result = summary(orders)
++    expected_total = round(100.0 + 50.0 + 15.0, 2)
++    assert result == {"count": 3, "total": expected_total}

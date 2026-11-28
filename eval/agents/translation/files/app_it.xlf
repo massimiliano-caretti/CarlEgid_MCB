@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file source-language="en" target-language="it" datatype="plaintext" original="app">
+    <body>
+      <trans-unit id="welcome">
+        <source>Welcome, %s!</source>
+        <target state="translated">Benvenuto, %s!</target>
+      </trans-unit>
+      <trans-unit id="items">
+        <source>You have %d new messages</source>
+        <target state="translated">Hai nuovi messaggi</target>
+      </trans-unit>
+      <trans-unit id="save">
+        <source>Save changes</source>
+        <target state="needs-translation"></target>
+      </trans-unit>
+      <trans-unit id="quit">
+        <source>Quit the application</source>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

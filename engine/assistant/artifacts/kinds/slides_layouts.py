@@ -1,0 +1,99 @@
+"""
+The slides kind's looks: its themes (colours and fonts, one source for the page's CSS and the .pptx) and the HTML of
+one slide by its layout (the same markup assets/slides_model.js builds in the editor).
+
+  THEME_COLOURS        {theme: {bg, surface, ink, ink2, accent, head, body, weight}}
+  theme_css()          the CSS custom properties of every theme (body.sl-theme-<name>)
+  colours(deck)        the deck's colours with its accent applied (the .pptx export)
+  on_colour(hex)       a readable ink (#ffffff or #1a1714) on that colour
+  slide_html(slide, index)   <section class="slide" data-layout ...> with a [data-region] element per region
+"""
+
+from __future__ import annotations
+
+from html import escape
+
+from engine.assistant.artifacts.kinds.markdown import render_inline, render_markdown
+from engine.assistant.artifacts.kinds.slides_model import INLINE, LAYOUTS, Deck, Slide
+
+SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif'
+SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif'
+THEME_COLOURS: dict[str, dict[str, str]] = {
+    "warm": {"bg": "#faf6ef", "surface": "#f1e9dc", "ink": "#2b2620", "ink2": "#6b6052", "accent": "#ae5630",
+             "head": SERIF, "body": SANS, "weight": "600"},
+    "dark": {"bg": "#1f1d1a", "surface": "#2c2a26", "ink": "#f2ede4", "ink2": "#bfb6a8", "accent": "#e0975f",
+             "head": SANS, "body": SANS, "weight": "650"},
+    "minimal": {"bg": "#ffffff", "surface": "#f3f3f1", "ink": "#121212", "ink2": "#5c5c5c", "accent": "#2a6fd6",
+                "head": SANS, "body": SANS, "weight": "500"},
+    "bold": {"bg": "#fffaf3", "surface": "#ffe6d2", "ink": "#1a1410", "ink2": "#4a3f36", "accent": "#d9480f",
+             "head": SANS, "body": SANS, "weight": "800"},
+    "academic": {"bg": "#fbfaf6", "surface": "#eceff4", "ink": "#1d2433", "ink2": "#4a5468", "accent": "#1f4e8c",
+                 "head": SERIF, "body": SERIF, "weight": "600"},
+}
+
+
+def on_colour(hex_colour: str) -> str:
+    """#ffffff or a near black, whichever reads better on the colour (WCAG relative luminance)."""
+    text = hex_colour.lstrip("#")
+    if len(text) == 3:
+        text = "".join(char * 2 for char in text)
+    try:
+        channels = [int(text[at:at + 2], 16) / 255 for at in (0, 2, 4)]
+    except ValueError:
+        return "#ffffff"
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return "#1a1714" if (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) else "#ffffff"
+
+
+def colours(deck: Deck) -> dict[str, str]:
+    found = dict(THEME_COLOURS.get(deck.theme, THEME_COLOURS["warm"]))
+    if deck.accent:
+        found["accent"] = deck.accent
+    found["on_accent"] = on_colour(found["accent"])
+    return found
+
+
+def theme_css() -> str:
+    rules = []
+    for name, theme in THEME_COLOURS.items():
+        rules.append(f".sl-theme-{name} {{ --sl-bg: {theme['bg']}; --sl-surface: {theme['surface']}; "
+                     f"--sl-ink: {theme['ink']}; --sl-ink-2: {theme['ink2']}; --sl-accent: {theme['accent']}; "
+                     f"--sl-on-accent: {on_colour(theme['accent'])}; --sl-head: {theme['head']}; "
+                     f"--sl-body: {theme['body']}; --sl-weight: {theme['weight']}; }}")
+    return "\n".join(rules) + "\n"
+
+
+def _a(value) -> str:
+    return escape(str(value), quote=True)
+
+
+def region_html(name: str, markdown: str) -> str:
+    if not markdown:
+        return ""
+    if name in INLINE:
+        return render_inline(" ".join(markdown.split("\n")))
+    return render_markdown(markdown)[0]
+
+
+def slide_html(slide: Slide, index: int) -> str:
+    """One slide, safe HTML: every region (empty ones too, the editor fills them) and its notes."""
+    label = _a(f"{index + 1}. {slide.text('title')}" if slide.text("title") else f"Slide {index + 1}")
+    parts = []
+    for name in LAYOUTS[slide.layout]:
+        tag = "h1" if name == "title" else "div"
+        parts.append(f'<{tag} class="sl-r sl-{name}" data-region="{name}">{region_html(name, slide.text(name))}</{tag}>')
+    if slide.layout == "image-text":
+        image = (f'<img src="{_a(slide.image)}" alt="{_a(slide.image_alt)}">' if slide.image else "")
+        parts.append(f'<figure class="sl-figure" data-region="image">{image}</figure>')
+    notes = render_markdown(slide.notes)[0] if slide.notes else ""
+    return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" '
+            f'aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
+            f'<aside class="notes">{notes}</aside>\n</section>')
+
+
+def deck_style(deck: Deck) -> str:
+    """The body's theme class and its accent (a style attribute value, already checked: #hex only)."""
+    if not deck.accent:
+        return ""
+    return f"--sl-accent: {deck.accent}; --sl-on-accent: {on_colour(deck.accent)};"

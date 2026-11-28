@@ -1,0 +1,122 @@
+"""Response contracts of document search (engine/api/routes/knowledge/knowledge.py): folders, collections, the
+inspector and what the search can use on this machine. Called by the web interface's Documents panel."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.api.contracts import Contract, Number
+
+
+class KnowledgeSourceRow(Contract):
+    """A source as stored (engine/storage/schema.py knowledge_sources): POST /api/knowledge/sources answers it."""
+
+    id: str
+    user_id: str | None
+    path: str
+    status: str                  # waiting | indexing | ready | error
+    file_count: int
+    chunk_count: int
+    created_at: str
+
+
+class KnowledgeSource(KnowledgeSourceRow):
+    """A source as the panel shows it (engine/knowledge/index_sources.py _public_source)."""
+
+    kind: str                    # folder | mail | browsing
+    folders: list[str]           # the IMAP folders of a mailbox source
+    notice: Any                  # {text, key, params} of the last indexing, or null
+    report: dict[str, int]       # files per import-report status
+
+
+class KnowledgeSourceListItem(KnowledgeSource):
+    collection_ids: list[str]
+
+
+class ImportReport(Contract):
+    source_id: str
+    path: str
+    summary: dict[str, int]
+    files: list[dict[str, Any]]  # path, status, detail, updated_at: problems first
+
+
+class MailFolders(Contract):
+    folders: list[str]
+
+
+class Removed(Contract):
+    removed: bool
+
+
+class Collection(Contract):
+    """A collection (knowledge_collections row); the listing adds source_ids and members or shared_by."""
+
+    id: str
+    user_id: str | None
+    name: str
+    created_at: str
+
+
+class CollectionListItem(Collection):
+    source_ids: list[str]
+
+
+class CollectionMember(Contract):
+    id: str
+    username: str
+    display_name: str
+
+
+class ShareCheck(Contract):
+    """The sensitive-data check before sharing (engine/knowledge/share_check.py scan_files)."""
+
+    files: list[dict[str, Any]]  # path, kinds {kind: count}, masked samples, excluded
+    files_with_matches: int
+    scanned_files: int
+    excluded_paths: list[str]
+
+
+class Exclusions(Contract):
+    excluded: list[str]
+
+
+class SearchHit(Contract):
+    path: str
+    location: str | None
+    score: Number
+    text: str
+    header: str | None
+
+
+class DocumentInspection(Contract):
+    """One indexed file in the inspector (engine/knowledge/inspector.py inspect_file)."""
+
+    source_id: str
+    path: str
+    indexed: bool
+    report: dict[str, Any] | None
+    contextual_headers: bool
+    chunks: list[dict[str, Any]]
+    chunk_count: int
+    offset: int
+    limit: int
+
+
+class QueryTest(Contract):
+    """A query's hits with their rank in the dense, BM25 and fused rankings (engine/knowledge/inspector.py)."""
+
+    query: str
+    queries: list[Any]
+    hits: list[dict[str, Any]]
+    rankings: dict[str, list[dict[str, Any]]]
+
+
+class KnowledgeCapabilities(Contract):
+    """GET /api/knowledge/status: OCR, reranker and the formats this machine can read."""
+
+    ocr: dict[str, Any]
+    reranker: dict[str, Any]
+    contextual_headers: bool
+    formats: list[str]
+    unavailable_formats: Any
+    unavailable_details: Any

@@ -1,0 +1,58 @@
+ shop/invoice.py | 11 +++++++++--
+ shop/models.py  |  1 +
+ shop/storage.py |  5 +++--
+ 3 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/shop/invoice.py b/shop/invoice.py
+index df4bfd3..b9f63f9 100644
+--- a/shop/invoice.py
++++ b/shop/invoice.py
+@@ -1,9 +1,16 @@
+ from shop.models import Item
++from typing import List
+ 
+ 
+ def render(items: list[Item]) -> str:
+     """One line per item, then the total."""
+-    lines = [f"{item.name:<20}{item.quantity:>4} x {item.unit_price:.2f} = {item.amount:.2f}" for item in items]
++    currencies = {item.currency for item in items}
++    if len(currencies) > 1:
++        raise ValueError("Invoice contains items with more than one currency")
++    
++    lines: list[str] = []
++    first_currency = items[0].currency if items else "EUR"
++    lines = [f"{item.name:<20}{item.quantity:>4} x {item.unit_price:.2f} = {item.amount:.2f} {first_currency}" for item in items]
+     total = round(sum(item.amount for item in items), 2)
+-    lines.append(f"{'TOTAL':<20}{total:.2f}")
++    lines.append(f"{'TOTAL':<20}{total:.2f} {first_currency}")
+     return "\n".join(lines)
+diff --git a/shop/models.py b/shop/models.py
+index 5ba133b..a810306 100644
+--- a/shop/models.py
++++ b/shop/models.py
+@@ -6,6 +6,7 @@ class Item:
+     name: str
+     unit_price: float
+     quantity: int = 1
++    currency: str = "EUR"
+ 
+     @property
+     def amount(self) -> float:
+diff --git a/shop/storage.py b/shop/storage.py
+index f223f91..4f68eb0 100644
+--- a/shop/storage.py
++++ b/shop/storage.py
+@@ -5,10 +5,11 @@ from shop.models import Item
+ 
+ 
+ def save(items: list[Item], path: Path) -> None:
+-    rows = [{"name": i.name, "unit_price": i.unit_price, "quantity": i.quantity} for i in items]
++    rows = [{"name": i.name, "unit_price": i.unit_price, "quantity": i.quantity, "currency": i.currency} for i in items]
+     Path(path).write_text(json.dumps(rows, indent=2), encoding="utf-8")
+ 
+ 
+ def load(path: Path) -> list[Item]:
+     rows = json.loads(Path(path).read_text(encoding="utf-8"))
+-    return [Item(row["name"], row["unit_price"], row.get("quantity", 1)) for row in rows]
++    items = [Item(row["name"], row["unit_price"], row.get("quantity", 1), row.get("currency", "EUR")) for row in rows]
++    return items

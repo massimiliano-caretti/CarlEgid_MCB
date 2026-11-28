@@ -1,0 +1,787 @@
+/*
+ * CarlEgid chat webview, laid out like the chat of an agentic IDE: slim header, conversation, tool calls as compact
+ * rows, and the input box at the bottom. Colours: VS Code theme variables (light, dark and high contrast follow the
+ * editor) and one accent, CarlEgid's green (--carlegid-accent).
+ */
+:root {
+  --carlegid-accent: #10a37f;
+  --column: 800px;             /* the conversation and the input box: at most this wide, centred */
+  --input-max: 200px;          /* the input box grows with the text up to this height, then it scrolls */
+  --radius: 6px;
+  --muted: var(--vscode-descriptionForeground);
+  --border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --mono: var(--vscode-editor-font-family);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; display: flex; flex-direction: column; overflow: hidden;
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground);
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+a { color: var(--vscode-textLink-foreground); }
+button { font: inherit; color: inherit; }
+.icon { display: block; flex: none; }
+.carlegid-mark { display: block; flex: none; }
+
+/* ------------------------------------------------------------------ header */
+#header {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; min-height: 36px;
+  border-bottom: 1px solid var(--border);
+}
+#header .title { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+#header .title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.header-actions { display: flex; gap: 2px; }
+.icon-button {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
+  border: none; border-radius: 4px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.icon-button:hover { background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2)); }
+.icon-button:focus-visible, .chip:focus-visible, .chip-select:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+
+/* ------------------------------------------------------------------ menus (more actions, past chats) */
+.menu {
+  position: fixed; z-index: 20; min-width: 220px; max-width: min(420px, 92vw); padding: 4px;
+  background: var(--vscode-editorWidget-background, var(--vscode-menu-background)); color: var(--vscode-menu-foreground, inherit);
+  border: 1px solid var(--vscode-editorWidget-border, var(--border)); border-radius: var(--radius);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
+}
+.menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: none; border-radius: 4px;
+  background: transparent; text-align: left; cursor: pointer;
+}
+.menu-item:hover, .menu-item.active {
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+}
+.menu-item.active .menu-label { font-weight: 600; }
+.menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-detail { color: var(--muted); font-size: 0.9em; white-space: nowrap; }
+.menu-separator { height: 1px; margin: 4px 2px; background: var(--border); }
+.history-menu { width: 360px; }
+.menu-row { display: flex; align-items: center; gap: 2px; }
+.menu-row .menu-item { flex: 1; min-width: 0; }
+.menu-row-delete { flex: none; opacity: 0; }
+.menu-row:hover .menu-row-delete, .menu-row-delete:focus-visible { opacity: 1; }
+.menu-row-delete:hover { color: var(--vscode-errorForeground, #f14c4c); }
+.menu-search {
+  width: 100%; margin-bottom: 4px; padding: 4px 8px; font: inherit; color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 4px;
+}
+.menu-search:focus { outline: 1px solid var(--vscode-focusBorder); }
+.menu-body { max-height: 50vh; overflow-y: auto; }
+.menu-empty { padding: 8px; color: var(--muted); }
+
+/* ------------------------------------------------------------------ conversation */
+#log { flex: 1; overflow-y: auto; padding: 12px 12px 8px; }
+.message { margin: 0 0 14px; line-height: 1.55; }
+.message.user {
+  padding: 8px 12px; border-radius: var(--radius); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+.user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.user.interjection { opacity: 0.8; }
+/* A message still queued during a turn: "send now" (the bolt) and its bin, always shown (as in the browser) */
+.queued-actions { display: flex; justify-content: flex-end; gap: 2px; margin-top: 4px; }
+.queued-actions .icon-button { width: 22px; height: 22px; color: var(--muted); }
+.queued-actions .icon-button:hover { color: var(--vscode-foreground); }
+.queued-actions .icon-button.send-now:hover { color: var(--carlegid-accent); }
+.message.user.from-chat { border-style: dashed; border-left: 3px solid var(--vscode-textLink-foreground, var(--border)); }
+.from-chat-label { margin-top: 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
+.message.assistant { position: relative; display: flex; gap: 12px; }
+/* CarlEgid's face left of the answer, as the browser chat draws it (interface/css/chat.css + shell.css) */
+.message.assistant > .assistant-avatar { width: 24px; height: 24px; flex-shrink: 0; margin-top: 3px; cursor: pointer; }
+.message.assistant > .assistant-avatar:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.message.assistant > .assistant-body { flex: 1; min-width: 0; }
+/* "CarlEgid.SYSTEM:" / the user's "First.Last:" above a message (lib/speaker_label.js): never selected with the text */
+.speaker-label { margin-bottom: 2px; font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); user-select: none; }
+.message.assistant .copy { position: absolute; top: -4px; right: -6px; opacity: 0; transition: opacity 0.15s; }
+.message.assistant:hover .copy { opacity: 1; }
+.message.assistant .delete { position: absolute; top: -4px; right: 18px; opacity: 0; transition: opacity 0.15s; }
+.message.assistant:hover .delete { opacity: 1; }
+.answer { overflow-wrap: anywhere; }
+.markdown p { margin: 0.45em 0; }
+.markdown ul, .markdown ol { padding-left: 1.4em; margin: 0.4em 0; }
+.markdown h1, .markdown h2, .markdown h3 { font-size: 1.05em; margin: 0.8em 0 0.3em; }
+pre {
+  margin: 6px 0; padding: 8px 10px; border-radius: var(--radius); overflow-x: auto; white-space: pre;
+  background: var(--vscode-textCodeBlock-background); font-family: var(--mono); font-size: var(--vscode-editor-font-size);
+}
+code { font-family: var(--mono); background: var(--vscode-textCodeBlock-background); padding: 0 4px; border-radius: 3px; }
+pre code { background: none; padding: 0; }
+
+/* Tool calls: ● Verb argument / ⎿ result, details folded */
+.tool { margin: 6px 0; }
+.tool > summary { list-style: none; display: block; cursor: pointer; min-width: 0; }
+.tool-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.tool > summary::-webkit-details-marker { display: none; }
+.tool .dot { width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; flex: none; background: var(--muted); transform: translateY(-1px); }
+.tool.done .dot { background: var(--vscode-testing-iconPassed, #3fb950); }
+.tool.failed .dot { background: var(--vscode-testing-iconFailed, #f85149); }
+.tool.running .dot { animation: blink 1s ease-in-out infinite; }
+.tool .verb { font-weight: 600; white-space: nowrap; }
+.tool .arg { color: var(--muted); font-family: var(--mono); font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tool-result { color: var(--muted); padding-left: 16px; font-size: 0.95em; }
+.tool-result:not(:empty)::before { content: "⎿  "; }
+.tool.failed .tool-result { color: var(--vscode-errorForeground); }
+.tool > pre { margin-left: 16px; max-height: 18em; overflow: auto; }
+.tool .more { margin-left: 16px; font-size: 0.9em; }
+pre.diff { padding: 4px 0; }
+.diff-line { display: block; padding: 0 10px; white-space: pre; }
+.diff-line.added { background: var(--vscode-diffEditor-insertedLineBackground, rgba(46, 160, 67, 0.18)); }
+.diff-line.removed { background: var(--vscode-diffEditor-removedLineBackground, rgba(248, 81, 73, 0.18)); }
+.diff-line.gap { color: var(--muted); }
+
+/* Diffs of the edit tools (lib/code_render.js): line numbers, sign, the code highlighted inside the line */
+.diff-block { margin: 2px 0 4px; }
+pre.code-diff { margin: 0; max-height: 24em; overflow: auto; }
+pre.code-diff .diff-line { display: flex; min-width: 100%; width: max-content; padding: 0 10px 0 0; }
+pre.code-diff .ln { flex: none; min-width: 3.5ch; padding: 0 6px; text-align: right; color: var(--muted); opacity: 0.8; user-select: none; }
+pre.code-diff .sign { flex: none; width: 2ch; text-align: center; user-select: none; color: var(--muted); }
+pre.code-diff .diff-line.added .sign { color: var(--vscode-gitDecoration-addedResourceForeground, #3fb950); }
+pre.code-diff .diff-line.removed .sign { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+pre.code-diff .diff-line.context .code-text { opacity: 0.8; }
+pre.code-diff .diff-line.hunk, pre.code-diff .diff-line.file { display: block; padding: 0 10px; }
+.diff-line.hunk { color: var(--vscode-textLink-foreground, #3794ff); background: rgba(128, 128, 128, 0.08); }
+.diff-line.file { color: var(--muted); font-weight: 600; }
+.code-more {
+  display: block; width: 100%; padding: 3px; border: none; border-top: 1px solid var(--border); background: transparent;
+  color: var(--vscode-textLink-foreground); font-size: 0.9em; cursor: pointer;
+}
+.code-more:hover { background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2)); }
+
+/* Code colours (highlight.js classes), from the theme kind of VS Code (dark, light, high contrast) */
+body {
+  --hl-keyword: #ff7b72; --hl-string: #a5d6ff; --hl-number: #79c0ff; --hl-title: #d2a8ff; --hl-type: #ffa657;
+  --hl-comment: #8b949e; --hl-attr: #79c0ff; --hl-meta: #79c0ff; --hl-variable: #ffa657; --hl-symbol: #7ee787;
+}
+body.vscode-light {
+  --hl-keyword: #cf222e; --hl-string: #0a3069; --hl-number: #0550ae; --hl-title: #8250df; --hl-type: #953800;
+  --hl-comment: #6e7781; --hl-attr: #0550ae; --hl-meta: #0550ae; --hl-variable: #953800; --hl-symbol: #116329;
+}
+body.vscode-high-contrast, body.vscode-high-contrast-light {
+  --hl-keyword: var(--vscode-editor-foreground); --hl-string: var(--vscode-editor-foreground); --hl-number: var(--vscode-editor-foreground);
+  --hl-title: var(--vscode-editor-foreground); --hl-type: var(--vscode-editor-foreground); --hl-comment: var(--vscode-editor-foreground);
+  --hl-attr: var(--vscode-editor-foreground); --hl-meta: var(--vscode-editor-foreground); --hl-variable: var(--vscode-editor-foreground);
+  --hl-symbol: var(--vscode-editor-foreground);
+}
+.hljs-keyword, .hljs-doctag, .hljs-template-tag, .hljs-template-variable, .hljs-type.language_, .hljs-variable.language_, .hljs-selector-tag { color: var(--hl-keyword); }
+.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-addition { color: var(--hl-string); }
+.hljs-number, .hljs-literal, .hljs-built_in, .hljs-operator { color: var(--hl-number); }
+.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-section { color: var(--hl-title); }
+.hljs-type, .hljs-params, .hljs-title.class_.inherited__ { color: var(--hl-type); }
+.hljs-comment, .hljs-quote, .hljs-code { color: var(--hl-comment); font-style: italic; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id { color: var(--hl-attr); }
+.hljs-meta, .hljs-name { color: var(--hl-meta); }
+.hljs-variable, .hljs-subst, .hljs-symbol { color: var(--hl-variable); }
+.hljs-bullet, .hljs-tag, .hljs-selector-pseudo { color: var(--hl-symbol); }
+.hljs-deletion { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+
+/* Terminal colours of the tool outputs (ANSI codes), from the VS Code terminal palette */
+.ansi-bold { font-weight: 700; } .ansi-dim { opacity: 0.7; } .ansi-italic { font-style: italic; } .ansi-underline { text-decoration: underline; }
+.ansi-fg-black { color: var(--vscode-terminal-ansiBlack); } .ansi-bg-black { background: var(--vscode-terminal-ansiBlack); }
+.ansi-fg-red { color: var(--vscode-terminal-ansiRed); } .ansi-bg-red { background: var(--vscode-terminal-ansiRed); }
+.ansi-fg-green { color: var(--vscode-terminal-ansiGreen); } .ansi-bg-green { background: var(--vscode-terminal-ansiGreen); }
+.ansi-fg-yellow { color: var(--vscode-terminal-ansiYellow); } .ansi-bg-yellow { background: var(--vscode-terminal-ansiYellow); }
+.ansi-fg-blue { color: var(--vscode-terminal-ansiBlue); } .ansi-bg-blue { background: var(--vscode-terminal-ansiBlue); }
+.ansi-fg-magenta { color: var(--vscode-terminal-ansiMagenta); } .ansi-bg-magenta { background: var(--vscode-terminal-ansiMagenta); }
+.ansi-fg-cyan { color: var(--vscode-terminal-ansiCyan); } .ansi-bg-cyan { background: var(--vscode-terminal-ansiCyan); }
+.ansi-fg-white { color: var(--vscode-terminal-ansiWhite); } .ansi-bg-white { background: var(--vscode-terminal-ansiWhite); }
+.ansi-fg-bright-black { color: var(--vscode-terminal-ansiBrightBlack); } .ansi-bg-bright-black { background: var(--vscode-terminal-ansiBrightBlack); }
+.ansi-fg-bright-red { color: var(--vscode-terminal-ansiBrightRed); } .ansi-bg-bright-red { background: var(--vscode-terminal-ansiBrightRed); }
+.ansi-fg-bright-green { color: var(--vscode-terminal-ansiBrightGreen); } .ansi-bg-bright-green { background: var(--vscode-terminal-ansiBrightGreen); }
+.ansi-fg-bright-yellow { color: var(--vscode-terminal-ansiBrightYellow); } .ansi-bg-bright-yellow { background: var(--vscode-terminal-ansiBrightYellow); }
+.ansi-fg-bright-blue { color: var(--vscode-terminal-ansiBrightBlue); } .ansi-bg-bright-blue { background: var(--vscode-terminal-ansiBrightBlue); }
+.ansi-fg-bright-magenta { color: var(--vscode-terminal-ansiBrightMagenta); } .ansi-bg-bright-magenta { background: var(--vscode-terminal-ansiBrightMagenta); }
+.ansi-fg-bright-cyan { color: var(--vscode-terminal-ansiBrightCyan); } .ansi-bg-bright-cyan { background: var(--vscode-terminal-ansiBrightCyan); }
+.ansi-fg-bright-white { color: var(--vscode-terminal-ansiBrightWhite); } .ansi-bg-bright-white { background: var(--vscode-terminal-ansiBrightWhite); }
+@keyframes blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .tool.running .dot, .working .carlegid-mark { animation: none; } }
+
+.thinking { margin: 6px 0; color: var(--muted); }
+.thinking.live > summary { color: var(--carlegid-accent); font-style: normal; }
+.thinking.live pre { max-height: 10em; }
+.thinking > summary { cursor: pointer; font-style: italic; list-style: none; }
+.thinking > summary::before { content: "∴ "; font-style: normal; }
+.thinking > summary::-webkit-details-marker { display: none; }
+.thinking pre { white-space: pre-wrap; max-height: 16em; overflow-y: auto; background: none; padding: 4px 0 4px 12px; border-left: 2px solid var(--border); border-radius: 0; font-family: inherit; }
+.status { color: var(--muted); font-size: 0.95em; margin: 4px 0; }
+.status.error, .notice.error { color: var(--vscode-errorForeground); }
+.decision-line { font-size: 0.92em; margin: 4px 0; padding-left: 16px; color: var(--muted); }
+.decision-line.allowed::before { content: "✓ "; color: var(--vscode-testing-iconPassed, #3fb950); }
+.decision-line.denied::before { content: "✕ "; color: var(--vscode-testing-iconFailed, #f85149); }
+.turn-footer { font-size: 0.85em; color: var(--muted); margin-top: 6px; }
+.turn-footer:empty { display: none; }
+.notice { margin: 8px 0; color: var(--muted); }
+.mention-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mention-chip { font-size: 0.85em; padding: 0 6px; border-radius: 10px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+
+/* Empty chat */
+.welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin: 18vh auto 0; max-width: 360px; }
+.welcome-mark .carlegid-mark { width: 44px; height: 44px; }
+.welcome-title { font-size: 1.15em; font-weight: 600; }
+.welcome-hint { color: var(--muted); }
+
+/* ------------------------------------------------------------------ cards (plan, verification, delivery...) */
+.card {
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 8px 0;
+  background: var(--vscode-editor-background);
+}
+.card-header { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+.card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.btn {
+  font: inherit; padding: 3px 10px; border-radius: 4px; cursor: pointer; border: 1px solid var(--vscode-button-border, transparent);
+  background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
+}
+.btn:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+.btn.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.btn.primary:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+.btn.danger { background: var(--vscode-inputValidation-errorBackground, #5a1d1d); color: var(--vscode-foreground); }
+.btn.small { padding: 1px 8px; font-size: 0.9em; }
+.btn.link { background: none; border: none; padding: 0; color: var(--vscode-textLink-foreground); }
+.btn.chip { border-radius: 12px; margin: 2px 4px 2px 0; }
+.choice-option { display: flex; flex-direction: column; align-items: flex-start; margin: 2px 0 6px; }
+.choice-option pre.choice-preview { margin: 2px 0 0; font-size: 0.9em; max-height: 14em; overflow: auto; }
+.choice-card { margin: 6px 0; display: flex; flex-direction: column; gap: 10px; }
+.choice-title { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.choice-header { font-size: 0.8em; padding: 0 6px; border-radius: 8px; border: 1px solid var(--carlegid-accent); color: var(--carlegid-accent); }
+.choice-text { font-weight: 600; }
+.choice-hint { font-size: 0.85em; color: var(--muted); }
+.choice-card .choice-chip { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; border-radius: 8px; padding: 3px 10px; }
+.choice-card .choice-chip.recommended { border-color: var(--carlegid-accent); }
+.choice-card .choice-chip[aria-pressed="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.choice-badge { font-size: 0.75em; color: var(--carlegid-accent); }
+.choice-chip[aria-pressed="true"] .choice-badge, .choice-chip[aria-pressed="true"] .choice-description { color: inherit; }
+.choice-description { font-size: 0.85em; color: var(--muted); }
+.choice-other { display: flex; gap: 6px; margin-top: 4px; }
+.choice-other-input { flex: 1; min-width: 0; padding: 2px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; }
+.choice-card.answered { opacity: 0.7; }
+.learned-notice { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 0.9em; color: var(--muted); }
+.proposal-card .proposal-text { margin: 4px 0; }
+.proposal-card .proposal-diff pre { max-height: 16em; overflow: auto; font-size: 0.9em; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.badge { font-size: 0.8em; padding: 0 6px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.badge.status-ok, .badge.status-passed, .badge.status-approved { background: var(--vscode-testing-iconPassed, #388a34); color: #fff; }
+.badge.status-issues, .badge.status-failed { background: var(--vscode-testing-iconFailed, #c72e0f); color: #fff; }
+.muted { color: var(--muted); }
+.rows, .findings, .files, .checklist, .impact { margin: 4px 0; padding-left: 18px; }
+.rows .label, .impact .label { color: var(--muted); margin-right: 4px; }
+.rows .bad { color: var(--vscode-errorForeground); }
+.added { color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
+.removed { color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39); }
+.diff-line.added, .diff-line.removed { color: inherit; }
+.checklist { list-style: none; padding-left: 4px; }
+.check-completed, .check-met { opacity: 0.75; }
+.check-unmet .check { color: var(--vscode-errorForeground); }
+.plan-card.status-discarded .card-body { opacity: 0.55; }
+.plan-editor { width: 100%; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
+
+/* ------------------------------------------------------------------ bottom: activity, permission prompt, input */
+#bottom { flex: none; padding: 0 12px 10px; position: relative; }
+.activity { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 2px; font-size: 0.95em; }
+.activity .working .carlegid-mark { width: 14px; height: 14px; animation: pulse 1.6s ease-in-out infinite; }
+.activity .phase { color: var(--carlegid-accent); font-weight: 600; }
+.activity .meta, .activity .label { color: var(--muted); }
+@keyframes pulse { 50% { opacity: 0.35; transform: scale(0.85); } }
+
+/* Running sub-agents next to the model button ("● 2 agents"): a blinking green dot as in Claude Code; click to expand */
+.agents { position: relative; display: inline-flex; align-items: center; padding: 0 4px; font-size: 0.85em; color: var(--muted); white-space: nowrap; }
+.agents[hidden] { display: none; }
+.agents-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; cursor: pointer;
+}
+.agents-toggle:hover, .agents-toggle:focus-visible { color: var(--vscode-foreground); }
+.agents-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #2e9d4f;
+  animation: agents-pulse 1.2s ease-in-out infinite;
+}
+@keyframes agents-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.agents-list {
+  position: absolute; bottom: 100%; left: 0; z-index: 20; min-width: 320px; max-width: 90vw; margin: 0 0 6px; padding: 6px 8px;
+  list-style: none; display: grid; gap: 2px; background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 4px;
+}
+.agents-item {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.agents-name { color: var(--vscode-foreground); white-space: nowrap; }
+.agents-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-item[data-state="queued"] .agents-state { font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .agents-dot { animation: none; } }
+.agents-toggle.idle { cursor: default; }
+.agents-toggle.idle .agents-dot { background: var(--muted); animation: none; opacity: 0.6; }
+
+#prompt .card-holder.permission .card, #prompt .card-holder.plan-blocked .card {
+  margin: 0 0 8px; border-color: var(--carlegid-accent); background: var(--vscode-editor-background);
+}
+#prompt .card-header strong { color: var(--carlegid-accent); }
+#prompt .summary { white-space: pre-wrap; max-height: 12em; overflow-y: auto; }
+#prompt .warning { color: var(--vscode-errorForeground); }
+#prompt .card-actions { flex-direction: column; align-items: stretch; gap: 2px; }
+#prompt .card-actions .btn {
+  display: flex; gap: 8px; align-items: center; text-align: left; background: transparent; border: none; padding: 4px 8px;
+  color: var(--vscode-foreground);
+}
+#prompt .card-actions .btn:hover:not(:disabled) { background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15)); }
+#prompt .card-actions .btn.primary { color: var(--carlegid-accent); font-weight: 600; }
+#prompt .card-actions .btn.danger { color: var(--vscode-errorForeground); }
+#prompt .key { display: inline-block; min-width: 1.4em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.destructive-item pre { max-height: 10em; }
+
+.input-box {
+  position: relative; border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 8px;
+  background: var(--vscode-input-background); padding: 0; overflow: hidden;
+}
+/* Microphone: small, top right inside the box */
+.input-box .icon-button.mic { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; z-index: 1; color: var(--muted); }
+.input-box .icon-button.mic .icon { width: 14px; height: 14px; }
+.input-box .icon-button.mic:hover { color: var(--vscode-foreground); }
+/* Selected: a thin coloured border (CarlEgid green), nothing else */
+.input-box:focus-within { border-color: var(--carlegid-accent); }
+.input-box.drop { border-style: dashed; border-color: var(--carlegid-accent); }
+/* The box grows with the text up to a maximum (then it scrolls); a line separates it from the controls below */
+.input-box textarea {
+  display: block; width: 100%; height: calc(1.5em + 18px); min-height: calc(1.5em + 18px); max-height: var(--input-max);
+  overflow-y: auto; resize: none; border: none; outline: none; padding: 9px 34px 9px 12px;
+  background: transparent; color: var(--vscode-input-foreground); font: inherit; line-height: 1.5;
+}
+.input-box textarea::placeholder { color: var(--vscode-input-placeholderForeground, var(--muted)); }
+.input-footer {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px 4px 8px;
+  border-top: 1px solid var(--vscode-input-border, var(--border));
+}
+.input-left, .input-right { display: flex; align-items: center; gap: 4px; }
+.input-right { margin-left: auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 0.9em;
+}
+.chip:hover { color: var(--vscode-foreground); }
+.chip.mode.plan { color: var(--carlegid-accent); border-color: var(--carlegid-accent); }
+.chip-select {
+  max-width: 14em; padding: 2px 4px; border-radius: 4px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); font: inherit; font-size: 0.9em; cursor: pointer;
+}
+.chip-select:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15)); }
+.chip-select option { color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); }
+.context-gauge { color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.context-gauge.warning { color: var(--vscode-editorWarning-foreground); }
+.context-gauge.danger { color: var(--vscode-errorForeground); font-weight: 600; }
+/* One square button: arrow = send (grey while the box is empty), inner square = stop while CarlEgid works */
+.icon-button.send, .icon-button.stop { width: 26px; height: 26px; border-radius: 6px; background: var(--carlegid-accent); color: #fff; }
+.icon-button.send:hover, .icon-button.stop:hover { background: var(--carlegid-accent); filter: brightness(1.1); }
+.icon-button.send.is-empty { background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.25)); color: var(--muted); cursor: default; }
+.icon-button.send.is-empty:hover { filter: none; }
+.icon-button.mic.recording { color: #fff; background: var(--vscode-testing-iconFailed, #e5534b); animation: blink 1.2s ease-in-out infinite; }
+.icon-button.mic.transcribing { opacity: 0.6; cursor: progress; }
+.icon-button.bookmarked { color: var(--carlegid-accent); }
+.menu-item .icon { color: var(--muted); }
+
+/* "/" commands and "@" context list */
+.popup {
+  position: absolute; left: 12px; right: 12px; bottom: 100%; z-index: 10; max-height: 40vh; overflow-y: auto; margin: 0 0 4px;
+  padding: 4px; list-style: none; border-radius: var(--radius);
+  background: var(--vscode-editorSuggestWidget-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-editorSuggestWidget-border, var(--border));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+.popup-item { display: flex; gap: 10px; padding: 3px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.popup-item.active {
+  background: var(--vscode-editorSuggestWidget-selectedBackground, var(--vscode-list-activeSelectionBackground, rgba(16, 163, 127, 0.25)));
+  color: var(--vscode-editorSuggestWidget-selectedForeground, var(--vscode-list-activeSelectionForeground));
+}
+.popup-label { font-family: var(--mono); }
+.popup-detail { opacity: 0.75; overflow: hidden; text-overflow: ellipsis; }
+
+/* Run page (src/run_page.js) */
+body.run-page { display: block; overflow: auto; padding: 8px 16px 24px; }
+.timeline { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+.timeline td { padding: 2px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.timeline tr.bad td { color: var(--vscode-errorForeground); }
+.timeline td:first-child { width: 1.5em; }
+
+/* Rich answers: code blocks with their bar (Copy, Open in editor), tables, quotes, file links */
+.code-block { margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.code-block pre { margin: 0; border-radius: 0; }
+.code-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 2px 10px;
+  background: var(--vscode-editorGroupHeader-tabsBackground, rgba(128, 128, 128, 0.12)); border-bottom: 1px solid var(--border);
+  font-size: 0.85em; color: var(--muted);
+}
+.code-actions { display: flex; gap: 2px; }
+.code-action { border: none; background: transparent; color: var(--muted); padding: 2px 6px; border-radius: 4px; cursor: pointer; font-size: 1em; }
+.code-action:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2)); }
+.markdown table { border-collapse: collapse; margin: 8px 0; display: block; overflow-x: auto; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+.markdown th { background: rgba(128, 128, 128, 0.12); font-weight: 600; }
+.markdown blockquote { margin: 6px 0; padding: 2px 10px; border-left: 3px solid var(--border); color: var(--muted); }
+.markdown hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+code.file-link { color: var(--vscode-textLink-foreground); cursor: pointer; }
+code.file-link:hover { text-decoration: underline; }
+
+/* Clickable tool rows: the file or the diff opens in a tab beside the chat (also while CarlEgid works) */
+.tool.opens-tab > summary .verb, .tool.opens-tab > summary .arg { cursor: pointer; }
+.tool.opens-tab > summary:hover .arg { color: var(--vscode-textLink-foreground); text-decoration: underline; }
+.tool-head .row-open { width: 20px; height: 20px; margin-left: auto; opacity: 0; color: var(--muted); }
+.tool-head .row-open .icon { width: 13px; height: 13px; }
+.tool:hover .tool-head .row-open, .tool-head .row-open:focus-visible { opacity: 1; }
+
+/* The turn as a column of steps, each with its dot on the left (text, reasoning, tools, notes), streaming in order */
+.turn-body > .answer, .turn-body > .thinking, .turn-body > .tool, .turn-body > .status, .turn-body > .decision-line {
+  position: relative; padding-left: 18px;
+}
+.turn-body > .answer::before, .turn-body > .thinking::before, .turn-body > .status::before {
+  content: ""; position: absolute; left: 3px; top: 0.62em; width: 7px; height: 7px; border-radius: 50%;
+}
+.turn-body > .answer::before { background: var(--vscode-foreground); opacity: 0.85; }
+.turn-body > .thinking::before { background: var(--muted); opacity: 0.6; }
+.turn-body > .thinking.live::before { background: var(--carlegid-accent); opacity: 1; animation: blink 1s ease-in-out infinite; }
+.turn-body > .status::before { background: var(--muted); opacity: 0.45; }
+.turn-body > .tool .dot { position: absolute; left: 3px; top: 0.62em; width: 7px; height: 7px; margin: 0; transform: none; }
+.turn-body > .tool .tool-result, .turn-body > .tool > pre, .turn-body > .tool .more { padding-left: 0; margin-left: 0; }
+.turn-body > .decision-line { padding-left: 18px; }
+.turn-body > .answer > p:first-child { margin-top: 0; }
+
+/* Context ring next to the send button */
+.context-ring { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; cursor: default; }
+.context-ring circle { fill: none; stroke-width: 2.2; }
+.context-ring .ring-track { stroke: var(--border); }
+/* The ring closes in CarlEgid green as the context fills up (the tooltip gives the percentage) */
+.context-ring .ring-fill { stroke: var(--carlegid-accent); stroke-linecap: round; transition: stroke-dashoffset 0.4s ease; }
+
+/* Memory clock: minutes the model stays loaded; dot filled = chat warm, hollow = cold */
+.memory-clock { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 0.85em; color: var(--muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+.memory-clock[hidden] { display: none; }
+.memory-clock .memory-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--muted); box-sizing: border-box; }
+.memory-clock.warm .memory-dot { background: var(--carlegid-accent); border-color: var(--carlegid-accent); }
+.memory-clock.cold.loaded .memory-dot { border-color: var(--carlegid-accent); }
+.memory-clock.unloaded { opacity: 0.75; }
+
+/* ------------------------------------------------------------------ layout of the agentic IDE chat */
+#header { padding: 4px 6px 4px 8px; }
+.sessions {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 70%; padding: 3px 8px; border: none;
+  border-radius: 4px; background: transparent; cursor: pointer; color: var(--vscode-foreground);
+}
+.sessions:hover { background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2)); }
+.sessions .title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+#header .header-actions { margin-left: auto; }
+.menu.from-left { right: auto; }
+
+/* Steps joined by a thin vertical line from dot to dot */
+.turn-body > .answer, .turn-body > .thinking, .turn-body > .tool, .turn-body > .status { padding-bottom: 2px; }
+.turn-body > *:not(:last-child)::after {
+  content: ""; position: absolute; left: 6px; top: calc(0.62em + 9px); bottom: -8px; width: 1px; background: var(--border);
+}
+.turn-body > .decision-line::after, .turn-body > .card-holder::after { display: none; }
+.tool .arg { color: var(--muted); }
+
+/* Input box: [mode] [file] ......... [@] [/] [gear] [ring] [■] */
+.chip.mode {
+  border: none; background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.25));
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground)); border-radius: 6px; padding: 3px 8px;
+}
+.chip.mode.plan { background: color-mix(in srgb, var(--carlegid-accent) 28%, transparent); color: var(--vscode-foreground); border: none; }
+.chip.file-chip { border: none; color: var(--muted); padding: 3px 4px; max-width: 16em; }
+.chip.file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.file-chip:hover { color: var(--vscode-foreground); }
+.input-right .icon-button { color: var(--muted); }
+.input-right .icon-button:hover, .input-right .icon-button.active { color: var(--vscode-foreground); }
+.icon-button.send, .icon-button.stop { width: 28px; height: 28px; border-radius: 6px; }
+.input-right .icon-button.send:not(.is-empty), .input-right .icon-button.stop { color: #fff; }
+.settings-panel {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 6px; padding: 6px 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.settings-row { display: inline-flex; align-items: center; gap: 6px; }
+.settings-label { color: var(--muted); font-size: 0.9em; }
+.settings-panel .chip-select { color: var(--vscode-foreground); border-color: var(--border); }
+
+/* IN / OUT box of a command: bordered, each line scrolls inside (click the label: the whole text in a tab) */
+.io { margin: 4px 0 2px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: default; }
+.io-line { display: grid; grid-template-columns: 3.2em 1fr; align-items: start; }
+.io-line + .io-line { border-top: 1px solid var(--border); }
+.io-label {
+  align-self: stretch; padding: 4px 0 4px 8px; border: none; background: rgba(128, 128, 128, 0.08); color: var(--muted);
+  font-family: var(--mono); font-size: 0.85em; text-align: left; cursor: pointer;
+}
+.io-label:hover { color: var(--vscode-textLink-foreground); }
+.io-text {
+  margin: 0; padding: 4px 8px; border-radius: 0; background: transparent; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--mono); font-size: 0.9em; max-height: 6.5em; overflow: hidden; cursor: pointer; user-select: text;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.io-in .io-text { max-height: 4.5em; }
+.io-text.whole { -webkit-mask-image: none; mask-image: none; }
+.io-line:hover .io-label { color: var(--vscode-textLink-foreground); }
+.io-out.failed .io-label, .io-out.failed .io-text { color: var(--vscode-errorForeground); }
+
+/* + attachments: chips above the text */
+.attachment-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 34px 0 10px; }
+.attachment-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 2px 4px 2px 6px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--vscode-editor-background); font-size: 0.9em;
+}
+.attachment-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 3px; }
+.attachment-chip.uploading { opacity: 0.6; }
+.attachment-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-chip .remove { width: 18px; height: 18px; }
+.attachment-chip .remove .icon { width: 12px; height: 12px; }
+.input-right .icon-button.slash-button .icon { width: 16px; height: 16px; }
+
+/* Model change: a line across the conversation with the name in the middle */
+.model-divider { display: flex; align-items: center; gap: 10px; margin: 12px 0; color: var(--muted); font-size: 0.88em; }
+.model-divider::before, .model-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.turn-body > .model-divider { padding-left: 18px; }
+/* A new local day: the same line with the weekday, the date and the time of its first message (lib/day_divider.js) */
+.day-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--muted); font-size: 0.88em; }
+.day-divider::before, .day-divider::after { content: ""; flex: 1; min-width: 16px; height: 1px; background: var(--border); }
+.activity .model-name { font-family: var(--mono); color: var(--vscode-foreground); }
+.turn-body > .model-divider::after, .turn-body > .model-divider:not(:last-child)::after {
+  position: static; left: auto; top: auto; bottom: auto; width: auto; flex: 1; height: 1px; background: var(--border);
+}
+
+/* Model button: the name cut to 12 characters, the list of the installed models on click */
+.chip.model-button { border: none; padding: 3px 6px; gap: 2px; color: var(--muted); font-family: var(--mono); font-size: 0.85em; }
+.chip.model-button:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15)); }
+.chip.model-button .icon { width: 12px; height: 12px; }
+
+/* One column at most --column wide, centred: the conversation and the box line up (a wide tab leaves margins) */
+#log { padding-left: max(12px, calc((100% - var(--column)) / 2)); padding-right: max(12px, calc((100% - var(--column)) / 2)); }
+#bottom { padding-left: max(12px, calc((100% - var(--column)) / 2)); padding-right: max(12px, calc((100% - var(--column)) / 2)); }
+
+/* Times on the right of every message and step, as they arrive */
+.stamped { position: relative; }
+.stamp {
+  position: absolute; top: 0.15em; right: 0; font-size: 0.92em; color: var(--muted); opacity: 0.9;
+  font-variant-numeric: tabular-nums; pointer-events: auto; user-select: none;
+}
+.turn-body > .stamped { padding-right: 54px; }
+.message.user.stamped { padding-right: 60px; }
+.message.user .stamp { top: 9px; right: 10px; }
+.tool .stamp, .thinking .stamp { top: 0.2em; }
+.message.user .copy { position: absolute; bottom: 4px; right: 6px; opacity: 0; width: 22px; height: 22px; }
+.message.user:hover .copy { opacity: 1; }
+.message.user .delete { position: absolute; bottom: 4px; right: 30px; opacity: 0; width: 22px; height: 22px; }
+.message.user:hover .delete { opacity: 1; }
+.message.user { position: relative; }
+/* Text of the conversation can be selected and dragged (into the box, or anywhere) */
+#log, .user-text, .answer, .io-text, .tool-output { user-select: text; }
+.context-menu { min-width: 160px; }
+
+/* IN / OUT in two colours: the input on a near-black background, the output on grey */
+.io-line.io-in { background: color-mix(in srgb, var(--vscode-editor-background, #1f1f1f) 55%, #000); }
+.io-line.io-out { background: color-mix(in srgb, var(--vscode-editor-background, #1f1f1f) 82%, #808080); }
+.io-line .io-label { background: transparent; }
+.io-line.io-in .io-text { color: var(--vscode-editor-foreground, var(--vscode-foreground)); }
+.io-line.io-out .io-text { color: var(--vscode-foreground); }
+
+/* The time of a folding row sits on its title line, measured from the row (the dot keeps its place too) */
+.tool > summary > .stamp, .thinking > summary > .stamp { top: 0.15em; right: 0; font-style: normal; }
+
+/* The bottom row of the box is ONE line: the buttons on the right never wrap or shrink (a wrapping group is sized
+   as if every button were on its own line: the box became huge); the left group gives way (the file name is cut) */
+.input-footer { flex-wrap: nowrap; }
+.input-left { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.input-left .chip { flex: none; }
+.input-left .chip.file-chip { flex: 0 1 auto; min-width: 0; }
+.input-right { flex: none; flex-wrap: nowrap; margin-left: 0; }
+
+
+/* ================================================================== the agentic IDE chat, cloned (CarlEgid green) */
+/* Header: title left, icons right */
+#header { min-height: 34px; padding: 4px 8px 4px 14px; }
+#header .title { flex: 1; min-width: 0; }
+#header .title-text { font-weight: 600; font-size: 0.92em; letter-spacing: 0.02em; text-transform: uppercase; color: var(--vscode-foreground); }
+#header .header-actions { gap: 0; }
+
+/* Times: their own line, on the right, above a question or an answer text */
+.stamp-line { text-align: right; font-size: 0.92em; color: var(--muted); margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
+.stamp-line .stamp { position: static; opacity: 1; }
+.turn-body > .stamp-line { padding-left: 18px; }
+.message.user { margin-top: 0; }
+
+/* One continuous thin line on the left of a turn, the steps' dots on it */
+.turn-body { position: relative; }
+.turn-body::before { content: ""; position: absolute; left: 6px; top: 0.9em; bottom: 0.9em; width: 1px; background: var(--border); }
+.turn-body > *::after, .turn-body > *:not(:last-child)::after { display: none; }
+.turn-body > .answer::before { background: var(--muted); opacity: 0.9; }
+.turn-body > .thinking::before { background: var(--muted); opacity: 0.9; }
+.turn-body > .answer::before, .turn-body > .thinking::before, .turn-body > .status::before, .turn-body > .tool .dot { z-index: 1; }
+.thinking > summary { font-style: normal; color: var(--muted); }
+.thinking > summary::before { content: none; }
+
+/* Tool titles: bold verb, the argument after it (a file in link colour) */
+.tool .verb { font-weight: 700; }
+.tool .arg { font-family: inherit; font-size: 1em; color: var(--muted); }
+.tool .arg.file { color: var(--vscode-textLink-foreground); }
+
+/* IN / OUT: dark box; the output on a grey band */
+.io { background: color-mix(in srgb, var(--vscode-editor-background, #1f1f1f) 70%, #000); border-color: var(--border); }
+.io-line.io-in, .io-line.io-out { background: transparent; }
+.io-line.io-out .io-text { background: color-mix(in srgb, var(--vscode-editor-background, #1f1f1f) 80%, #808080); margin: 6px 8px 6px 0; border-radius: 3px; }
+
+/* Input box row: [+] [/] [ring] [model effort] [@] [checks] [file] ........ [mode] [■] */
+.input-left { gap: 2px; }
+.input-left .icon-button { color: var(--vscode-foreground); opacity: 0.85; }
+.input-left .icon-button:hover { opacity: 1; }
+.chip.model-button {
+  font-family: inherit; font-size: 0.88em; gap: 5px; padding: 2px 8px; border-radius: 11px; color: var(--vscode-foreground);
+  background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.22));
+}
+.chip.model-button .effort-name { color: var(--muted); }
+.chip.mode {
+  background: transparent; border: none; color: var(--muted); font-size: 0.9em; gap: 5px; padding: 2px 6px;
+}
+.chip.mode:hover { color: var(--vscode-foreground); }
+.chip.mode.plan { background: transparent; color: var(--carlegid-accent); }
+.input-right { gap: 6px; }
+.icon-button.send, .icon-button.stop { width: 26px; height: 26px; border-radius: 5px; }
+
+#header .title-text { text-transform: none; letter-spacing: 0; }
+.chip.model-button { background: rgba(128, 128, 128, 0.2); }
+.icon-button.send.is-empty { background: rgba(128, 128, 128, 0.25); color: var(--vscode-foreground); opacity: 0.7; }
+
+/* The square button is always CarlEgid green with a white sign: arrow while it waits (also with an empty box), the
+   inner square while it works */
+.icon-button.send.is-empty, .icon-button.send.is-empty:hover {
+  background: var(--carlegid-accent); color: #fff; opacity: 1; cursor: pointer; filter: none;
+}
+.input-right .icon-button.send, .input-right .icon-button.stop { color: #fff; }
+
+/* Arena run: a badge on its row */
+.arena-badge {
+  padding: 0 7px; border-radius: 9px; font-size: 0.75em; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+  background: color-mix(in srgb, var(--carlegid-accent) 22%, transparent); color: var(--carlegid-accent);
+}
+
+/* Files of the chat: a chip that opens the file beside the chat; an image shows its thumbnail */
+.file-chip {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 4px 6px 4px 0; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--vscode-editor-background); cursor: pointer;
+  color: var(--vscode-textLink-foreground); font: inherit; text-align: left; max-width: 100%;
+}
+.file-chip:hover { border-color: var(--carlegid-accent); }
+.file-chip .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.file-chip.image { padding: 4px; }
+.file-thumb { display: block; max-width: min(320px, 100%); max-height: 200px; border-radius: 4px; object-fit: contain; }
+
+/* The Model pill where the ON / OFF switch was, on the side opposite the microphone (as the web interface's): bordered
+   with no led, grey with no model loaded, CarlEgid green when a model is loaded or in use */
+.model-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; white-space: nowrap; flex-shrink: 0;
+  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.45)); border-radius: 4px; background: transparent;
+  color: var(--vscode-descriptionForeground); font-weight: 600; font-size: 11px; letter-spacing: .06em; cursor: pointer; }
+.model-pill[hidden] { display: none; }
+.model-pill.on { color: #10a37f; border-color: #10a37f; background: rgba(16, 163, 127, 0.12); }
+.model-pill.busy { opacity: 0.7; cursor: progress; }
+
+/* R button of the remote control through Telegram, after the Model pill: green on, grey off, amber on with an error */
+.remote-switch { min-width: 2em; padding: 1px 7px; border-radius: 999px; border: none; font-weight: 800; font-size: 11px;
+  color: #fff; cursor: pointer; }
+.remote-switch.on { background: #2e9d4f; }
+.remote-switch.off { background: #8a8f98; }
+.remote-switch.error { background: #d08a12; }
+.remote-switch.busy { opacity: 0.7; cursor: progress; }
+.engine-version { margin-left: 0.6em; opacity: 0.6; font-size: 0.85em; white-space: nowrap; }
+
+/* ================================================================== the chat box as the browser's (the owner, 2026-11-16) */
+/* The text and the microphone on one line, the icons below a thin divider */
+.input-box { overflow: visible; }
+.input-line { display: flex; align-items: flex-end; gap: 6px; padding-right: 6px; }
+.input-line textarea { flex: 1; min-width: 0; padding-right: 6px; }
+.input-box .icon-button.mic { position: static; flex: none; margin-bottom: 4px; }
+.attachment-chips { padding-right: 10px; }
+
+/* One row of icons, all bordered and 32 px high, the same 6 px between every two; a second line only when the panel is
+   too narrow. Left to right: power, R, +, paperclip, commands, ring, clock, Agents, model, @, checks, file, mode,
+   then Send */
+.input-footer { flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; }
+.input-left, .input-right { display: contents; }
+.input-footer .chip.mode { margin-left: auto; }
+.input-footer :is(.icon-button, .chip, .model-pill, .remote-switch, .memory-clock, .agents) {
+  box-sizing: border-box; height: 32px; margin: 0; flex: none; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--muted); opacity: 1; }
+.input-footer :is(.icon-button, .model-pill) { width: 32px; min-width: 32px; padding: 0; display: inline-flex;
+  align-items: center; justify-content: center; }
+.input-footer :is(.icon-button, .model-pill, .chip):hover { color: var(--vscode-foreground); }
+.input-footer .chip { padding: 0 10px; font-size: 12px; }
+.input-footer .chip.file-chip { flex: 0 1 auto; min-width: 0; max-width: 14em; }
+.input-footer .model-pill { border-radius: 50%; }
+.input-footer .model-pill .icon { width: 16px; height: 16px; }
+
+/* The power button: grey with no model loaded, green when loaded or in use */
+.input-footer .model-pill.on { color: var(--carlegid-accent); border-color: var(--carlegid-accent);
+  background: color-mix(in srgb, var(--carlegid-accent) 12%, transparent); }
+
+/* R: bordered, empty inside, capitals; green border and letters on, grey off, amber with an error */
+.input-footer .remote-switch { min-width: 32px; padding: 0 10px; display: inline-flex;
+  align-items: center; justify-content: center; font: 700 12px/1 var(--vscode-font-family); text-transform: uppercase; }
+.input-footer .remote-switch.on { border-color: var(--carlegid-accent); color: var(--carlegid-accent);
+  background: color-mix(in srgb, var(--carlegid-accent) 12%, transparent); }
+.input-footer .remote-switch.off { background: transparent; color: var(--muted); }
+.input-footer .remote-switch.error { border-color: #d08a12; color: #d08a12; background: transparent; }
+
+/* The context ring: a thin 1 px grey circumference, only the filled arc thick, its inside the box's own grey (never
+   black), only the percentage inside; a click compacts the chat */
+.input-footer .context-ring { position: relative; display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 32px; height: 32px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; }
+.input-footer .context-ring svg { position: absolute; inset: 0; }
+.input-footer .context-ring .ring-track { stroke: var(--border); stroke-width: 1; }
+.input-footer .context-ring .ring-fill { stroke-width: 3; stroke-linecap: butt; }
+.input-footer .context-ring.warning .ring-fill { stroke: var(--vscode-editorWarning-foreground, #d08a12); }
+.input-footer .context-ring.danger .ring-fill { stroke: var(--vscode-errorForeground, #d64545); }
+.input-footer .context-pct { position: relative; font: 600 9px/1 var(--vscode-font-family); font-variant-numeric: tabular-nums;
+  color: var(--muted); }
+.input-footer .context-ring:hover .context-pct { color: var(--vscode-foreground); }
+
+/* The cache clock: a small clock then "20m" ("0m" for a new chat) */
+.input-footer .memory-clock { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; font-size: 12px; }
+.input-footer .memory-clock .memory-dot { width: auto; height: auto; border: none; border-radius: 0; background: none; color: inherit; }
+.input-footer .memory-clock.warm .memory-dot { color: var(--carlegid-accent); background: none; }
+.input-footer .memory-clock.cold.loaded .memory-dot { color: var(--carlegid-accent); }
+.input-footer .memory-clock.unloaded { opacity: 1; }
+
+/* The Agents pill: grey idle, green while sub-agents run, red while they are blocked; the count opens their list */
+.input-footer .agents { display: inline-flex; align-items: stretch; padding: 0; font-size: 12px; }
+.agents :is(.agents-switch, .agents-toggle) { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px;
+  border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.agents .agents-toggle { border-left: 1px solid currentColor; }
+.agents .agents-caret { font-size: 10px; }
+.agents.idle .agents-dot { background: var(--muted); animation: none; opacity: 0.6; }
+.input-footer .agents.lit { border-color: var(--carlegid-accent); color: var(--carlegid-accent);
+  background: color-mix(in srgb, var(--carlegid-accent) 12%, transparent); }
+.input-footer .agents.blocked { border-color: var(--vscode-errorForeground, #d64545); color: var(--vscode-errorForeground, #d64545);
+  background: color-mix(in srgb, var(--vscode-errorForeground, #d64545) 12%, transparent); }
+.agents.blocked .agents-dot { background: currentColor; animation: none; opacity: 1; }
+.agents .agents-list { color: var(--muted); }
+
+/* The model's name: bordered, short (all the icons on one row whenever the panel allows), green while the model is up */
+.input-footer .chip.model-button { max-width: 9em; padding: 0 10px; border-radius: 8px; background: transparent; color: var(--muted); }
+.input-footer .chip.model-button .model-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input-footer .chip.model-button.model-up { border-color: var(--carlegid-accent); color: var(--carlegid-accent);
+  background: color-mix(in srgb, var(--carlegid-accent) 12%, transparent); }
+
+/* Send: a green arrow when it can send, a red square while CarlEgid works, grey with nothing to send or the model down */
+.input-footer .icon-button.send, .input-footer .icon-button.send:hover { border: none; border-radius: 50%;
+  background: var(--carlegid-accent); color: #fff; filter: none; }
+.input-footer .icon-button.send.is-empty, .input-footer .icon-button.send.is-empty:hover,
+#composer.model-unloaded .input-footer .icon-button.send { background: #8a8f98; color: #fff; cursor: default; }
+.input-footer .icon-button.stop, .input-footer .icon-button.stop:hover { border: none; border-radius: 50%;
+  background: var(--vscode-testing-iconFailed, #d64545); color: #fff; filter: none; }
+
+/* No model loaded: every icon of the box grey (still clickable) */
+#composer.model-unloaded .input-footer :is(.remote-switch, .chip.model-button, .agents.lit) {
+  border-color: var(--border); color: var(--muted); background: transparent; }
+#composer.model-unloaded .input-footer .context-ring .ring-fill { stroke: var(--muted); }
+#composer.model-unloaded .input-footer .memory-clock .memory-dot { color: var(--muted); }
+
+/* CarlEgid's face just before Send, as the browser's voice conversation button (interface/css/composer.css) */
+.input-box .icon-button.voice-face-button { flex: none; width: 28px; height: 28px; padding: 2px; border-radius: 50%; }
+.input-box .voice-face-button .voice-face { display: block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }

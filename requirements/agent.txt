@@ -1,0 +1,22 @@
+# Environment where the agent runs its scripts and helpers (agent.python_executable, e.g. conda env "chatbot_agent").
+# Exact versions that are known to work: agent.lock.txt. Conda-level tools: agent.conda.yml (pandoc).
+numpy>=2.5
+pandas>=3.0
+scipy>=1.18
+matplotlib>=3.11
+pillow>=12
+requests>=2.34
+openpyxl>=3.1
+python-docx>=1.2
+python-pptx>=1.0
+reportlab>=5.0
+rembg>=2.0
+rapidocr-onnxruntime>=1.4        # OCR
+py7zr>=1.1                       # archives
+rarfile>=4.5
+zstandard>=0.25
+biopython>=1.88                  # scientific files
+pysam>=0.24
+anndata>=0.13
+h5py>=3.16
+pyreadr>=0.5

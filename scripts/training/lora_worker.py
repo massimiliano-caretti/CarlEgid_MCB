@@ -1,0 +1,375 @@
+"""
+The training worker of train_lora.py: runs INSIDE the training Python (torch, transformers, peft), started by the
+supervisor (engine/domains/science/mlresearch/training/supervisor.py) as `train_lora.py --worker plan.json
+[--resume checkpoint]`. Local files only (Hugging Face offline); the loss on the assistant turns only, rendered with
+the base model's own chat template.
+
+Every optimizer step goes through the run's StepGuard (pause / stop / duty cycle / caps; disk at each checkpoint)
+and RunMeter (trained tokens, peak VRAM, RSS, wall time); a pause or a stop saves a checkpoint first. SIGTERM asks
+for a pause at the next step. The exit code tells the supervisor what happened (run_files EXIT_*).
+
+The plan's backend options (lora_backends.py) apply here: the allocator variables before torch is imported, the
+chunked loss (lora_loss.py) when the model's head allows it, packed rows (lora_packing.py) when the installed
+transformers keeps the examples apart (else length-grouped padded batches), selective recomputation
+(lora_recompute.py), the optimizer, Liger, Unsloth's loader, or CarlEgid's own kernels (carlegid_triton: the plan's
+"kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path.
+With a search (lora_search.py) every epoch's validation loss goes to metrics/eval_curve.jsonl and a trial worse
+than the best one so far stops early. UNS-4: the owner's hyperparameter overrides (plan.json "hyper": dropout, target
+modules, DoRA, RS-LoRA, LoftQ, schedule, warmup, weight decay, clipping) apply only when given; an absent one keeps
+the value of before. UNS-10: plan.json "logging" adds the TensorBoard / offline W&B callback (lora_scalars.py).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+from pathlib import Path
+from typing import Any, Callable
+
+
+# --------------------------------------------------------------------------- #
+# Loss mask (assistant tokens only), independent of the tokenizer library
+# --------------------------------------------------------------------------- #
+
+def assistant_mask(messages: list[dict], render: Callable[[list[dict], bool], list[int]]) -> tuple[list[int], list[int], bool]:
+    """
+    (token ids of the whole conversation, 1/0 mask of the assistant tokens, exact). The span of assistant message i
+    is render(messages[:i+1]) minus render(messages[:i], add_generation_prompt=True). When a template is not
+    prefix-stable (it rewrites earlier turns) the whole conversation is trained on and exact is False.
+    """
+    full = render(messages, False)
+    mask = [0] * len(full)
+    for index, message in enumerate(messages):
+        if message.get("role") != "assistant":
+            continue
+        before = render(messages[:index], True)
+        upto = render(messages[:index + 1], False)
+        if full[:len(before)] != before or full[:len(upto)] != upto:
+            return full, [1] * len(full), False
+        for position in range(len(before), len(upto)):
+            mask[position] = 1
+    return full, mask, True
+
+
+# --------------------------------------------------------------------------- #
+# Data
+# --------------------------------------------------------------------------- #
+
+def load_examples(data_dir: Path, name: str) -> list[dict]:
+    path = Path(data_dir) / name
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def encode(examples: list[dict], tokenizer: Any, seq_len: int) -> list[dict]:
+    """input_ids + labels (-100 outside the assistant turns), cut to seq_len."""
+    items, inexact = [], 0
+    for example in examples:
+        tools = example.get("tools") or None
+
+        def render(messages, generation, tools=tools):
+            out = tokenizer.apply_chat_template(messages, tools=tools, tokenize=True, add_generation_prompt=generation)
+            return list(out["input_ids"] if hasattr(out, "keys") else out)     # transformers 5: a BatchEncoding
+        try:
+            ids, mask, exact = assistant_mask(example["messages"], render)
+        except Exception as exc:
+            print(f"example {example.get('id')} skipped: {exc}", flush=True)
+            continue
+        inexact += not exact
+        ids, mask = ids[:seq_len], mask[:seq_len]
+        if any(mask):
+            items.append({"input_ids": ids, "labels": [t if m else -100 for t, m in zip(ids, mask)]})
+    if inexact:
+        print(f"{inexact} example(s): template not prefix-stable, trained on every token", flush=True)
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# The run's options (lora_backends.py chose them in the plan; older plans: the plain path)
+# --------------------------------------------------------------------------- #
+
+def allocator_settings(plan: dict, environ: dict) -> dict:
+    """The allocator variables of the plan, set before torch is imported; a value already set is kept."""
+    applied = {}
+    for name, value in (plan.get("alloc_env") or {}).items():
+        if name not in environ:
+            environ[name] = value
+            applied[name] = value
+    return applied
+
+
+def batches(train: list[dict], plan: dict, packed: bool) -> tuple[list[dict], int]:
+    """(training items, per-device batch size): packed bins of seq_len x batch tokens, or the encoded examples."""
+    if not packed:
+        return train, plan["batch_size"]
+    from lora_packing import packed_items
+    return packed_items(train, plan["seq_len"] * plan["batch_size"]), 1
+
+
+def curve_step(run_dir: Path, search: dict | None, eval_loss: float) -> bool:
+    """Appends the epoch's validation loss to metrics/eval_curve.jsonl; True when the search prunes this trial."""
+    from lora_search import CURVE_FILE, read_curve, should_prune
+    path = Path(run_dir) / "metrics" / CURVE_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"eval_loss": float(eval_loss)}) + "\n")
+    if not search:
+        return False
+    return should_prune(read_curve(run_dir), list(search.get("best_curve") or []), float(search.get("margin") or 0.02))
+
+
+def argument_options(plan: dict, fields: set[str], packing_fallback: bool, hyper: dict | None = None) -> dict:
+    """TrainingArguments keywords of the plan's optimizer / Liger / length grouping / warmup and the UNS-4 overrides."""
+    hyper = hyper or {}
+    options: dict[str, Any] = {}
+    warmup = hyper.get("warmup_ratio", 0.05)
+    if "warmup_ratio" in fields:                         # transformers 5: a warmup_steps below 1 is the ratio
+        options["warmup_ratio"] = warmup
+    else:
+        options["warmup_steps"] = warmup
+    for name in ("weight_decay", "max_grad_norm"):       # absent: the Trainer's own default, as before
+        if name in hyper:
+            options[name] = hyper[name]
+    if plan.get("optim"):
+        options["optim"] = plan["optim"]
+    if plan.get("liger") and "use_liger_kernel" in fields:
+        options["use_liger_kernel"] = True
+    if packing_fallback:
+        if "train_sampling_strategy" in fields:
+            options["train_sampling_strategy"] = "group_by_length"
+        elif "group_by_length" in fields:
+            options["group_by_length"] = True
+    if plan.get("chunked_loss") and "prediction_loss_only" in fields:
+        options["prediction_loss_only"] = True           # the evaluation needs only the loss, never the logits
+    return options
+
+
+UNSLOTH_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+
+def lora_options(plan: dict, hyper: dict) -> dict:
+    """peft LoraConfig keywords: rank / alpha of the plan, dropout 0.05 on every linear layer, the overrides on top."""
+    options = {"r": plan["lora_rank"], "lora_alpha": plan["lora_alpha"], "lora_dropout": hyper.get("lora_dropout", 0.05),
+               "target_modules": hyper.get("target_modules", "all-linear"), "task_type": "CAUSAL_LM"}
+    options.update({name: True for name in ("use_dora", "use_rslora") if hyper.get(name)})
+    return options
+
+
+def unsloth_options(plan: dict, hyper: dict, seed: int) -> dict:
+    """Unsloth get_peft_model keywords: no dropout on the 7 projections (its fast path), the overrides on top."""
+    options = {"r": plan["lora_rank"], "lora_alpha": plan["lora_alpha"], "lora_dropout": hyper.get("lora_dropout", 0),
+               "target_modules": hyper.get("target_modules", UNSLOTH_TARGETS), "use_gradient_checkpointing": "unsloth",
+               "random_state": seed}
+    if hyper.get("use_rslora"):
+        options["use_rslora"] = True
+    return options
+
+
+# --------------------------------------------------------------------------- #
+# The worker
+# --------------------------------------------------------------------------- #
+
+def _from_pretrained(auto: Any, path: str, kwargs: dict, lean: bool) -> Any:   # pragma: no cover - a model
+    """The model; lean: without transformers' allocator warm-up, which reserves about the model's bf16 size at
+    load time (a 4-bit model never needs that much) and keeps that VRAM reserved for the whole run."""
+    if not lean:
+        return auto.from_pretrained(path, **kwargs)
+    from transformers import modeling_utils
+    warmup = modeling_utils.caching_allocator_warmup
+    modeling_utils.caching_allocator_warmup = lambda *args, **options: None
+    try:
+        return auto.from_pretrained(path, **kwargs)
+    finally:
+        modeling_utils.caching_allocator_warmup = warmup
+
+
+def _load(job: dict, plan: dict, torch: Any, fresh: bool = True) -> tuple[Any, Any]:   # pragma: no cover - a model
+    """(model with its LoRA adapter, tokenizer) through the plan's backend; fresh: not resumed from a checkpoint."""
+    hyper = job.get("hyper") or {}
+    dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(plan["dtype"], torch.float32)
+    if plan.get("backend") == "unsloth":
+        from unsloth import FastLanguageModel
+        model, tokenizer = FastLanguageModel.from_pretrained(
+            model_name=job["base_model"], max_seq_length=plan["seq_len"], dtype=dtype,
+            load_in_4bit=plan["method"] == "qlora", local_files_only=True)
+        model = FastLanguageModel.get_peft_model(model, **unsloth_options(plan, hyper, int(job.get("seed", 0))))
+        return model, tokenizer
+    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(job["base_model"], local_files_only=True)
+    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
+    if plan["method"] == "qlora":
+        from transformers import BitsAndBytesConfig
+        kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                                           bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
+    if plan["device"] in ("cuda", "xpu"):
+        kwargs["device_map"] = {"": 0 if plan["device"] == "cuda" else "xpu:0"}
+    lean = plan["method"] == "qlora" and plan.get("base_dtype") == "compute"      # carlegid_triton
+    model = _from_pretrained(AutoModelForCausalLM, job["base_model"], kwargs, lean)
+    if plan["device"] == "mps":
+        model = model.to("mps")
+    if plan["method"] == "qlora" and plan.get("base_dtype") == "compute":
+        model.requires_grad_(False)                   # prepare_model_for_kbit_training minus its fp32 copy of the
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})   # norms and
+        model.enable_input_require_grads()            # embeddings: the residual stream stays in the compute dtype
+    elif plan["method"] == "qlora":
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    else:
+        model.gradient_checkpointing_enable()
+        model.enable_input_require_grads()
+    model = get_peft_model(model, LoraConfig(**lora_options(plan, hyper)))
+    if lean and plan["device"] == "cuda":
+        torch.cuda.empty_cache()                      # what loading left reserved, before the first step
+    if hyper.get("loftq") and fresh:                  # QLoRA only (the plan checked it); a resume loads its weights
+        from peft import replace_lora_weights_loftq
+        replace_lora_weights_loftq(model, model_path=job["base_model"])
+    return model, tokenizer
+
+
+def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no cover - needs torch + a model
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")                       # never download anything
+    os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+    job = json.loads(Path(job_file).read_text(encoding="utf-8"))
+    plan, run_dir = job["plan"], Path(job["out_dir"])
+    allocator = allocator_settings(plan, os.environ)                    # before torch reads it
+    if plan.get("backend") == "unsloth":
+        import unsloth  # noqa: F401 - Unsloth patches transformers: it is imported first
+    import dataclasses
+
+    import torch
+    from transformers import Trainer, TrainerCallback, TrainingArguments, set_seed
+
+    from engine.domains.science.mlresearch.training import run_files as files
+    from engine.domains.science.mlresearch.training.run_meter import RunMeter
+    from engine.domains.science.mlresearch.training.step_guard import GO, Decision, Limits, StepGuard
+
+    limits = Limits.from_dict(job.get("limits"))
+    extra = job.get("limits") or {}
+    seed = int(job.get("seed", plan.get("seed", 0)))
+    set_seed(seed)
+    guard = StepGuard(run_dir, limits, parent_pid=os.getppid(), resume_from=resume)
+    signal.signal(signal.SIGTERM, lambda *_: guard.request("CarlEgid stops: checkpoint and pause"))
+    meter = RunMeter(torch, plan["device"])
+
+    model, tokenizer = _load(job, plan, torch, fresh=resume is None)
+    model.print_trainable_parameters()
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    train = encode(load_examples(job["data_dir"], "train.jsonl"), tokenizer, plan["seq_len"])
+    validation = encode(load_examples(job["data_dir"], "validation.jsonl"), tokenizer, plan["seq_len"])
+    if not train:
+        print("No usable training example after rendering", flush=True)
+        return guard.record_exit(Decision(files.STOP, "no usable training example"))
+
+    from lora_loss import causal_lm_loss, supports_chunked_loss
+    from lora_packing import boundary_aware, flatten
+    from lora_recompute import selective_recompute
+    from lora_search import PRUNED
+    chunked, why = supports_chunked_loss(model) if plan.get("chunked_loss") else (False, "")
+    kernels: list[str] = []
+    if plan.get("backend") == "carlegid_triton":
+        from carlegid_kernels.patch import apply as apply_kernels, causal_lm_loss as fused_loss
+        kernels = apply_kernels(model, plan.get("kernels"))
+        if chunked and {"cross_entropy", "varlen"} & set(kernels):
+            causal_lm_loss = fused_loss                                 # noqa: F811 - the fused head / packing
+    packed = bool(plan.get("packing")) and boundary_aware()
+    if why or (plan.get("packing") and not packed):
+        print(f"Plain path kept: {why or 'no boundary-aware packed attention in this transformers'}", flush=True)
+    if packed:
+        model.config.use_cache = False                                  # a cache disables the document masks
+    train, batch_size = batches(train, plan, packed)
+    files.update_json(run_dir / files.PROGRESS, options={"chunked_loss": chunked, "packing": packed,
+                      "allocator": allocator, "backend": plan.get("backend", "peft"), "kernels": kernels})
+
+    def collate(batch: list[dict]) -> dict:
+        if "examples" in batch[0]:
+            return flatten(batch)
+        width = max(len(item["input_ids"]) for item in batch)
+        pad = tokenizer.pad_token_id
+        return {"input_ids": torch.tensor([i["input_ids"] + [pad] * (width - len(i["input_ids"])) for i in batch]),
+                "labels": torch.tensor([i["labels"] + [-100] * (width - len(i["labels"])) for i in batch]),
+                "attention_mask": torch.tensor([[1] * len(i["input_ids"]) + [0] * (width - len(i["input_ids"]))
+                                                for i in batch])}
+
+    trained = [0]                                                    # tokens with a label since the last step
+    pruned, finished = [False], [False]                          # finished: the last evaluate() is not an epoch
+
+    class GuardedTrainer(Trainer):
+        def training_step(self, model, inputs, *args, **kwargs):
+            trained[0] += int((inputs["labels"][..., 1:] != -100).sum())     # shifted labels: the tokens learned
+            return super().training_step(model, inputs, *args, **kwargs)
+
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            if not chunked:
+                return super().compute_loss(model, inputs, return_outputs, num_items_in_batch)
+            items = num_items_in_batch if self.model_accepts_loss_kwargs else None     # as the HF loss would
+            with self.accelerator.autocast():
+                loss = causal_lm_loss(self.accelerator.unwrap_model(model), inputs, num_items_in_batch=items)
+            return (loss, {"loss": loss}) if return_outputs else loss
+
+    class Guard(TrainerCallback):
+        decision = GO
+
+        def on_train_begin(self, args, state, control, model=None, **_):
+            if plan.get("recompute") == "auto" and model is not None:
+                kept = selective_recompute(model, int(plan.get("full_layers") or 0))
+                files.update_json(run_dir / files.PROGRESS, full_layers=kept)
+
+        def on_step_end(self, args, state, control, **_):
+            tokens, trained[0] = trained[0], 0
+            meter.step(tokens)
+            loss = next((item["loss"] for item in reversed(state.log_history) if "loss" in item), None)
+            decision = guard.step(state.global_step, tokens, loss)
+            if not decision.go:
+                self.decision = decision
+                control.should_save = True                           # the checkpoint comes first
+                control.should_training_stop = True
+
+        def on_evaluate(self, args, state, control, metrics=None, **_):
+            if finished[0] or not metrics or "eval_loss" not in metrics:
+                return
+            if curve_step(run_dir, job.get("search"), metrics["eval_loss"]):
+                pruned[0] = True
+                control.should_training_stop = True
+
+        def on_save(self, args, state, control, **_):
+            decision = guard.checkpoint_saved()
+            if not decision.go and self.decision.go:
+                self.decision = decision
+                control.should_training_stop = True
+
+    callback = Guard()
+    logged = []
+    if job.get("logging"):                                          # UNS-10: the run chose training logs
+        from lora_scalars import callbacks as scalar_callbacks
+        logged = scalar_callbacks(TrainerCallback, run_dir, job, meter)
+    fields = {f.name for f in dataclasses.fields(TrainingArguments)}
+    arguments = TrainingArguments(
+        output_dir=str(run_dir / files.CHECKPOINTS), per_device_train_batch_size=batch_size,
+        per_device_eval_batch_size=plan["batch_size"], gradient_accumulation_steps=plan["grad_accum"],
+        num_train_epochs=plan["epochs"], learning_rate=plan["learning_rate"],
+        lr_scheduler_type=(job.get("hyper") or {}).get("lr_scheduler", "cosine"), logging_steps=1, save_strategy="steps",
+        save_steps=max(1, int(extra.get("checkpoint_steps") or 50)), save_total_limit=max(1, limits.keep_checkpoints),
+        eval_strategy="epoch" if validation else "no", bf16=plan["dtype"] == "bf16", fp16=plan["dtype"] == "fp16",
+        report_to=[], remove_unused_columns=False, gradient_checkpointing=plan.get("backend") != "unsloth",
+        use_cpu=plan["device"] == "cpu", seed=seed, data_seed=seed,
+        **argument_options(plan, fields, bool(plan.get("packing")) and not packed, job.get("hyper")))
+    trainer = GuardedTrainer(model=model, args=arguments, train_dataset=train, eval_dataset=validation or None,
+                             data_collator=collate, callbacks=[callback, *logged])
+    trainer.train(resume_from_checkpoint=str(resume) if resume else None)
+    finished[0] = True
+    files.append_line(run_dir / files.METRICS / files.SEGMENTS, meter.summary())
+    if pruned[0]:
+        return guard.record_exit(Decision(files.STOP, PRUNED))
+    if not callback.decision.go:
+        return guard.record_exit(callback.decision)
+    adapter_dir = run_dir / files.ADAPTER
+    model.save_pretrained(str(adapter_dir))
+    tokenizer.save_pretrained(str(adapter_dir))
+    if validation:
+        files.write_json(run_dir / files.METRICS / "eval.json", trainer.evaluate())
+    print(f"Adapter saved in {adapter_dir}", flush=True)
+    return guard.record_exit(GO)

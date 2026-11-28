@@ -1,0 +1,192 @@
+"""
+The dashboard kind: data files (CSV / JSON) plus chart specs, drawn by CarlEgid's own SVG chart component.
+
+  simple sources   data.csv with chart lines ("chart: line x=month y=revenue") or nothing (a chart is chosen), sloppy
+                   CSV / JSON repaired (dashboard_hints.py); the cleaned files replace what they were read from
+  dashboard.json   {"title", "description", "charts": [{"type": bar | line | area | scatter | pie | table | kpi,
+                   "title", "data": "figures/sales.csv" | "collection": "sales" | "source": "<id of sources>",
+                   "x": column, "y": column or [columns], "agg": sum | avg | count | min | max | last (rows grouped
+                   by x; a KPI's value), "stacked": true (bar), "trend": true (scatter), "unit" (kpi),
+                   "columns": [...] (table), "wide": true}],
+                   "sources": [{"id", "connector", "operation", "args", "path"}]   connector READS (the `connectors`
+                   capability, each allowed by the owner per artifact), "path" = the list inside the answer,
+                   "filters": [{"type": date | category, "column", "label"}]   applied to every chart with that column,
+                   "refresh": seconds (the auto-refresh preselected; 0 / none = off)}
+  data files       every *.csv / *.json of the source other than dashboard.json
+  render           {"index.html": the static dashboard (inline SVG, readable without script), the sources kept}
+  page script      assets/dashboard_draw.js + dashboard.js draw every chart again at its real width, apply the
+                   filters, read a "collection" from the artifact's db (a 5 s poll while visible) and a "source"
+                   through carlegid.connectors.call: the last answer is kept in the db (collection CACHE, one
+                   document per source, written by the owner) so the page opens with it at once and then refreshes;
+                   "Updated at hh:mm", Refresh, an auto-refresh choice (off by default). Without the bridge the
+                   page stays as rendered.
+  capabilities     needed_capabilities(files): a dashboard with sources declares connectors (their names) + db, one
+                   with a collection db (merged on create and publish, never removed)
+  data view        under the charts every data file as a table to sort (click a column) and filter (the search box)
+                   by assets/dashboard_table.js; readable and printable without script (the first TABLE_ROWS rows)
+  EXPORTS          html (the page), json (the spec), csv (the first data file)
+  blank(title)     blanks.py: data.csv and a bar chart with a table
+"""
+
+from __future__ import annotations
+
+import json
+from html import escape
+
+from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, json_problems, kept_sources,
+                                                   size_problems, text_export, text_of)
+from engine.assistant.artifacts.kinds.dashboard_data import (DATA_SUFFIXES, check_spec, filters_of, read_rows,
+                                                             sources_of)
+from engine.assistant.artifacts.kinds.dashboard_hints import normalize
+from engine.assistant.artifacts.kinds.dashboard_svg import cell, chart_figure
+from engine.assistant.artifacts.kinds.lenient import short
+from engine.assistant.artifacts.kinds.page_text import island as island_of
+from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.core.i18n import mark
+
+LABELS = (mark("Data"), mark("Filter rows"), mark("{shown} of {total} rows"), mark("Sort by this column"),
+          mark("Source"), mark("Updated at {time}"), mark("Refresh"), mark("Refreshing…"), mark("Auto refresh"),
+          mark("Off"), mark("Every minute"), mark("Every 5 minutes"), mark("Every 15 minutes"), mark("Every hour"),
+          mark("From"), mark("To"), mark("All"), mark("Clear filters"), mark("No data yet"),
+          mark("Could not refresh: {error}"), mark("Last saved data, from {time}"), mark("Other"))
+
+ENTRY = "dashboard.json"
+CACHE = "_dashboard_cache"          # the db collection with the last answer of each source
+MAX_CHARTS = 60
+TABLE_ROWS = 2000
+
+
+def _spec(source: Source) -> dict:
+    try:
+        value = json.loads(text_of(source, ENTRY) or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {"charts": value} if isinstance(value, list) else {}
+
+
+def data_files(source: Source) -> dict[str, list[dict]]:
+    return {path: read_rows(text_of(source, path), path) for path in source
+            if path != ENTRY and path.lower().endswith(DATA_SUFFIXES)}
+
+
+def charts_of(spec: dict) -> list[dict]:
+    charts = spec.get("charts", [])
+    return [chart for chart in charts if isinstance(chart, dict)][:MAX_CHARTS] if isinstance(charts, list) else []
+
+
+def data_tables(files: dict[str, list[dict]]) -> str:
+    """Every data file as a table (columns from its rows), with the filter box the script uses."""
+    sections = []
+    for path, rows in files.items():
+        if not rows:
+            continue
+        columns = list(dict.fromkeys(key for row in rows for key in row))
+        numeric = {column for column in columns if all(isinstance(row.get(column), (int, float)) or row.get(column)
+                                                       in (None, "") for row in rows)}
+        head = "".join(f'<th scope="col"{" class=num" if column in numeric else ""} data-t-title="Sort by this column" '
+                       f'title="Sort by this column">{escape(column)}</th>' for column in columns)
+        body = "".join("<tr>" + "".join(
+            f'<td{" class=num" if isinstance(row.get(column), (int, float)) else ""}>{escape(cell(row.get(column)))}</td>'
+            for column in columns) + "</tr>" for row in rows[:TABLE_ROWS])
+        sections.append(f'<section class="data-view" aria-label="{escape(path, quote=True)}"><header>'
+                        f'<h2><span data-t="Data">Data</span> · {escape(path)}</h2>'
+                        f'<input type="search" class="data-filter" data-t-label="Filter rows" aria-label="Filter rows">'
+                        f'<span class="data-count muted"></span></header><div class="table-wrap">'
+                        f'<table class="data-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
+                        "</div></section>")
+    return "".join(sections)
+
+
+def page_config(spec: dict, charts: list[dict], files: dict[str, list[dict]]) -> dict:
+    """What the page script needs: the charts, the rows of the files they draw, the sources, filters, refresh."""
+    keys = ("type", "title", "data", "collection", "source", "x", "y", "columns", "agg", "stacked", "trend", "unit",
+            "wide")
+    used = {str(chart.get("data")) for chart in charts if chart.get("data")}
+    refresh = spec.get("refresh")
+    return {"charts": [{"index": index, **{key: chart[key] for key in keys if key in chart}}
+                       for index, chart in enumerate(charts)],
+            "rows": {path: rows for path, rows in files.items() if path in used},
+            "sources": list(sources_of(spec).values()), "filters": filters_of(spec), "cache": CACHE,
+            "refresh": int(refresh) if isinstance(refresh, (int, float)) and refresh >= 60 else 0}
+
+
+def render_dashboard(source: Source, title: str = "") -> str:
+    source = normalize(source)[0]
+    spec = _spec(source)
+    files = data_files(source)
+    charts = charts_of(spec)
+    sources = sources_of(spec)
+    name = title.strip() or str(spec.get("title") or "") or "Dashboard"
+    figures = [(chart.get("type") == "kpi", chart_figure(chart, files.get(str(chart.get("data") or ""), []), index,
+                                                          sources)) for index, chart in enumerate(charts)]
+    tiles = "".join(figure for kpi, figure in figures if kpi)
+    grid = "".join(figure for kpi, figure in figures if not kpi)
+    description = f'<p class="muted">{escape(str(spec["description"]))}</p>' if spec.get("description") else ""
+    tables = data_tables(files)
+    body = (f'<main class="dashboard"><header><h1>{escape(name)}</h1>{description}'
+            f'<div class="dash-toolbar" hidden></div><p class="live-state muted" hidden></p></header>'
+            + (f'<div class="kpis">{tiles}</div>' if tiles else "")
+            + f'<div class="grid">{grid or ("" if tiles else "<p class=muted>No charts.</p>")}</div>{tables}</main>'
+            + island_of(LABELS, common=False))
+    island = json_island(json.dumps(page_config(spec, charts, files), ensure_ascii=False, separators=(",", ":")))
+    scripts = asset("office.js") + "\n" + asset("dashboard_draw.js") + "\n" + asset("dashboard.js") + (
+        "\n" + asset("dashboard_table.js") if tables else "")
+    return page(name, body, asset("dashboard.css"), scripts, island)
+
+
+def needed_capabilities(files: Source) -> dict:
+    """The capabilities a dashboard's source needs: connectors (the names its sources use) + db, or db for a chart
+    on a collection; {} otherwise (a source that cannot be read needs nothing)."""
+    try:
+        spec = _spec(normalize(dict(files))[0])
+    except Exception:                                   # noqa: BLE001 - a broken source is refused by validate
+        return {}
+    names = sorted({found["connector"] for found in sources_of(spec).values()})
+    needed: dict = {"connectors": names, "db": True} if names else {}
+    if any(chart.get("collection") for chart in charts_of(spec)):
+        needed["db"] = True
+    return needed
+
+
+def render(source: Source, title: str = "") -> Files:
+    work, changes, _ = normalize(source)
+    files: dict = kept_sources(work)
+    files.update(changes)                              # cleaned CSV / dashboard.json; folded dashboard.txt: None
+    files["index.html"] = render_dashboard(work, title).encode("utf-8")
+    return files
+
+
+def validate(source: Source) -> list[str]:
+    source, _, problems = normalize(source)
+    if problems:
+        return problems
+    if ENTRY not in source:
+        return [f"a dashboard needs {ENTRY} or data.csv (with a line like chart: bar x=month y=revenue)"]
+    value, problems = json_problems(text_of(source, ENTRY), ENTRY)
+    if problems:
+        return problems
+    spec = value if isinstance(value, dict) else {"charts": value}
+    charts = spec.get("charts")
+    if not isinstance(charts, list) or not charts:
+        return [f"{ENTRY}: charts is a non-empty list"]
+    files = data_files(source)
+    sources = sources_of(spec)
+    found = [problem for index, chart in enumerate(charts) for problem in check_spec(chart, files, index, sources)]
+    if len(charts) > MAX_CHARTS:
+        found.append(f"{len(charts)} charts: at most {MAX_CHARTS}")
+    return size_problems(source) + short(found)
+
+
+EXPORTS = {
+    "html": text_export("html", "text/html; charset=utf-8",
+                        lambda source, title: render_dashboard(source, title).encode("utf-8")),
+    "json": text_export("json", "application/json",
+                        lambda source, title: text_of(normalize(source)[0], ENTRY).encode("utf-8")),
+    "csv": text_export("csv", "text/csv; charset=utf-8", lambda source, title: next(
+        (text for path, text in sorted(normalize(source)[0].items()) if path.lower().endswith(".csv")),
+        "").encode("utf-8")),
+}
+
+KIND = Kind("dashboard", ENTRY, render, validate, EXPORTS,
+            "data files, chart specs and connector queries drawn as inline SVG charts, live from the artifact's db "
+            "and the owner's connectors when available", needs=needed_capabilities)

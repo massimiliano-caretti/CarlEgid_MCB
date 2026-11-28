@@ -1,0 +1,249 @@
+"""Response contracts of the engine itself and the owner's switches: health, models, doctor, power, channels, MCP."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.api.contracts import Contract
+
+
+class Health(Contract):
+    """Liveness (AR-35): "ollama" / "comfyui" are the last cached probe results, null before the first."""
+
+    engine: str
+    ollama: Any
+    comfyui: Any
+
+
+class NetworkActivity(Contract):
+    """The WEB icon (engine/core/platform/net_activity.py): the tools and Internet hosts in use right now."""
+
+    active: bool
+    recent: bool
+    what: list[str]
+    since: float | None
+    last_at: float | None
+    mcp: dict[str, Any]          # MCP-W's own use: {active, recent, what, last_at}
+    mcp_enabled: bool            # the MCP-W switch
+    blocked: bool = False        # the WEB button of this user: his Internet blocked (net_block.py)
+
+
+class WebAgent(Contract):
+    """One MCP server of the Internet on the Agents-W list (engine/integrations/mcp_web_servers.py)."""
+
+    id: str
+    name: str
+    role: str                    # search | registry | connector
+    reach: str                   # host · transport (never the full address)
+    state: str                   # off | idle | in_use
+    doing: list[str]             # its tools running now
+    last_at: float | None        # when its last use ended
+
+
+class WebAgents(Contract):
+    """GET /api/system/mcp-web: the MCP-W switch and every web agent with its live state."""
+
+    enabled: bool
+    now: float
+    agents: list[WebAgent]
+
+
+class NetworkBlock(Contract):
+    """The WEB button of the signed-in user (engine/core/platform/net_block.py): his Internet blocked."""
+
+    blocked: bool
+    refused: int                 # connections and lookups refused since the start (every user's)
+
+
+class AgentsBlock(Contract):
+    """The Agenti button of the signed-in user (engine/core/platform/agents_block.py): his sub-agents blocked."""
+
+    blocked: bool
+
+
+class Resources(Contract):
+    kv_cache: Any
+    gpu: dict[str, Any]
+    ram: dict[str, Any]
+    models: list[dict[str, Any]]
+
+
+class Model(Contract):
+    """A model of the list (engine/llm/catalogue/model_registry.py ModelInfo.to_dict)."""
+
+    name: str
+    source: str
+    capabilities: list[str]
+    context_length: int | None
+    vision: bool
+    tools: bool
+    thinking: bool
+    provider: str | None = None           # the backend of a non-Ollama model ("openai_compatible": a remote one)
+    quantization: str | None = None       # Ollama's quantization_level, a llama.cpp GGUF's file type (UNS-13)
+    fine_tuned: str | None = None         # "adapter" / an adapter's key = a fine-tuned model; None = not (UNS-13)
+
+
+class DoctorCheck(Contract):
+    id: str
+    group: str
+    status: str                        # ok | warn | fail | info
+    title: str
+    detail: str
+    hint: Any
+
+
+class DoctorReport(Contract):
+    checks: list[DoctorCheck]
+    status: str                        # the worst status of the checks
+    counts: dict[str, int] | None = None
+    project: str | None = None
+    elapsed_ms: int | None = None
+
+
+class PowerState(Contract):
+    running: bool
+    loaded: list[Any]
+    on: bool
+
+
+class QuietState(Contract):
+    """Quiet benchmark mode (engine/llm/residency/quiet.py): on, why, since / until, what was held back."""
+
+    on: bool
+    env: bool
+    label: str
+    since: float | None = None
+    until: float | None = None
+    deferred: dict
+    ended: float | None = None
+
+
+class Channel(Contract):
+    name: str
+    label: str
+    running: bool
+
+
+class Channels(Contract):
+    channels: list[Channel]
+
+
+class Agents(Contract):
+    enabled: bool
+    agents: list[dict[str, Any]]
+    errors: list[Any]
+    domain_agents: list[dict[str, Any]]
+
+
+class McpTools(Contract):
+    tools: list[dict[str, Any]]        # MCP tool descriptors (Tool.definition().to_mcp())
+    revision_2026: bool
+    jobs: dict[str, Any] = {}          # I213 M3: tools whose operations start jobs (mcp_server.jobs)
+    http: dict[str, Any] = {}          # UNS-25: the Streamable HTTP transport's settings (mcp_server.http_options)
+
+
+class McpKey(Contract):
+    """UNS-25: an API key presented to `carlegid mcp-serve --http`, checked by the engine."""
+    scope: str                         # full | read_only (the only scopes the HTTP transport accepts)
+    read_only: bool
+    key_id: str
+
+
+class McpResources(Contract):
+    resources: list[dict[str, Any]]    # I213 M4: the fine-tuning runs' results (uri, name, title, mimeType, size)
+
+
+class McpResourceContents(Contract):
+    contents: list[dict[str, Any]]     # resources/read: {uri, mimeType, text | blob}
+
+
+class Cancelled(Contract):
+    cancelled: bool
+
+
+class BrowserPing(Contract):
+    ok: bool
+    name: str
+    language: str | None
+    interface_port: int
+    interface_https: bool
+    computer_access: bool
+
+
+class BrowserAgentPoll(Contract):
+    """POST /api/browser/agent/poll: the commands for the user's browser (CarlEgid uses it only while the user switched
+    it on in the extension); available=False when the owner turned it off or the pairing is not the owner's."""
+    commands: list[dict]
+    available: bool
+
+
+class SignIn(Contract):
+    """POST /api/auth/login (the CLI, the Python client and the editors sign in too): the account and its session
+    token, or {"totp_required": true} when the account's authenticator code is needed."""
+
+    user: dict[str, Any] | None = None
+    token: str | None = None
+    totp_required: bool | None = None
+
+
+class SignedOut(Contract):
+    ok: bool
+
+
+class Me(Contract):
+    """GET / PATCH /api/auth/me: the signed-in user, null for a guest (an expired session reads as a guest)."""
+    user: dict[str, Any] | None = None
+
+
+
+class PermissionRuleEntry(Contract):
+    """One allow / ask / deny rule by tool and command (engine/security/permissions/permission_rules.py)."""
+
+    rule: str                    # as written: "Bash(npm test:*)"
+    effect: str                  # allow | ask | deny
+    tool: str
+    specifier: str | None
+    source: str                  # settings | project settings | chat settings | CarlEgid.md | .claude/settings.json
+    tools: list[str]             # the CarlEgid tools it reaches (registered now)
+
+
+class EffectiveRules(Contract):
+    """GET /api/permission-rules/effective: every rule that judges the calls of a chat, and what was not understood."""
+
+    conversation_id: str
+    precedence: list[str]        # ["deny", "ask", "allow"]
+    rules: list[PermissionRuleEntry]
+    problems: list[str]
+
+
+class PermissionProfileEntry(Contract):
+    """One named permission profile of agent.permission_profiles (engine/security/permissions/permission_modes.py)."""
+
+    name: str
+    mode: str                    # ask | accept_edits | plan
+    description: str
+    allow: list[str]
+    deny: list[str]
+    ask: list[str]
+
+
+class PermissionModeState(Contract):
+    """GET / PUT /api/permission-modes: a chat's permission mode, its profile and what can be chosen."""
+
+    conversation_id: str
+    mode: str                    # ask | accept_edits | plan (full is sent with each message, never remembered)
+    modes: list[str]             # ["ask", "accept_edits", "plan", "full"]: the order Shift+Tab cycles them
+    profile: str                 # "" = none
+    profile_source: str          # chat | project | ""
+    profiles: list[PermissionProfileEntry]
+    guardian: str                # off | advise | auto (agent.permission_guardian)
+    problems: list[str]
+
+
+class McpServerEntry(Contract):
+    """GET / POST /api/mcp/servers (owner only): one connector, running or added disabled; config masked, no secret."""
+
+    name: str
+    status: str                  # the bridge's connection status (disabled: added from the interface, not started)
+    error: Any = None            # why it is not connected (None = no error)
+    tools: list[dict[str, Any]]  # name, title, description of each tool

@@ -1,0 +1,76 @@
+<!-- CarlEgid for the IntelliJ Platform: the same engine API as the VS Code extension (integrations/vscode-carlegid). -->
+<idea-plugin>
+    <id>dev.carlegid.jetbrains</id>
+    <name>CarlEgid</name>
+    <vendor>CarlEgid</vendor>
+    <description><![CDATA[
+    Connects the IDE to the local assistant CarlEgid (engine on this computer, default http://127.0.0.1:8770):
+    <ul>
+      <li>CarlEgid tool window: the chat (CarlEgid's web interface in the embedded browser, or a built-in chat with
+          streaming answers), permission requests decided with a click, and the review of the changes;</li>
+      <li>Ask CarlEgid about the selection: explain, refactor, write tests, find bugs; "Ask CarlEgid to fix this" on a problem;</li>
+      <li>review of CarlEgid's file changes in the IDE diff viewer, accept or reject per hunk, per file or all, undo the turn;</li>
+      <li>live diffs while CarlEgid writes a file; "Review my diff": your uncommitted changes reviewed on demand;</li>
+      <li>Run page of the latest turn, Stop, status bar with the live activity;</li>
+      <li>the editor context (active file, selection, open files, problems) shared with CarlEgid.</li>
+    </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <resource-bundle>messages.CarlEgidBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="CarlEgid" anchor="right" secondary="false" icon="/icons/carlegid.svg"
+                    factoryClass="dev.carlegid.jetbrains.toolwindow.CarlEgidToolWindowFactory"/>
+        <applicationConfigurable parentId="tools" id="dev.carlegid.jetbrains.settings"
+                                 instance="dev.carlegid.jetbrains.settings.CarlEgidConfigurable"
+                                 key="settings.title" bundle="messages.CarlEgidBundle"/>
+        <postStartupActivity implementation="dev.carlegid.jetbrains.core.CarlEgidStartup"/>
+        <statusBarWidgetFactory id="CarlEgidStatus" order="first"
+                                implementation="dev.carlegid.jetbrains.status.CarlEgidStatusWidgetFactory"/>
+        <editorNotificationProvider implementation="dev.carlegid.jetbrains.review.ReviewEditorNotification"/>
+        <notificationGroup id="CarlEgid" displayType="BALLOON" key="notification.group" bundle="messages.CarlEgidBundle"/>
+        <intentionAction>
+            <language/>
+            <className>dev.carlegid.jetbrains.actions.CarlEgidFixIntention</className>
+            <category>CarlEgid</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+    </extensions>
+
+    <actions>
+        <group id="CarlEgid.MainGroup" popup="true" icon="/icons/carlegid.svg">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="CarlEgid.OpenChat" class="dev.carlegid.jetbrains.actions.OpenChatAction" icon="/icons/carlegid.svg">
+                <keyboard-shortcut keymap="$default" first-keystroke="control alt shift G"/>
+            </action>
+            <action id="CarlEgid.Ask" class="dev.carlegid.jetbrains.actions.AskAction">
+                <keyboard-shortcut keymap="$default" first-keystroke="control alt G"/>
+            </action>
+            <action id="CarlEgid.NewChat" class="dev.carlegid.jetbrains.actions.NewChatAction" icon="AllIcons.General.Add"/>
+            <action id="CarlEgid.Stop" class="dev.carlegid.jetbrains.actions.StopAction" icon="AllIcons.Actions.Suspend"/>
+            <separator/>
+            <action id="CarlEgid.ReviewChanges" class="dev.carlegid.jetbrains.actions.ReviewChangesAction" icon="AllIcons.Actions.Diff"/>
+            <action id="CarlEgid.UndoTurn" class="dev.carlegid.jetbrains.actions.UndoTurnAction" icon="AllIcons.Actions.Undo"/>
+            <action id="CarlEgid.VerifyProject" class="dev.carlegid.jetbrains.actions.VerifyProjectAction"/>
+            <action id="CarlEgid.ReviewDiff" class="dev.carlegid.jetbrains.actions.ReviewDiffAction" icon="AllIcons.Actions.Preview"/>
+            <action id="CarlEgid.OpenRunPage" class="dev.carlegid.jetbrains.actions.OpenRunPageAction" icon="AllIcons.Actions.ListFiles"/>
+            <action id="CarlEgid.OpenInBrowser" class="dev.carlegid.jetbrains.actions.OpenInBrowserAction" icon="AllIcons.General.Web"/>
+            <separator/>
+            <action id="CarlEgid.SignIn" class="dev.carlegid.jetbrains.actions.SignInAction" icon="AllIcons.General.User"/>
+            <action id="CarlEgid.SignOut" class="dev.carlegid.jetbrains.actions.SignOutAction"/>
+        </group>
+
+        <group id="CarlEgid.EditorGroup" popup="true" icon="/icons/carlegid.svg">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <action id="CarlEgid.Explain" class="dev.carlegid.jetbrains.actions.ExplainSelectionAction"/>
+            <action id="CarlEgid.Refactor" class="dev.carlegid.jetbrains.actions.RefactorSelectionAction"/>
+            <action id="CarlEgid.Tests" class="dev.carlegid.jetbrains.actions.TestsForSelectionAction"/>
+            <action id="CarlEgid.Bugs" class="dev.carlegid.jetbrains.actions.FindBugsInSelectionAction"/>
+            <separator/>
+            <action id="CarlEgid.FixProblem" class="dev.carlegid.jetbrains.actions.FixProblemAction"/>
+            <reference ref="CarlEgid.ReviewChanges"/>
+        </group>
+    </actions>
+</idea-plugin>

@@ -1,0 +1,63 @@
+ CarlEgid.md    | 24 ++++++++++++++++++++++++
+ notify/jobs.py |  4 ++--
+ notify/send.py |  2 +-
+ 3 files changed, 27 insertions(+), 3 deletions(-)
+
+diff --git a/CarlEgid.md b/CarlEgid.md
+new file mode 100644
+index 0000000..8e41b7a
+--- /dev/null
++++ b/CarlEgid.md
+@@ -0,0 +1,24 @@
++# 007_A_micro_m06_keyword_only_flag
++
++<!-- Written by CarlEgid from the project files: correct it and add what helps, CarlEgid reads it at the start of every chat on this project. While this line stays, CarlEgid adds the sections it lacks; remove it and the file is only yours. -->
++
++## Overview
++- Languages: Python
++- Tests: pytest (use run_tests)
++- Git: yes
++
++## Commands
++- test: `python -m pytest`
++
++## Layout
++- notify/ - 3 Python files
++- tests/ - 1 Python files
++
++## Conventions
++- Python indentation: 4 spaces
++- Tests: pytest functions in tests/ (test_*.py)
++
++## Critical modules
++- notify/jobs.py - imported by 1 files, 2 calls from other files, changed in 1 recent commits
++- notify/send.py - imported by 1 files, 2 calls from other files, changed in 1 recent commits
++- notify/__init__.py - changed in 1 recent commits
+diff --git a/notify/jobs.py b/notify/jobs.py
+index b0a6210..b9a6b79 100644
+--- a/notify/jobs.py
++++ b/notify/jobs.py
+@@ -2,8 +2,8 @@ from .send import send
+ 
+ 
+ def remind(user: str, task: str) -> str:
+-    return send(user, f"remember {task}", False)
++    return send(user, f"remember {task}", urgent=False)
+ 
+ 
+ def alarm(user: str, reason: str) -> str:
+-    return send(user, f"ALARM {reason}", True)
++    return send(user, f"ALARM {reason}", urgent=True)
+diff --git a/notify/send.py b/notify/send.py
+index 99fd972..7e28c62 100644
+--- a/notify/send.py
++++ b/notify/send.py
+@@ -1,7 +1,7 @@
+ OUTBOX: list[str] = []
+ 
+ 
+-def send(user: str, message: str, urgent: bool) -> str:
++def send(user: str, message: str, *, urgent: bool = False) -> str:
+     """Queues a message; urgent ones are marked with a leading '!'."""
+     line = f"{'!' if urgent else ''}{user}: {message}"
+     OUTBOX.append(line)

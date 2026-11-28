@@ -1,0 +1,174 @@
+/* =====================================================================
+   The looks beyond dark and light (UNS-20): high contrast, accent colours, fonts, reading text size, reduced motion
+   and wallpapers. Linked only when one of them is chosen (index.html before the first paint, js/state/appearance.js
+   after), so the usual look costs nothing more. Every rule reads attributes of <html>:
+     data-scheme      dark | light (the scheme in use, the system's resolved)    data-contrast    more
+     data-accent      ocean forest violet rose amber graphite                     data-font        a family below
+     data-text-size   small large larger largest                                  data-motion      reduce
+     data-wallpaper   dawn aurora dunes blueprint dots waves grain earth picture        data-wallpaper-strength faint | vivid
+   Contrast (checked with the WCAG formula): every accent reaches 4.5:1 (AA) on the app and elevated surfaces of its
+   scheme and with the text on it; high contrast reaches 7:1 (AAA) for every text colour and accent on every surface,
+   3:1 for the borders. Over a wallpaper the reading areas keep a backing that holds those ratios over any picture.
+   ===================================================================== */
+
+/* --- Accent colours: dark and light ----------------------------------- */
+:root[data-accent] {
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+:root[data-scheme="dark"][data-accent="ocean"] { --accent: #6fa8e8; --accent-strong: #8fbcef; }
+:root[data-scheme="dark"][data-accent="forest"] { --accent: #6db57b; --accent-strong: #88c594; }
+:root[data-scheme="dark"][data-accent="violet"] { --accent: #b296ea; --accent-strong: #c4adef; }
+:root[data-scheme="dark"][data-accent="rose"] { --accent: #e8869f; --accent-strong: #ee9fb6; }
+:root[data-scheme="dark"][data-accent="amber"] { --accent: #d6a43c; --accent-strong: #e2b95f; }
+:root[data-scheme="dark"][data-accent="graphite"] { --accent: #bdb7ac; --accent-strong: #d0cbc2; }
+:root[data-scheme="light"][data-accent="ocean"] { --accent: #2f62b0; --accent-strong: #244f92; }
+:root[data-scheme="light"][data-accent="forest"] { --accent: #2c733b; --accent-strong: #246332; }
+:root[data-scheme="light"][data-accent="violet"] { --accent: #6a4bb5; --accent-strong: #573b98; }
+:root[data-scheme="light"][data-accent="rose"] { --accent: #ab3a5f; --accent-strong: #962f51; }
+:root[data-scheme="light"][data-accent="amber"] { --accent: #835c00; --accent-strong: #6f4e00; }
+:root[data-scheme="light"][data-accent="graphite"] { --accent: #57524a; --accent-strong: #45413a; }
+
+/* --- High contrast (WCAG AAA) ------------------------------------------ */
+:root[data-scheme="dark"][data-contrast="more"] {
+  --bg-app: #000000; --bg-sidebar: #0b0b0b; --bg-elevated: #121212; --bg-hover: #262626; --bg-input: #0b0b0b;
+  --bg-user-bubble: #1f1f1f; --bg-code: #0a0a0a; --bg-code-header: #1a1a1a;
+  --border: #c8c8c8; --border-soft: #7a7a7a; --text: #ffffff; --text-soft: #ececec; --text-muted: #d0d0d0;
+  --accent: #ffab85; --accent-strong: #ffab85; --on-accent: #000000;
+  --danger: #ff8a7a; --warning: #ffd166; --success: #7ee08a;
+}
+:root[data-scheme="light"][data-contrast="more"] {
+  --bg-app: #ffffff; --bg-sidebar: #f3f3f3; --bg-elevated: #ffffff; --bg-hover: #e6e6e6; --bg-input: #ffffff;
+  --bg-user-bubble: #ededed; --bg-code: #f5f5f5; --bg-code-header: #e8e8e8;
+  --border: #3a3a3a; --border-soft: #767676; --text: #000000; --text-soft: #1a1a1a; --text-muted: #333333;
+  --accent: #7a2e12; --accent-strong: #7a2e12; --on-accent: #ffffff;
+  --danger: #a1260f; --warning: #5c3b00; --success: #1d5a1d;
+}
+:root[data-contrast="more"] {
+  --accent-soft: color-mix(in srgb, var(--accent) 24%, transparent);
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent);
+  --shadow-sm: none;
+  --shadow: 0 0 0 1px var(--border);
+}
+:root[data-contrast="more"] a { text-decoration: underline; text-underline-offset: 2px; }
+:root[data-contrast="more"] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root[data-scheme="dark"][data-contrast="more"][data-accent="ocean"] { --accent: #9ccaff; --accent-strong: #9ccaff; }
+:root[data-scheme="dark"][data-contrast="more"][data-accent="forest"] { --accent: #8fe0a0; --accent-strong: #8fe0a0; }
+:root[data-scheme="dark"][data-contrast="more"][data-accent="violet"] { --accent: #cdb6ff; --accent-strong: #cdb6ff; }
+:root[data-scheme="dark"][data-contrast="more"][data-accent="rose"] { --accent: #ffa3c0; --accent-strong: #ffa3c0; }
+:root[data-scheme="dark"][data-contrast="more"][data-accent="amber"] { --accent: #ffd166; --accent-strong: #ffd166; }
+:root[data-scheme="dark"][data-contrast="more"][data-accent="graphite"] { --accent: #e6e6e6; --accent-strong: #e6e6e6; }
+:root[data-scheme="light"][data-contrast="more"][data-accent="ocean"] { --accent: #0b4597; --accent-strong: #0b4597; }
+:root[data-scheme="light"][data-contrast="more"][data-accent="forest"] { --accent: #184f23; --accent-strong: #184f23; }
+:root[data-scheme="light"][data-contrast="more"][data-accent="violet"] { --accent: #4b2a99; --accent-strong: #4b2a99; }
+:root[data-scheme="light"][data-contrast="more"][data-accent="rose"] { --accent: #8c1f45; --accent-strong: #8c1f45; }
+:root[data-scheme="light"][data-contrast="more"][data-accent="amber"] { --accent: #5c3b00; --accent-strong: #5c3b00; }
+:root[data-scheme="light"][data-contrast="more"][data-accent="graphite"] { --accent: #2b2b2b; --accent-strong: #2b2b2b; }
+
+/* --- Fonts: only families already on the computer (nothing downloaded); the first one found is used. A choice's
+   sample in the editor (data-font-preview) reads the same list ----- */
+[data-font-preview] { font-family: var(--font-sans); }
+[data-font-preview="system"] { --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif; }
+:root[data-font="classic"], [data-font-preview="classic"] { --font-sans: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif; }
+:root[data-font="humanist"], [data-font-preview="humanist"] { --font-sans: "Noto Sans", "Open Sans", "Fira Sans", Cantarell, "Segoe UI", "Lucida Grande", sans-serif; }
+:root[data-font="book"], [data-font-preview="book"] { --font-sans: "Iowan Old Style", "Palatino Linotype", Palatino, "P052", "URW Palladio L", "Noto Serif", "DejaVu Serif", Georgia, serif; }
+:root[data-font="rounded"], [data-font-preview="rounded"] { --font-sans: ui-rounded, "SF Pro Rounded", Nunito, Quicksand, "Varela Round", Comfortaa, "Arial Rounded MT Bold", system-ui, sans-serif; }
+:root[data-font="legible"], [data-font-preview="legible"] { --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Lexend, Verdana, "DejaVu Sans", Tahoma, sans-serif; }
+:root[data-font="dyslexic"], [data-font-preview="dyslexic"] { --font-sans: OpenDyslexic, "OpenDyslexic3", Lexend, "Comic Neue", "Comic Sans MS", Verdana, sans-serif; }
+:root[data-font="typewriter"], [data-font-preview="typewriter"] { --font-sans: var(--font-mono); }
+
+/* --- Reading text size: the chat and every text that follows the page's size (layout.css --text-base) ----- */
+:root[data-text-size="small"] { --text-base: 14px; }
+:root[data-text-size="large"] { --text-base: 17px; }
+:root[data-text-size="larger"] { --text-base: 19px; }
+:root[data-text-size="largest"] { --text-base: 22px; }
+
+/* --- Reduced motion: no animation, no transition (the system's own wish or the user's) ----- */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; scroll-behavior: auto !important;
+}
+
+/* --- Wallpapers: drawn here from the theme's own colours (no picture to load), or the user's own picture -----
+   Each --wp-image starts with the veil (the strength), then its layers; --wp-size / --wp-repeat list every layer. */
+:root[data-wallpaper], [data-wallpaper-tile] {
+  --wp-veil: color-mix(in srgb, var(--bg-app) 64%, transparent);
+  --wp-veil-layer: linear-gradient(var(--wp-veil), var(--wp-veil));
+  --wp-size: auto; --wp-repeat: no-repeat; --wp-position: center;
+}
+:root[data-wallpaper] { --wp-reading: color-mix(in srgb, var(--bg-app) 93%, transparent); }  /* any picture: 4.5:1 kept */
+:root[data-wallpaper-strength="faint"] { --wp-veil: color-mix(in srgb, var(--bg-app) 84%, transparent); }
+:root[data-wallpaper-strength="vivid"] { --wp-veil: color-mix(in srgb, var(--bg-app) 38%, transparent); }
+:root[data-wallpaper][data-contrast="more"] { --wp-veil: color-mix(in srgb, var(--bg-app) 86%, transparent); --wp-reading: var(--bg-app); }
+[data-wallpaper-tile] { --wp-veil: color-mix(in srgb, var(--bg-app) 45%, transparent); }
+:root[data-wallpaper="dawn"], [data-wallpaper-tile="dawn"] {
+  --wp-image: var(--wp-veil-layer),
+    radial-gradient(70% 60% at 12% 8%, color-mix(in srgb, var(--accent) 60%, transparent), transparent 70%),
+    radial-gradient(60% 70% at 92% 90%, color-mix(in srgb, #6f8fe8 45%, transparent), transparent 70%),
+    radial-gradient(50% 50% at 70% 20%, color-mix(in srgb, #f2c46d 40%, transparent), transparent 70%);
+}
+:root[data-wallpaper="aurora"], [data-wallpaper-tile="aurora"] {
+  --wp-image: var(--wp-veil-layer),
+    linear-gradient(160deg, transparent 20%, color-mix(in srgb, #3fbf9f 45%, transparent) 42%, transparent 58%),
+    linear-gradient(200deg, transparent 30%, color-mix(in srgb, #8a6ff0 40%, transparent) 55%, transparent 75%),
+    linear-gradient(180deg, color-mix(in srgb, #1b2a4a 50%, transparent), transparent 80%);
+}
+:root[data-wallpaper="dunes"], [data-wallpaper-tile="dunes"] {
+  --wp-image: var(--wp-veil-layer),
+    radial-gradient(120% 60% at 30% 100%, color-mix(in srgb, var(--accent) 45%, transparent) 0 40%, transparent 41%),
+    radial-gradient(110% 55% at 85% 100%, color-mix(in srgb, #d9a65b 40%, transparent) 0 52%, transparent 53%),
+    radial-gradient(130% 70% at 10% 100%, color-mix(in srgb, #c98d5a 30%, transparent) 0 62%, transparent 63%),
+    linear-gradient(180deg, color-mix(in srgb, #f4d9a8 28%, transparent), transparent 70%);
+}
+:root[data-wallpaper="blueprint"], [data-wallpaper-tile="blueprint"] {
+  --wp-image: var(--wp-veil-layer),
+    linear-gradient(color-mix(in srgb, var(--accent) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--accent) 14%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent) 1px, transparent 1px);
+  --wp-size: auto, 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  --wp-repeat: no-repeat, repeat, repeat, repeat, repeat; --wp-position: 0 0;
+}
+:root[data-wallpaper="dots"], [data-wallpaper-tile="dots"] {
+  --wp-image: var(--wp-veil-layer), radial-gradient(circle, color-mix(in srgb, var(--text) 30%, transparent) 1.2px, transparent 1.8px);
+  --wp-size: auto, 20px 20px; --wp-repeat: no-repeat, repeat; --wp-position: 0 0;
+}
+:root[data-wallpaper="waves"], [data-wallpaper-tile="waves"] {
+  --wp-image: var(--wp-veil-layer), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='48' viewBox='0 0 160 48'%3E%3Cpath d='M0 24c20-16 60-16 80 0s60 16 80 0' fill='none' stroke='%23889' stroke-opacity='.55' stroke-width='2'/%3E%3C/svg%3E");
+  --wp-size: auto, 160px 48px; --wp-repeat: no-repeat, repeat; --wp-position: 0 0;
+}
+:root[data-wallpaper="grain"], [data-wallpaper-tile="grain"] {
+  --wp-image: var(--wp-veil-layer), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%);
+  --wp-size: auto, 180px 180px, auto; --wp-repeat: no-repeat, repeat, no-repeat; --wp-position: 0 0;
+}
+/* Earth from orbit (the owner, 2026-11-27): an animated canvas behind the content of the work area
+   (js/components/earth_wallpaper.js); the strength is how much of it shows over the theme's colour */
+:root[data-wallpaper="earth"] { --wp-image: none; }
+[data-wallpaper-tile="earth"] { --wp-image: url("../assets/earth/earth_tile.jpg"); --wp-size: cover; }
+:root[data-wallpaper="earth"] .main { isolation: isolate; }
+.main > .earth-wallpaper {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .8;
+  border-radius: inherit; transition: opacity 1.2s ease;   /* the fade between two day (night) stretches */
+}
+:root[data-wallpaper-strength="faint"] .main > .earth-wallpaper { opacity: .45; }
+:root[data-wallpaper-strength="vivid"] .main > .earth-wallpaper { opacity: 1; }
+:root[data-wallpaper="picture"], [data-wallpaper-tile="picture"] {
+  --wp-image: var(--wp-veil-layer), var(--wallpaper-picture, linear-gradient(135deg, var(--bg-elevated), var(--bg-hover)));
+  --wp-size: auto, cover;
+}
+:root[data-wallpaper] .main {
+  background-color: var(--bg-app);
+  background-image: var(--wp-image, none);
+  background-size: var(--wp-size);
+  background-repeat: var(--wp-repeat);
+  background-position: var(--wp-position);
+}
+/* The reading areas over the wallpaper: a backing that keeps the text readable on any picture */
+:root[data-wallpaper] .topbar, :root[data-wallpaper] .chat-column, :root[data-wallpaper] .disclaimer,
+:root[data-wallpaper] .status-line:not([hidden]), :root[data-wallpaper] .status-bar:not([hidden]),
+:root[data-wallpaper] .home-starters > * {
+  background-color: var(--wp-reading);
+}
+:root[data-wallpaper] .chat-column { border-radius: var(--radius-xl); }
+:root[data-wallpaper] .disclaimer { width: fit-content; padding: 0 10px; border-radius: var(--radius-sm); }

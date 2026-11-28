@@ -1,0 +1,83 @@
+ rangeutil/clamp.py  | 12 ++++++++----
+ tests/test_clamp.py | 47 +++++++++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 53 insertions(+), 6 deletions(-)
+
+diff --git a/rangeutil/clamp.py b/rangeutil/clamp.py
+index 785d8b0..7c9da62 100644
+--- a/rangeutil/clamp.py
++++ b/rangeutil/clamp.py
+@@ -1,7 +1,11 @@
+ def clamp(value, low, high):
+     """value limited to the closed interval between low and high; the bounds may be given in either order."""
+-    if value < low:
+-        return low
+-    if value > high:
+-        return high
++    # Ensure low <= high by swapping if necessary
++    actual_low = min(low, high)
++    actual_high = max(low, high)
++
++    if value < actual_low:
++        return actual_low
++    if value > actual_high:
++        return actual_high
+     return value
+diff --git a/tests/test_clamp.py b/tests/test_clamp.py
+index 6b29f06..8df7643 100644
+--- a/tests/test_clamp.py
++++ b/tests/test_clamp.py
+@@ -2,9 +2,52 @@ from rangeutil import clamp
+ 
+ 
+ def test_inside():
++    """Normal case: value inside bounds."""
+     assert clamp(5, 0, 10) == 5
+ 
+ 
+-def test_outside():
++def test_outside_low():
++    """Value below lower bound."""
+     assert clamp(-3, 0, 10) == 0
+-    assert clamp(42, 0, 10) == 10
++
++
++def test_outside_high():
++    """Value above upper bound (with reversed bounds)."""
++    # Test with reversed bounds to ensure it fails on old code
++    assert clamp(42, 10, 0) == 10
++
++
++def test_reversed_bounds_regression():
++    """Regression: bounds given in reverse order (low > high)."""
++    # This is the bug case from the issue
++    assert clamp(5, 10, 0) == 5
++
++
++def test_reversed_bounds_low_below_high():
++    """Reversed bounds: value below the actual lower bound (min of low/high)."""
++    # Range is [min(10,0), max(10,0)] = [0, 10], so -3 should be clamped to 0
++    assert clamp(-3, 10, 0) == 0
++
++
++def test_reversed_bounds_high_above_low():
++    """Reversed bounds: value above the actual upper bound (max of low/high)."""
++    # Range is [min(10,0), max(10,0)] = [0, 10], so 42 should be clamped to 10
++    assert clamp(42, 10, 0) == 10
++
++
++def test_equal_bounds():
++    """Bounds are equal - value equals the single bound."""
++    # Use normal order (reversed is already tested elsewhere)
++    assert clamp(7, 7, 7) == 7
++
++
++def test_exact_bound_low():
++    """Value equals the lower bound (with reversed bounds)."""
++    # Test with reversed order to ensure it fails on old code
++    assert clamp(3, 10, 3) == 3
++
++
++def test_exact_bound_high():
++    """Value equals the upper bound (with reversed bounds)."""
++    # Test with reversed order to ensure it fails on old code
++    assert clamp(8, 8, 0) == 8

@@ -1,0 +1,9 @@
+# CarlEgid's local settings inside the container (copied once to /var/lib/carlegid/settings.local.yaml by
+# entrypoint.sh; edit that copy, it is never overwritten). Merged over config/settings.yaml like settings.local.yaml.
+paths:
+  data_dir: /var/lib/carlegid/data     # the state volume
+  models_dir: /models                  # the models folder mounted from outside (read-only)
+ollama:
+  base_url: http://127.0.0.1:11434     # the ollama service (host network: the same loopback)
+llamacpp:
+  build_dirs: [/opt/llama.cpp]         # llama.cpp builds mounted from outside; the one matching the GPU is chosen

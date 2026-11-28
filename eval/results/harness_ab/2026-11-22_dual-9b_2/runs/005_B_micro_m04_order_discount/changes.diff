@@ -1,0 +1,22 @@
+ orders/model.py | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/orders/model.py b/orders/model.py
+index ecf33b8..2a1eb1f 100644
+--- a/orders/model.py
++++ b/orders/model.py
+@@ -6,6 +6,13 @@ class Order:
+     sku: str
+     qty: int
+     unit_price: float
++    discount_pct: float = 0
++
++    def __post_init__(self):
++        if not (0 <= self.discount_pct <= 100):
++            raise ValueError("discount_pct must be between 0 and 100")
+ 
+     def total(self) -> float:
+-        return self.qty * self.unit_price
++        base_total = self.qty * self.unit_price
++        discount = base_total * self.discount_pct / 100
++        return base_total - discount

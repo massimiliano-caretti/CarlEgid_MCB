@@ -1,0 +1,6 @@
+[weather]
+api_url = "https://api.example.invalid/v2/forecast"
+timeout_s = 8
+units = "metric"
+cities = ["Torino", "Milano", "Bologna"]
+cache_enabled = true

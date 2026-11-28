@@ -1,0 +1,20 @@
+id: m04_order_discount
+title: Optional discount on orders
+category: feature_multi
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Add an optional `discount_pct` field to orders.model.Order (default 0, a percentage from 0 to 100) and
+  apply it in Order.total(), so summary() reports discounted totals. A discount outside 0-100 must raise
+  ValueError when the Order is created.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_discount.py]
+  regression: [test_hidden_discount_regression.py]
+protected: ["tests/**"]
+allowed: ["orders/**"]

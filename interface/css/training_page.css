@@ -1,0 +1,83 @@
+/* =====================================================================
+   The Training page (js/components/training_page.js, UNS-1): a full view in place of the chat. Loaded by the page
+   when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.training-page { display: none; }
+body.training-page-open .main > :not(.training-page) { display: none !important; }
+body.training-page-open .training-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.training-page-inner { max-width: 960px; margin: 0 auto; padding: 28px 40px 72px; }
+.training-page-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.training-page-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.training-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+
+/* ---------------------------------------------------------------- sections and fields */
+.training-section { border-top: 1px solid var(--border-soft); padding: 18px 0 8px; }
+.training-section-title { margin: 0 0 12px; font: 600 15px var(--font-sans); color: var(--text); }
+.training-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 18px; margin: 10px 0; }
+.training-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.training-field-label { font-size: 13px; color: var(--text-soft); }
+.training-field-hint { font-size: 12px; color: var(--text-muted); }
+.training-input {
+  min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font: 13px var(--font-sans);
+}
+.training-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.training-path { font-family: var(--font-mono); }
+.training-advanced summary { cursor: pointer; color: var(--text-soft); font-size: 13px; margin-top: 6px; }
+.training-yaml, .training-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.training-yaml .training-input { width: auto; }
+
+/* ---------------------------------------------------------------- plan */
+.training-plan-box.stale { opacity: .55; }
+.training-verdict { margin: 6px 0 10px; font-weight: 600; }
+.training-verdict.ok { color: var(--success); }
+.training-verdict.refused { color: var(--danger); }
+.training-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; }
+.training-fact { display: flex; flex-direction: column; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-elevated); }
+.training-fact-label { font-size: 12px; color: var(--text-muted); }
+.training-fact-value { font: 14px var(--font-mono); overflow-wrap: anywhere; }
+.training-warning { color: var(--warning); margin: 8px 0; }
+.training-notes { margin: 10px 0; padding-left: 18px; color: var(--text-soft); font-size: 13px; }
+.training-notes li.fit { color: var(--accent); }
+.training-install, .training-export-out {
+  white-space: pre-wrap; padding: 10px; border-radius: var(--radius-sm); background: var(--bg-code); font: 12px var(--font-mono);
+  overflow-x: auto;
+}
+.training-empty { color: var(--text-muted); font-size: 13px; }
+
+/* ---------------------------------------------------------------- runs and queue */
+.training-charts {
+  margin: 12px 0; padding: 18px; border: 1px dashed var(--border); border-radius: var(--radius-md);
+  color: var(--text-muted); font-size: 13px; text-align: center;
+}
+.training-run, .training-queued {
+  margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: var(--bg-elevated);
+}
+.training-queued { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.training-run-head { display: flex; justify-content: space-between; gap: 12px; }
+.training-run-name { font: 600 13px var(--font-mono); overflow-wrap: anywhere; }
+.training-run-status { font-size: 12px; color: var(--text-soft); text-transform: uppercase; letter-spacing: .04em; }
+.training-run.status-running .training-run-status { color: var(--success); }
+.training-run.status-paused .training-run-status, .training-queued.state-held .training-run-status { color: var(--warning); }
+.training-run.status-failed .training-run-status, .training-queued.state-refused .training-run-status { color: var(--danger); }
+.training-run-progress { margin-top: 4px; font: 13px var(--font-mono); }
+.training-run-reason, .training-run-meta, .training-run-note { font-size: 12px; color: var(--text-muted); }
+.training-run-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+@media (max-width: 860px) {
+  .training-page-inner { padding: 16px 16px 56px; }
+  .training-sidebar-button { display: inline-block; }
+}
+
+/* ---------------------------------------------------------------- the kind of run (UNS-28) */
+.training-kind .training-field { max-width: 360px; }
+.training-kind-notes { margin-top: 6px; }
+.training-run-kind { font-size: 12px; color: var(--accent, var(--text-soft)); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 1px 6px; }
+.training-retrieval { border-collapse: collapse; margin: 6px 0 12px; font-size: 13px; }
+.training-retrieval th, .training-retrieval td { padding: 4px 12px 4px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.training-retrieval th { color: var(--text-soft); font-weight: 500; }

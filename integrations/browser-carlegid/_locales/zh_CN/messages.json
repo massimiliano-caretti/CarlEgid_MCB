@@ -1,0 +1,262 @@
+{
+  "extName": {
+    "message": "用 CarlEgid 解释"
+  },
+  "extDescription": {
+    "message": "让本地助手 CarlEgid 解释、总结、翻译或描述你在网页上选中的内容。只发送你选中或询问的内容。"
+  },
+  "actionTitle": {
+    "message": "向 CarlEgid 询问此页面"
+  },
+  "menuExplain": {
+    "message": "用 CarlEgid 解释"
+  },
+  "menuSummarize": {
+    "message": "总结"
+  },
+  "menuTranslate": {
+    "message": "翻译"
+  },
+  "menuAsk": {
+    "message": "询问 CarlEgid…"
+  },
+  "menuDescribeImage": {
+    "message": "描述这张图片"
+  },
+  "menuSummarizeLink": {
+    "message": "总结此页面"
+  },
+  "menuSummarizeTab": {
+    "message": "总结当前打开的页面"
+  },
+  "labelExplain": {
+    "message": "解释"
+  },
+  "labelSummarize": {
+    "message": "总结"
+  },
+  "labelTranslate": {
+    "message": "翻译"
+  },
+  "labelAsk": {
+    "message": "问题"
+  },
+  "labelDescribeImage": {
+    "message": "描述图片"
+  },
+  "labelSummarizePage": {
+    "message": "总结页面"
+  },
+  "labelPageQuestion": {
+    "message": "关于页面的问题"
+  },
+  "labelFollowup": {
+    "message": "追问"
+  },
+  "openOptions": {
+    "message": "选项"
+  },
+  "panelWaiting": {
+    "message": "在网页上选中文本，右键单击并选择“用 CarlEgid 解释”（或右键单击图片或链接）。回答会显示在这里。"
+  },
+  "panelNotPaired": {
+    "message": "扩展尚未与 CarlEgid 配对：请打开选项，粘贴 CarlEgid 设置 > 集成中的令牌。"
+  },
+  "panelThinking": {
+    "message": "CarlEgid 正在思考…"
+  },
+  "panelBusy": {
+    "message": "请等待当前回答完成。"
+  },
+  "panelUsingTool": {
+    "message": "正在使用：$TOOL$",
+    "placeholders": {
+      "tool": {
+        "content": "$1"
+      }
+    }
+  },
+  "panelErrorPrefix": {
+    "message": "错误："
+  },
+  "panelPermission": {
+    "message": "CarlEgid 请求权限："
+  },
+  "panelAllow": {
+    "message": "允许一次"
+  },
+  "panelDeny": {
+    "message": "拒绝"
+  },
+  "panelStop": {
+    "message": "停止"
+  },
+  "panelCopy": {
+    "message": "复制"
+  },
+  "panelCopied": {
+    "message": "已复制"
+  },
+  "panelContinue": {
+    "message": "在 CarlEgid 中继续"
+  },
+  "panelFollowupPlaceholder": {
+    "message": "继续提问…"
+  },
+  "panelSend": {
+    "message": "发送"
+  },
+  "panelCancel": {
+    "message": "取消"
+  },
+  "panelAskPrompt": {
+    "message": "你关于所选文本的问题："
+  },
+  "panelAskPlaceholder": {
+    "message": "例如：这个说法正确吗？"
+  },
+  "panelPrivacy": {
+    "message": "只有你选中或询问的内容会发送给 CarlEgid。扩展仅在你询问某个页面时才读取它，从不在页面上执行操作。"
+  },
+  "panelPageTextSent": {
+    "message": "附带页面文本"
+  },
+  "panelSelectionSent": {
+    "message": "附带页面上选中的文本"
+  },
+  "popupTitle": {
+    "message": "询问此页面"
+  },
+  "popupPlaceholder": {
+    "message": "就此页面提一个问题…"
+  },
+  "popupAsk": {
+    "message": "提问"
+  },
+  "popupIncludePage": {
+    "message": "发送页面文本（或你的选中内容）"
+  },
+  "popupPrivacy": {
+    "message": "你的问题会附带此页面的标题和地址；勾选时还会附带其文本，仅在你点击“提问”时读取。"
+  },
+  "errorNotPaired": {
+    "message": "扩展未配对：请在选项中粘贴 CarlEgid 设置 > 集成中的令牌。"
+  },
+  "errorUnreachable": {
+    "message": "无法连接到 $URL$ 上的 CarlEgid。引擎是否已启动？",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "用 CarlEgid 解释：选项"
+  },
+  "optionsPrivacy": {
+    "message": "隐私：扩展只向 CarlEgid 发送你明确选中或询问的内容（选中的文本、页面的标题和地址、链接或图片），以及在你询问页面时的页面文本。它只在你点击时读取页面，从不自行读取，也从不在页面上点击或输入。"
+  },
+  "optConnection": {
+    "message": "连接"
+  },
+  "optEngineUrl": {
+    "message": "引擎地址"
+  },
+  "optEngineUrlHelp": {
+    "message": "CarlEgid 引擎的地址：本机为 https://127.0.0.1:8770，或 CarlEgid 设置中显示的局域网地址。"
+  },
+  "optToken": {
+    "message": "配对令牌"
+  },
+  "optTokenHelp": {
+    "message": "在 CarlEgid 中生成：设置 > 集成 > 生成令牌，然后粘贴到这里。"
+  },
+  "optInterfaceUrl": {
+    "message": "界面地址（可选）"
+  },
+  "optInterfaceUrlHelp": {
+    "message": "供“在 CarlEgid 中继续”使用。留空则使用引擎主机和界面端口。"
+  },
+  "optAnswers": {
+    "message": "回答"
+  },
+  "optLanguage": {
+    "message": "回答语言"
+  },
+  "optLanguageAuto": {
+    "message": "与 CarlEgid 界面相同"
+  },
+  "optSendImageData": {
+    "message": "浏览器允许时发送图片本身（否则只发送其地址）"
+  },
+  "optSendPageText": {
+    "message": "关于页面的问题会发送其文本（仅在你点击时、在该标签页中读取）"
+  },
+  "optSendScreenshot": {
+    "message": "同时发送页面可见部分的截图（供视觉模型使用）"
+  },
+  "optPageHelp": {
+    "message": "仅在你询问页面时才读取它：工具栏中的提问或“总结当前打开的页面”。浏览器保护的页面（设置、扩展商店）从不读取。"
+  },
+  "optMenus": {
+    "message": "要显示的菜单项"
+  },
+  "optSave": {
+    "message": "保存"
+  },
+  "optSaved": {
+    "message": "已保存。"
+  },
+  "optTest": {
+    "message": "测试连接"
+  },
+  "optTestOk": {
+    "message": "已连接到 CarlEgid。"
+  },
+  "optTestOkUser": {
+    "message": "已以 $USER$ 身份连接到 CarlEgid。",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorUnreachableTls": {
+    "message": "无法在 $URL$ 访问 CarlEgid。引擎在运行吗？如果在运行，请在此浏览器中安装一次 CarlEgid 的本地证书颁发机构：打开 $CERT$（见 docs/LOCAL_CERTIFICATE.md）。",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "cert": {
+        "content": "$2"
+      }
+    }
+  },
+  "agentToggle": {
+    "message": "允许 CarlEgid 使用此浏览器"
+  },
+  "agentOnStatus": {
+    "message": "已开启：CarlEgid 可以打开标签页并在其中操作，也可以在您共享的标签页中操作。提交、发送、购买或登录前会先询问您，并且从不读取密码。"
+  },
+  "agentOffStatus": {
+    "message": "已关闭：CarlEgid 无法查看或使用您的标签页。仅在您希望 CarlEgid 在此浏览器中工作时开启。"
+  },
+  "agentShareTab": {
+    "message": "与 CarlEgid 共享此标签页"
+  },
+  "agentUnshareTab": {
+    "message": "停止共享此标签页"
+  },
+  "agentStop": {
+    "message": "停止"
+  },
+  "agentPermissionDenied": {
+    "message": "CarlEgid 需要访问页面才能在其中操作：浏览器未授予该权限。"
+  },
+  "agentUnavailable": {
+    "message": "CarlEgid 的设置不允许它使用此浏览器（仅限所有者的浏览器，且 browser_agent.user_browser 不为 off）。"
+  },
+  "agentBadgeTitle": {
+    "message": "CarlEgid 正在使用此浏览器：打开此菜单即可停止"
+  }
+}

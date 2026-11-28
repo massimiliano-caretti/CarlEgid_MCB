@@ -1,0 +1,19 @@
+# NVIDIA GPUs (needs the NVIDIA Container Toolkit on this computer): Ollama and CarlEgid's own llama-server (a CUDA
+# build in the carlegid-llamacpp volume) see every GPU; nvidia-smi inside the engine gives the VRAM to the planner.
+#   docker compose -f scripts/install/docker/compose.yaml -f scripts/install/docker/compose.nvidia.yaml up -d --build
+x-nvidia: &nvidia
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  ollama:
+    <<: *nvidia
+  engine:
+    <<: *nvidia
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility

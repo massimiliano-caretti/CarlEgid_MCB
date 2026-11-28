@@ -1,0 +1,179 @@
+"""
+Acceptance tests first (feature / bug turns with a requirements checklist at standard+; glue: loop_hooks.acceptance_first).
+
+The note asks the model for the tests BEFORE the implementation, lists the Intent Contract's input -> output examples
+as the first test cases, and says WHERE those tests go: the project's tests folder (tests/, test/, spec/, __tests__/),
+or beside the module they test when that is the project's convention, never outputs/ or the chat working folder.
+Tests written there are invisible to the impact runs and to the red/green proof (bench v2/01, v2/03: "verified" on
+tests nobody ran), and the generic working method ("to save elsewhere create the file in outputs/") must not win over
+this for project tests.
+
+negative_example_inputs(loop): the inputs of the contract's NEGATIVE examples (expected output: nothing, empty, an
+error, unchanged). A new test built on one of them passes on the old code by nature, so the red/green proof reports it
+without blocking (redgreen.negative_case, session.negative_examples).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+from pathlib import Path
+
+from engine.coding.verification.impact import is_test_file
+
+logger = logging.getLogger(__name__)
+
+# Multilingual user-input data: words of bug-fix and feature requests (keep the languages when editing)
+BUG_REQUEST = re.compile(
+    r"\b(bugs?|fix\w*|broken|crash\w*|errors?|fails?|failing|wrong|regression|doesn'?t work|not working|incorrect|"
+    r"correggi\w*|sistema|risolvi|errore|non funziona|rotto|sbagliat\w*|corrige\w*|arregla\w*|repara\w*|fehler|"
+    r"behebe?n?|kaputt|corrija|conserte)\b", re.IGNORECASE)
+FEATURE_REQUEST = re.compile(
+    r"\b(add|adds|adding|implement\w*|support|create|new feature|feature|extend|allow|enable|introduce|"
+    r"aggiungi|implementa\w*|crea|supporta|nuova funzionalit\w*|estendi|ajoute[rz]?|implémente[rz]?|añad\w*|"
+    r"agrega\w*|hinzuf\w*|implementier\w*|adicion\w*)\b", re.IGNORECASE)
+# Multilingual user-input data: an expected output that is "nothing" (a negative example; keep the languages)
+NEGATIVE_OUTPUT = re.compile(
+    r"^\s*[`\"']?(\[\]|\{\}|\(\)|\"\"|''|none|null|nil|nothing|empty|false|0|no\b.*|not\b.*|unchanged|same as "
+    r"(before|today|now)|(an? )?\w*(error|exception)\b.*|raises?\b.*|throws?\b.*|rejects?\b.*|"
+    r"niente|nessun\w*|vuot\w*|invariat\w*|identic\w*|uguale a (prima|oggi)|errore\b.*|solleva\b.*|"
+    r"rien|aucun\w*|vide|inchangé\w*|erreur\b.*|nada|ningun\w*|vac[ií]\w*|sin cambios|error\b.*|"
+    r"nichts|kein\w*|leer|unverändert|fehler\b.*)[`\"']?\s*\.?\s*$", re.IGNORECASE)
+
+ACCEPTANCE_NOTE = (
+    "[Acceptance tests first] Before implementing, write or extend the tests for each requirement above that describes "
+    "behaviour: the normal case, the edge cases, a regression test reproducing the bug (for a fix) and a negative case "
+    "(invalid input, what must not happen). Put them in the project, in {where}: NOT in outputs/ and NOT in the chat "
+    "working folder, which the automatic test runs cannot see. Run them and see them fail, then implement until they "
+    "pass: until your first source edit their failures are expected (acceptance pending), not regressions. The "
+    "automatic verification checks that the new tests fail on the old code.")
+EXAMPLES_TITLE = "Write these test cases first (from the examples of the request, one test each):"
+MAX_EXAMPLE_TESTS = 3
+
+TEST_FOLDERS = ("tests", "test", "spec", "__tests__")
+SOURCE_PARENTS = ("src", "lib", "app", "pkg")
+SKIP_DIRS = {".git", ".hg", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", "target", ".tox",
+             "vendor", ".mypy_cache", ".pytest_cache", "site-packages"}
+MAX_SCAN_FILES = 600
+
+
+# --------------------------------------------------------------------------- #
+# Where the project keeps its tests
+# --------------------------------------------------------------------------- #
+
+def tests_folder(root: Path) -> str:
+    """The project's tests folder relative to the root ("tests/", "src/__tests__/"...), "" when none exists."""
+    for name in TEST_FOLDERS:
+        if (root / name).is_dir():
+            return f"{name}/"
+    for parent in SOURCE_PARENTS:
+        for name in TEST_FOLDERS:
+            if (root / parent / name).is_dir():
+                return f"{parent}/{name}/"
+    return ""
+
+
+def _test_beside_module(root: Path) -> str:
+    """A test file that lives next to the code it tests (Go, JS, Rust unit tests...), or ""; a bounded walk."""
+    seen = 0
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        parts = Path(folder).relative_to(root).parts
+        if any(part in TEST_FOLDERS for part in parts):
+            continue
+        for name in sorted(files):
+            seen += 1
+            if seen > MAX_SCAN_FILES:
+                return ""
+            relative = "/".join([*parts, name])
+            if is_test_file(relative):
+                return relative
+    return ""
+
+
+def tests_location(root: Path | None) -> str:
+    """Where the new tests of the project go, as a phrase for the notes ("the tests/ folder", "beside the module...")."""
+    try:
+        root = Path(root) if root is not None else None
+        folder = tests_folder(root) if root is not None else ""
+        if folder:
+            return f"the {folder} folder"
+        beside = _test_beside_module(root) if root is not None else ""
+        if beside:
+            return f"the folder of the module they test, as the project does (e.g. {beside})"
+    except OSError as exc:
+        logger.debug("Tests folder not detected: %s", exc)
+    return "a tests/ folder at the project root (create it)"
+
+
+def acceptance_note(root: Path | None) -> str:
+    return ACCEPTANCE_NOTE.format(where=tests_location(root))
+
+
+# --------------------------------------------------------------------------- #
+# Examples of the Intent Contract
+# --------------------------------------------------------------------------- #
+
+def _examples(loop) -> list[dict]:
+    intent = getattr(loop, "intent", None)
+    examples = (getattr(intent, "examples", None) or []) if intent is not None else []
+    return [example for example in examples if isinstance(example, dict)]
+
+
+def example_lines(loop) -> list[str]:
+    """Input -> output examples of the turn's Intent Contract as test cases to write first ([] without examples)."""
+    lines = []
+    for example in _examples(loop)[:MAX_EXAMPLE_TESTS]:
+        given = " ".join(str(example.get("input") or "").split())[:120]
+        wanted = " ".join(str(example.get("output") or "").split())[:80]
+        if given and wanted:
+            lines.append(f"- {given} -> {wanted}")
+    return lines
+
+
+def negative_example_inputs(loop) -> list[str]:
+    """Inputs of the examples whose expected output is "nothing" (empty, none, an error, unchanged)."""
+    found = []
+    for example in _examples(loop):
+        given = " ".join(str(example.get("input") or "").split())
+        if given and NEGATIVE_OUTPUT.match(str(example.get("output") or "")):
+            found.append(given[:200])
+    return found
+
+
+# --------------------------------------------------------------------------- #
+# Glue
+# --------------------------------------------------------------------------- #
+
+def acceptance_first(loop, request_text: str) -> bool:
+    """
+    Feature / bug turn with requirements at standard+: the acceptance-tests-first note (a note, never a block); the
+    examples of the Intent Contract are listed in it as the first test cases. A performance goal without a metric
+    also gets the measure-first note (intent_checks.measure_first), at any level.
+    """
+    session = getattr(loop, "verification", None)
+    if session is None or getattr(loop, "failure_reproduced", False):
+        return False
+    from engine.coding.verification.intent_checks import measure_first
+    try:
+        measure_first(loop)
+    except Exception as exc:                                  # a help: never breaks the turn
+        logger.warning("Measure-first note not added: %s", exc)
+    try:
+        session.negative_examples = negative_example_inputs(loop)   # red/green: negative cases are not blocking
+    except Exception as exc:
+        logger.debug("Negative examples not read: %s", exc)
+    if session.level not in ("standard", "thorough") or not getattr(loop, "requirements", None):
+        return False
+    text = str(request_text or "")
+    if not (BUG_REQUEST.search(text) or FEATURE_REQUEST.search(text)):
+        return False
+    examples = example_lines(loop)
+    note = acceptance_note(getattr(session, "root", None))
+    loop.add_note(note + ("\n" + EXAMPLES_TITLE + "\n" + "\n".join(examples) if examples else ""))
+    return True
+
+
+__all__ = ["ACCEPTANCE_NOTE", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "acceptance_first", "acceptance_note",
+           "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]

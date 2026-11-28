@@ -1,0 +1,55 @@
+"""
+The named constants of the artifacts store (docs/ARTIFACTS.md §1): the kinds, the capabilities, the limits and the
+file types an artifact may hold. store.py imports them from here (and they stay importable from store.py).
+"""
+
+from __future__ import annotations
+
+KINDS = ("page", "document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code", "spreadsheet",
+         "whiteboard", "voice")
+DEFAULT_KIND = "page"
+PRIVATE, SHARED = "private", "shared"
+VISIBILITIES = (PRIVATE, SHARED)
+AUTHORS = ("assistant", "user", "page")
+CAPABILITIES = ("storage", "db", "viewer", "ask", "files", "comments", "connectors", "chat_files", "speech")   # §4, served by ART-C
+ENTRY_HTML, ENTRY_MARKDOWN = "index.html", "index.md"
+RUNTIME_TABLES = ("artifact_kv", "artifact_db", "artifact_comments", "artifact_permissions", "artifact_seen",
+                  "artifact_members", "artifact_grants")  # 15, 16, 17, 19
+
+# Limits (§1)
+MAX_TEXT_FILE_BYTES = 16 * 1024 * 1024          # the page and every text file
+MAX_BINARY_FILE_BYTES = 15 * 1024 * 1024
+MAX_FILES_PER_PUBLISH = 255
+MAX_FILES_PER_VERSION = 511
+MAX_VERSION_BYTES = 256 * 1024 * 1024
+MAX_ASSETS = 255
+MAX_ASSETS_BYTES = 256 * 1024 * 1024
+MAX_PATH_CHARS = 512
+MAX_TITLE_CHARS = 200
+MAX_DESCRIPTION_CHARS = 1000
+MAX_ICON_CHARS = 40
+MAX_LABEL_CHARS = 60
+MAX_CAPABILITIES_CHARS = 8000
+MAX_LISTED = 200
+VIEW_KEY_SECONDS = 12 * 3600                    # the owner's signed key in a page address (serving.py)
+VIEW_KEY_STEP_SECONDS = 3600                    # its expiry rounded up to the hour: one address (one cache entry) per hour
+
+# First segments a file may not use: /a/<id>/v/<n>/ names a version, /a/<id>/_assets/<asset> an asset, "@..." a key
+RESERVED_FIRST_SEGMENTS = frozenset({"v", "_assets"})
+
+TEXT_TYPES = {
+    ".html": "text/html", ".htm": "text/html", ".css": "text/css", ".js": "text/javascript",
+    ".mjs": "text/javascript", ".json": "application/json", ".map": "application/json", ".md": "text/markdown",
+    ".txt": "text/plain", ".csv": "text/csv", ".tsv": "text/tab-separated-values", ".svg": "image/svg+xml",
+    ".xml": "application/xml", ".jsx": "text/plain", ".tsx": "text/plain", ".ts": "text/plain", ".mmd": "text/plain",
+}
+BINARY_TYPES = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+    ".avif": "image/avif", ".ico": "image/x-icon", ".bmp": "image/bmp", ".woff": "font/woff", ".woff2": "font/woff2",
+    ".ttf": "font/ttf", ".otf": "font/otf", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
+    ".m4a": "audio/mp4", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf",
+    ".wasm": "application/wasm",
+}
+TEXT_MIME = frozenset(TEXT_TYPES.values())
+BINARY_MIME = frozenset(BINARY_TYPES.values())
+ASSET_MIME_PREFIXES = ("image/", "video/", "audio/", "font/", "application/pdf")
