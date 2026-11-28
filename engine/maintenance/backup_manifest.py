@@ -147,6 +147,8 @@ STORES: tuple[Store, ...] = (
     Store("environments", EXCLUDE, "container-task environments' setup logs and state, rebuilt by running the setup"),
     Store("forge_bot_worktrees", EXCLUDE, "worktrees of @carlegid bot tasks: recreated, the work lives in their branches"),
     Store("notify", EXCLUDE, "the empty working folder of agent.notify_command, nothing kept in it"),
+    Store("agent_bridge", EXCLUDE, "the chat bridge's log of the messages sent to Claude Code / Codex (times, sizes, "
+                                   "hashes, never the texts): it only feeds the hourly cap, a restored old one means nothing"),
     Store("coding_harnesses", EXCLUDE, "the config and state folders CarlEgid writes for OpenCode, pi and Hermes "
                                        "(engine/coding/harnesses/): rewritten at every run, no key kept in them"),
     *_stores(EXCLUDE, "caches and runtime state, rebuilt by themselves", "cache", "run", "mcp", "llamacpp_slots",

@@ -365,6 +365,7 @@ def test_routes_are_per_user(isolated_settings):
 def test_tools_off_by_default_leave_the_registry_unchanged(services):
     services.settings.memory.photo_memories = False          # its tools would be registered at ChatRunner init
     services.settings.agent.investigation = False            # the same: on by default, registered there
+    services.settings.agent_bridge.enabled = False           # the same: the chat bridge's two tools (agent_bridge)
     before = [tool.name for tool in services.tools.all()]
     make_runner(services)
     assert [tool.name for tool in services.tools.all()] == before
