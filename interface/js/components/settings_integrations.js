@@ -9,7 +9,6 @@
 
 import { renderWebhookSettings } from "./webhook_settings.js";
 import { renderHomeAssistantSettings } from "./homeassistant_settings.js";
-import { renderHomeSafetySettings } from "./home_safety_settings.js";
 import { renderForgeWatchSettings } from "./forge_watch.js";
 import { renderNewsSourcesSettings } from "./news_sources_settings.js";
 import { renderChannelSettings } from "./channel_settings.js";
@@ -27,7 +26,6 @@ export { renderNativeConnectors };     // Settings > Native connectors, right af
 const SECTIONS = [
   ["automations", renderWebhookSettings],          // signed outbound webhooks of the automations
   ["home", renderHomeAssistantSettings],           // Home Assistant agent: address, token, network users
-  ["cameras", renderHomeSafetySettings],           // home safety: state, arming, test alert, last decisions (HS10)
   ["coding", renderForgeWatchSettings],            // pull request reviews of the watched repositories
   ["coding", renderPluginSettings],                // Claude Code plugins: preview, install, approve hooks / MCP
   ["agents", renderNewsSourcesSettings],           // feeds of the Society & Culture agent (OPML import / export)

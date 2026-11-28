@@ -83,7 +83,6 @@ from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
 from engine.core.settings.agent_bridge import AgentBridgeSettings
 from engine.core.settings.safety import SafetySettings, ToolsSettings
-from engine.core.settings.home_safety import HomeSafetySettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.science_engineering import (
     AeronauticsSettings,
@@ -391,7 +390,6 @@ class Settings:
     python: PythonPackSettings = field(default_factory=PythonPackSettings)
     sysadmin: SysadminSettings = field(default_factory=SysadminSettings)
     mlresearch: MlResearchSettings = field(default_factory=MlResearchSettings)
-    home_safety: HomeSafetySettings = field(default_factory=HomeSafetySettings)
     llm_wiki: LlmWikiSettings = field(default_factory=LlmWikiSettings)
 
     def ensure_directories(self) -> None:

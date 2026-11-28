@@ -111,6 +111,21 @@ function approvalsList(client, refresh) {
 
 // ---------------------------------------------------------------- On this computer
 
+/** A model the Hub downloaded, to the Trash after one confirmation that names it and its size (OWN-3). */
+async function trashModel(client, name, refresh) {
+  try {
+    const preview = await hubApi.trashPreview(client, name);
+    const message = t("{name}: {count} files, {size}. It goes to the Trash: you can restore it from Settings > Trash until it expires.",
+      { name, count: preview.file_count, size: bytes(preview.bytes) });
+    if (!(await confirmDialog(t("Move this model to the Trash?"), message, t("Move to the Trash"), true))) return;
+    await hubApi.trash(client, name, preview.bytes);
+    showToast(t("{name} moved to the Trash", { name }));
+    refresh();
+  } catch (error) {
+    showToast(error.message, { error: true });
+  }
+}
+
 export function localView(client) {
   const root = el("div.model-hub-local");
   const result = el("div.model-hub-scan-box");
@@ -133,6 +148,8 @@ export function localView(client) {
           el("span.model-hub-result-meta", { text: [(entry.kinds || []).join(", "),
             entry.origin === "hf_cache" ? t("Hugging Face cache") : entry.source?.repo].filter(Boolean).join(" · ") }),
           el("button.button.small", { type: "button", text: t("Scan"), onclick: () => runScan(entry.path) }),
+          entry.trashable ? el("button.button.small.danger", { type: "button", text: t("Move to the Trash"),
+            onclick: () => trashModel(client, entry.name, render) }) : null,
         ])))];
     });
   }

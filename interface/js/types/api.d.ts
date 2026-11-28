@@ -330,12 +330,6 @@ export type ArenaWins = {
   [key: string]: any;
 };
 
-export type ArmedBody = {
-  armed: boolean;
-  away?: boolean;
-  [key: string]: any;
-};
-
 /** The owner's record: its page addresses (url = canonical, view_url / frame_url = with the owner's key, share_url while shared), never the share token itself. */
 export type Artifact = {
   capabilities: Record<string, any>;
@@ -2269,27 +2263,6 @@ export type HomeAssistantConnection = {
   [key: string]: any;
 };
 
-/** The test alert (alerts.py: a stub, nothing is sent). */
-export type HomeSafetyAlert = {
-  message: string;
-  sent: Array<string>;
-  status: string;
-  [key: string]: any;
-};
-
-/** Home safety (engine/assistant/home_safety/monitor.py status): labels only, never a frame or a sound. */
-export type HomeSafetyState = {
-  alert_paths: Array<Record<string, any>>;
-  armed: boolean;
-  away: boolean;
-  changed_at: number | null;
-  enabled: boolean;
-  last: Array<Record<string, any>>;
-  last_day: Record<string, any>;
-  senses: Array<Record<string, any>>;
-  [key: string]: any;
-};
-
 export type HubApproval = {
   repo: string;
   revision: string;
@@ -2392,6 +2365,23 @@ export type HubTokenBody = {
 export type HubTokenState = {
   enabled: boolean;
   stored: boolean;
+  [key: string]: any;
+};
+
+/** OWN-3: what moving a downloaded model to the Trash would take (local_trash.preview). */
+export type HubTrashPreview = {
+  bytes: number;
+  file_count: number;
+  files: Array<string>;
+  name: string;
+  path: string;
+  [key: string]: any;
+};
+
+export type HubTrashed = {
+  bytes: number;
+  entry_id: string;
+  name: string;
   [key: string]: any;
 };
 
@@ -5440,6 +5430,11 @@ export type TransformBody = {
   end?: number;
   instruction: string;
   start?: number;
+  [key: string]: any;
+};
+
+export type TrashBody = {
+  bytes: number;
   [key: string]: any;
 };
 

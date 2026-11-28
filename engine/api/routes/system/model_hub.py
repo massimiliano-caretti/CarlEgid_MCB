@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field
 from engine.api.contracts import typed
 from engine.api.contracts.model_hub import (HubApproval, HubApprovals, HubConsent, HubFinetuned, HubJob, HubJobs,
                                             HubLocal, HubOverview, HubRepo, HubScan, HubSearch, HubStopped, HubText,
-                                            HubTokenState)
+                                            HubTokenState, HubTrashed, HubTrashPreview)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.service_views import ModelAccess, SettingsView, ToolTurn
 from engine.security.auth.access_policy import Access
@@ -297,6 +297,34 @@ async def fine_tuned(services: ToolTurn = Depends(get_services)):
 @router.get("/local", **typed(HubLocal))
 async def local(services: SettingsView = Depends(get_services)):
     return await asyncio.to_thread(local_models.listing, services.settings)
+
+
+class TrashBody(BaseModel):
+    bytes: int = Field(ge=0)            # the size the confirmation showed: the folder must not have changed since
+
+
+@router.get("/local/{name}/trash", **typed(HubTrashPreview))
+async def trash_preview(name: str, services: SettingsView = Depends(get_services)):
+    """OWN-3: what moving a model CarlEgid downloaded to the Trash takes (404 for any other model)."""
+    from engine.domains.science.mlresearch.model_hub import local_trash
+    try:
+        return await asyncio.to_thread(local_trash.preview, services.settings, name)
+    except local_trash.NotTrashable as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/local/{name}/trash", **typed(HubTrashed))
+async def trash_model(name: str, body: TrashBody, services: SettingsView = Depends(get_services)):
+    """Moves it to the Trash after the owner's confirmation (409 when it changed or cannot be kept)."""
+    from engine.domains.science.mlresearch.model_hub import local_trash
+    try:
+        local_trash.preview(services.settings, name)
+    except local_trash.NotTrashable as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        return await asyncio.to_thread(local_trash.to_trash, services, name, body.bytes)
+    except local_trash.NotTrashable as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 def _scan(path: str, root: Path) -> dict:

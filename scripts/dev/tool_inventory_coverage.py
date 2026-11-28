@@ -9,7 +9,7 @@ The census is every descriptor CarlEgid can show a model or an MCP client:
   setting         tools registered into the registry only when a setting is on (list_open_chats / send_to_chat:
                   engine/tools/personal/chats.py; remember_where / recall_where: memory.photo_memories;
                   investigation: agent.investigation; wiki_read / wiki_search / wiki_add / wiki_check:
-                  llm_wiki.enabled; home_safety_status / _arm / _disarm / _events / _test_alert: home_safety.enabled;
+                  llm_wiki.enabled;
                   delegate_to_harness: coding_harnesses.enabled)
   domain:<agent>  a domain agent's main-loop and own tools (DomainAgent.main_tools / agent_tools)
   turn            tools installed for one turn (engine/agents/loop/turn_tools.py: run_helper, code_mode, think,
@@ -70,17 +70,11 @@ def _setting_tools() -> list:
     from engine.assistant.llm_wiki.tools.wiki_check import WikiCheckTool
     from engine.assistant.llm_wiki.tools.wiki_read import WikiReadTool
     from engine.assistant.llm_wiki.tools.wiki_search import WikiSearchTool
-    from engine.tools.home_safety.home_safety_arm import HomeSafetyArmTool
-    from engine.tools.home_safety.home_safety_disarm import HomeSafetyDisarmTool
-    from engine.tools.home_safety.home_safety_events import HomeSafetyEventsTool
-    from engine.tools.home_safety.home_safety_status import HomeSafetyStatusTool
-    from engine.tools.home_safety.home_safety_test_alert import HomeSafetyTestAlertTool
     from engine.tools.code.harness_delegation import DelegateToHarnessTool
     from engine.tools.orchestration.external_chats import ExternalChatSendTool, ExternalChatsTool
 
     return [ListOpenChatsTool, SendToChatTool, RememberWhereTool, RecallWhereTool, InvestigationTool,
-            WikiReadTool, WikiSearchTool, WikiAddTool, WikiCheckTool, HomeSafetyStatusTool, HomeSafetyArmTool,
-            HomeSafetyDisarmTool, HomeSafetyEventsTool, HomeSafetyTestAlertTool, DelegateToHarnessTool,
+            WikiReadTool, WikiSearchTool, WikiAddTool, WikiCheckTool, DelegateToHarnessTool,
             ExternalChatsTool, ExternalChatSendTool]
 
 

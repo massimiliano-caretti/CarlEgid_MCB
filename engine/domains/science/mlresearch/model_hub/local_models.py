@@ -58,8 +58,10 @@ def listing(settings: Any) -> dict[str, Any]:
         path = root / name
         if path.is_dir():
             kinds, config = _kinds(path)
+            source = source_of(path)
+            # downloaded by CarlEgid's Hub: the only models it may move to the Trash (local_trash.py)
             entries.append({"name": name, "path": str(path), "folder": True, "kinds": kinds, "config": config,
-                            "source": source_of(path)})
+                            "source": source, "trashable": source.get("from") == ".carlegid_source.json"})
         elif path.suffix.lower() in WEIGHT_KINDS:
             entries.append({"name": name, "path": str(path), "folder": False, "kinds": [path.suffix.lower()[1:]],
                             "config": False, "source": {}})

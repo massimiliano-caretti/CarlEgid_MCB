@@ -28,6 +28,8 @@ export const hubApi = {
   stop: (client, id) => post(client, `/api/model-hub/downloads/${encodeURIComponent(id)}/stop`, {}),
   finetuned: (client) => client.request("/api/model-hub/finetuned"),
   local: (client) => client.request("/api/model-hub/local"),
+  trashPreview: (client, name) => client.request(`/api/model-hub/local/${encodeURIComponent(name)}/trash`),
+  trash: (client, name, size) => post(client, `/api/model-hub/local/${encodeURIComponent(name)}/trash`, { bytes: size }),
   scan: (client, path) => post(client, "/api/model-hub/scan", { path }),
   approvals: (client) => client.request("/api/model-hub/remote-code"),
   approve: (client, repo, revision, path = "") => post(client, "/api/model-hub/remote-code/approve", { repo, revision, path, confirm: true }),

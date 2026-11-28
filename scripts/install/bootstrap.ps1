@@ -46,6 +46,15 @@ if (-not $Conda) {
     $Installer = Join-Path $env:TEMP "Miniforge3-Windows-x86_64.exe"
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing
+    # the SHA-256 GitHub lists for that release file (the API's "digest" of the asset)
+    $Release = Invoke-RestMethod -Uri "https://api.github.com/repos/conda-forge/miniforge/releases/latest" -UseBasicParsing
+    $Digest = ($Release.assets | Where-Object { $_.name -eq "Miniforge3-Windows-x86_64.exe" } | Select-Object -First 1).digest
+    $Expected = if ($Digest) { ([string]$Digest) -replace "^sha256:", "" } else { "" }
+    $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Installer).Hash
+    if (-not $Expected -or $Expected.ToLower() -ne $Actual.ToLower()) {     # the checksum Miniforge publishes
+        Remove-Item -LiteralPath $Installer -ErrorAction SilentlyContinue
+        throw "The Miniforge download does not match its published SHA-256: nothing was installed."
+    }
     $process = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
         "/S", "/InstallationType=JustMe", "/AddToPath=0", "/RegisterPython=0", "/D=$Target")
     Remove-Item -LiteralPath $Installer -ErrorAction SilentlyContinue

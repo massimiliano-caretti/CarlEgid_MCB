@@ -1324,24 +1324,6 @@
     "title": "ArenaWins",
     "type": "object"
    },
-   "ArmedBody": {
-    "properties": {
-     "armed": {
-      "title": "Armed",
-      "type": "boolean"
-     },
-     "away": {
-      "default": false,
-      "title": "Away",
-      "type": "boolean"
-     }
-    },
-    "required": [
-     "armed"
-    ],
-    "title": "ArmedBody",
-    "type": "object"
-   },
    "Artifact": {
     "additionalProperties": true,
     "description": "The owner's record: its page addresses (url = canonical, view_url / frame_url = with the owner's key,\nshare_url while shared), never the share token itself.",
@@ -9753,106 +9735,6 @@
     "title": "HomeAssistantConnection",
     "type": "object"
    },
-   "HomeSafetyAlert": {
-    "additionalProperties": true,
-    "description": "The test alert (alerts.py: a stub, nothing is sent).",
-    "properties": {
-     "message": {
-      "title": "Message",
-      "type": "string"
-     },
-     "sent": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Sent",
-      "type": "array"
-     },
-     "status": {
-      "title": "Status",
-      "type": "string"
-     }
-    },
-    "required": [
-     "status",
-     "sent",
-     "message"
-    ],
-    "title": "HomeSafetyAlert",
-    "type": "object"
-   },
-   "HomeSafetyState": {
-    "additionalProperties": true,
-    "description": "Home safety (engine/assistant/home_safety/monitor.py status): labels only, never a frame or a sound.",
-    "properties": {
-     "alert_paths": {
-      "items": {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      "title": "Alert Paths",
-      "type": "array"
-     },
-     "armed": {
-      "title": "Armed",
-      "type": "boolean"
-     },
-     "away": {
-      "title": "Away",
-      "type": "boolean"
-     },
-     "changed_at": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Changed At"
-     },
-     "enabled": {
-      "title": "Enabled",
-      "type": "boolean"
-     },
-     "last": {
-      "items": {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      "title": "Last",
-      "type": "array"
-     },
-     "last_day": {
-      "additionalProperties": {
-       "type": "integer"
-      },
-      "title": "Last Day",
-      "type": "object"
-     },
-     "senses": {
-      "items": {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      "title": "Senses",
-      "type": "array"
-     }
-    },
-    "required": [
-     "enabled",
-     "armed",
-     "away",
-     "changed_at",
-     "senses",
-     "alert_paths",
-     "last_day",
-     "last"
-    ],
-    "title": "HomeSafetyState",
-    "type": "object"
-   },
    "HubApproval": {
     "additionalProperties": true,
     "properties": {
@@ -10224,6 +10106,68 @@
      "stored"
     ],
     "title": "HubTokenState",
+    "type": "object"
+   },
+   "HubTrashPreview": {
+    "additionalProperties": true,
+    "description": "OWN-3: what moving a downloaded model to the Trash would take (local_trash.preview).",
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "file_count": {
+      "title": "File Count",
+      "type": "integer"
+     },
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "path",
+     "files",
+     "file_count",
+     "bytes"
+    ],
+    "title": "HubTrashPreview",
+    "type": "object"
+   },
+   "HubTrashed": {
+    "additionalProperties": true,
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "entry_id": {
+      "title": "Entry Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "entry_id",
+     "bytes"
+    ],
+    "title": "HubTrashed",
     "type": "object"
    },
    "IdleRestart": {
@@ -23189,6 +23133,20 @@
      "instruction"
     ],
     "title": "TransformBody",
+    "type": "object"
+   },
+   "TrashBody": {
+    "properties": {
+     "bytes": {
+      "minimum": 0.0,
+      "title": "Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bytes"
+    ],
+    "title": "TrashBody",
     "type": "object"
    },
    "TrashEmptied": {
@@ -40845,112 +40803,6 @@
     "web"
    ]
   },
-  "/api/home-safety": {
-   "get": {
-    "operationId": "get_state_api_home_safety_get",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HomeSafetyState"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Get State",
-    "tags": [
-     "home_safety"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/home-safety/armed": {
-   "put": {
-    "operationId": "put_armed_api_home_safety_armed_put",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ArmedBody"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HomeSafetyState"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Put Armed",
-    "tags": [
-     "home_safety"
-    ]
-   }
-  },
-  "/api/home-safety/test-alert": {
-   "post": {
-    "operationId": "post_test_alert_api_home_safety_test_alert_post",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HomeSafetyAlert"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Post Test Alert",
-    "tags": [
-     "home_safety"
-    ]
-   }
-  },
   "/api/homeassistant": {
    "get": {
     "operationId": "get_connection_api_homeassistant_get",
@@ -46599,6 +46451,103 @@
      }
     },
     "summary": "Local",
+    "tags": [
+     "model hub"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/model-hub/local/{name}/trash": {
+   "get": {
+    "description": "OWN-3: what moving a model CarlEgid downloaded to the Trash takes (404 for any other model).",
+    "operationId": "trash_preview_api_model_hub_local__name__trash_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HubTrashPreview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Trash Preview",
+    "tags": [
+     "model hub"
+    ]
+   },
+   "post": {
+    "description": "Moves it to the Trash after the owner's confirmation (409 when it changed or cannot be kept).",
+    "operationId": "trash_model_api_model_hub_local__name__trash_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrashBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HubTrashed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Trash Model",
     "tags": [
      "model hub"
     ]

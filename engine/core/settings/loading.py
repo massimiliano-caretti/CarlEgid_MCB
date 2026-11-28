@@ -41,7 +41,6 @@ from engine.core.settings.domain_agents import (
     TravelSettings,
 )
 from engine.core.settings.friend import FriendSettings
-from engine.core.settings.home_safety import HomeSafetySettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.formats import (
     CadSettings,
@@ -365,7 +364,6 @@ def _construct_settings(raw: dict) -> Settings:
         python=PythonPackSettings(**_section(raw, "python")),
         sysadmin=SysadminSettings(**_section(raw, "sysadmin")),
         mlresearch=MlResearchSettings(**_section(raw, "mlresearch")),
-        home_safety=HomeSafetySettings(**_section(raw, "home_safety")),
         llm_wiki=LlmWikiSettings(**_section(raw, "llm_wiki")),
     )
 

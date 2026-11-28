@@ -201,13 +201,6 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     turn.tool_context.interactive = not (request.autonomous or request.channel or request.restricted
                                          or request.fixed_tools is not None)
     turn.tool_context.media_state = normalize_state(request.media_state)   # player panel of the interface
-    if getattr(getattr(services.settings, "home_safety", None), "enabled", False) is True:
-        from engine.assistant.home_safety import media as safety_media   # her own media playing (HS1), off = untouched
-        safety_media.note(turn.tool_context.media_state)
-        from engine.assistant.home_safety import phrase as safety_phrase  # the distress phrase (HS6): SILENT, the turn untouched
-        if not (request.autonomous or request.callback):                  # a person's own turn only
-            safety_phrase.heard(services.settings, services.settings.paths.data_dir, turn.user_text,
-                                "voice" if request.voice_mode else (request.channel or "chat"))
     turn.tool_context.client = request.client or ""
     # Frozen memory: no learned material used in this turn; temporary chats, frozen turns and callbacks learn nothing
     turn.tool_context.freeze_memory = request.freeze_memory

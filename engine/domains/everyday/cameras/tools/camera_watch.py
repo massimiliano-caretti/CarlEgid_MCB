@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 
 from engine.domains.everyday.cameras import ffmpeg as ff
 from engine.domains.everyday.cameras import motion as motion_check
@@ -11,23 +10,12 @@ from engine.domains.everyday.cameras import tool_schemas as s
 from engine.domains.everyday.cameras.archive import CameraArchive
 from engine.domains.everyday.cameras.store import CameraStore
 from engine.core.i18n import msg
-from engine.core.service_views import MediaBackends
 from engine.tools.framework.base import ToolContext, ToolResult
 from engine.domains.framework.domain_tool import DomainTool
 from engine.domains.everyday.cameras.tool_helpers import (
     GROUP, _ffmpeg, _require, _store, _unknown, settings_of,
 )
 
-
-
-def _skeleton_streams(started, services: MediaBackends, cameras) -> dict:
-    """Home safety's skeleton streams on the watched cameras (HS2): {} unless home_safety is on, armed, sense_pose."""
-    if getattr(getattr(services.settings, "home_safety", None), "enabled", False) is not True:
-        return {}
-    from engine.assistant.home_safety import pose_streams
-
-    keys = pose_streams.attach_watch(started, services, cameras)
-    return {"home_safety_skeleton_streams": len(keys)} if keys else {}
 
 
 class CameraWatchTool(DomainTool):
@@ -102,11 +90,6 @@ class CameraWatchTool(DomainTool):
             await ff.produce(ff.snapshot_args(_ffmpeg(), CameraStore.for_services(services).stream_url(camera), path,
                                               config.rtsp_transport), path, config.capture_timeout_s)
             item = archive.add(camera.id, "motion", [path], source=camera.kind, data=data).id
-            if getattr(getattr(services.settings, "home_safety", None), "enabled", False) is True:
-                from engine.assistant.home_safety import intrusion   # HS7: a person while the home is empty; off = untouched
-
-                intrusion.after_motion(services, services.settings, services.settings.paths.data_dir, camera.id,
-                                       item, path, time.time())
             return item
 
         try:
@@ -115,6 +98,5 @@ class CameraWatchTool(DomainTool):
                                   config, check, capture)
         except ValueError as exc:
             return ToolResult.failure(str(exc))
-        extra = _skeleton_streams(started, services, cameras)
-        return ToolResult(json.dumps({**started.public(), **extra, "next": "camera_events kind=motion since the start, then "
+        return ToolResult(json.dumps({**started.public(), "next": "camera_events kind=motion since the start, then "
                                       "camera_analyze to describe what was captured"}, ensure_ascii=False, indent=1))

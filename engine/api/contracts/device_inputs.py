@@ -1,6 +1,6 @@
 """
 Response contracts of the user's devices: camera mode, Web Push, Home Assistant, the security cameras, home safety
-and the voice commands (engine/api/routes/devices/{camera_mode,push,homeassistant,security_cameras,home_safety,
+and the voice commands (engine/api/routes/devices/{camera_mode,push,homeassistant,security_cameras,
 speech}.py; the live view and the synthesised audio are streams / files).
 """
 
@@ -73,24 +73,3 @@ class SpeechOverride(Contract):
 
 class SpeechTempo(Contract):
     tempo: float                         # her pace chosen by this user, 0.5-2.0 (1 = natural; voice_tempo.py)
-
-
-class HomeSafetyState(Contract):
-    """Home safety (engine/assistant/home_safety/monitor.py status): labels only, never a frame or a sound."""
-
-    enabled: bool
-    armed: bool
-    away: bool                           # armed with the home empty: the intrusion sense reads only then (HS7)
-    changed_at: float | None
-    senses: list[dict[str, Any]]         # each source: built, switched on, ready, what it still needs
-    alert_paths: list[dict[str, Any]]    # each path: its switch and its status (not_configured until HS12 / HS15)
-    last_day: dict[str, int]             # decisions of the last 24 h by kind
-    last: list[dict[str, Any]]           # the last decisions, newest first
-
-
-class HomeSafetyAlert(Contract):
-    """The test alert (alerts.py: a stub, nothing is sent)."""
-
-    status: str
-    sent: list[str]
-    message: str

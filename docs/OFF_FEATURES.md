@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**383 settings are off by default**: 2 A/B run, stays off, 111 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 21 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
+**370 settings are off by default**: 2 A/B run, stays off, 98 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 21 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
 
 ## server
 
@@ -509,24 +509,6 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `mlresearch.training_packing` | `false` | padding-free packed rows with per-example attention (opt-in: other batch composition) | not evaluated yet |  |  |
 | `mlresearch.training_embedding_adopt` | `false` | UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps | not evaluated yet |  |  |
-
-## home_safety
-
-| Setting | Default | What it does | Status | Evidence / item | On when |
-|---|---|---|---|---|---|
-| `home_safety.enabled` | `false` | the whole feature (off: no tool, no signal read, nothing written) | not evaluated yet |  |  |
-| `home_safety.sense_sounds` | `false` | incident sounds (thud, glass, scream...) from the self's hearing: needs personality.senses_microphone and personality.hearing_classes | not evaluated yet |  |  |
-| `home_safety.sense_pose` | `false` | falls from the skeleton (HS2): MediaPipe Pose offline on the cameras of a camera_watch (and the webcam with pose_webcam); points only, never a frame | not evaluated yet |  |  |
-| `home_safety.sense_long_lie` | `false` | the long lie (HS3): time on the floor after a fall or a thud, rising alarm | not evaluated yet |  |  |
-| `home_safety.pose_webcam` | `false` | while armed, the pose stream also holds this computer's webcam | not evaluated yet |  |  |
-| `home_safety.voice_check` | `false` | HS5: after a fall she asks aloud "Tutto bene?" and listens (local TTS + STT) | not evaluated yet |  |  |
-| `home_safety.sense_phrase` | `false` | HS6: a distress phrase the person chose, typed or said: a SILENT alarm, no model | not evaluated yet |  |  |
-| `home_safety.sense_gesture` | `false` | HS6: a distress gesture held in front of a camera (the skeleton streams of HS2) | not evaluated yet |  |  |
-| `home_safety.sense_intrusion` | `false` | HS7: a person in a camera_watch motion snapshot (local vision model) while armed with the home empty (away) | not evaluated yet |  |  |
-| `home_safety.sense_interaction` | `false` | HS8: two skeletons' aggression, confirms an aggression sound only; needs pose_model_path | not evaluated yet |  |  |
-| `home_safety.second_look` | `false` | HS9: one frame of an alarm to the LOCAL vision model (cloud refused), latency logged | not evaluated yet |  |  |
-| `home_safety.alert_push` | `false` | Web Push to the trusted contacts: not built, waits for the owner's choice (HS12 / HS15) | not evaluated yet |  |  |
-| `home_safety.alert_telegram` | `false` | Telegram to the trusted contacts: not built, waits for the owner's choice (HS12 / HS15) | not evaluated yet |  |  |
 
 ## llm_wiki
 

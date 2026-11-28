@@ -44,7 +44,20 @@ if [ -z "$CONDA" ]; then
         set -- "$@" --yes                         # one question only: the plan below goes ahead
     fi
     installer="$(mktemp -t miniforge.XXXXXX).sh"
-    if command -v curl >/dev/null; then curl -fsSL "$url" -o "$installer"; else wget -qO "$installer" "$url"; fi
+    fetch() { if command -v curl >/dev/null; then curl -fsSL "$1" -o "$2"; else wget -qO "$2" "$1"; fi; }
+    fetch "$url" "$installer"
+    # the SHA-256 GitHub lists for that release file (the API's "digest" of the asset)
+    fetch "https://api.github.com/repos/conda-forge/miniforge/releases/latest" "$installer.json"
+    expected="$(awk -v name="\"Miniforge3-$system-$machine.sh\"" 'index($0, "\"name\": " name) {found=1}
+        found && /"digest":/ {sub(/.*sha256:/, ""); sub(/".*/, ""); print; exit}' "$installer.json")"
+    if command -v sha256sum >/dev/null; then actual="$(sha256sum "$installer" | awk '{print $1}')"
+    else actual="$(shasum -a 256 "$installer" | awk '{print $1}')"; fi
+    if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+        rm -f "$installer" "$installer.json"
+        echo "The Miniforge download does not match its published SHA-256: nothing was installed." >&2
+        exit 1
+    fi
+    rm -f "$installer.json"
     bash "$installer" -b -p "$HOME/miniforge3"
     rm -f "$installer"
     CONDA="$HOME/miniforge3/bin/conda"

@@ -1,6 +1,6 @@
 """
 One short capture through this computer's default microphone, kept in memory and dropped by the caller (the
-listen_here tool, the home-safety voice check). Reuses engine/domains/everyday/cameras: the ffmpeg lookup of
+listen_here tool). Reuses engine/domains/everyday/cameras: the ffmpeg lookup of
 local_webcam.py and the runner of ffmpeg.py.
 
     sources(binary)             ffmpeg input arguments for the default microphone, best first (per OS)

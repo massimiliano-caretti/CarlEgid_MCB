@@ -72,6 +72,21 @@ class HubLocal(Contract):
     entries: list[dict]
 
 
+class HubTrashPreview(Contract):
+    """OWN-3: what moving a downloaded model to the Trash would take (local_trash.preview)."""
+    name: str
+    path: str
+    files: list[str]
+    file_count: int
+    bytes: int
+
+
+class HubTrashed(Contract):
+    name: str
+    entry_id: str          # the Trash entry: restorable from Settings > Trash until it expires
+    bytes: int
+
+
 class HubScan(Contract):
     """The file scan of a folder or file (UNS-23) and its remote-code state."""
 

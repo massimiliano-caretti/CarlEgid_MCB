@@ -251,9 +251,8 @@ CASES: dict[str, Callable[[], Callable[[], object]]] = {
 
 
 def _more_cases() -> None:
-    from bench.engine_micro import data_builder_cases, football_cases, safety_cases   # HS6-HS9, football, UNS-5
+    from bench.engine_micro import data_builder_cases, football_cases   # football, UNS-5
 
-    CASES.update(safety_cases.CASES)
     CASES.update(football_cases.CASES)
     CASES.update(data_builder_cases.CASES)
 

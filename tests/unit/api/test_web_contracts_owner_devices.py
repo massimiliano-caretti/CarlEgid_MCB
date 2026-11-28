@@ -100,20 +100,3 @@ def test_speech_model_download_and_override_answer_unchanged(isolated_settings, 
         assert slower["speech_override"]["speed"] < 1
         assert _ok(client.post("/api/speech/override", json={"conversation_id": chat, "command": "reset"})) == \
             {"speech_override": {}}
-
-
-def test_home_safety_state_arming_and_test_alert_answer_unchanged(isolated_settings):
-    from engine.assistant.home_safety import monitor
-
-    monitor.forget()
-    with _client() as client:
-        state = _ok(client.get("/api/home-safety"))
-        assert state["enabled"] is False and state["armed"] is False and state["last"] == []
-        assert client.put("/api/home-safety/armed", json={"armed": True}).status_code == 409       # off: refused
-        assert client.post("/api/home-safety/test-alert").status_code == 409
-        client.app.state.services.settings.home_safety.enabled = True
-        armed = _ok(client.put("/api/home-safety/armed", json={"armed": True}))
-        assert armed["armed"] is True and armed["last"][0]["decision"] == "armed"
-        alert = _ok(client.post("/api/home-safety/test-alert"))
-        assert alert["status"] == "not_configured" and alert["sent"] == [] and alert["message_key"]
-        assert _ok(client.put("/api/home-safety/armed", json={"armed": False}))["armed"] is False

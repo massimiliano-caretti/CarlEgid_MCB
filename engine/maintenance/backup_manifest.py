@@ -90,10 +90,10 @@ STORES: tuple[Store, ...] = (
           "reading connectors: ask per artifact or never; engine/assistant/artifacts/runtime/policy.py)"),
     Store("agents_block.json", INCLUDE, "the accounts that blocked sub-agents with the red Agents button "
           "(engine/core/platform/agents_block.py)"),
+    Store("mcp_pins.json", INCLUDE, "the fingerprints of the MCP tools the owner approved (engine/integrations/"
+          "mcp_pinning.py): without them every tool would count as new again"),
     Store("llamacpp_calibration.json", EXCLUDE, "the measured llama-server -t / -tb / -ub per machine and model "
           "(P3-17, engine/llm/backends/llamacpp/calibration/store.py): re-measured by itself on another machine"),
-    Store("home_safety", INCLUDE, "home safety's armed state and its decisions, labels only (never a frame or audio): "
-          "kept for the HS16-HS18 evaluation and the owner's review (engine/assistant/home_safety/store.py)"),
     *_stores(INCLUDE, "the user's own settings and libraries", "behavior_profiles.json", "personas.json",
              "output_styles.json", "saved_prompts.json", "context_overrides.json", "sandbox_network.json", "music_model.json",
              "online_consents.json", "project_trust.json", "llamacpp_models.json", "steering_models.json",

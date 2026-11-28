@@ -95,7 +95,6 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("coding", "engine.api.routes.integrations.forge_bot:router"),
     ("memory", "engine.api.routes.knowledge.workflow_recording:router"),
     ("core", "engine.api.routes.system.status_line:router"),
-    ("cameras", "engine.api.routes.devices.home_safety:router"),
     ("core", "engine.api.routes.files.artifact_collab:router"),       # before artifacts: /api/artifacts/folders
     ("core", "engine.api.routes.files.artifacts:router"),
     ("core", "engine.api.routes.files.artifact_runtime:router"),
