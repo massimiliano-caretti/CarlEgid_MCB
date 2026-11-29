@@ -1,0 +1,297 @@
+"""
+CarlEgid's updates from its own GitHub repository (the owner, 2026-11-29; docs/UPDATES.md): Settings > Updates asks
+GitHub what is new and, on a click, updates this copy (engine/app/update_apply.py does it). This module is the check:
+it never changes a file of the project.
+
+  check(data_dir, root)    `git fetch origin main`, then what the update brings and what blocks it; saved as the last
+                           check (<data_dir>/run/update_check.json)
+  last_check(data_dir)     the saved one ({} before the first), no network
+  inspect(root, fetch)     the same without saving (fetch=False: the origin/main this copy already has)
+
+The answer: state (up_to_date | available | ahead | diverged | unavailable), version and remote_version, head and
+remote_head, behind / ahead (commits), commits (the new ones, newest first), notes (CHANGELOG.md's sections newer than
+this version: what is new and the "Action:" lines the owner must do), requirements (the requirement files the update
+changes; the engine's new or changed requirements this environment does not satisfy), blockers (why it cannot be
+applied now) and can_update.
+
+Only the remote `origin` pointing at a CarlEgid_MCB repository, only its branch `main`, only a fast-forward: the
+history is never rewritten, a local change is never overwritten, the source repositories are never contacted.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+
+from engine.core.i18n import msg
+
+ROOT = Path(__file__).resolve().parents[2]
+REMOTE, BRANCH = "origin", "main"
+REPOSITORY = "CarlEgid_MCB"                     # the last part of origin's URL (.git optional)
+CHECK_FILE = "update_check.json"
+FETCH_TIMEOUT_S, GIT_TIMEOUT_S = 90.0, 20.0
+MAX_COMMITS, MAX_NOTES, MAX_NOTE_LINES = 60, 30, 40
+UP_TO_DATE, AVAILABLE, AHEAD, DIVERGED, UNAVAILABLE = "up_to_date", "available", "ahead", "diverged", "unavailable"
+ENGINE_REQUIREMENTS = "requirements/engine.txt"   # the environment this engine runs in (the others: listed only)
+NOTE_HEADING = re.compile(r"^## +(G:\d{3}\.\d{4})\b[\s\u2014\u2013-]*(.*)$")
+# git never asks for a password here (a missing sign-in is an error, not a prompt that hangs the engine)
+GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_MERGE_AUTOEDIT": "no", "LC_ALL": "C"}
+
+
+def git(root: Path, *args: str, timeout: float = GIT_TIMEOUT_S) -> tuple[int, str]:
+    """(exit code, stdout or stderr) of one git command in root; (-1, reason) when git cannot run."""
+    command = ["git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", "credential.interactive=never",
+               "-C", str(root), *args]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                              env={**os.environ, **GIT_ENV})
+    except FileNotFoundError:
+        return -1, "git is not installed"
+    except subprocess.TimeoutExpired:
+        return -1, f"git {args[0]} took longer than {int(timeout)} s"
+    except OSError as exc:
+        return -1, str(exc)
+    return done.returncode, (done.stdout if done.returncode == 0 else (done.stderr or done.stdout)).strip()
+
+
+def said(text) -> dict:
+    """A msg() text as the answer carries it: {text (English), key (the template), params}; the page translates it."""
+    return {"text": str(text), "key": getattr(text, "key", str(text)), "params": getattr(text, "params", {})}
+
+
+def _out(root: Path, *args: str) -> str:
+    code, text = git(root, *args)
+    return text if code == 0 else ""
+
+
+def check_path(data_dir: Path) -> Path:
+    return Path(data_dir) / "run" / CHECK_FILE
+
+
+# --------------------------------------------------------------------------- #
+# What the update brings
+# --------------------------------------------------------------------------- #
+
+def notes(changelog: str, after: str) -> list[dict]:
+    """CHANGELOG.md's sections of the versions newer than `after`, newest first: {version, title, lines, actions}."""
+    from engine.core import version
+
+    sections: list[dict] = []
+    for line in changelog.splitlines():
+        heading = NOTE_HEADING.match(line.strip())
+        if heading:
+            sections.append({"version": heading.group(1), "title": heading.group(2).strip(), "lines": [],
+                             "actions": []})
+        elif sections and line.strip().startswith(("-", "*")):
+            text = line.strip()[1:].strip()
+            if text.lower().startswith("action:"):
+                sections[-1]["actions"].append(text[7:].strip())
+            elif len(sections[-1]["lines"]) < MAX_NOTE_LINES:
+                sections[-1]["lines"].append(text)
+        elif sections and line.startswith("  ") and sections[-1]["lines"] and line.strip():
+            sections[-1]["lines"][-1] += " " + line.strip()          # a bullet continued on the next line
+    try:
+        newer = [s for s in sections if not after or version.newer(s["version"], after)]
+    except ValueError:
+        newer = sections
+    return sorted(newer, key=lambda s: version.parse(s["version"]), reverse=True)[:MAX_NOTES]
+
+
+def _requirement_lines(text: str) -> set[str]:
+    lines = set()
+    for line in text.splitlines():
+        line = line.split(" #")[0].strip()
+        if line and not line.startswith(("#", "-")):
+            lines.add(" ".join(line.split()))
+    return lines
+
+
+def unmet(requirements: list[str]) -> list[str]:
+    """The requirements (PEP 508 lines) this Python environment does not satisfy."""
+    from importlib import metadata
+
+    from packaging.requirements import InvalidRequirement, Requirement
+
+    missing = []
+    for line in requirements:
+        try:
+            wanted = Requirement(line)
+        except InvalidRequirement:
+            continue
+        if wanted.marker is not None and not wanted.marker.evaluate():
+            continue
+        try:
+            installed = metadata.version(wanted.name)
+        except metadata.PackageNotFoundError:
+            missing.append(line)
+            continue
+        if wanted.specifier and not wanted.specifier.contains(installed, prereleases=True):
+            missing.append(f"{line} (installed: {installed})")
+    return missing
+
+
+def requirements(root: Path, head: str, target: str) -> dict:
+    """{changed: the requirement files the update changes, missing: the engine's new requirements not satisfied}."""
+    changed = [name for name in _out(root, "diff", "--name-only", head, target, "--", "requirements/").splitlines()
+               if name]
+    missing: list[str] = []
+    if ENGINE_REQUIREMENTS in changed:
+        before = _requirement_lines(_out(root, "show", f"{head}:{ENGINE_REQUIREMENTS}"))
+        after = _requirement_lines(_out(root, "show", f"{target}:{ENGINE_REQUIREMENTS}"))
+        missing = unmet(sorted(after - before))
+    return {"changed": changed, "missing": missing}
+
+
+def _commits(root: Path, head: str, target: str) -> list[dict]:
+    text = _out(root, "log", f"--max-count={MAX_COMMITS}", "--format=%H%x1f%s%x1f%cI", f"{head}..{target}")
+    rows = []
+    for line in text.splitlines():
+        sha, subject, date = (line.split("\x1f") + ["", ""])[:3]
+        rows.append({"sha": sha[:12], "subject": subject[:200], "date": date})
+    return rows
+
+
+# --------------------------------------------------------------------------- #
+# What blocks it
+# --------------------------------------------------------------------------- #
+
+def _remote_problem(root: Path):
+    url = _out(root, "remote", "get-url", REMOTE)
+    if not url:
+        return msg("This copy has no remote '{remote}': it was not installed with git clone from GitHub.",
+                   remote=REMOTE)
+    name = url.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1].removesuffix(".git")
+    if name != REPOSITORY or "://" not in url and "@" not in url:
+        return msg("The remote '{remote}' ({url}) is not CarlEgid's GitHub repository {repository}.", remote=REMOTE,
+                   url=url, repository=REPOSITORY)
+    return ""
+
+
+def _in_progress(root: Path):
+    folder = Path(_out(root, "rev-parse", "--absolute-git-dir") or root / ".git")
+    for name, what in (("MERGE_HEAD", "merge"), ("rebase-merge", "rebase"), ("rebase-apply", "rebase"),
+                       ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")):
+        if (folder / name).exists():
+            return msg("A git {operation} is in progress in this copy: finish it or abort it first.", operation=what)
+    return ""
+
+
+def local_blockers(root: Path, target: str = "") -> list[dict]:
+    """Why this copy cannot be fast-forwarded to target now (the local part: no network)."""
+    blockers = []
+    branch = _out(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if not branch:
+        blockers.append(msg("This copy is not on a branch (detached HEAD)."))
+    else:
+        upstream = _out(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+        if upstream != f"{REMOTE}/{BRANCH}":
+            blockers.append(msg("The branch {branch} does not follow {wanted} (it follows: {upstream}).", branch=branch,
+                                wanted=f"{REMOTE}/{BRANCH}", upstream=upstream or "-"))
+    busy = _in_progress(root)
+    if busy:
+        blockers.append(busy)
+    changed = [name for name in _out(root, "diff", "--name-only", "HEAD").splitlines() if name]   # staged or not
+    if changed:
+        shown = ", ".join(changed[:8]) + (f" (+{len(changed) - 8})" if len(changed) > 8 else "")
+        blockers.append(msg("Files of CarlEgid changed on this computer: {files}. Commit them or put them aside first.",
+                            files=shown))
+    if target:
+        added = _out(root, "diff", "--name-only", "--diff-filter=A", "HEAD", target).splitlines()
+        clash = [name for name in added if name and (root / name).exists()]
+        if clash:
+            blockers.append(msg("The update adds files that already exist here, not tracked by git: {files}. Move "
+                                "them away first.", files=", ".join(clash[:8])))
+    return [said(text) for text in blockers]
+
+
+# --------------------------------------------------------------------------- #
+# The check
+# --------------------------------------------------------------------------- #
+
+def inspect(root: Path | None = None, fetch: bool = True) -> dict:
+    """What an update to origin/main would bring and what blocks it (see the module docstring); saves nothing."""
+    from engine.core import version as carlegid_version
+
+    root = Path(root or ROOT)
+    answer: dict = {"state": UNAVAILABLE, "error": None, "version": carlegid_version.current(root / "config" / "VERSION"),
+                    "remote_version": "", "head": "", "remote_head": "", "branch": "", "behind": 0, "ahead": 0,
+                    "commits": [], "notes": [], "requirements": {"changed": [], "missing": []}, "blockers": [],
+                    "can_update": False, "checked_at": time.time(), "repository": ""}
+    if not (root / ".git").exists():
+        answer["error"] = said(msg("This copy of CarlEgid was not installed with git: install it again with git "
+                                   "clone."))
+        return answer
+    problem = _remote_problem(root)
+    if problem:
+        answer["error"] = said(problem)
+        return answer
+    answer["repository"] = _out(root, "remote", "get-url", REMOTE)
+    if fetch:
+        code, text = git(root, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", REMOTE,
+                         f"+refs/heads/{BRANCH}:refs/remotes/{REMOTE}/{BRANCH}", timeout=FETCH_TIMEOUT_S)
+        if code != 0:
+            reason = text.splitlines()[-1] if text else "-"
+            sign_in = re.search(r"auth|credential|403|401|could not read Username|Repository not found", text, re.I)
+            answer["error"] = said(msg("GitHub could not be read: {reason}. Sign in to GitHub on this computer (gh "
+                                       "auth login), the repository is private.", reason=reason) if sign_in else
+                                   msg("GitHub could not be read: {reason}.", reason=reason))
+            return answer
+    head = _out(root, "rev-parse", "HEAD")
+    target = _out(root, "rev-parse", f"refs/remotes/{REMOTE}/{BRANCH}")
+    if not head or not target:
+        answer["error"] = said(msg("{branch} is not known yet: check again with the network on.",
+                                   branch=f"{REMOTE}/{BRANCH}"))
+        return answer
+    counts = _out(root, "rev-list", "--left-right", "--count", f"HEAD...{target}").split()
+    ahead, behind = (int(counts[0]), int(counts[1])) if len(counts) == 2 else (0, 0)
+    remote_version = _out(root, "show", f"{target}:config/VERSION").strip()
+    answer.update(head=head, remote_head=target, branch=_out(root, "symbolic-ref", "--quiet", "--short", "HEAD"),
+                  behind=behind, ahead=ahead, remote_version=remote_version)
+    if behind == 0:
+        answer["state"] = AHEAD if ahead else UP_TO_DATE
+        return answer
+    answer["commits"] = _commits(root, head, target)
+    answer["notes"] = notes(_out(root, "show", f"{target}:CHANGELOG.md"), answer["version"])
+    answer["requirements"] = requirements(root, head, target)
+    if ahead:
+        answer["state"] = DIVERGED
+        answer["blockers"] = [said(msg("This copy has {ahead} commits that are not on GitHub, and GitHub has {behind} "
+                                       "new ones: CarlEgid only moves forward to GitHub's version, it never merges.",
+                                       ahead=ahead, behind=behind))]
+        return answer
+    answer["state"] = AVAILABLE
+    blockers = local_blockers(root, target)
+    missing = answer["requirements"]["missing"]
+    if missing:
+        blockers.append(said(msg("The update needs Python packages this environment does not have: {packages}. "
+                                 "Install them first, then update.", packages="; ".join(missing))))
+    answer["blockers"] = blockers
+    answer["can_update"] = not blockers
+    return answer
+
+
+def check(data_dir: Path, root: Path | None = None) -> dict:
+    """inspect() with the network, saved as the last check."""
+    from engine.core.atomic_write import atomic_write
+
+    answer = inspect(root)
+    path = check_path(data_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(path, json.dumps(answer, indent=1))
+    return answer
+
+
+def last_check(data_dir: Path) -> dict:
+    try:
+        found = json.loads(check_path(data_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+__all__ = ["AHEAD", "AVAILABLE", "DIVERGED", "UNAVAILABLE", "UP_TO_DATE", "check", "inspect", "last_check",
+           "local_blockers", "notes", "said", "unmet"]

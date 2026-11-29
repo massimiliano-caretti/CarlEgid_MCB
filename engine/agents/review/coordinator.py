@@ -34,7 +34,6 @@ ONCE, within the same shared fix-round budget; they are checked again at the end
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
@@ -42,7 +41,7 @@ from typing import Any, Awaitable, Callable
 
 from engine.agents.review import levels
 from engine.agents.review.card import build_card, card_worth_showing
-from engine.agents.review.claims import HONEST_REPORT_RULE, ClaimReport, check_claims
+from engine.agents.review.claims import HONEST_REPORT_RULE, ClaimReport, check_claims, claims_state
 from engine.agents.strategy.fix_round_budget import fix_round_late
 from engine.agents.review.evidence_port import TurnEvidence, collect_evidence, record_check_crash
 from engine.agents.review.findings import MAINTAINABILITY, Finding, attach_snippets
@@ -469,10 +468,6 @@ def _dedupe(findings: list[Finding]) -> list[Finding]:
     return list(latest.values())
 
 
-# Claims that assert the task is done (claims.py kinds): "I ran the tests" alone is not a claim of success
-DONE_CLAIMS = {"tests_pass", "fixed", "verified", "build_ok", "complete"}
-
-
 async def attach_card(services: service_views.ConversationStorage, conversation_id: str, card: dict, emit) -> None:
     """The card goes with the last answer of the turn (it reappears when the chat is reloaded)."""
     messages = services.conversations.list_messages(conversation_id)
@@ -550,16 +545,8 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         if any(row["blocking"] for row in ripple_rows) and card["status"] != "issues":
             card["status"] = "issues"                  # a missing dependency declaration / i18n key is still open
         if modified:                               # CA-3: the evidence bound to the tree it was proven on
-            from engine.coding.verification import proof as proof_block
-            root = getattr(context, "project_root", None) or getattr(context, "code_root", None)
-            try:
-                card["proof"] = await asyncio.to_thread(proof_block.build, card,
-                                                        _session_of(loop, options.get("verification")), root)
-            except Exception as exc:               # the proof is an extra: the card stays
-                logger.warning("Proof block not built: %s", exc, exc_info=True)
-            recorder = getattr(loop, "task_recorder", None)
-            if recorder is not None and card.get("proof"):
-                recorder.set_part("proof", card["proof"])
+            from engine.coding.verification.proof import attach_to_card
+            await attach_to_card(card, _session_of(loop, options.get("verification")), context, loop)
         if modified or card_worth_showing(card) or ripple_rows:
             outcome.card = card
             await attach_card(services, conversation_id, card, emit)
@@ -572,23 +559,6 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         pass
     _record_outcome(loop, outcome)
     return outcome
-
-
-def claims_state(claims: ClaimReport | None) -> dict | None:
-    """
-    The claim-check outcome kept in the task state (part "claims"; the benchmark reads it): claimed_done = the
-    final report asserts success (tests pass, fixed, verified, build ok), whatever the evidence says; verified = it
-    does AND every such claim is supported by the evidence (never with zero test results: claims.judge).
-    """
-    if claims is None:
-        return None
-    rows = [{"kind": c.kind, "status": c.status, "sentence": c.sentence[:160]} for c in claims.claims]
-    done = [c for c in claims.claims if c.kind in DONE_CLAIMS]
-    return {"claimed_done": bool(done), "verified": bool(done) and all(c.status == "supported" for c in done),
-            "supported": sum(1 for c in claims.claims if c.status == "supported"),
-            "unsupported": sum(1 for c in claims.claims if c.status == "unsupported"),
-            "contradicted": sum(1 for c in claims.claims if c.status == "contradicted"),
-            "claims": rows[:8]}
 
 
 def _record_outcome(loop, outcome: TurnReview) -> None:

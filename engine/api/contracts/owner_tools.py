@@ -202,3 +202,24 @@ class IdleRestart(Contract):
     """GET / POST / DELETE /api/system/restart-when-idle (engine/app/idle_restart.py): the guarded restart's state."""
 
     state: str
+
+
+class UpdateCheck(Contract):
+    """POST /api/system/updates/check (engine/app/updates.py): what an update from GitHub brings and what blocks it."""
+
+    state: str
+    can_update: bool = False
+
+
+class UpdateApply(Contract):
+    """POST / DELETE /api/system/updates/apply (engine/app/update_apply.py): the update under way, or the last one."""
+
+    state: str
+
+
+class UpdateStatus(Contract):
+    """GET /api/system/updates: this version, the last check and the last update (no network)."""
+
+    version: str
+    check: dict[str, Any]
+    apply: dict[str, Any]

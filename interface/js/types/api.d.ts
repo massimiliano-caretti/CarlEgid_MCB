@@ -5772,13 +5772,34 @@ export type UndoBody = {
   [key: string]: any;
 };
 
+/** POST / DELETE /api/system/updates/apply (engine/app/update_apply.py): the update under way, or the last one. */
+export type UpdateApply = {
+  state: string;
+  [key: string]: any;
+};
+
 export type UpdateBody = {
   confirmed?: boolean;
   [key: string]: any;
 };
 
+/** POST /api/system/updates/check (engine/app/updates.py): what an update from GitHub brings and what blocks it. */
+export type UpdateCheck = {
+  can_update?: boolean;
+  state: string;
+  [key: string]: any;
+};
+
 export type UpdateRequest = {
   bytes: number;
+  [key: string]: any;
+};
+
+/** GET /api/system/updates: this version, the last check and the last update (no network). */
+export type UpdateStatus = {
+  apply: Record<string, any>;
+  check: Record<string, any>;
+  version: string;
   [key: string]: any;
 };
 
@@ -6375,5 +6396,10 @@ export type EngineApiRoutesSystemSystemConnectorBody = {
   permission?: string;
   template: string;
   values?: Record<string, any>;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesSystemUpdatesApplyBody = {
+  target: string;
   [key: string]: any;
 };

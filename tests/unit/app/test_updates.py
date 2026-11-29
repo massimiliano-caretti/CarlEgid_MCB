@@ -1,0 +1,234 @@
+"""
+Settings > Updates (docs/UPDATES.md): the check (engine/app/updates.py) against a local "GitHub" (a bare repository
+named CarlEgid_MCB.git) says up to date, available with the CHANGELOG notes, the commits and the Action lines,
+ahead (the development copy) and diverged; it refuses a remote that is not CarlEgid's, a changed tracked file, an
+untracked file the update would overwrite and an engine requirement this environment does not satisfy. The update
+(engine/app/update_apply.py) waits while a chat runs, fast-forwards to exactly the checked commit, and goes back to
+the previous commit when the new version does not answer. The push check (scripts/ci/check_release_notes.py) wants
+the version raised, the notes of that version, requirement changes said and no rewritten history. No CarlEgid is
+started or stopped and nothing leaves this computer: the stop, the start and the engine's answer are fakes.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from engine.app import update_apply, updates
+
+ROOT = Path(__file__).resolve().parents[3]
+GIT = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "init.defaultBranch=main",
+       "-c", "commit.gpgsign=false"]
+
+
+def run(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *GIT, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(repo: Path, files: dict[str, str], message: str) -> str:
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", message)
+    return run(repo, "rev-parse", "HEAD")
+
+
+CHANGELOG = "# CarlEgid changes\n\n## G:001.0002 - 2026-11-29\n- A new button\n- Action: install foo\n\n" \
+            "## G:001.0001 - 2026-11-28\n- The start\n"
+
+
+@pytest.fixture
+def github(tmp_path) -> dict:
+    """{remote: the bare repository, dev: the copy that pushes, copy: the installed copy}."""
+    remote = tmp_path / "CarlEgid_MCB.git"
+    run(tmp_path, "init", "-q", "--bare", str(remote))
+    dev = tmp_path / "dev"
+    run(tmp_path, "clone", "-q", f"file://{remote}", str(dev))
+    commit(dev, {"config/VERSION": "G:001.0001\n", "app.py": "print(1)\n", ".gitignore": "data/\n",
+                 "requirements/engine.txt": "packaging>=1\n",
+                 "CHANGELOG.md": "# CarlEgid changes\n\n## G:001.0001 - 2026-11-28\n- The start\n"}, "start")
+    run(dev, "push", "-q", "origin", "HEAD:main")
+    copy = tmp_path / "copy"
+    run(tmp_path, "clone", "-q", f"file://{remote}", str(copy))
+    return {"remote": remote, "dev": dev, "copy": copy}
+
+
+def release(dev: Path, extra: dict | None = None) -> str:
+    sha = commit(dev, {"config/VERSION": "G:001.0002\n", "app.py": "print(2)\n", "CHANGELOG.md": CHANGELOG,
+                       **(extra or {})}, "Version two")
+    run(dev, "push", "-q", "origin", "HEAD:main")
+    return sha
+
+
+def test_up_to_date_then_available_with_its_notes(github):
+    copy = github["copy"]
+    assert updates.inspect(copy)["state"] == updates.UP_TO_DATE
+    sha = release(github["dev"])
+    found = updates.inspect(copy)
+    assert found["state"] == updates.AVAILABLE and found["can_update"] and found["remote_head"] == sha
+    assert (found["version"], found["remote_version"], found["behind"]) == ("G:001.0001", "G:001.0002", 1)
+    assert found["commits"][0]["subject"] == "Version two"
+    assert found["notes"] == [{"version": "G:001.0002", "title": "2026-11-29", "lines": ["A new button"],
+                               "actions": ["install foo"]}]
+    assert (copy / "app.py").read_text() == "print(1)\n"                  # the check never changes a file
+
+
+def test_what_blocks_an_update(github):
+    copy = github["copy"]
+    release(github["dev"], {"new.txt": "from GitHub\n"})
+    (copy / "app.py").write_text("print('mine')\n")
+    (copy / "new.txt").write_text("mine, untracked\n")
+    found = updates.inspect(copy)
+    texts = " ".join(item["text"] for item in found["blockers"])
+    assert not found["can_update"] and "app.py" in texts and "new.txt" in texts
+    assert found["blockers"][0]["key"].startswith("Files of CarlEgid changed")   # the page translates the template
+    (copy / "data").mkdir()
+    (copy / "data" / "chat.db").write_text("ignored by git: never a blocker")
+    run(copy, "checkout", "-q", "--", "app.py")
+    (copy / "new.txt").unlink()
+    assert updates.inspect(copy)["can_update"]
+
+
+def test_missing_engine_requirements_block_and_are_named(github):
+    release(github["dev"], {"requirements/engine.txt": "packaging>=1\nsurely-not-installed-carlegid-pkg>=1.0\n"})
+    found = updates.inspect(github["copy"])
+    assert found["requirements"]["changed"] == ["requirements/engine.txt"]
+    assert found["requirements"]["missing"] == ["surely-not-installed-carlegid-pkg>=1.0"]
+    assert not found["can_update"]
+    assert updates.unmet(["packaging>=1", "packaging<1"]) == [f"packaging<1 (installed: {__import__('packaging').__version__})"]
+
+
+def test_ahead_diverged_and_a_foreign_remote(github, tmp_path):
+    copy = github["copy"]
+    commit(copy, {"local.py": "x = 1\n"}, "local work")
+    assert updates.inspect(copy)["state"] == updates.AHEAD                 # the development copy: nothing to update
+    release(github["dev"])
+    found = updates.inspect(copy)
+    assert found["state"] == updates.DIVERGED and not found["can_update"]
+    other = tmp_path / "Other.git"
+    run(tmp_path, "init", "-q", "--bare", str(other))
+    run(copy, "remote", "set-url", "origin", f"file://{other}")
+    found = updates.inspect(copy)
+    assert found["state"] == updates.UNAVAILABLE and "is not CarlEgid's GitHub repository" in found["error"]["text"]
+    plain = tmp_path / "unpacked"
+    plain.mkdir()
+    assert "not installed with git" in updates.inspect(plain)["error"]["text"]
+
+
+def test_the_last_check_is_kept(github, tmp_path):
+    data = tmp_path / "data_dir"
+    assert updates.last_check(data) == {}
+    answer = updates.check(data, github["copy"])
+    assert updates.last_check(data)["state"] == answer["state"] == updates.UP_TO_DATE
+
+
+# --------------------------------------------------------------------------- the update itself
+
+
+def _config(tmp_path) -> dict:
+    return {"paths": {"data_dir": str(tmp_path / "data_dir")}}
+
+
+def test_it_waits_then_fast_forwards_to_the_checked_commit(github, tmp_path):
+    copy, sha = github["copy"], release(github["dev"])
+    updates.inspect(copy)                                                  # the fetch of the check
+    later = commit(github["dev"], {"app.py": "print(3)\n"}, "after the check")
+    run(github["dev"], "push", "-q", "origin", "HEAD:main")
+    updates.inspect(copy)                                                  # GitHub moved on: not taken
+    answers, calls = [["a chat turn is running (c1)"], []], []
+    code = update_apply.run(_config(tmp_path), sha, "G:001.0002", root=copy, sleep=lambda s: None,
+                            reasons=lambda cfg: answers.pop(0), stop=lambda cfg, force=False: calls.append("stop"),
+                            start=lambda root: calls.append("start"), running=lambda cfg: True,
+                            answered=lambda cfg: "G:001.0002")
+    state = update_apply.status(tmp_path / "data_dir")
+    assert code == 0 and state["state"] == update_apply.DONE and calls == ["stop", "start"]
+    assert run(copy, "rev-parse", "HEAD") == sha != later and (copy / "app.py").read_text() == "print(2)\n"
+
+
+def test_a_version_that_does_not_start_is_undone(github, tmp_path):
+    copy = github["copy"]
+    before = run(copy, "rev-parse", "HEAD")
+    sha = release(github["dev"])
+    updates.inspect(copy)
+    calls = []
+    code = update_apply.run(_config(tmp_path), sha, "G:001.0002", root=copy, sleep=lambda s: None,
+                            reasons=lambda cfg: [], stop=lambda cfg, force=False: calls.append(("stop", force)),
+                            start=lambda root: calls.append("start"), running=lambda cfg: True,
+                            answered=lambda cfg: "")
+    state = update_apply.status(tmp_path / "data_dir")
+    assert code == 1 and state["state"] == update_apply.ROLLED_BACK and state["previous"] == before
+    assert run(copy, "rev-parse", "HEAD") == before and (copy / "app.py").read_text() == "print(1)\n"
+    assert calls == [("stop", False), "start", ("stop", True), "start"]
+    assert "did not start" in state["error"]["text"]
+
+
+def test_a_stopped_carlegid_or_a_changed_file_is_never_updated(github, tmp_path):
+    copy = github["copy"]
+    sha = release(github["dev"])
+    updates.inspect(copy)
+
+    def never(*args, **kwargs):
+        raise AssertionError("must not stop or start")
+
+    common = dict(root=copy, sleep=lambda s: None, reasons=lambda cfg: [], stop=never, start=never,
+                  answered=never)
+    assert update_apply.run(_config(tmp_path), sha, running=lambda cfg: False, **common) == 1
+    assert update_apply.status(tmp_path / "data_dir")["state"] == update_apply.NOT_RUNNING
+    (copy / "app.py").write_text("edited meanwhile\n")
+    assert update_apply.run(_config(tmp_path), sha, running=lambda cfg: True, **common) == 1
+    assert update_apply.status(tmp_path / "data_dir")["state"] == update_apply.FAILED
+    assert (copy / "app.py").read_text() == "edited meanwhile\n"
+
+
+def test_one_update_at_a_time_and_cancel(tmp_path):
+    spawned = []
+    first = update_apply.schedule(tmp_path, "abc", "G:001.0002", spawn=lambda *a: spawned.append(a) or os_pid())
+    again = update_apply.schedule(tmp_path, "def", spawn=lambda *a: spawned.append(a) or 1)
+    assert first["state"] == again["state"] == update_apply.WAITING and len(spawned) == 1
+    assert again["target"] == "abc"
+
+
+def os_pid() -> int:
+    import os
+
+    return os.getpid()
+
+
+# --------------------------------------------------------------------------- the push check
+
+
+def _check(repo: Path, base: str, head: str) -> list[str]:
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import check_release_notes as checker
+
+    original = checker.ROOT
+    checker.ROOT = repo
+    try:
+        return checker.problems(base, head)
+    finally:
+        checker.ROOT = original
+
+
+def test_the_push_check(github):
+    dev = github["dev"]
+    base = run(dev, "rev-parse", "HEAD")
+    silent = commit(dev, {"app.py": "print(5)\n"}, "no version, no notes")
+    found = _check(dev, base, silent)
+    assert any("raise it" in p for p in found)
+    run(dev, "reset", "-q", "--hard", base)
+    unnoted = commit(dev, {"config/VERSION": "G:001.0002\n"}, "a version without its notes")
+    assert any("no section" in p for p in _check(dev, base, unnoted))
+    run(dev, "reset", "-q", "--hard", base)
+    good = commit(dev, {"config/VERSION": "G:001.0002\n", "CHANGELOG.md": CHANGELOG,
+                        "requirements/engine.txt": "packaging>=2\n"}, "good")
+    assert _check(dev, base, good) == []                                   # the Action line says the requirement
+    quiet = commit(dev, {"config/VERSION": "G:001.0003\n", "requirements/engine.txt": "packaging>=3\n",
+                         "CHANGELOG.md": "## G:001.0003 - x\n- faster\n" + CHANGELOG}, "quiet requirements")
+    assert any("requirements changed" in p for p in _check(dev, good, quiet))
+    run(dev, "reset", "-q", "--hard", base)
+    rewritten = commit(dev, {"config/VERSION": "G:001.0002\n", "CHANGELOG.md": CHANGELOG}, "rewritten")
+    assert any("history rewritten" in p for p in _check(dev, good, rewritten))

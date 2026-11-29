@@ -24442,6 +24442,21 @@
     "title": "UndoBody",
     "type": "object"
    },
+   "UpdateApply": {
+    "additionalProperties": true,
+    "description": "POST / DELETE /api/system/updates/apply (engine/app/update_apply.py): the update under way, or the last one.",
+    "properties": {
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "UpdateApply",
+    "type": "object"
+   },
    "UpdateBody": {
     "properties": {
      "confirmed": {
@@ -24451,6 +24466,26 @@
      }
     },
     "title": "UpdateBody",
+    "type": "object"
+   },
+   "UpdateCheck": {
+    "additionalProperties": true,
+    "description": "POST /api/system/updates/check (engine/app/updates.py): what an update from GitHub brings and what blocks it.",
+    "properties": {
+     "can_update": {
+      "default": false,
+      "title": "Can Update",
+      "type": "boolean"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "UpdateCheck",
     "type": "object"
    },
    "UpdateRequest": {
@@ -24464,6 +24499,33 @@
      "bytes"
     ],
     "title": "UpdateRequest",
+    "type": "object"
+   },
+   "UpdateStatus": {
+    "additionalProperties": true,
+    "description": "GET /api/system/updates: this version, the last check and the last update (no network).",
+    "properties": {
+     "apply": {
+      "additionalProperties": true,
+      "title": "Apply",
+      "type": "object"
+     },
+     "check": {
+      "additionalProperties": true,
+      "title": "Check",
+      "type": "object"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "check",
+     "apply"
+    ],
+    "title": "UpdateStatus",
     "type": "object"
    },
    "UsageStatistics": {
@@ -26824,6 +26886,19 @@
      "template"
     ],
     "title": "ConnectorBody",
+    "type": "object"
+   },
+   "engine__api__routes__system__updates__ApplyBody": {
+    "properties": {
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target"
+    ],
+    "title": "ApplyBody",
     "type": "object"
    }
   }
@@ -58356,6 +58431,141 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/system/updates": {
+   "get": {
+    "operationId": "update_status_api_system_updates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Status",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/updates/apply": {
+   "delete": {
+    "operationId": "update_cancel_api_system_updates_apply_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateApply"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Cancel",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "update_apply_now_api_system_updates_apply_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__system__updates__ApplyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateApply"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Apply Now",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/updates/check": {
+   "post": {
+    "operationId": "update_check_api_system_updates_check_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Check",
+    "tags": [
+     "system"
+    ]
+   }
   },
   "/api/tasks": {
    "get": {

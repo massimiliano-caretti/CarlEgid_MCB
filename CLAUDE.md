@@ -24,6 +24,18 @@ The owner will give the list of what to trim, rename and adapt.
 - Private repository `CarlEgid_MCB` on the owner's account, with its own history: the owner is the only author and
   the only contributor. Never push the inherited history.
 
+## Every push is an update (docs/UPDATES.md)
+- The installed copies update themselves from GitHub's `main` (Settings > Updates), so every push to it must be a
+  good update:
+  - raise the version with `python scripts/dev/bump_version.py`;
+  - add a section `## <version> - <date>` to `CHANGELOG.md`, in plain words;
+  - write a line `- Action: ...` for every manual step (packages, models, settings), and always say it when
+    `requirements/` changes;
+  - make data migrations automatic, idempotent and readable by the previous version;
+  - never force-push `main`.
+- `.githooks/pre-push` (`scripts/ci/check_release_notes.py`) refuses a push that breaks these rules. Enable it with
+  `git config core.hooksPath .githooks`, and never bypass it without the owner's OK.
+
 ## Owner's working rules
 - Talk to the owner in Italian. Code, comments and docs are in English.
 - Trim step by step: switch a feature off first, delete its code later. Measure start-up time, memory and tests
