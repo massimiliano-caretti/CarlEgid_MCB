@@ -190,6 +190,8 @@ class UserStore:
             raise AuthError(msg("Invalid role: {role}", role=role))
         with self._db.transaction() as conn:
             conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        from engine.security.auth.user_groups import account_changed
+        account_changed()                                # FEAT-19: the owner flag cached by the groups
         return self.get(user_id)
 
     def reset_password(self, user_id: str, new_password: str) -> None:

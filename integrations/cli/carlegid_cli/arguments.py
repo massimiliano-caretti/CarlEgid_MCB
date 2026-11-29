@@ -28,6 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--engine", metavar="URL", help="engine address (default: from config/settings.yaml)")
     common.add_argument("--yes", "-y", action="store_true", help="approve every permission request automatically")
     common.add_argument("--lang", metavar="CODE", help="answer language and translation of the engine messages (e.g. it)")
+    common.add_argument("--agent", metavar="NAME", help="a custom agent of CarlEgid answers (its file in the agents "
+                        "folder; the same as starting the message with @NAME)")
     add_headless_arguments(common)                 # --allowed-tools, --permission-mode, --output-format... (headless.py)
 
     parser = argparse.ArgumentParser(prog="carlegid", description="CarlEgid in the terminal.",

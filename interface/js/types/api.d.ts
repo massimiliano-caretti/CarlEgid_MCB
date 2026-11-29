@@ -2231,6 +2231,18 @@ export type Grants = {
   [key: string]: any;
 };
 
+export type GroupBody = {
+  name: string;
+  [key: string]: any;
+};
+
+export type GroupChange = {
+  grants?: Record<string, any> | null;
+  members?: Array<string> | null;
+  name?: string | null;
+  [key: string]: any;
+};
+
 export type HTTPValidationError = {
   detail?: Array<ValidationError>;
   [key: string]: any;
@@ -5675,6 +5687,35 @@ export type UserActionSummary = {
   high: number;
   open: number;
   proposed: number;
+  [key: string]: any;
+};
+
+export type UserGroup = {
+  created_at: string;
+  grants: Record<string, any>;
+  id: string;
+  members: Array<string>;
+  name: string;
+  [key: string]: any;
+};
+
+export type UserGroupAccount = {
+  id: string;
+  name: string;
+  owner: boolean;
+  [key: string]: any;
+};
+
+export type UserGroupRemoved = {
+  removed: boolean;
+  [key: string]: any;
+};
+
+export type UserGroups = {
+  groups: Array<UserGroup>;
+  models: Array<string>;
+  tool_groups: Array<string>;
+  users: Array<UserGroupAccount>;
   [key: string]: any;
 };
 

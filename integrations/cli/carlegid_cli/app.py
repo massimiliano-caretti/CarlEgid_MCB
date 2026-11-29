@@ -59,6 +59,7 @@ class Session:
         self.model: str | None = args.model
         self.effort: str = args.effort
         self.language: str | None = args.lang
+        self.agent: str | None = getattr(args, "agent", None)       # a custom agent of CarlEgid (MCPP-D)
         self.conversation_id: str | None = None
         self.project_id: str | None = None
         self.project_name: str | None = None
@@ -135,6 +136,8 @@ class Session:
         }
         if self.language:
             body["language"] = self.language
+        if self.agent:
+            body["agent"] = self.agent
         if self.plan_field and self.plan_mode:
             body[self.plan_field] = True
         if resume:

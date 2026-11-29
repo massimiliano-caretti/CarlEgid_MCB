@@ -1,5 +1,6 @@
 """
-Limits on the tools for users connected from the network (ToolContext.restricted).
+Limits on the tools for users connected from the network (ToolContext.restricted), and for every account the tool
+groups its groups allow (FEAT-19, group_refusal: engine/security/auth/user_groups.py).
 
 Central check, run by the agent loop before every tool (including those of
 the specialists), so that no tool can forget it:
@@ -77,6 +78,16 @@ def restricted_refusal(tool: Tool, context: ToolContext) -> str | None:
     return None
 
 
+def group_refusal(tool: Tool, context: ToolContext) -> str | None:
+    """FEAT-19: why the groups of the turn's account refuse this tool (None = allowed, or no group limits tools)."""
+    services = getattr(context, "services", None)
+    if services is None or getattr(services, "database", None) is None:
+        return None
+    from engine.security.auth.user_groups import tool_refusal
+
+    return tool_refusal(tool, services, context.user_id)
+
+
 def remote_refusal(tool: Tool, context: ToolContext, running: bool = False) -> str | None:
     """A chat bound to a remote workspace: the tools of this computer's files are not available (engine/coding/remote)."""
     if getattr(context, "remote", None) is None:
@@ -99,7 +110,8 @@ def unavailable_reason(tool: Tool, context: ToolContext, policy=None) -> str | N
         return gone
     if not context.computer_access and tool.group in COMPUTER_ACCESS_GROUPS:
         return f"the tool {tool.name} requires access to the computer, which is off in this chat"
-    refusal = restricted_refusal(tool, context) or temporary_refusal(tool)    # a temporary chat saves nothing
+    refusal = (restricted_refusal(tool, context) or temporary_refusal(tool)   # a temporary chat saves nothing
+               or group_refusal(tool, context))                               # FEAT-19: the account's groups
     if refusal:
         return refusal
     if context.plan_mode and not plan_mode_allows(tool):
@@ -133,7 +145,8 @@ async def check_restricted_call(tool: Tool, arguments: dict, context: ToolContex
     None when the call is allowed (arguments with paths are made absolute),
     otherwise the reason for the refusal to return to the model.
     """
-    refusal = restricted_refusal(tool, context) or temporary_refusal(tool) or remote_refusal(tool, context, running=True)
+    refusal = (restricted_refusal(tool, context) or temporary_refusal(tool) or group_refusal(tool, context)
+               or remote_refusal(tool, context, running=True))
     if refusal or not context.restricted:
         return refusal
     path_keys = path_argument_names(tool) | flat_path_arguments(tool, arguments)

@@ -4,6 +4,7 @@
  * Owner only: users and network (multi-user), backups, MCP connectors, song generator.
  */
 
+import { lazySection } from "./lazy_section.js";
 import { featureOn } from "../state/features.js";
 import { renderIntegrationSections, renderNativeConnectors } from "./settings_integrations.js";
 import { LANGUAGES, mark, t } from "../i18n/index.js";
@@ -508,9 +509,8 @@ export class SettingsPanel {
         el("p.muted", { text: !network.remote_registration ? t("You create the accounts from here.") : network.registration_invites ? t("People on the network create an account with an invite code of yours; network accounts have no access to the computer.") : t("People on the network can create an account; network accounts have no access to the computer.") }),
       ])
       : el("p.muted", { text: t("Multi-user network access is off: CarlEgid opens only from this computer. To use it from other devices set server.lan_access: true in config/settings.yaml and restart CarlEgid.") });
-    const list = el("div"), invites = el("details.invites-section", { style: "margin:8px 0" }, [el("summary", { text: t("Invite codes and phone set-up (QR code)") })]);
-    invites.addEventListener("toggle", async () => { if (!invites.open || invites.dataset.loaded) return; invites.dataset.loaded = "1"; (await import("./invites_section.js")).renderInvitesSection(invites, this.client); });   // UNS-22: loaded on first open
-    body.append(el("h3", { text: t("Users and network") }), intro, invites, list);
+    const list = el("div"), invites = lazySection(t("Invite codes and phone set-up (QR code)"), async (box) => (await import("./invites_section.js")).renderInvitesSection(box, this.client));   // UNS-22: loaded on first open
+    body.append(el("h3", { text: t("Users and network") }), intro, invites, lazySection(t("Groups and what they may use"), async (box) => (await import("./user_groups_section.js")).renderUserGroups(box, this.client)), list);   // FEAT-19
 
     const refresh = async () => {
       let users = [];

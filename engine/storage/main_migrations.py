@@ -441,6 +441,24 @@ def usage_index(connection: sqlite3.Connection) -> None:
     connection.execute("CREATE INDEX IF NOT EXISTS idx_turn_stats_started ON turn_stats(started_at, user_id, model)")
 
 
+GROUP_SQL = (
+    "CREATE TABLE IF NOT EXISTS user_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, "
+    "created_at TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS user_group_members (group_id TEXT NOT NULL, user_id TEXT NOT NULL, "
+    "PRIMARY KEY (group_id, user_id))",
+    "CREATE INDEX IF NOT EXISTS idx_user_group_members_user ON user_group_members(user_id)",
+    "CREATE TABLE IF NOT EXISTS user_group_grants (group_id TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, "
+    "PRIMARY KEY (group_id, kind, value))",
+)
+
+
+def user_groups(connection: sqlite3.Connection) -> None:
+    """Version 29 (FEAT-19): user_groups, user_group_members and user_group_grants, the owner's groups of accounts and
+    what each may use (engine/security/auth/user_groups.py). New tables only: with no group nothing is limited."""
+    for statement in GROUP_SQL:
+        connection.execute(statement)
+
+
 def chat_order(connection: sqlite3.Connection) -> None:
     """Version 25 (UNS-19): conversations.sort_order, the place a user gave a pinned chat by dragging it in the
     sidebar (0 the top). NULL for every chat of before, and a NULL keeps today's order exactly: pinned on top, the most
@@ -514,4 +532,6 @@ MAIN_STEPS = (
          chat_sides),
     Step(28, "turn_stats(started_at, user_id, model): the usage dashboard's all-accounts figures (FEAT-21)",
          usage_index),
+    Step(29, "user_groups + members + grants: the owner's groups of accounts and what they may use (FEAT-19)",
+         user_groups),
 )

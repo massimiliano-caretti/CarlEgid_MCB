@@ -125,6 +125,8 @@
     "js/components/openapi_import_dialog.js",
     "js/components/automation_history.js",
     "js/components/model_hub_publish.js",
+    "js/components/user_groups_section.js",
+    "js/components/lazy_section.js",
     "js/components/cache_cleanup_view.js",
     "js/components/cache_cleanup_page.js",
     "js/components/browser_pane_view.js",

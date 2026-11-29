@@ -118,6 +118,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.files.gallery:router"),                # the Gallery page (UNS-12)
     ("media", "engine.api.routes.files.media_studio:router"),          # the Media studio page (UNS-11)
     ("core", "engine.api.routes.system.invites:router"),               # invite codes and the phone QR (UNS-22)
+    ("core", "engine.api.routes.system.user_groups:router"),           # groups of accounts and their limits (FEAT-19)
     ("core", "engine.api.routes.system.model_hub:router"),             # the Model Hub page (UNS-9, UNS-23)
     ("core", "engine.api.routes.system.appearance:router"),            # each user's look of the interface (UNS-20)
     ("core", "engine.api.routes.system.cache_cleanup:router"),         # the Cache cleanup page (UNS-25)

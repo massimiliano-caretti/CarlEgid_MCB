@@ -9602,6 +9602,67 @@
     "title": "Grants",
     "type": "object"
    },
+   "GroupBody": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "GroupBody",
+    "type": "object"
+   },
+   "GroupChange": {
+    "properties": {
+     "grants": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grants"
+     },
+     "members": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Members"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "title": "GroupChange",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -24015,6 +24076,128 @@
      "proposed"
     ],
     "title": "UserActionSummary",
+    "type": "object"
+   },
+   "UserGroup": {
+    "additionalProperties": true,
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "grants": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Grants",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "members": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Members",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "created_at",
+     "members",
+     "grants"
+    ],
+    "title": "UserGroup",
+    "type": "object"
+   },
+   "UserGroupAccount": {
+    "additionalProperties": true,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "owner": {
+      "title": "Owner",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "owner"
+    ],
+    "title": "UserGroupAccount",
+    "type": "object"
+   },
+   "UserGroupRemoved": {
+    "additionalProperties": true,
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "UserGroupRemoved",
+    "type": "object"
+   },
+   "UserGroups": {
+    "additionalProperties": true,
+    "properties": {
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/UserGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "tool_groups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tool Groups",
+      "type": "array"
+     },
+     "users": {
+      "items": {
+       "$ref": "#/components/schemas/UserGroupAccount"
+      },
+      "title": "Users",
+      "type": "array"
+     }
+    },
+    "required": [
+     "groups",
+     "users",
+     "models",
+     "tool_groups"
+    ],
+    "title": "UserGroups",
     "type": "object"
    },
    "UserUpdateBody": {
@@ -41801,6 +41984,174 @@
     "summary": "Gallery Page",
     "tags": [
      "gallery"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/groups": {
+   "get": {
+    "operationId": "groups_api_groups_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserGroups"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Groups",
+    "tags": [
+     "groups"
+    ]
+   },
+   "post": {
+    "operationId": "create_group_api_groups_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserGroup"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Create Group",
+    "tags": [
+     "groups"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/groups/{group_id}": {
+   "delete": {
+    "operationId": "delete_group_api_groups__group_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserGroupRemoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Delete Group",
+    "tags": [
+     "groups"
+    ]
+   },
+   "put": {
+    "operationId": "change_group_api_groups__group_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserGroup"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Change Group",
+    "tags": [
+     "groups"
     ]
    },
    "x-clients": [
