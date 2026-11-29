@@ -80,6 +80,7 @@ STORES: tuple[Store, ...] = (
     Store("connectors.json", INCLUDE, "the native connectors set in Settings > Connectors (their secrets are in secrets/)"),
     Store("auth", EXCLUDE, "the failed sign-ins of the last minutes (SEC-5): only a short-lived rate limit"),
     Store("sandbox", EXCLUDE, "the sandbox's seccomp filter and its bubblewrap launcher (SEC-3): written again at use"),
+    Store("agent_evals", INCLUDE, "the owner's evaluation sets of the custom agents and their results (MCP plan D)"),
     Store("audit", INCLUDE, "the audit log's keyed hash chain (SEC-2): restored with the database it vouches for"),
     Store("openapi_connectors.json", INCLUDE, "the connectors imported from an OpenAPI specification (FEAT-5): the "
           "chosen operations, no secret"),

@@ -10,6 +10,9 @@ Access rules (decided per route, tested in tests/unit/agents/custom/test_agents_
   GET  /api/agents/{name}/export         per-user, same visibility (an agent file of the owner's disk never reaches
                                          a network user)
   POST /api/agents/import                owner only (it creates a custom assistant, like POST /api/profiles)
+  POST /api/agents/{name}/eval           owner only: the per-agent evaluation on data/agent_evals/<name>.jsonl, in the
+                                         background (engine/agents/custom/agent_eval.py); GET /api/agents/eval/{job}
+                                         its progress and result; GET /api/agents/{name}/evals its history
   GET  /api/skill-folders                per-user: the SKILL.md folders of the home and of the open project of one of
                                          the caller's chats; a network user gets an empty list
   /api/prompts...                        per-user: every operation is on the caller's own prompts only
@@ -39,13 +42,14 @@ from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.app.container import EngineServices
 from engine.api.contracts.library import (
-    AgentImported, RecipeFile, RecipeStarted, RecipeValidation, SavedPrompt, SavedPromptDetail,
+    AgentEvalHistory, AgentEvalStarted, AgentEvalState, AgentImported, RecipeFile, RecipeStarted, RecipeValidation,
+    SavedPrompt, SavedPromptDetail,
 )
 from engine.api.contracts.records import Deleted
 from engine.api.contracts.system import Agents
 from engine.api.contracts import typed
 from engine.core.service_views import AgentCatalogue, ChatAgenda, ChatAgents, ChatMemory, ConversationStorage, \
-    SettingsView, ToolCatalogue
+    SettingsView, ToolCatalogue, ToolTurn
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -349,3 +353,37 @@ async def schedule_recipe(body: ScheduleRecipeBody, access: Access = Depends(get
                                                allow_recipe=True)
     except (ScheduleError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+
+
+# --------------------------------------------------------------------------- #
+# The per-agent evaluation (MCP plan block D)
+# --------------------------------------------------------------------------- #
+
+@router.post("/agents/{name}/eval", dependencies=[Depends(require_owner)], **typed(AgentEvalStarted))
+async def start_agent_eval(name: str, access: Access = Depends(get_access), services: ToolTurn = Depends(get_services)):
+    from engine.agents.custom import agent_eval
+
+    try:
+        return {"job": agent_eval.start(services, name, access.user_id)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@router.get("/agents/eval/{job}", dependencies=[Depends(require_owner)], **typed(AgentEvalState))
+async def agent_eval_state(job: str):
+    from engine.agents.custom import agent_eval
+
+    found = agent_eval.state(job)
+    if found is None:
+        raise HTTPException(status_code=404, detail="no such evaluation")
+    return found
+
+
+@router.get("/agents/{name}/evals", dependencies=[Depends(require_owner)], **typed(AgentEvalHistory))
+async def agent_eval_history(name: str, services: SettingsView = Depends(get_services)):
+    from engine.agents.custom import agent_eval
+
+    try:
+        return {"evaluations": agent_eval.history(services.settings, name)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None

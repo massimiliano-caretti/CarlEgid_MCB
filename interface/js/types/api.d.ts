@@ -94,6 +94,28 @@ export type AgentDetail = {
   [key: string]: any;
 };
 
+export type AgentEvalHistory = {
+  evaluations: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** The per-agent evaluation started in the background (engine/agents/custom/agent_eval.py). */
+export type AgentEvalStarted = {
+  job: string;
+  [key: string]: any;
+};
+
+export type AgentEvalState = {
+  agent: string;
+  current: string;
+  done: number;
+  error: string;
+  result: Record<string, any> | null;
+  state: string;
+  total: number;
+  [key: string]: any;
+};
+
 export type AgentImportBody = {
   overwrite?: boolean;
   text: string;

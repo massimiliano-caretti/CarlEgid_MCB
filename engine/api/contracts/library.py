@@ -63,3 +63,23 @@ class RecipeValidation(Contract):
 
 class RecipeStarted(Contract):
     conversation_id: str                     # the chat that follows the run
+
+
+class AgentEvalStarted(Contract):
+    """The per-agent evaluation started in the background (engine/agents/custom/agent_eval.py)."""
+
+    job: str
+
+
+class AgentEvalState(Contract):
+    agent: str
+    state: str                            # running | finished | failed
+    done: int
+    total: int
+    current: str
+    result: dict | None
+    error: str
+
+
+class AgentEvalHistory(Contract):
+    evaluations: list[dict]               # newest first: started_at, mean, models, seconds, tasks [{name, score, status}]

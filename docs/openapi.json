@@ -359,6 +359,91 @@
     "title": "AgentDetail",
     "type": "object"
    },
+   "AgentEvalHistory": {
+    "additionalProperties": true,
+    "properties": {
+     "evaluations": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Evaluations",
+      "type": "array"
+     }
+    },
+    "required": [
+     "evaluations"
+    ],
+    "title": "AgentEvalHistory",
+    "type": "object"
+   },
+   "AgentEvalStarted": {
+    "additionalProperties": true,
+    "description": "The per-agent evaluation started in the background (engine/agents/custom/agent_eval.py).",
+    "properties": {
+     "job": {
+      "title": "Job",
+      "type": "string"
+     }
+    },
+    "required": [
+     "job"
+    ],
+    "title": "AgentEvalStarted",
+    "type": "object"
+   },
+   "AgentEvalState": {
+    "additionalProperties": true,
+    "properties": {
+     "agent": {
+      "title": "Agent",
+      "type": "string"
+     },
+     "current": {
+      "title": "Current",
+      "type": "string"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "agent",
+     "state",
+     "done",
+     "total",
+     "current",
+     "result",
+     "error"
+    ],
+    "title": "AgentEvalState",
+    "type": "object"
+   },
    "AgentImportBody": {
     "properties": {
      "overwrite": {
@@ -26790,6 +26875,48 @@
     "web"
    ]
   },
+  "/api/agents/eval/{job}": {
+   "get": {
+    "operationId": "agent_eval_state_api_agents_eval__job__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job",
+      "required": true,
+      "schema": {
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentEvalState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Agent Eval State",
+    "tags": [
+     "library"
+    ]
+   }
+  },
   "/api/agents/import": {
    "post": {
     "description": "An agent file becomes a custom assistant (the same object); its tools still only restrict.",
@@ -26834,6 +26961,90 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/agents/{name}/eval": {
+   "post": {
+    "operationId": "start_agent_eval_api_agents__name__eval_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentEvalStarted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Agent Eval",
+    "tags": [
+     "library"
+    ]
+   }
+  },
+  "/api/agents/{name}/evals": {
+   "get": {
+    "operationId": "agent_eval_history_api_agents__name__evals_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentEvalHistory"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Agent Eval History",
+    "tags": [
+     "library"
+    ]
+   }
   },
   "/api/agents/{name}/export": {
    "get": {
