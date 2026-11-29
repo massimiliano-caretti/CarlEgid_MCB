@@ -179,7 +179,8 @@ def test_container_backend_wins_over_a_working_bubblewrap(engine, monkeypatch, t
     monkeypatch.setattr(detection, "bwrap_path", lambda: "/usr/bin/bwrap")
     assert sb.sandbox_prefix("task", tmp_path, agent=agent())[0] == "/usr/bin/podman"
     # the compatibility profile keeps bubblewrap
-    assert sb.sandbox_prefix("workspace", tmp_path, agent=agent())[0] == "/usr/bin/bwrap"
+    first = sb.sandbox_prefix("workspace", tmp_path, agent=agent())[0]
+    assert first == "/usr/bin/bwrap" or first.endswith("bwrap-seccomp.sh")      # SEC-3: bubblewrap, filtered
 
 
 # --------------------------------------------------------------------------- #

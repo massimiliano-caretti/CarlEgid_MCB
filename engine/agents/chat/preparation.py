@@ -146,7 +146,7 @@ class TurnPreparationMixin:
 
         model, note, part = await self._route_choice(request, conversation_id, user_text, project_open)
         from engine.security.auth.user_groups import model_gate
-        gated = await asyncio.to_thread(model_gate, self._services, request.user_id, model)   # FEAT-19
+        gated = await asyncio.to_thread(model_gate, self._services, getattr(request, "user_id", None), model)   # FEAT-19
         if gated != model:
             note = msg("Model {model}: the one your groups allow", model=gated)
             model, part = gated, {**part, "group_model": gated}
