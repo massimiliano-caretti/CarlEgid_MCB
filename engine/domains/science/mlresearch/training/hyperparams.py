@@ -64,6 +64,11 @@ FIELDS: dict[str, Field] = {
     "weight_decay": Field("number", "AdamW weight decay", "0 (the Trainer's default)", "absent 0", 0.0, 1.0),
     "max_grad_norm": Field("number", "Gradient clipping norm (0 = none)", "1.0 (the Trainer's default)",
                            "absent 1.0", 0.0, 100.0),
+    # FEAT-9: DPO on pairs of a preferred and a rejected answer (scripts/training/lora_dpo.py)
+    "objective": Field("choice", "Objective: learn the answers (SFT) or prefer the chosen over the rejected (DPO)",
+                       "sft", "sft | dpo (pairs)", choices=("sft", "dpo")),
+    "dpo_beta": Field("number", "DPO beta: how strongly the preferences pull away from the base", "0.1",
+                      "DPO only, absent 0.1", 0.01, 1.0),
 }
 
 

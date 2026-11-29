@@ -10069,6 +10069,124 @@
     "title": "HubOverview",
     "type": "object"
    },
+   "HubPublishJob": {
+    "additionalProperties": true,
+    "properties": {
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "repo_id": {
+      "title": "Repo Id",
+      "type": "string"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "started": {
+      "title": "Started",
+      "type": "number"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "repo_id",
+     "url",
+     "error",
+     "started",
+     "seconds",
+     "total"
+    ],
+    "title": "HubPublishJob",
+    "type": "object"
+   },
+   "HubPublishPlan": {
+    "additionalProperties": true,
+    "description": "FEAT-4: what a publish would send (engine/domains/science/mlresearch/model_hub/publish.py plan).",
+    "properties": {
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "files": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "personal_data": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Personal Data",
+      "type": "array"
+     },
+     "private": {
+      "title": "Private",
+      "type": "boolean"
+     },
+     "repo_id": {
+      "title": "Repo Id",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "token": {
+      "additionalProperties": true,
+      "title": "Token",
+      "type": "object"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "repo_id",
+     "kind",
+     "private",
+     "files",
+     "total",
+     "card",
+     "personal_data",
+     "token",
+     "url"
+    ],
+    "title": "HubPublishPlan",
+    "type": "object"
+   },
    "HubRepo": {
     "additionalProperties": true,
     "description": "A repository: facts, files, quantisation choices with their estimates, custom code, pickle files.",
@@ -16990,93 +17108,6 @@
     "title": "ProviderTest",
     "type": "object"
    },
-   "PublishBody": {
-    "properties": {
-     "base_version": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Base Version"
-     },
-     "capabilities": {
-      "anyOf": [
-       {
-        "additionalProperties": true,
-        "type": "object"
-       },
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Capabilities"
-     },
-     "description": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Description"
-     },
-     "files": {
-      "default": [],
-      "items": {
-       "$ref": "#/components/schemas/engine__api__routes__files__artifacts__FileBody"
-      },
-      "title": "Files",
-      "type": "array"
-     },
-     "folder": {
-      "anyOf": [
-       {
-        "maxLength": 200,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Folder"
-     },
-     "force": {
-      "default": false,
-      "title": "Force",
-      "type": "boolean"
-     },
-     "label": {
-      "default": "",
-      "title": "Label",
-      "type": "string"
-     },
-     "title": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Title"
-     }
-    },
-    "title": "PublishBody",
-    "type": "object"
-   },
    "PublishedVersion": {
     "additionalProperties": true,
     "properties": {
@@ -23855,6 +23886,15 @@
       "title": "Per Model",
       "type": "array"
      },
+     "per_user": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Per User",
+      "type": "array"
+     },
      "tools": {
       "items": {
        "additionalProperties": true,
@@ -24916,6 +24956,93 @@
     "title": "FileBody",
     "type": "object"
    },
+   "engine__api__routes__files__artifacts__PublishBody": {
+    "properties": {
+     "base_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Version"
+     },
+     "capabilities": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Capabilities"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "files": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/engine__api__routes__files__artifacts__FileBody"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     },
+     "force": {
+      "default": false,
+      "title": "Force",
+      "type": "boolean"
+     },
+     "label": {
+      "default": "",
+      "title": "Label",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "PublishBody",
+    "type": "object"
+   },
    "engine__api__routes__files__artifacts__RestoreBody": {
     "properties": {
      "version": {
@@ -25731,6 +25858,54 @@
      "file"
     ],
     "title": "FileBody",
+    "type": "object"
+   },
+   "engine__api__routes__system__model_hub__PublishBody": {
+    "properties": {
+     "accept_warnings": {
+      "default": false,
+      "title": "Accept Warnings",
+      "type": "boolean"
+     },
+     "adapter": {
+      "default": false,
+      "title": "Adapter",
+      "type": "boolean"
+     },
+     "base_model": {
+      "default": "",
+      "title": "Base Model",
+      "type": "string"
+     },
+     "kind": {
+      "default": "model",
+      "title": "Kind",
+      "type": "string"
+     },
+     "method": {
+      "default": "",
+      "title": "Method",
+      "type": "string"
+     },
+     "private": {
+      "default": true,
+      "title": "Private",
+      "type": "boolean"
+     },
+     "repo_id": {
+      "title": "Repo Id",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "repo_id"
+    ],
+    "title": "PublishBody",
     "type": "object"
    },
    "engine__api__routes__system__model_hub__RepoBody": {
@@ -27198,7 +27373,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/PublishBody"
+        "$ref": "#/components/schemas/engine__api__routes__files__artifacts__PublishBody"
        }
       }
      },
@@ -47523,6 +47698,141 @@
      }
     },
     "summary": "Overview",
+    "tags": [
+     "model hub"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/model-hub/publish": {
+   "post": {
+    "description": "FEAT-4: the confirmed upload, in the background (private unless the owner chose public).",
+    "operationId": "publish_start_api_model_hub_publish_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__system__model_hub__PublishBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HubPublishJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Publish Start",
+    "tags": [
+     "model hub"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/model-hub/publish/plan": {
+   "post": {
+    "description": "FEAT-4: what would leave this computer; nothing is sent.",
+    "operationId": "publish_plan_api_model_hub_publish_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__system__model_hub__PublishBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HubPublishPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Publish Plan",
+    "tags": [
+     "model hub"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/model-hub/publish/{job_id}": {
+   "get": {
+    "operationId": "publish_state_api_model_hub_publish__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HubPublishJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Publish State",
     "tags": [
      "model hub"
     ]

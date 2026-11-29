@@ -5,6 +5,12 @@ Every answered turn leaves one row in turn_stats (duration, steps, tool calls,
 tokens). summary() aggregates them - together with the audit log of the tools
 and the history of the coding benchmark - for the Statistics panel: where the
 time goes, which tools are used and fail, whether CarlEgid is getting better.
+
+FEAT-21, the usage dashboard: input and output tokens per model and (owner, all users) per account, and an estimated
+cost where the owner set a price (integrations.usage_prices.models: {"model pattern": [USD per million input tokens,
+USD per million output tokens]}, fnmatch patterns, the first match wins). No price is built in: the providers change
+them, a wrong number is worse than none, and a local model costs no provider money (cost null = no price set).
+Every figure is one aggregate SQL query over the period (no row is read into Python).
 """
 
 from __future__ import annotations
@@ -12,12 +18,38 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from fnmatch import fnmatchcase
 from typing import Any
 
 from engine.core.ids import new_id
 from engine.storage.database import Database
 
 MAX_BENCH_RUNS = 12
+MAX_USERS = 200
+
+
+def price_of(model: str, prices: dict[str, Any] | None) -> tuple[float, float] | None:
+    """(USD per million input tokens, per million output tokens) of the first pattern matching `model`, else None."""
+    for pattern, pair in (prices or {}).items():
+        if fnmatchcase(str(model or "").lower(), str(pattern).lower()) and isinstance(pair, (list, tuple)) \
+                and len(pair) == 2 and all(isinstance(v, (int, float)) and v >= 0 for v in pair):
+            return float(pair[0]), float(pair[1])
+    return None
+
+
+def priced(rows: list[dict[str, Any]], prices: dict[str, Any] | None) -> float | None:
+    """Adds `cost` (USD, rounded to the cent's tenth) to each per-model row; the sum of the priced ones, None if none."""
+    total, any_price = 0.0, False
+    for row in rows:
+        price = price_of(row.get("model") or "", prices)
+        if price is None:
+            row["cost"] = None
+            continue
+        row["cost"] = round((row.get("prompt_tokens") or 0) * price[0] / 1e6 + (row.get("output_tokens") or 0)
+                            * price[1] / 1e6, 4)
+        total += row["cost"]
+        any_price = True
+    return round(total, 4) if any_price else None
 
 
 class UsageStats:
@@ -34,7 +66,8 @@ class UsageStats:
                 (new_id(), conversation_id, user_id, model, started_at, round(seconds, 1), steps, tool_calls, tool_errors,
                  prompt_tokens, output_tokens, int(coding), effort))
 
-    def summary(self, user_id: str | None, days: int = 30, all_users: bool = False) -> dict[str, Any]:
+    def summary(self, user_id: str | None, days: int = 30, all_users: bool = False,
+                prices: dict[str, Any] | None = None) -> dict[str, Any]:
         days = max(1, min(days, 365))
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
         who, params = ("", (since,)) if all_users else (" AND user_id IS ?", (since, user_id))
@@ -48,15 +81,41 @@ class UsageStats:
             f"""SELECT date(started_at, 'localtime') AS day, COUNT(*) AS turns, ROUND(SUM(seconds)) AS seconds
                 FROM turn_stats WHERE started_at >= ?{who} GROUP BY day ORDER BY day""", params)
         per_model = self._db.query(
-            f"""SELECT model, COUNT(*) AS turns, ROUND(AVG(seconds), 1) AS avg_seconds, SUM(output_tokens) AS output_tokens,
+            f"""SELECT model, COUNT(*) AS turns, ROUND(AVG(seconds), 1) AS avg_seconds, SUM(prompt_tokens) AS prompt_tokens,
+                       SUM(output_tokens) AS output_tokens,
                        ROUND(SUM(output_tokens) * 1.0 / NULLIF(SUM(seconds), 0), 1) AS tokens_per_second
                 FROM turn_stats WHERE started_at >= ?{who} GROUP BY model ORDER BY turns DESC""", params)
         # 'eseguito' is the legacy name of the 'ok' outcome: rows written by earlier versions may still carry it
         tools = self._db.query(
             f"""SELECT tool, COUNT(*) AS calls, SUM(CASE WHEN outcome != 'eseguito' AND outcome != 'ok' THEN 1 ELSE 0 END) AS failures
                 FROM audit_log WHERE created_at >= ?{who} GROUP BY tool ORDER BY calls DESC LIMIT 15""", params)
-        return {"days": days, "totals": dict(totals), "per_day": [dict(r) for r in per_day], "per_model": [dict(r) for r in per_model],
-                "tools": [dict(r) for r in tools], "benchmark": self.benchmark_history() if all_users else []}
+        models = [dict(r) for r in per_model]
+        users: list[dict[str, Any]] = []
+        if all_users:                                   # one row per account and model, folded into one per account
+            rows = self._db.query(
+                """SELECT t.user_id, COALESCE(u.display_name, u.username, '') AS name, t.model, COUNT(*) AS turns,
+                          SUM(t.prompt_tokens) AS prompt_tokens, SUM(t.output_tokens) AS output_tokens
+                   FROM turn_stats t LEFT JOIN users u ON u.id = t.user_id
+                   WHERE t.started_at >= ? GROUP BY t.user_id, t.model""", (since,))
+            chats = {row["user_id"]: row["chats"] for row in self._db.query(
+                """SELECT user_id, COUNT(DISTINCT conversation_id) AS chats FROM turn_stats WHERE started_at >= ?
+                   GROUP BY user_id""", (since,))}
+            folded: dict[Any, dict[str, Any]] = {}
+            for row in [dict(r) for r in rows]:
+                priced([row], prices)
+                user = folded.setdefault(row["user_id"], {"user_id": row["user_id"], "name": row["name"], "turns": 0,
+                                                          "chats": chats.get(row["user_id"], 0),
+                                                          "prompt_tokens": 0, "output_tokens": 0,
+                                                          "cost": None})
+                for key in ("turns", "prompt_tokens", "output_tokens"):
+                    user[key] += row[key] or 0
+                if row["cost"] is not None:
+                    user["cost"] = round((user["cost"] or 0) + row["cost"], 4)
+            users = sorted(folded.values(), key=lambda item: -item["turns"])[:MAX_USERS]
+        totals = {**dict(totals), "cost": priced(models, prices)}
+        return {"days": days, "totals": totals, "per_day": [dict(r) for r in per_day], "per_model": models,
+                "per_user": users, "tools": [dict(r) for r in tools],
+                "benchmark": self.benchmark_history() if all_users else []}
 
     def benchmark_history(self) -> list[dict[str, Any]]:
         """Last runs of the coding benchmark (scripts/bench/run_coding_bench.py): passed tasks and total time per run."""

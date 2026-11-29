@@ -106,6 +106,32 @@ class HubApproval(Contract):
     revision: str
 
 
+class HubPublishPlan(Contract):
+    """FEAT-4: what a publish would send (engine/domains/science/mlresearch/model_hub/publish.py plan)."""
+
+    source: str
+    repo_id: str
+    kind: str                           # model | dataset
+    private: bool
+    files: list[dict]                   # {name, size}: never a training leftover or a key
+    total: int
+    card: str                           # the README written when the folder has none ("" = it has one)
+    personal_data: list[dict]           # a dataset's files with personal data (masked samples)
+    token: dict                         # {enabled, stored}: never the token
+    url: str
+
+
+class HubPublishJob(Contract):
+    id: str
+    state: str                          # running | done | failed
+    repo_id: str
+    url: str
+    error: str                          # never the token
+    started: float
+    seconds: float
+    total: int
+
+
 class HubTokenState(Contract):
     """The owner's Hugging Face token (UNS-D1): never the token itself."""
 

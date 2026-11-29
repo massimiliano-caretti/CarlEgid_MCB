@@ -1,6 +1,8 @@
 /**
  * Usage statistics: how much CarlEgid is used, how long answers take, which tools
  * are used and fail, and (for the owner) the history of the coding benchmark.
+ * FEAT-21: input / output tokens and the estimated cost per model, one row per account for the owner, a CSV of the
+ * models and accounts (raw numbers). A cost shows only where the owner set a price (integrations.usage_prices).
  */
 
 import { t } from "../i18n/index.js";
@@ -18,6 +20,28 @@ function duration(seconds) {
 
 function card(label, value) {
   return el("div.stat-card", {}, [el("div.stat-value", { text: String(value) }), el("div.stat-label", { text: label })]);
+}
+
+const tokens = (value) => Number(value || 0).toLocaleString();
+const money = (value) => (value === null || value === undefined ? "-" : `$${Number(value).toFixed(2)}`);
+
+/** Rows as CSV text (RFC 4180: a value with a comma, a quote or a line break is quoted). */
+export function csvText(headers, rows) {
+  const cell = (value) => {
+    const text = String(value ?? "");
+    return /[",\r\n]/.test(text) ? `"${text.split('"').join('""')}"` : text;
+  };
+  return [headers, ...rows].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** The browser saves `text` as `name`. */
+function saveFile(name, text) {
+  const address = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const anchor = el("a", { href: address, download: name });
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(address), 1000);
 }
 
 function table(headers, rows) {
@@ -58,14 +82,41 @@ export function openStatsPanel(client) {
         card(t("Average per answer"), duration(totals.seconds / totals.turns)), card(t("Tool calls"), totals.tool_calls),
         card(t("Tool failures"), `${failureRate}%`), card(t("Coding tasks"), totals.coding_turns),
         card(t("Words written (approx.)"), Math.round(totals.output_tokens * 0.7).toLocaleString()),
+        card(t("Tokens read"), tokens(totals.prompt_tokens)), card(t("Tokens written"), tokens(totals.output_tokens)),
+        totals.cost !== null && totals.cost !== undefined ? card(t("Estimated cost"), money(totals.cost)) : null,
       ]));
       // Answers per day as simple bars
       const peak = Math.max(...stats.per_day.map((day) => day.turns), 1);
       content.append(el("h3", { text: t("Answers per day") }), el("div.stat-bars", {}, stats.per_day.map((day) =>
         el("div.stat-bar", { title: `${day.day}: ${day.turns}`, style: `height:${Math.max(4, (100 * day.turns) / peak)}%` }))));
+      const models = stats.per_model;
       content.append(el("h3", { text: t("Models") }), table(
-        [t("Model"), t("Answers"), t("Average time"), t("Tokens per second")],
-        stats.per_model.map((m) => [m.model, m.turns, duration(m.avg_seconds), m.tokens_per_second ?? "-"])));
+        [t("Model"), t("Answers"), t("Average time"), t("Tokens per second"), t("Tokens read"), t("Tokens written"),
+          t("Estimated cost")],
+        models.map((m) => [m.model, m.turns, duration(m.avg_seconds), m.tokens_per_second ?? "-", tokens(m.prompt_tokens),
+          tokens(m.output_tokens), money(m.cost)])));
+      const users = stats.per_user || [];
+      const accountName = (u) => u.name || u.user_id || t("This computer");
+      if (users.length) {
+        content.append(el("h3", { text: t("Accounts") }), table(
+          [t("Account"), t("Chats"), t("Answers"), t("Tokens read"), t("Tokens written"), t("Estimated cost")],
+          users.map((u) => [accountName(u), u.chats, u.turns, tokens(u.prompt_tokens), tokens(u.output_tokens),
+            money(u.cost)])));
+      }
+      if (totals.cost === null || totals.cost === undefined) {
+        content.append(el("p.muted", { text: t("Costs appear for the models you give a price to (integrations.usage_prices in the settings): a local model costs no provider money.") }));
+      }
+      const exportCsv = () => {
+        const head = ["model", "answers", "avg_seconds", "tokens_per_second", "prompt_tokens", "output_tokens", "cost_usd"];
+        let text = csvText(head, models.map((m) => [m.model, m.turns, m.avg_seconds, m.tokens_per_second ?? "",
+          m.prompt_tokens || 0, m.output_tokens || 0, m.cost ?? ""]));
+        if (users.length) {
+          text += "\r\n" + csvText(["account", "chats", "answers", "prompt_tokens", "output_tokens", "cost_usd"],
+            users.map((u) => [accountName(u), u.chats, u.turns, u.prompt_tokens || 0, u.output_tokens || 0, u.cost ?? ""]));
+        }
+        saveFile(`carlegid-usage-${period.value}d.csv`, text);
+      };
+      content.append(el("div.form-row", {}, [el("button.button.small", { type: "button", text: t("Export CSV"), onclick: exportCsv })]));
       if (stats.tools.length) {
         content.append(el("h3", { text: t("Most used tools") }), table(
           [t("Tool"), t("Calls"), t("Failures")], stats.tools.map((tool) => [tool.tool, tool.calls, tool.failures])));

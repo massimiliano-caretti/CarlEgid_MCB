@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 27,
-  "sha256": "3bc14a143635b242cff5b4a85c2717a482989538ef71b9b9c92377c100b07ffc",
+  "version": 28,
+  "sha256": "2faa43454fe1e18273c0594d2086d820222030e8972e93975b3ff8f01a6b42cc",
   "schema": [
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
    "index idx_artifact_chats_conversation: CREATE INDEX idx_artifact_chats_conversation ON artifact_chats(conversation_id)",
@@ -45,6 +45,7 @@
    "index idx_step_notes_conversation: CREATE INDEX idx_step_notes_conversation ON step_notes(conversation_id)",
    "index idx_turn_journal_conversation: CREATE INDEX idx_turn_journal_conversation ON turn_journal(conversation_id, state)",
    "index idx_turn_notes_conversation: CREATE INDEX idx_turn_notes_conversation ON turn_notes(conversation_id)",
+   "index idx_turn_stats_started: CREATE INDEX idx_turn_stats_started ON turn_stats(started_at, user_id, model)",
    "index idx_turn_stats_user: CREATE INDEX idx_turn_stats_user ON turn_stats(user_id, started_at)",
    "table api_keys: created_at:TEXT:1:None:0, expires_at:TEXT:0:None:0, id:TEXT:0:None:1, key_hash:TEXT:1:None:0, last_used:TEXT:0:None:0, name:TEXT:1:None:0, prefix:TEXT:1:None:0, scope:TEXT:1:None:0, target:TEXT:0:None:0, user_id:TEXT:0:None:0 | pk:1:id, u:1:key_hash",
    "table artifact_assets: artifact_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, name:TEXT:1:None:0, sha256:TEXT:1:None:0, size:INTEGER:1:None:0, type:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",

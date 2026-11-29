@@ -2170,6 +2170,8 @@ integrations:
     enabled: false                     # false = nothing written; the switch is in an automation's History
     folder: ""                         # "" = data/automations_git
     remote: ""                         # a remote to push to and review by pull request ("" = none, nothing leaves)
+  usage_prices:                        # Statistics: estimated costs (FEAT-21); no price is built in, a local model costs 0
+    models: {}                         # e.g. {"claude-sonnet*": [3.0, 15.0]}: USD per million input / output tokens
   triggers:                            # POST /v1/triggers/{automation id} with a "trigger" API key (local network only)
     max_per_minute: 6                  # per automation; more requests get 429
     max_payload_bytes: 16384           # the JSON payload reaches the agent as quoted untrusted data

@@ -13,6 +13,8 @@ The owner's Hugging Face token (UNS-D1: "lo prevedi ma per ora non lo attivi"): 
                                            the only caller: searches, cards, headers and every other request carry
                                            no token. httpx drops the header when the Hub redirects to its storage
                                            on another host, so it reaches huggingface.co only.
+  upload_token(settings)                   the token for a publish the owner confirmed (FEAT-4, publish.py): the only
+                                           write to huggingface.co, owner only, never without the switch on
 """
 
 from __future__ import annotations
@@ -64,6 +66,17 @@ def delete(settings: Any) -> None:
     _store(settings).delete()
 
 
+def upload_token(settings: Any) -> str:
+    """The token for a publish the owner confirmed (FEAT-4, publish.py); TokenOff when the switch is off or none is
+    stored. The only other reader besides gated_headers."""
+    if not enabled(settings):
+        raise TokenOff("the Hugging Face token is switched off (integrations.huggingface.token_enabled: false)")
+    token = _store(settings).token()
+    if not token or not SHAPE.match(token):
+        raise TokenOff("no Hugging Face token is stored: save one in the Model Hub settings")
+    return token
+
+
 def gated_headers(settings: Any, gated: bool) -> dict[str, str]:
     if not gated or not enabled(settings):
         return {}
@@ -71,4 +84,4 @@ def gated_headers(settings: Any, gated: bool) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"} if token and SHAPE.match(token) else {}
 
 
-__all__ = ["TokenOff", "delete", "enabled", "gated_headers", "save", "state", "stored"]
+__all__ = ["TokenOff", "delete", "enabled", "gated_headers", "save", "state", "stored", "upload_token"]

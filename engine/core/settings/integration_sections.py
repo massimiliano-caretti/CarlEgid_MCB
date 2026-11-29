@@ -169,6 +169,12 @@ class AutomationGitSection:
 
 
 @dataclass
+class UsagePricesSection:
+    """integrations.usage_prices (FEAT-21): {model pattern: [USD per million input tokens, per million output]}."""
+    models: dict = field(default_factory=dict)
+
+
+@dataclass
 class TriggersSection:
     max_per_minute: int = 6
     max_payload_bytes: int = 16384
@@ -276,7 +282,7 @@ INTEGRATION_SECTIONS: dict[str, type] = {
     "discord": DiscordSection, "matrix": MatrixSection, "signal": SignalSection, "email": EmailChannelSection,
     "slack": SlackSection, "teams": TeamsSection, "linear": LinearSection,
     "forge": ForgeSection, "forge_watch": ForgeWatchSection, "webhooks": WebhooksSection, "triggers": TriggersSection,
-    "automation_git": AutomationGitSection,
+    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection,
     "mcp_serve": McpServeSection, "mcp_bridge": McpBridgeSection, "mcp_web": McpWebSection,
     "package_catalog": PackageCatalogSection, "connectors": ConnectorsSection, "avatar_photo": AvatarPhotoSection,
     "huggingface": HuggingFaceSection,

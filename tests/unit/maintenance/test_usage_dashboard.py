@@ -1,0 +1,108 @@
+"""
+FEAT-21, the usage dashboard (engine/maintenance/usage_stats.py): input and output tokens per model, one row per
+account for the owner (a chat used with two models counted once), an estimated cost only where the owner set a
+price (the first matching pattern wins, a local model without a price costs nothing known: null), and the aggregates
+of a year of turns in well under a second.
+"""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+
+from engine.maintenance.usage_stats import UsageStats, price_of
+from engine.storage.database import Database
+
+PRICES = {"claude-*": [3.0, 15.0], "*": "not a price"}
+
+
+def _stats(tmp_path):
+    database = Database(tmp_path / "carlegid.db")
+    with database.transaction() as conn:
+        conn.execute("INSERT INTO users (id, username, display_name, password_hash, created_at) VALUES "
+                     "('u1', 'anna', 'Anna B.', 'x', '2026-01-01')")
+    return database, UsageStats(database, tmp_path / "bench.jsonl")
+
+
+def _turn(stats, chat, user, model, prompt, output):
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    stats.record_turn(chat, user, model, now, 2.0, 1, 0, 0, prompt, output, False, "auto")
+
+
+def test_tokens_per_model_and_user_with_prices(tmp_path):
+    _, stats = _stats(tmp_path)
+    _turn(stats, "c1", "u1", "claude-sonnet", 1_000_000, 100_000)
+    _turn(stats, "c1", "u1", "qwen3.5:9b", 5000, 700)
+    _turn(stats, "c2", None, "qwen3.5:9b", 3000, 300)
+    summary = stats.summary(None, 30, all_users=True, prices=PRICES)
+    models = {row["model"]: row for row in summary["per_model"]}
+    assert models["claude-sonnet"]["cost"] == 4.5 and models["qwen3.5:9b"]["cost"] is None
+    assert models["qwen3.5:9b"]["prompt_tokens"] == 8000 and summary["totals"]["cost"] == 4.5
+    users = {row["user_id"]: row for row in summary["per_user"]}
+    assert users["u1"] == {"user_id": "u1", "name": "Anna B.", "turns": 2, "chats": 1, "prompt_tokens": 1_005_000,
+                           "output_tokens": 100_700, "cost": 4.5}
+    assert users[None]["cost"] is None and users[None]["turns"] == 1
+    mine = stats.summary("u1", 30)
+    assert mine["per_user"] == [] and mine["totals"]["cost"] is None              # no price set: no cost
+
+
+def test_price_patterns():
+    assert price_of("Claude-Opus", PRICES) == (3.0, 15.0)
+    assert price_of("llama3", PRICES) is None and price_of("x", None) is None
+    assert price_of("gpt-5", {"gpt-*": [-1, 2]}) is None                           # a negative price is ignored
+
+
+def test_a_year_of_turns_is_summed_quickly(tmp_path):
+    database, stats = _stats(tmp_path)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rows = [(f"t{i}", f"c{i % 900}", f"u{i % 7}", f"model-{i % 5}", now, 3.0, 2, 1, 0, 500, 200, 0, "auto")
+            for i in range(50_000)]
+    with database.transaction() as conn:
+        conn.executemany("INSERT INTO turn_stats (id, conversation_id, user_id, model, started_at, seconds, steps, "
+                         "tool_calls, tool_errors, prompt_tokens, output_tokens, coding, effort) VALUES "
+                         "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    started = time.perf_counter()
+    summary = stats.summary(None, 365, all_users=True, prices={"model-1": [1, 2]})
+    elapsed = time.perf_counter() - started
+    assert summary["totals"]["turns"] == 50_000 and len(summary["per_user"]) == 7 and elapsed < 1.0, elapsed
+
+
+def test_the_route_gives_accounts_and_prices_to_the_owner_only(isolated_settings):
+    from fastapi.testclient import TestClient
+
+    from engine.main import create_app
+
+    with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
+        services = client.app.state.services
+        services.settings.integrations["usage_prices"] = {"models": {"claude-*": [3, 15]}}
+        _turn(services.usage, "c1", None, "claude-sonnet", 1_000_000, 0)
+        stats = client.get("/api/stats?days=7&scope=all").json()
+        assert stats["totals"]["cost"] == 3.0 and stats["per_user"][0]["cost"] == 3.0
+        assert client.get("/api/stats?days=7").json()["per_user"] == []
+        network = TestClient(client.app, client=("192.168.1.30", 50000))
+        client.post("/api/auth/register", json={"username": "admin1", "password": "password123"})  # the first: admin
+        response = client.post("/api/auth/register", json={"username": "bruno", "password": "password123"})
+        assert response.status_code == 200, response.text
+        headers = {"Authorization": f"Bearer {response.json()['token']}"}
+        other = network.get("/api/stats?scope=all", headers=headers).json()
+        assert other["per_user"] == [] and other["totals"]["turns"] == 0 and other["benchmark"] == []
+
+
+def test_the_csv_is_quoted_like_rfc_4180(tmp_path):
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    import pytest
+
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is not installed")
+    script = tmp_path / "check.mjs"
+    script.write_text('globalThis.window = globalThis; globalThis.document = { documentElement: {} };\n'
+                      'const { csvText } = await import(process.argv[2]);\n'
+                      'process.stdout.write(JSON.stringify(csvText(["a", "b"], [["x,y", \'say "hi"\'], ["2", null]])));\n')
+    module = Path(__file__).resolve().parents[3] / "interface" / "js" / "components" / "stats_panel.js"
+    done = subprocess.run(["node", str(script), module.as_uri()], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == 'a,b\r\n"x,y","say ""hi"""\r\n2,\r\n'

@@ -42,7 +42,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from engine.api.contracts import typed
-from engine.api.contracts.model_hub import (HubApproval, HubApprovals, HubConsent, HubFinetuned, HubJob, HubJobs,
+from engine.api.contracts.model_hub import (HubPublishJob, HubPublishPlan, HubApproval, HubApprovals, HubConsent, HubFinetuned, HubJob, HubJobs,
                                             HubLocal, HubOverview, HubRepo, HubScan, HubSearch, HubStopped, HubText,
                                             HubTokenState, HubTrashed, HubTrashPreview)
 from engine.api.dependencies import get_services, require_owner
@@ -72,6 +72,7 @@ downloads_module, finetuned, local_models = (_Later(f"{HUB}.downloads"), _Later(
                                              _Later(f"{HUB}.local_models"))
 file_scan, remote_code = _Later("engine.security.model_scan.file_scan"), _Later("engine.security.model_scan.remote_code")
 hub_token = _Later(f"{HUB}.hub_token")
+publish = _Later(f"{HUB}.publish")
 
 
 class SearchBody(BaseModel):
@@ -382,6 +383,62 @@ async def revoke(body: ApprovalBody, services: SettingsView = Depends(get_servic
 # --------------------------------------------------------------------------- #
 # The owner's Hugging Face token (UNS-D1: built, off by default)
 # --------------------------------------------------------------------------- #
+
+class PublishBody(BaseModel):
+    source: str
+    repo_id: str
+    kind: str = "model"
+    private: bool = True
+    accept_warnings: bool = False
+    base_model: str = ""
+    method: str = ""
+    adapter: bool = False
+
+
+_PUBLISHERS: list = []
+
+
+def _publisher():
+    """The uploads of this run, made at the first publish (nothing imported at the engine's start)."""
+    if not _PUBLISHERS:
+        _PUBLISHERS.append(publish.Publisher())
+    return _PUBLISHERS[0]
+
+
+async def _publish_plan(body: PublishBody, services: SettingsView) -> dict:
+    meta = {"base_model": body.base_model, "method": body.method, "adapter": body.adapter}
+    try:
+        return await asyncio.to_thread(publish.plan, services.settings, body.source, body.repo_id, body.kind,
+                                       body.private, meta)
+    except publish.PublishProblem as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@router.post("/publish/plan", **typed(HubPublishPlan))
+async def publish_plan(body: PublishBody, services: SettingsView = Depends(get_services)):
+    """FEAT-4: what would leave this computer; nothing is sent."""
+    return await _publish_plan(body, services)
+
+
+@router.post("/publish", **typed(HubPublishJob))
+async def publish_start(body: PublishBody, services: SettingsView = Depends(get_services)):
+    """FEAT-4: the confirmed upload, in the background (private unless the owner chose public)."""
+    prepared = await _publish_plan(body, services)
+    try:
+        return await _publisher().start(services.settings, prepared, body.accept_warnings)
+    except hub_token.TokenOff as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except publish.PublishProblem as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@router.get("/publish/{job_id}", **typed(HubPublishJob))
+async def publish_state(job_id: str):
+    job = _publisher().get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="no such upload")
+    return job
+
 
 @router.get("/token", **typed(HubTokenState))
 async def token_state(services: SettingsView = Depends(get_services)):

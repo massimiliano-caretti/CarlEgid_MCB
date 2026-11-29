@@ -218,8 +218,14 @@ async def language_servers(services: ConversationStorage = Depends(get_services)
 async def usage_statistics(days: int = 30, scope: str = "mine", access: Access = Depends(get_access),
                            services: ChatActivity = Depends(get_services)):
     """Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history."""
+    import asyncio
+
+    from engine.core.settings import integration_options
+
     everyone = scope == "all" and access.owner
-    return services.usage.summary(access.user_id, days, all_users=everyone)
+    prices = integration_options(services.settings, "usage_prices").get("models") or {}
+    return await asyncio.to_thread(services.usage.summary, access.user_id, days, everyone,
+                                   prices if isinstance(prices, dict) else {})
 
 
 # --------------------------------------------------------------------------- #

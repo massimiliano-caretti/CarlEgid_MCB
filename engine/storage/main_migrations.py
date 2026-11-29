@@ -434,6 +434,13 @@ def gallery_index(connection: sqlite3.Connection) -> None:
     connection.execute("CREATE INDEX IF NOT EXISTS idx_files_kind_created ON files(kind, created_at, id)")
 
 
+def usage_index(connection: sqlite3.Connection) -> None:
+    """Version 28 (FEAT-21, the usage dashboard): turn_stats(started_at, user_id, model), so the owner's all-accounts
+    figures of a period read the index instead of every turn (a year of 50,000 turns: the 7 days 13.7 -> 6.9 ms, the
+    30 days 24 -> 16 ms; the whole year is a full read either way)."""
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_turn_stats_started ON turn_stats(started_at, user_id, model)")
+
+
 def chat_order(connection: sqlite3.Connection) -> None:
     """Version 25 (UNS-19): conversations.sort_order, the place a user gave a pinned chat by dragging it in the
     sidebar (0 the top). NULL for every chat of before, and a NULL keeps today's order exactly: pinned on top, the most
@@ -505,4 +512,6 @@ MAIN_STEPS = (
     Step(26, "invite_codes + invite_uses: the owner's invite codes for new accounts (UNS-22)", invite_codes),
     Step(27, "chat_sides: the side each chat belongs to, CarlEgid.SYSTEM or one person, fixed at creation (CHS-1)",
          chat_sides),
+    Step(28, "turn_stats(started_at, user_id, model): the usage dashboard's all-accounts figures (FEAT-21)",
+         usage_index),
 )

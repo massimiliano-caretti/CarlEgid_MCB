@@ -13,7 +13,9 @@ chunked loss (lora_loss.py) when the model's head allows it, packed rows (lora_p
 transformers keeps the examples apart (else length-grouped padded batches), selective recomputation
 (lora_recompute.py), the optimizer, Liger, Unsloth's loader, or CarlEgid's own kernels (carlegid_triton: the plan's
 "kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path.
-With a search (lora_search.py) every epoch's validation loss goes to metrics/eval_curve.jsonl and a trial worse
+FEAT-9: hyper "objective" dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is
+the same model with the adapter off, the rewards are logged beside the loss. With a search (lora_search.py) every
+epoch's validation loss goes to metrics/eval_curve.jsonl and a trial worse
 than the best one so far stops early. UNS-4: the owner's hyperparameter overrides (plan.json "hyper": dropout, target
 modules, DoRA, RS-LoRA, LoftQ, schedule, warmup, weight decay, clipping) apply only when given; an absent one keeps
 the value of before. UNS-10: plan.json "logging" adds the TensorBoard / offline W&B callback (lora_scalars.py).
@@ -258,8 +260,14 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     model.print_trainable_parameters()
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
-    train = encode(load_examples(job["data_dir"], "train.jsonl"), tokenizer, plan["seq_len"])
-    validation = encode(load_examples(job["data_dir"], "validation.jsonl"), tokenizer, plan["seq_len"])
+    hyper = job.get("hyper") or {}
+    dpo = hyper.get("objective") == "dpo"                               # FEAT-9: pairs, lora_dpo.py
+    if dpo:
+        from lora_dpo import DEFAULT_BETA, collate_pairs, dpo_loss, encode_pairs
+        beta = float(hyper.get("dpo_beta", DEFAULT_BETA))
+    shape = encode_pairs if dpo else encode
+    train = shape(load_examples(job["data_dir"], "train.jsonl"), tokenizer, plan["seq_len"])
+    validation = shape(load_examples(job["data_dir"], "validation.jsonl"), tokenizer, plan["seq_len"])
     if not train:
         print("No usable training example after rendering", flush=True)
         return guard.record_exit(Decision(files.STOP, "no usable training example"))
@@ -280,11 +288,13 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         print(f"Plain path kept: {why or 'no boundary-aware packed attention in this transformers'}", flush=True)
     if packed:
         model.config.use_cache = False                                  # a cache disables the document masks
-    train, batch_size = batches(train, plan, packed)
+    train, batch_size = (train, plan["batch_size"]) if dpo else batches(train, plan, packed)
     files.update_json(run_dir / files.PROGRESS, options={"chunked_loss": chunked, "packing": packed,
                       "allocator": allocator, "backend": plan.get("backend", "peft"), "kernels": kernels})
 
     def collate(batch: list[dict]) -> dict:
+        if dpo:
+            return collate_pairs(batch, tokenizer.pad_token_id, torch)
         if "examples" in batch[0]:
             return flatten(batch)
         width = max(len(item["input_ids"]) for item in batch)
@@ -295,20 +305,42 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                                                 for i in batch])}
 
     trained = [0]                                                    # tokens with a label since the last step
+    preference: dict = {}                                            # DPO: the last step's rewards, logged with it
     pruned, finished = [False], [False]                          # finished: the last evaluate() is not an epoch
 
     class GuardedTrainer(Trainer):
         def training_step(self, model, inputs, *args, **kwargs):
-            trained[0] += int((inputs["labels"][..., 1:] != -100).sum())     # shifted labels: the tokens learned
+            if dpo:
+                trained[0] += int(inputs["answer_mask"].sum())               # the answers' tokens of both sides
+            else:
+                trained[0] += int((inputs["labels"][..., 1:] != -100).sum())   # shifted labels: the tokens learned
             return super().training_step(model, inputs, *args, **kwargs)
 
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            if dpo:
+                with self.accelerator.autocast():
+                    loss, metrics = dpo_loss(self.accelerator.unwrap_model(model), inputs, beta, torch)
+                preference.update(metrics)
+                return (loss, {"loss": loss}) if return_outputs else loss
             if not chunked:
                 return super().compute_loss(model, inputs, return_outputs, num_items_in_batch)
             items = num_items_in_batch if self.model_accepts_loss_kwargs else None     # as the HF loss would
             with self.accelerator.autocast():
                 loss = causal_lm_loss(self.accelerator.unwrap_model(model), inputs, num_items_in_batch=items)
             return (loss, {"loss": loss}) if return_outputs else loss
+
+        def prediction_step(self, model, inputs, prediction_loss_only, ignore_keys=None):
+            if not dpo:
+                return super().prediction_step(model, inputs, prediction_loss_only, ignore_keys)
+            inputs = self._prepare_inputs(inputs)
+            with torch.no_grad():
+                loss = self.compute_loss(model, inputs)
+            return loss.detach(), None, None
+
+        def log(self, logs, *args, **kwargs):
+            if dpo and "loss" in logs and preference:
+                logs = {**logs, **preference}                        # the rewards beside the loss (charts, logs)
+            return super().log(logs, *args, **kwargs)
 
     class Guard(TrainerCallback):
         decision = GO

@@ -2359,6 +2359,33 @@ export type HubOverview = {
   [key: string]: any;
 };
 
+export type HubPublishJob = {
+  error: string;
+  id: string;
+  repo_id: string;
+  seconds: number;
+  started: number;
+  state: string;
+  total: number;
+  url: string;
+  [key: string]: any;
+};
+
+/** FEAT-4: what a publish would send (engine/domains/science/mlresearch/model_hub/publish.py plan). */
+export type HubPublishPlan = {
+  card: string;
+  files: Array<Record<string, any>>;
+  kind: string;
+  personal_data: Array<Record<string, any>>;
+  private: boolean;
+  repo_id: string;
+  source: string;
+  token: Record<string, any>;
+  total: number;
+  url: string;
+  [key: string]: any;
+};
+
 /** A repository: facts, files, quantisation choices with their estimates, custom code, pickle files. */
 export type HubRepo = {
   choices: Array<Record<string, any>>;
@@ -4022,18 +4049,6 @@ export type ProviderTest = {
   [key: string]: any;
 };
 
-export type PublishBody = {
-  base_version?: number | null;
-  capabilities?: Record<string, any> | Array<string> | null;
-  description?: string | null;
-  files?: Array<EngineApiRoutesFilesArtifactsFileBody>;
-  folder?: string | null;
-  force?: boolean;
-  label?: string;
-  title?: string | null;
-  [key: string]: any;
-};
-
 export type PublishedVersion = {
   version: number;
   [key: string]: any;
@@ -5634,6 +5649,7 @@ export type UsageStatistics = {
   days: number;
   per_day: Array<Record<string, any>>;
   per_model: Array<Record<string, any>>;
+  per_user?: Array<Record<string, any>>;
   tools: Array<Record<string, any>>;
   totals: Record<string, any>;
   [key: string]: any;
@@ -5911,6 +5927,18 @@ export type EngineApiRoutesFilesArtifactsFileBody = {
   [key: string]: any;
 };
 
+export type EngineApiRoutesFilesArtifactsPublishBody = {
+  base_version?: number | null;
+  capabilities?: Record<string, any> | Array<string> | null;
+  description?: string | null;
+  files?: Array<EngineApiRoutesFilesArtifactsFileBody>;
+  folder?: string | null;
+  force?: boolean;
+  label?: string;
+  title?: string | null;
+  [key: string]: any;
+};
+
 export type EngineApiRoutesFilesArtifactsRestoreBody = {
   version: number;
   [key: string]: any;
@@ -6117,6 +6145,18 @@ export type EngineApiRoutesSystemModelHubFileBody = {
   file: string;
   kind?: string;
   repo: string;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesSystemModelHubPublishBody = {
+  accept_warnings?: boolean;
+  adapter?: boolean;
+  base_model?: string;
+  kind?: string;
+  method?: string;
+  private?: boolean;
+  repo_id: string;
+  source: string;
   [key: string]: any;
 };
 

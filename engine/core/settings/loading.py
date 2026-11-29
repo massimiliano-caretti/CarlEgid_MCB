@@ -126,6 +126,8 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     "webhooks": {"enabled": False, "max_attempts": 3, "timeout_s": 10, "max_report_chars": 2000},
     # FEAT-7: the automations kept in a Git repository (engine/assistant/scheduler/automation_git.py): off
     "automation_git": {"enabled": False, "folder": "", "remote": ""},
+    # FEAT-21: the owner's prices for the usage dashboard's estimated costs ({pattern: [USD/M input, USD/M output]})
+    "usage_prices": {"models": {}},
     # Inbound automation trigger POST /v1/triggers/{id} (engine/api/routes/integrations/triggers.py), with a "trigger" API key
     "triggers": {"max_per_minute": 6, "max_payload_bytes": 16384},
     # `carlegid mcp-serve` (engine/integrations/mcp_server.py): tools offered to MCP clients; empty = a read-only set,

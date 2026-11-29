@@ -2,7 +2,8 @@
 /**
  * The Model Hub page's tabs about this computer (no network):
  *
- *   fineTunedView(client)   the "Fine-tuned" tab: the training runs' adapters, merged GGUF files and Ollama exports
+ *   fineTunedView(client)   the "Fine-tuned" tab: the training runs' adapters, merged GGUF files and Ollama exports,
+ *                           each adapter and file with "Publish…" to Hugging Face (FEAT-4, model_hub_publish.js)
  *   localView(client)       "On this computer": the models folder's entries, each with Scan; a path box scans any
  *                           folder or file; the scan (UNS-23) shows the verdict, the pickle-format files, what would
  *                           run code, the custom code its configuration asks for and the trust_remote_code state of
@@ -29,10 +30,23 @@ async function fill(box, load) {
 
 // ---------------------------------------------------------------- Fine-tuned
 
-function runItem(run) {
+/** "Publish…" of one adapter or model file (FEAT-4, model_hub_publish.js loaded on the click). */
+function publishButton(client, item) {
+  return el("button.button.small", { type: "button", text: t("Publish…"), title: t("To a Hugging Face repository of yours, private by default"),
+    onclick: async () => (await import("./model_hub_publish.js")).openPublish(client, item) });
+}
+
+function runItem(run, client) {
   const parts = [];
-  if (run.adapter) parts.push(el("li", { text: t("LoRA adapter: {path} ({size})", { path: run.adapter.path, size: bytes(run.adapter.size) }) }));
-  for (const model of run.models || []) parts.push(el("li", { text: t("Model file: {path} ({size})", { path: model.path, size: bytes(model.size) }) }));
+  const about = { base_model: run.base_model, method: run.method };
+  if (run.adapter) {
+    parts.push(el("li", {}, [t("LoRA adapter: {path} ({size})", { path: run.adapter.path, size: bytes(run.adapter.size) }), " ",
+      publishButton(client, { ...about, source: run.adapter.path, kind: "model", name: `${run.handle}-lora`, adapter: true })]));
+  }
+  for (const model of run.models || []) {
+    parts.push(el("li", {}, [t("Model file: {path} ({size})", { path: model.path, size: bytes(model.size) }), " ",
+      publishButton(client, { ...about, source: model.path, kind: "model", name: `${run.handle}-gguf` })]));
+  }
   if (run.ollama?.name) parts.push(el("li", { text: t("Ollama model {name}: {status}", { name: run.ollama.name, status: run.ollama.status || "" }) }));
   return el("li.model-hub-run", {}, [
     el("div.model-hub-job-head", {}, [el("strong", { text: run.handle }), el("span.model-hub-job-state", { text: run.status || "" })]),
@@ -46,7 +60,7 @@ export function fineTunedView(client) {
   fill(box, async () => {
     const { runs } = await hubApi.finetuned(client);
     if (!runs.length) return el("p.model-hub-empty", { text: t("No fine-tuned model yet: the Training page makes them.") });
-    return el("ul.model-hub-jobs", {}, runs.map(runItem));
+    return el("ul.model-hub-jobs", {}, runs.map((run) => runItem(run, client)));
   });
   return box;
 }

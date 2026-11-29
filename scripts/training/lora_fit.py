@@ -48,6 +48,16 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any) -> None:
                                         _has_safetensors(model) if hyper.get("loftq") else True)
     if refusal:
         plan.ok, plan.reason = False, refusal
+    elif hyper.get("objective") == "dpo":                # FEAT-9: two sequences per pair (lora_dpo.py)
+        from lora_dpo import DEFAULT_BETA, adjust_plan
+
+        adjusted = adjust_plan(plan.__dict__, hyper.get("dpo_beta", DEFAULT_BETA))
+        kept = {"learning_rate"} & set(hyper) | ({"grad_accum"} if "gradient_accumulation" in hyper else set())
+        plan.__dict__.update({key: value for key, value in adjusted.items()
+                              if key in ("batch_size", "grad_accum", "learning_rate", "packing", "chunked_loss")
+                              and key not in kept})
+        plan.notes = [*getattr(plan, "notes", []), "DPO: half the batch, twice the accumulation (two sequences per "
+                      "pair); the reference is the base with the adapter off (no second copy)"]
 
 
 # --------------------------------------------------------------------------- #

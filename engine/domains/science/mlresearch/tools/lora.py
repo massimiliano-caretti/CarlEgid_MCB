@@ -63,6 +63,10 @@ async def _facts(args: dict, context: ToolContext) -> dict:
     log_to = run_logging.validate(args.get("log_to"))
     base = _existing(args.get("base_model"), context, "base model folder")
     data = _existing(args.get("data"), context, "data folder (train.jsonl / validation.jsonl)")
+    if hyper.get("objective") == "dpo":                     # FEAT-9: pairs of a chosen and a rejected answer
+        report = await asyncio.to_thread(_dpo_data, data)
+        if report["problems"]:
+            raise ValueError(f"DPO data ({report['pairs']} pairs read): " + "; ".join(report["problems"]))
     await asyncio.to_thread(_scanned, base, _sandbox(context).settings)        # UNS-23: before anything loads it
     lora = await asyncio.to_thread(load_train_lora)
     python = training_python(_sandbox(context).settings)
@@ -87,6 +91,22 @@ async def _facts(args: dict, context: ToolContext) -> dict:
     return {"lora": lora, "base": base, "data": data, "python": env.python or python, "env": env,
             "hardware": hardware, "model": model, "dataset": dataset, "plan": plan, "limits": limits,
             "hyper": hyper, "args": args, "logs": logs}
+
+
+def _dpo_data(data: Path) -> dict:
+    """scripts/training/lora_dpo.py check_data (loaded once by path: standard library only)."""
+    import importlib.util
+    import sys
+
+    from engine.domains.science.mlresearch import TRAIN_LORA
+
+    name = "carlegid_lora_dpo"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, TRAIN_LORA.parent / "lora_dpo.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules[name] = module
+    return sys.modules[name].check_data(data)
 
 
 def _scanned(base: Path, settings) -> None:
