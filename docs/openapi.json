@@ -26915,7 +26915,10 @@
     "tags": [
      "library"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/agents/import": {
    "post": {
@@ -27002,7 +27005,10 @@
     "tags": [
      "library"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/agents/{name}/evals": {
    "get": {
@@ -27044,7 +27050,10 @@
     "tags": [
      "library"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/agents/{name}/export": {
    "get": {

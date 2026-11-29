@@ -147,6 +147,7 @@ export class LibraryPanel {
     section.append(el("p.muted", { text: t("Write @name at the start of a message to give it to a custom agent. An agent can only narrow the tools and raise the verification: it never gets a permission you do not have.") }));
     if (!data.enabled) section.append(el("p.error-box", { text: t("Custom agents are off (agent.custom_agents in the settings).") }));
     for (const agent of data.agents) {
+      const score = el("div.memory-item-meta");             // the agent's evaluation (owner): the last mean, a run's progress
       const source = agent.source === "assistant" ? t("assistant") : `${agent.source === "project" ? t("project file") : t("home file")}: ${agent.path}`;
       section.append(el("div.memory-item", {}, [
         el("div.memory-item-header", {}, [
@@ -158,6 +159,8 @@ export class LibraryPanel {
               try { download(`${agent.name}.md`, await this.client.exportAgent(agent.name, conversationId)); }
               catch (error) { showToast(error.message, { error: true }); }
             } }, [icon(ICONS.download)]),
+            this.owner ? el("button.button.small", { text: t("Evaluate"), title: t("Runs the agent on the tasks of data/agent_evals/{name}.jsonl and scores its answers", { name: agent.name }),
+              onclick: () => this.evaluate(agent.name, score) }) : null,
           ]),
         ]),
         el("div.memory-item-description", { text: agent.description || "" }),
@@ -168,7 +171,9 @@ export class LibraryPanel {
           agent.collection ? t("Documents: {collection}", { collection: agent.collection }) : "",
         ].filter(Boolean).join(" · ") }),
         agent.ignored?.length ? el("div.memory-item-meta", { text: t("Not used: {items}", { items: agent.ignored.join(", ") }) }) : null,
+        score,
       ]));
+      if (this.owner) this.lastScore(agent.name, score);
     }
     if (!data.agents.length) section.append(el("p.muted", { text: t("No custom agents yet: create an assistant in Settings or add agent files to .agents/agents of a project.") }));
     for (const error of data.errors || []) {
@@ -187,6 +192,36 @@ export class LibraryPanel {
         } catch (error) { showToast(error.message, { error: true }); }
       } }, [icon(ICONS.plus), t("Import an agent file as an assistant")]));
     }
+  }
+
+  /** The last evaluation's mean of an agent (owner; nothing when it was never evaluated). */
+  async lastScore(name, box) {
+    try {
+      const { evaluations } = await this.client.request(`/api/agents/${encodeURIComponent(name)}/evals`);
+      if (evaluations.length) box.textContent = t("Last evaluation: {score} on {count} tasks ({when})", {
+        score: `${Math.round(evaluations[0].mean * 100)}%`, count: evaluations[0].tasks.length, when: evaluations[0].started_at });
+    } catch { /* no score shown */ }
+  }
+
+  /** An evaluation in the background, its progress in `box` until the mean. */
+  async evaluate(name, box) {
+    let job;
+    try { ({ job } = await this.client.request(`/api/agents/${encodeURIComponent(name)}/eval`, { method: "POST" })); }
+    catch (error) { showToast(error.message, { error: true }); return; }
+    const poll = async () => {
+      let state;
+      try { state = await this.client.request(`/api/agents/eval/${encodeURIComponent(job)}`); } catch { return; }
+      if (state.state === "running") {
+        box.textContent = t("Evaluating: {done} of {total} tasks", { done: state.done, total: state.total || "?" });
+        setTimeout(poll, 2000);
+      } else if (state.state === "finished") {
+        box.textContent = t("Evaluation: {score} on {count} tasks", { score: `${Math.round(state.result.mean * 100)}%`, count: state.result.tasks.length });
+      } else {
+        box.textContent = "";
+        showToast(state.error || t("The evaluation failed"), { error: true });
+      }
+    };
+    poll();
   }
 
   // ------------------------------------------------------------------ prompts
