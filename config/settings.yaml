@@ -1579,6 +1579,7 @@ knowledge:                             # private-document search (Documents pane
   reranker_model: ""                   # "" = detect (sentence-transformers/FlagEmbedding model on disk, or an Ollama *rerank* model)
   rerank_candidates: 24                # fused candidates the reranker reorders (fewer on the CPU)
   ocr: auto                            # scanned PDFs and images: auto (Tesseract, else the vision model when it fits) | tesseract | vision | off
+  pdf_extractor: auto                  # FEAT-22: the text of a PDF: auto (pypdf; a poor text layer read again by Docling when installed, else Poppler's pdftotext in a sandbox: the reading order of columns) | pypdf | pdftotext | docling
   ocr_images: true                     # index images of documents through OCR
   ocr_max_pages: 50                    # scanned pages read per PDF
   ocr_vision_pages_per_run: 40         # pages the vision model reads per indexing run (the rest at the next one)
