@@ -407,6 +407,12 @@ async def attach_delivery_report(services: TurnReview, loop, context, user_text:
         report = build_report(services, loop, context, user_text, recorder, repos=repos)
         if not report["files"]:
             return None
+        proof = (getattr(getattr(loop, "turn_review", None), "card", None) or {}).get("proof")
+        if proof:                                  # CA-3: still the tree the checks ran on? (best-of-N, expert...)
+            from engine.coding.verification import proof as proof_block
+            report["proof"] = await asyncio.to_thread(proof_block.check, proof, _report_root(context))
+            if recorder is not None:
+                recorder.set_part("proof", report["proof"])
         from engine.agents.review.coordinator import attach_card
         await attach_card(services, context.conversation_id, report, emit)
         if recorder is not None:

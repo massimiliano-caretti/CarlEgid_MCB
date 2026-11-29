@@ -132,8 +132,8 @@ def test_the_importer_keeps_a_field_only_when_asked_and_its_keys_of_before(tmp_p
     source.parent.mkdir()
     source.write_text('{"prompt": "p", "response": "r", "meta": {"row": 1}}\n'
                       '{"prompt": "q", "response": "s", "meta": {"row": 2}}\n', encoding="utf-8")
-    plain = ImportOptions()                        # unused, the field is not in the options hashed into the key
-    assert set(plain.to_dict()) == {f.name for f in fields(ImportOptions)} - {"keep_fields"}
+    plain = ImportOptions()                        # unused, the fields are not in the options hashed into the key
+    assert set(plain.to_dict()) == {f.name for f in fields(ImportOptions)} - {"keep_fields", "tags"}
     assert ImportOptions.from_dict(plain.to_dict()) == plain
     kept = import_dataset(source, ImportOptions(keep_fields=("meta",), validation_ratio=0), out=tmp_path / "with")
     dropped = import_dataset(source, ImportOptions(validation_ratio=0), out=tmp_path / "without")

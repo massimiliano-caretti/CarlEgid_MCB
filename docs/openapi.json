@@ -19195,6 +19195,18 @@
       "title": "Cards",
       "type": "array"
      },
+     "proof": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Proof"
+     },
      "run": {
       "$ref": "#/components/schemas/RunInfo"
      },

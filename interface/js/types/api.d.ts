@@ -4529,6 +4529,7 @@ export type RunSummary = {
 export type RunView = {
   available: Record<string, any>;
   cards: Array<any>;
+  proof?: Record<string, any> | null;
   run: RunInfo;
   state: Record<string, any>;
   timeline: Array<any>;

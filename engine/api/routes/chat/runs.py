@@ -277,9 +277,12 @@ def run_view(services: ChatAgenda, conversation_id: str, run_id: str) -> dict | 
                "model": stored.get("model"), "coding": stored["coding"], "steps": stored.get("steps") or 0,
                "checkpoint": (state.get("checkpoint") or {}).get("id"), "resumed_from": stored.get("resumed_from")}
     timeline.sort(key=lambda e: (e.get("at") or 0, e.get("seq", 0)))
+    report = state.get("report") or next((c for c in cards if c.get("kind") == "delivery_report"), None)
     return {
         "run": run, "timeline": timeline, "state": state, "summary": _summary(timeline), "traces": traces,
-        "cards": cards, "report": state.get("report") or next((c for c in cards if c.get("kind") == "delivery_report"), None),
+        "cards": cards, "report": report,
+        # CA-3: the evidence bound to the tree it was proven on, with its state when the turn ended (current / stale)
+        "proof": state.get("proof") or (report or {}).get("proof"),
         "available": {"store": run["source"] == "store", "trace": bool(traces), "transcript": True},
         "notes": [str(n) for n in notes],
     }

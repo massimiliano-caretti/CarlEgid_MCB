@@ -1,0 +1,152 @@
+"""
+CA-3: the proof of a coding turn, bound to the exact tree it was proven on.
+
+The evidence of a turn is already gathered by the verification card (engine/agents/review/card.py): the test runs,
+red -> green, regressions against the baseline, the checks, what was skipped. What it did not say is WHICH files
+the checks ran on: anything run after the card (best-of-N, the expert review, the user's own edits, a later turn)
+changed the tree without a trace. The proof block is that evidence in one structure, with the identity of the
+tree, so a reader (the delivery report, the run API, the CLI, the SDK) can tell whether it still holds.
+
+  tree_id(root)          "git:<sha1>" from HEAD, the diff of the work tree against it (binary, no external diff
+                         driver, no textconv) and the untracked files' contents; "files:<sha1>" from the contents
+                         without git (history.content_hash); "" when it cannot be told (too many files, an error).
+                         About 60 ms on a 8,000-file repository with git, against 0.8 s for the content walk.
+  build(card, session, root)   the proof: tree, verified_at, status, commands (command, exit code, passed /
+                         failed, after the last edit), red_green (proven / ineffective / unproven), regressions,
+                         pre_existing, unchecked (skipped steps, uncovered lines, unmet requirements)
+  check(proof, root)     the proof with "state": current (the tree is the one proven), stale (it changed since),
+                         unknown (no identity to compare)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+GIT_TIMEOUT_S = 10.0
+MAX_UNTRACKED = 2000
+LARGE_FILE_BYTES = 5 * 1024 * 1024
+MAX_COMMANDS = 12
+MAX_ITEMS = 20
+CURRENT, STALE, UNKNOWN = "current", "stale", "unknown"
+
+
+def _git(root: Path, *args: str) -> bytes | None:
+    command = ["git", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-C", str(root), *args]
+    try:
+        done = subprocess.run(command, capture_output=True, timeout=GIT_TIMEOUT_S)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def _git_tree_id(root: Path) -> str:
+    top = _git(root, "rev-parse", "--show-toplevel")
+    head = _git(root, "rev-parse", "HEAD")
+    if top is None or head is None or Path(top.decode().strip()).resolve() != root.resolve():
+        return ""                               # not the top of a repository with a commit: the content walk
+    diff = _git(root, "diff", "--binary", "--no-ext-diff", "--no-textconv", "HEAD")
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    if diff is None or untracked is None:
+        return ""
+    digest = hashlib.sha1(head + b"\0" + diff)
+    names = sorted(name for name in untracked.decode("utf-8", "replace").split("\0") if name)
+    if len(names) > MAX_UNTRACKED:
+        return ""
+    for name in names:
+        path = root / name
+        try:
+            stat = path.stat()
+            if stat.st_size > LARGE_FILE_BYTES:
+                fingerprint = f"size={stat.st_size},mtime={stat.st_mtime_ns}".encode()
+            else:
+                fingerprint = hashlib.sha1(path.read_bytes()).digest()
+        except OSError:
+            continue
+        digest.update(name.encode() + b"\0" + fingerprint)
+    return "git:" + digest.hexdigest()
+
+
+def tree_id(root: Path | str | None) -> str:
+    if not root:
+        return ""
+    root = Path(root)
+    if not root.is_dir():
+        return ""
+    found = _git_tree_id(root) if (root / ".git").exists() else ""
+    if found:
+        return found
+    from engine.coding.verification.history import content_hash
+    try:
+        digest = content_hash(root)
+    except OSError:
+        return ""
+    return f"files:{digest}" if digest else ""
+
+
+def _commands(session: Any) -> list[dict]:
+    evidence = getattr(session, "evidence", None)
+    if evidence is None:
+        return []
+    generation = getattr(session, "generation", 0)
+    rows = []
+    for record in evidence.runs(kind=None):
+        if not record.command:
+            continue
+        rows.append({"command": record.command[:300], "kind": record.kind, "source": record.source,
+                     "exit_code": record.exit_code, "passed": len(record.passed) or int(record.counts.get("passed", 0)),
+                     "failed": len(record.failing()) or int(record.counts.get("failed", 0)),
+                     "timed_out": record.timed_out, "in_copy": record.in_copy, "cached": record.cached,
+                     "after_last_edit": record.edit_generation >= generation})
+    return rows[-MAX_COMMANDS:]
+
+
+def _red_green(card: dict, session: Any) -> dict:
+    report = getattr(session, "last_report", None)
+    proofs: dict[str, list] = {}
+    for item in getattr(report, "proofs", None) or []:        # one {"effective", "ineffective", "unproven"} per run
+        if isinstance(item, dict):
+            for key in ("effective", "ineffective", "unproven"):
+                proofs.setdefault(key, []).extend(item.get(key) or [])
+    rows = card.get("red_green") or []
+    return {"proven": [r["test"] for r in rows if r.get("status") == "proven"][:MAX_ITEMS] or
+            list(proofs.get("effective") or [])[:MAX_ITEMS],
+            "ineffective": [r["test"] for r in rows if r.get("status") == "ineffective"][:MAX_ITEMS] or
+            list(proofs.get("ineffective") or [])[:MAX_ITEMS],
+            "unproven": list(proofs.get("unproven") or [])[:MAX_ITEMS]}
+
+
+def build(card: dict, session: Any, root: Path | str | None) -> dict:
+    """The proof block of the turn (see the module docstring); pure reading plus the tree identity."""
+    tests = card.get("tests") or {}
+    unchecked = [str(row.get("text") or row.get("what") or "")[:200] for row in card.get("skipped") or []]
+    unchecked += [f"lines no test ran: {span}" for span in (card.get("uncovered") or [])[:8]]
+    unchecked += [f"requirement not met: {row.get('text', '')[:160]}" for row in card.get("requirements") or []
+                  if row.get("status") == "unmet"]
+    return {"tree": tree_id(root), "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "status": card.get("status", ""), "level": card.get("level", ""),
+            "tests": {"ran": bool(tests.get("ran")), "after_last_change": bool(tests.get("after_last_change")),
+                      "passed": tests.get("passed", 0), "failed": tests.get("failed", 0),
+                      "full_suite": tests.get("full_suite", "")},
+            "commands": _commands(session), "red_green": _red_green(card, session),
+            "regressions": list(tests.get("regressions") or [])[:MAX_ITEMS],
+            "pre_existing": list(tests.get("pre_existing") or [])[:MAX_ITEMS],
+            "unchecked": [text for text in unchecked if text][:MAX_ITEMS], "state": CURRENT}
+
+
+def check(proof: dict, root: Path | str | None) -> dict:
+    """The proof with its state now: current, stale (the tree changed after it) or unknown."""
+    checked = dict(proof)
+    before = proof.get("tree") or ""
+    now = tree_id(root) if before else ""
+    checked["state"] = UNKNOWN if not (before and now) else CURRENT if now == before else STALE
+    checked["checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return checked
+
+
+__all__ = ["CURRENT", "STALE", "UNKNOWN", "build", "check", "tree_id"]

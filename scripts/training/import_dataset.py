@@ -6,6 +6,7 @@ text-only rows, into a NEW folder of train.jsonl / validation.jsonl that train_l
   python scripts/training/import_dataset.py data.csv --map user=question --map assistant=answer --dry-run
   python scripts/training/import_dataset.py chats.jsonl --base-model ~/models/Qwen3-8B --max-seq 4096
   python scripts/training/import_dataset.py manuals/ --name manuals --out ~/datasets/manuals
+  python scripts/training/import_dataset.py --dataset-info LlamaFactory/data --dataset alpaca_en_demo
 
 --dry-run prints the report and the token preview and writes nothing. The same input with the same options is
 converted once: the next run returns the cached folder at once. An existing folder is never written into. Before the
@@ -37,7 +38,10 @@ ERRORS = (ValueError, OSError)
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Import a dataset or documents for LoRA fine-tuning (a new folder "
                                                  "of train.jsonl / validation.jsonl)")
-    parser.add_argument("source", nargs="+", help="data files, documents or a folder")
+    parser.add_argument("source", nargs="*", help="data files, documents or a folder")
+    parser.add_argument("--dataset-info", default="", help="LlamaFactory's dataset_info.json (or its folder): the "
+                        "source, format, columns and tags of --dataset come from it (CA-6)")
+    parser.add_argument("--dataset", default="", help="the name in --dataset-info (without it: the names listed)")
     parser.add_argument("--out", help="the NEW dataset folder (default: <root>/<name>-<key>)")
     parser.add_argument("--root", help="the datasets folder with the cache index (default: <training_dir>/datasets)")
     parser.add_argument("--format", choices=FORMATS, default="auto")
@@ -81,14 +85,17 @@ def _settings():
                                agent=SimpleNamespace(python_executable=""))
 
 
-def options_of(args: argparse.Namespace) -> ImportOptions:
-    mapping = {}
+def options_of(args: argparse.Namespace, preset: dict | None = None) -> ImportOptions:
+    preset = preset or {}
+    mapping = dict(preset.get("mapping") or {})
     for item in args.map:
         target, _, column = item.partition("=")
         if not column:
             raise ValueError(f"--map {item}: write TARGET=COLUMN")
         mapping[target.strip()] = column.strip()
-    return ImportOptions(format=args.format, mapping=mapping, system_prompt=args.system_prompt, start=args.start,
+    fmt = preset.get("format", args.format) if args.format == "auto" else args.format
+    return ImportOptions(format=fmt, mapping=mapping, tags=dict(preset.get("tags") or {}),
+                         system_prompt=args.system_prompt, start=args.start,
                          end=args.end, validation_ratio=args.validation_ratio, seed=args.seed,
                          keep_given_splits=not args.no_given_splits, dedupe=args.dedupe,
                          near_threshold=args.near_threshold, near_max_rows=args.near_max_rows, max_seq=args.max_seq,
@@ -134,7 +141,20 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     settings = _settings()
     try:
-        options = options_of(args)
+        preset: dict = {}
+        if args.dataset_info:
+            from engine.domains.science.mlresearch.dataset_import import llamafactory
+            if not args.dataset:
+                for row in llamafactory.entries(args.dataset_info):
+                    print(f"{row['name']}: {row['formatting']} {row['file']}"
+                          + (f"  (not imported: {row['problem']})" if row["problem"] else ""))
+                return 0
+            files, preset = llamafactory.read_entry(args.dataset_info, args.dataset)
+            args.source = [str(path) for path in files] + list(args.source)
+            args.name = args.name or args.dataset
+        if not args.source:
+            raise ValueError("give the data files (or --dataset-info with --dataset)")
+        options = options_of(args, preset)
         root = Path(args.root).expanduser() if args.root else default_root(settings)
         arrow_python = args.arrow_python
         if not arrow_python:

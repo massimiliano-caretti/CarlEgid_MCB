@@ -21,6 +21,9 @@ DETECT_SAMPLE = 50
 SHAREGPT_ROLES = {"human": "user", "user": "user", "gpt": "assistant", "assistant": "assistant", "chatgpt": "assistant",
                   "bard": "assistant", "bing": "assistant", "model": "assistant", "system": "system"}
 CHAT_ROLES = ("system", "user", "assistant", "tool")
+# LlamaFactory's speaker tags -> roles (a function call is the assistant's turn, its observation the tool's result)
+TAG_ROLES = {"user_tag": "user", "assistant_tag": "assistant", "system_tag": "system", "observation_tag": "tool",
+             "function_tag": "assistant"}
 MESSAGE_KEYS = ("role", "content", "tool_calls", "name", "tool_call_id")
 # Column pairs read as user / assistant, in the order they are tried
 PAIR_COLUMNS = (("prompt", "response"), ("prompt", "completion"), ("question", "answer"), ("query", "response"),
@@ -36,6 +39,7 @@ class Layout:
     columns: dict[str, str] = field(default_factory=dict)
     evidence: str = ""
     forced: bool = False
+    tags: dict[str, str] = field(default_factory=dict)      # sharegpt: other turn keys and speaker names
 
     @property
     def kind(self) -> str:
@@ -69,6 +73,8 @@ def _record_layout(record: dict) -> Layout | None:
                 columns["input"] = given
             if "system" in record:
                 columns["system"] = "system"
+            if isinstance(record.get("history"), list):          # LlamaFactory: earlier [instruction, answer] pairs
+                columns["history"] = "history"
             return Layout("alpaca", columns, "columns " + ", ".join(columns.values()))
     for user, assistant in PAIR_COLUMNS:
         if user in record and assistant in record:
@@ -81,12 +87,21 @@ def _record_layout(record: dict) -> Layout | None:
     return None
 
 
-def detect(sample: list[dict], forced: str = "auto", mapping: dict[str, str] | None = None) -> Layout:
+def detect(sample: list[dict], forced: str = "auto", mapping: dict[str, str] | None = None,
+           tags: dict[str, str] | None = None) -> Layout:
     """The layout of the import: from the mapping, the forced format, or the majority of the first records."""
     implied = mapping_kind(mapping or {}, forced)
     if implied:
         _check_columns(sample, mapping or {})
-        return Layout(implied, dict(mapping or {}), "the column mapping given", forced=True)
+        return Layout(implied, dict(mapping or {}), "the column mapping given", forced=True, tags=dict(tags or {}))
+    if tags:                                      # other turn keys: the conversations column is the one holding them
+        role = tags.get("role_tag", "from")
+        column = next((key for record in sample[:DETECT_SAMPLE] for key, value in record.items()
+                       if _turns(value) and role in value[0]), "")
+        if not column:
+            raise ImportOptionsError(f"tags: no column holds turns with a {role!r} key ({_columns(sample)})")
+        return Layout("sharegpt", {"conversations": column}, f"column {column!r} holds {role!r} turns", True,
+                      dict(tags))
     votes = Counter()
     found: dict[str, Layout] = {}
     for record in sample[:DETECT_SAMPLE]:
@@ -195,25 +210,48 @@ def _messages(record: dict, layout: Layout) -> tuple[list[dict] | None, str]:
         turns = _turns(record.get(columns["conversations"]))
         if turns is None:
             return None, "no conversation list"
+        tags = layout.tags
+        role_key, content_key = tags.get("role_tag", "from"), tags.get("content_tag", "value")
+        speakers = {**SHAREGPT_ROLES, **{str(tags[key]).lower(): role for key, role in TAG_ROLES.items() if key in tags}}
         out = []
+        system = _text(record.get(columns["system"])) if "system" in columns else ""
+        if system and system.strip():
+            out.append({"role": "system", "content": system})
         for turn in turns:
-            role = SHAREGPT_ROLES.get(str(turn.get("from", "")).lower())
+            role = speakers.get(str(turn.get(role_key, "")).lower())
             if role is None:
-                return None, f"unknown speaker {str(turn.get('from'))[:30]!r}"
-            content = _text(turn.get("value"))
+                return None, f"unknown speaker {str(turn.get(role_key))[:30]!r}"
+            content = _content(turn.get(content_key))
             if content is None:
                 return None, "a turn without text"
             out.append({"role": role, "content": content})
         return out, ""
-    values = {target: _text(record.get(column)) for target, column in columns.items()}
+    values = {target: _text(record.get(column)) for target, column in columns.items() if target != "history"}
     if any(value is None for value in values.values()):
         return None, "a mapped column is not text"
     if layout.format == "alpaca":
+        earlier = _history(record.get(columns["history"])) if "history" in columns else []
+        if earlier is None:
+            return None, "history is not a list of [instruction, answer] pairs"
         user = values["instruction"] + (f"\n\n{values['input']}" if values.get("input", "").strip() else "")
-        pairs = [("system", values.get("system", "")), ("user", user), ("assistant", values["output"])]
+        pairs = [("system", values.get("system", "")), *earlier, ("user", user), ("assistant", values["output"])]
     else:
         pairs = [("system", values.get("system", "")), ("user", values["user"]), ("assistant", values["assistant"])]
     return [{"role": role, "content": text} for role, text in pairs if role != "system" or text.strip()], ""
+
+
+def _history(value) -> list[tuple[str, str]] | None:
+    """alpaca's history column: earlier [instruction, answer] pairs as user / assistant turns (None: malformed)."""
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        return None
+    turns = []
+    for pair in value:
+        if not (isinstance(pair, (list, tuple)) and len(pair) == 2 and all(isinstance(t, str) for t in pair)):
+            return None
+        turns += [("user", pair[0]), ("assistant", pair[1])]
+    return turns
 
 
 def check_messages(messages: list[dict]) -> tuple[str, int]:

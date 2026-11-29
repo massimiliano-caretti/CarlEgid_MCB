@@ -34,6 +34,7 @@ ONCE, within the same shared fix-round budget; they are checked again at the end
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
@@ -548,6 +549,17 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         card["ripple"] = ripple_rows
         if any(row["blocking"] for row in ripple_rows) and card["status"] != "issues":
             card["status"] = "issues"                  # a missing dependency declaration / i18n key is still open
+        if modified:                               # CA-3: the evidence bound to the tree it was proven on
+            from engine.coding.verification import proof as proof_block
+            root = getattr(context, "project_root", None) or getattr(context, "code_root", None)
+            try:
+                card["proof"] = await asyncio.to_thread(proof_block.build, card,
+                                                        _session_of(loop, options.get("verification")), root)
+            except Exception as exc:               # the proof is an extra: the card stays
+                logger.warning("Proof block not built: %s", exc, exc_info=True)
+            recorder = getattr(loop, "task_recorder", None)
+            if recorder is not None and card.get("proof"):
+                recorder.set_part("proof", card["proof"])
         if modified or card_worth_showing(card) or ripple_rows:
             outcome.card = card
             await attach_card(services, conversation_id, card, emit)

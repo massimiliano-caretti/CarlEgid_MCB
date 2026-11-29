@@ -12,12 +12,12 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 338 | core 325, coding 173, llm 108, tools 97, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 9, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
+| agents | 0 | 338 | core 325, coding 175, llm 108, tools 97, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 9, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
 | api | 0 | 226 | core 302, security 108, assistant 77, integrations 77, agents 71, formats 51, llm 43, storage 35, tools 32, domains 28, coding 25, memory 23, app 21, sandbox 10, knowledge 6, maintenance 6 | 3 |
 | app | 0 | 13 | core 35, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 232 | core 163, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
-| coding | 0 | 324 | core 128, agents 44, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
-| domains | 0 | 1194 | tools 694, core 436, formats 266, coding 46, storage 35, security 31, sandbox 26, agents 25, integrations 22, llm 19, assistant 10, knowledge 8, memory 2 | 10 |
+| coding | 0 | 325 | core 128, agents 44, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
+| domains | 0 | 1195 | tools 694, core 436, formats 266, coding 46, storage 35, security 31, sandbox 26, agents 25, integrations 22, llm 19, assistant 10, knowledge 8, memory 2 | 10 |
 | formats | 0 | 360 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 174 | core 185, security 31, agents 22, tools 20, coding 19, storage 19, domains 9, assistant 6, memory 5, formats 4, sandbox 4, knowledge 1 | 10 |
 | knowledge | 0 | 37 | formats 28, core 17, coding 6, agents 3, security 3, tools 3, llm 2, sandbox 2, storage 2 | 9 |
@@ -54,7 +54,7 @@ imports.
 | modes | coding 17, core 10, tools 2, memory 1, storage 1 |
 | prompts | core 6, llm 2, memory 2, storage 2, coding 1 |
 | recipes | core 4, coding 1, tools 1 |
-| review | core 14, coding 12, assistant 1, llm 1, memory 1, tools 1 |
+| review | coding 14, core 14, assistant 1, llm 1, memory 1, tools 1 |
 | runs | core 32, llm 8, coding 7, storage 5, security 1, tools 1 |
 | specialists | core 27, coding 22, tools 15, llm 6, domains 4, security 2, integrations 1, knowledge 1, sandbox 1, storage 1 |
 | strategy | core 28, coding 17, llm 16, security 2, formats 1 |

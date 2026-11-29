@@ -52,7 +52,7 @@ def _layout(head: list[sources.Row], files: list[sources.SourceFile], options: I
         return formats.Layout("text", {"text": "text"}, "document text, cut at natural breaks", True)
     if len(kinds) > 1:
         raise ImportOptionsError("documents and tables in one import: import them separately")
-    return formats.detect([row.record for row in head], options.format, options.mapping)
+    return formats.detect([row.record for row in head], options.format, options.mapping, options.tags)
 
 
 class _Pass:

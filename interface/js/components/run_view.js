@@ -229,6 +229,27 @@ export function renderRepositories(repos) {
   return [el("div.verification-row.muted", { text: t("Click a line to comment on it; the comments go with your next message.") }), ...rows];
 }
 
+/** CA-3: the proof of the turn and whether the files are still the ones the checks ran on. */
+function proofRows(proof) {
+  if (!proof) return [];
+  const tree = String(proof.tree || "").replace(/^(git|files):/, "").slice(0, 10);
+  const state = proof.state === "current"
+    ? el("div.verification-row.ok", { text: t("The checks ran on the files as they are now ({tree})", { tree }) })
+    : proof.state === "stale"
+      ? el("div.verification-row.warn", { text: t("The files changed after the checks: run the tests again before accepting") })
+      : el("div.verification-row.muted", { text: t("Which files the checks ran on cannot be told for this folder") });
+  const redGreen = proof.red_green || {};
+  return [state,
+    ...(proof.commands || []).filter((row) => row.after_last_edit).map((row) => el(`div.verification-row${row.exit_code === 0 && !row.failed ? ".ok" : row.failed || row.timed_out ? ".bad" : ""}`, {}, [
+      el("code", { text: row.command }), " ",
+      el("span.muted", { text: t("exit {code} · {passed} passed, {failed} failing", { code: row.exit_code ?? "?", passed: row.passed, failed: row.failed }) })])),
+    (redGreen.proven || []).length ? el("div.verification-row.ok", { text: t("Failed before the change, passes now: {tests}", { tests: redGreen.proven.join(", ") }) }) : null,
+    (redGreen.ineffective || []).length ? el("div.verification-row.warn", { text: t("Passes on the old code too (proves nothing): {tests}", { tests: redGreen.ineffective.join(", ") }) }) : null,
+    (proof.regressions || []).length ? el("div.verification-row.bad", { text: t("Broken by this change: {tests}", { tests: proof.regressions.join(", ") }) }) : null,
+    (proof.pre_existing || []).length ? el("div.verification-row.muted", { text: t("Already failing before: {tests}", { tests: proof.pre_existing.join(", ") }) }) : null,
+  ];
+}
+
 function cardSection(title, children) {
   const items = children.filter(Boolean);
   return items.length ? el("div.verification-section", {}, [el("div.verification-section-title", { text: title }), ...items]) : null;
@@ -269,6 +290,7 @@ export function renderDeliveryReport(card, context = {}) {
       ...(tests.runs || []).map((run) => el(`div.verification-row${run.ok ? ".ok" : ".bad"}`, {
         text: t("{source}: {passed} passed, {failed} failing", { source: run.source, passed: run.passed, failed: run.failed }),
       }))]),
+    cardSection(t("Proof"), proofRows(card.proof)),
     cardSection(t("Checks"), (card.checks || []).map((item) => el("div.verification-row", { text: t(CHECK_LABELS[item.kind] || item.kind, { count: item.count }), title: item.text || "" }))),
     cardSection(t("Known limits and unverified items"), (card.limits || []).map((item) => el("div.verification-row.warn", {}, [
       el("span", { text: t(LIMIT_LABELS[item.kind] || item.kind) }), item.text ? el("div.muted.verification-quote", { text: item.text }) : null]))),

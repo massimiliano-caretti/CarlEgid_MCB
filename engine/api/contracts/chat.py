@@ -111,6 +111,7 @@ class RunView(Contract):
     state: dict[str, Any]
     cards: list[Any]
     available: dict[str, bool]
+    proof: dict[str, Any] | None = None   # CA-3 (engine/coding/verification/proof.py): tree, commands, red_green...
 
 
 class BackgroundTaskInfo(Contract):
