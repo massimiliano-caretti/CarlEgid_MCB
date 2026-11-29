@@ -101,6 +101,7 @@ NEVER_OFFERED: dict[str, str] = {
                      "coding_harnesses"), "coding work areas: they may hold work not saved anywhere else"),
     "TEMPORARY_CHAT": "the temporary chats' own folders, removed when each chat ends",
     "agent_bridge": "the log of the messages sent to other agents' chats (no texts): it keeps the hourly limit",
+    "auth": "the failed sign-ins of the last minutes (SEC-5): freeing them would lift the limit on password guessing",
     **dict.fromkeys(("chat_history.before_rename.sqlite3", "settings.local.yaml.before-trial-20261020"),
                     "copies the owner kept by hand"),
     **dict.fromkeys(("location_last.json", "llamacpp_calibration.json", "llamacpp_gpu_fit.json", "speculation_speeds.json",

@@ -31,7 +31,8 @@ from engine.storage.database import Database
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{3,32}$")
 MIN_PASSWORD_LENGTH = 6
-SESSION_LIFETIME = timedelta(days=60)
+SESSION_LIFETIME = timedelta(days=14)        # SEC-5: a session unused this long ends (was 60 days)
+SESSION_MAX_AGE = timedelta(days=30)         # SEC-5: and every session ends this long after its sign-in
 LAST_SEEN_UPDATE_INTERVAL = timedelta(minutes=10)
 SESSION_ID_CHARS = 16          # prefix of the token hash used as public session id
 
@@ -255,13 +256,16 @@ class UserStore:
         if not token:
             return None
         rows = self._db.query(
-            "SELECT u.*, s.last_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+            "SELECT u.*, s.last_seen, s.created_at AS signed_in FROM sessions s JOIN users u ON u.id = s.user_id "
+            "WHERE s.token_hash = ?",
             (_token_hash(token),),
         )
         if not rows:
             return None
         last_seen = datetime.fromisoformat(rows[0]["last_seen"])
-        if datetime.now(timezone.utc) - last_seen > SESSION_LIFETIME:
+        signed_in = datetime.fromisoformat(rows[0]["signed_in"])
+        now = datetime.now(timezone.utc)
+        if now - last_seen > SESSION_LIFETIME or now - signed_in > SESSION_MAX_AGE:
             self.delete_session(token)
             return None
         if datetime.now(timezone.utc) - last_seen > LAST_SEEN_UPDATE_INTERVAL:

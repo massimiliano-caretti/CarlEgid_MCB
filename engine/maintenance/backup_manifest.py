@@ -78,6 +78,8 @@ STORES: tuple[Store, ...] = (
     Store("socialscience", EXCLUDE, "the sentiment lexicon downloaded by scripts/install/install_sentiment_resources.sh "
           "(a public resource, downloaded again by the same script)"),
     Store("connectors.json", INCLUDE, "the native connectors set in Settings > Connectors (their secrets are in secrets/)"),
+    Store("auth", EXCLUDE, "the failed sign-ins of the last minutes (SEC-5): only a short-lived rate limit"),
+    Store("audit", INCLUDE, "the audit log's keyed hash chain (SEC-2): restored with the database it vouches for"),
     Store("openapi_connectors.json", INCLUDE, "the connectors imported from an OpenAPI specification (FEAT-5): the "
           "chosen operations, no secret"),
     Store("automations_git", INCLUDE, "the Git history of the automations (FEAT-7): who changed what and when, not "

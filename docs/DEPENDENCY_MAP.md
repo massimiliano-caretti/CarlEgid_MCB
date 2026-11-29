@@ -21,7 +21,7 @@ imports.
 | formats | 0 | 360 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 174 | core 185, security 31, agents 22, tools 20, coding 19, storage 19, domains 9, assistant 6, memory 5, formats 4, sandbox 4, knowledge 1 | 9 |
 | knowledge | 0 | 37 | formats 28, core 16, coding 6, agents 3, security 3, tools 3, llm 2, storage 2 | 9 |
-| maintenance | 0 | 41 | core 48, storage 22, domains 6, coding 5, llm 5, memory 4, formats 3, tools 3, api 2, app 2, integrations 2, sandbox 2, security 2, assistant 1, knowledge 1 | 3 |
+| maintenance | 0 | 42 | core 49, storage 22, domains 6, coding 5, llm 5, memory 4, formats 3, tools 3, api 2, app 2, integrations 2, sandbox 2, security 2, assistant 1, knowledge 1 | 3 |
 | memory | 0 | 59 | core 59, llm 26, storage 20, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 58 | core 54, storage 10, tools 9, sandbox 7, coding 5, agents 2, domains 2, assistant 1 | 13 |
 | tools | 0 | 242 | core 307, formats 226, coding 186, security 56, integrations 55, assistant 48, agents 40, sandbox 33, storage 27, domains 19, knowledge 12, memory 11, llm 5 | 12 |
@@ -244,6 +244,7 @@ imports.
 
 | Part | Imports |
 |---|---|
+| audit_chain | core 1 |
 | audit_log | coding 1, core 1, storage 1 |
 | backup_manager | core 4, storage 1 |
 | backup_manifest | core 1 |

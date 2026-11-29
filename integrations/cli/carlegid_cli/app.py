@@ -58,8 +58,7 @@ class Session:
         self.err = err
         self.model: str | None = args.model
         self.effort: str = args.effort
-        self.language: str | None = args.lang
-        self.agent: str | None = getattr(args, "agent", None)       # a custom agent of CarlEgid (MCPP-D)
+        self.language, self.agent = args.lang, getattr(args, "agent", None)   # agent: a custom agent of CarlEgid
         self.conversation_id: str | None = None
         self.project_id: str | None = None
         self.project_name: str | None = None
@@ -134,10 +133,7 @@ class Session:
             "conversation_id": self.conversation_id, "message": message, "model": self.model,
             "effort": self.effort, "computer_access": True,
         }
-        if self.language:
-            body["language"] = self.language
-        if self.agent:
-            body["agent"] = self.agent
+        body.update({key: value for key, value in (("language", self.language), ("agent", self.agent)) if value})
         if self.plan_field and self.plan_mode:
             body[self.plan_field] = True
         if resume:

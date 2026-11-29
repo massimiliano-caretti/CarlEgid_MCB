@@ -8,6 +8,7 @@ what on this computer is reachable or readable in a way the owner may not know.
   open_sign_up      LAN access on with remote sign-up and no invite code: anyone on the network can make an account
   secret_files      a file of <data>/secrets readable by other users of the computer (not 0600 / owner-only)
   backup_encryption the daily backups not encrypted: a copy of the chats and settings in clear (INFO)
+  audit_chain       SEC-2: the audit log checked against its keyed chain (a row changed or deleted later: WARN)
 
 Read-only, quick (no network): a check that cannot read (no psutil, another platform) says so as INFO.
 """
@@ -86,8 +87,27 @@ def backup_encryption(services: SettingsView) -> dict | None:
                  msg("Turn on backup encryption in Settings > Backup"))
 
 
+def audit_chain_check(services: SettingsView) -> dict | None:
+    """SEC-2: the audit log verified against its keyed chain (changed, deleted or forged rows, removed lines)."""
+    database = getattr(services, "database", None)
+    if database is None:
+        return None
+    from engine.maintenance import audit_chain
+
+    try:
+        report = audit_chain.verify(database)
+    except (OSError, RuntimeError, ValueError) as exc:
+        return check("audit_chain", "security", WARN, msg("Audit log"), msg("Not verified: {error}", error=str(exc)))
+    if report["ok"]:
+        return check("audit_chain", "security", OK, msg("Audit log"),
+                     msg("{count} actions verified, none changed or deleted", count=report["lines"]))
+    return check("audit_chain", "security", WARN, msg("Audit log"),
+                 msg("Altered after it was written: {problems}", problems="; ".join(report["problems"][:3])))
+
+
 def security_checks(services: SettingsView) -> list[dict]:
-    found = [ollama_exposure(), open_sign_up(services), secret_files(services), backup_encryption(services)]
+    found = [ollama_exposure(), open_sign_up(services), secret_files(services), backup_encryption(services),
+             audit_chain_check(services)]
     return [item for item in found if item is not None]
 
 

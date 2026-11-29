@@ -78,6 +78,29 @@ def _key(create: bool) -> bytes | None:
         return key
 
 
+_DERIVED: dict[tuple[str, str], bytes] = {}
+
+
+def derived_key(purpose: str) -> bytes:
+    """A key for one purpose (SEC-2: the audit chain's HMAC) derived from the secrets key, created when missing; kept
+    in memory after the first read. RuntimeError when the secrets key cannot be read."""
+    import hashlib
+    import hmac
+
+    cache_key = (str(key_path()), purpose)
+    if cache_key not in _DERIVED:
+        key = _key(create=True)
+        if key is None:
+            raise RuntimeError(f"the secrets key {key_path()} cannot be read")
+        _DERIVED[cache_key] = hmac.new(key, purpose.encode("utf-8"), hashlib.sha256).digest()
+    return _DERIVED[cache_key]
+
+
+def forget_derived() -> None:
+    """The derived keys read again (a test's own key file, a key replaced by the owner)."""
+    _DERIVED.clear()
+
+
 def is_sealed(text: str) -> bool:
     return text.startswith(PREFIX)
 

@@ -5,17 +5,20 @@ Every execution of a tool is recorded: when, in which chat, for which user,
 with which arguments, with which outcome (ok, error, denied), and who settled it when a permission step did
 (decided_by, S2): "deny rule <rule> (<source>)", "allow rule ...", "ask rule ... -> user", "script callback", "user",
 a grant... (engine/agents/loop/rule_check.audit_label). It makes it always possible to know what CarlEgid did on the
-computer and which automatic decision let it.
+computer and which automatic decision let it. SEC-2: every row is also linked into a keyed hash chain beside the
+database (audit_chain.py), so a row changed or deleted afterwards is found by the doctor.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from engine.core.ids import new_id, utc_now_iso
 from engine.storage.database import Database
 
+logger = logging.getLogger(__name__)
 MAX_ARGUMENTS_CHARS = 2000
 MAX_SUMMARY_CHARS = 500
 MAX_DECIDED_BY_CHARS = 300
@@ -52,14 +55,21 @@ class AuditLog:
         from engine.coding.verification.security.secret_scan import mask_secrets
         shown_arguments = mask_secrets(json.dumps(arguments, ensure_ascii=False)[:MAX_ARGUMENTS_CHARS])[0]
         shown_summary = mask_secrets((summary or "")[:MAX_SUMMARY_CHARS])[0]
+        row = {"id": new_id(), "created_at": utc_now_iso(), "user_id": user_id, "conversation_id": conversation_id,
+               "agent": agent, "tool": tool_name, "arguments": shown_arguments, "outcome": outcome,
+               "summary": shown_summary, "decided_by": (decided_by or None) and decided_by[:MAX_DECIDED_BY_CHARS]}
         with self._db.transaction() as conn:
             conn.execute(
                 """INSERT INTO audit_log (id, created_at, user_id, conversation_id, agent, tool, arguments, outcome, summary,
                    decided_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (new_id(), utc_now_iso(), user_id, conversation_id, agent, tool_name,
-                 shown_arguments, outcome, shown_summary,
-                 (decided_by or None) and decided_by[:MAX_DECIDED_BY_CHARS]),
+                tuple(row[name] for name in ("id", "created_at", "user_id", "conversation_id", "agent", "tool",
+                                             "arguments", "outcome", "summary", "decided_by")),
             )
+        try:                                           # SEC-2: the row linked into the tamper-evident chain
+            from engine.maintenance.audit_chain import link
+            link(self._db, row)
+        except (OSError, RuntimeError, ValueError) as exc:     # never fails the tool call; verify() will say so
+            logger.warning("Audit row %s not chained: %s", row["id"], exc)
 
     def list(self, user_id: str | None, limit: int = 200, tool: str | None = None) -> list[dict[str, Any]]:
         sql = "SELECT * FROM audit_log WHERE user_id IS ?"

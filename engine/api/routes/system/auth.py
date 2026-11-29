@@ -10,8 +10,11 @@ an invite code (UNS-22, engine/security/auth/invites.py), wherever it is used. T
 manages the users from /api/auth/users and the codes from /api/invites.
 """
 
+import json
+import os
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -38,6 +41,7 @@ from engine.core.service_views import AccountData, ConversationStorage
 # Protection against repeated attempts to guess the password (per network address and per user name)
 MAX_FAILED_LOGINS = 8
 FAILED_LOGIN_WINDOW_S = 600
+FAILED_FILE = "failed_logins.json"                    # SEC-5: kept across restarts
 
 router = APIRouter(prefix="/api/auth", tags=["accounts"])
 
@@ -91,12 +95,50 @@ def _login_keys(address: str, username: str) -> tuple[str, str]:
     return f"address:{address}", f"user:{(username or '').strip().lower()}"
 
 
+class FailedLogins(defaultdict):
+    """The recent failed sign-ins by key (monotonic times in memory), also kept in <data>/auth/failed_logins.json
+    with wall-clock times (SEC-5): a restart does not reset the limit."""
+
+    path: Path | None = None
+
+
 def _failed_logins(request: Request) -> dict[str, deque]:
-    """Recent failed sign-ins of this engine, by "address:..." and "user:..." key."""
+    """Recent failed sign-ins of this engine, by "address:..." and "user:..." key (read back from disk once)."""
     state = request.app.state
     if not hasattr(state, "failed_logins"):
-        state.failed_logins = defaultdict(deque)
+        failed = FailedLogins(deque)
+        services = getattr(state, "services", None)
+        if services is not None:
+            failed.path = Path(services.settings.paths.data_dir) / "auth" / FAILED_FILE
+            try:
+                saved = json.loads(failed.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                saved = {}
+            offset = time.monotonic() - time.time()          # wall clock -> this process's monotonic clock
+            for key, moments in (saved.items() if isinstance(saved, dict) else ()):
+                kept = [float(moment) + offset for moment in moments if isinstance(moment, (int, float))
+                        and time.time() - float(moment) <= FAILED_LOGIN_WINDOW_S]
+                if kept:
+                    failed[str(key)].extend(sorted(kept)[-MAX_FAILED_LOGINS:])
+        state.failed_logins = failed
     return state.failed_logins
+
+
+def _save_failed(failed: dict[str, deque]) -> None:
+    path = getattr(failed, "path", None)
+    if path is None:
+        return
+    offset = time.time() - time.monotonic()
+    data = {key: [round(moment + offset, 3) for moment in attempts] for key, attempts in failed.items() if attempts}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(data))
+        os.replace(temporary, path)
+    except OSError:                                    # the limit still holds in memory
+        pass
 
 
 def _check_login_attempts(failed: dict[str, deque], *keys: str) -> None:
@@ -117,6 +159,9 @@ def _record_failed_login(failed: dict[str, deque], *keys: str) -> None:
         failed.pop(key, None)
     for key in keys:
         failed[key].append(now)
+        while len(failed[key]) > MAX_FAILED_LOGINS * 2:      # bounded: only the count within the window matters
+            failed[key].popleft()
+    _save_failed(failed)
 
 
 @router.post("/register", **typed(Registered))
