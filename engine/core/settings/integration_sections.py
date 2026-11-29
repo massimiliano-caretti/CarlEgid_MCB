@@ -175,6 +175,21 @@ class UsagePricesSection:
 
 
 @dataclass
+class LdapSection:
+    """integrations.ldap (FEAT-20): sign-in with the company directory's password; the bind password never here."""
+    enabled: bool = False
+    url: str = ""                                  # ldaps://ldap.example.org (or ldap:// with start_tls)
+    start_tls: bool = False
+    ca_file: str = ""                              # the company's CA certificate when the system does not trust it
+    bind_dn: str = ""                              # CarlEgid's service account ("" = an anonymous search)
+    password_env_var: str = "CARLEGID_LDAP_BIND_PASSWORD"    # or data/secrets/ldap_bind_password
+    base_dn: str = ""
+    user_filter: str = "(uid={username})"          # Active Directory: (sAMAccountName={username})
+    create_accounts: bool = False                  # a directory user without a linked account gets an ordinary one
+    timeout_s: float = 10
+
+
+@dataclass
 class ScimSection:
     """integrations.scim (FEAT-20): the identity provider creates, updates and disables accounts and groups."""
     enabled: bool = False
@@ -302,7 +317,7 @@ INTEGRATION_SECTIONS: dict[str, type] = {
     "discord": DiscordSection, "matrix": MatrixSection, "signal": SignalSection, "email": EmailChannelSection,
     "slack": SlackSection, "teams": TeamsSection, "linear": LinearSection,
     "forge": ForgeSection, "forge_watch": ForgeWatchSection, "webhooks": WebhooksSection, "triggers": TriggersSection,
-    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "oidc": OidcSection, "scim": ScimSection,
+    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "oidc": OidcSection, "scim": ScimSection, "ldap": LdapSection,
     "mcp_serve": McpServeSection, "mcp_bridge": McpBridgeSection, "mcp_web": McpWebSection,
     "package_catalog": PackageCatalogSection, "connectors": ConnectorsSection, "avatar_photo": AvatarPhotoSection,
     "huggingface": HuggingFaceSection,

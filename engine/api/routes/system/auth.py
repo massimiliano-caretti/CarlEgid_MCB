@@ -10,7 +10,9 @@ an invite code (UNS-22, engine/security/auth/invites.py), wherever it is used. T
 manages the users from /api/auth/users and the codes from /api/invites.
 """
 
+import asyncio
 import json
+import logging
 import os
 import time
 from collections import defaultdict, deque
@@ -36,6 +38,8 @@ from engine.security.auth.invites import InviteStore
 from engine.security.auth.user_store import AuthError, TotpRequired
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id
+
+logger = logging.getLogger(__name__)
 from engine.core.service_views import AccountData, ConversationStorage
 
 # Protection against repeated attempts to guess the password (per network address and per user name)
@@ -226,12 +230,32 @@ async def login(body: LoginBody, request: Request, services: ConversationStorage
     except TotpRequired:
         return {"totp_required": True}             # password accepted: the interface now asks for the code
     except AuthError as exc:
-        _record_failed_login(failed, address_key, user_key)
-        raise HTTPException(status_code=401, detail=exc.args[0]) from exc
+        user = await _directory_sign_in(services, body)       # FEAT-20: the company directory's password (LDAP)
+        if user is None:
+            _record_failed_login(failed, address_key, user_key)
+            raise HTTPException(status_code=401, detail=exc.args[0]) from exc
+        if user == "totp":
+            return {"totp_required": True}
     # Only this account's counter is cleared: signing in to one's own account does not reset the attempts made
     # from the same address against the others
     failed.pop(user_key, None)
     return {"user": user, "token": _new_session(services, request, user)}
+
+
+async def _directory_sign_in(services: ConversationStorage, body: "LoginBody"):
+    """The account the LDAP directory vouches for, "totp" when its code is needed, None (the reason logged)."""
+    from engine.security.auth import ldap_auth
+
+    if not ldap_auth.enabled(services.settings):
+        return None
+    try:
+        return await asyncio.to_thread(ldap_auth.sign_in, services, services.settings, body.username, body.password,
+                                       body.code)
+    except TotpRequired:
+        return "totp"
+    except (ldap_auth.LdapRefused, AuthError) as exc:
+        logger.info("Directory sign-in refused for %r: %s", body.username[:64], exc)
+        return None
 
 
 @router.post("/logout", **typed(SignedOut))

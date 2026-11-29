@@ -131,6 +131,10 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # FEAT-20: sign-in with an OpenID Connect provider (engine/security/auth/oidc.py): off
     # FEAT-20: SCIM 2.0 provisioning by the identity provider (engine/security/auth/scim.py): off
     "scim": {"enabled": False, "token_env_var": "CARLEGID_SCIM_TOKEN"},
+    # FEAT-20: sign-in with the company directory's password (engine/security/auth/ldap_auth.py): off
+    "ldap": {"enabled": False, "url": "", "start_tls": False, "ca_file": "", "bind_dn": "",
+             "password_env_var": "CARLEGID_LDAP_BIND_PASSWORD", "base_dn": "", "user_filter": "(uid={username})",
+             "create_accounts": False, "timeout_s": 10},
     "oidc": {"enabled": False, "label": "", "issuer": "", "client_id": "", "secret_env_var": "CARLEGID_OIDC_CLIENT_SECRET",
              "scopes": "openid email profile", "create_accounts": False, "allowed_domains": []},
     # Inbound automation trigger POST /v1/triggers/{id} (engine/api/routes/integrations/triggers.py), with a "trigger" API key

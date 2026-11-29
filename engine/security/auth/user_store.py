@@ -115,15 +115,25 @@ class UserStore:
             raise AuthError(msg("Wrong user name or password"))
         if "disabled" in rows[0].keys() and rows[0]["disabled"]:        # FEAT-20: deactivated by the provider
             raise AuthError(msg("This account is disabled: ask the owner"))
-        if rows[0]["totp_enabled"]:
+        self._check_code(rows[0], code)
+        return _user_to_dict(rows[0])
+
+    def _check_code(self, row, code: str | None) -> None:
+        if row["totp_enabled"]:
             if not code:
                 raise TotpRequired(msg("Enter the code from your authenticator app"))
-            counter = totp.matching_counter(rows[0]["totp_secret"], code)
+            counter = totp.matching_counter(row["totp_secret"], code)
             # A code works once: the same (or an older) code cannot sign in again within its validity window
-            if counter is None or counter <= self._last_totp_counter.get(rows[0]["id"], -1):
+            if counter is None or counter <= self._last_totp_counter.get(row["id"], -1):
                 raise AuthError(msg("Wrong authenticator code"))
-            self._last_totp_counter[rows[0]["id"]] = counter
-        return _user_to_dict(rows[0])
+            self._last_totp_counter[row["id"]] = counter
+
+    def second_step(self, user_id: str, code: str | None) -> None:
+        """FEAT-20: the account's own two-step code after a sign-in the directory vouched for (LDAP)."""
+        rows = self._db.query("SELECT * FROM users WHERE id = ?", (user_id,))
+        if not rows:
+            raise AuthError(msg("Wrong user name or password"))
+        self._check_code(rows[0], code)
 
     # ------------------------------------------------------------------ #
     # Two-step sign-in (TOTP)

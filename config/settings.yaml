@@ -2172,6 +2172,17 @@ integrations:
     enabled: false                     # false = nothing written; the switch is in an automation's History
     folder: ""                         # "" = data/automations_git
     remote: ""                         # a remote to push to and review by pull request ("" = none, nothing leaves)
+  ldap:                                # sign-in with the company directory's password (FEAT-20, LDAP / Active Directory)
+    enabled: false                     # off: a password that is not the CarlEgid account's own is never checked with a directory
+    url: ""                            # ldaps://ldap.example.org (a plain ldap:// only with start_tls: never a password in clear)
+    start_tls: false                   # ldap:// upgraded to TLS before any password (StartTLS); ldaps:// needs none
+    ca_file: ""                        # the company's CA certificate, when the system does not trust it already
+    bind_dn: ""                        # CarlEgid's service account, e.g. cn=carlegid,ou=services,dc=example,dc=org ("" = anonymous search)
+    password_env_var: CARLEGID_LDAP_BIND_PASSWORD   # or data/secrets/ldap_bind_password
+    base_dn: ""                        # where the people are, e.g. ou=people,dc=example,dc=org
+    user_filter: "(uid={username})"    # Active Directory: (sAMAccountName={username}); {username} is escaped (RFC 4515)
+    create_accounts: false             # true: a directory user without a linked account gets an ordinary one
+    timeout_s: 10
   scim:                                # the identity provider provisions accounts and groups (FEAT-20, SCIM 2.0)
     enabled: false                     # its endpoint: http(s)://<host>:8780/scim/v2, from the local network only
     token_env_var: CARLEGID_SCIM_TOKEN # or data/secrets/scim_token: the provider's bearer token (32+ characters)
