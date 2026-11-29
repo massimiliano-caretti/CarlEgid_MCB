@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 
 from engine.api.contracts import typed
 from engine.api.contracts.activity import (
-    AuditEntry, BackupCreated, BackupEncryption, BackupEntry, BackupRestored, Notification, RunningJobEntry
+    AuditEntry, BackupCreated, BackupEncryption, BackupEntry, BackupRestored, Notification, RunningJobEntry,
+    SecretSealing,
 )
 from engine.api.contracts.chat import Ok
 from engine.api.contracts.records import Deleted, Task
@@ -126,11 +127,17 @@ async def create_briefing(body: BriefingBody, access: Access = Depends(get_acces
 
 @router.patch("/tasks/{task_id}", **typed(Task))
 async def toggle_task(task_id: str, body: EnabledBody, user_id: str | None = Depends(current_user_id),
-                      services: Scheduling = Depends(get_services)):
+                      services: ChatAgenda = Depends(get_services)):
     task = services.scheduler.tasks.get(task_id)
     if not task or task["user_id"] != user_id:
         raise HTTPException(status_code=404, detail=msg("Task not found"))
-    return services.scheduler.tasks.set_enabled(task_id, body.enabled)
+    changed = services.scheduler.tasks.set_enabled(task_id, body.enabled)
+    if task.get("skill_id"):                              # an automation: the change in its Git history (FEAT-7)
+        from engine.assistant.scheduler import automation_git
+
+        user = services.users.get(user_id) if user_id and getattr(services, "users", None) else None
+        await automation_git.keep_version(services, changed, user, "resume" if body.enabled else "pause")
+    return changed
 
 
 @router.delete("/tasks/{task_id}", **typed(Deleted))
@@ -190,6 +197,40 @@ async def list_backups(services: BackupAccess = Depends(get_services)):
 async def backup_encryption(services: BackupAccess = Depends(get_services)):
     """Whether the backups are encrypted and where the passphrase comes from (never the passphrase itself)."""
     return services.backups.encryption()
+
+
+class SealBody(BaseModel):
+    enabled: bool
+
+
+def _seal_state(services: BackupAccess) -> dict:
+    from engine.core.platform import secret_seal
+    return {"enabled": bool(getattr(services.settings.safety, "seal_secrets", False)),
+            "key_path": str(secret_seal.key_path()), "key_exists": secret_seal.key_path().is_file()}
+
+
+@router.get("/secrets/sealing", dependencies=[Depends(require_owner)], **typed(SecretSealing))
+async def secret_sealing(services: BackupAccess = Depends(get_services)):
+    """Whether the credentials of data/secrets are sealed at rest, and where the key is (never the key)."""
+    return _seal_state(services)
+
+
+@router.put("/secrets/sealing", dependencies=[Depends(require_owner)], **typed(SecretSealing))
+async def set_secret_sealing(body: SealBody, services: BackupAccess = Depends(get_services)):
+    """The owner's switch: written into settings.local.yaml, applied at once, every file of data/secrets converted."""
+    from engine.api.routes.system.invites import _settings_file
+    from engine.core.platform import secret_seal
+    from engine.core.settings.local_edit import write_local_values
+
+    try:
+        await asyncio.to_thread(write_local_values, [(("safety", "seal_secrets"), body.enabled)], _settings_file(),
+                                services.settings.paths.data_dir / "settings_backups", "seal-secrets")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=exc.args[0]) from None
+    services.settings.safety.seal_secrets = body.enabled
+    counts = await asyncio.to_thread(secret_seal.convert_folder, services.settings.paths.data_dir / "secrets",
+                                     body.enabled)
+    return {**_seal_state(services), **counts}
 
 
 @router.post("/backups", dependencies=[Depends(require_owner)], **typed(BackupCreated))

@@ -16,7 +16,7 @@
  */
 
 import { t } from "../i18n/index.js";
-import { DEFAULT_PREFERENCES, appState } from "../state/app_state.js";
+import { appState } from "../state/app_state.js";
 import { EFFORT_LEVELS } from "../state/effort_levels.js";
 import { featureOn } from "../state/features.js";
 import { el, icon } from "../utils/dom.js";
@@ -101,7 +101,7 @@ export function toolSections() {
       { label: t("Internet MCP servers (Agents-W)"), svg: LUCIDE.cable, checked: state.mcpOn, hidden: !state.mcpShown,
         toggle: () => clickAndWait(targets.mcp(), () => toolState().mcpOn) },
       { label: t("Think harder"), svg: LUCIDE.brain, checked: DEEP_EFFORTS.includes(state.effort),
-        hint: t("On: the Deep effort (strongest model, reasoning, verification); off: Auto"),
+        hint: t("On: the High effort (strongest model, reasoning, verification); off: Auto"),
         toggle: (on) => { setEffort(on ? "deep" : "auto"); return on; } },
       { label: t("Effort"), control: selectOf(EFFORT_LEVELS.map((level) => ({ value: level.value, text: t(level.label),
         title: t(level.title) })), state.effort, t("How much effort to put into the answer"), setEffort) },
@@ -139,11 +139,7 @@ export function toolPills(state = toolState()) {
   const pills = [];
   const artifact = artifactKindPill();                           // the kind the next message makes (one message)
   if (artifact) pills.push(artifact);
-  const level = EFFORT_LEVELS.find((item) => item.value === state.effort);
-  if (state.effort !== DEFAULT_PREFERENCES.effort && level) {
-    pills.push({ key: `effort:${state.effort}`, label: t("Effort: {level}", { level: t(level.label) }), svg: LUCIDE.brain,
-      title: t(level.title), off: () => appState.setPreference("effort", DEFAULT_PREFERENCES.effort) });
-  }
+  // No effort pill: the effort has its own pill beside the model, always shown (composer_menus.js, 2026-11-28)
   const style = (appState.get("outputStyles") || []).find((item) => item.id === state.style);
   if (state.style !== "default" && style) {
     pills.push({ key: `style:${state.style}`, label: style.builtin ? t(style.label) : style.label, svg: LUCIDE.penLine,

@@ -142,6 +142,11 @@ export class Composer {
     this.commandsButton = el("button.icon-button.commands-button", { type: "button", title: t("Commands"),
       "aria-label": t("Commands"), onclick: () => this.openCommands() },
       [icon('<rect width="18" height="18" x="3" y="3" rx="2"/><line x1="9" x2="15" y1="15" y2="9"/>')]);
+    // "@" in the same square, as the VS Code panel's (the owner, 2026-11-28): writes "@" at the caret, which opens the
+    // agents' list at the start of the box (with @file / @folder) and the file / folder kinds after other text
+    this.mentionButton = el("button.icon-button.mention-button", { type: "button", title: t("Add context or an agent (@)"),
+      "aria-label": t("Add context or an agent (@)"), onclick: () => this.openMention() },
+      [icon('<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="12" cy="12" r="2.4"/><path d="M14.4 12v.9a1.7 1.7 0 0 0 3.4 0V12a5.8 5.8 0 1 0-2.3 4.6"/>')]);
     this.sendButton = el("button.send-button", { title: t("Send"), "aria-label": t("Send") }, [icon(ICONS.send)]);
     this.arenaControl = new ArenaControl();       // "Try N approaches": the next message runs as an Arena
     this.artifactChip = mountArtifactChip(this);   // the artifact open beside the chat: its id goes with each message
@@ -169,7 +174,7 @@ export class Composer {
       // The text and the microphone on one line, as in Claude (the owner, 2026-11-16); the icons below a divider
       this.inputLine = el("div.composer-input-line", {}, [this.textarea]),
       el("div.composer-row", {}, [
-        this.powerSlot, this.attachButton, this.commandsButton, this.fileInput, this.templatesButton, this.arenaControl.element, this.cameraButton, this.cameraInput,
+        this.powerSlot, this.attachButton, this.commandsButton, this.mentionButton, this.fileInput, this.templatesButton, this.arenaControl.element, this.cameraButton, this.cameraInput,
         this.windowCaptureButton,
         this.locationButton, this.contextMeter, this.memoryClock, this.vim.indicator, modeChip(),
         el("span.spacer"), this.recordButton, this.voiceNoteButton, this.micButton, this.voiceModeButton, this.stopButton, this.sendButton,
@@ -235,7 +240,7 @@ export class Composer {
     this.readOnly = readOnly;
     this.textarea.disabled = readOnly;
     if (readOnly) { this.toggleTemplates(false); this.slashMenu.close(); this.mentionMenu.close(); this.fileMenu.close(); }
-    [this.attachButton, this.templatesButton, this.cameraButton, this.locationButton, this.recordButton, this.voiceNoteButton, this.micButton, this.voiceModeButton,
+    [this.attachButton, this.mentionButton, this.templatesButton, this.cameraButton, this.locationButton, this.recordButton, this.voiceNoteButton, this.micButton, this.voiceModeButton,
       this.sendButton, this.arenaControl.select].forEach((button) => { button.disabled = readOnly; });
     if (readOnly) this.textarea.placeholder = note;
     else this.updateButtons();
@@ -471,6 +476,20 @@ export class Composer {
   }
 
   /** The commands button: "/" at the start of an empty box opens the command list (the same as typing it). */
+  /** The "@" button: "@" at the caret (a space before it after other text), then the mention lists open. */
+  openMention() {
+    if (this.readOnly) return;
+    const box = this.textarea;
+    const start = box.selectionStart ?? box.value.length;
+    const end = box.selectionEnd ?? start;
+    const before = box.value.slice(0, start);
+    const insert = before && !/\s$/.test(before) ? " @" : "@";
+    box.value = `${before}${insert}${box.value.slice(end)}`;
+    box.focus();
+    box.setSelectionRange(start + insert.length, start + insert.length);
+    this.autosize(); this.updateButtons(); this.mentionMenu.refresh(); this.fileMenu.refresh();
+  }
+
   openCommands() {
     if (this.readOnly) return;
     if (!this.textarea.value.startsWith("/")) this.textarea.value = `/${this.textarea.value}`;

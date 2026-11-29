@@ -15,12 +15,19 @@ all: the runtime bridge of §4 is postMessage to the framing interface.
 
 Caching (cache_control, etag): the libraries (_vendor/), the compiled files (_build/) and the assets are immutable, so
 a second open loads them from the browser's cache; the page itself is revalidated (ETag = sha256, 304 when unchanged).
+
+Compression (gzipped): a text file of 1 KiB or more goes out gzipped to a browser that accepts it (a spreadsheet's
+page, 330 KB, travels as about 70 KB to a shared link or a LAN viewer), under its own ETag; the last compressed files
+are kept in memory, so a page opened again is not compressed again.
 """
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import re
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 
 from engine.assistant.artifacts.kinds import vendored
@@ -139,6 +146,38 @@ def not_modified(if_none_match: str | None, tag: str) -> bool:
     """The browser already holds these bytes (If-None-Match lists the tag, or "*")."""
     given = [part.strip().removeprefix("W/") for part in str(if_none_match or "").split(",")]
     return tag in given or "*" in given
+
+
+COMPRESS_MIN_BYTES = 1024
+_COMPRESSED_KEPT = 64
+_compressed: OrderedDict[str, bytes] = OrderedDict()
+_compressed_lock = threading.Lock()
+
+
+def gzip_tag(tag: str) -> str:
+    """The ETag of the gzipped bytes of a file whose ETag is `tag` (another representation, another validator)."""
+    return tag[:-1] + '-gz"' if tag.endswith('"') else tag + "-gz"
+
+
+def accepts_gzip(data: bytes, mime: str, accept_encoding: str | None) -> bool:
+    """The file is worth gzipping (text, 1 KiB or more) and the browser accepts gzip."""
+    accepted = [part.split(";")[0].strip().lower() for part in str(accept_encoding or "").split(",")]
+    return len(data) >= COMPRESS_MIN_BYTES and is_text(mime) and "gzip" in accepted
+
+
+def gzipped(data: bytes, tag: str) -> bytes:
+    """The gzipped bytes of a file whose ETag is `tag`; the last files compressed are kept by their ETag."""
+    with _compressed_lock:
+        kept = _compressed.get(tag)
+        if kept is not None:
+            _compressed.move_to_end(tag)
+            return kept
+    packed = gzip.compress(data, compresslevel=6, mtime=0)
+    with _compressed_lock:
+        _compressed[tag] = packed
+        while len(_compressed) > _COMPRESSED_KEPT:
+            _compressed.popitem(last=False)
+    return packed
 
 
 def response_headers(policy: str, path: str = "", asset: bool = False, tag: str = "") -> dict[str, str]:

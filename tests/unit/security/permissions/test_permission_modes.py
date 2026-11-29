@@ -174,3 +174,73 @@ def test_the_mode_route_reads_switches_and_refuses_full(isolated_settings):
         cleared = client.put("/api/permission-modes", json={"conversation_id": chat["id"], "profile": ""}).json()
         assert cleared["profile"] == "" and cleared["mode"] == "accept_edits"
         assert client.get("/api/permission-modes", params={"conversation_id": "0" * 32}).status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Auto mode (agent.auto_mode, off by default): Claude Code's Auto, the guardian at level auto for one chat
+# --------------------------------------------------------------------------- #
+
+def test_auto_mode_runs_only_when_it_is_switched_on():
+    off, on = SimpleNamespace(agent=SimpleNamespace(auto_mode=False)), SimpleNamespace(agent=SimpleNamespace(auto_mode=True))
+    assert not modes.auto_enabled(SimpleNamespace()) and not modes.auto_enabled(off) and modes.auto_enabled(on)
+    assert modes.offered(off) == ["ask", "accept_edits", "plan", "full"]
+    assert modes.offered(on) == ["ask", "accept_edits", "plan", "full", "auto"]           # Claude Code's order: last
+    # On: a request for auto runs and is remembered with the chat
+    chosen = modes.turn_mode(request(permission_mode="auto"), {}, False, None, False, auto_on=True)
+    assert chosen.mode == "auto" and chosen.auto and chosen.stored == "auto" and not chosen.accept_edits
+    # Off: asked for or left in a chat, it runs as ask
+    assert modes.turn_mode(request(permission_mode="auto"), {}, False, None, False).mode == "ask"
+    left = modes.turn_mode(request(), {"permission_mode": "auto"}, False, None, False)
+    assert left.mode == "ask" and not left.auto and left.stored == "ask"
+    # A network user and a project preset that ignores "approve all": never auto
+    assert modes.turn_mode(request(permission_mode="auto", restricted=True), {}, False, None, False, auto_on=True).mode == "ask"
+    assert modes.turn_mode(request(permission_mode="auto"), {}, False, None, True, auto_on=True).mode == "ask"
+    assert modes.public_mode({"permission_mode": "auto"}) == "auto"
+    assert modes.public_mode({"permission_mode": "auto"}, auto_on=False) == "ask"
+
+
+def test_a_chat_in_auto_runs_the_guardian_at_level_auto_only_for_itself():
+    from engine.agents.loop import mode_check
+    from engine.security.permissions import guardian
+    from engine.security.permissions.permission_manager import PermissionManager
+
+    manager = PermissionManager({})
+    settings = SimpleNamespace(agent=SimpleNamespace(permission_guardian="off", auto_mode=True))
+
+    def loop_of(conversation):
+        return SimpleNamespace(_services=SimpleNamespace(settings=settings, permissions=manager),
+                               _ctx=SimpleNamespace(conversation_id=conversation))
+
+    tool = SimpleNamespace(name="edit_file")
+    assert mode_check.guardian_for(loop_of("c1"), tool, {}, None, None, "") is None      # guardian off, chat in ask
+    manager.set_auto_mode("c1", True)
+    assert manager.auto_mode("c1") and not manager.auto_mode("c2")
+    assert mode_check.guardian_for(loop_of("c1"), tool, {}, None, None, "") is not None  # the chat in auto
+    assert mode_check.guardian_for(loop_of("c2"), tool, {}, None, None, "") is None      # another chat: as before
+    manager.set_auto_mode("c1", False)
+    assert mode_check.guardian_for(loop_of("c1"), tool, {}, None, None, "") is None
+    assert guardian.AUTO == "auto"
+
+
+def test_the_mode_route_offers_and_accepts_auto_only_when_it_is_on(isolated_settings):
+    from fastapi.testclient import TestClient
+
+    from engine.main import create_app
+
+    with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
+        services = client.app.state.services
+        chat = services.conversations.create_conversation()
+        refused = client.put("/api/permission-modes", json={"conversation_id": chat["id"], "mode": "auto"})
+        assert refused.status_code == 400 and "agent.auto_mode" in refused.json()["detail"]
+        assert "auto_mode" not in client.get("/api/editor/capabilities").json()["features"]
+
+        services.settings.agent.auto_mode = True
+        state = client.get("/api/permission-modes", params={"conversation_id": chat["id"]}).json()
+        assert state["modes"][-1] == "auto"
+        chosen = client.put("/api/permission-modes", json={"conversation_id": chat["id"], "mode": "auto"})
+        assert chosen.status_code == 200 and chosen.json()["mode"] == "auto"
+        assert services.permissions.auto_mode(chat["id"])
+        assert services.conversations.get_conversation(chat["id"])["permission_mode"] == "auto"
+        assert "auto_mode" in client.get("/api/editor/capabilities").json()["features"]
+        client.put("/api/permission-modes", json={"conversation_id": chat["id"], "mode": "ask"})
+        assert not services.permissions.auto_mode(chat["id"])

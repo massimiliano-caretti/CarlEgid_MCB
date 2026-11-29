@@ -25,7 +25,7 @@ from engine.assistant.artifacts.kinds.office_icons import button, icon
 from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool, pdf_printer
 from engine.assistant.artifacts.kinds.theme import json_island, page
-from engine.core.i18n import mark
+from engine.core.i18n import localized, mark, msg
 
 ENTRY = "index.md"
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
@@ -142,8 +142,9 @@ def _office(target: str):
     return run
 
 
-def blank(title: str = "") -> dict[str, str]:
-    return {ENTRY: f"# {title.strip() or 'Untitled'}\n\n"}
+def blank(title: str = "", language: str = "") -> dict[str, str]:
+    name = title.strip() or localized(msg("Untitled"), language)
+    return {ENTRY: f"# {name}\n\n"}
 
 
 EXPORTS = {

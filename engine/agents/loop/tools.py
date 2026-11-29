@@ -126,7 +126,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 or INVALID_ARGUMENTS_KEY in call["arguments"]):
             return False
         try:
-            caution = self._services.guard.for_conversation(self._ctx.conversation_id).decision_for(tool.name, tool.group)
+            caution = self._services.guard.for_conversation(self._ctx.conversation_id).decision_for(
+                tool.name, tool.group, call["arguments"])
             force_ask = caution.force_ask or tool.requires_confirmation(call["arguments"], self._ctx)
             # The same reasons _run_tool_safely asks ALWAYS: outward tools, an exact repeat of an interrupted turn's
             # action, a call sending data off this computer from a confidential chat
@@ -413,7 +414,7 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 return ToolResult.failure(refusal), True
             # Defence against instruction injection: after external content the sensitive actions ask for confirmation
             guard = self._services.guard.for_conversation(self._ctx.conversation_id)
-            caution = guard.decision_for(tool.name, tool.group)
+            caution = guard.decision_for(tool.name, tool.group, call["arguments"])
             # Path permission rules of the user (allow / ask / deny on folders): a deny refuses without asking
             path_rules = getattr(self._services, "path_rules", None)
             paths = (await path_rules.check_async(tool, call["arguments"], self._ctx, offer_folder=not caution.always_ask)
@@ -446,6 +447,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             plan = tool.permission_plan(call["arguments"], self._ctx)   # per-call refinement (e.g. the browser agent)
             if plan is not None and plan.summary:
                 summary = plan.summary
+            if plan is not None and (plan.always_ask or plan.warning):        # e.g. a changed MCP tool (mcp_pinning)
+                always_ask = always_ask or plan.always_ask
+                warning = f"{plan.warning}\n\n{warning}" if warning and plan.warning else (plan.warning or warning)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

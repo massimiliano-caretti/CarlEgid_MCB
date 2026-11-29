@@ -161,6 +161,7 @@ class PermissionManager:
         self._scope_grants: dict[str, set[tuple[str, str]]] = {}   # conversation_id -> (tool, scope) always allowed
         self._full_access: set[str] = set()                # conversations with full access
         self._accept_edits: set[str] = set()               # conversations in accept_edits (permission_modes.py)
+        self._auto_mode: set[str] = set()                  # conversations in auto: the guardian at level auto
         # Normal dialogs left to the destructive guard of the tool (taken by it right before running). Bounded: a call
         # stopped between the two steps leaves its key behind, and the oldest go first
         self._deferred: OrderedDict[tuple[str, str, str], None] = OrderedDict()
@@ -201,6 +202,16 @@ class PermissionManager:
 
     def accepts_edits(self, conversation_id: str) -> bool:
         return conversation_id in self._accept_edits
+
+    def set_auto_mode(self, conversation_id: str, enabled: bool) -> None:
+        """auto (agent.auto_mode on): the loop runs the permission guardian at level auto for this chat (mode_check.py)."""
+        if enabled:
+            self._auto_mode.add(conversation_id)
+        else:
+            self._auto_mode.discard(conversation_id)
+
+    def auto_mode(self, conversation_id: str) -> bool:
+        return conversation_id in self._auto_mode
 
     def is_external(self, tool_name: str) -> bool:
         """An action outside this computer / irreversible that full access does not approve (confirm_external)."""

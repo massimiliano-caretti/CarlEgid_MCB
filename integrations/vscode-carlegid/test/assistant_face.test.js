@@ -13,7 +13,7 @@ const { loadWebview } = require("./support_webview");
 const { createFakeVscode, withFakeVscode, fakeContext } = require("./fake_vscode");
 
 const ROOT = path.join(__dirname, "..");
-const FACE = "vscode-webview://panel/media/carlegid-face.png";
+const FACE = "vscode-webview://panel/media/carlegid.svg";
 
 function avatarOf(turn) {
   const [first, second] = turn.children;
@@ -44,9 +44,9 @@ test("a live answer and a stored answer both open with CarlEgid's face, controls
   assert.ok(turns[1].querySelector(".copy"));
 });
 
-test("the face ships inside the extension, identical to the browser's", () => {
-  const shipped = fs.readFileSync(path.join(ROOT, "media", "carlegid-face.png"));
-  const browser = fs.readFileSync(path.join(ROOT, "..", "..", "interface", "assets", "carlegid-face-192.png"));
+test("the CE mark ships inside the extension, identical to the browser's (no inherited face)", () => {
+  const shipped = fs.readFileSync(path.join(ROOT, "media", "carlegid.svg"));
+  const browser = fs.readFileSync(path.join(ROOT, "..", "..", "interface", "assets", "carlegid.svg"));
   assert.ok(shipped.equals(browser));
 });
 
@@ -74,7 +74,7 @@ test("the chat page carries the face's webview URI and its CSP lets the image lo
       await fake.commands.get("carlegid.newChatPanel")();
       const chat = pages.find((panel) => panel.viewType === "carlegid.chat");
       const html = chat.webview.html;
-      const face = `vscode-resource:${path.join(ROOT, "media", "carlegid-face.png")}`;
+      const face = `vscode-resource:${path.join(ROOT, "media", "carlegid.svg")}`;
       assert.ok(html.includes(`<body data-face="${face}">`));
       const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
       const imgSrc = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("img-src "));
@@ -102,4 +102,15 @@ test("CarlEgid's round face sits just before Send, as the browser's voice button
 test("no face given: no round button, the composer as before", () => {
   const chat = loadWebview();
   assert.equal(chat.byId("voiceFace"), null);
+});
+
+test("an empty chat opens with the CE mark as a turning coin and its MCB badge, as the browser's", () => {
+  const chat = loadWebview({ face: FACE });
+  chat.post({ type: "history", conversationId: "c1", messages: [] });
+  const coin = chat.log.querySelector("welcome-coin");
+  assert.ok(coin, "the coin is on the empty chat");
+  const faces = coin.querySelectorAll("img");
+  assert.equal(faces.length, 8);                                       // face, six layers, back
+  assert.ok(faces.every((img) => img.src === FACE));
+  assert.equal(chat.log.querySelector("welcome-badge").textContent, "MCB");
 });

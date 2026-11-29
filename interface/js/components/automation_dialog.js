@@ -291,6 +291,12 @@ export async function openAutomationEditor(client, taskId, { onOpenConversation,
       onSaved?.(saved);
     },
   });
+  // FEAT-7: who changed it and when, a version restored (automation_history.js, loaded on the click)
+  dialog.footer.prepend(el("button.button", { text: t("History"), title: t("Every change of this automation, with who made it"),
+    onclick: async () => (await import("./automation_history.js")).openAutomationHistory(client, taskId, task.title, (restored) => {
+      dialog.close();
+      onSaved?.(restored);
+    }) }));
 }
 
 /** Deletion: asks whether the linked skill goes too. Resolves to true when something was deleted. */

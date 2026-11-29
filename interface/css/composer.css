@@ -476,7 +476,7 @@ body.model-unloaded .composer-row .icon-button { color: var(--text-muted); }
 
 /* --- Short composer row (8e part B, components/composer_menus.js) ----------------------------------------- */
 .composer:not(.compact-row) :is(.voice-menu-button, .camera-menu-button, .plus-menu-button, .tools-menu-button,
-  .composer-pills, .composer-model-slot) { display: none; }
+  .composer-pills, .composer-model-slot, .effort-menu-button) { display: none; }
 .composer.compact-row :is(.record-button, .voice-note-button, .templates-button, .camera-button, .photo-button,
   .location-button, .window-capture-button, .attach-button, .camera-menu-button) { display: none; }   /* both in the paperclip-and-camera menu */
 .composer.compact-row .arena-select:not(.on) { display: none; }       /* a chosen "Try N" stays visible */

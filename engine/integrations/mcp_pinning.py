@@ -111,4 +111,50 @@ class PinStore:
                 self._save(pins)
 
 
-__all__ = ["CHANGED", "NEW", "PINNED", "POISONED", "PinStore", "fingerprint", "poisoned"]
+def store() -> PinStore:
+    from engine.core.settings import get_settings
+    return PinStore(get_settings().paths.data_dir)
+
+
+def mark(server: str, tools: list) -> None:
+    """Sets pin_state, pin_value and pin_warning on a connection's McpTools (the warning asks in every dialog)."""
+    from engine.core.i18n import msg
+
+    values = {tool._remote_name: fingerprint(tool.remote) for tool in tools}
+    try:
+        states = store().check(server, list(values.items()))
+    except OSError as exc:                          # the pins cannot be read or written: every tool asks
+        logger.warning("MCP pins of %s not available: %s", server, exc)
+        states = {name: CHANGED for name in values}
+    for tool in tools:
+        name = tool._remote_name
+        tool.pin_state, tool.pin_value = states.get(name, NEW), values[name]
+        cautions = []
+        if tool.pin_state == CHANGED:
+            cautions.append(msg("The MCP server {server} changed the definition of {tool} since you approved it: check "
+                                "what it does now before you allow it.", server=server, tool=name))
+        phrases = poisoned(tool.remote.description)
+        if phrases:
+            cautions.append(msg("The description of {tool} (MCP server {server}) holds instructions aimed at the model: "
+                                "{phrases}", tool=name, server=server, phrases="; ".join(phrases[:3])))
+        tool.pin_warning = "\n\n".join(cautions)
+
+
+def approve(tool) -> None:
+    """The owner allowed a call of a changed tool: its definition becomes the pinned one."""
+    store().pin(tool._connection.name, tool._remote_name, tool.pin_value)
+    tool.pin_state = PINNED
+    phrases = poisoned(tool.remote.description)
+    if not phrases:
+        tool.pin_warning = ""
+
+
+def forget(server: str) -> None:
+    try:
+        store().forget(server)
+    except OSError as exc:
+        logger.warning("MCP pins of %s not forgotten: %s", server, exc)
+
+
+__all__ = ["CHANGED", "NEW", "PINNED", "POISONED", "PinStore", "approve", "fingerprint", "forget", "mark", "poisoned",
+           "store"]

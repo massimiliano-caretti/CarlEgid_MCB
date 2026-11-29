@@ -7,6 +7,7 @@ errors and the states (channel, peer, inbound message and file).
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -154,10 +155,24 @@ class SecretStore:
         value = os.environ.get(self._env_var, "").strip() if self._env_var else ""
         if value:
             return value
+        return self.stored()
+
+    def stored(self) -> str:
+        """The value of the file (sealed at rest, engine/core/platform/secret_seal.py; a plain file of before is
+        read and sealed now), "" when there is none or it cannot be opened."""
+        from engine.core.platform import secret_seal
         try:
-            return self.path.read_text(encoding="utf-8").strip()
+            text = self.path.read_text(encoding="utf-8").strip()
         except OSError:
             return ""
+        sealed, wanted = secret_seal.is_sealed(text), secret_seal.enabled()
+        value = (secret_seal.unseal(self._file_name, text) or "") if sealed else text
+        if value and sealed != wanted:                    # the switch changed since it was written: follow it
+            try:
+                self._write(secret_seal.seal(self._file_name, value) if wanted else value)
+            except (OSError, ImportError) as exc:
+                logging.getLogger(__name__).warning("Secret %s not converted: %s", self._file_name, exc)
+        return value
 
     def validate(self, token: str) -> str:
         token = (token or "").strip()
@@ -166,13 +181,17 @@ class SecretStore:
         return token
 
     def save(self, token: str) -> None:
+        from engine.core.platform import secret_seal
         token = self.validate(token)
+        self._write(secret_seal.seal(self._file_name, token) if secret_seal.enabled() else token)
+
+    def _write(self, text: str) -> None:
         self._dir.mkdir(parents=True, exist_ok=True)
         os.chmod(self._dir, 0o700)
         temporary = self._dir / f".{self._file_name}.tmp"
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(token)
+            handle.write(text)
         protect_secret_file(temporary)
         os.replace(temporary, self.path)
 

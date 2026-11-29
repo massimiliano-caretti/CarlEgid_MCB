@@ -147,6 +147,7 @@ function menu(anchor, items, className = "") {
     if (item.icon) row.insertAdjacentHTML("afterbegin", I[item.icon]);
     row.append(el("span", "menu-label", item.label));
     if (item.detail) row.append(el("span", "menu-detail", item.detail));
+    if (item.title) row.title = item.title;          // the longer explanation, on hover
     row.addEventListener("click", () => { closeMenus(); item.run(); });
     list.append(row);
   }

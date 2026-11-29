@@ -3,12 +3,15 @@
  * Settings > Models > llama.cpp: the accelerator of this computer, the llama.cpp builds found on it and the one in
  * use, with a missing build named by its official release asset (GET /api/llamacpp "hardware",
  * engine/llm/backends/llamacpp/hardware.py). Loaded with the llama.cpp section, its texts from the llamacpp page
- * catalog (interface/i18n/pages/llamacpp). Nothing is downloaded from here: the owner fetches a build himself.
+ * catalog (interface/i18n/pages/llamacpp). "Check for an update" (OWN-2) shows the latest official build for this
+ * computer with its files, size and licence; it is downloaded only after the owner's confirmation of that size.
  */
 
 import { t } from "../i18n/index.js";
 import { loadPageCatalog } from "../i18n/page_catalog.js";
 import { el } from "../utils/dom.js";
+import { confirmDialog } from "./dialog.js";
+import { showToast } from "./toast.js";
 
 const BACKEND_NAMES = { cuda: "CUDA", rocm: "ROCm (HIP)", vulkan: "Vulkan", sycl: "SYCL (oneAPI)", metal: "Metal",
   openvino: "OpenVINO", cpu: "CPU" };
@@ -16,11 +19,44 @@ const BACKEND_NAMES = { cuda: "CUDA", rocm: "ROCm (HIP)", vulkan: "Vulkan", sycl
 /** @param {string} backend */
 const backendName = (backend) => BACKEND_NAMES[backend] || backend || "?";
 
+/** @param {number} bytes */
+const megabytes = (bytes) => `${Math.round(bytes / 1048576)} MB`;
+
+/**
+ * "Check for an update": the offer, then one confirmation naming the release, its files and their size.
+ * @param {any} client
+ * @param {HTMLElement} box
+ */
+async function checkUpdate(client, box) {
+  box.replaceChildren(el("p.muted", { text: t("Looking at the official releases…") }));
+  try {
+    const offer = await client.request("/api/llamacpp/update");
+    const files = offer.assets.map((/** @type {any} */ a) => a.name).join(", ");
+    const text = offer.newer
+      ? t("{tag} is available: {files} ({size}, licence {licence}).", { tag: offer.tag, files, size: megabytes(offer.bytes), licence: offer.licence })
+      : t("You have the latest build ({tag}).", { tag: offer.tag });
+    const install = el("button.button.small", { type: "button", text: t("Download and install"), onclick: async () => {
+      if (!(await confirmDialog(t("Install llama.cpp {tag}?", { tag: offer.tag }),
+        t("{files}: {size} from github.com/ggml-org/llama.cpp, checked against the SHA-256 the release lists, unpacked into {target}.",
+          { files, size: megabytes(offer.bytes), target: offer.target }), t("Download and install")))) return;
+      install.setAttribute("disabled", "");
+      try {
+        await client.request("/api/llamacpp/update", { method: "POST", body: { bytes: offer.bytes } });
+        showToast(t("llama.cpp {tag} installed: it is used from the next start of the server", { tag: offer.tag }));
+      } catch (error) { showToast(error.message, { error: true }); install.removeAttribute("disabled"); }
+    } });
+    box.replaceChildren(el("p.muted", { text }), offer.newer ? install : "");
+  } catch (error) {
+    box.replaceChildren(el("p.error-box", { text: error.message }));
+  }
+}
+
 /**
  * @param {HTMLElement} target
  * @param {Record<string, any> | null | undefined} hardware
+ * @param {any} [client]
  */
-export async function renderLlamaCppAccelerator(target, hardware) {
+export async function renderLlamaCppAccelerator(target, hardware, client) {
   if (!hardware) return;
   await loadPageCatalog("llamacpp");
   const accelerators = hardware.accelerators || [];
@@ -56,6 +92,10 @@ export async function renderLlamaCppAccelerator(target, hardware) {
       el("summary", { text: t("Other builds found ({count})", { count: others.length }) }),
       ...others.map((/** @type {any} */ b) => el("p.muted", { text: `${(b.backends || []).map(backendName).join(", ") || "?"} · ${b.path}` })),
     ]));
+  }
+  if (client) {
+    const updateBox = el("div.llamacpp-update");
+    lines.push(el("button.button.small", { type: "button", text: t("Check for an update"), onclick: () => checkUpdate(client, updateBox) }), updateBox);
   }
   target.append(el("div.llamacpp-accelerator", {}, lines));
 }

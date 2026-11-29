@@ -653,6 +653,22 @@ export type AutomationDeleted = {
   [key: string]: any;
 };
 
+export type AutomationGit = {
+  enabled: boolean;
+  folder: string;
+  recorded?: number;
+  remote: boolean;
+  [key: string]: any;
+};
+
+/** FEAT-7: the versions of one automation (empty while integrations.automation_git is off). */
+export type AutomationHistory = {
+  enabled: boolean;
+  owner: boolean;
+  versions: Array<AutomationVersion>;
+  [key: string]: any;
+};
+
 /** What the fast model proposes for "turn this chat into an automation" (automations.normalize_proposal). */
 export type AutomationProposal = {
   allowed_tools: Array<string>;
@@ -670,9 +686,22 @@ export type AutomationProposal = {
   [key: string]: any;
 };
 
+export type AutomationPushed = {
+  result: string;
+  [key: string]: any;
+};
+
 export type AutomationStarted = {
   conversation_id: string;
   started: boolean;
+  [key: string]: any;
+};
+
+export type AutomationVersion = {
+  author: string;
+  date: string;
+  message: string;
+  sha: string;
   [key: string]: any;
 };
 
@@ -1535,6 +1564,11 @@ export type ConnectorGrants = {
   [key: string]: any;
 };
 
+export type ConnectorRemoved = {
+  removed: boolean;
+  [key: string]: any;
+};
+
 /** One catalogue entry with the owner's settings (engine/integrations/connectors/panel.py row). */
 export type ConnectorRow = {
   account: string;
@@ -1724,6 +1758,7 @@ export type CreateBody = {
   icon?: string;
   kind?: string;
   label?: string;
+  language?: string;
   title?: string;
   [key: string]: any;
 };
@@ -2175,6 +2210,11 @@ export type GitState = {
   [key: string]: any;
 };
 
+export type GitSwitchBody = {
+  enabled: boolean;
+  [key: string]: any;
+};
+
 /** One capability this viewer always allows an artifact (or no longer). */
 export type GrantState = {
   always: boolean;
@@ -2515,6 +2555,7 @@ export type InstructionsLint = {
 export type InterfaceConfig = {
   access: ConfigAccess;
   assistant_name: string;
+  auto_mode?: boolean;
   auto_open_canvas_min_lines: number;
   default_model: string;
   default_voice: string;
@@ -2769,6 +2810,29 @@ export type LlamaCppSwitches = {
   restart: Record<string, any>;
   switches: Array<Record<string, any>>;
   version: string;
+  [key: string]: any;
+};
+
+/** OWN-2: the latest official llama.cpp build for this computer (engine/llm/backends/llamacpp/updates.py offer). */
+export type LlamaCppUpdateOffer = {
+  assets: Array<Record<string, any>>;
+  backend: string;
+  bytes: number;
+  installed: number;
+  licence: string;
+  newer: boolean;
+  number: number;
+  release_url?: string;
+  system: string;
+  tag: string;
+  target: string;
+  [key: string]: any;
+};
+
+export type LlamaCppUpdated = {
+  bytes: number;
+  folder: string;
+  installed: string;
   [key: string]: any;
 };
 
@@ -3334,6 +3398,50 @@ export type OllamaTuning = {
   install: string;
   message: string;
   status: string;
+  [key: string]: any;
+};
+
+export type OpenApiImport = {
+  base_url?: string;
+  label?: string;
+  name: string;
+  operations: Array<string>;
+  text?: string;
+  url?: string;
+  [key: string]: any;
+};
+
+export type OpenApiOperation = {
+  method: string;
+  name: string;
+  path: string;
+  summary: string;
+  warning: string;
+  write: boolean;
+  [key: string]: any;
+};
+
+/** FEAT-5: what an OpenAPI specification offers (engine/integrations/connectors/openapi_import.parse). */
+export type OpenApiPreview = {
+  auth: Record<string, any>;
+  base_url: string;
+  operations: Array<OpenApiOperation>;
+  skipped: Array<OpenApiSkipped>;
+  summary: string;
+  title: string;
+  version: string;
+  [key: string]: any;
+};
+
+export type OpenApiSkipped = {
+  name: string;
+  reason: string;
+  [key: string]: any;
+};
+
+export type OpenApiSource = {
+  text?: string;
+  url?: string;
   [key: string]: any;
 };
 
@@ -4271,11 +4379,6 @@ export type Resources = {
   [key: string]: any;
 };
 
-export type RestoreBody = {
-  version: number;
-  [key: string]: any;
-};
-
 export type RestoredFiles = {
   restored: Array<any>;
   [key: string]: any;
@@ -4573,6 +4676,11 @@ export type ScheduleRecipeBody = {
   [key: string]: any;
 };
 
+export type SealBody = {
+  enabled: boolean;
+  [key: string]: any;
+};
+
 export type SearchBody = {
   author?: string;
   cursor?: string;
@@ -4595,6 +4703,17 @@ export type SearchHit = {
 
 export type SecretBody = {
   secret: string;
+  [key: string]: any;
+};
+
+/** Whether the credentials of data/secrets are sealed at rest (safety.seal_secrets) and where the key is. */
+export type SecretSealing = {
+  changed?: number;
+  enabled: boolean;
+  failed?: number;
+  kept?: number;
+  key_exists: boolean;
+  key_path: string;
   [key: string]: any;
 };
 
@@ -5371,6 +5490,13 @@ export type TrainingExportBody = {
   [key: string]: any;
 };
 
+/** FEAT-1: the readings written after byte `since` of a run's metrics/history.jsonl, and the offset to ask next. */
+export type TrainingHistory = {
+  next: number;
+  points: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 /** UNS-10: a run's training-log folders (empty when it wrote none) and the commands to look at them. */
 export type TrainingLogs = {
   commands: Array<string>;
@@ -5494,6 +5620,11 @@ export type UndoBody = {
 
 export type UpdateBody = {
   confirmed?: boolean;
+  [key: string]: any;
+};
+
+export type UpdateRequest = {
+  bytes: number;
   [key: string]: any;
 };
 
@@ -5780,6 +5911,11 @@ export type EngineApiRoutesFilesArtifactsFileBody = {
   [key: string]: any;
 };
 
+export type EngineApiRoutesFilesArtifactsRestoreBody = {
+  version: number;
+  [key: string]: any;
+};
+
 export type EngineApiRoutesFilesDiagramsRenderBody = {
   format?: string | null;
   text: string;
@@ -5811,6 +5947,16 @@ export type EngineApiRoutesIntegrationsAgentsPromptBody = {
 
 export type EngineApiRoutesIntegrationsAgentsRenderBody = {
   values?: Record<string, any>;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesIntegrationsAgentsRestoreBody = {
+  version: number;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesIntegrationsAutomationsRestoreBody = {
+  sha: string;
   [key: string]: any;
 };
 
@@ -5937,6 +6083,11 @@ export type EngineApiRoutesKnowledgeMemoryProfileBody = {
   starters?: Array<string>;
   tools?: Array<string>;
   verification?: string;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesKnowledgeMemoryHistoryRestoreBody = {
+  version: number;
   [key: string]: any;
 };
 

@@ -2,7 +2,7 @@
 UNS-10, the worker side (scripts/training/lora_scalars.py): the cadence keeps the logging under its budget of a
 training step on any machine and narrows again when writes get cheap; a broken sink is dropped without stopping the
 run; W&B is forced offline with its files in the run folder; the callback writes the chosen steps' scalars and every
-evaluation, and nothing at all without logs. The last test is the real HF Trainer on a tiny CPU model with a fake
+evaluation, and without logs only the history of the live charts (FEAT-1). The last test is the real HF Trainer on a tiny CPU model with a fake
 tensorboardX writer (skipped without the training Python).
 """
 
@@ -120,9 +120,22 @@ class Base:
     """The part of transformers' TrainerCallback the callback relies on (its hooks are plain methods)."""
 
 
-def test_no_logs_no_callback(tmp_path):
-    assert scalars.callbacks(Base, tmp_path, {}, None) == []
-    assert scalars.callbacks(Base, tmp_path, {"logging": {"to": "none"}}, None) == []
+def test_without_logs_the_history_of_the_live_charts_is_still_written(tmp_path):
+    """FEAT-1: with "none" the one sink is metrics/history.jsonl (the Training page's live charts)."""
+    clock = Clock()
+    meter = SimpleNamespace(last_tokens=100, last_allocated=256.0, last_used=None)
+    (callback,) = scalars.callbacks(Base, tmp_path, {"logging": {"to": "none"}}, meter, clock)
+    callback.on_train_begin(None, None, None)
+    for step in (1, 2):
+        clock.now += 0.25
+        state = SimpleNamespace(global_step=step)
+        callback.on_step_end(None, state, None)
+        callback.on_log(None, state, None, logs={"loss": 2.0 / step, "learning_rate": 1e-4})
+    callback.on_log(None, SimpleNamespace(global_step=2), None, logs={"eval_loss": 1.5})
+    callback.on_train_end(None, None, None)
+    rows = [json.loads(line) for line in (tmp_path / "metrics" / "history.jsonl").read_text().splitlines()]
+    assert [row["step"] for row in rows] == [1, 2, 2] and rows[0]["train/loss"] == 2.0
+    assert rows[2]["eval/loss"] == 1.5 and all("t" in row for row in rows)
 
 
 def test_the_callback_writes_the_steps_and_every_evaluation(tmp_path, monkeypatch):

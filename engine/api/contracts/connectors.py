@@ -41,6 +41,36 @@ class Connectors(Contract):
     archived_mcp: list[ArchivedMcp]
 
 
+class OpenApiOperation(Contract):
+    name: str
+    summary: str
+    method: str
+    path: str
+    write: bool                  # offered only with the connector's writes on, each call confirmed
+    warning: str                 # its description read like instructions to the model: replaced ("" = none)
+
+
+class OpenApiSkipped(Contract):
+    name: str
+    reason: str
+
+
+class OpenApiPreview(Contract):
+    """FEAT-5: what an OpenAPI specification offers (engine/integrations/connectors/openapi_import.parse)."""
+
+    title: str
+    summary: str
+    version: str
+    base_url: str
+    auth: dict[str, Any]         # kind: bearer | header | query | basic | none (never a secret)
+    operations: list[OpenApiOperation]
+    skipped: list[OpenApiSkipped]
+
+
+class ConnectorRemoved(Contract):
+    removed: bool
+
+
 class ConnectorSignIn(Contract):
     authorization_url: str       # the provider's page the owner's browser opens
     redirect_uri: str            # CarlEgid's page the provider sends the browser back to (registered by the owner)

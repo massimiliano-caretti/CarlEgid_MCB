@@ -13,7 +13,23 @@
 function emptyState() {
   const node = el("div", "welcome");
   const mark = el("div", "welcome-mark");
-  mark.innerHTML = I.shield;
+  mark.setAttribute("aria-hidden", "true");
+  const src = document.body && document.body.dataset ? document.body.dataset.face : "";
+  if (src) {
+    // The CE mark as a coin turning slowly, its MCB badge still, as the browser's (interface/index.html .brand-coin,
+    // the owner, 2026-11-28): the face, six darker layers behind it (its thickness), the back; layers by class (CSP)
+    const coin = el("span", "welcome-coin");
+    for (const name of ["coin-face", "coin-layer z1", "coin-layer z2", "coin-layer z3", "coin-layer z4", "coin-layer z5",
+      "coin-layer z6", "coin-face coin-back"]) {
+      const img = el("img", name);
+      img.src = src;
+      img.alt = "";
+      coin.append(img);
+    }
+    mark.append(coin, el("span", "welcome-badge", "MCB"));
+  } else {
+    mark.innerHTML = I.mark;
+  }
   node.append(mark, el("div", "welcome-title", t("What should CarlEgid do in this project?")),
     el("div", "welcome-hint", t("It sees the open file, the selection and the errors. Type @ to add context, / for commands, Shift+Tab for plan mode.")));
   return node;

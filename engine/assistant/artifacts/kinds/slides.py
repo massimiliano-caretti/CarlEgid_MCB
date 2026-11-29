@@ -30,6 +30,7 @@ from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, mi
 from engine.assistant.artifacts.kinds.slides_model import (JSON_ENTRY, MARKDOWN_ENTRY, MAX_SLIDES, Deck, Outline,
                                                            deck_json, deck_markdown, json_problems, outline, read)
 from engine.assistant.artifacts.kinds.slides_page import render_page
+from engine.core.i18n import localized, msg
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
 # Image uploads on for every deck (the owner, 2026-11-16): the editor's pictures go to the artifact's asset store
@@ -180,9 +181,10 @@ def _missing_odp() -> str | None:
     return _missing_pptx() or office.missing_office()
 
 
-def blank(title: str = "") -> dict[str, str]:
-    name = title.strip() or "Untitled"
-    return {MARKDOWN_ENTRY: f"# {name}\n\nSubtitle\n\n---\n\n# First point\n\n- An idea\n- Another idea\n"}
+def blank(title: str = "", language: str = "") -> dict[str, str]:
+    name, subtitle, point, idea, other = (localized(text, language) for text in (
+        msg("Untitled"), msg("Subtitle"), msg("First point"), msg("An idea"), msg("Another idea")))
+    return {MARKDOWN_ENTRY: f"# {title.strip() or name}\n\n{subtitle}\n\n---\n\n# {point}\n\n- {idea}\n- {other}\n"}
 
 
 EXPORTS = {

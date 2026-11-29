@@ -14,6 +14,10 @@ named permission profiles of agent.permission_profiles.
   plan          the "Plan first" switch (conversation.plan_mode): read-only tools, the answer is a plan to approve
   full          the per-chat "Approve everything" (full access): outward actions, installs, destructive actions,
                 hardware and ask rules still ask, by design; never remembered with the chat (as before), owner only
+  auto          Claude Code's Auto mode, only with agent.auto_mode on (off by default): the permission guardian
+                (guardian.py) runs at level auto for this chat, approving by itself only the low-risk, reversible,
+                in-project requests; everything else gets the dialog as in ask. Remembered with the chat; with
+                agent.auto_mode off it is neither offered nor accepted and a chat left in auto runs as ask
 
 Storage: plan stays conversation.plan_mode; conversations.permission_mode keeps the chat's ask / accept_edits (the
 mode under plan; full is held by the client and sent with each turn). A network user's turn is ask or plan.
@@ -37,9 +41,9 @@ from engine.core.service_views import ConversationStorage
 
 logger = logging.getLogger(__name__)
 
-ASK, ACCEPT_EDITS, PLAN, FULL = "ask", "accept_edits", "plan", "full"
-MODES = (ASK, ACCEPT_EDITS, PLAN, FULL)                 # the order Shift+Tab cycles them
-STORED_MODES = (ASK, ACCEPT_EDITS)                      # conversations.permission_mode
+ASK, ACCEPT_EDITS, PLAN, FULL, AUTO = "ask", "accept_edits", "plan", "full", "auto"
+MODES = (ASK, ACCEPT_EDITS, PLAN, FULL, AUTO)           # the order Shift+Tab cycles them (Claude Code's: auto last)
+STORED_MODES = (ASK, ACCEPT_EDITS, AUTO)                # conversations.permission_mode
 RESTRICTED_MODES = (ASK, PLAN)                          # a network user's turn
 PROFILE_MODES = (ASK, ACCEPT_EDITS, PLAN)
 PROFILE_KEY = "permission_profile"                      # inside a chat's / project's toolbox JSON
@@ -50,6 +54,16 @@ FILE_OP_PROGRAMS = frozenset({"mkdir", "touch", "cp", "mv"})   # accept_edits: c
 # Modes
 # --------------------------------------------------------------------------- #
 
+def auto_enabled(settings: Any) -> bool:
+    """agent.auto_mode: the mode "auto" is offered and accepted (off by default)."""
+    return getattr(getattr(settings, "agent", None), "auto_mode", False) is True
+
+
+def offered(settings: Any) -> list[str]:
+    """The modes the clients may offer, in Shift+Tab order ("auto" only with agent.auto_mode on)."""
+    return [mode for mode in MODES if mode != AUTO or auto_enabled(settings)]
+
+
 def normalise(mode: Any) -> str | None:
     """A known mode name ("acceptEdits" and "default" accepted as Claude Code writes them), else None."""
     if not isinstance(mode, str):
@@ -59,13 +73,16 @@ def normalise(mode: Any) -> str | None:
     return text if text in MODES else None
 
 
-def public_mode(conversation: dict | None) -> str:
-    """The chat's mode as the clients show it: plan when its plan switch is on, else its stored mode."""
+def public_mode(conversation: dict | None, auto_on: bool = True) -> str:
+    """The chat's mode as the clients show it: plan when its plan switch is on, else its stored mode (a stored auto
+    reads as ask when agent.auto_mode is off: auto_on False)."""
     if not conversation:
         return ASK
     if conversation.get("plan_mode"):
         return PLAN
     stored = conversation.get("permission_mode")
+    if stored == AUTO and not auto_on:
+        return ASK
     return stored if stored in STORED_MODES else ASK
 
 
@@ -77,14 +94,16 @@ class TurnMode:
     full_access: bool
     accept_edits: bool
     stored: str                       # written to conversations.permission_mode
+    auto: bool = False                # the guardian at level auto for this chat (agent.auto_mode on)
 
 
 def turn_mode(request: Any, conversation: dict, created: bool, profile: "PermissionProfile | None",
-              full_blocked: bool) -> TurnMode:
+              full_blocked: bool, auto_on: bool = False) -> TurnMode:
     """
     The turn's mode: the request's permission_mode when it sends one, else the legacy switches (plan_mode,
     full_access) over the chat's stored mode. A new chat that asks nothing special starts in its profile's mode. A
-    network user's turn is ask or plan; a project preset that ignores "approve all" also ignores accept_edits.
+    network user's turn is ask or plan; a project preset that ignores "approve all" also ignores accept_edits and
+    auto. auto_on: agent.auto_mode (off: a request or a chat left in auto runs as ask).
     """
     wanted = normalise(getattr(request, "permission_mode", None))
     previous = conversation.get("permission_mode")
@@ -95,10 +114,14 @@ def turn_mode(request: Any, conversation: dict, created: bool, profile: "Permiss
         wanted = profile.mode
     if request.restricted and wanted not in RESTRICTED_MODES:
         wanted = ASK
-    if full_blocked and wanted in (FULL, ACCEPT_EDITS):
+    if full_blocked and wanted in (FULL, ACCEPT_EDITS, AUTO):
         wanted = ASK
+    if wanted == AUTO and not auto_on:
+        wanted = ASK
+    if previous == AUTO and not auto_on:
+        previous = ASK
     stored = wanted if wanted in STORED_MODES else previous if previous in STORED_MODES else ASK
-    return TurnMode(wanted, wanted == PLAN, wanted == FULL, wanted == ACCEPT_EDITS, stored)
+    return TurnMode(wanted, wanted == PLAN, wanted == FULL, wanted == ACCEPT_EDITS, stored, auto=wanted == AUTO)
 
 
 def inside(path: Path | str, root: Path | str) -> bool:

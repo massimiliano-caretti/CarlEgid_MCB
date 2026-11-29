@@ -145,7 +145,7 @@ class ChatPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="${uri(media, "chat.css")}">
 <title>CarlEgid</title></head>
-<body data-face="${uri(media, "carlegid-face.png")}">
+<body data-face="${uri(media, "carlegid.svg")}">
 <header id="header"></header>
 <main id="log" aria-live="polite"></main>
 <footer id="bottom">
@@ -214,9 +214,16 @@ ${scripts}
 
   async models() {
     try {
-      const models = await this.app.client.request("/api/models");
-      return ["auto", ...(models || []).map((m) => m && m.name).filter(Boolean)];
+      const models = ((await this.app.client.request("/api/models")) || []).filter((m) => m && m.name);
+      // What the browser's selector shows next to each model (interface/js/components/model_selector.js)
+      this.modelInfo = Object.fromEntries(models.map((m) => [m.name, {
+        tools: Boolean(m.tools), vision: Boolean(m.vision), thinking: Boolean(m.thinking), tuned: Boolean(m.fine_tuned),
+        remote: m.source === "remote", params: String(m.parameter_size || ""), bytes: Number(m.size_bytes) || 0,
+        context: Number(m.context_length) || 0,
+      }]));
+      return ["auto", ...models.map((m) => m.name)];
     } catch (_) {
+      this.modelInfo = {};
       return ["auto"];
     }
   }
@@ -249,6 +256,7 @@ ${scripts}
       efforts: EFFORTS,
       verificationLevels: VERIFICATION_LEVELS,
       models,
+      modelInfo: this.modelInfo || {},
       busy: this.app.busy,
       features,
       conversationId: this.app.conversationId,

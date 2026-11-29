@@ -33,6 +33,7 @@ from typing import Any
 from engine.core.i18n import msg
 from engine.maintenance.doctor import INFO, OK, WARN, check
 from engine.maintenance.doctor_remote import remote_checks  # noqa: F401  (run_checks reads it from here)
+from engine.maintenance.doctor_security import security_checks  # noqa: F401  (run_checks reads it from here)
 from engine.core.service_views import MessagingChannels, ModelAccess, SettingsView
 
 

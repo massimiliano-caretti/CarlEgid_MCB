@@ -243,7 +243,7 @@ def validate(source: Source) -> list[str]:
     return size_problems(source) + read(source)[2]
 
 
-def blank(title: str = "") -> dict[str, str]:
+def blank(title: str = "", language: str = "") -> dict[str, str]:
     return {ENTRY: json.dumps({"items": [], "background": "dots"})}
 
 

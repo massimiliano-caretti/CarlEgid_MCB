@@ -53,5 +53,11 @@
   "command.signOut": "退出登录",
   "config.caFile": "用于信任引擎 HTTPS 的证书颁发机构 PEM 文件（留空 = CarlEgid 的本地颁发机构，在本机首次连接时固定）",
   "config.companionBrowser": "以小型应用窗口打开 CarlEgid 伙伴窗口的 Chromium 浏览器（Chrome、Chromium、Edge、Brave）：其程序文件（留空 = 本机找到的第一个，否则为默认浏览器）",
-  "config.language": "面板和回答的语言：auto = VS Code 的显示语言；VS Code 为英语时使用系统（键盘）语言。"
+  "config.language": "面板和回答的语言：auto = VS Code 的显示语言；VS Code 为英语时使用系统（键盘）语言。",
+  "config.effort.auto": "自动：CarlEgid 为每个请求选择投入",
+  "config.effort.fast": "低：快速模型，不推理，不做最终检查",
+  "config.effort.normal": "中：CarlEgid 为每个请求选择模型和深度",
+  "config.effort.deep": "高：最强的模型、推理、更多步骤和验证",
+  "config.effort.heavy": "最大：与高相同，然后由评审比较多个回答（慢得多）",
+  "config.allowApproveEverything": "在聊天中提供权限模式“全部批准”（Shift+Tab 和模式菜单）。对外部操作、安装、删除和硬件，CarlEgid 仍会询问。默认关闭，与 Claude Code 的绕过模式相同。"
 }

@@ -6,7 +6,8 @@
  *                       Design, Data, Whiteboard, Voice (a text-to-speech studio) (a kind the engine does not store yet is a dim tile saying so: GET
  *                       /api/artifacts/kinds), then a "+" tile with the other kinds
  *   NEW_KINDS           the "+" menu's longer list (the tiles, then Page, React, Diagram, Code)
- *   createBlank(kind)   POST /api/artifacts {kind, title} with no files: the engine's blank of the kind where it has
+ *   createBlank(kind)   POST /api/artifacts {kind, title, language} with no files: the engine's blank of the kind (its
+ *                       sample words in the interface language) where it has
  *                       one; refused (an engine without blanks), the same call with this module's minimal source
  *                       (BLANK_SOURCES); the new artifact is then opened full screen, ready to edit
  *   importFile(file)    a file made into an artifact: text formats here (Markdown, text, CSV, HTML, SVG, Mermaid,
@@ -14,7 +15,7 @@
  *                       attached and the request in the message box (nothing is sent on its own)
  */
 
-import { mark, t } from "../i18n/index.js";
+import { currentLanguage, mark, t } from "../i18n/index.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, announceChange, artifactsApi } from "./artifacts_api.js";
 import { startChatWith } from "./artifact_chat_actions.js";
@@ -89,7 +90,7 @@ export async function createBlank(client, kind) {
   const title = named.charAt(0).toUpperCase() + named.slice(1);
   let created;
   try {
-    created = await artifactsApi.create(client, { kind, title, files: [] });
+    created = await artifactsApi.create(client, { kind, title, files: [], language: currentLanguage() });
   } catch (error) {
     const files = blankSource(kind, title);
     if (!files || (error?.status && error.status !== 400 && error.status !== 422)) throw error;

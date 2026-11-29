@@ -131,6 +131,7 @@ export class ChatController {
     appState.setPreference("fullAccess", false);
     appState.setPreference("planMode", false);       // per chat: restored from the chat when it is opened
     appState.setPreference("acceptEdits", false);    // per chat as well (permission mode)
+    appState.setPreference("autoMode", false);       // per chat as well (permission mode auto)
     appState.setPreference("hintsMode", false);      // per chat as well
     appState.setPreference("documentsOnly", false);  // per chat as well
     appState.setPreference("knowledgeCollection", "");   // document collection: per chat ("" = all documents)
@@ -286,7 +287,7 @@ export class ChatController {
       computer_access: preferences.computerAccess,
       full_access: preferences.fullAccess,
       plan_mode: Boolean(preferences.planMode),      // "Plan first": explore read-only, answer with a plan to approve
-      permission_mode: modeOf(preferences),          // ask | accept_edits | plan | full (components/permission_mode.js)
+      permission_mode: modeOf(preferences),          // ask | accept_edits | plan | full | auto (components/permission_mode.js)
       plan_approved: planApproved,                   // carrying out an approved plan: plan mode off for this turn
       hints: Boolean(preferences.hintsMode),         // "Explain my choices": occasional hints in the answers
       documents_only: Boolean(preferences.documentsOnly),   // "Documents only": answers from the documents, not-found enforced

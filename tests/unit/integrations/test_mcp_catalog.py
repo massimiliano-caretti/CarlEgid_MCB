@@ -55,7 +55,7 @@ def test_packages_are_known_official_or_vendor_ones():
 def test_every_package_is_pinned_to_an_exact_version():
     """AR-29: a first start runs the release checked when the entry was written, never whatever is current."""
     packaged = [entry for entry in CATALOG if entry.get("command") in ("npx", "uvx")]
-    assert len(packaged) == 18
+    assert len(packaged) == 20                    # + blender, freecad (OWN-4)
     for entry in packaged:
         package, version = package_spec(entry)
         assert re.fullmatch(r"\d+(\.\d+)+", version), (entry["id"], version)        # no @latest, no range, no tag

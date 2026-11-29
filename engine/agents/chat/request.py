@@ -134,6 +134,15 @@ class ChatTurnRequest:
     # {"step": "plan" | "run", queries, depth, sites...}, checked by research_plan.clean_request; None = as before
     research: dict | None = None
 
+    def __post_init__(self) -> None:
+        # Claude's effort names (low / medium / high / xhigh / max: effort_names.py) become CarlEgid's; the others
+        # are kept as they came, as before
+        from engine.agents.strategy.effort_names import CLAUDE_NAMES
+
+        name = self.effort.strip().lower() if isinstance(self.effort, str) else ""
+        if name in CLAUDE_NAMES:
+            self.effort = CLAUDE_NAMES[name]
+
 
 def frozen_index(index: str, frozen: bool) -> str:
     """Memory index of the prompt; with frozen memory the learned feedback rules are left out."""

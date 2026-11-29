@@ -73,12 +73,39 @@ PRELOAD_MARKER = "<!-- modulepreload -->"
 # Sent with every file: no MIME sniffing, and no other site may show the interface in a frame (a page on the network
 # could otherwise lay an invisible CarlEgid over its own buttons and make the user click "Allow" in a permission
 # dialog). The IDE plugins open the interface as a top-level page, never in a frame.
+# The policy of every page (security review gap #3, 2026-11-28): scripts only from this server, plus the exact inline
+# scripts of the page by their SHA-256 (page_policy), no plugins, no <base> or form to another place, never framed.
+# An injected <script> or an inline handler never runs, even if markup got past DOMPurify. The other directives (the
+# engine's address, frames of the artifacts and the avatar, images) stay open: they vary with the address in use.
+BASE_POLICY = "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Content-Security-Policy": f"script-src 'self'; {BASE_POLICY}",
     "Referrer-Policy": "same-origin",
 }
+INLINE_SCRIPT = re.compile(rb"<script(?P<attributes>[^>]*)>(?P<code>.*?)</script>", re.DOTALL | re.IGNORECASE)
+_PAGE_POLICIES: dict[str, str] = {}
+
+
+def page_policy(body: bytes, etag: str = "") -> str:
+    """The Content-Security-Policy of an HTML page: script-src 'self' and the hash of each inline script it holds."""
+    if etag and etag in _PAGE_POLICIES:
+        return _PAGE_POLICIES[etag]
+    import base64
+
+    hashes = []
+    for match in INLINE_SCRIPT.finditer(body):
+        attributes = match.group("attributes").lower()
+        if b"src=" in attributes or (b"type=" in attributes and b"javascript" not in attributes
+                                      and b"module" not in attributes):
+            continue                                    # an external file, or data (application/json) never run
+        digest = base64.b64encode(hashlib.sha256(match.group("code")).digest()).decode()
+        hashes.append(f"'sha256-{digest}'")
+    policy = f"script-src 'self'{''.join(' ' + h for h in hashes)}; {BASE_POLICY}"
+    if etag:
+        _PAGE_POLICIES[etag] = policy
+    return policy
 
 
 # Forwarding to the engine (server.single_address): headers of one hop only, never passed on; the engine's own
@@ -305,9 +332,27 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
             return False
         return True
 
+    def _from_sandbox(self) -> bool:
+        """A loopback client shut in CarlEgid's sandbox (engine/security/auth/peer_sandbox.py): never forwarded as
+        this computer's user (security review gap #1). The whole computer is looked at: the sandboxes are the engine's
+        children, not this server's. Only for forwarded requests (server.single_address), once per connection."""
+        import importlib.util
+
+        if getattr(self, "_sandbox_verdict", None) is None:
+            spec = importlib.util.spec_from_file_location("carlegid_peer_sandbox",
+                                                          PROJECT_DIR / "engine" / "security" / "auth" / "peer_sandbox.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            server = self.connection.getsockname()
+            self._sandbox_verdict = module.sandboxed(self.client_address[:2], server[:2])
+        return self._sandbox_verdict
+
     def _proxy(self) -> None:
         import http.client
 
+        if self._from_sandbox():
+            self.send_error(403, "A sandboxed program cannot reach CarlEgid's engine")
+            return
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length > 0 else None
         if self.scheme == "https":
@@ -394,6 +439,8 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
             "Cache-Control": cache_control, "ETag": etag,
             "Last-Modified": formatdate(entry["mtime"], usegmt=True),
         }
+        if path.suffix == ".html":
+            headers["Content-Security-Policy"] = page_policy(entry["body"], entry["etag"])
         if entry["gzip"] is not None:
             headers["Vary"] = "Accept-Encoding"
         if self._not_modified(etag, entry["mtime"]):

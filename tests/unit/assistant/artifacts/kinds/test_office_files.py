@@ -174,6 +174,20 @@ def test_every_kind_has_a_valid_blank(name):
     assert kinds.render(name, files, "My thing")["index.html"].startswith(b"<!doctype html>")
 
 
+def test_blanks_speak_the_interface_language():
+    """The sample words of a blank follow the language the interface sends (English when none or unknown)."""
+    deck = kinds.blank("slides", "Mazzo", "it")["slides.md"]
+    assert "Sottotitolo" in deck and "Primo punto" in deck and "Subtitle" not in deck
+    sheet = json.loads(kinds.blank("spreadsheet", "", "it")["sheet.json"])
+    assert sheet["sheets"][0]["name"] == "Foglio1"
+    board = kinds.blank("dashboard", "", "it")
+    assert board["data.csv"].startswith("Etichetta,Valore\n") and '"Valori"' in board["dashboard.json"]
+    assert kinds.KINDS["dashboard"].validate(board) == []
+    assert kinds.blank("document", "", "it")["index.md"] == "# Senza titolo\n\n"
+    assert "Subtitle" in kinds.blank("slides", "Deck")["slides.md"]
+    assert "Subtitle" in kinds.blank("slides", "Deck", "xx")["slides.md"]
+
+
 def test_blank_of_an_unknown_kind():
     with pytest.raises(ValueError, match="unknown artifact kind"):
         kinds.blank("poster")

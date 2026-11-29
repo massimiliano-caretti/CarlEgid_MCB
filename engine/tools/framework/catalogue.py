@@ -184,6 +184,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("core", "engine.tools.orchestration.delegation:DelegateParallelTool"),
     ("core", "engine.tools.orchestration.agent_list:ListAgentsTool"),
     ("knowledge", "engine.tools.personal.knowledge:SearchDocumentsTool"),
+    ("knowledge", "engine.tools.personal.knowledge_document:ReadDocumentTool"),
     ("knowledge", "engine.tools.personal.knowledge:AddKnowledgeSourceTool"),
     ("knowledge", "engine.tools.personal.knowledge:ListKnowledgeSourcesTool"),
     ("automations", "engine.tools.personal.calendar:CalendarAddEventTool"),

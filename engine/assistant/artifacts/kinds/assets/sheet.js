@@ -446,6 +446,9 @@
   });
 
   drawAll();
-  wrap.focus();
+  // A frame cannot take the focus before the person has touched it (Chrome refuses and logs a policy violation, as
+  // in every miniature of the artifacts page): the grid takes it on load only when the page may have it.
+  var activation = navigator.userActivation;
+  if (root === root.top || !activation || activation.hasBeenActive) wrap.focus({ preventScroll: true });
   root.CarlEgidSheet = ctx;
 })(window);

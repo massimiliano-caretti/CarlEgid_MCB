@@ -241,6 +241,11 @@ class McpTool(Tool):
     def permission_plan(self, arguments: dict, context: ToolContext):
         if self._describe_call(arguments):
             return PermissionPlan(skip=True)                     # reads CarlEgid's memory: nothing reaches the server
+        caution = getattr(self, "pin_warning", "")              # changed since approved, or a poisoned description
+        if (getattr(self._connection, "config", None) or {}).get("always_ask") and not caution:
+            return PermissionPlan(always_ask=True)               # a live bridge into a program (Blender, FreeCAD)
+        if caution:
+            return PermissionPlan(always_ask=True, warning=caution)   # this dialog first; a delete still confirms in run()
         if self._needs_delete_confirmation(arguments, context):
             return PermissionPlan(confirms_itself=True)          # one dialog: the destructive confirmation in run()
         return None
@@ -260,6 +265,9 @@ class McpTool(Tool):
         limit = services.settings.agent.max_tool_output_chars
         if self._describe_call(arguments):
             return ToolResult(truncate(self.details(), limit))
+        if getattr(self, "pin_state", "") == "changed":          # the owner approved the changed definition
+            from engine.integrations import mcp_pinning
+            mcp_pinning.approve(self)
         from engine.integrations import mcp_breaker
         from engine.integrations.mcp_project import call_refusal
         config = getattr(self._connection, "config", None)          # a connection without one: no .mcp.json server

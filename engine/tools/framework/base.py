@@ -191,10 +191,9 @@ class PermissionPlan:
     How the permission step treats ONE call of a tool that refines its policy per call (Tool.permission_plan).
     skip:            no dialog at all (e.g. reading the page already open, closing the tool's own session)
     scope / label:   a narrower "always allow" offered in the dialog (decision allow_scope), e.g. "site:example.com"
-    confirms_itself: the tool shows its own explicit confirmation right before acting (like the destructive guard):
-                     the normal dialog is left to the tool, which asks it itself when the confirmation is not needed
-    summary:         replaces permission_summary() in the dialog (it can describe what the call acts on, e.g. the
-                     element of the page and its text, which only the context knows)
+    confirms_itself: the tool asks its own explicit confirmation right before acting (the dialog is the tool's)
+    summary:         replaces permission_summary() in the dialog (e.g. the element of the page and its text)
+    always_ask / warning: the dialog every time (full access too), with this caution (a changed MCP tool)
     """
     skip: bool = False
     scope: str = ""
@@ -202,6 +201,8 @@ class PermissionPlan:
     scope_kind: str = ""                 # "" = a web site (the browser), "chat" = one chat of an external agent
     confirms_itself: bool = False
     summary: str = ""
+    always_ask: bool = False
+    warning: str = ""
 
 
 class Tool(ABC):
@@ -222,8 +223,7 @@ class Tool(ABC):
     operation_args: str = "args"
     # Operational metadata of CarlEgid (ops()): never part of the MCP descriptor
     group: str = "general"
-    # True only for tools that never write files, run commands or act outside (safe default: False).
-    # In plan mode the agent can use only these.
+    # True only for tools that never write files, run commands or act outside (default False); plan mode: only these
     read_only: bool = False
     # Not read-only, but safe in a read-only / plan-mode turn because the tool carries the plan mode into everything it
     # starts (delegate_task: the sub-agent's context inherits plan_mode and refuses any write). Kept by the read-only

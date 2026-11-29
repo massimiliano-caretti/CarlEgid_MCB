@@ -77,6 +77,10 @@ export class ModelPill {
     this.element.title = parts.lines.join("\n");
     this.element.setAttribute("aria-pressed", String(this.on));
     this.element.setAttribute("aria-label", `${t("Model")}: ${parts.lines.join(". ")}`);
+    // The models loaded now, for the model selector (it names the one in use when the choice is Auto: the owner,
+    // 2026-11-28, "voglio vedere sempre il nome del modello che viene caricato")
+    const loaded = (state.loaded || []).filter(Boolean);
+    if (loaded.join("|") !== (appState.get("loadedModels") || []).join("|")) appState.set({ loadedModels: loaded });
     setModelLoaded(this.on);                 // only the pill greys: her button, Garr and the voice face keep their colours
   }
 

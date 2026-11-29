@@ -116,24 +116,58 @@ function openModelMenu() {
   const chosen = options.model || "auto";
   popup = { kind: "command", fromButton: true, models: true, start: 0, end: 0, query: "", items: [], node: null,
     index: Math.max(0, (setup.models || ["auto"]).indexOf(chosen)) };
-  const effort = options.effort || "auto";
   showPopup([
     ...(setup.models || ["auto"]).map((model) => ({
       label: `${model === chosen ? "● " : "  "}${model === "auto" ? t("Automatic") : model}`,
-      detail: model === "auto" ? t("CarlEgid picks the model for each request") : t("Model"),
+      detail: modelDetail(model),
       command: { run: () => chooseModel(model) },
     })),
-    ...(setup.efforts || []).map((value) => ({
-      label: `${value === effort ? "● " : "  "}${effortLabel(value)}`,
-      detail: t("Effort"),
-      command: { run: () => chooseEffort(value) },
-    })),
-  ]);
+  ]);                                             // the effort has its own pill beside the model (openEffortMenu)
   input.focus();
 }
 
+/** Under a model: what it can do, its size and its context, as the browser's selector (badges, size). */
+function modelDetail(model) {
+  if (model === "auto") return t("CarlEgid picks the model for each request");
+  const info = (setup.modelInfo || {})[model];
+  if (!info) return t("Model");
+  const parts = [];
+  if (info.tools) parts.push(t("agent"));
+  if (info.vision) parts.push(t("vision"));
+  if (info.thinking) parts.push(t("reasoning"));
+  if (info.tuned) parts.push(t("fine-tuned"));
+  if (info.remote) parts.push(t("leaves this computer"));
+  if (info.params) parts.push(info.params);
+  if (info.bytes) parts.push(`${(info.bytes / 1e9).toFixed(1)} GB`);
+  if (info.context) parts.push(t("context {k}k", { k: Math.round(info.context / 1024) }));
+  return parts.join(" · ") || t("Model");
+}
+
+/** Under an effort: what it changes (engine/agents/delegation/budget.py: 8, 20, 35 steps). */
+function effortDetail(effort) {
+  return t({
+    auto: "Effort: CarlEgid picks it for each request",
+    fast: "Effort: quick answer, few steps",
+    normal: "Effort: balanced, enough steps for most tasks",
+    deep: "Effort: more steps for harder tasks",
+    heavy: "Effort: the most thorough, slowest",
+  }[effort] || "Effort");
+}
+
+/** The effort pill's menu: the levels, the chosen one marked, what each does beside it and on hover. */
+function openEffortMenu(anchor) {
+  const chosen = options.effort || "auto";
+  menu(anchor, (setup.efforts || ["auto"]).map((value) => ({
+    icon: "brain", label: effortLabel(value), detail: effortDetail(value).replace(/^[^:：]+[:：]\s*/, ""),
+    title: effortDetail(value), active: value === chosen, run: () => chooseEffort(value),
+  })), "from-left effort-menu");
+}
+
 function effortLabel(effort) {
-  return t({ auto: "Auto", fast: "Fast", normal: "Normal", deep: "Deep", heavy: "Heavy" }[effort] || effort);
+  // Claude's names (the owner, 2026-11-28); the values stay CarlEgid's (engine/agents/strategy/effort_names.py)
+  // Claude's own values too (low ... max, as a setting or the engine may give them), never shown raw
+  return t({ auto: "Auto", fast: "Low", normal: "Medium", deep: "High", heavy: "Max", low: "Low", medium: "Medium",
+    high: "High", xhigh: "High", max: "Max" }[effort] || effort);
 }
 
 function chooseEffort(effort) {
@@ -155,8 +189,15 @@ function showModelButton() {
   const model = options.model || "auto";
   const effort = options.effort || "auto";
   button.replaceChildren(el("span", "model-name", shortModel(model)));
-  if (effort !== "auto") button.append(el("span", "effort-name", effortLabel(effort)));
-  button.title = `${t("Model")}: ${model === "auto" ? t("Automatic") : model} · ${t("Effort")}: ${effortLabel(effort)}`;
+  button.title = `${t("Model")}: ${model === "auto" ? t("Automatic") : model}`;
+  const pill = document.getElementById("effortButton");
+  if (pill) {
+    pill.replaceChildren();
+    pill.insertAdjacentHTML("afterbegin", I.brain);
+    pill.append(el("span", "effort-name", effortLabel(effort)));
+    pill.title = `${t("Effort")}: ${effortDetail(effort)}`;
+    pill.classList.toggle("raised", effort === "deep" || effort === "heavy");
+  }
 }
 
 function chooseModel(model) {

@@ -47,12 +47,17 @@ class AuditLog:
         agent: str | None = None,
         decided_by: str | None = None,
     ) -> None:
+        # A secret the model put in the arguments (a token in a command, a password in a URL) never reaches the log
+        # in clear (security review gap #9): the same masking as the tool outputs
+        from engine.coding.verification.security.secret_scan import mask_secrets
+        shown_arguments = mask_secrets(json.dumps(arguments, ensure_ascii=False)[:MAX_ARGUMENTS_CHARS])[0]
+        shown_summary = mask_secrets((summary or "")[:MAX_SUMMARY_CHARS])[0]
         with self._db.transaction() as conn:
             conn.execute(
                 """INSERT INTO audit_log (id, created_at, user_id, conversation_id, agent, tool, arguments, outcome, summary,
                    decided_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (new_id(), utc_now_iso(), user_id, conversation_id, agent, tool_name,
-                 json.dumps(arguments, ensure_ascii=False)[:MAX_ARGUMENTS_CHARS], outcome, (summary or "")[:MAX_SUMMARY_CHARS],
+                 shown_arguments, outcome, shown_summary,
                  (decided_by or None) and decided_by[:MAX_DECIDED_BY_CHARS]),
             )
 

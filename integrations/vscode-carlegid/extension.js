@@ -188,6 +188,7 @@ function activate(context) {
     vscode.commands.registerCommand("carlegid.review.rejectAll", () => review.rejectAll()),
     vscode.commands.registerCommand("carlegid.review.undoTurn", (target) => review.undoTurn(target)),
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("carlegid.allowApproveEverything")) app.emit("options", app.options());
       if (["engineUrl", "interfaceUrl", "caFile"].some((name) => event.affectsConfiguration(`carlegid.${name}`))) {
         app.locator.forget();                         // detected again with the new address / authority
         app.client.resetCapabilities();

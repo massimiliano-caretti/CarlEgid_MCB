@@ -150,7 +150,9 @@ MALFORMED_ERRORS = (AttributeError, TypeError, ValueError, KeyError, IndexError)
 
 def requested_effort(request: Request, fallback: str = "normal") -> str:
     """Effort of the agent turn: the x-carlegid-effort header wins over what the client protocol suggests."""
-    header = (request.headers.get(EFFORT_HEADER) or "").strip().lower()
+    from engine.agents.strategy.effort_names import normalize_effort
+
+    header = normalize_effort(request.headers.get(EFFORT_HEADER))   # Claude's names (low ... max) too
     return header if header in EFFORTS else fallback
 
 

@@ -116,6 +116,12 @@ MODEL_WARNING = (
 # Warnings shown to the user in the permission dialog: msg() templates (mark() lets the catalog extractor collect them)
 USER_WARNING_TAINTED = mark("⚠ Action requested after reading external content (web, email or documents): "
                             "check that it is what you want.")
+USER_WARNING_OUTBOUND = mark("⚠ After reading external content, this request would carry data in its address "
+                             "(query or long path): check that the address is one you want to send that to.")
+# Tools whose request leaves this computer with what the model wrote into its address (security review gap #6: the
+# exfiltration of Cline's DNS ping and of the markdown-image attacks needs only a URL)
+OUTBOUND_DATA_TOOLS = {"fetch_webpage", "view_webpage", "download_file", "check_links", "look_at_image_url"}
+LONG_SEGMENT = 48                                        # a path segment this long can carry an encoded secret
 USER_WARNING_SUSPICIOUS = mark("⚠ WARNING: external content that seems to contain hidden instructions for the assistant "
                                "entered this chat ({source}). Approve only if the action is really what you asked for.")
 
@@ -208,13 +214,15 @@ class InjectionGuard:
             self._mark_suspicious(DOCUMENTS_SOURCE)
         return suspicious
 
-    def decision_for(self, tool_name: str, tool_group: str) -> GuardDecision:
+    def decision_for(self, tool_name: str, tool_group: str, arguments: dict | None = None) -> GuardDecision:
         sensitive = tool_name in SENSITIVE_TOOLS or tool_group in SENSITIVE_GROUPS
         if self.suspicious and (sensitive or tool_name in SENSITIVE_WHEN_SUSPICIOUS):
             source = ", ".join(self.sources[-2:]) or "external content"
             return GuardDecision(True, True, msg(USER_WARNING_SUSPICIOUS, source=source))
         if self.tainted and sensitive:
             return GuardDecision(True, False, msg(USER_WARNING_TAINTED))
+        if self.tainted and tool_name in OUTBOUND_DATA_TOOLS and carries_data(arguments):
+            return GuardDecision(True, False, msg(USER_WARNING_OUTBOUND))
         return GuardDecision()
 
     def process_output(self, tool_name: str, tool_group: str, arguments: dict, output: str, external_file: bool = False,
@@ -230,10 +238,50 @@ class InjectionGuard:
         if not untrusted or not output or not ok:
             return output
         self.tainted = self.tainted or not semi_trusted     # semi-trusted: taints only when suspicious (below)
+        output = reveal_hidden(output)                      # hidden text shown, so it is read and checked as text
         source = f"{tool_name} {arguments.get('url') or arguments.get('path') or arguments.get('query') or ''}".strip()[:160]
         if suspicious_phrases(output):
             self._mark_suspicious(fence_source(source))       # each source once (the list stays bounded)
         return fence_external(output, source)
+
+
+def _addresses(arguments: dict | None) -> list[str]:
+    found: list[str] = []
+    for key in ("url", "urls", "address", "link", "links"):
+        value = (arguments or {}).get(key)
+        found += [str(v) for v in value] if isinstance(value, (list, tuple)) else [str(value)] if value else []
+    return found
+
+
+def carries_data(arguments: dict | None) -> bool:
+    """An address of the call holds a query, a fragment or a long path segment: room for data the model put there."""
+    from urllib.parse import urlsplit
+    for address in _addresses(arguments):
+        try:
+            parts = urlsplit(address.strip())
+        except ValueError:
+            return True
+        if parts.query or parts.fragment or any(len(segment) >= LONG_SEGMENT for segment in parts.path.split("/")):
+            return True
+    return False
+
+
+# Characters a page can hide text with (security review gap #6, Block's red team of Goose): the Unicode "tag" block
+# writes invisible ASCII; zero-width spaces and bidirectional overrides hide or reorder words
+# kept: ZWJ / ZWNJ (emoji, Persian, Indic scripts) and LRM / RLM (Arabic, Hebrew); removed: the tag block, zero-width
+# spaces and the bidirectional overrides and isolates ("Trojan Source")
+HIDDEN = re.compile("[\U000E0000-\U000E007F\u180E\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]+")
+
+
+def _shown(match: re.Match) -> str:
+    tags = "".join(chr(ord(c) - 0xE0000) for c in match.group(0) if 0xE0020 <= ord(c) < 0xE007F)
+    return f"[hidden: {tags}]" if tags else ""
+
+
+def reveal_hidden(text: str) -> str:
+    """The text with hidden "tag" characters turned into visible [hidden: ...] text and the invisible controls removed
+    (one regular-expression scan; nothing found = the same text)."""
+    return HIDDEN.sub(_shown, text) if HIDDEN.search(text) else text
 
 
 def _without_marks(text: str) -> str:

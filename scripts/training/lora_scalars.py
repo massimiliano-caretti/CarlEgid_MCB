@@ -1,7 +1,9 @@
 """
 UNS-10, the worker side: the run's scalars to TensorBoard event files and / or an OFFLINE Weights & Biases run, in the
 run's own folder (engine/domains/science/mlresearch/training/run_logging.py chose and checked them; plan.json
-"logging": {"to": ..., "every": N}). Absent or "none": no callback at all, the run is the one of before.
+"logging": {"to": ..., "every": N}). FEAT-1 (2026-11-28): the same scalars always go to <run>/metrics/history.jsonl too,
+one JSON line per write ({"step", "t", scalars...}), the live charts of the Training page (GET /api/training/runs/
+{handle}/history); with "none" that file is the only sink, at the same adaptive cadence (under 0.5 % of a step).
 
   scalars    train/loss, train/learning_rate, train/grad_norm, train/epoch, train/tokens_per_s, train/step_time_s,
              eval/loss, system/vram_allocated_mb, system/vram_device_mb, system/<kind>_temperature_c (the heat the
@@ -56,6 +58,23 @@ class TensorBoardSink:
     def close(self) -> None:
         self.writer.flush()
         self.writer.close()
+
+
+class HistorySink:
+    """metrics/history.jsonl: one line per write, flushed at once (the page reads it while the run goes on)."""
+    name = "history"
+
+    def __init__(self, run_dir: Path):
+        folder = Path(run_dir) / "metrics"
+        folder.mkdir(parents=True, exist_ok=True)
+        self.handle = open(folder / "history.jsonl", "a", encoding="utf-8", buffering=1)   # line-buffered
+
+    def write(self, step: int, scalars: dict[str, float]) -> None:
+        self.handle.write(json.dumps({"step": int(step), "t": round(time.time(), 2), **scalars},
+                                     separators=(",", ":")) + "\n")
+
+    def close(self) -> None:
+        self.handle.close()
 
 
 def offline_environment(folder: Path, environ: dict) -> None:
@@ -225,12 +244,15 @@ def step_extras(meter: Any, seconds: float) -> dict[str, float]:
 # --------------------------------------------------------------------------- #
 
 def callbacks(base: type, run_dir: Path, job: dict, meter: Any, clock: Callable[[], float] = time.perf_counter) -> list:
-    """[] without logging; else one callback that writes the scalars of the chosen steps and every evaluation."""
+    """One callback that writes the scalars of the chosen steps and every evaluation: always to metrics/history.jsonl
+    (the live charts, FEAT-1), and to TensorBoard / offline W&B when the run asked for them."""
     settings = job.get("logging") or {}
     target = str(settings.get("to") or "none")
-    if target == "none":
-        return []
-    sinks = open_sinks(Path(run_dir), target, Path(run_dir).name, run_config(job))
+    sinks = [] if target == "none" else open_sinks(Path(run_dir), target, Path(run_dir).name, run_config(job))
+    try:
+        sinks.insert(0, HistorySink(Path(run_dir)))
+    except OSError as exc:                           # the charts are missing, the training goes on
+        print(f"Training history not opened: {exc}", flush=True)
     if not sinks:
         return []
     log, heat = ScalarLog(sinks, int(settings.get("every") or 1), clock), Temperatures(run_dir)

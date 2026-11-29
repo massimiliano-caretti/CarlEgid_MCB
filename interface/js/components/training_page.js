@@ -9,8 +9,8 @@
  *   Plan                           "Check the plan": finetune_read plan, shown by training_runs.js planView
  *   Run                            Start (a confirmation first; queued while the GPU is busy), the queue, the runs
  *                                  newest first with stop / resume / details / their configuration / export
- *                                  (training_export.js: a checkpoint, the quantisation, the importance matrix)
- *   Charts                         a kept place for the live charts (UNS-2, on hold): numbers and text only today
+ *                                  (training_export.js: a checkpoint, the quantisation, the importance matrix) /
+ *                                  the live charts (training_charts.js, FEAT-1: loss, speed, GPU; loaded on demand)
  *
  * Following a run: GET /api/training/state every POLL_MS (at most about once a second), only while a run is active or
  * a queued one waits, and only while the page is visible (paused on document.hidden); no poll at all otherwise.
@@ -78,7 +78,6 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
   const planBox = el("div.training-plan-box", {}, [el("p.training-empty", { text: t("Check the plan before starting: memory, disk and time on this computer") })]);
   const runsBox = el("div.training-runs");
   const queueBox = el("div.training-queue");
-  const charts = el("div.training-charts", { text: t("Live charts will appear here") });
   const stale = () => planBox.classList.add("stale");
   const form = trainingForm(client, catalog, stale);
   let state = null;
@@ -139,6 +138,7 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
     exportRun: async (run) => (run.kind && run.kind !== "lora"
       ? (await import("./training_kind_results.js")).openKindExport(client, run) : openExport(client, run)),
     logs: (handle) => openLogs(client, handle),
+    charts: async (handle, active) => (await import("./training_charts.js")).openCharts(client, handle, active),
   };
   const unqueue = async (id) => { try { await trainingApi.unqueue(client, id); } catch (error) { failed(error); } refresh(); };
 
@@ -152,7 +152,7 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
     form.element,
     section(t("Plan"), el("div.training-buttons", {}, [el("button.button", { type: "button", text: t("Check the plan"), onclick: checkPlan })]), planBox),
     section(t("Runs"), el("div.training-buttons", {}, [el("button.button.primary", { type: "button", text: t("Start"), onclick: start })]),
-      queueBox, charts, runsBox),
+      queueBox, runsBox),
   ]));
   const onClick = (event) => { if (event.target?.closest?.(LEAVING)) page.close(); };
   const onHash = () => { if (!PAGE_HASH.test(location.hash)) page.close(); };

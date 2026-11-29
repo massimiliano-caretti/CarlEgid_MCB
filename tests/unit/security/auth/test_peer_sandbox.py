@@ -69,3 +69,29 @@ def test_the_socket_tables_are_read_for_ipv4_and_ipv6(tmp_path):
     assert peer_sandbox.socket_inode(("::1", 5001), ("::1", 8780), tmp_path) == 5353
     assert peer_sandbox.socket_inode(("127.0.0.1", 5999), ("127.0.0.1", 8780), tmp_path) is None
     assert peer_sandbox.sandboxed(("192.168.1.5", 5000), ("192.168.1.2", 8780)) is False      # not loopback
+
+
+def test_the_gate_and_the_owner_check_refuse_a_sandboxed_peer(monkeypatch):
+    from types import SimpleNamespace
+
+    from engine.security.auth import access_policy
+
+    access_policy._SANDBOX_CACHE.clear()
+    calls = []
+
+    def fake(client, server, root=None):
+        calls.append((client, server))
+        return client[1] == 40001
+    monkeypatch.setattr(peer_sandbox, "sandboxed", fake)
+
+    def connection(port):
+        return SimpleNamespace(client=SimpleNamespace(host="127.0.0.1", port=port), scope={
+            "server": ("0.0.0.0", 8780), "method": "POST"}, url=SimpleNamespace(path="/api/permissions/p1"))
+    own, boxed = connection(40000), connection(40001)
+    assert access_policy.is_local_request(own) is True and access_policy.gate_problem(own, lambda: None) is None
+    assert access_policy.is_local_request(boxed) is False
+    assert access_policy.gate_problem(boxed, lambda: None)[0] in (401, 403)       # no account: refused
+    assert calls[1] == (("127.0.0.1", 40001), ("127.0.0.1", 8780))                # 0.0.0.0: the loopback end
+    before = len(calls)
+    access_policy.is_local_request(boxed)
+    assert len(calls) == before                                                     # cached per connection

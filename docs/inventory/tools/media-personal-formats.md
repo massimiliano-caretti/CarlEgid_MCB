@@ -169,6 +169,7 @@ Tokens: main / first rewrite / now. Lint: findings on main -> now.
 | add_knowledge_source | personal (knowledge) | 76 / 163 / 76 | 1 -> 0 | - | description and property texts shortened |
 | list_knowledge_sources | personal (knowledge) | 69 / 85 / 68 | 0 -> 0 | - | description and property texts shortened |
 | search_documents | personal (knowledge) | 449 / 605 / 410 | 2 -> 0 | - | max_results clamped (stated) |
+| read_document | personal (knowledge) | - / - / 144 | 0 -> 0 | - | FEAT-6 (2026-11-28): one document whole, `start` for the rest; new, trimmed under the ratchet |
 | locate_me | personal (location) | 125 / 189 / 116 | 0 -> 0 | - | description and property texts shortened |
 | forget | personal (memory) | 70 / 134 / 70 | 1 -> 0 | - | description and property texts shortened |
 | recall | personal (memory) | 72 / 150 / 71 | 1 -> 0 | - | description and property texts shortened |

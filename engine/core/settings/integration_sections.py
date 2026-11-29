@@ -161,6 +161,14 @@ class WebhooksSection:
 
 
 @dataclass
+class AutomationGitSection:
+    """integrations.automation_git (FEAT-7): every change of an automation committed to a local Git repository."""
+    enabled: bool = False
+    folder: str = ""                       # "" = data/automations_git
+    remote: str = ""                       # where "Send to the remote" pushes (a pull request is reviewed there)
+
+
+@dataclass
 class TriggersSection:
     max_per_minute: int = 6
     max_payload_bytes: int = 16384
@@ -198,6 +206,7 @@ class McpBridgeSection:
     parallel_reads: bool = True
     sampling: str = "ask"           # ask | auto | off (engine/integrations/mcp_client_features.py)
     elicitation: str = "ask"        # ask | off
+    pin_tools: bool = True          # a tool whose definition changed since its approval asks again (mcp_pinning.py)
 
 
 @dataclass
@@ -267,6 +276,7 @@ INTEGRATION_SECTIONS: dict[str, type] = {
     "discord": DiscordSection, "matrix": MatrixSection, "signal": SignalSection, "email": EmailChannelSection,
     "slack": SlackSection, "teams": TeamsSection, "linear": LinearSection,
     "forge": ForgeSection, "forge_watch": ForgeWatchSection, "webhooks": WebhooksSection, "triggers": TriggersSection,
+    "automation_git": AutomationGitSection,
     "mcp_serve": McpServeSection, "mcp_bridge": McpBridgeSection, "mcp_web": McpWebSection,
     "package_catalog": PackageCatalogSection, "connectors": ConnectorsSection, "avatar_photo": AvatarPhotoSection,
     "huggingface": HuggingFaceSection,

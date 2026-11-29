@@ -460,7 +460,7 @@ async def run_checks(services: EngineHealth, project: str | None = None, mcp_dia
     """Every check (see the module docstring). project: a folder to check; default: the most recent open project."""
     from engine.api.routes.system.system import open_code_roots
     from engine.maintenance.doctor_capabilities import (capability_checks, integration_checks, model3d_check,
-                                                        model_limit_checks, remote_checks)
+                                                        model_limit_checks, remote_checks, security_checks)
 
     started = time.monotonic()
     checks = [check("engine", "system", OK, msg("Engine"), msg("Running (process {pid})", pid=os.getpid()))]
@@ -476,7 +476,7 @@ async def run_checks(services: EngineHealth, project: str | None = None, mcp_dia
     checks.append(await asyncio.to_thread(archive_check))
     checks.append(await asyncio.to_thread(document_formats_check))
     checks += [await asyncio.to_thread(probe, services) for probe in (model3d_check, optional_programs_check)]
-    checks += [*await capability_checks(services), *await remote_checks(services)]
+    checks += [*await capability_checks(services), *await remote_checks(services), *security_checks(services)]
     roots = await asyncio.to_thread(open_code_roots, services)
     checks += await language_server_checks(services, roots)
     target = Path(project).expanduser() if project else (Path(roots[0]) if roots else None)

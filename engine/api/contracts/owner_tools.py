@@ -53,6 +53,27 @@ class AssistantGender(Contract):
     choices: list[str]
 
 
+class LlamaCppUpdateOffer(Contract):
+    """OWN-2: the latest official llama.cpp build for this computer (engine/llm/backends/llamacpp/updates.py offer)."""
+    tag: str
+    number: int
+    backend: str
+    system: str
+    assets: list[dict[str, Any]]       # name, size, url, digest
+    bytes: int
+    licence: str
+    release_url: str = ""
+    newer: bool
+    installed: int
+    target: str
+
+
+class LlamaCppUpdated(Contract):
+    installed: str
+    folder: str
+    bytes: int
+
+
 class LlamaCppStatus(Contract):
     """GET /api/llamacpp (engine/llm/backends/llamacpp/detection.py status)."""
 

@@ -60,8 +60,45 @@ def client_host(connection: HTTPConnection) -> str | None:
     return connection.client.host if connection.client else None
 
 
+_SANDBOX_CACHE: dict[tuple[str, int], tuple[float, bool]] = {}
+SANDBOX_CACHE_S = 30.0                                  # one check per connection (keep-alive reuses it)
+
+
+def from_sandbox(connection: HTTPConnection) -> bool:
+    """
+    The connection comes from a process CarlEgid shut in its sandbox (security review gap #1, peer_sandbox.py): it
+    is never "this computer", so it never gets the owner's powers nor passes the gate without an account. One check
+    per connection (about 0.4 ms with no sandbox running), cached SANDBOX_CACHE_S.
+    """
+    import os
+    import time
+
+    from engine.security.auth.peer_sandbox import sandboxed
+    client = connection.client
+    server = connection.scope.get("server")
+    if not client or not server:
+        return False
+    key, now = (str(client.host), int(client.port)), time.monotonic()
+    cached = _SANDBOX_CACHE.get(key)
+    if cached is not None and now - cached[0] < SANDBOX_CACHE_S:
+        return cached[1]
+    server_host = str(server[0])
+    if server_host in ("0.0.0.0", "::", ""):              # bound to every address: the loopback end is the client's
+        server_host = str(client.host)
+    found = sandboxed((str(client.host), int(client.port)), (server_host, int(server[1])), root=str(os.getpid()))
+    if len(_SANDBOX_CACHE) > 1024:
+        _SANDBOX_CACHE.clear()
+    _SANDBOX_CACHE[key] = (now, found)
+    return found
+
+
+def from_this_computer(connection: HTTPConnection) -> bool:
+    """A request of this computer's own user: its address is this computer's and it is not a sandboxed process."""
+    return is_this_computer(client_host(connection)) and not from_sandbox(connection)
+
+
 def is_local_request(connection: HTTPConnection) -> bool:
-    return is_this_computer(client_host(connection))
+    return from_this_computer(connection)
 
 
 def user_is_owner(user: dict[str, Any] | None) -> bool:
@@ -79,7 +116,7 @@ def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, A
     (HTTP code, reason). `find_user` is called only when needed (requests from the network).
     """
     host = client_host(connection)
-    if is_this_computer(host):
+    if from_this_computer(connection):
         return None
     server = connection.scope.get("server")
     if not is_local_network(host, str(server[0]) if server else None):      # LAN, or a peer of this computer's VPN

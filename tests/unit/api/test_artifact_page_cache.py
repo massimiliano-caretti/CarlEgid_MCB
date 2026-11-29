@@ -39,11 +39,35 @@ def test_a_second_open_transfers_only_revalidations(isolated_settings):
         assert again.status_code == 304 and again.content == b""
         library = _page(client, location + "_vendor/lucide-react-0.577.0.min.js")
         assert library.status_code == 200 and library.headers["cache-control"].endswith("immutable")
-        assert library.headers["etag"] == serving.etag(library.content)
+        expected = serving.etag(library.content)                                # httpx asks for gzip and unpacks it
+        if library.headers.get("content-encoding") == "gzip":
+            expected = serving.gzip_tag(expected)
+        assert library.headers["etag"] == expected
         built = [part.split('"')[0] for part in page.text.split('src="_build/')[1:]]
         if built:                                                              # Node.js here: compiled at publish
             compiled = _page(client, location + "_build/" + built[0])
             assert compiled.status_code == 200 and compiled.headers["cache-control"].startswith("private, max-age")
+
+
+def test_text_files_travel_gzipped(isolated_settings):
+    """A text file of 1 KiB or more goes out gzipped to a browser that accepts it, under its own ETag (304 on it);
+    a browser that does not accept gzip gets the plain bytes and the plain ETag."""
+    with _client() as client:
+        created = _ok(client.post("/api/artifacts", json={"title": "Sheet", "kind": "spreadsheet"}))
+        location = _page(client, f"/a/{created['id']}/").headers["location"]
+        packed = _page(client, location, headers={"Accept-Encoding": "gzip"})
+        plain = _page(client, location, headers={"Accept-Encoding": "identity"})
+        assert packed.headers["content-encoding"] == "gzip" and "content-encoding" not in plain.headers
+        assert packed.content == plain.content and len(plain.content) > 100_000          # httpx unpacks the gzip
+        assert int(packed.headers["content-length"]) < len(plain.content) // 3
+        assert "Accept-Encoding" in packed.headers["vary"] and "Accept-Encoding" in plain.headers["vary"]
+        assert plain.headers["etag"] == serving.etag(plain.content)
+        assert packed.headers["etag"] == serving.gzip_tag(plain.headers["etag"])
+        again = _page(client, location, headers={"Accept-Encoding": "gzip", "If-None-Match": packed.headers["etag"]})
+        assert again.status_code == 304
+    assert not serving.accepts_gzip(b"x" * 500, "text/html", "gzip")                    # too small to be worth it
+    assert not serving.accepts_gzip(b"x" * 5000, "image/png", "gzip")                   # already compressed
+    assert serving.accepts_gzip(b"x" * 5000, "text/html", "br, gzip;q=0.8")
 
 
 def test_the_aliases_follow_the_declaration(isolated_settings):

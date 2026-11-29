@@ -321,6 +321,9 @@ def build_services(settings: Settings) -> EngineServices:
     mcp_stats.configure(settings.paths.data_dir)   # measured quality of every connector (Settings > Connectors)
     from engine.integrations.mcp_web import load_saved as load_mcp_web
     load_mcp_web(settings)        # the MCP-W chip's switch, chosen in the interface
+    if (settings.paths.data_dir / "openapi_connectors.json").is_file():   # FEAT-5: none imported, nothing read
+        from engine.integrations.connectors.openapi_import import load as load_imported
+        load_imported(settings)
     if (settings.paths.data_dir / "connectors.json").is_file():   # none saved: nothing of the package imported
         from engine.integrations.connectors.saved import load_saved as load_connectors
         load_connectors(settings)  # the native connectors set in Settings > Connectors, over settings.yaml

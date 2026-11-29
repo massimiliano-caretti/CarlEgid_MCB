@@ -2585,6 +2585,63 @@
     "title": "AutomationDeleted",
     "type": "object"
    },
+   "AutomationGit": {
+    "additionalProperties": true,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "recorded": {
+      "default": 0,
+      "title": "Recorded",
+      "type": "integer"
+     },
+     "remote": {
+      "title": "Remote",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled",
+     "folder",
+     "remote"
+    ],
+    "title": "AutomationGit",
+    "type": "object"
+   },
+   "AutomationHistory": {
+    "additionalProperties": true,
+    "description": "FEAT-7: the versions of one automation (empty while integrations.automation_git is off).",
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "owner": {
+      "title": "Owner",
+      "type": "boolean"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/AutomationVersion"
+      },
+      "title": "Versions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "enabled",
+     "owner",
+     "versions"
+    ],
+    "title": "AutomationHistory",
+    "type": "object"
+   },
    "AutomationProposal": {
     "additionalProperties": true,
     "description": "What the fast model proposes for \"turn this chat into an automation\" (automations.normalize_proposal).",
@@ -2669,6 +2726,20 @@
     "title": "AutomationProposal",
     "type": "object"
    },
+   "AutomationPushed": {
+    "additionalProperties": true,
+    "properties": {
+     "result": {
+      "title": "Result",
+      "type": "string"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "title": "AutomationPushed",
+    "type": "object"
+   },
    "AutomationStarted": {
     "additionalProperties": true,
     "properties": {
@@ -2686,6 +2757,35 @@
      "conversation_id"
     ],
     "title": "AutomationStarted",
+    "type": "object"
+   },
+   "AutomationVersion": {
+    "additionalProperties": true,
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "sha": {
+      "title": "Sha",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sha",
+     "author",
+     "date",
+     "message"
+    ],
+    "title": "AutomationVersion",
     "type": "object"
    },
    "AvatarExpression": {
@@ -6474,6 +6574,20 @@
     "title": "ConnectorGrants",
     "type": "object"
    },
+   "ConnectorRemoved": {
+    "additionalProperties": true,
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "ConnectorRemoved",
+    "type": "object"
+   },
    "ConnectorRow": {
     "additionalProperties": true,
     "description": "One catalogue entry with the owner's settings (engine/integrations/connectors/panel.py row).",
@@ -7498,6 +7612,12 @@
      "label": {
       "default": "",
       "title": "Label",
+      "type": "string"
+     },
+     "language": {
+      "default": "",
+      "maxLength": 16,
+      "title": "Language",
       "type": "string"
      },
      "title": {
@@ -9401,6 +9521,19 @@
     "title": "GitState",
     "type": "object"
    },
+   "GitSwitchBody": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "GitSwitchBody",
+    "type": "object"
+   },
    "GrantState": {
     "additionalProperties": true,
     "description": "One capability this viewer always allows an artifact (or no longer).",
@@ -10693,6 +10826,11 @@
       "title": "Assistant Name",
       "type": "string"
      },
+     "auto_mode": {
+      "default": false,
+      "title": "Auto Mode",
+      "type": "boolean"
+     },
      "auto_open_canvas_min_lines": {
       "title": "Auto Open Canvas Min Lines",
       "type": "integer"
@@ -11842,6 +11980,99 @@
      "restart"
     ],
     "title": "LlamaCppSwitches",
+    "type": "object"
+   },
+   "LlamaCppUpdateOffer": {
+    "additionalProperties": true,
+    "description": "OWN-2: the latest official llama.cpp build for this computer (engine/llm/backends/llamacpp/updates.py offer).",
+    "properties": {
+     "assets": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Assets",
+      "type": "array"
+     },
+     "backend": {
+      "title": "Backend",
+      "type": "string"
+     },
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "installed": {
+      "title": "Installed",
+      "type": "integer"
+     },
+     "licence": {
+      "title": "Licence",
+      "type": "string"
+     },
+     "newer": {
+      "title": "Newer",
+      "type": "boolean"
+     },
+     "number": {
+      "title": "Number",
+      "type": "integer"
+     },
+     "release_url": {
+      "default": "",
+      "title": "Release Url",
+      "type": "string"
+     },
+     "system": {
+      "title": "System",
+      "type": "string"
+     },
+     "tag": {
+      "title": "Tag",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tag",
+     "number",
+     "backend",
+     "system",
+     "assets",
+     "bytes",
+     "licence",
+     "newer",
+     "installed",
+     "target"
+    ],
+    "title": "LlamaCppUpdateOffer",
+    "type": "object"
+   },
+   "LlamaCppUpdated": {
+    "additionalProperties": true,
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "installed": {
+      "title": "Installed",
+      "type": "string"
+     }
+    },
+    "required": [
+     "installed",
+     "folder",
+     "bytes"
+    ],
+    "title": "LlamaCppUpdated",
     "type": "object"
    },
    "LoginBody": {
@@ -14154,6 +14385,173 @@
      "message"
     ],
     "title": "OllamaTuning",
+    "type": "object"
+   },
+   "OpenApiImport": {
+    "properties": {
+     "base_url": {
+      "default": "",
+      "title": "Base Url",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "title": "Label",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "operations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Operations",
+      "type": "array"
+     },
+     "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "operations"
+    ],
+    "title": "OpenApiImport",
+    "type": "object"
+   },
+   "OpenApiOperation": {
+    "additionalProperties": true,
+    "properties": {
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     },
+     "warning": {
+      "title": "Warning",
+      "type": "string"
+     },
+     "write": {
+      "title": "Write",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "summary",
+     "method",
+     "path",
+     "write",
+     "warning"
+    ],
+    "title": "OpenApiOperation",
+    "type": "object"
+   },
+   "OpenApiPreview": {
+    "additionalProperties": true,
+    "description": "FEAT-5: what an OpenAPI specification offers (engine/integrations/connectors/openapi_import.parse).",
+    "properties": {
+     "auth": {
+      "additionalProperties": true,
+      "title": "Auth",
+      "type": "object"
+     },
+     "base_url": {
+      "title": "Base Url",
+      "type": "string"
+     },
+     "operations": {
+      "items": {
+       "$ref": "#/components/schemas/OpenApiOperation"
+      },
+      "title": "Operations",
+      "type": "array"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/OpenApiSkipped"
+      },
+      "title": "Skipped",
+      "type": "array"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "summary",
+     "version",
+     "base_url",
+     "auth",
+     "operations",
+     "skipped"
+    ],
+    "title": "OpenApiPreview",
+    "type": "object"
+   },
+   "OpenApiSkipped": {
+    "additionalProperties": true,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "reason"
+    ],
+    "title": "OpenApiSkipped",
+    "type": "object"
+   },
+   "OpenApiSource": {
+    "properties": {
+     "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "title": "OpenApiSource",
     "type": "object"
    },
    "OpenBody": {
@@ -18147,19 +18545,6 @@
     "title": "Resources",
     "type": "object"
    },
-   "RestoreBody": {
-    "properties": {
-     "version": {
-      "title": "Version",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "version"
-    ],
-    "title": "RestoreBody",
-    "type": "object"
-   },
    "RestoredFiles": {
     "additionalProperties": true,
     "properties": {
@@ -19494,6 +19879,19 @@
     "title": "ScheduleRecipeBody",
     "type": "object"
    },
+   "SealBody": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "SealBody",
+    "type": "object"
+   },
    "SearchBody": {
     "properties": {
      "author": {
@@ -19601,6 +19999,46 @@
      "secret"
     ],
     "title": "SecretBody",
+    "type": "object"
+   },
+   "SecretSealing": {
+    "additionalProperties": true,
+    "description": "Whether the credentials of data/secrets are sealed at rest (safety.seal_secrets) and where the key is.",
+    "properties": {
+     "changed": {
+      "default": 0,
+      "title": "Changed",
+      "type": "integer"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "failed": {
+      "default": 0,
+      "title": "Failed",
+      "type": "integer"
+     },
+     "kept": {
+      "default": 0,
+      "title": "Kept",
+      "type": "integer"
+     },
+     "key_exists": {
+      "title": "Key Exists",
+      "type": "boolean"
+     },
+     "key_path": {
+      "title": "Key Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled",
+     "key_path",
+     "key_exists"
+    ],
+    "title": "SecretSealing",
     "type": "object"
    },
    "SecretValue": {
@@ -22915,6 +23353,30 @@
     "title": "TrainingExportBody",
     "type": "object"
    },
+   "TrainingHistory": {
+    "additionalProperties": true,
+    "description": "FEAT-1: the readings written after byte `since` of a run's metrics/history.jsonl, and the offset to ask next.",
+    "properties": {
+     "next": {
+      "title": "Next",
+      "type": "integer"
+     },
+     "points": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Points",
+      "type": "array"
+     }
+    },
+    "required": [
+     "points",
+     "next"
+    ],
+    "title": "TrainingHistory",
+    "type": "object"
+   },
    "TrainingLogs": {
     "additionalProperties": true,
     "description": "UNS-10: a run's training-log folders (empty when it wrote none) and the commands to look at them.",
@@ -23346,6 +23808,19 @@
      }
     },
     "title": "UpdateBody",
+    "type": "object"
+   },
+   "UpdateRequest": {
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bytes"
+    ],
+    "title": "UpdateRequest",
     "type": "object"
    },
    "UsageStatistics": {
@@ -24441,6 +24916,19 @@
     "title": "FileBody",
     "type": "object"
    },
+   "engine__api__routes__files__artifacts__RestoreBody": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "RestoreBody",
+    "type": "object"
+   },
    "engine__api__routes__files__diagrams__RenderBody": {
     "properties": {
      "format": {
@@ -24564,6 +25052,32 @@
      }
     },
     "title": "RenderBody",
+    "type": "object"
+   },
+   "engine__api__routes__integrations__agents__RestoreBody": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "RestoreBody",
+    "type": "object"
+   },
+   "engine__api__routes__integrations__automations__RestoreBody": {
+    "properties": {
+     "sha": {
+      "title": "Sha",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sha"
+    ],
+    "title": "RestoreBody",
     "type": "object"
    },
    "engine__api__routes__integrations__avatar_photo__ModeBody": {
@@ -25086,6 +25600,19 @@
      "label"
     ],
     "title": "ProfileBody",
+    "type": "object"
+   },
+   "engine__api__routes__knowledge__memory_history__RestoreBody": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "RestoreBody",
     "type": "object"
    },
    "engine__api__routes__knowledge__proposals__ConfirmBody": {
@@ -27394,7 +27921,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RestoreBody"
+        "$ref": "#/components/schemas/engine__api__routes__files__artifacts__RestoreBody"
        }
       }
      },
@@ -30684,6 +31211,114 @@
     "web"
    ]
   },
+  "/api/automations/git": {
+   "get": {
+    "operationId": "automation_git_state_api_automations_git_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationGit"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Automation Git State",
+    "tags": [
+     "automations"
+    ]
+   },
+   "put": {
+    "description": "The owner's switch, kept in settings.local.yaml; turned on, every automation is written once (\"snapshot\").",
+    "operationId": "set_automation_git_api_automations_git_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GitSwitchBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationGit"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Automation Git",
+    "tags": [
+     "automations"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/automations/git/push": {
+   "post": {
+    "operationId": "push_automation_git_api_automations_git_push_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationPushed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Push Automation Git",
+    "tags": [
+     "automations"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/automations/test": {
    "post": {
     "operationId": "test_automation_api_automations_test_post",
@@ -30865,6 +31500,106 @@
      }
     },
     "summary": "Update Automation",
+    "tags": [
+     "automations"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/automations/{task_id}/history": {
+   "get": {
+    "operationId": "automation_history_api_automations__task_id__history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutomationHistory"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Automation History",
+    "tags": [
+     "automations"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/automations/{task_id}/restore": {
+   "post": {
+    "operationId": "restore_automation_api_automations__task_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__integrations__automations__RestoreBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Task"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Restore Automation",
     "tags": [
      "automations"
     ]
@@ -35878,6 +36613,139 @@
      }
     },
     "summary": "Complete Sign In",
+    "tags": [
+     "connectors"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/connectors/openapi": {
+   "post": {
+    "operationId": "import_openapi_api_connectors_openapi_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpenApiImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectorRow"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Import Openapi",
+    "tags": [
+     "connectors"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/connectors/openapi/preview": {
+   "post": {
+    "operationId": "preview_openapi_api_connectors_openapi_preview_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpenApiSource"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OpenApiPreview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Preview Openapi",
+    "tags": [
+     "connectors"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/connectors/openapi/{name}": {
+   "delete": {
+    "operationId": "remove_openapi_api_connectors_openapi__name__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectorRemoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Remove Openapi",
     "tags": [
      "connectors"
     ]
@@ -43438,6 +44306,79 @@
     "web"
    ]
   },
+  "/api/llamacpp/update": {
+   "get": {
+    "operationId": "update_offer_api_llamacpp_update_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LlamaCppUpdateOffer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Offer",
+    "tags": [
+     "models"
+    ]
+   },
+   "post": {
+    "operationId": "install_update_api_llamacpp_update_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LlamaCppUpdated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Install Update",
+    "tags": [
+     "models"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/loops": {
    "get": {
     "operationId": "list_loops_api_loops_get",
@@ -45753,7 +46694,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RestoreBody"
+        "$ref": "#/components/schemas/engine__api__routes__knowledge__memory_history__RestoreBody"
        }
       }
      },
@@ -51294,7 +52235,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RestoreBody"
+        "$ref": "#/components/schemas/engine__api__routes__integrations__agents__RestoreBody"
        }
       }
      },
@@ -53262,6 +54203,81 @@
     "summary": "Set Network",
     "tags": [
      "permissions"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/secrets/sealing": {
+   "get": {
+    "description": "Whether the credentials of data/secrets are sealed at rest, and where the key is (never the key).",
+    "operationId": "secret_sealing_api_secrets_sealing_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SecretSealing"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Secret Sealing",
+    "tags": [
+     "tasks"
+    ]
+   },
+   "put": {
+    "description": "The owner's switch: written into settings.local.yaml, applied at once, every file of data/secrets converted.",
+    "operationId": "set_secret_sealing_api_secrets_sealing_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SealBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SecretSealing"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Secret Sealing",
+    "tags": [
+     "tasks"
     ]
    },
    "x-clients": [
@@ -56699,6 +57715,62 @@
    },
    "x-clients": [
     "cli",
+    "web"
+   ]
+  },
+  "/api/training/runs/{handle}/history": {
+   "get": {
+    "description": "FEAT-1 live charts: only the readings after byte `since` (a poll every few seconds reads what is new).",
+    "operationId": "run_history_api_training_runs__handle__history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "handle",
+      "required": true,
+      "schema": {
+       "title": "Handle",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Since",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingHistory"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Run History",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
     "web"
    ]
   },

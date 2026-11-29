@@ -15,7 +15,7 @@ const path = require("path");
 const { loadWebview } = require("./support_webview");
 const { createFakeVscode, withFakeVscode } = require("./fake_vscode");
 
-const FACE = "vscode-webview://panel/media/carlegid-face.png";
+const FACE = "vscode-webview://panel/media/carlegid.svg";
 // A throwaway self-signed certificate (public part only), standing for CarlEgid's local authority
 const TEST_AUTHORITY = "-----BEGIN CERTIFICATE-----\nMIIBkzCCATmgAwIBAgIUN4yCsO64pj96UfVfPxj+I7eeCrwwCgYIKoZIzj0EAwIw\nHzEdMBsGA1UEAwwUVGVzdCBsb2NhbCBhdXRob3JpdHkwHhcNMjYxMTIxMjEwMDMy\nWhcNMzYxMTE4MjEwMDMyWjAfMR0wGwYDVQQDDBRUZXN0IGxvY2FsIGF1dGhvcml0\neTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABN2TTaa7gcFj/3JDaI5pvQ5eFBdc\nGmzX3tAK+VEMKMZN5hOoFeqkQCjDH/oEIpWqRUdEye7OZOLkp+KPemq25LqjUzBR\nMB0GA1UdDgQWBBS8LwMvHekkSJy+++iq73/xzhg3yzAfBgNVHSMEGDAWgBS8LwMv\nHekkSJy+++iq73/xzhg3yzAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gA\nMEUCIACzKjN4b3JcdmwoikuAvnQhrOROlaljD7El8mm6uzFhAiEA1umMhAli5iuA\nPFlATUFs8fIoqYMcnF2GULted9JThnA=\n-----END CERTIFICATE-----\n";
 

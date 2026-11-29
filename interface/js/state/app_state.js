@@ -12,7 +12,7 @@ const PREFERENCES_KEY = "carlegid.preferences";
 // "Explain my choices" (hintsMode) as well: remembered with the chat (conversation.hints_mode)
 // The document collection the chat searches (knowledgeCollection) as well (conversation.knowledge_collection)
 // "Accept edits" (acceptEdits) as well (conversation.permission_mode; components/permission_mode.js)
-const NON_PERSISTENT_PREFERENCES = new Set(["fullAccess", "planMode", "acceptEdits", "hintsMode", "knowledgeCollection",
+const NON_PERSISTENT_PREFERENCES = new Set(["fullAccess", "planMode", "acceptEdits", "autoMode", "hintsMode", "knowledgeCollection",
   "documentsOnly"]);
 // Behaviour profile ids saved by older versions (same table as the engine's LEGACY_PROFILE_IDS)
 const LEGACY_PROFILE_IDS = new Map([
@@ -31,6 +31,7 @@ export const DEFAULT_PREFERENCES = {
   fullAccess: false,
   planMode: false,        // "Plan first": read-only exploration, the answer is a plan to approve
   acceptEdits: false,     // "Accept edits": in-project file edits without asking (permission mode, per chat)
+  autoMode: false,        // "Auto": the permission guardian approves the safe actions (agent.auto_mode on; per chat)
   hintsMode: false,       // "Explain my choices": occasional "> **Hint:**" notes in the answers
   knowledgeCollection: "", // document collection the chat searches ("" = all the documents)
   documentsOnly: false,   // "Documents only": answers from the documents with citations, not-found enforced (per chat)
@@ -88,6 +89,7 @@ class AppState {
     this.data = {
       config: null,
       models: [],
+      loadedModels: [],           // the models Ollama holds now (model_pill.js, /api/ollama/power): the selector names it
       profiles: [],
       conversations: [],
       showArchived: false,

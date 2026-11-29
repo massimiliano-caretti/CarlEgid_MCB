@@ -124,6 +124,8 @@ from engine.core.settings.root import InterfaceSettings, PathSettings, ServerSet
 INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # Signed outbound webhooks at the end of an automation (engine/integrations/webhooks.py): off until turned on
     "webhooks": {"enabled": False, "max_attempts": 3, "timeout_s": 10, "max_report_chars": 2000},
+    # FEAT-7: the automations kept in a Git repository (engine/assistant/scheduler/automation_git.py): off
+    "automation_git": {"enabled": False, "folder": "", "remote": ""},
     # Inbound automation trigger POST /v1/triggers/{id} (engine/api/routes/integrations/triggers.py), with a "trigger" API key
     "triggers": {"max_per_minute": 6, "max_payload_bytes": 16384},
     # `carlegid mcp-serve` (engine/integrations/mcp_server.py): tools offered to MCP clients; empty = a read-only set,
@@ -158,7 +160,8 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # | off (not declared); also per server (`sampling:` / `elicitation:`), with `roots: [folders]` it may work in
     "mcp_bridge": {"reconnect": True, "reconnect_attempts": 6, "reconnect_max_s": 60, "follow_list_changed": True,
                    "description_chars": 600, "destructive_hint_confirms": False, "discover_probe": True,
-                   "http_check_s": 30, "timeout_s": 300, "parallel_reads": True, "sampling": "ask", "elicitation": "ask"},
+                   "http_check_s": 30, "timeout_s": 300, "parallel_reads": True, "sampling": "ask", "elicitation": "ask",
+                   "pin_tools": True},
     # MCP-W, the MCP servers of the Internet (engine/integrations/mcp_web.py; the MCP-W chip of the interface):
     # enabled = CarlEgid may use them (the free Parallel Search for web_search, the official registry to find
     # servers, installing one the owner asked for into install_dir, default <data_dir>/MCP_W); search = auto

@@ -5,7 +5,9 @@
  *   accept_edits  file edits and new files inside the project run without asking; deletes and the rest still ask
  *   plan          "Plan first": read-only exploration, the answer is a plan to approve
  *   full          "Approve everything" (owner only, never remembered): outward actions, installs, deletes still ask
- * The mode lives in three preferences the rest of the interface already reads (planMode, fullAccess, acceptEdits);
+ *   auto          Claude Code's Auto (owner only, only with agent.auto_mode on: config.auto_mode): the permission
+ *                 guardian approves the low-risk, reversible, in-project actions; everything else asks as in ask
+ * The mode lives in four preferences the rest of the interface already reads (planMode, fullAccess, acceptEdits, autoMode);
  * the turn sends it as permission_mode. A network user only has ask and plan.
  */
 
@@ -22,6 +24,8 @@ export const PERMISSION_MODES = [
     title: mark("Plan first: CarlEgid only explores (read-only tools) and proposes a plan; nothing changes until you approve it") },
   { value: "full", label: mark("Approve everything"), ownerOnly: true, danger: true,
     title: mark("Runs the actions without asking for permission in this chat") },
+  { value: "auto", label: mark("Auto"), ownerOnly: true, needsAutoMode: true,
+    title: mark("Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask") },
 ];
 
 // --------------------------------------------------------------------------- //
@@ -32,6 +36,7 @@ export const PERMISSION_MODES = [
 export function modeOf(preferences = appState.get("preferences")) {
   if (preferences.planMode) return "plan";
   if (preferences.fullAccess) return "full";
+  if (preferences.autoMode && autoModeOffered()) return "auto";
   return preferences.acceptEdits ? "accept_edits" : "ask";
 }
 
@@ -39,6 +44,12 @@ export function setMode(mode) {
   appState.setPreference("planMode", mode === "plan");
   appState.setPreference("fullAccess", mode === "full");
   appState.setPreference("acceptEdits", mode === "accept_edits");
+  appState.setPreference("autoMode", mode === "auto");
+}
+
+/** agent.auto_mode on (GET /api/config auto_mode): the mode auto is offered. */
+export function autoModeOffered() {
+  return appState.get("config")?.auto_mode === true;
 }
 
 export function isOwner() {
@@ -46,7 +57,7 @@ export function isOwner() {
 }
 
 export function availableModes(owner = isOwner()) {
-  return PERMISSION_MODES.filter((mode) => owner || !mode.ownerOnly);
+  return PERMISSION_MODES.filter((mode) => (owner || !mode.ownerOnly) && (!mode.needsAutoMode || autoModeOffered()));
 }
 
 export function nextMode(current, owner = isOwner()) {
@@ -57,6 +68,7 @@ export function nextMode(current, owner = isOwner()) {
 /** The mode a chat was left in (conversation.permission_mode / plan_mode); approve everything is never remembered. */
 export function conversationMode(conversation) {
   if (conversation?.plan_mode) return "plan";
+  if (conversation?.permission_mode === "auto" && autoModeOffered()) return "auto";
   return conversation?.permission_mode === "accept_edits" ? "accept_edits" : "ask";
 }
 

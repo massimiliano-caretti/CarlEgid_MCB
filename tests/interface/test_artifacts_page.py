@@ -84,7 +84,7 @@ console.log(JSON.stringify({ tab: page.state.tab, scopes: SCOPES, tabs, tools, t
                                                             "design": False, "dashboard": False, "whiteboard": True,
                                                             "voice": True}       # not in this engine's kinds: dim
     assert "work on them together with CarlEgid" in out["tipText"] and "No artifacts yet" in out["emptyText"]
-    assert out["posts"][0] == {"kind": "document", "title": "Untitled document", "files": []}
+    assert out["posts"][0] == {"kind": "document", "title": "Untitled document", "files": [], "language": "en"}
     assert out["posts"][1]["files"] == [{"path": "index.md", "content": "# Untitled document\n\n"}]
     assert "Nothing shared with you yet" in out["sharedEmpty"] and out["tilesOnShared"] is True
     assert out["tipGone"] is True and out["closed"] == 1 and out["after"] == {"open": False, "hidden": True}

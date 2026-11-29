@@ -90,6 +90,8 @@ NETWORK_REACHABLE = {
         "PUT /api/automations/{task_id}",
         "POST /api/automations/{task_id}/run",
         "DELETE /api/automations/{task_id}",
+        "GET /api/automations/{task_id}/history",           # FEAT-7: the caller's own automation only
+        "POST /api/automations/{task_id}/restore",
     },
     "routes.integrations.briefing": {
         "GET /api/briefing/pick-up",

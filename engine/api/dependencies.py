@@ -35,11 +35,21 @@ def get_forge_watcher(request: Request) -> "ForgeWatcher":
     return forge_watcher(request.app.state.services)
 
 
+TOKEN_IN_URL_METHODS = {"GET", "HEAD"}       # links the browser opens itself (files, images, streams)
+
+
 def session_token(request: Request) -> str | None:
-    """Session token from "Authorization: Bearer ..." or, for links to files/images, from ?token=."""
+    """
+    Session token from "Authorization: Bearer ..." or, for links to files/images, from ?token=. A token in the
+    address is accepted only for a request that reads (GET / HEAD) or opens a WebSocket: a leaked link can never
+    change anything (security review gap #7).
+    """
     header = request.headers.get("authorization", "")
     if header.lower().startswith("bearer "):
         return header[7:].strip() or None
+    method = request.scope.get("method") or ("GET" if request.scope.get("type") == "websocket" else "")
+    if method.upper() not in TOKEN_IN_URL_METHODS:
+        return None
     return request.query_params.get("token") or None
 
 

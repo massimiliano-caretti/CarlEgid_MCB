@@ -1,6 +1,7 @@
 """
 Collections of the knowledge index ("Home", "Work", "Papers"...): named groups of sources a chat selects, their
-members and excluded files (a mixin of KnowledgeIndex).
+members and excluded files (a mixin of KnowledgeIndex); the files found by name and their chunks in order for the
+whole-document reading (FEAT-6, whole_document.py).
 """
 
 from __future__ import annotations
@@ -186,3 +187,20 @@ class CollectionsMixin:
             return None
         return {r["source_id"] for r in self._db.query(
             "SELECT source_id FROM knowledge_collection_sources WHERE collection_id = ?", (collection_id,))}
+
+    def files_named(self, user_id: str | None, text: str, source_ids: set[str] | None, limit: int = 200) -> list[dict]:
+        """The user's indexed files whose path contains `text` (in `source_ids` when given), shortest path first."""
+        pattern = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        sql = ("SELECT f.id, f.path, f.size, f.source_id FROM knowledge_files f JOIN knowledge_sources s ON s.id = "
+               "f.source_id WHERE s.user_id IS ? AND f.path LIKE ? ESCAPE '\\'")
+        params: list[Any] = [user_id, pattern]
+        if source_ids is not None:
+            sql += f" AND f.source_id IN ({','.join('?' * len(source_ids))})"
+            params += sorted(source_ids)
+        return [dict(row) for row in self._db.query(sql + " ORDER BY length(f.path), f.path LIMIT ?",
+                                                    (*params, limit))]
+
+    def file_chunk_texts(self, file_id: str) -> list[str]:
+        """The texts of one file's chunks, in order (FEAT-6 whole-document reading)."""
+        return [row["text"] for row in self._db.query(
+            "SELECT text FROM knowledge_chunks WHERE file_id = ? ORDER BY chunk_index", (file_id,))]

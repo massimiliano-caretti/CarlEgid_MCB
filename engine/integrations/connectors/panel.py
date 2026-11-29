@@ -68,8 +68,9 @@ def archived_mcp() -> list[dict[str, str]]:
 def view(settings: Any, registry: Any) -> dict[str, Any]:
     configured = hub.configured(settings)
     rows = [row(spec, configured.get(name) or ServiceConfig(name=name), settings, registry)
-            for name, spec in catalog.CATALOG.items()]
-    return {"groups": list(GROUPS), "connectors": rows, "archived_mcp": archived_mcp()}
+            for name, spec in catalog.entries().items()]
+    groups = list(GROUPS) + (["imported"] if catalog.IMPORTED else [])
+    return {"groups": groups, "connectors": rows, "archived_mcp": archived_mcp()}
 
 
 def one(settings: Any, registry: Any, name: str) -> dict[str, Any]:

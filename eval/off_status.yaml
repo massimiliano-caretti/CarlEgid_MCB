@@ -123,3 +123,7 @@ agent.domain_agents:
   item: "owner, 2026-11-28: kept (to be improved later), switched off, not deleted; the tests still switch them on (tests/conftest.py)"
   result: "scripts/dev/start_load.py --repeat 3: engine.domains modules at start 196 -> 34, tools 250 -> 206, RSS 163.8 -> 158.1 MB, two turns 3.11 -> 2.86 s"
   on_when: the owner decides how to treat them (reminder in the agents' memory)
+safety.seal_secrets:
+  status: opt-in by design
+  item: "owner, 2026-11-28: a switch, off by default (Settings > Backups; security review gap #8)"
+  on_when: the owner switches it on; the key in ~/.config/carlegid/secrets.key must then be kept with the backups

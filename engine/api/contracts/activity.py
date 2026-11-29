@@ -45,6 +45,17 @@ class BackupCreated(Contract):
     unclassified: list[str]
 
 
+class SecretSealing(Contract):
+    """Whether the credentials of data/secrets are sealed at rest (safety.seal_secrets) and where the key is."""
+
+    enabled: bool
+    key_path: str
+    key_exists: bool
+    changed: int = 0             # PUT: the files converted now
+    kept: int = 0
+    failed: int = 0
+
+
 class BackupEncryption(Contract):
     """Whether the backups are encrypted and where the passphrase comes from (never the passphrase itself)."""
 

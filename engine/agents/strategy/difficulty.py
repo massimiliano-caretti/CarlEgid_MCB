@@ -370,7 +370,9 @@ def resolve_effort(requested: str | None, text: str, **context: Any) -> tuple[st
     Effort of the turn: an explicit effort is returned unchanged (no decision); "auto" (or nothing) is estimated.
     Unknown values fall back to normal, as before.
     """
-    value = (requested or "").strip().lower()
+    from engine.agents.strategy.effort_names import normalize_effort
+
+    value = normalize_effort(requested)             # Claude's names (low / medium / high / xhigh / max) too
     if value in EXPLICIT_EFFORTS:
         return value, None
     if value and value != AUTO_EFFORT:

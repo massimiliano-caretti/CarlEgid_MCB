@@ -104,6 +104,14 @@ def test_exports():
     assert kinds.export("dashboard", "html", source()).ok
 
 
+def test_csv_export_of_a_stored_version():
+    """A stored version holds bytes: the CSV export used to call .encode on them (HTTP 500)."""
+    stored = {path: text.encode("utf-8") for path, text in source().items()}
+    result = kinds.export("dashboard", "csv", stored)
+    assert result.ok and result.content == CSV.replace(";", ",").encode("utf-8")      # normalized to commas
+    assert kinds.export("dashboard", "csv", source()).content == result.content
+
+
 def test_simple_sources_of_a_small_model():
     sloppy = "```csv\n# chart: linee x=Mese y=entrate;uscite title=Andamento\nMese;Entrate;Uscite\nGen;4.200,50;3100\nFeb;3900;3.300\n```"
     files, removed = kinds.render_parts("dashboard", {"data.csv": sloppy})

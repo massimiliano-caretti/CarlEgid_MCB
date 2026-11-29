@@ -680,10 +680,10 @@ export class SettingsPanel {
 
   async renderBackups(body) {
     const section = el("div");
-    body.append(el("h3", { text: t("Backups") }), el("p.muted", { text: t("Automatic daily copy of chats, memories and settings (the last 14 are kept). Restoring saves the current state first.") }), section);
+    const { secretSealing } = await import("./secret_sealing.js");          // the switch of the sealed credentials
+    body.append(el("h3", { text: t("Backups") }), el("p.muted", { text: t("Automatic daily copy of chats, memories and settings (the last 14 are kept). Restoring saves the current state first.") }), secretSealing(this.client), section);
     const refresh = async () => {
-      let backups = [];
-      let encryption = null;
+      let backups = [], encryption = null;
       try { backups = await this.client.backups(); } catch (error) { section.replaceChildren(el("p.error-box", { text: error.message })); return; }
       try { encryption = await this.client.backupEncryption(); } catch (_) { encryption = null; }   // older engine
       clear(section);

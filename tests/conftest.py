@@ -165,6 +165,8 @@ def write_isolated_config(folder: Path) -> Path:
 SESSION_DIR = Path(tempfile.mkdtemp(prefix="carlegid-tests-"))
 atexit.register(shutil.rmtree, SESSION_DIR, True)
 os.environ["CARLEGID_CONFIG"] = str(write_isolated_config(SESSION_DIR))
+# The key that seals the secrets at rest (engine/core/platform/secret_seal.py): the session's own, never the owner's
+os.environ["CARLEGID_SECRETS_KEY_FILE"] = str(SESSION_DIR / "secrets.key")
 # The terminal client (integrations/cli) keeps its configuration (session token, last chat) and its input history in
 # the home folder: in the tests, files of the session (read when its modules are first imported)
 _CLI_DIR = Path(tempfile.mkdtemp(prefix="carlegid-tests-cli-"))

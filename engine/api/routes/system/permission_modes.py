@@ -1,5 +1,6 @@
 """
-The permission mode of a chat (engine/security/permissions/permission_modes.py): ask | accept_edits | plan, and the
+The permission mode of a chat (engine/security/permissions/permission_modes.py): ask | accept_edits | plan | auto (with
+agent.auto_mode on), and the
 named permission profile it uses (agent.permission_profiles, for the chat or its project).
 
   GET /api/permission-modes?conversation_id=   the chat's mode, its profile and the choices
@@ -40,7 +41,9 @@ def _state(services: ConversationStorage, conversation: dict) -> dict:
     name, source = modes.chosen_profile(services, conversation)
     if name and name not in profiles:
         problems.append(f"profile {name} is not defined in agent.permission_profiles: ignored")
-    return {"conversation_id": conversation["id"], "mode": modes.public_mode(conversation), "modes": list(modes.MODES),
+    auto_on = modes.auto_enabled(services.settings)
+    return {"conversation_id": conversation["id"], "mode": modes.public_mode(conversation, auto_on),
+            "modes": modes.offered(services.settings),
             "profile": name if name in profiles else "", "profile_source": source if name in profiles else "",
             "profiles": [profile.public() for profile in profiles.values()],
             "guardian": guardian.level(services.settings), "problems": problems}
@@ -67,6 +70,8 @@ async def set_mode(body: ModeBody, access: Access = Depends(require_owner),
     if mode == modes.FULL:
         raise HTTPException(status_code=400, detail=msg("Full access is chosen with each message and is never "
                                                         "remembered with the chat."))
+    if mode == modes.AUTO and not modes.auto_enabled(services.settings):
+        raise HTTPException(status_code=400, detail=msg("Auto mode is off (agent.auto_mode in the settings)."))
     if body.profile is not None:
         profiles = modes.profiles(services.settings)
         if body.profile and body.profile not in profiles:
@@ -85,6 +90,8 @@ async def set_mode(body: ModeBody, access: Access = Depends(require_owner),
         accept = mode == modes.ACCEPT_EDITS and not toolbox.blocks(
             toolbox.policy_for_conversation(services, conversation), "full_access")
         services.permissions.set_accept_edits(conversation["id"], accept)
+        services.permissions.set_auto_mode(conversation["id"], mode == modes.AUTO and not toolbox.blocks(
+            toolbox.policy_for_conversation(services, conversation), "full_access"))
         services.permissions.set_full_access(conversation["id"], False)
     if fields:
         conversation = services.conversations.update_conversation(conversation["id"], **fields)

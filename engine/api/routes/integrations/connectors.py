@@ -15,6 +15,10 @@ Settings > Connectors (owner only): the native connectors of engine/integrations
                                               interface, which posts the answer to
   POST   /api/connectors/oauth/complete       {state, code, error?}: the code exchanged, the refresh record stored
                                               where the connector reads it
+  POST   /api/connectors/openapi/preview      {url | text}: the operations of an OpenAPI specification (FEAT-5)
+  POST   /api/connectors/openapi              {url | text, name, operations, base_url?}: the chosen ones as the
+                                              connector api_<name> (off; its address saved), its row
+  DELETE /api/connectors/openapi/{name}       an imported connector, its settings' tool and its saved secret
 
 `permission: auto` is the connector's "trusted reads": its reads run without a dialog; every write keeps its dialog
 on every call (ConnectorTool.always_confirm), and the owner's own agent.permissions entry for the tool wins.
@@ -28,7 +32,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.connectors import ConnectorRow, Connectors, ConnectorSignedIn, ConnectorSignIn
+from engine.api.contracts.connectors import (ConnectorRemoved, ConnectorRow, Connectors, ConnectorSignedIn,
+                                             ConnectorSignIn, OpenApiPreview)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.security.auth.access_policy import Access
@@ -65,6 +70,34 @@ class CompleteBody(BaseModel):
     error: str = ""
 
 
+class OpenApiSource(BaseModel):
+    url: str = ""
+    text: str = ""
+
+
+class OpenApiImport(OpenApiSource):
+    name: str
+    operations: list[str]
+    label: str = ""
+    base_url: str = ""
+
+
+async def _parsed(body: OpenApiSource) -> tuple[dict, str]:
+    """(the parsed specification, where it came from); 400 naming why it cannot be read."""
+    import asyncio
+
+    from engine.integrations.connectors import openapi_import
+
+    try:
+        text = body.text if body.text.strip() else await openapi_import.fetch(body.url)
+        document = await asyncio.to_thread(openapi_import.load_text, text)
+        source = "" if body.text.strip() else body.url.strip()
+        return await asyncio.to_thread(openapi_import.parse, document, source), source
+    except openapi_import.ImportProblem as exc:
+        raise HTTPException(status_code=400, detail=msg("The specification cannot be imported: {reason}",
+                                                        reason=str(exc))) from None
+
+
 def _spec(name: str):
     from engine.integrations.connectors import catalog
 
@@ -94,6 +127,43 @@ async def list_connectors(services: ToolCatalogue = Depends(get_services)):
     from engine.integrations.connectors import panel
 
     return panel.view(services.settings, services.tools)
+
+
+@router.post("/openapi/preview", **typed(OpenApiPreview))
+async def preview_openapi(body: OpenApiSource):
+    parsed, _ = await _parsed(body)
+    keys = ("name", "summary", "method", "path", "write", "warning")
+    return {**parsed, "operations": [{key: op[key] for key in keys} for op in parsed["operations"]]}
+
+
+@router.post("/openapi", **typed(ConnectorRow))
+async def import_openapi(body: OpenApiImport, services: McpTools = Depends(get_services)):
+    from engine.integrations.connectors import openapi_import, saved
+
+    parsed, source = await _parsed(body)
+    try:
+        entry = openapi_import.record(parsed, body.name, body.operations, body.label, source)
+        openapi_import.keep(services.settings, entry)
+        address = body.base_url.strip() or entry["base_url"]
+        if address:
+            saved.save(services.settings, entry["name"], {"url": address})
+    except (openapi_import.ImportProblem, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=msg("The specification cannot be imported: {reason}",
+                                                        reason=str(exc))) from None
+    return _applied(services, entry["name"])
+
+
+@router.delete("/openapi/{name}", **typed(ConnectorRemoved))
+async def remove_openapi(name: str, services: McpTools = Depends(get_services)):
+    from engine.integrations.connectors import openapi_import
+
+    spec = _spec(name)
+    if spec.name not in openapi_import.records(services.settings):
+        raise HTTPException(status_code=404, detail=msg("Connector not found"))
+    _, credential = _credential(services, spec.name)
+    services.tools.unregister(f"connector_{spec.name}")
+    credential.store.delete()
+    return {"removed": openapi_import.forget(services.settings, spec.name)}
 
 
 @router.put("/{name}", **typed(ConnectorRow))

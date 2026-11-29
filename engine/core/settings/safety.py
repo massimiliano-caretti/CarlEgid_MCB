@@ -34,6 +34,9 @@ class SafetySettings:
     # build/ and dist/ are skipped only when the project's git ignores them (generated output of its tooling)
     deletion_snapshot_skip_ignored_build: bool = True
     trash_days: int = 30                     # approved deletes stay recoverable in data/trash/ this many days
+    # The credentials of data/secrets sealed at rest (AES-256-GCM, the key outside data/: engine/core/platform/
+    # secret_seal.py); off = written in clear as before (owner 2026-11-28: a switch, off by default)
+    seal_secrets: bool = False
     # A forked chat gets its own copies of the attachments it carries over (engine/storage/fork_files.py), so deleting
     # the source chat never breaks the fork; off = the fork points at the source chat's files as before
     fork_copies_attachments: bool = True

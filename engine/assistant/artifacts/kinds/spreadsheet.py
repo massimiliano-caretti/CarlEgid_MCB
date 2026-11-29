@@ -28,7 +28,7 @@ from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.sheet_formulas import alias_script
 from engine.assistant.artifacts.kinds.sheet_sources import read_book
 from engine.assistant.artifacts.kinds.theme import json_island, page
-from engine.core.i18n import mark
+from engine.core.i18n import localized, mark, msg
 
 ENTRY = model.ENTRY
 STATIC_ROWS, STATIC_COLS = 200, 30
@@ -165,8 +165,9 @@ def validate(source: Source) -> list[str]:
     return size_problems(source) + read_book(source)[2]
 
 
-def blank(title: str = "") -> dict[str, str]:
-    return {ENTRY: json.dumps({"sheets": [{"name": "Sheet1", "cells": {}, "freeze": 0}], "active": 0})}
+def blank(title: str = "", language: str = "") -> dict[str, str]:
+    name = localized(msg("Sheet"), language) + "1"            # as the page names the next ones: t("Sheet") + n
+    return {ENTRY: json.dumps({"sheets": [{"name": name, "cells": {}, "freeze": 0}], "active": 0}, ensure_ascii=False)}
 
 
 # ----- exports ---------------------------------------------------------------------------------------------------

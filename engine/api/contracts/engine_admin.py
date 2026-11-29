@@ -39,6 +39,7 @@ class InterfaceConfig(Contract):
     html_preview_network: bool
     features: list[str]
     presence_diary: bool
+    auto_mode: bool = False                  # the chat permission mode "auto" is offered (agent.auto_mode)
 
 
 class OllamaTuning(Contract):

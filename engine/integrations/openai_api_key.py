@@ -135,7 +135,7 @@ def migrate_api_key(settings, config_path: Path | None = None) -> str:
         return "none"
     store = key_store(settings)
     try:
-        stored = store.path.read_text(encoding="utf-8").strip() if store.path.is_file() else ""
+        stored = store.stored()
     except OSError:
         stored = ""
     if stored and stored != key:
@@ -145,7 +145,7 @@ def migrate_api_key(settings, config_path: Path | None = None) -> str:
     try:
         if not stored:
             store.save(key)
-        if store.path.read_text(encoding="utf-8").strip() != key:
+        if store.stored() != key:
             raise OSError("the stored key does not read back")
     except (OSError, ValueError) as exc:
         logger.warning("The OpenAI API key was not moved to the secrets store: %s", exc)

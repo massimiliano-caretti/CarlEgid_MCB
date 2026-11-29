@@ -135,6 +135,9 @@ def facts_of(loop: Any, tool: Any, call: dict, paths: Any, ruled: Any, manager: 
 def guardian_for(loop: Any, tool: Any, call: dict, paths: Any, ruled: Any, summary: Any):
     """The review the permission manager awaits before a dialog; None when the guardian is off."""
     mode = guardian_policy.level(getattr(loop._services, "settings", None))
+    auto_chat = getattr(getattr(loop._services, "permissions", None), "auto_mode", None)
+    if callable(auto_chat) and auto_chat(loop._ctx.conversation_id) is True:
+        mode = guardian_policy.AUTO                    # the chat's permission mode "auto" (agent.auto_mode on)
     if mode == guardian_policy.OFF:
         return None
 

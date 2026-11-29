@@ -47,6 +47,7 @@ class Node {
     if (index < 0) this.children.push(child); else this.children.splice(index, 0, child);
   }
   replaceChildren(...nodes) { this.children = []; this._text = ""; this.append(...nodes); }
+  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); this.parentNode = null; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
@@ -89,10 +90,11 @@ function loadWebview({ lang = "en", face = "" } = {}) {
   document.getElementById = byId;
   document.createElement = (tag) => new Node(tag);
   document.addEventListener = () => {};
+  document.querySelectorAll = (selector) => document.body.querySelectorAll(selector);   // the menus (chat_base.js menu)
   const window = {
     CarlEgidRender: R, CarlEgidMentions: { parseMentions: () => [] }, CarlEgidToolRows: { rowsFromMessages: () => [] },
     CarlEgidCodeRender: {}, CarlEgidDayDivider: Days, CarlEgidSpeakerLabel: Labels, CarlEgidIcons: new Proxy({}, { get: () => "<svg></svg>" }),
-    innerHeight: 800, addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
+    innerHeight: 800, innerWidth: 600, addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
   };
   const context = {
     window, document, Date, Intl, navigator: {}, getComputedStyle: () => ({ getPropertyValue: () => "" }),
@@ -103,7 +105,7 @@ function loadWebview({ lang = "en", face = "" } = {}) {
   vm.runInNewContext(SOURCE, context);
   const post = (data) => (windowListeners.message || []).forEach((h) => h({ data }));
   post({ type: "init", strings: {}, options: { model: "auto" }, efforts: [], verificationLevels: [], models: ["auto"], busy: false, features: [] });
-  return { post, posted, byId, log: nodes.log };
+  return { post, posted, byId, log: nodes.log, document };
 }
 
 module.exports = { loadWebview, Node };

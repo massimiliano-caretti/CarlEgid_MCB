@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**370 settings are off by default**: 2 A/B run, stays off, 98 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 21 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
+**373 settings are off by default**: 2 A/B run, stays off, 100 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
 
 ## server
 
@@ -51,6 +51,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `agent.background_wake_network_users` | `false` | the chats of users connected from the network may be woken too | not evaluated yet |  |  |
 | `agent.ultra_effort` | `false` | a deep / heavy request plans independent sub-tasks and fans them out to background sub-agents (explorer / coder), then synthesises (false = as before) | not evaluated yet |  |  |
 | `agent.permission_guardian` | `off` | off / advise (a one-line risk assessment in the dialog: the model's when a side call cannot wipe the chat's cache, else from the impact) / auto (it also approves low-risk reversible in-project requests; never outward, destructive, installs, sudo, network, rules, D65 / D67, network users, unattended turns; all logged) | not evaluated yet |  |  |
+| `agent.auto_mode` | `false` | true = the chat mode "Auto" is offered (as Claude Code's): the guardian above runs at level auto for the chats set to it, approving only low-risk reversible in-project requests; false = not offered, a chat left in auto runs as ask | not evaluated yet |  |  |
 | `agent.conversation_continuity` | `false` | the previous exchange of THIS chat was less than conversation_continuity_minutes before your new message: one line "you are in the middle of a conversation (the last exchange was N min ago): do not greet again" (self note or time orientation; never coding). false = prompts as before | not evaluated yet |  |  |
 | `agent.trim_repeat_greeting` | `false` | in the same case an answer that opens with a greeting ("Ciao Alex! ...") loses only that leading greeting, delivered and saved (never coding turns) | not evaluated yet |  |  |
 | `agent.gender_agreement_fix` | `false` | with assistant_gender feminine: in an Italian answer of your personal chats, her own masculine self-references ("sono stanco", "me stesso", "mi sono sentito") become feminine; a closed list of words, only after sono / mi sento / mi sono, never quotes or code | not evaluated yet |  |  |
@@ -196,6 +197,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `model3d.open_viewer` | `false` | true = a new 3D model opens at once in the 3D viewer on the right (else: the card's "Open in 3D viewer") | not evaluated yet |  |  |
+
+## safety
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `safety.seal_secrets` | `false` | true = the credentials of data/secrets encrypted at rest (AES-256-GCM), the key in ~/.config/carlegid/secrets.key (outside data/: keep a copy of it); Settings > Backups switches it and converts the files at once | opt-in by design | owner, 2026-11-28: a switch, off by default (Settings > Backups; security review gap #8) | the owner switches it on; the key in ~/.config/carlegid/secrets.key must then be kept with the backups |
 
 ## video
 
@@ -529,6 +536,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.forge_watch.enabled` | `false` | false = nothing is polled or reviewed; true = the repositories you add are watched | not evaluated yet |  |  |
 | `integrations.forge_watch.review_drafts` | `false` | also review draft PRs the result is a DRAFT in CarlEgid: it is posted as PR comments only when you click Post | not evaluated yet |  |  |
 | `integrations.webhooks.enabled` | `false` | false = nothing is ever sent; endpoints are added in Settings > Integrations | not evaluated yet |  |  |
+| `integrations.automation_git.enabled` | `false` | false = nothing written; the switch is in an automation's History | not evaluated yet |  |  |
 | `integrations.mcp_serve.ask_agent` | `false` | true = also offer ask_agent(agent, task): one of your custom agents (assistants, home agent files, plugins; listed first) or a domain agent works on the task and returns its report. Nobody can answer a dialog over MCP: an action that needs a confirmation is refused; no nested delegation | not evaluated yet |  |  |
 | `integrations.mcp_serve.http` | `false` | true = `carlegid mcp-serve --http` may also serve the Streamable HTTP transport (http://127.0.0.1:8789/mcp): every request carries an owner's API key (Settings > Integrations > API keys, scope full or read_only); docs/CLIENTS.md | not evaluated yet |  |  |
 | `integrations.mcp_serve.http_allow_network` | `false` | true = http_host may be a network address (the key still required) | not evaluated yet |  |  |

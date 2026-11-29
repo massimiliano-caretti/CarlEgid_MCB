@@ -573,6 +573,10 @@
   "python_dev": 493,
   "python_session": 157,
   "query_sqlite": 294,
+  "read_document": {
+   "tokens": 144,
+   "owner_ok": "2026-11-28 owner: FEAT-6 of his feature list (a whole-document mode for the collections), asked in chat; trimmed to 144 so the default set stays within 2%"
+  },
   "read_email": 110,
   "read_feed": 140,
   "read_file": 264,

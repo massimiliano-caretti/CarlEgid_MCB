@@ -9,6 +9,8 @@ Chat toolbar (live_router): read / change the live scale of a steered model, app
 token of a running answer (like ds4's /steer F).
 """
 
+import asyncio
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -107,6 +109,12 @@ async def probe_environment(services: ModelAccess = Depends(get_services)):
 async def save_model(body: SteeredModelRequest, services: ModelAccess = Depends(get_services)):
     backend = _backend(services)
     data = body.model_dump(exclude={"previous_name"})
+    # The folder's files are read before the worker ever loads it (security review gap #4): a pickle that would run
+    # code is refused here; the worker never passes trust_remote_code, so a repository's own code never runs
+    from engine.security.model_scan import before_load
+    refusal = (await asyncio.to_thread(before_load, body.path, None))["refusal"] if Path(body.path).is_dir() else ""
+    if refusal:
+        raise HTTPException(status_code=400, detail=refusal)
     try:
         item = await backend.save_model(data, previous_name=body.previous_name)
     except (TypeError, ValueError) as exc:

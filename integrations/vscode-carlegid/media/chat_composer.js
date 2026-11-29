@@ -62,35 +62,71 @@ function sendOptions() {
     planMode: Boolean(options.planMode), permissionMode: permissionModeOf(options) } });
 }
 
-// The permission mode of the chat (engine/security/permissions/permission_modes.py), cycled by Shift+Tab and a click
-// on the chip: Ask -> Accept edits -> Plan. "Approve everything" is never offered in VS Code: every permission is asked
-const PERMISSION_MODES = ["ask", "accept_edits", "plan"];
+// The permission mode of the chat (engine/security/permissions/permission_modes.py), in Claude Code's order: Ask ->
+// Accept edits -> Plan -> Approve everything (only with carlegid.allowApproveEverything) -> Auto (only when the engine
+// offers it: agent.auto_mode, capability "auto_mode"); Shift+Tab cycles them, a click on the chip opens their menu
+function permissionModes() {
+  const features = (setup && setup.features) || [];
+  return ["ask", "accept_edits", "plan", ...(options.approveEverything ? ["full"] : []),
+    ...(features.includes("auto_mode") ? ["auto"] : [])];
+}
 
 function permissionModeOf(state) {
-  return state.planMode ? "plan" : state.acceptEdits ? "accept_edits" : "ask";
+  return state.planMode ? "plan" : state.fullAccess ? "full" : state.autoMode ? "auto" : state.acceptEdits ? "accept_edits" : "ask";
 }
 
 function nextPermissionMode(mode) {
-  return PERMISSION_MODES[(PERMISSION_MODES.indexOf(mode) + 1) % PERMISSION_MODES.length];
+  const modes = permissionModes();
+  return modes[(modes.indexOf(mode) + 1) % modes.length];
+}
+
+/** What each mode does: [short line under it, the full explanation on hover]. */
+function permissionModeTexts(mode) {
+  return {
+    ask: [t("asks before every change"),
+      t("CarlEgid asks before changing files or running commands (Shift+Tab to switch)")],
+    accept_edits: [t("edits files without asking"),
+      t("Accept edits: file edits and new files inside the project run without asking; deletes and commands still ask (Shift+Tab to switch)")],
+    plan: [t("read-only, proposes a plan"),
+      t("Plan mode: CarlEgid explores read-only and answers with a plan to approve (Shift+Tab to switch)")],
+    full: [t("asks only for outward actions, installs, deletes and hardware"),
+      t("Approve everything: CarlEgid edits and runs without asking; outward actions, installs, deletes and hardware still ask. Only for this message's chat, never remembered (Shift+Tab to switch)")],
+    auto: [t("a guardian approves the safe actions"),
+      t("Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)")],
+  }[mode];
+}
+
+const PERMISSION_MODE_LABELS = { ask: "Ask", accept_edits: "Accept edits", plan: "Plan", full: "Approve everything", auto: "Auto" };
+const PERMISSION_MODE_ICONS = { ask: "edit", accept_edits: "edit", plan: "pause", full: "bolt", auto: "pulse" };
+
+/** A click on the chip: the three modes in a small menu, the current one marked (Shift+Tab still cycles them). */
+function openPermissionModeMenu(anchor) {
+  const current = permissionModeOf(options);
+  menu(anchor, permissionModes().map((mode) => {
+    const [detail, title] = permissionModeTexts(mode);
+    return { icon: PERMISSION_MODE_ICONS[mode], label: t(PERMISSION_MODE_LABELS[mode]), detail, title,
+      active: mode === current, run: () => setPermissionMode(mode) };
+  }), "from-left mode-menu");
 }
 
 function setPermissionMode(mode, notify = true) {
-  const chosen = PERMISSION_MODES.includes(mode) ? mode : "ask";
+  const chosen = permissionModes().includes(mode) ? mode : "ask";
   options.planMode = chosen === "plan";
   options.acceptEdits = chosen === "accept_edits";
+  options.fullAccess = chosen === "full";
+  options.autoMode = chosen === "auto";
   const chip = document.getElementById("mode");
   if (chip) {
     chip.classList.toggle("plan", options.planMode);
     chip.classList.toggle("accept-edits", options.acceptEdits);
+    chip.classList.toggle("full-access", options.fullAccess);
+    chip.classList.toggle("auto-mode", options.autoMode);
     chip.dataset.mode = chosen;
     chip.replaceChildren();
-    chip.insertAdjacentHTML("afterbegin", options.planMode ? I.pause : I.edit);
-    chip.append(el("span", "", { plan: t("Plan"), accept_edits: t("Accept edits"), ask: t("Ask") }[chosen]));
-    chip.title = {
-      plan: t("Plan mode: CarlEgid explores read-only and answers with a plan to approve (Shift+Tab to switch)"),
-      accept_edits: t("Accept edits: file edits and new files inside the project run without asking; deletes and commands still ask (Shift+Tab to switch)"),
-      ask: t("CarlEgid asks before changing files or running commands (Shift+Tab to switch)"),
-    }[chosen];
+    chip.insertAdjacentHTML("afterbegin", I[PERMISSION_MODE_ICONS[chosen]] || I.edit);
+    chip.append(el("span", "", { plan: t("Plan"), accept_edits: t("Accept edits"), ask: t("Ask"),
+      full: t("Approve everything"), auto: t("Auto") }[chosen]));
+    chip.title = `${permissionModeTexts(chosen)[1]}\n${t("Click to choose the mode")}`;
   }
   if (notify) sendOptions();
 }
@@ -113,7 +149,8 @@ function buildComposer() {
   const mode = el("button", "chip mode");
   mode.id = "mode";
   mode.type = "button";
-  mode.addEventListener("click", () => setPermissionMode(nextPermissionMode(permissionModeOf(options))));
+  mode.setAttribute("aria-haspopup", "menu");
+  mode.addEventListener("click", () => openPermissionModeMenu(mode));
   // The file CarlEgid sees (the active editor, shared as context): click to open it
   const file = el("button", "chip file-chip");
   file.id = "activeFile";
@@ -141,7 +178,7 @@ function buildComposer() {
   const models = selectChip("model", setup.models || ["auto"], options.model || "auto",
     (value) => (value === "auto" ? t("Automatic") : value), t("Model"));
   const efforts = selectChip("effort", setup.efforts || [], options.effort || "auto", (value) => t({
-    auto: "Automatic", fast: "Fast", normal: "Normal", deep: "Deep", heavy: "Heavy" }[value] || value), t("Effort"));
+    auto: "Automatic", fast: "Low", normal: "Medium", deep: "High", heavy: "Max" }[value] || value), t("Effort"));
   const levels = selectChip("verification", setup.verificationLevels || [], options.verification || "", (value) => t({
     "": "Default", off: "Off", light: "Light", standard: "Standard", thorough: "Thorough" }[value] || value),
   t("Verification of code changes"));
@@ -165,9 +202,16 @@ function buildComposer() {
   modelButton.id = "modelButton";
   modelButton.type = "button";
   modelButton.addEventListener("click", () => (popup && popup.models ? closePopup() : openModelMenu()));
-  const attachButton = iconButton("paperclip", t("Add files or images"), () => vscode.postMessage({ type: "attach" }), "attach");
-  // "+" as in the browser: a small menu (files, context, the checks), each item also a button of the row
+  // The effort beside the model, always in sight (the owner, 2026-11-28, as the browser's pill): Auto, Low, Medium,
+  // High, Max; a click opens the levels, each with what it does
+  const effortButton = el("button", "chip effort-button");
+  effortButton.id = "effortButton";
+  effortButton.type = "button";
+  effortButton.addEventListener("click", () => openEffortMenu(effortButton));
+  // One button for files and images, as the browser's (the owner, 2026-11-28): a small paperclip then a small camera,
+  // its menu the "+" one (files, context, the checks)
   const plusButton = iconButton("plus", t("Add files, context and more"), (event) => openPlusMenu(event.currentTarget), "plus-button");
+  plusButton.innerHTML = `<span class="combo-icons">${I.paperclip}${I.camera}</span>`;
   // The Model pill (engine/llm/residency/ollama_power.py) where the ON / OFF switch was, on the side opposite the
   // microphone: grey with no model loaded, green when loaded or in use; a click unloads / loads (chat_status.js)
   const power = el("button", "model-pill off");
@@ -203,13 +247,14 @@ function buildComposer() {
     if ((document.getElementById("input") || {}).value) openCommandMenu();
     else insertTrigger("/");
   }, "slash-button");
-  // The browser's order (the owner, 2026-11-16): power, R, +, paperclip, commands, ring, clock, Agents, model, ...
-  left.append(power, remote, plusButton, attachButton, slashButton, gauge, memory, ...(agentsBox ? [agentsBox] : []), modelButton,
-    iconButton("at", t("Add context (@file, @folder, @symbol, @problems, @terminal, @git-diff)"), () => insertTrigger("@")),
+  // The browser's order (the owner, 2026-11-16): power, R, paperclip and camera, commands, ring, clock, Agents, model, ...
+  left.append(power, remote, plusButton, slashButton, gauge, memory, ...(agentsBox ? [agentsBox] : []), modelButton, effortButton,
+    iconButton("context", t("Add context (@file, @folder, @symbol, @problems, @terminal, @git-diff)"), () => insertTrigger("@"), "context-button"),
     settingsButton, file);
   right.append(...[mode, voiceFace(), send, stop].filter(Boolean));   // his face just before Send, as the browser's
   clearAgents();                                  // the grey Agents pill until a sub-agent starts
   footer.append(left, right);
+  watchFooterFit(footer);
   const chips = el("div", "attachment-chips");
   chips.id = "attachmentChips";
   chips.hidden = true;
@@ -337,11 +382,46 @@ function labelled(text, control) {
   return row;
 }
 
+// ------------------------------------------------------------------ one row of icons, scaled to the panel
+const FOOTER_MIN_ZOOM = 0.42;  // below this the icons would be too small to click: the left group is cut instead
+
+/**
+ * The row of icons always on ONE line (the owner, 2026-11-29): when its icons need more room than the panel gives,
+ * the whole row is scaled down (CSS zoom, the same for every icon and text), down to FOOTER_MIN_ZOOM; wider again,
+ * it grows back to its normal size. Measured at full size each time, so a new icon or a longer model name refits.
+ */
+function fitFooter(footer) {
+  if (!footer || !footer.isConnected) return;
+  footer.style.zoom = "";
+  const left = footer.querySelector(".input-left");
+  const right = footer.querySelector(".input-right");
+  if (!left || !right) return;
+  const style = getComputedStyle(footer);
+  const room = footer.clientWidth - parseFloat(style.paddingLeft || "0") - parseFloat(style.paddingRight || "0");
+  const needed = left.scrollWidth + right.offsetWidth + parseFloat(style.columnGap || style.gap || "0");
+  if (room > 0 && needed > room) footer.style.zoom = String(Math.max(FOOTER_MIN_ZOOM, Math.floor((room / needed) * 100) / 100));
+}
+
+/** Refits the row when the panel is resized or its icons change (a model name, the file, an icon shown or hidden). */
+function watchFooterFit(footer) {
+  let pending = 0;
+  const refit = () => {
+    if (pending) return;
+    pending = (window.requestAnimationFrame || setTimeout)(() => { pending = 0; fitFooter(footer); });
+  };
+  if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(document.getElementById("composer") || footer);
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(refit).observe(footer, { childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ["hidden", "class"] });
+  }
+  refit();
+}
+
 /** The "+" menu: the row's own actions in one list (files, @ context, the checks), as the browser's "+". */
 function openPlusMenu(anchor) {
   menu(anchor, [
     { icon: "paperclip", label: t("Add files or images"), run: command("attach") },
-    { icon: "at", label: t("Add context (@file, @folder, @symbol, @problems, @terminal, @git-diff)"), run: () => insertTrigger("@") },
+    { icon: "context", label: t("Add context (@file, @folder, @symbol, @problems, @terminal, @git-diff)"), run: () => insertTrigger("@") },
     { icon: "gear", label: t("Verification of code changes"), run: () => toggleSettings(document.getElementById("settingsButton")) },
   ], "from-left");
 }

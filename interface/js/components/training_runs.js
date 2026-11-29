@@ -8,7 +8,7 @@
  *                         it cannot run, what to install, the sample still unread
  *   runRows(runs, act)    the runs newest first: status, step / total, loss, ETA, tokens/s, checkpoints, and the
  *                         actions each one allows (stop, resume, details, use its configuration, open its
- *                         training logs, export)
+ *                         training logs, the live charts of training_charts.js, export)
  *   queueRows(queue, act) the queued starts with their state and reason, each removable
  * The export dialog is training_export.js (UNS-7: checkpoint, quantisation, importance matrix, plan preview).
  */
@@ -80,7 +80,8 @@ function progressText(run) {
 /**
  * @param {any[]} runs
  * @param {{stop: (h: string) => void, resume: (h: string) => void, details: (h: string) => void,
- *          useConfig: (h: string) => void, logs: (h: string) => void, exportRun: (run: any) => void}} act
+ *          useConfig: (h: string) => void, logs: (h: string) => void, charts: (h: string, active: boolean) => void,
+ *          exportRun: (run: any) => void}} act
  */
 export function runRows(runs, act) {
   if (!runs.length) return [el("p.training-empty", { text: t("No fine-tuning run yet") })];
@@ -100,6 +101,7 @@ export function runRows(runs, act) {
         run.stop_requested && active ? el("span.training-run-note", { text: t("Stop asked: at the next step") }) : null,
         run.resumable ? el("button.button.small", { type: "button", text: t("Resume"), onclick: () => act.resume(run.handle) }) : null,
         el("button.button.small", { type: "button", text: t("Details"), onclick: () => act.details(run.handle) }),
+        el("button.button.small", { type: "button", text: t("Charts"), title: t("Loss, speed and GPU, live"), onclick: () => act.charts(run.handle, active) }),
         el("button.button.small", { type: "button", text: t("Use its configuration"), onclick: () => act.useConfig(run.handle) }),
         el("button.button.small", { type: "button", text: t("Open logs"), onclick: () => act.logs(run.handle) }),
         run.status === "finished" || (!active && checkpoints) ? el("button.button.small", { type: "button", text: t("Export"), onclick: () => act.exportRun(run) }) : null,

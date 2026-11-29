@@ -1,6 +1,6 @@
 /**
  * Icons of the chat webview: 16 px line icons in the style of VS Code's codicons (drawn here, so the extension
- * needs no font and no download), coloured with currentColor so they follow the theme; plus CarlEgid's shield, the
+ * needs no font and no download), coloured with currentColor so they follow the theme; plus CarlEgid's CE mark, the
  * mark of the assistant (same shape and colour as media/carlegid-button.svg).
  */
 
@@ -19,7 +19,10 @@
     more: '<svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg>',
     chevronDown: svg('<path d="m4 6 4 4 4-4"/>'),
     chevronRight: svg('<path d="m6 4 4 4-4 4"/>'),
-    at: svg('<circle cx="8" cy="8" r="2.4"/><path d="M10.4 8v1a1.8 1.8 0 0 0 3.6 0V8a6 6 0 1 0-2.4 4.8"/>'),
+    // Add context: "@" in a rounded square like the commands' "/" (the owner, 2026-11-28: "@" is the standard of the
+    // other tools and of the typed references, framed so it does not read as an e-mail)
+    context: svg('<rect x="2" y="2" width="12" height="12" rx="2.5"/><circle cx="8" cy="8" r="1.5"/>'
+      + '<path d="M9.5 8v.5a1.1 1.1 0 0 0 2.2 0V8a3.7 3.7 0 1 0-1.5 3"/>'),
     slash: svg('<rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M9.6 4.6 6.4 11.4"/>'),
     plan: svg('<path d="M6 4h7M6 8h7M6 12h7"/><path d="M2.6 4h.8M2.6 8h.8M2.6 12h.8"/>'),
     edit: svg('<path d="m10.5 2.8 2.7 2.7-7.4 7.4H3.1v-2.7z"/>'),
@@ -45,9 +48,15 @@
     // "Send it now" of a message queued during a turn (the browser's bolt, interface/js/queued_messages.js)
     bolt: svg('<path d="M9.2 1.8 3.4 9h4.1l-.9 5.2L12.6 7H8.5z"/>'),
     pulse: svg('<path d="M1.8 8.5h2.8l1.6-4 2.6 8 1.7-4h3.7"/>'),
-    shield: '<svg class="carlegid-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">'
-      + '<path d="M8 0.8 L14.2 3.3 V8 C14.2 11.6 11.4 14.2 8 15.2 C4.6 14.2 1.8 11.6 1.8 8 V3.3 Z" fill="var(--carlegid-accent)"/>'
-      + '<path d="M10.6 6.3 A3 3 0 1 0 11 8.7 H8.4" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    // The CE mark (media/carlegid-button.svg): a red C and a blue E, as the browser's assets/carlegid.svg
+    mark: '<svg class="carlegid-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">'
+      + '<g transform="translate(8,8) scale(0.09)"><path d="M -8 -80 A 80 80 0 0 0 -8 80 V 40 A 40 40 0 0 1 -8 -40 Z" fill="#e11d48"/>'
+      + '<mask id="carlegid-mark-cut"><rect x="-100" y="-100" width="200" height="200" fill="#fff"/>'
+      + '<rect x="34" y="-34" width="60" height="20" fill="#000"/><rect x="34" y="14" width="60" height="20" fill="#000"/></mask>'
+      + '<path d="M 8 -80 A 80 80 0 0 1 8 80 Z" fill="#2563eb" mask="url(#carlegid-mark-cut)"/></g></svg>',
+    // The effort pill (the browser's uses Lucide's brain): a simplified brain, two halves and a fold
+    brain: svg('<path d="M8 3.2a2 2 0 0 0-3.7-.6 2.4 2.4 0 0 0-1.6 3.5 2.4 2.4 0 0 0 .4 4 2.4 2.4 0 0 0 4.9 1.7z"/><path d="M8 3.2a2 2 0 0 1 3.7-.6 2.4 2.4 0 0 1 1.6 3.5 2.4 2.4 0 0 1-.4 4 2.4 2.4 0 0 1-4.9 1.7z"/><path d="M8 3.2v8.6"/>'),
+    camera: svg('<path d="M9.7 2.7H6.3L4.7 4.7H2.7a1.3 1.3 0 0 0-1.3 1.3v6a1.3 1.3 0 0 0 1.3 1.3h10.6a1.3 1.3 0 0 0 1.3-1.3V6a1.3 1.3 0 0 0-1.3-1.3h-2z"/><circle cx="8" cy="8.7" r="2"/>'),
   };
 
   root.CarlEgidIcons = ICONS;

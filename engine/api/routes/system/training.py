@@ -38,8 +38,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.training import (TrainingCatalog, TrainingConfig, TrainingConfigSaved, TrainingLogs,
-                                           TrainingRemoved, TrainingResult, TrainingStart, TrainingState)
+from engine.api.contracts.training import (TrainingCatalog, TrainingConfig, TrainingConfigSaved, TrainingHistory,
+                                           TrainingLogs, TrainingRemoved, TrainingResult, TrainingStart, TrainingState)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.service_views import SettingsView, ToolTurn
 from engine.security.auth.access_policy import Access
@@ -232,6 +232,17 @@ async def run_logs(handle: str, services: SettingsView = Depends(get_services)):
     if run_dir is None:
         raise HTTPException(status_code=404, detail=refusal)
     return await asyncio.to_thread(run_logging.view, run_dir)
+
+
+@router.get("/runs/{handle}/history", **typed(TrainingHistory))
+async def run_history(handle: str, since: int = 0, services: SettingsView = Depends(get_services)):
+    """FEAT-1 live charts: only the readings after byte `since` (a poll every few seconds reads what is new)."""
+    from engine.domains.science.mlresearch.training import run_history as history
+
+    run_dir, refusal = await asyncio.to_thread(_run_dir, services, handle)
+    if run_dir is None:
+        raise HTTPException(status_code=404, detail=refusal)
+    return await asyncio.to_thread(history.read, run_dir, since)
 
 
 def _run_dir(services: SettingsView, handle: str):

@@ -18,13 +18,43 @@ const { createFakeVscode, withFakeVscode, fakeContext } = require("./fake_vscode
 const SOURCE = require("../lib/webview_scripts").CHAT_SCRIPTS.map((name) => fs.readFileSync(path.join(__dirname, "..", "media", name), "utf8")).join("\n");
 
 test("helpers: the chat's mode and the panel options of a mode", () => {
-  assert.deepEqual(M.EDITOR_MODES, ["ask", "accept_edits", "plan"]);
+  assert.deepEqual(M.EDITOR_MODES, ["ask", "accept_edits", "plan", "full", "auto"]);     // Claude Code's order
+  assert.deepEqual(M.offeredModes(), ["ask", "accept_edits", "plan"]);                    // full and auto: off
+  assert.deepEqual(M.offeredModes({ approveEverything: true }), ["ask", "accept_edits", "plan", "full"]);
+  assert.deepEqual(M.offeredModes({ autoMode: true }), ["ask", "accept_edits", "plan", "auto"]);
   assert.equal(M.chatMode({ plan_mode: true, permission_mode: "accept_edits" }), "plan");
   assert.equal(M.chatMode({ plan_mode: false, permission_mode: "accept_edits" }), "accept_edits");
+  assert.equal(M.chatMode({ permission_mode: "auto" }), "auto");
   assert.equal(M.chatMode({ permission_mode: "full" }), "ask");           // never remembered, never followed
   assert.equal(M.chatMode(null), "ask");
-  assert.deepEqual(M.modeOptions("accept_edits"), { planMode: false, acceptEdits: true });
-  assert.deepEqual(M.modeOptions("plan"), { planMode: true, acceptEdits: false });
+  assert.deepEqual(M.modeOptions("accept_edits"), { planMode: false, acceptEdits: true, fullAccess: false, autoMode: false });
+  assert.deepEqual(M.modeOptions("plan"), { planMode: true, acceptEdits: false, fullAccess: false, autoMode: false });
+  for (const mode of M.EDITOR_MODES) assert.equal(M.modeOf(M.modeOptions(mode)), mode);
+});
+
+test("webview: Approve everything only with its setting, Auto only when the engine offers it, in Claude Code's order", () => {
+  const chat = loadChat();
+  chat.post({ type: "init", strings: {}, options: { planMode: false, acceptEdits: false }, title: "CarlEgid", features: [] });
+  let chip = chat.document.getElementById("mode");
+  const labels = () => {
+    chip.click();
+    const shown = chat.document.body.querySelectorAll("menu-item").map((item) => item.querySelector("menu-label").textContent);
+    chat.document.body.children = [];
+    return shown;
+  };
+  assert.deepEqual(labels(), ["Ask", "Accept edits", "Plan"]);
+  chat.post({ type: "init", strings: {}, options: { approveEverything: true }, title: "CarlEgid", features: ["auto_mode"] });
+  chip = chat.document.getElementById("mode");                   // the composer is drawn again by init
+  assert.deepEqual(labels(), ["Ask", "Accept edits", "Plan", "Approve everything", "Auto"]);
+  const input = chat.document.getElementById("input");
+  const seen = [];
+  for (let i = 0; i < 5; i++) { input.dispatch("keydown", { key: "Tab", shiftKey: true }); seen.push(chip.dataset.mode); }
+  assert.deepEqual(seen, ["accept_edits", "plan", "full", "auto", "ask"]);
+  const sent = chat.posted.filter((m) => m.type === "options").map((m) => m.options.permissionMode);
+  assert.deepEqual(sent.slice(-5), ["accept_edits", "plan", "full", "auto", "ask"]);
+  // The setting switched off again: Approve everything is no longer offered, a chip left on it falls back to Ask
+  chat.post({ type: "options", options: { approveEverything: false, fullAccess: true } });
+  assert.equal(chip.dataset.mode, "ask");
 });
 
 // --------------------------------------------------------------------------- //
@@ -87,10 +117,53 @@ test("the panel follows the chat's accept_edits, a switch is PUT, and the turn s
     await app.send("1. a", { planApproved: true });
     const approved = calls.filter((c) => c.path === "/api/chat").at(-1);
     assert.deepEqual([approved.body.permission_mode, approved.body.plan_mode, approved.body.plan_approved], ["ask", false, true]);
-    // "full" never goes out from the editor
+    // "full" never goes out from the editor without carlegid.allowApproveEverything
     await app.setPermissionMode("full");
     assert.equal(app.permissionMode(), "ask");
     panel.dispose();
+  });
+});
+
+test("with carlegid.allowApproveEverything the turn sends full (never PUT); auto is PUT and an engine without it leaves ask", async () => {
+  const fake = createFakeVscode({ settings: { allowApproveEverything: true } });
+  const calls = [];
+  let autoOn = false;
+  const fetchImpl = async (url, init = {}) => {
+    const route = new URL(url).pathname;
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ method: init.method || "GET", path: route, body });
+    if (route === "/api/permission-modes" && body.mode === "auto" && !autoOn) {
+      return new Response(JSON.stringify({ detail: "Auto mode is off" }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }
+    if (route === "/api/chat") {
+      const text = [{ type: "conversation", conversation: { id: "c1" } }, { type: "done" }].map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
+      return new Response(text, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    return new Response(JSON.stringify(route === "/api/permission-modes" ? { mode: body.mode } : { id: "c1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  await withFakeVscode(fake.vscode, async () => {
+    const { CarlEgidApp } = require("../src/app");
+    const context = fakeContext();
+    context.state.set("carlegid.conversationId", "c1");
+    const app = new CarlEgidApp(context);
+    app.client.fetchImpl = fetchImpl;
+    app.client.has = async () => true;
+    assert.equal(app.options().approveEverything, true);
+    await app.setPermissionMode("full");
+    assert.equal(app.permissionMode(), "full");
+    assert.ok(!calls.some((c) => c.method === "PUT" && c.body.mode === "full"), "full is never remembered with the chat");
+    await app.send("Refactor it");
+    const turn = calls.filter((c) => c.path === "/api/chat").at(-1);
+    assert.deepEqual([turn.body.permission_mode, turn.body.full_access], ["full", true]);
+
+    await app.setPermissionMode("auto");                              // the engine has agent.auto_mode off: 400
+    assert.equal(app.permissionMode(), "ask");
+    autoOn = true;
+    await app.setPermissionMode("auto");
+    assert.equal(app.permissionMode(), "auto");
+    await app.send("Rename it");
+    const auto = calls.filter((c) => c.path === "/api/chat").at(-1);
+    assert.deepEqual([auto.body.permission_mode, auto.body.full_access], ["auto", false]);
   });
 });
 
@@ -118,6 +191,7 @@ class Node {
   append(...nodes) { for (const n of nodes) { if (n && typeof n === "object") { n.parentNode = this; this.children.push(n); } } }
   prepend(...nodes) { this.append(...nodes); }
   replaceChildren(...nodes) { this.children = []; this._text = ""; this.append(...nodes); }
+  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
@@ -151,11 +225,14 @@ function loadChat() {
   const windowListeners = {};
   const posted = [];
   const document = new Node("document");
+  document.body = new Node("body");
+  document.querySelectorAll = (selector) => document.body.querySelectorAll(selector);
   document.getElementById = (id) => nodes[id] || Object.values(nodes).map((root) => root.find((n) => n.id === id)).find(Boolean) || null;
   document.createElement = (tag) => new Node(tag);
   document.addEventListener = () => {};
   const window = {
     CarlEgidRender: R, CarlEgidMentions: {}, CarlEgidToolRows: {}, CarlEgidCodeRender: {}, CarlEgidIcons: {},
+    innerWidth: 800, innerHeight: 600,
     addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
   };
   const context = {
@@ -185,8 +262,18 @@ test("webview: the chip and Shift+Tab cycle Ask -> Accept edits -> Plan -> Ask a
   assert.deepEqual(modes, ["accept_edits", "plan", "ask"]);
   const sent = chat.posted.filter((m) => m.type === "options").map((m) => m.options.permissionMode);
   assert.deepEqual(sent, ["accept_edits", "plan", "ask"]);
+  // A click opens the three modes, each with what it does (a line under it, the full text on hover)
   chip.click();
+  const items = chat.document.body.querySelectorAll("menu-item");
+  assert.deepEqual(items.map((item) => item.querySelector("menu-label").textContent), ["Ask", "Accept edits", "Plan"]);
+  assert.deepEqual(items.map((item) => item.querySelector("menu-detail").textContent),
+    ["asks before every change", "edits files without asking", "read-only, proposes a plan"]);
+  assert.ok(items.every((item) => item.title.length > 40));
+  assert.ok(items[0].classes.has("active"));
+  assert.equal(chip.dataset.mode, "ask");                         // nothing changes until a mode is chosen
+  items[1].click();
   assert.equal(chip.dataset.mode, "accept_edits");
+  assert.ok(chip.title.includes("Click to choose the mode"));
   assert.ok(chip.classes.has("accept-edits") && chip.textContent.includes("Accept edits"));
   // The extension says the chat is in plan mode (followed from the web interface): the chip shows it
   chat.post({ type: "options", options: { planMode: true, acceptEdits: false } });

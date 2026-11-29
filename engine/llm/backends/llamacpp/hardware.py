@@ -44,6 +44,9 @@ def hardware(settings, which: Callable[[str], str | None], conventional: tuple[s
         choice = choose_build(builds, accelerators, preference, probe.system)
     else:
         dirs = [os.path.expanduser(str(d)) for d in (getattr(settings, "build_dirs", None) or [])]
+        from engine.llm.backends.llamacpp.updates import managed_root      # the builds installed on request (OWN-2)
+        if managed_root().is_dir():
+            dirs.append(str(managed_root()))
         choice = choose_build(discover_builds(dirs, probe, conventional), accelerators, preference, probe.system)
     return Hardware(accelerators, choice, configured, preference, probe.system)
 

@@ -148,7 +148,9 @@ async () => {
   window.__refresh();
   const pills = () => [...document.querySelectorAll(".composer-pill")].map((n) => n.textContent);
   out.pillsAfterThink = pills();
-  document.querySelector(".composer-pill").click();
+  out.effortChip = document.querySelector(".effort-menu-button")?.textContent;
+  document.querySelector(".effort-menu-button").click();             // the effort beside the model: its menu
+  [...document.querySelectorAll(".composer-menu-item")].find((n) => n.textContent === "Auto").click();
   window.__refresh();
   out.effortBack = appState.get("preferences").effort;
   out.web = await toggle("Web search");
@@ -236,7 +238,7 @@ def test_plus_menu_tools_menu_pills_and_classic_controls():
     assert plus["jiraOn"] == "true" and plus["stillOpen"] and plus["closed"]
     assert plus["calls"] == {"attach": 1, "project": 1, "templates": 1}
     assert tools["think"] == "true" and tools["effort"] == "deep"
-    assert tools["pillsAfterThink"] == ["Effort: Deep"] and tools["effortBack"] == "auto"
+    assert tools["pillsAfterThink"] == [] and tools["effortChip"] == "High" and tools["effortBack"] == "auto"
     assert tools["web"] == "false" and tools["ollama"] == "false"
     assert tools["pills"] == ["Internet blocked"]          # "Model off" is the grey button before MainProfile, not a pill
     assert tools["selectorInRow"] and tools["classic"] == [True, True]

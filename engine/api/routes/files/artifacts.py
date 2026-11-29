@@ -86,6 +86,7 @@ class CreateBody(BaseModel):
     label: str = ""
     conversation_id: str | None = None
     folder: str = Field("", max_length=200)
+    language: str = Field("", max_length=16)  # the interface language: the sample words of a blank (no files)
 
 
 class PublishBody(BaseModel):
@@ -153,7 +154,8 @@ async def list_artifacts(scope: str = "mine", kind: str | None = None, q: str | 
 async def create_artifact(body: CreateBody, access: Access = Depends(get_access),
                           services: ConversationStorage = Depends(get_services)):
     return await _run(_service(services).create, _viewer(access), body.title, _files(body.files), body.kind,
-                      body.description, body.icon, body.capabilities, body.conversation_id, "user", body.label, body.folder)
+                      body.description, body.icon, body.capabilities, body.conversation_id, "user", body.label,
+                      body.folder, body.language)
 
 
 @router.post("/api/artifacts/import", **typed(Artifact))
@@ -404,11 +406,18 @@ class _Origin:
 
 
 def _cached_response(request: Request, data: bytes, mime: str, policy: str, path: str, asset: bool) -> Response:
-    """The file with its cache headers (serving.cache_control) and ETag, or 304 when the browser already holds it."""
+    """The file with its cache headers (serving.cache_control) and ETag, or 304 when the browser already holds it;
+    gzipped, under its own ETag, for a browser that accepts it (a text file of 1 KiB or more)."""
     tag = serving.etag(data)
-    headers = serving.response_headers(policy, path, asset, tag)
-    if serving.not_modified(request.headers.get("if-none-match"), tag):
+    packing = serving.accepts_gzip(data, mime, request.headers.get("accept-encoding"))
+    headers = serving.response_headers(policy, path, asset, serving.gzip_tag(tag) if packing else tag)
+    if serving.is_text(mime):
+        headers["Vary"] = "Accept-Encoding"
+    if serving.not_modified(request.headers.get("if-none-match"), headers["ETag"]):
         return Response(status_code=304, headers=headers)
+    if packing:
+        headers["Content-Encoding"] = "gzip"
+        return Response(content=serving.gzipped(data, tag), media_type=serving.media_type(mime), headers=headers)
     return Response(content=data, media_type=serving.media_type(mime), headers=headers)
 
 

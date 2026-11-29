@@ -42,6 +42,32 @@ class Automation(Contract):
     owner: bool
 
 
+class AutomationVersion(Contract):
+    sha: str
+    author: str                  # the CarlEgid account that made the change
+    date: str                    # ISO 8601
+    message: str                 # create | edit | pause | resume | restore | delete | snapshot: the title
+
+
+class AutomationHistory(Contract):
+    """FEAT-7: the versions of one automation (empty while integrations.automation_git is off)."""
+
+    enabled: bool
+    owner: bool                  # the switch and the push are the owner's
+    versions: list[AutomationVersion]
+
+
+class AutomationGit(Contract):
+    enabled: bool
+    folder: str
+    remote: bool                 # a remote is set (its address is never sent back: it may carry a token)
+    recorded: int = 0            # automations written when it was turned on
+
+
+class AutomationPushed(Contract):
+    result: str
+
+
 class AutomationDeleted(Contract):
     deleted: bool
     skill_deleted: bool

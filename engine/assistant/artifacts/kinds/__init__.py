@@ -50,14 +50,16 @@ def render(name: str, source: Source, title: str = "") -> Files:
     return render_parts(name, source, title)[0]
 
 
-def blank(name: str, title: str = "") -> dict[str, str]:
+def blank(name: str, title: str = "", language: str = "") -> dict[str, str]:
+    """The source files of an empty artifact of kind `name`; its sample words (a subtitle, a sheet's name, a chart's
+    labels) in the interface `language` ("" or unknown: English)."""
     from engine.assistant.artifacts.kinds.blanks import BLANKS
 
     found = KINDS.get(name)
     make = found.blank if found is not None and found.blank is not None else BLANKS.get(name)
     if make is None:
         raise ValueError(f"unknown artifact kind: {name}")
-    return make(title)
+    return make(title, language)
 
 
 def _merged(value, extra):

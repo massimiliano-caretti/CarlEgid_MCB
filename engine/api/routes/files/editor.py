@@ -45,7 +45,7 @@ from engine.api.contracts.editor import (
 )
 from engine.api.contracts.conversations import RestoredFiles
 from engine.api.contracts import typed
-from engine.core.service_views import ChatAgenda, ChatWorkspace, ConversationStorage, EditorAccess, EditorWork
+from engine.core.service_views import ChatAgenda, ChatWorkspace, ConversationStorage, EditorAccess, EditorWork, SettingsView
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/editor", tags=["editor"])
@@ -128,8 +128,11 @@ async def current_context(access: Access = Depends(require_owner), services: Edi
 
 
 @router.get("/capabilities", **typed(EditorCapabilities))
-async def capabilities(access: Access = Depends(require_owner)):
-    return {"api": EDITOR_API_VERSION, "features": FEATURES}
+async def capabilities(access: Access = Depends(require_owner), services: SettingsView = Depends(get_services)):
+    from engine.security.permissions.permission_modes import auto_enabled
+
+    # "auto_mode": the chat permission mode auto is offered (agent.auto_mode on)
+    return {"api": EDITOR_API_VERSION, "features": FEATURES + (["auto_mode"] if auto_enabled(services.settings) else [])}
 
 
 @router.get("/changes/{conversation_id}", **typed(Changes))

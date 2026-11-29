@@ -123,6 +123,7 @@ export class ModelSelector {
     this.measured = {};                  // model -> {weak, measured, calls, invalid, repaired, reasons} (GET /api/models/cards)
     appState.on("models", () => this.render());
     appState.on("preferences", () => this.render());
+    appState.on("loadedModels", () => this.render());     // Auto names the model loaded now
     document.addEventListener("click", (event) => {
       if (this.dropdown && !this.root.contains(event.target)) this.closeDropdown();
     });
@@ -169,11 +170,22 @@ export class ModelSelector {
     }
   }
 
+  /** The button's text: the chosen model, or with Auto the model loaded now ("Auto · qwen3.5:4b"). */
+  shownName() {
+    const name = this.currentModelName();
+    if (name !== "auto") return name || t("no model");
+    const loaded = appState.get("loadedModels") || [];
+    return loaded.length ? `${t("Auto")} · ${loaded.join(", ")}` : t("Auto");
+  }
+
   render() {
     clear(this.root);
-    const button = el("button.model-selector-button", { onclick: (event) => { event.stopPropagation(); this.toggleDropdown(); } }, [
+    const shown = this.shownName();
+    const button = el("button.model-selector-button", {
+      title: t("Model: {name}", { name: shown }),
+      onclick: (event) => { event.stopPropagation(); this.toggleDropdown(); } }, [
       el("span", { text: getAssistantName() }),
-      el("span.model-name", { text: this.currentModelName() === "auto" ? t("Auto") : (this.currentModelName() || t("no model")) }),
+      el("span.model-name", { text: shown }),
       icon(ICONS.chevronDown),
     ]);
     this.root.append(button);

@@ -57,6 +57,13 @@ class TrainingRemoved(Contract):
     id: Any = None
 
 
+class TrainingHistory(Contract):
+    """FEAT-1: the readings written after byte `since` of a run's metrics/history.jsonl, and the offset to ask next."""
+
+    points: list[dict[str, Any]]
+    next: int
+
+
 class TrainingLogs(Contract):
     """UNS-10: a run's training-log folders (empty when it wrote none) and the commands to look at them."""
 

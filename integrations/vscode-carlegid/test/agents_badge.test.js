@@ -122,7 +122,7 @@ test("webview: grey Agents pill at 0, count, expand, elapsed ticks, collapse, gr
   const chat = loadChat();
   chat.agents([]);
   assert.deepEqual([chat.snap().hidden, chat.snap().text, chat.snap().ticking, chat.state()], [false, "", false, "idle"]);
-  assert.equal(chat.box.querySelector("agents-switch-text").textContent, "Agents");     // always shown, bordered
+  assert.equal(chat.box.querySelector("agents-switch-text").textContent, "Agents-L");   // the local agents, as the browser's pill; always shown
   chat.agents([coder]);
   assert.deepEqual([chat.snap().hidden, chat.snap().text, chat.snap().expanded, chat.snap().rows, chat.state()],
     [false, "1 agent", "false", [], "lit"]);

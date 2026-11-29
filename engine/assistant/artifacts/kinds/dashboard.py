@@ -182,10 +182,14 @@ EXPORTS = {
                         lambda source, title: render_dashboard(source, title).encode("utf-8")),
     "json": text_export("json", "application/json",
                         lambda source, title: text_of(normalize(source)[0], ENTRY).encode("utf-8")),
-    "csv": text_export("csv", "text/csv; charset=utf-8", lambda source, title: next(
-        (text for path, text in sorted(normalize(source)[0].items()) if path.lower().endswith(".csv")),
-        "").encode("utf-8")),
+    "csv": text_export("csv", "text/csv; charset=utf-8", lambda source, title: _first_csv(normalize(source)[0])),
 }
+
+
+def _first_csv(source: Source) -> bytes:
+    """The first data file (by path) as UTF-8 bytes: a stored version holds bytes, a fresh source text."""
+    path = next((name for name in sorted(source) if name.lower().endswith(".csv")), None)
+    return text_of(source, path).encode("utf-8") if path else b""
 
 KIND = Kind("dashboard", ENTRY, render, validate, EXPORTS,
             "data files, chart specs and connector queries drawn as inline SVG charts, live from the artifact's db "

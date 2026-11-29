@@ -53,5 +53,11 @@
   "command.signOut": "Sign out",
   "config.caFile": "A PEM file of the certificate authority to trust for the engine's HTTPS (empty = CarlEgid's local authority, pinned at the first connection from this computer)",
   "config.companionBrowser": "The Chromium browser (Chrome, Chromium, Edge, Brave) that opens CarlEgid's companion window as a small app window: its program file (empty = the first one found on this computer, else the default browser)",
-  "config.language": "The language of the panel and of CarlEgid's answers: auto = VS Code's display language, or the system's (keyboard) when VS Code is in English."
+  "config.language": "The language of the panel and of CarlEgid's answers: auto = VS Code's display language, or the system's (keyboard) when VS Code is in English.",
+  "config.effort.auto": "Auto: CarlEgid picks the effort for each request",
+  "config.effort.fast": "Low: quick model, no reasoning, no final checks",
+  "config.effort.normal": "Medium: CarlEgid picks model and depth for each request",
+  "config.effort.deep": "High: strongest model, reasoning, more steps and verification",
+  "config.effort.heavy": "Max: like High, then several answers compared by a judge (much slower)",
+  "config.allowApproveEverything": "Offer the permission mode \"Approve everything\" in the chat (Shift+Tab and the mode menu). CarlEgid still asks for outward actions, installs, deletes and hardware. Off by default, as Claude Code's bypass mode."
 }

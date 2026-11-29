@@ -184,7 +184,9 @@ def clean_effort(value) -> str | None:
     """The effort of an agent definition ("" when absent), None when the value is not one of AGENT_EFFORTS."""
     if value is None or str(value).strip() == "":
         return ""
-    text = str(value).strip().lower()
+    from engine.agents.strategy.effort_names import normalize_effort
+
+    text = normalize_effort(value)                  # Claude's names (low / medium / high / xhigh / max) too
     return text if text in AGENT_EFFORTS else None
 
 

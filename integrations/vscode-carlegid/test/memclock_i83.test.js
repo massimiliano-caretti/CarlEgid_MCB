@@ -325,8 +325,10 @@ test("webview: the text and the mic on one line, then the row in the browser's o
   assert.deepEqual(box.children.map((c) => c.className), ["attachment-chips", "input-line", "input-footer"]);
   const [left, right] = box.children[2].children;
   const name = (node) => node.id || [...node.classes].find((c) => !["icon-button", "chip", "off"].includes(c));
-  assert.deepEqual(left.children.map(name).slice(0, 9), ["modelPill", "remoteSwitch",
-    "plus-button", "attach", "slash-button", "gauge", "memoryClock", "agents", "modelButton"]);
+  assert.deepEqual(left.children.map(name).slice(0, 8), ["modelPill", "remoteSwitch",
+    "plus-button", "slash-button", "gauge", "memoryClock", "agents", "modelButton"]);
+  // Files and images: one button (a small paperclip then a small camera), no separate paperclip
+  assert.ok(!left.children.some((node) => node.classes.has("attach")));
   assert.deepEqual(right.children.map(name), ["mode", "send", "stop"]);
   // Send: grey with nothing to send, green with text, a red square (stop) while she works
   assert.ok(chat.byId("send").classes.has("is-empty"));

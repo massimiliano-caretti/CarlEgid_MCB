@@ -242,10 +242,12 @@ body.model-unloaded .composer .composer-row :is(.remote-switch, .toggle-chip).on
 .composer .composer-row .plus-menu-button { order: 50; }
 .composer .composer-row .attach-button { order: 60; }
 .composer .composer-row .commands-button { order: 70; }
+.composer .composer-row .mention-button { order: 75; }     /* "@", as the VS Code panel's (the owner, 2026-11-28) */
 .composer .composer-row .context-meter { order: 80; }
 .composer .composer-row .memory-clock { order: 90; }
 .composer .composer-row .agents-badge { order: 100; }
 .composer .composer-row .composer-model-slot { order: 110; }
+.composer .composer-row .effort-menu-button { order: 111; }  /* the effort beside the model (the owner, 2026-11-28) */
 .composer .composer-row .camera-menu-button { order: 120; }
 .composer .composer-row .tools-menu-button { order: 130; }
 .composer .composer-row .voice-mode-button { order: 140; }
@@ -282,4 +284,13 @@ body.model-loaded .composer .voice-mode-button .voice-face { filter: none; opaci
 .composer.compact-row .composer-row { flex-wrap: nowrap; }
 @media (max-width: 1000px) { .composer.compact-row { width: auto; } .composer.compact-row .composer-row { flex-wrap: wrap; } }
 .composer.compact-row .composer-input-line textarea { width: 100%; }
-.composer .composer-model-slot .model-selector-button .model-name { max-width: 110px; }
+.composer .composer-model-slot .model-selector-button .model-name { max-width: 200px; }   /* "Auto · qwen3.5:9b" whole */
+
+/* --- The effort beside the model (components/composer_menus.js, the owner, 2026-11-28): a pill with its level
+   (Auto, Low, Medium, High, Max), the brain icon green from High up ------------------------------------------- */
+.composer .composer-row .effort-menu-button { width: auto; min-width: 32px; height: 32px; padding: 0 10px; gap: 4px;
+  border-radius: 999px; border: 1px solid var(--cmp-border, var(--border)); font-size: 13px; font-weight: 500;
+  color: var(--cmp-soft, var(--text-soft)); white-space: nowrap; }
+.composer .composer-row .effort-menu-button svg { width: 14px; height: 14px; }
+.composer .composer-row .effort-menu-button.raised svg { color: var(--carlegid-ring); }
+.composer .composer-row .effort-menu-button:hover { background: var(--cmp-hover, var(--bg-hover)); color: var(--cmp-text, var(--text)); }

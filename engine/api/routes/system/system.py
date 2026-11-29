@@ -143,6 +143,8 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         "html_preview_network": bool(getattr(settings.interface, "html_preview_network", False)),
         "features": sorted(running),                             # what runs (I217): the interface hides the rest
         "presence_diary": bool(settings.presence.diary),         # /diary says it is off without spending a turn
+        # the chat permission mode "auto" (Claude Code's Auto) is offered: agent.auto_mode, off by default
+        "auto_mode": access.owner and getattr(settings.agent, "auto_mode", False) is True,
     }
 
 
@@ -313,8 +315,10 @@ async def add_custom_mcp_server(body: CustomConnectorBody, services: McpTools = 
 
 @router.delete("/mcp/servers/{name}", dependencies=[Depends(require_owner)], **typed(list[McpServerEntry]))
 async def remove_mcp_server(name: str, services: McpTools = Depends(get_services)):
+    from engine.integrations import mcp_pinning
     if not services.mcp_config.remove(name):
         raise HTTPException(status_code=404, detail=msg("Connector not found (connectors written in settings.yaml are removed there)"))
+    mcp_pinning.forget(name)                               # added again later: its tools are approved anew
     return await _reload_connectors(services)
 
 

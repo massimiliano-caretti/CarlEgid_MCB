@@ -25,7 +25,7 @@ const { Session } = require("../lib/session");
 const version = require("../lib/version");
 const { translator, chosenLanguage } = require("../lib/l10n");
 const { collectContext } = require("./editor_context");
-const { EDITOR_MODES, modeOptions } = require("../lib/permission_mode");
+const { EDITOR_MODES, modeOptions, modeOf } = require("../lib/permission_mode");
 
 const CHAT_KEY = "carlegid.conversationId";
 const OPTIONS_KEY = "carlegid.turnOptions";
@@ -43,6 +43,11 @@ function secretsOf(context) {
 
 function settings() {
   return vscode.workspace.getConfiguration("carlegid");
+}
+
+/** carlegid.allowApproveEverything: the mode "Approve everything" is offered in the panel (off by default). */
+function approveEverythingAllowed() {
+  return settings().get("allowApproveEverything") === true;
 }
 
 class CarlEgidApp {
@@ -187,6 +192,10 @@ class CarlEgidApp {
       verification: stored.verification || "",
       planMode: Boolean(stored.planMode),
       acceptEdits: Boolean(stored.acceptEdits) && !stored.planMode,   // permission mode "accept_edits" (setPermissionMode)
+      // "Approve everything" only with its own setting (as Claude Code's bypass mode); auto when the engine offers it
+      approveEverything: approveEverythingAllowed(),
+      fullAccess: Boolean(stored.fullAccess) && !stored.planMode && approveEverythingAllowed(),
+      autoMode: Boolean(stored.autoMode) && !stored.planMode,
     };
   }
 
@@ -213,23 +222,28 @@ class CarlEgidApp {
   }
 
   /**
-   * The chat's permission mode (engine/security/permissions/permission_modes.py): ask | accept_edits | plan, never
-   * "full" from the editor. The engine remembers it with the chat (PUT /api/permission-modes). Emits "options".
+   * The chat's permission mode (engine/security/permissions/permission_modes.py): ask | accept_edits | plan | full |
+   * auto (lib/permission_mode.js). The engine remembers it with the chat (PUT /api/permission-modes), except full
+   * (chosen with each turn, only with carlegid.allowApproveEverything); an engine that refuses auto (agent.auto_mode
+   * off) leaves the chat in ask. Emits "options".
    */
   async setPermissionMode(mode) {
-    const chosen = EDITOR_MODES.includes(mode) ? mode : "ask";
-    const options = await this.setOptions(modeOptions(chosen));
-    if (this.conversationId) {
+    let chosen = EDITOR_MODES.includes(mode) ? mode : "ask";
+    if (chosen === "full" && !approveEverythingAllowed()) chosen = "ask";
+    let options = await this.setOptions(modeOptions(chosen));
+    if (this.conversationId && chosen !== "full") {
       await this.client.request("/api/permission-modes", { method: "PUT", body: { conversation_id: this.conversationId, mode: chosen } })
-        .catch(() => {});
+        .catch(async (error) => {
+          if (chosen === "auto" && error && error.status === 400) options = await this.setOptions(modeOptions("ask"));
+        });
     }
     this.emit("options", options);
     return options;
   }
 
-  /** ask | accept_edits | plan of these options (the panel's chosen ones by default). */
+  /** ask | accept_edits | plan | full | auto of these options (the panel's chosen ones by default). */
   permissionMode(options = this.options()) {
-    return options.planMode ? "plan" : options.acceptEdits ? "accept_edits" : "ask";
+    return modeOf(options);
   }
 
   get busy() {
@@ -288,10 +302,13 @@ class CarlEgidApp {
       effort: options.effort || "auto",
       language: this.language,
       computer_access: true,
-      full_access: false,                       // never: every permission is asked
+      // "Approve everything" only when chosen and allowed by carlegid.allowApproveEverything
+      full_access: Boolean(options.fullAccess) && !options.planMode && approveEverythingAllowed(),
       plan_mode: Boolean(options.planMode) && !options.planApproved,
-      // ask | accept_edits | plan (an approved plan runs in the mode under the plan); never "full"
-      permission_mode: options.planMode && !options.planApproved ? "plan" : options.acceptEdits ? "accept_edits" : "ask",
+      // ask | accept_edits | plan | full | auto (an approved plan runs in the mode under the plan)
+      permission_mode: options.planMode && !options.planApproved ? "plan"
+        : options.fullAccess && approveEverythingAllowed() ? "full" : options.autoMode ? "auto"
+          : options.acceptEdits ? "accept_edits" : "ask",
       plan_approved: Boolean(options.planApproved),
       verification: options.verification || null,
       client: "vscode",                         // the panel has no camera: look_through_camera captures on this computer

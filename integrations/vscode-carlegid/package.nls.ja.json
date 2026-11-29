@@ -53,5 +53,11 @@
   "command.signOut": "サインアウト",
   "config.caFile": "エンジンの HTTPS で信頼する認証局の PEM ファイル（空 = CarlEgid のローカル認証局。このコンピューターからの初回接続時に固定）",
   "config.companionBrowser": "CarlEgid のコンパニオンウィンドウを小さなアプリウィンドウとして開く Chromium ブラウザー（Chrome、Chromium、Edge、Brave）：そのプログラムファイル（空 = このコンピューターで最初に見つかったもの、なければ既定のブラウザー）",
-  "config.language": "パネルと回答の言語：auto = VS Codeの表示言語。VS Codeが英語のときはシステム（キーボード）の言語。"
+  "config.language": "パネルと回答の言語：auto = VS Codeの表示言語。VS Codeが英語のときはシステム（キーボード）の言語。",
+  "config.effort.auto": "自動: CarlEgid がリクエストごとに労力を選びます",
+  "config.effort.fast": "低: 速いモデル、推論なし、最終チェックなし",
+  "config.effort.normal": "中: CarlEgid がリクエストごとにモデルと深さを選びます",
+  "config.effort.deep": "高: 最も強いモデル、推論、より多くのステップと検証",
+  "config.effort.heavy": "最大: 高と同様に動き、その後複数の回答を審査役が比較します（かなり遅い）",
+  "config.allowApproveEverything": "チャットで権限モード「すべて承認」を提供します（Shift+Tab とモードメニュー）。外部への操作、インストール、削除、ハードウェアについては CarlEgid が引き続き確認します。既定ではオフです（Claude Code のバイパスモードと同様）。"
 }

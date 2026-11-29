@@ -205,12 +205,14 @@ class ArtifactService:
 
     def create(self, user: Any, title: str, files: Any, kind: str = "page", description: str = "", icon: str = "",
                capabilities: Any = None, conversation_id: str | None = None, author: str = "assistant",
-               label: str = "", folder: str = "") -> dict[str, Any]:
-        """No files (None or []): the kind's blank, an empty document / sheet / board... ready to edit."""
+               label: str = "", folder: str = "", language: str = "") -> dict[str, Any]:
+        """No files (None or []): the kind's blank, an empty document / sheet / board... ready to edit, its sample
+        words in the interface `language`."""
         viewer = as_viewer(user)
         from engine.assistant.artifacts import kinds              # lazy: the kinds load only when an artifact is made
         if not files:
-            files = [{"path": path, "content": text} for path, text in kinds.blank(clean_kind(kind), title).items()]
+            files = [{"path": path, "content": text}
+                     for path, text in kinds.blank(clean_kind(kind), title, language).items()]
         capabilities = kinds.declared(clean_kind(kind), capabilities, texts_of(files))   # voice: speech; dashboard:
                                                                                           # its connectors
         record = self.store.create(viewer.user_id, title, file_changes(files, allow_remove=False), kind, description,

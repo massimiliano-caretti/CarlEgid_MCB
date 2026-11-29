@@ -24,7 +24,8 @@
 
 import { t } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
-import { icon } from "../utils/dom.js";
+import { el, icon } from "../utils/dom.js";
+import { EFFORT_LEVELS } from "../state/effort_levels.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { menuButton, openMenu } from "./composer_menu_core.js";
 import { connectorsSection } from "./composer_connectors.js";
@@ -97,6 +98,11 @@ export function plusSections(composer, cameraButtons) {
   ].filter(Boolean);
 }
 
+/** The effort chosen for the next messages ("auto" when none). */
+function currentEffort() {
+  return appState.get("preferences").effort || "auto";
+}
+
 /** The model selector of the top bar: in the row with the grouped controls, back at its place with the classic ones. */
 function placeModelSelector(slot, compact) {
   const selector = document.getElementById("model-selector");
@@ -144,6 +150,19 @@ export function arrangeComposer(composer) {
   plus.firstChild.append(icon(LUCIDE.paperclip), icon(LUCIDE.camera));
   const tools = menuButton("tools-menu-button", t("Search and tools"), LUCIDE.slidersHorizontal,
     (anchor) => openMenu(anchor, t("Search and tools"), toolSections(), { className: "tools-menu" }));
+  // The effort beside the model (the owner, 2026-11-28): its level always in sight (Auto, Low, Medium, High, Max, as
+  // Claude's) and chosen from here; each level explains itself on hover
+  const effort = menuButton("effort-menu-button", t("Effort"), LUCIDE.brain, (anchor) => openMenu(anchor, t("Effort"),
+    [{ title: t("Effort"), items: EFFORT_LEVELS.map((level) => ({ label: t(level.label), hint: t(level.title),
+      on: currentEffort() === level.value, run: () => appState.setPreference("effort", level.value) })) }]));
+  const showEffort = () => {
+    const level = EFFORT_LEVELS.find((item) => item.value === currentEffort()) || EFFORT_LEVELS[0];
+    effort.replaceChildren(icon(LUCIDE.brain), el("span.effort-name", { text: t(level.label) }));
+    effort.title = `${t("Effort")}: ${t(level.title)}`;
+    effort.classList.toggle("raised", level.value === "deep" || level.value === "heavy");
+  };
+  showEffort();
+  appState.on("preferences", showEffort);
   const pills = document.createElement("span");
   pills.className = "composer-pills";
   const modelSlot = /** @type {HTMLElement & {home?: any}} */ (document.createElement("span"));
@@ -156,6 +175,7 @@ export function arrangeComposer(composer) {
   composer.micButton.after(voice);
   composer.micButton.before(camera);
   composer.micButton.before(modelSlot);
+  modelSlot.after(effort);
   composer.attachButton.after(plus);
   plus.after(tools);
   tools.after(pills);

@@ -63,7 +63,7 @@ export async function renderLlamaCppSettings(body, client) {
     if (status.hardware) {            // UNS-29: the accelerator and the build that matches it (its own module)
       const accelerator = el("div");
       section.append(accelerator);
-      import("./llamacpp_accelerator.js").then(({ renderLlamaCppAccelerator }) => renderLlamaCppAccelerator(accelerator, status.hardware));
+      import("./llamacpp_accelerator.js").then(({ renderLlamaCppAccelerator }) => renderLlamaCppAccelerator(accelerator, status.hardware, client));
     }
     status.models.forEach((model) => {
       const toggle = el("input", { type: "checkbox", checked: model.enabled });

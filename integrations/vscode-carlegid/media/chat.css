@@ -91,7 +91,7 @@ button { font: inherit; color: inherit; }
 .from-chat-label { margin-top: 4px; font-size: 11px; color: var(--vscode-descriptionForeground); }
 .message.assistant { position: relative; display: flex; gap: 12px; }
 /* CarlEgid's face left of the answer, as the browser chat draws it (interface/css/chat.css + shell.css) */
-.message.assistant > .assistant-avatar { width: 24px; height: 24px; flex-shrink: 0; margin-top: 3px; cursor: pointer; }
+.message.assistant > .assistant-avatar { width: 24px; height: 24px; flex-shrink: 0; margin-top: 3px; cursor: pointer; object-fit: contain; }
 .message.assistant > .assistant-avatar:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 .message.assistant > .assistant-body { flex: 1; min-width: 0; }
 /* "CarlEgid.SYSTEM:" / the user's "First.Last:" above a message (lib/speaker_label.js): never selected with the text */
@@ -222,6 +222,28 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
 /* Empty chat */
 .welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin: 18vh auto 0; max-width: 360px; }
 .welcome-mark .carlegid-mark { width: 44px; height: 44px; }
+/* The CE mark as a coin 10 px thick turning on its vertical axis once every 12 s, its MCB badge still: the browser's
+   .brand-coin (interface/css/sidebar.css) at 44 px; with "reduce motion" it stands still, facing the user */
+.welcome-mark { position: relative; flex: none; width: 44px; height: 44px; perspective: 320px; margin-bottom: 4px; }
+.welcome-coin { position: relative; display: block; width: 44px; height: 44px; transform-style: preserve-3d;
+  animation: welcome-turn 12s linear infinite; }
+.welcome-coin img { position: absolute; inset: 0; width: 44px; height: 44px; backface-visibility: visible; }
+.welcome-coin .coin-layer { filter: brightness(.62); }
+.welcome-coin .z1 { transform: translateZ(-1.5px); }
+.welcome-coin .z2 { transform: translateZ(-3px); }
+.welcome-coin .z3 { transform: translateZ(-4.5px); }
+.welcome-coin .z4 { transform: translateZ(-6px); }
+.welcome-coin .z5 { transform: translateZ(-7.5px); }
+.welcome-coin .z6 { transform: translateZ(-9px); }
+.welcome-coin .coin-back { transform: translateZ(-10px) rotateY(180deg); filter: brightness(.85); }
+@keyframes welcome-turn { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { .welcome-coin { animation: none; } }
+.welcome-badge {
+  position: absolute; left: 40px; top: 34px; padding: 0 5px; border-radius: 999px;
+  background: linear-gradient(90deg, #dc2626, #1d4ed8); color: #fff;
+  border: 2px solid var(--vscode-sideBar-background, var(--vscode-editor-background));
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; line-height: 1.25;
+}
 .welcome-title { font-size: 1.15em; font-weight: 600; }
 .welcome-hint { color: var(--muted); }
 
@@ -782,6 +804,53 @@ code.file-link:hover { text-decoration: underline; }
 #composer.model-unloaded .input-footer .context-ring .ring-fill { stroke: var(--muted); }
 #composer.model-unloaded .input-footer .memory-clock .memory-dot { color: var(--muted); }
 
-/* CarlEgid's face just before Send, as the browser's voice conversation button (interface/css/composer.css) */
+/* CarlEgid's CE mark just before Send, as the browser's voice conversation button (interface/css/composer_plus.css) */
 .input-box .icon-button.voice-face-button { flex: none; width: 28px; height: 28px; padding: 2px; border-radius: 50%; }
-.input-box .voice-face-button .voice-face { display: block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.input-box .voice-face-button .voice-face { display: block; width: 24px; height: 24px; object-fit: contain; padding: 2px; box-sizing: border-box; }
+/* Files and images: a small paperclip then a small camera in one button, as the browser's "+" */
+.input-box .icon-button.plus-button { width: auto; padding: 0 4px; }
+.input-box .plus-button .combo-icons { display: inline-flex; align-items: center; gap: 1px; }
+.input-box .plus-button .combo-icons .icon { width: 13px; height: 13px; }
+
+/* "Approve everything" (carlegid.allowApproveEverything): the chip in the warning colour, as a reminder it is on */
+.chip.mode.full-access { color: var(--vscode-editorWarning-foreground, #cca700); border-color: var(--vscode-editorWarning-foreground, #cca700); background: transparent; }
+
+/* The effort beside the model (the owner, 2026-11-28, as the browser's pill): its level always in sight */
+.chip.effort-button {
+  font-family: inherit; font-size: 0.88em; gap: 4px; padding: 2px 8px; border-radius: 11px; color: var(--vscode-foreground);
+  background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.22)); border: none;
+}
+.chip.effort-button .icon { width: 12px; height: 12px; }
+.chip.effort-button.raised .icon { color: var(--carlegid-accent); }
+/* In the row it looks like its neighbour, the model's name: bordered, transparent, the same size */
+.input-footer .chip.effort-button { padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 12px; }
+.input-footer .chip.effort-button:hover { color: var(--vscode-foreground); }
+
+/* ONE row, always (the owner, 2026-11-29: "le icone devono stare su un livello come sempre"): nothing wraps. A
+   narrow panel first drops two labels (the mode's name and the effort's level, both still in their tooltip and
+   menu), then fitFooter (chat_composer.js) scales the whole row down (CSS zoom) until it fits: Send stays on the
+   row of the icons, on the right */
+.input-footer { flex-wrap: nowrap; align-items: center; }
+.input-left { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; }
+.input-left > * { flex-shrink: 0; }
+.input-left > .chip.file-chip { flex: 0 1 auto; min-width: 0; }
+.input-right { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 6px; margin-left: auto; }
+.input-footer .input-right .chip.mode { margin-left: 0; }
+.input-footer .chip { white-space: nowrap; }
+
+/* A narrow panel: the mode and the effort show only their icon (their names stay in the tooltip and the menu) */
+#composer { container-type: inline-size; container-name: composer; }
+@container composer (max-width: 620px) {
+  .input-footer .input-right .chip.mode { padding: 0; width: 32px; min-width: 32px; justify-content: center; }
+  .input-footer .input-right .chip.mode > span { display: none; }
+  .input-footer .chip.effort-button { padding: 0; width: 32px; min-width: 32px; justify-content: center; }
+  .input-footer .chip.effort-button > .effort-name { display: none; }
+  .input-footer, .input-left, .input-right { gap: 3px; }
+  .input-footer .chip, .input-footer .memory-clock { padding: 0 6px; }
+}
+/* A side bar (460 px or less): the clock keeps only its minutes, the model's name is cut shorter (whole in its tooltip) */
+@container composer (max-width: 460px) {
+  .input-footer .memory-clock .memory-dot { display: none; }
+  .input-footer .chip.model-button { max-width: 7em; }
+}

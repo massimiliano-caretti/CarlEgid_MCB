@@ -120,7 +120,7 @@ export function thoughtSummary(stats, translate = (text, params) => fill(text, p
 }
 
 /** "34 s · 2.1k tokens · 12 t/s". */
-const AUTO_EFFORT_LABELS = { fast: mark("Fast"), normal: mark("Normal"), deep: mark("Deep"), heavy: mark("Heavy") };
+const AUTO_EFFORT_LABELS = { fast: mark("Low"), normal: mark("Medium"), deep: mark("High"), heavy: mark("Max") };   // Claude's names
 
 export function turnFooter(stats, translate = (text, params) => fill(text, params)) {
   if (!stats) return "";

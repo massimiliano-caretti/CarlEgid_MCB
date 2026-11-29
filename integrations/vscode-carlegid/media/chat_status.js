@@ -150,7 +150,7 @@ function renderActivity() {
   activityBox.hidden = false;
   activityBox.replaceChildren();
   const mark = el("span", "working");
-  mark.innerHTML = I.shield;
+  mark.innerHTML = I.mark;
   const meta = [parts.elapsed, parts.tokens, t("esc to interrupt")].filter(Boolean).join(" · ");
   activityBox.append(mark, el("span", "phase", parts.phase));
   if (activity.phase === "loading_model" && activity.model) activityBox.append(el("span", "model-name", activity.model));
@@ -228,16 +228,16 @@ function clearAgents() {
   renderAgents();
 }
 
-/** "Agents" with its light: the block's switch (aria-pressed), always shown. */
+/** "Agents-L" (the local agents, as the browser's pill) with its light: the block's switch (aria-pressed), always shown. */
 function agentsSwitch() {
   const button = el("button", "agents-switch");
   button.type = "button";
-  button.append(el("span", "agents-dot"), el("span", "agents-switch-text", t("Agents")));
+  button.append(el("span", "agents-dot"), el("span", "agents-switch-text", t("Agents-L")));
   button.setAttribute("aria-pressed", String(agentsBlocked));
   button.title = agentsBlocked ? t("Agents blocked for you: CarlEgid starts no sub-agent for your chats (click to unblock)")
     : agents.length ? t("{agents} running: CarlEgid is using agents (click to block new agents)", { agents: R.agentsCountText(agents.length, t) })
       : t("Agents allowed: CarlEgid may start sub-agents (click to block them)");
-  button.setAttribute("aria-label", `${t("Agents")}: ${button.title}`);
+  button.setAttribute("aria-label", `${t("Agents-L")}: ${button.title}`);
   button.addEventListener("click", () => {
     if (agentsBlockChanging) return;
     agentsBlockChanging = true;

@@ -818,6 +818,9 @@ agent:
                                        # call cannot wipe the chat's cache, else from the impact) | auto (it also approves
                                        # low-risk reversible in-project requests; never outward, destructive, installs,
                                        # sudo, network, rules, D65 / D67, network users, unattended turns; all logged)
+  auto_mode: false                     # true = the chat mode "Auto" is offered (as Claude Code's): the guardian above
+                                       # runs at level auto for the chats set to it, approving only low-risk reversible
+                                       # in-project requests; false = not offered, a chat left in auto runs as ask
   wrap_up_note: false                  # near the end of a turn (last 3 steps of the limit, or the last 20% of the time
                                        # budget a caller gives) one step note: "wrap up: run the tests and report";
                                        # off until measured (coding bench)
@@ -1378,6 +1381,7 @@ agent:
     schedule_task: auto
     save_skill: auto
     search_documents: auto
+    read_document: auto
     add_knowledge_source: ask
     list_knowledge_sources: auto
     search_skills: auto
@@ -1581,6 +1585,7 @@ knowledge:                             # private-document search (Documents pane
   decomposition_model: ""              # small model for the split ("" = ollama.title_model; skipped when it would evict)
   grounding_check: true                # document answers: sentences not backed by a cited excerpt are flagged
   neighbour_chunks: 1                  # search_documents: chunks before/after each excerpt, added while the output fits (0 = off)
+  whole_document_chars: 32000          # read_document: one document read whole, this many characters per call (~8k tokens)
   grounding_regenerate: false          # document check finds unsupported sentences: one more call rewrites the answer (shown after it)
 
 browser_agent:                         # the `browser` tool: open pages, click, fill and submit forms (Playwright, detected)
@@ -2161,6 +2166,10 @@ integrations:
     max_attempts: 3                    # bounded retries (1 s, 4 s back-off) on network errors and 5xx answers
     timeout_s: 10
     max_report_chars: 2000             # report excerpt of the endpoints that opt in to it (secrets masked)
+  automation_git:                      # every change of an automation committed to a local Git repository (FEAT-7)
+    enabled: false                     # false = nothing written; the switch is in an automation's History
+    folder: ""                         # "" = data/automations_git
+    remote: ""                         # a remote to push to and review by pull request ("" = none, nothing leaves)
   triggers:                            # POST /v1/triggers/{automation id} with a "trigger" API key (local network only)
     max_per_minute: 6                  # per automation; more requests get 429
     max_payload_bytes: 16384           # the JSON payload reaches the agent as quoted untrusted data
@@ -2360,6 +2369,9 @@ safety:                                # CarlEgid never deletes a user file or f
                            "htmlcov", ".coverage-data"]   # regenerated caches, never snapshotted
   deletion_snapshot_skip_ignored_build: true   # build/ and dist/ skipped only when the project's git ignores them
   trash_days: 30                       # approved deletes stay in data/trash/ (Restore in the Trash view) this long
+  seal_secrets: false                  # true = the credentials of data/secrets encrypted at rest (AES-256-GCM), the key
+                                       # in ~/.config/carlegid/secrets.key (outside data/: keep a copy of it); Settings >
+                                       # Backups switches it and converts the files at once
   fork_copies_attachments: true        # a forked chat gets its own copies of the attachments it carries over, so
                                        # deleting the source chat never breaks the fork (false = shared as before)
   unsandboxed_programs_ask: true       # GMAT, slicers, ASTAP, RIFE where no sandbox can isolate them (Windows, macOS):

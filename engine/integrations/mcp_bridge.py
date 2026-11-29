@@ -72,7 +72,8 @@ RECONNECT_STABLE_S = 60.0           # a session that lasted this long resets the
 # Defaults of integrations.mcp_bridge (the engine passes the settings; scripts and tests get these)
 DEFAULT_OPTIONS = {"reconnect": True, "reconnect_attempts": 6, "reconnect_max_s": 60.0, "follow_list_changed": True,
                    "description_chars": 600, "destructive_hint_confirms": False, "discover_probe": True,
-                   "http_check_s": 30, "timeout_s": 300, "parallel_reads": True, "sampling": "ask", "elicitation": "ask"}
+                   "http_check_s": 30, "timeout_s": 300, "parallel_reads": True, "sampling": "ask", "elicitation": "ask",
+                   "pin_tools": True}
 # State of a connection, shown in the interface (constant labels: translated there)
 STATUS_STARTING = mark("starting")                # also while a stopped server waits to be started again
 STATUS_CONNECTED = mark("connected")
@@ -371,6 +372,9 @@ class McpServerConnection:
     def _set_tools(self, definitions: list) -> None:
         self.collisions = []
         self.tools = self._build_tools(definitions)
+        if self.options.get("pin_tools", True):
+            from engine.integrations import mcp_pinning
+            mcp_pinning.mark(self.name, self.tools)      # a definition changed since its approval asks again
 
     def _build_tools(self, definitions: list) -> list[McpTool]:
         """The server's tools with their names (tool_names_for); a remote name listed twice is kept once, logged."""

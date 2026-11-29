@@ -72,6 +72,7 @@ class TurnPreparationMixin:
             conversation = store.update_conversation(conversation["id"], knowledge_collection=wanted)
         self._services.permissions.set_full_access(conversation["id"], mode.full_access)
         self._services.permissions.set_accept_edits(conversation["id"], mode.accept_edits)
+        self._services.permissions.set_auto_mode(conversation["id"], mode.auto)
         return conversation
 
     def _turn_permission_mode(self, request: ChatTurnRequest, conversation: dict, created: bool):
@@ -84,11 +85,13 @@ class TurnPreparationMixin:
         from engine.security.permissions import permission_modes
 
         wants_more = permission_modes.normalise(request.permission_mode) in (permission_modes.FULL,
-                                                                              permission_modes.ACCEPT_EDITS)
+                                                                              permission_modes.ACCEPT_EDITS,
+                                                                              permission_modes.AUTO)
         blocked = (request.full_access or wants_more or conversation.get("permission_mode") != permission_modes.ASK) \
             and toolbox.blocks(toolbox.policy_for_conversation(self._services, conversation), "full_access")
         mode = permission_modes.turn_mode(request, conversation, created,
-                                          permission_modes.profile_for(self._services, conversation), blocked)
+                                          permission_modes.profile_for(self._services, conversation), blocked,
+                                          permission_modes.auto_enabled(self._services.settings))
         request.plan_mode, request.full_access, request.permission_mode = mode.plan_mode, mode.full_access, mode.mode
         return mode
 

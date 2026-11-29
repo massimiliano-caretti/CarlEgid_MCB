@@ -9,6 +9,11 @@ the llama.cpp switches (UNS-17). Owner only. Nothing is installed or downloaded 
                                                    context, draft, default adapter and projector, in place of
                                                    hand-written llamacpp.extra_args (still honoured, last):
                                                    switch_settings.page_state
+  GET  /api/llamacpp/update                       OWN-2: the latest official release's build for this computer (its
+                                                   files, size, licence, whether it is newer); asked only when the owner
+                                                   presses "Check for an update"
+  POST /api/llamacpp/update   {bytes}              downloads and unpacks it after the owner's confirmation of that size
+                                                   (engine/llm/backends/llamacpp/updates.py); found at the next detection
   PUT /api/llamacpp/switches  {switches, models}   checked, written into config/settings.local.yaml as text (a backup
                                                    of the old file first, engine/core/settings/local_edit.py); applied
                                                    at the next start (POST /api/system/restart-when-idle)
@@ -26,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.owner_tools import LlamaCppStatus, LlamaCppSwitches
+from engine.api.contracts.owner_tools import LlamaCppStatus, LlamaCppSwitches, LlamaCppUpdated, LlamaCppUpdateOffer
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.core.service_views import ModelAccess
@@ -48,6 +53,46 @@ async def backend_status(services: ModelAccess = Depends(get_services)):
     if services.llamacpp is None:
         raise HTTPException(status_code=404, detail=msg("The llama.cpp backend is not available"))
     return await services.llamacpp.status(await _chat_models(services))
+
+
+class UpdateRequest(BaseModel):
+    bytes: int
+
+
+async def _update_offer(services: ModelAccess) -> dict[str, Any]:
+    from engine.llm.backends.llamacpp import updates
+    if services.llamacpp is None:
+        raise HTTPException(status_code=404, detail=msg("The llama.cpp backend is not available"))
+    found = await asyncio.to_thread(services.llamacpp.hardware, True)
+    backend = found.choice.wanted or "cpu"
+    installed = found.choice.build.version if found.choice.build else 0
+    try:
+        release = await asyncio.to_thread(updates.latest_release)
+    except OSError as exc:
+        raise HTTPException(status_code=502, detail=msg("The llama.cpp releases cannot be read: {error}",
+                                                        error=str(exc)[:200])) from exc
+    offer = updates.offer(release, backend, found.system, installed)
+    if offer is None:
+        raise HTTPException(status_code=404, detail=msg("The latest llama.cpp release has no build for {backend} on "
+                                                        "this system", backend=backend))
+    return offer
+
+
+@router.get("/update", **typed(LlamaCppUpdateOffer))
+async def update_offer(services: ModelAccess = Depends(get_services)):
+    return await _update_offer(services)
+
+
+@router.post("/update", **typed(LlamaCppUpdated))
+async def install_update(body: UpdateRequest, services: ModelAccess = Depends(get_services)):
+    from engine.llm.backends.llamacpp import updates
+    offer = await _update_offer(services)
+    try:
+        folder = await asyncio.to_thread(updates.install, offer, body.bytes)
+    except (updates.UpdateError, OSError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    await asyncio.to_thread(services.llamacpp.hardware, True)        # the new build is detected now
+    return {"installed": offer["tag"], "folder": str(folder), "bytes": offer["bytes"]}
 
 
 @router.put("/models")

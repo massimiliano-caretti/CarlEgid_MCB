@@ -25,3 +25,8 @@ class PermissionRuleSettings:
     # assessment in the permission dialog; auto = it also approves the low-risk, reversible, in-project requests (never
     # outward, destructive, installs, sudo, network, rules, D65 / D67, network users or unattended turns). off = as before
     permission_guardian: str = "off"
+    # auto_mode: offers the chat permission mode "auto" (Claude Code's Auto mode): in a chat set to auto, the permission
+    # guardian runs at level auto for that chat only, whatever permission_guardian says (it approves by itself only the
+    # low-risk, reversible, in-project requests; everything else still gets the dialog). false = the mode is neither
+    # offered nor accepted, a chat left in auto runs as ask (as before)
+    auto_mode: bool = False

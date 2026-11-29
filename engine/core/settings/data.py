@@ -120,6 +120,7 @@ class KnowledgeSettings:
     decomposition_model: str = ""            # small model for the split ("" = ollama.title_model); never evicts
     grounding_check: bool = True             # document answers: sentences not backed by an excerpt are flagged
     neighbour_chunks: int = 1                # search_documents: chunks before/after each excerpt added while the output fits
+    whole_document_chars: int = 32000        # read_document (FEAT-6): characters of one document per call, the rest by `start`
     grounding_regenerate: bool = False       # unsupported sentences found: one more call rewrites the answer (delivered after it)
 
 

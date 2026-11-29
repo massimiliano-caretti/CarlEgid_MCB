@@ -165,6 +165,22 @@ CATALOG: list[dict[str, Any]] = [
      "network": "internet", "files": "none", "risk": "low",
      "risk_note": mark("Your questions about libraries are sent to an online service (context7.com)."),
      "source": "npm @upstash/context7-mcp"},
+    # Live bridges into a running program (owner 2026-11-28: "sì, chiede ogni volta"): each call runs code inside
+    # Blender / FreeCAD, so every call asks (always_ask: no "always allow", not even with full access)
+    {"id": "blender", "name": mark("Blender (live)"),
+     "description": mark("Drives a running Blender through its add-on: scenes, objects, materials, Python inside Blender."),
+     "command": "uvx", "args": ["mcp-for-blender@2.3.3"], "always_ask": True,
+     "fields": [], "permissions": [mark("Run Python code inside the open Blender"), mark("Change the open scene")],
+     "network": "local", "files": "read-write", "risk": "high",
+     "risk_note": mark("Each call runs code inside Blender: CarlEgid asks you before every call. Install the Blender add-on of mcp-for-blender first."),
+     "source": "PyPI mcp-for-blender (MIT)"},
+    {"id": "freecad", "name": mark("FreeCAD (live)"),
+     "description": mark("Drives a running FreeCAD through its add-on: parts, sketches, Python inside FreeCAD, FEM."),
+     "command": "uvx", "args": ["freecad-mcp@0.1.32"], "always_ask": True,
+     "fields": [], "permissions": [mark("Run Python code inside the open FreeCAD"), mark("Change the open document")],
+     "network": "local", "files": "read-write", "risk": "high",
+     "risk_note": mark("Each call runs code inside FreeCAD: CarlEgid asks you before every call. Install the FreeCAD add-on of freecad-mcp first."),
+     "source": "PyPI freecad-mcp (MIT)"},
     {"id": "everything", "name": mark("MCP test server"),
      "description": mark("The MCP reference test server: example tools, prompts and resources to try a connection."),
      "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything@1.0.0"],
@@ -358,6 +374,8 @@ def build_config(template_id: str, values: dict[str, str], permission: str = "as
         return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), "")).strip(), text)
 
     config: dict[str, Any] = {"template": template_id, "permission": "auto" if permission == "auto" else "ask", "enabled": True}
+    if entry.get("always_ask"):                          # a bridge that runs code in a program: asked every call
+        config.update(permission="ask", always_ask=True)
     if entry.get("url"):
         if entry["url"] != "{url}" and values.get("url"):        # "{url}/api/v4/mcp": a typed "https://host/" too
             values = {**values, "url": str(values["url"]).strip().rstrip("/")}
