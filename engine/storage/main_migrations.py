@@ -475,6 +475,17 @@ def team_channels(connection: sqlite3.Connection) -> None:
     connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_messages_parent ON team_channel_messages(parent_id)")
 
 
+def agent_run_stats(connection: sqlite3.Connection) -> None:
+    """Version 33 (MCP plan block D): agent_run_stats, one row per delegated run (engine/maintenance/usage_stats.py
+    record_agent_run): the sub-agents' telemetry. A new table only."""
+    connection.execute("CREATE TABLE IF NOT EXISTS agent_run_stats (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                       "started_at TEXT NOT NULL, user_id TEXT, agent TEXT NOT NULL, kind TEXT NOT NULL, model TEXT, "
+                       "status TEXT NOT NULL, complete INTEGER NOT NULL, accepted INTEGER, steps INTEGER NOT NULL, "
+                       "seconds REAL NOT NULL, tool_calls INTEGER NOT NULL, failed_calls INTEGER NOT NULL, "
+                       "prompt_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, files INTEGER NOT NULL)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_run_stats_started ON agent_run_stats(started_at, user_id)")
+
+
 def scim_provisioning(connection: sqlite3.Connection) -> None:
     """Version 32 (FEAT-20 SCIM): users.disabled (an account the identity provider deactivated: no sign-in) and
     scim_links (the provider's externalId and e-mail of a user or a group, engine/security/auth/scim.py)."""
@@ -572,4 +583,5 @@ MAIN_STEPS = (
          oidc_identities),
     Step(31, "team_channels + members + messages: the shared team channels with threads (FEAT-18)", team_channels),
     Step(32, "users.disabled + scim_links: SCIM provisioning by the identity provider (FEAT-20)", scim_provisioning),
+    Step(33, "agent_run_stats: one row per delegated run, the sub-agents' telemetry (MCP plan block D)", agent_run_stats),
 )

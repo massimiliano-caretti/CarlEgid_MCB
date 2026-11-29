@@ -5763,6 +5763,7 @@ export type UpdateRequest = {
 export type UsageStatistics = {
   benchmark: Array<Record<string, any>>;
   days: number;
+  per_agent?: Array<Record<string, any>>;
   per_day: Array<Record<string, any>>;
   per_model: Array<Record<string, any>>;
   per_user?: Array<Record<string, any>>;

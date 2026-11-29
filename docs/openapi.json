@@ -24385,6 +24385,15 @@
       "title": "Days",
       "type": "integer"
      },
+     "per_agent": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Per Agent",
+      "type": "array"
+     },
      "per_day": {
       "items": {
        "additionalProperties": true,

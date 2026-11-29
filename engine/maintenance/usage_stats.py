@@ -11,6 +11,11 @@ cost where the owner set a price (integrations.usage_prices.models: {"model patt
 USD per million output tokens]}, fnmatch patterns, the first match wins). No price is built in: the providers change
 them, a wrong number is worse than none, and a local model costs no provider money (cost null = no price set).
 Every figure is one aggregate SQL query over the period (no row is read into Python).
+
+MCP plan block D, the sub-agents' telemetry: every delegated run (a specialist, a domain or custom agent, the
+explorer) leaves one row in agent_run_stats (main migration step 33): its status, whether it completed and passed
+the acceptance check, steps, seconds, tool calls and failures, tokens. summary() adds one row per agent: runs, the
+share completed, average seconds and steps, failed tool calls, tokens.
 """
 
 from __future__ import annotations
@@ -66,6 +71,34 @@ class UsageStats:
                 (new_id(), conversation_id, user_id, model, started_at, round(seconds, 1), steps, tool_calls, tool_errors,
                  prompt_tokens, output_tokens, int(coding), effort))
 
+    def record_agent_run(self, user_id: str | None, outcome: Any, prompt_tokens: int = 0, output_tokens: int = 0) -> None:
+        """One delegated run's row (the sub-agents' telemetry); never raises into the run."""
+        accepted = getattr(outcome, "accepted", None)
+        with self._db.transaction() as conn:
+            conn.execute(
+                """INSERT INTO agent_run_stats (started_at, user_id, agent, kind, model, status, complete, accepted,
+                                                steps, seconds, tool_calls, failed_calls, prompt_tokens, output_tokens,
+                                                files) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                ((datetime.now(timezone.utc) - timedelta(seconds=float(outcome.seconds or 0))).isoformat(
+                    timespec="seconds"), user_id, str(outcome.agent)[:80], str(outcome.kind)[:20],
+                 str(outcome.model or "")[:120], str(outcome.status)[:20], int(bool(outcome.complete)),
+                 None if accepted is None else int(bool(accepted)), int(outcome.steps or 0),
+                 round(float(outcome.seconds or 0), 1), int(outcome.tool_calls or 0), int(outcome.failed_calls or 0),
+                 int(prompt_tokens or 0), int(output_tokens or 0), len(outcome.files or [])))
+
+    def per_agent(self, since: str, who: str, params: tuple) -> list[dict[str, Any]]:
+        rows = self._db.query(
+            f"""SELECT agent, kind, COUNT(*) AS runs, SUM(complete) AS complete,
+                       ROUND(SUM(complete) * 100.0 / COUNT(*), 1) AS complete_percent,
+                       SUM(CASE WHEN accepted = 0 THEN 1 ELSE 0 END) AS rejected,
+                       ROUND(AVG(seconds), 1) AS avg_seconds, ROUND(AVG(steps), 1) AS avg_steps,
+                       SUM(tool_calls) AS tool_calls, SUM(failed_calls) AS failed_calls,
+                       SUM(prompt_tokens) AS prompt_tokens, SUM(output_tokens) AS output_tokens,
+                       MAX(started_at) AS last_run
+                FROM agent_run_stats WHERE started_at >= ?{who} GROUP BY agent, kind ORDER BY runs DESC LIMIT 100""",
+            params)
+        return [dict(row) for row in rows]
+
     def summary(self, user_id: str | None, days: int = 30, all_users: bool = False,
                 prices: dict[str, Any] | None = None) -> dict[str, Any]:
         days = max(1, min(days, 365))
@@ -114,7 +147,7 @@ class UsageStats:
             users = sorted(folded.values(), key=lambda item: -item["turns"])[:MAX_USERS]
         totals = {**dict(totals), "cost": priced(models, prices)}
         return {"days": days, "totals": totals, "per_day": [dict(r) for r in per_day], "per_model": models,
-                "per_user": users, "tools": [dict(r) for r in tools],
+                "per_user": users, "tools": [dict(r) for r in tools], "per_agent": self.per_agent(since, who, params),
                 "benchmark": self.benchmark_history() if all_users else []}
 
     def benchmark_history(self) -> list[dict[str, Any]]:

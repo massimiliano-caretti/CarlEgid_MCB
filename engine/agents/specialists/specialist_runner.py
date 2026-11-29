@@ -43,7 +43,7 @@ from engine.agents.specialists.specialists import EXPLORER, EXPLORER_TOOLS, SPEC
 from engine.agents.runs.transcripts import EphemeralTranscript
 from engine.core.i18n import msg
 from engine.llm.catalogue.model_registry import runs_locally
-from engine.core.service_views import ModelAccess, SettingsView
+from engine.core.service_views import ChatActivity, ModelAccess, SettingsView
 from engine.tools.framework.base import ToolContext
 
 logger = logging.getLogger(__name__)
@@ -164,9 +164,11 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
         if isolation is not None:
             context = _context_with_root(context, isolation.project_root)
         result = await run_explorer(task, context)
-        return SpecialistOutcome(agent, result.conclusion, steps=result.steps, model=result.model,
-                                 seconds=time.monotonic() - started, kind=EXPLORER_LABEL,
-                                 status=ERROR if result.error else FINISHED)
+        explored = SpecialistOutcome(agent, result.conclusion, steps=result.steps, model=result.model,
+                                     seconds=time.monotonic() - started, kind=EXPLORER_LABEL,
+                                     status=ERROR if result.error else FINISHED)
+        _telemetry(context.services, context.user_id, explored)
+        return explored
     spec = SPECIALISTS.get(agent)
     custom = None
     domain = None
@@ -336,6 +338,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
         charge(getattr(context, "delegation_loop", None), loop.steps)
     progress.finish()                                      # ended normally: nothing to report after a restart
     agent_runs.settle(listed, outcome.report, waiting=outcome.status == QUESTION, run=run_id)   # the agents map
+    _telemetry(services, context.user_id, outcome, getattr(loop, "prompt_tokens", 0), getattr(loop, "output_tokens", 0))
     if getattr(context, "delegation_depth", 0):
         outcome.helper_of = str(getattr(context, "agent_label", "") or "")
     if turn is not None and run_id:
@@ -348,6 +351,18 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
         if accept:
             turn.record(outcome.to_dict())
     return outcome
+
+
+def _telemetry(services: ChatActivity, user_id: str | None, outcome: SpecialistOutcome, prompt_tokens: int = 0,
+               output_tokens: int = 0) -> None:
+    """The run's row of the sub-agents' telemetry (usage_stats.record_agent_run); a failure never touches the run."""
+    usage = getattr(services, "usage", None)
+    if usage is None:
+        return
+    try:
+        usage.record_agent_run(user_id, outcome, prompt_tokens, output_tokens)
+    except Exception as exc:                               # noqa: BLE001 - telemetry, never the run
+        logger.debug("Agent run telemetry not recorded: %s", exc)
 
 
 def _record(context: ToolContext, kind: str, text: str, **data: Any) -> None:

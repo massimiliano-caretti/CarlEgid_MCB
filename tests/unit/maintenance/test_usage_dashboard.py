@@ -106,3 +106,29 @@ def test_the_csv_is_quoted_like_rfc_4180(tmp_path):
     done = subprocess.run(["node", str(script), module.as_uri()], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == 'a,b\r\n"x,y","say ""hi"""\r\n2,\r\n'
+
+
+def test_the_sub_agents_telemetry_per_agent(tmp_path):
+    """MCP plan block D: every delegated run's row (record_agent_run), one summary row per agent, per account."""
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    _, stats = _stats(tmp_path)
+
+    def run(agent, status, complete, seconds, user="u1", accepted=None):
+        outcome = SimpleNamespace(agent=agent, kind="custom", model="m", status=status, complete=complete,
+                                  accepted=accepted, steps=4, seconds=seconds, tool_calls=5, failed_calls=1,
+                                  files=[Path("a.py")])
+        stats.record_agent_run(user, outcome, prompt_tokens=100, output_tokens=20)
+
+    run("reviewer", "FINISHED", True, 10)
+    run("reviewer", "PARTIAL", False, 30, accepted=False)
+    run("researcher", "FINISHED", True, 5, user="u2")
+    mine = {row["agent"]: row for row in stats.summary("u1")["per_agent"]}
+    assert set(mine) == {"reviewer"}
+    reviewer = mine["reviewer"]
+    assert (reviewer["runs"], reviewer["complete"], reviewer["complete_percent"], reviewer["rejected"]) == (2, 1, 50.0, 1)
+    assert (reviewer["avg_seconds"], reviewer["avg_steps"], reviewer["failed_calls"], reviewer["tool_calls"]) == (20.0, 4.0, 2, 10)
+    assert reviewer["prompt_tokens"] == 200 and reviewer["output_tokens"] == 40
+    everyone = stats.summary(None, all_users=True)["per_agent"]
+    assert [row["agent"] for row in everyone] == ["reviewer", "researcher"]

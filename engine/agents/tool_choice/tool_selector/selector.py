@@ -74,8 +74,12 @@ CODING_TOOLS = (
 MAX_EXTRA_TOOLS_CODING = 2
 
 
-for _pattern, _ in _keywords_module.KEYWORD_TOOLS + OPTIONAL_KEYWORD_TOOLS:
-    compiled(_pattern)
+def precompile_keywords() -> int:
+    """Every keyword pattern compiled ahead (about 190 ms of the CPU): called by the engine's warm-up in a thread,
+    never at import (the start-up waited for it); compiled() still compiles one at its first use. The count."""
+    for pattern, _ in _keywords_module.KEYWORD_TOOLS + OPTIONAL_KEYWORD_TOOLS:
+        compiled(pattern)
+    return len(_keywords_module.KEYWORD_TOOLS) + len(OPTIONAL_KEYWORD_TOOLS)
 
 
 class ToolSelector:

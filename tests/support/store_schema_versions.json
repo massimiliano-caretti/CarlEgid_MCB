@@ -1,9 +1,10 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 32,
-  "sha256": "c2a41cb79e1eeaa40fb983631bfacb51000d8200ae5a9e78afacad19e891a96e",
+  "version": 33,
+  "sha256": "b9f41a4b5be8fb70a530c1d531f16816f7519679cdb4af9e2f07c9f9a67c08c1",
   "schema": [
+   "index idx_agent_run_stats_started: CREATE INDEX idx_agent_run_stats_started ON agent_run_stats(started_at, user_id)",
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
    "index idx_artifact_chats_conversation: CREATE INDEX idx_artifact_chats_conversation ON artifact_chats(conversation_id)",
    "index idx_artifact_comments_artifact: CREATE INDEX idx_artifact_comments_artifact ON artifact_comments(artifact_id, thread_id, created_at)",
@@ -54,6 +55,7 @@
    "index idx_turn_stats_started: CREATE INDEX idx_turn_stats_started ON turn_stats(started_at, user_id, model)",
    "index idx_turn_stats_user: CREATE INDEX idx_turn_stats_user ON turn_stats(user_id, started_at)",
    "index idx_user_group_members_user: CREATE INDEX idx_user_group_members_user ON user_group_members(user_id)",
+   "table agent_run_stats: accepted:INTEGER:0:None:0, agent:TEXT:1:None:0, complete:INTEGER:1:None:0, failed_calls:INTEGER:1:None:0, files:INTEGER:1:None:0, id:INTEGER:0:None:1, kind:TEXT:1:None:0, model:TEXT:0:None:0, output_tokens:INTEGER:1:None:0, prompt_tokens:INTEGER:1:None:0, seconds:REAL:1:None:0, started_at:TEXT:1:None:0, status:TEXT:1:None:0, steps:INTEGER:1:None:0, tool_calls:INTEGER:1:None:0, user_id:TEXT:0:None:0",
    "table api_keys: created_at:TEXT:1:None:0, expires_at:TEXT:0:None:0, id:TEXT:0:None:1, key_hash:TEXT:1:None:0, last_used:TEXT:0:None:0, name:TEXT:1:None:0, prefix:TEXT:1:None:0, scope:TEXT:1:None:0, target:TEXT:0:None:0, user_id:TEXT:0:None:0 | pk:1:id, u:1:key_hash",
    "table artifact_assets: artifact_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, name:TEXT:1:None:0, sha256:TEXT:1:None:0, size:INTEGER:1:None:0, type:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table artifact_chats: artifact_id:TEXT:1:None:1, conversation_id:TEXT:1:None:0, created_at:TEXT:1:None:0, user_id:TEXT:1:'':2 | pk:1:artifact_id+user_id",

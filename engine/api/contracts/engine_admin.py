@@ -68,6 +68,7 @@ class UsageStatistics(Contract):
     per_day: list[dict[str, Any]]
     per_model: list[dict[str, Any]]    # model, turns, prompt / output tokens, tokens per second, cost (null: no price)
     per_user: list[dict[str, Any]] = []   # FEAT-21, scope=all (owner): one row per account with its tokens and cost
+    per_agent: list[dict[str, Any]] = []  # the sub-agents' telemetry: runs, share completed, seconds, steps, tokens
     tools: list[dict[str, Any]]
     benchmark: list[dict[str, Any]]
 

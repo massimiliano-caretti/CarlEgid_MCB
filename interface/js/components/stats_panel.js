@@ -121,6 +121,14 @@ export function openStatsPanel(client) {
         content.append(el("h3", { text: t("Most used tools") }), table(
           [t("Tool"), t("Calls"), t("Failures")], stats.tools.map((tool) => [tool.tool, tool.calls, tool.failures])));
       }
+      const agents = stats.per_agent || [];      // the sub-agents' telemetry: every delegated run
+      if (agents.length) {
+        content.append(el("h3", { text: t("Agents at work") }),
+          el("p.muted", { text: t("The runs delegated to an agent: how many completed, how long they took, their failed tool calls and tokens.") }),
+          table([t("Agent"), t("Runs"), t("Completed"), t("Average time"), t("Average steps"), t("Failed calls"), t("Tokens")],
+            agents.map((a) => [a.agent, a.runs, `${a.complete_percent ?? 0}%`, duration(a.avg_seconds || 0), a.avg_steps ?? 0,
+              `${a.failed_calls || 0}/${a.tool_calls || 0}`, (a.prompt_tokens || 0) + (a.output_tokens || 0)])));
+      }
     }
     if (stats.benchmark.length) {
       content.append(el("h3", { text: t("Coding benchmark") }),
