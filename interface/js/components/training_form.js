@@ -45,6 +45,9 @@ const HYPER = {
   gradient_accumulation: [mark("Gradient accumulation"), mark("16 examples per step")],
   weight_decay: [mark("Weight decay"), "0"],
   max_grad_norm: [mark("Gradient clipping (0 = none)"), "1.0"],
+  layers: [mark("Only these layers (e.g. 20-27)"), mark("every layer")],
+  objective: [mark("Objective: SFT, DPO / ORPO (pairs), KTO (good / bad), CPT (raw text)"), "sft"],
+  dpo_beta: [mark("DPO / KTO beta"), "0.1"],
 };
 
 /** A labelled control in the form's grid. */
@@ -66,7 +69,8 @@ function control(field) {
   const numeric = field.kind === "number" || field.kind === "integer";
   return el("input.training-input", { name: field.name, type: numeric ? "number" : "text",
     step: field.kind === "integer" ? "1" : "any", min: field.min, max: field.max, spellcheck: false,
-    placeholder: field.kind === "modules" ? "q_proj, v_proj | all-linear" : t(String(field.placeholder ?? "")) });
+    placeholder: field.kind === "modules" ? "q_proj, v_proj | all-linear" : field.kind === "layers" ? "20-27"
+      : t(String(field.placeholder ?? "")) });
 }
 
 /** The value of a control as an argument (undefined = absent: the plan's own choice). */
@@ -76,12 +80,13 @@ function valueOf(input, kind) {
   if (kind === "boolean") return text === "true";
   if (kind === "integer" || kind === "number") return Number(text);
   if (kind === "modules") return text.split(",").map((name) => name.trim()).filter(Boolean);
+  if (kind === "layers") return text.trim();
   return text;
 }
 
 function setValue(input, kind, value) {
   if (value === undefined || value === null) { input.value = ""; return; }
-  input.value = kind === "modules" && Array.isArray(value) ? value.join(", ") : String(value);
+  input.value = (kind === "modules" || kind === "layers") && Array.isArray(value) ? value.join(", ") : String(value);
 }
 
 /** A <datalist> of the folders found, the input free for any other folder. */
@@ -103,7 +108,8 @@ export function trainingForm(client, catalog, onChange) {
       hint: field.hint ? t(field.hint) : "" })),
     ...(catalog.fields || []).map((field) => {
       const [label, plan] = HYPER[field.name] || [field.summary, field.default];
-      return { ...field, label, placeholder: field.kind === "modules" ? undefined : plan, hint: t("Plan: {value}", { value: t(plan) }) };
+      return { ...field, label, placeholder: field.kind === "modules" || field.kind === "layers" ? undefined : plan,
+        hint: t("Plan: {value}", { value: t(plan) }) };
     })];
   const inputs = new Map();
   const model = folderInput("base_model", "training-models", catalog.models || [],

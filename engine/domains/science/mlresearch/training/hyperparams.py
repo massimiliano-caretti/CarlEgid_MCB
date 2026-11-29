@@ -25,6 +25,7 @@ OPTIMIZERS = ("default", "adamw_torch", "adamw_torch_fused", "adafactor", "sgd",
 BNB_OPTIMIZERS = ("adamw_bnb_8bit", "paged_adamw_8bit", "paged_adamw_32bit")
 MODULE_NAME = re.compile(r"^[A-Za-z_][\w.]{0,63}$")
 MAX_TARGETS = 32
+MAX_LAYER = 511                            # FEAT-14: layers_to_transform, numbers 0 .. MAX_LAYER
 # The first peft release with each option (its LoraConfig field / helper)
 PEFT_SINCE = {"use_rslora": (0, 7), "use_dora": (0, 9), "loftq": (0, 10)}
 
@@ -36,7 +37,7 @@ class Field:
 
     def __init__(self, kind: str, summary: str, default: str, brief: str, low: float | None = None,
                  high: float | None = None, choices: tuple[str, ...] = ()):
-        self.kind = kind                   # number | integer | boolean | choice | modules
+        self.kind = kind                   # number | integer | boolean | choice | modules | layers
         self.summary = summary             # the page's label
         self.default = default             # what the plan does without the override (shown, never applied)
         self.brief = brief                 # the tools' argument description (find_tools: kept short)
@@ -54,6 +55,8 @@ FIELDS: dict[str, Field] = {
     "use_rslora": Field("boolean", "Rank-stabilised LoRA: scaling alpha / sqrt(rank)", "off", "rank-stabilised LoRA"),
     "loftq": Field("boolean", "LoftQ initialisation of the adapter against the 4-bit base (QLoRA only)", "off",
                    "LoftQ init, QLoRA only"),
+    "layers": Field("layers", "Only these decoder layers get an adapter (e.g. 20-27, or 0,4,8)", "every layer",
+                    "layer numbers or ranges, absent: all"),
     "lr_scheduler": Field("choice", "Learning-rate schedule", "cosine", "absent cosine", choices=SCHEDULERS),
     "optimizer": Field("choice", "Optimizer (the HF Trainer's names)",
                        "mlresearch.training_optimizer, else the Trainer's default", "absent: the plan's",
@@ -64,11 +67,14 @@ FIELDS: dict[str, Field] = {
     "weight_decay": Field("number", "AdamW weight decay", "0 (the Trainer's default)", "absent 0", 0.0, 1.0),
     "max_grad_norm": Field("number", "Gradient clipping norm (0 = none)", "1.0 (the Trainer's default)",
                            "absent 1.0", 0.0, 100.0),
-    # FEAT-9: DPO on pairs of a preferred and a rejected answer (scripts/training/lora_dpo.py)
-    "objective": Field("choice", "Objective: learn the answers (SFT) or prefer the chosen over the rejected (DPO)",
-                       "sft", "sft | dpo (pairs)", choices=("sft", "dpo")),
-    "dpo_beta": Field("number", "DPO beta: how strongly the preferences pull away from the base", "0.1",
-                      "DPO only, absent 0.1", 0.01, 1.0),
+    # FEAT-9: DPO on pairs of a preferred and a rejected answer (scripts/training/lora_dpo.py); FEAT-12: cpt, continued
+    # pre-training on raw text (scripts/training/lora_cpt.py); FEAT-13: orpo and kto (scripts/training/lora_prefs.py)
+    "objective": Field("choice", "Objective: learn the answers (SFT); prefer the chosen answer (DPO, or ORPO "
+                       "without a reference pass); good / bad answers (KTO); read raw text (continued pre-training)",
+                       "sft", "sft | dpo | orpo (pairs) | kto (good/bad) | cpt (text)",
+                       choices=("sft", "dpo", "orpo", "kto", "cpt")),
+    "dpo_beta": Field("number", "DPO / KTO beta: how strongly the preferences pull away from the base", "0.1",
+                      "DPO / KTO, absent 0.1", 0.01, 1.0),
 }
 
 
@@ -90,6 +96,24 @@ def _targets(value: Any) -> Any:
     return list(dict.fromkeys(names))
 
 
+def _layers(value: Any) -> list[int]:
+    """FEAT-14: "20-27, 30" or [20, 21] -> the sorted layer numbers (0 .. MAX_LAYER)."""
+    parts = value.split(",") if isinstance(value, str) else value
+    if not isinstance(parts, (list, tuple)) or not parts:
+        raise ValueError("layer numbers or ranges, e.g. 20-27 or 0,4,8")
+    found: set[int] = set()
+    for part in parts:
+        text = str(part).strip()
+        low, _, high = text.partition("-")
+        if not low.strip().isdigit() or (high and not high.strip().isdigit()):
+            raise ValueError(f"{text!r} is not a layer number or a range")
+        first, last = int(low), int(high) if high else int(low)
+        if first > last or last > MAX_LAYER:
+            raise ValueError(f"{text!r}: layers 0 to {MAX_LAYER}, the lower first")
+        found.update(range(first, last + 1))
+    return sorted(found)
+
+
 def _one(name: str, field: Field, value: Any) -> Any:
     if field.kind == "boolean":
         if isinstance(value, bool):
@@ -101,6 +125,8 @@ def _one(name: str, field: Field, value: Any) -> Any:
         raise ValueError(f"one of {', '.join(field.choices)}")
     if field.kind == "modules":
         return _targets(value)
+    if field.kind == "layers":
+        return _layers(value)
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         raise ValueError("a number")
     try:
@@ -223,6 +249,9 @@ def schema_properties() -> dict:
     for name, field in FIELDS.items():
         if field.kind == "modules":
             props[name] = {"type": "array", "items": {"type": "string"}, "description": field.brief}
+            continue
+        if field.kind == "layers":
+            props[name] = {"type": "string", "description": field.brief}
             continue
         props[name] = {"type": "string" if field.kind == "choice" else field.kind, "description": field.brief}
         if field.choices:

@@ -63,10 +63,11 @@ async def _facts(args: dict, context: ToolContext) -> dict:
     log_to = run_logging.validate(args.get("log_to"))
     base = _existing(args.get("base_model"), context, "base model folder")
     data = _existing(args.get("data"), context, "data folder (train.jsonl / validation.jsonl)")
-    if hyper.get("objective") == "dpo":                     # FEAT-9: pairs of a chosen and a rejected answer
-        report = await asyncio.to_thread(_dpo_data, data)
+    objective = hyper.get("objective")
+    if objective in ("dpo", "orpo", "kto", "cpt"):          # FEAT-9 / 13 pairs or marked answers, FEAT-12 text
+        report = await asyncio.to_thread(_script_check, objective, data)
         if report["problems"]:
-            raise ValueError(f"DPO data ({report['pairs']} pairs read): " + "; ".join(report["problems"]))
+            raise ValueError(f"{objective.upper()} data: " + "; ".join(report["problems"]))
     await asyncio.to_thread(_scanned, base, _sandbox(context).settings)        # UNS-23: before anything loads it
     lora = await asyncio.to_thread(load_train_lora)
     python = training_python(_sandbox(context).settings)
@@ -77,6 +78,11 @@ async def _facts(args: dict, context: ToolContext) -> dict:
     except ValueError as exc:
         raise ValueError(f"base model: {exc}") from exc
     dataset = await asyncio.to_thread(lora.dataset_facts, data)
+    if objective == "cpt":                                  # FEAT-12: windows of the sequence length, not lines
+        window = int(args.get("max_seq") or CPT_WINDOW)
+        windows = max(1, report["characters"] // (lora.CHARS_PER_TOKEN * window))
+        dataset = lora.DatasetFacts(train=windows, validation=max(1, windows // 10), p95_tokens=window,
+                                    max_tokens=window)
     keep = int(_settings(context).training_keep_checkpoints)
     plan = lora.plan_training(hardware, env, model, dataset, rank=int(args.get("rank") or 16),
                               epochs=int(args.get("epochs") or 2), max_seq=int(args.get("max_seq") or 0),
@@ -93,20 +99,32 @@ async def _facts(args: dict, context: ToolContext) -> dict:
             "hyper": hyper, "args": args, "logs": logs}
 
 
-def _dpo_data(data: Path) -> dict:
-    """scripts/training/lora_dpo.py check_data (loaded once by path: standard library only)."""
+CPT_WINDOW = 2048                                           # FEAT-12: the planned window without max_seq
+
+
+def _script_check(objective: str, data: Path) -> dict:
+    """The data check of scripts/training/lora_dpo.py, lora_prefs.py or lora_cpt.py (loaded once, standard library
+    only)."""
     import importlib.util
     import sys
 
     from engine.domains.science.mlresearch import TRAIN_LORA
 
-    name = "carlegid_lora_dpo"
+    script, check = {"dpo": ("dpo", "check_data"), "orpo": ("dpo", "check_data"), "kto": ("prefs", "check_kto"),
+                     "cpt": ("cpt", "check_data")}[objective]
+    name = f"lora_{script}"                                 # lora_prefs imports lora_dpo by this name
+    if str(TRAIN_LORA.parent) not in sys.path:
+        sys.path.append(str(TRAIN_LORA.parent))
     if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, TRAIN_LORA.parent / "lora_dpo.py")
+        spec = importlib.util.spec_from_file_location(name, TRAIN_LORA.parent / f"{name}.py")
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
         sys.modules[name] = module
-    return sys.modules[name].check_data(data)
+        spec.loader.exec_module(module)
+    return getattr(sys.modules[name], check)(data)
+
+
+def _dpo_data(data: Path) -> dict:
+    return _script_check("dpo", data)
 
 
 def _scanned(base: Path, settings) -> None:

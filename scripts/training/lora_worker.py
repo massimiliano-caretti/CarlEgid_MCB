@@ -13,7 +13,9 @@ chunked loss (lora_loss.py) when the model's head allows it, packed rows (lora_p
 transformers keeps the examples apart (else length-grouped padded batches), selective recomputation
 (lora_recompute.py), the optimizer, Liger, Unsloth's loader, or CarlEgid's own kernels (carlegid_triton: the plan's
 "kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path.
-FEAT-9: hyper "objective" dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is
+FEAT-12: hyper "objective" cpt reads raw text (lora_cpt.py: full windows, every token learned).
+FEAT-13: orpo (the same pairs, no reference pass) and kto
+(answers marked good or bad, lora_prefs.py). FEAT-9: hyper "objective" dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is
 the same model with the adapter off, the rewards are logged beside the loss. With a search (lora_search.py) every
 epoch's validation loss goes to metrics/eval_curve.jsonl and a trial worse
 than the best one so far stops early. UNS-4: the owner's hyperparameter overrides (plan.json "hyper": dropout, target
@@ -156,6 +158,8 @@ def lora_options(plan: dict, hyper: dict) -> dict:
     options = {"r": plan["lora_rank"], "lora_alpha": plan["lora_alpha"], "lora_dropout": hyper.get("lora_dropout", 0.05),
                "target_modules": hyper.get("target_modules", "all-linear"), "task_type": "CAUSAL_LM"}
     options.update({name: True for name in ("use_dora", "use_rslora") if hyper.get(name)})
+    if hyper.get("layers"):
+        options["layers_to_transform"] = list(hyper["layers"])         # FEAT-14: only the chosen layers
     return options
 
 
@@ -166,6 +170,8 @@ def unsloth_options(plan: dict, hyper: dict, seed: int) -> dict:
                "random_state": seed}
     if hyper.get("use_rslora"):
         options["use_rslora"] = True
+    if hyper.get("layers"):
+        options["layers_to_transform"] = list(hyper["layers"])
     return options
 
 
@@ -261,13 +267,28 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     hyper = job.get("hyper") or {}
-    dpo = hyper.get("objective") == "dpo"                               # FEAT-9: pairs, lora_dpo.py
+    objective = hyper.get("objective") or "sft"
+    dpo = objective in ("dpo", "orpo", "kto")                            # a preference objective (FEAT-9, FEAT-13)
     if dpo:
-        from lora_dpo import DEFAULT_BETA, collate_pairs, dpo_loss, encode_pairs
-        beta = float(hyper.get("dpo_beta", DEFAULT_BETA))
-    shape = encode_pairs if dpo else encode
-    train = shape(load_examples(job["data_dir"], "train.jsonl"), tokenizer, plan["seq_len"])
-    validation = shape(load_examples(job["data_dir"], "validation.jsonl"), tokenizer, plan["seq_len"])
+        import lora_dpo
+        import lora_prefs
+        beta = float(hyper.get("dpo_beta", lora_dpo.DEFAULT_BETA))
+        encode_pairs, collate_pairs, preference_loss = {
+            "dpo": (lora_dpo.encode_pairs, lora_dpo.collate_pairs,
+                    lambda m, batch: lora_dpo.dpo_loss(m, batch, beta, torch)),
+            "orpo": (lora_dpo.encode_pairs, lora_dpo.collate_pairs,
+                     lambda m, batch: lora_prefs.orpo_loss(m, batch, lora_prefs.DEFAULT_ORPO_LAMBDA, torch)),
+            "kto": (lora_prefs.encode_kto, lora_prefs.collate_kto,
+                    lambda m, batch: lora_prefs.kto_loss(m, batch, beta, torch)),
+        }[objective]
+    if hyper.get("objective") == "cpt":                                 # FEAT-12: raw text, lora_cpt.py
+        from lora_cpt import documents, encode_text
+        train = encode_text(documents(job["data_dir"], "train"), tokenizer, plan["seq_len"])
+        validation = encode_text(documents(job["data_dir"], "validation"), tokenizer, plan["seq_len"])
+    else:
+        shape = encode_pairs if dpo else encode
+        train = shape(load_examples(job["data_dir"], "train.jsonl"), tokenizer, plan["seq_len"])
+        validation = shape(load_examples(job["data_dir"], "validation.jsonl"), tokenizer, plan["seq_len"])
     if not train:
         print("No usable training example after rendering", flush=True)
         return guard.record_exit(Decision(files.STOP, "no usable training example"))
@@ -319,7 +340,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
             if dpo:
                 with self.accelerator.autocast():
-                    loss, metrics = dpo_loss(self.accelerator.unwrap_model(model), inputs, beta, torch)
+                    loss, metrics = preference_loss(self.accelerator.unwrap_model(model), inputs)
                 preference.update(metrics)
                 return (loss, {"loss": loss}) if return_outputs else loss
             if not chunked:

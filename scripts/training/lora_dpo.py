@@ -167,6 +167,7 @@ def dpo_loss(model: Any, inputs: dict, beta: float, torch: Any) -> tuple[Any, di
     chosen = beta * (policy[:half] - reference[:half])
     rejected = beta * (policy[half:] - reference[half:])
     loss = -torch.nn.functional.logsigmoid(chosen - rejected).mean()
+    chosen, rejected = chosen.detach(), rejected.detach()
     return loss, {"rewards/chosen": float(chosen.mean()), "rewards/rejected": float(rejected.mean()),
                   "rewards/accuracy": float((chosen > rejected).float().mean()),
                   "rewards/margin": float((chosen - rejected).mean())}

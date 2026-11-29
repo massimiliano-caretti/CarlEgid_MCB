@@ -48,7 +48,15 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any) -> None:
                                         _has_safetensors(model) if hyper.get("loftq") else True)
     if refusal:
         plan.ok, plan.reason = False, refusal
-    elif hyper.get("objective") == "dpo":                # FEAT-9: two sequences per pair (lora_dpo.py)
+    elif hyper.get("objective") == "cpt":                # FEAT-12: full windows of raw text (lora_cpt.py)
+        plan.packing = False
+        plan.notes = [*getattr(plan, "notes", []), "Continued pre-training: the text in full windows of the "
+                      "sequence length, every token learned (no chat template)"]
+    elif hyper.get("objective") == "kto":                # FEAT-13: single answers, a reference pass (lora_prefs.py)
+        plan.packing, plan.chunked_loss = False, False
+        if "learning_rate" not in hyper:
+            plan.learning_rate = min(plan.learning_rate, 5e-5)
+    elif hyper.get("objective") in ("dpo", "orpo"):      # FEAT-9 / FEAT-13: two sequences per pair
         from lora_dpo import DEFAULT_BETA, adjust_plan
 
         adjusted = adjust_plan(plan.__dict__, hyper.get("dpo_beta", DEFAULT_BETA))
