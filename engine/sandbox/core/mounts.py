@@ -274,6 +274,8 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
         _warn_once("bwrap-missing", "bubblewrap not installed: the agent's code runs without file system isolation "
                                     f"(resource limits only). Install it: {install_hint()}")
         return []
+    from engine.sandbox.core import seccomp                     # SEC-3: the filtered launcher of bubblewrap
+    bwrap = seccomp.launcher(bwrap, bool(getattr(agent, "sandbox_seccomp", True)))
     workspace = Path(workspace).resolve()
     start = Path(cwd or workspace).resolve()
     writable = _unique_dirs(list(extra_writable or []))

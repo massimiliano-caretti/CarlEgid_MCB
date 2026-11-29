@@ -65,6 +65,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     sandbox_cache_allowlist: list[str] = field(default_factory=list)   # writable tool caches of HOME ([] = defaults)
     sandbox_toolchains: list[str] = field(default_factory=list)        # extra read-only folders of HOME (toolchains)
     sandbox_hidden_paths: list[str] = field(default_factory=list)      # extra hidden mount points ([] = /media, /mnt)
+    sandbox_seccomp: bool = True             # SEC-3: bubblewrap with the seccomp filter (engine/sandbox/core/seccomp.py)
     sandbox_gpu: str = "auto"           # auto = when requested or ML imports | always | never
     sandbox_memory_mb: int = 0          # resource limits of each run; 0 = automatic (from RAM / CPUs / timeout)
     sandbox_cpu_s: int = 0

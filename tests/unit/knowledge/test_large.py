@@ -97,7 +97,7 @@ def test_bubblewrap_wins_over_the_container(monkeypatch, tmp_path):
     monkeypatch.setattr(sb.detection, "bwrap_path", lambda: "/usr/bin/bwrap")
     monkeypatch.setattr(sb.detection, "container_ready", lambda agent=None: pytest.fail("the container must not be probed"))
     prefix = sb.sandbox_prefix("task", tmp_path, agent=AGENT)
-    assert prefix[0] == "/usr/bin/bwrap"
+    assert prefix[0] == "/usr/bin/bwrap" or prefix[0].endswith("bwrap-seccomp.sh")      # SEC-3: bwrap, filtered
 
 
 def test_docker_uses_the_user_id_and_the_settings_know_the_backend(no_bubblewrap, monkeypatch, tmp_path):

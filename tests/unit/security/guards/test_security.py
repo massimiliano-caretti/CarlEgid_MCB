@@ -56,7 +56,7 @@ def test_sandbox_prefix_confines_writes(tmp_path):
         pytest.skip("bubblewrap not installed")
     assert "--ro-bind" in prefix and str(tmp_path.resolve()) in prefix
     assert sandbox_prefix("off", tmp_path) == []
-    assert Path(prefix[0]).name == "bwrap"
+    assert Path(prefix[0]).name in ("bwrap", "bwrap-seccomp.sh")      # SEC-3: bubblewrap with its seccomp filter
 
 
 # --------------------------------------------------------------------------- #

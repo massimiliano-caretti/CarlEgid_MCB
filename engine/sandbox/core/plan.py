@@ -245,9 +245,10 @@ NET_BLOCKED_REFUSAL = ("[sandbox refused: the user has blocked the Internet with
 
 def offline_prefix() -> list[str] | None:
     """A network namespace with only a loopback around a command, the files as they are (None: bwrap cannot)."""
+    from engine.sandbox.core import seccomp
     from engine.sandbox.core.detection import bwrap_path, bwrap_works
 
-    return [str(bwrap_path()), "--dev-bind", "/", "/", "--unshare-net", "--"] if bwrap_works() else None
+    return [str(seccomp.launcher(bwrap_path())), "--dev-bind", "/", "/", "--unshare-net", "--"] if bwrap_works() else None
 
 
 def _refused_offline(chosen: str, purpose: str, limits: Any, context: "ToolContext", cwd: Path | None) -> "SandboxPlan":

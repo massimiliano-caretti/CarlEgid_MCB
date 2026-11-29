@@ -26,7 +26,7 @@ imports.
 | security | 0 | 60 | core 61, storage 10, tools 9, sandbox 7, coding 5, agents 2, domains 2, integrations 2, assistant 1 | 13 |
 | tools | 0 | 242 | core 307, formats 226, coding 186, security 56, integrations 55, assistant 48, agents 40, sandbox 33, storage 27, domains 19, knowledge 12, memory 11, llm 5 | 12 |
 | llm | 1 | 150 | core 86 | 11 |
-| sandbox | 1 | 46 | core 14, security 2 ↑, storage 2 | 11 |
+| sandbox | 1 | 47 | core 15, security 2 ↑, storage 2 | 11 |
 | storage | 2 | 48 | core 39 | 14 |
 | core | 3 | 106 | coding 1 ↑ | 16 |
 
@@ -340,7 +340,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| core | core 8, security 2 ↑, storage 2 |
+| core | core 9, security 2 ↑, storage 2 |
 | environments | core 4 |
 | network | core 2 |
 

@@ -1144,6 +1144,7 @@ agent:
   sandbox_cache_allowlist: []          # writable download caches of HOME ([] = pip/npm/cargo registry/maven repository/gradle caches... never bin, config or credentials)
   sandbox_toolchains: []               # extra read-only folders of HOME the code needs (conda, nvm, rustup... are automatic)
   sandbox_hidden_paths: []             # extra mount points hidden from the sandbox ([] = /media and /mnt only)
+  sandbox_seccomp: true                # SEC-3: every bubblewrap sandbox with a seccomp filter: kernel modules, kexec, keyring, bpf, perf, io_uring, mount, clock... answer EPERM (a failing self-test falls back to bubblewrap alone)
   sandbox_gpu: auto                    # auto = only when requested (or ML imports in run_python) | always | never
   sandbox_memory_mb: 0                 # limits per run (0 = automatic from RAM / CPUs); cgroup via systemd-run or prlimit
   sandbox_cpu_s: 0
