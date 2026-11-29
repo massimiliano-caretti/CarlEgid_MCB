@@ -16,7 +16,7 @@ imports.
 | api | 0 | 226 | core 302, security 108, assistant 77, integrations 77, agents 71, formats 51, llm 43, storage 35, tools 32, domains 28, coding 25, memory 23, app 21, sandbox 10, knowledge 6, maintenance 6 | 3 |
 | app | 0 | 13 | core 35, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 232 | core 163, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
-| coding | 0 | 324 | core 128, agents 43, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
+| coding | 0 | 324 | core 128, agents 44, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1194 | tools 694, core 436, formats 266, coding 46, storage 35, security 31, sandbox 26, agents 25, integrations 22, llm 19, assistant 10, knowledge 8, memory 2 | 10 |
 | formats | 0 | 360 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 174 | core 185, security 31, agents 22, tools 20, coding 19, storage 19, domains 9, assistant 6, memory 5, formats 4, sandbox 4, knowledge 1 | 10 |
@@ -114,7 +114,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| analysis | core 22, agents 12 |
+| analysis | core 22, agents 13 |
 | assist | core 8, sandbox 5, llm 4, agents 3, tools 2 |
 | blueprint | core 5 |
 | harnesses | core 2 |

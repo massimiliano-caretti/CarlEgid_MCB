@@ -15,7 +15,7 @@ transformers keeps the examples apart (else length-grouped padded batches), sele
 "kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path.
 FEAT-12: hyper "objective" cpt reads raw text (lora_cpt.py: full windows, every token learned).
 FEAT-11: grpo writes groups of answers and scores them with checks (lora_grpo.py).
-FEAT-13: orpo (the same pairs, no reference pass) and kto
+FEAT-13: orpo and simpo (the same pairs, no reference pass) and kto
 (answers marked good or bad, lora_prefs.py). FEAT-9: hyper "objective" dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is
 the same model with the adapter off, the rewards are logged beside the loss. With a search (lora_search.py) every
 epoch's validation loss goes to metrics/eval_curve.jsonl and a trial worse
@@ -285,7 +285,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         tokenizer.pad_token = tokenizer.eos_token
     hyper = job.get("hyper") or {}
     objective = hyper.get("objective") or "sft"
-    dpo = objective in ("dpo", "orpo", "kto", "grpo")                    # a preference objective (FEAT-9, 13, 11)
+    dpo = objective in ("dpo", "orpo", "simpo", "kto", "grpo")           # a preference objective (FEAT-9, 13, 11)
     if dpo:
         import lora_dpo
         import lora_grpo
@@ -296,6 +296,9 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                     lambda m, batch: lora_dpo.dpo_loss(m, batch, beta, torch)),
             "orpo": (lora_dpo.encode_pairs, lora_dpo.collate_pairs,
                      lambda m, batch: lora_prefs.orpo_loss(m, batch, lora_prefs.DEFAULT_ORPO_LAMBDA, torch)),
+            "simpo": (lora_dpo.encode_pairs, lora_dpo.collate_pairs,
+                      lambda m, batch: lora_prefs.simpo_loss(m, batch, lora_prefs.DEFAULT_SIMPO_BETA,
+                                                             lora_prefs.DEFAULT_SIMPO_GAMMA, torch)),
             "kto": (lora_prefs.encode_kto, lora_prefs.collate_kto,
                     lambda m, batch: lora_prefs.kto_loss(m, batch, beta, torch)),
             "grpo": (lambda rows, tok, seq: lora_grpo.encode_prompts(rows, tok, seq, int(plan["grpo_max_new"])),

@@ -1,8 +1,9 @@
 """
-FEAT-13: ORPO and KTO on the LoRA path (scripts/training/lora_prefs.py). Pure: the KTO rows and the data check (good
-and bad answers both needed), the ORPO and KTO values against their formulas. With a training Python (skipped
+FEAT-13: ORPO, SimPO and KTO on the LoRA path (scripts/training/lora_prefs.py). Pure: the KTO rows and the data
+check (good and bad answers both needed), the ORPO, SimPO and KTO values against their formulas. With a training Python (skipped
 otherwise), on a tiny random Llama: ORPO raises the chosen answer's odds over the rejected one's with no reference
-pass; KTO starts at 1 - sigmoid(0) = 0.5 (a fresh LoRA is the reference), pushes the good answer up and the bad one
+pass; SimPO (no reference either) starts at log(1 + e^gamma) for equal answers and raises the chosen answer's
+length-normalised reward over the rejected one's, the objective is accepted by the hyperparameters; KTO starts at 1 - sigmoid(0) = 0.5 (a fresh LoRA is the reference), pushes the good answer up and the bad one
 down, and the reference never moves.
 """
 
@@ -41,6 +42,9 @@ def test_the_values_match_their_formulas():
     chosen, rejected = math.log(0.5), math.log(0.2)
     odds = math.log(0.5 / 0.5) - math.log(0.2 / 0.8)
     assert lora_prefs.orpo_value(chosen, rejected, 1.0, 0.1) == pytest.approx(1.0 + 0.1 * math.log1p(math.exp(-odds)))
+    assert lora_prefs.simpo_value(chosen, rejected, 2.0, 1.0) == pytest.approx(
+        math.log1p(math.exp(-(2.0 * (chosen - rejected) - 1.0))))
+    assert lora_prefs.simpo_value(-1.0, -1.0, 2.0, 1.0) == pytest.approx(math.log1p(math.e))   # the margin is gamma
     assert lora_prefs.kto_value(0.0, 0.0, True) == pytest.approx(0.5)
     assert lora_prefs.kto_value(5.0, 0.0, True, beta=1.0) < 0.01 < lora_prefs.kto_value(5.0, 0.0, False, beta=1.0)
 
@@ -126,3 +130,46 @@ def test_chosen_layers_and_the_planner_checks(tmp_path):
     (tmp_path / "train.jsonl").write_text(json.dumps({"prompt": "Hi", "completion": "Hello", "label": True}) + "\n")
     assert lora._script_check("kto", tmp_path)["problems"]                       # no bad answer
     assert lora._script_check("cpt", tmp_path)["problems"]                       # no "text"
+
+
+SIMPO = r'''
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import torch
+from transformers import LlamaConfig, LlamaForCausalLM
+from peft import LoraConfig, get_peft_model
+import lora_dpo, lora_prefs
+torch.manual_seed(0)
+model = get_peft_model(LlamaForCausalLM(LlamaConfig(vocab_size=64, hidden_size=32, intermediate_size=64,
+                       num_hidden_layers=2, num_attention_heads=2, num_key_value_heads=2, max_position_embeddings=64)),
+                       LoraConfig(r=4, lora_alpha=8, target_modules=["q_proj", "v_proj"], lora_dropout=0.0))
+prompt = [5, 6, 7, 8]
+pairs = [{"chosen_ids": prompt + [10, 11, 12], "chosen_mask": [0] * 4 + [1] * 3,
+          "rejected_ids": prompt + [20, 21], "rejected_mask": [0] * 4 + [1] * 2}] * 2
+inputs = lora_dpo.collate_pairs(pairs, 0, torch)
+optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=1e-2)
+first = None
+for _ in range(40):
+    loss, metrics = lora_prefs.simpo_loss(model, inputs, 2.0, 1.0, torch)
+    first = (float(loss), metrics["rewards/margin"]) if first is None else first
+    optimizer.zero_grad(); loss.backward(); optimizer.step()
+print(json.dumps({"first_loss": first[0], "first_margin": first[1], "last_loss": float(loss),
+                  "last_margin": metrics["rewards/margin"], "accuracy": metrics["rewards/accuracy"]}))
+'''
+
+
+def test_simpo_on_a_tiny_model_in_the_training_python(tmp_path):
+    from engine.domains.science.mlresearch.training import hyperparams
+
+    assert "simpo" in hyperparams.FIELDS["objective"].choices
+    python = _training_python()
+    if python is None:
+        pytest.skip("no training Python with torch, transformers and peft")
+    script = tmp_path / "simpo_check.py"
+    script.write_text(SIMPO)
+    done = subprocess.run([python, str(script), str(ROOT / "scripts" / "training")], capture_output=True, text=True,
+                          timeout=300, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+    assert done.returncode == 0, done.stderr[-2000:]
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    assert result["last_margin"] > result["first_margin"] + 1.0 and result["accuracy"] == 1.0
+    assert result["last_loss"] < result["first_loss"] / 2

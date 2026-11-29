@@ -64,7 +64,7 @@ async def _facts(args: dict, context: ToolContext) -> dict:
     base = _existing(args.get("base_model"), context, "base model folder")
     data = _existing(args.get("data"), context, "data folder (train.jsonl / validation.jsonl)")
     objective = hyper.get("objective")
-    if objective in ("dpo", "orpo", "kto", "cpt", "grpo"):  # FEAT-9 / 13 pairs, marked answers, 12 text, 11 checks
+    if objective in ("dpo", "orpo", "simpo", "kto", "cpt", "grpo"):  # FEAT-9 / 13 pairs, marked answers, 12 text, 11 checks
         report = await asyncio.to_thread(_script_check, objective, data)
         if report["problems"]:
             raise ValueError(f"{objective.upper()} data: " + "; ".join(report["problems"]))
@@ -109,7 +109,8 @@ CPT_WINDOW = 2048                                           # FEAT-12: the plann
 def _script_check(objective: str, data: Path) -> dict:
     """The data check of scripts/training/lora_dpo.py, lora_prefs.py, lora_cpt.py, lora_grpo.py or lora_vision.py
     (loaded once, standard library only)."""
-    script, check = {"dpo": ("dpo", "check_data"), "orpo": ("dpo", "check_data"), "kto": ("prefs", "check_kto"),
+    script, check = {"dpo": ("dpo", "check_data"), "orpo": ("dpo", "check_data"),
+                     "simpo": ("dpo", "check_data"), "kto": ("prefs", "check_kto"),
                      "cpt": ("cpt", "check_data"), "grpo": ("grpo", "check_data"),
                      "vision": ("vision", "check_data")}[objective]
     return getattr(_script(script), check)(data)

@@ -9,9 +9,13 @@ FEAT-13: two more preference objectives on the LoRA path, beside DPO (lora_dpo.p
          off (as for DPO); loss = 1 - sigmoid(beta (r - z)) for a good answer, 1 - sigmoid(beta (z - r)) for a bad
          one, r the answer's log-ratio to the reference and z the batch's mean log-ratio (detached, at least 0: the KL
          term the paper estimates)
+  simpo  SimPO (Meng et al., 2024) on the SAME pairs as DPO, no reference model (one forward pass, no reference
+         log-probabilities: the cheapest preference objective on 8 GB): loss = -log sigmoid(beta (mean log p(chosen)
+         - mean log p(rejected)) - gamma), the length-normalised reward with a target margin gamma (the paper's
+         beta 2, gamma / beta 0.5)
 
-Pure (the engine and the tests read them): kto_row, check_kto, orpo_value, kto_value. In the training Python:
-encode_kto, collate_kto, orpo_loss (on lora_dpo.collate_pairs batches), kto_loss.
+Pure (the engine and the tests read them): kto_row, check_kto, orpo_value, kto_value, simpo_value. In the training
+Python: encode_kto, collate_kto, orpo_loss and simpo_loss (on lora_dpo.collate_pairs batches), kto_loss.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from lora_dpo import _answer, _text
 
 DEFAULT_ORPO_LAMBDA = 0.1
 DEFAULT_KTO_BETA = 0.1
+DEFAULT_SIMPO_BETA, DEFAULT_SIMPO_GAMMA = 2.0, 1.0
 MAX_PROBLEMS = 5
 
 
@@ -80,6 +85,12 @@ def kto_value(log_ratio: float, reference_point: float, good: bool, beta: float 
     return 1 - 1 / (1 + math.exp(-margin))
 
 
+def simpo_value(chosen_mean_logp: float, rejected_mean_logp: float, beta: float = DEFAULT_SIMPO_BETA,
+                gamma: float = DEFAULT_SIMPO_GAMMA) -> float:
+    margin = beta * (chosen_mean_logp - rejected_mean_logp) - gamma
+    return math.log1p(math.exp(-margin))
+
+
 # ----------------------------------------------------------------------------------------- in the training Python
 
 def _answer_stats(model: Any, inputs: dict, torch: Any) -> tuple[Any, Any]:
@@ -103,6 +114,17 @@ def orpo_loss(model: Any, inputs: dict, lam: float, torch: Any) -> tuple[Any, di
     chosen, log_odds = chosen.detach(), log_odds.detach()
     return loss, {"orpo/nll": float(-chosen.mean()), "orpo/log_odds": float(log_odds.mean()),
                   "rewards/accuracy": float((log_odds > 0).float().mean())}
+
+
+def simpo_loss(model: Any, inputs: dict, beta: float, gamma: float, torch: Any) -> tuple[Any, dict[str, float]]:
+    half = inputs["input_ids"].shape[0] // 2
+    _, mean = _answer_stats(model, inputs, torch)
+    chosen, rejected = beta * mean[:half], beta * mean[half:]
+    loss = -torch.nn.functional.logsigmoid(chosen - rejected - gamma).mean()
+    chosen, rejected = chosen.detach(), rejected.detach()
+    return loss, {"rewards/chosen": float(chosen.mean()), "rewards/rejected": float(rejected.mean()),
+                  "rewards/accuracy": float((chosen > rejected).float().mean()),
+                  "rewards/margin": float((chosen - rejected).mean())}
 
 
 def encode_kto(rows: list[dict], tokenizer: Any, seq_len: int) -> list[dict]:
@@ -147,4 +169,5 @@ def kto_loss(model: Any, inputs: dict, beta: float, torch: Any) -> tuple[Any, di
                   "kto/bad_ratio": float(ratio[~good].mean()) if (~good).any() else 0.0}
 
 
-__all__ = ["check_kto", "collate_kto", "encode_kto", "kto_loss", "kto_row", "kto_value", "orpo_loss", "orpo_value"]
+__all__ = ["check_kto", "collate_kto", "encode_kto", "kto_loss", "kto_row", "kto_value", "orpo_loss", "orpo_value",
+           "simpo_loss", "simpo_value"]

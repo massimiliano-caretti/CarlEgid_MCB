@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path, PurePosixPath
 
 
 from engine.coding.analysis.localization.model import (
+    CODE_SUFFIXES,
     FileCandidate,
     Localization,
     MAX_FILES,
@@ -40,6 +42,21 @@ W_ARCHIVE = 0.6                     # factor of signals found only in the sessio
 INDEX_KIND_WEIGHTS = {"definition": W_DEFINITION / 10.0, "callee": W_CALLEE / 4.5, "caller": W_CALLER / 6.0,
                       "imported": W_IMPORTED / 2.0, "importer": 0.25, "cochange": W_COCHANGE / 2.0}
 TEST_KINDS = {"test"}
+# CA-1 (scripts/bench/localization_bench.py): what a request in plain words carries (a package named as a word,
+# the readers of a CONSTANT it names, a file named by its words, the words without the index, a file not to change)
+W_FOLDER = 3.0                      # the files of a package / folder named in the request, spread over them
+FOLDER_MAX_FILES = 40               # a folder with more code files says too little
+GENERIC_FOLDERS = {"src", "lib", "libs", "app", "apps", "pkg", "packages", "internal", "cmd", "test", "tests", "docs",
+                   "bin", "scripts", "source", "main", "java", "python", "code", "core", "common", "modules", "module"}
+W_WORD = 3.2                        # scan only: defines a symbol whose name is a word of the request (the index's
+                                    # related() weighs the same match 8 x 0.8 x 0.5)
+W_READER = 4.0                      # reads a constant the request names ("PRICE_CACHE_TTL_MINUTES is ignored")
+READER_MAX_FILES, READER_MAX_S, READER_MAX_BYTES, READER_GIT_S = 1500, 0.3, 300_000, 2.0
+W_PATH_WORDS = 5.0                  # a file named with two words of the request or more ("ldap client")
+CONSTANT = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
+PROTECTED_FACTOR = 0.2              # a file the request says not to change: context for the edit, not its place
+PROTECTED_REASON = "the request says not to change it"
+_CODE = frozenset(CODE_SUFFIXES.split("|"))
 
 
 # --------------------------------------------------------------------------- #
@@ -226,6 +243,18 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
             add(path, W_PATH_MENTION, "named in the request")
     named_symbols = mentioned_symbols(request)
     mentioned = bool(named_files or named_symbols)    # before the frame functions join the seeds
+    for path, weight, folder in _folder_files(request, facts):
+        add(path, weight, f"in {folder}/, named in the request")
+        mentioned = True
+    for path, weight, name in _constant_readers(root, facts, request):
+        add(path, weight, f"reads {name}, named in the request")
+    for path, weight, words in _path_words(request, facts):
+        add(path, weight, f"its name: {words}")
+        mentioned = True
+    if facts.index is None:
+        for symbol, weight in _word_definitions(request, facts, named_symbols):
+            add(symbol.path, weight, f"defines {symbol.name} (a word of the request)")
+            mentioned = True
     for path, function, factor in frame_functions:
         if function not in named_symbols and not function.startswith("<") and function not in ("main", "main.main"):
             named_symbols.append(function)
@@ -276,10 +305,160 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
             logger.debug("Index retrieval for localization failed: %s", exc)
     elif facts.scanned:
         result.sources.append("scan")
+    for path in _protected(request, root, facts.files, by_name):
+        if path in candidates:
+            candidates[path].score *= PROTECTED_FACTOR
+            candidates[path].reasons.insert(0, PROTECTED_REASON)
     ranked = sorted(candidates.values(), key=lambda c: (-c.score, c.path))
     result.files = [c for c in ranked if c.score > 0][:MAX_FILES]
     result.tests = [path for path, _ in sorted(tests.items(), key=lambda item: (-item[1], item[0]))][:6]
     return result
+
+
+def _protected(request: str, root: Path, files: list[str], by_name: dict[str, list[str]]) -> set[str]:
+    """Project files a sentence of the request says not to change ("Non modificare notesapi/storage.py")."""
+    from engine.agents.modes.requirements import protected_files, split_sentences
+
+    found = set()
+    for sentence in split_sentences(request):
+        for raw in protected_files(sentence):
+            path = map_to_repo(raw, root, files, by_name)
+            if path:
+                found.add(path)
+    return found
+
+
+def _code_files(facts: ProjectFacts) -> list[tuple[str, tuple[str, ...], tuple[str, ...]]]:
+    """(path, its folders lower-cased, the words of its name) of the project's non-test code files, once per facts."""
+    cached = getattr(facts, "_code_files", None)
+    if cached is None:
+        from engine.coding.repo_index.resolver import split_identifier
+
+        cached = []
+        for path in facts.files:
+            folders, _, name = path.rpartition("/")
+            stem, dot, suffix = name.rpartition(".")
+            if not dot or suffix.lower() not in _CODE or is_test_path(path):
+                continue
+            cached.append((path, tuple(folders.lower().split("/")) if folders else (),
+                           tuple(dict.fromkeys(word for word in split_identifier(stem) if len(word) >= 3))))
+        facts._code_files = cached
+    return cached
+
+
+def _folder_files(request: str, facts: ProjectFacts) -> list[tuple[str, float, str]]:
+    """(code file, weight, folder) for the folders the request names as words ("the warehouse package")."""
+    words = {word.lower() for word in re.findall(r"[A-Za-z_][\w-]{2,}", request or "")} - GENERIC_FOLDERS
+    if not words:
+        return []
+    members: dict[str, list[str]] = {}
+    for path, folders, _ in _code_files(facts):
+        depth = max((index for index, part in enumerate(folders) if part in words), default=-1)
+        if depth >= 0:                                          # the deepest folder named
+            members.setdefault("/".join(path.split("/")[:depth + 1]), []).append(path)
+    return [(path, W_FOLDER / len(paths) ** 0.5, folder) for folder, paths in sorted(members.items())
+            if len(paths) <= FOLDER_MAX_FILES for path in paths]
+
+
+def _grep_lines(root: Path, names: list[str]) -> list[tuple[str, str]] | None:
+    """(path, line) of the git work tree's tracked text files holding one of the names as a word (git grep), None
+    when git cannot answer in time (not a repository, git missing, too slow)."""
+    import subprocess
+
+    if not (root / ".git").exists():
+        return None
+    command = ["git", "-C", str(root), "grep", "-I", "-w", "-F", "--no-color", "-z", "--full-name"]
+    for name in names:
+        command += ["-e", name]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=READER_GIT_S, errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode not in (0, 1):
+        return None
+    found = []
+    for row in done.stdout.splitlines():
+        path, _, line = row.partition("\0")
+        found.append((path, line))
+    return found
+
+
+def _constant_readers(root: Path, facts: ProjectFacts, request: str) -> list[tuple[str, float, str]]:
+    """(file, weight, constant) for the code files that use a CONSTANT_NAME of the request; a file where the name
+    occurs once, as its definition, only defines it. Complete or nothing: git grep's lines, or a bounded read of the
+    project without git; a search cut short adds no signal (a partial list would point at the wrong files)."""
+    constants = list(dict.fromkeys(CONSTANT.findall(request or "")))[:4]
+    if not constants:
+        return []
+    names = "|".join(map(re.escape, constants))
+    use = re.compile(rf"(?<![\w$])({names})(?![\w$])")
+    definition = re.compile(rf"^[^\S\n]*(?:#define\s+|[\w<>\[\],.\s]*?\s)?({names})\b\s*(?::[^=\n]*)?(?:=|\s|$)",
+                            re.MULTILINE)
+    code = {path for path, _, _ in _code_files(facts)}
+    lines = _grep_lines(root, constants)
+    if lines is None:
+        if len(code) > READER_MAX_FILES:
+            return []
+        lines, started = [], time.monotonic()
+        for path in sorted(code):
+            if time.monotonic() - started > READER_MAX_S:
+                return []
+            try:
+                file = root / path
+                if file.stat().st_size <= READER_MAX_BYTES:
+                    lines += [(path, line) for line in file.read_text(encoding="utf-8", errors="replace").splitlines()
+                              if use.search(line)]
+            except OSError:
+                continue
+    counts: dict[tuple[str, str], int] = {}
+    defined: set[tuple[str, str]] = set()
+    for path, line in lines:
+        if path not in code:
+            continue
+        for match in use.finditer(line):
+            counts[(path, match.group(1))] = counts.get((path, match.group(1)), 0) + 1
+        defined |= {(path, match.group(1)) for match in definition.finditer(line)}
+    readers: dict[str, list[str]] = {}
+    for (path, name), count in sorted(counts.items()):
+        if not (count == 1 and (path, name) in defined):
+            readers.setdefault(name, []).append(path)
+    return [(path, W_READER / len(paths) ** 0.5, name) for name, paths in readers.items() if len(paths) <= 8
+            for path in paths]
+
+
+def _path_words(request: str, facts: ProjectFacts) -> list[tuple[str, float, str]]:
+    """(code file, weight, words) for files whose name is made of words of the request ("the ldap client" ->
+    ldap_client.py): two words of a name at least, so a one-word name ("report.py") is not taken for the place."""
+    from engine.coding.repo_index.retrieval import STOPWORDS
+
+    words = {word.lower() for word in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", request or "")} - STOPWORDS
+    found = []
+    for path, _, parts in _code_files(facts):
+        matched = [part for part in parts if part in words]
+        if len(matched) >= 2:
+            found.append((path, W_PATH_WORDS * len(matched) / len(parts), " ".join(matched)))
+    return found if len(found) <= 8 else []
+
+
+def _word_definitions(request: str, facts: ProjectFacts, named: list[str]) -> list[tuple[SymbolInfo, float]]:
+    """Without the index: the definitions whose name is a word of the request, as the index's word match finds."""
+    from engine.coding.repo_index.index_common import normalized_name
+    from engine.coding.repo_index.retrieval import query_words
+
+    by_norm = getattr(facts, "_by_norm", None)
+    if by_norm is None:
+        by_norm = {}
+        for name, symbols in facts.definitions.items():
+            by_norm.setdefault(normalized_name(name), []).extend(symbols)
+        facts._by_norm = by_norm
+    found = []
+    for word in query_words(request):
+        norm = normalized_name(word)
+        exact = word in named and bool(facts.definitions.get(word.split(".")[-1]))    # already counted by name
+        symbols = by_norm.get(norm, []) if len(norm) >= 3 and not exact else []
+        if 0 < len(symbols) <= 8:
+            found += [(symbol, W_WORD / len(symbols) ** 0.5) for symbol in symbols]
+    return found
 
 
 def _file_reason(result: Localization, path: str) -> str:

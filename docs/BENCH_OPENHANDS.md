@@ -6,16 +6,22 @@ holds at equal conditions.
 
 ## 1. Same model, same hardware
 
-Run OpenHands against the local Ollama (the model CarlEgid uses, e.g. `qwen3-coder:30b`), on this computer:
+OpenHands is now *Agent Canvas* (`OpenHands/OpenHands`, v1.46.0, 2026-11-25; the old CLI is unmaintained) plus the
+Software Agent SDK (`openhands-sdk` 1.64.1). Pin the version you compare against and write it in the result label.
+Run it against the local Ollama with the model CarlEgid uses (`qwen3.5:9b` on the 8 GB reference machine), on this
+computer:
 
 ```bash
-docker run -it --rm --pull=always \
-  -e SANDBOX_RUNTIME_CONTAINER_IMAGE=docker.all-hands.dev/all-hands-ai/runtime:0.30-nikolaik \
-  -e LLM_MODEL=ollama/qwen3-coder:30b -e LLM_BASE_URL=http://host.docker.internal:11434 \
-  -e LLM_API_KEY=ollama -v /var/run/docker.sock:/var/run/docker.sock \
+docker run -it --rm -p 8000:8000 -v /var/run/docker.sock:/var/run/docker.sock \
   -v ~/.openhands:/.openhands --add-host host.docker.internal:host-gateway \
-  -p 3000:3000 docker.all-hands.dev/all-hands-ai/openhands:0.30
+  ghcr.io/openhands/agent-canvas:1.46.0          # UI on http://localhost:8000/canvas
 ```
+
+In its LLM settings: model `openai/qwen3.5:9b`, base URL `http://host.docker.internal:11434/v1`, any API key. Serve
+Ollama with the same context length CarlEgid uses (`OLLAMA_CONTEXT_LENGTH`, at least the 22k OpenHands requires).
+Leave the critic (Settings > Verification) off: it calls a hosted model, which breaks the equal-conditions round. Use it
+only in the separate "best documented configuration" round. A headless run of every task can use the SDK
+(`pip install openhands-sdk==1.64.1`), with one conversation per task working on the copied folder.
 
 Keep the GPU free of other work (the benchmark refuses a busy GPU) and use the same effort-equivalent settings:
 one attempt per task, no retries, the same time budget per task as `bench/suite_v2/<task>/task.yaml`.

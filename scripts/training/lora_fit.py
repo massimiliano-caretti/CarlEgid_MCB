@@ -65,7 +65,7 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: i
         plan.packing, plan.chunked_loss = False, False
         if "learning_rate" not in hyper:
             plan.learning_rate = min(plan.learning_rate, 5e-5)
-    elif hyper.get("objective") in ("dpo", "orpo"):      # FEAT-9 / FEAT-13: two sequences per pair
+    elif hyper.get("objective") in ("dpo", "orpo", "simpo"):   # FEAT-9 / FEAT-13: two sequences per pair
         from lora_dpo import DEFAULT_BETA, adjust_plan
 
         adjusted = adjust_plan(plan.__dict__, hyper.get("dpo_beta", DEFAULT_BETA))

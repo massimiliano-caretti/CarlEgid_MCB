@@ -68,13 +68,13 @@ FIELDS: dict[str, Field] = {
     "max_grad_norm": Field("number", "Gradient clipping norm (0 = none)", "1.0 (the Trainer's default)",
                            "absent 1.0", 0.0, 100.0),
     # FEAT-9: DPO on pairs of a preferred and a rejected answer (scripts/training/lora_dpo.py); FEAT-12: cpt, continued
-    # pre-training on raw text (scripts/training/lora_cpt.py); FEAT-13: orpo and kto (scripts/training/lora_prefs.py);
+    # pre-training on raw text (scripts/training/lora_cpt.py); FEAT-13: orpo, simpo and kto (scripts/training/lora_prefs.py);
     # FEAT-11: grpo, groups of answers scored by verifiable checks (scripts/training/lora_grpo.py)
     "objective": Field("choice", "Objective: learn the answers (SFT); prefer the chosen answer (DPO, or ORPO "
-                       "without a reference pass); good / bad answers (KTO); read raw text (continued pre-training); "
+                       "and SimPO without a reference pass); good / bad answers (KTO); read raw text (continued pre-training); "
                        "answers scored by checks (GRPO)",
-                       "sft", "sft | dpo | orpo (pairs) | kto (good/bad) | cpt (text) | grpo (checks)",
-                       choices=("sft", "dpo", "orpo", "kto", "cpt", "grpo")),
+                       "sft", "sft | dpo | orpo | simpo (pairs) | kto (good/bad) | cpt (text) | grpo (checks)",
+                       choices=("sft", "dpo", "orpo", "simpo", "kto", "cpt", "grpo")),
     "dpo_beta": Field("number", "DPO / KTO beta: how strongly the preferences pull away from the base", "0.1",
                       "DPO / KTO, absent 0.1", 0.01, 1.0),
     # FEAT-14: every weight trained (with layers: the chosen layers' weights), scripts/training/lora_full.py

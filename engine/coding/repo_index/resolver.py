@@ -290,9 +290,13 @@ def module_name(path: str) -> str:
     return str(pure.with_suffix(""))
 
 
+_CHUNKS = re.compile(r"[_\W]+")
+_WORDS = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\d|\b)|[A-Z]?[a-z]+|[A-Z]+|\d+")
+
+
 def split_identifier(name: str) -> list[str]:
     """'parseHTTPResponse_v2' -> ['parse', 'http', 'response', 'v2']."""
     words: list[str] = []
-    for chunk in re.split(r"[_\W]+", name):
-        words += [w.lower() for w in re.findall(r"[A-Z]+(?=[A-Z][a-z]|\d|\b)|[A-Z]?[a-z]+|[A-Z]+|\d+", chunk)]
+    for chunk in _CHUNKS.split(name):
+        words += [w.lower() for w in _WORDS.findall(chunk)]
     return [w for w in words if w]

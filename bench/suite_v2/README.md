@@ -44,3 +44,9 @@ Test-writing tasks are graded by mutation: the agent's tests must pass on the or
 `min_kill_ratio` of the hidden mutants (`{id, file, find, replace}`, `find` must occur once in the file).
 
 Every task is checked by `tests/unit/agents/runs/test_bench_v2.py`: the hidden check fails on `repo/` and passes on `solution/`.
+
+The same tasks also measure the localization a coding turn runs first, with no model and no GPU:
+`python scripts/bench/localization_bench.py` (hit@1, hit@3, all gold files in the top 5 and MRR against the files the
+solution changes, in four conditions: no index / index, the prompt as written / with its file paths removed).
+`--history REPO ...` builds a held-out set from real commit histories, and `--baseline-ranking FILE` compares with
+another version of the ranking in the same run.
