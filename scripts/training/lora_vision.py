@@ -245,7 +245,8 @@ def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no c
             load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
             bnb_4bit_compute_dtype=dtype, llm_int8_skip_modules=list(SKIPPED))
     if plan["device"] in ("cuda", "xpu"):
-        kwargs["device_map"] = {"": 0 if plan["device"] == "cuda" else "xpu:0"}
+        from lora_ddp import device_index                          # FEAT-17: this process's GPU under DDP
+        kwargs["device_map"] = {"": device_index() if plan["device"] == "cuda" else "xpu:0"}
     model = Auto.from_pretrained(job["base_model"], **kwargs)
     if plan["device"] == "mps":
         model = model.to("mps")

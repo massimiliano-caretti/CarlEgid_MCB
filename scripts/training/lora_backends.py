@@ -55,6 +55,7 @@ class TrainingOptions:
     optimizer: str = "default"
     allocator: bool = True
     recompute: str = "all"
+    gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
 

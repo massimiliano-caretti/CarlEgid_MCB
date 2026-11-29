@@ -221,7 +221,8 @@ def _load(job: dict, plan: dict, torch: Any, fresh: bool = True) -> tuple[Any, A
         kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                                            bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
     if plan["device"] in ("cuda", "xpu"):
-        kwargs["device_map"] = {"": 0 if plan["device"] == "cuda" else "xpu:0"}
+        from lora_ddp import device_index                          # FEAT-17: this process's GPU under DDP
+        kwargs["device_map"] = {"": device_index() if plan["device"] == "cuda" else "xpu:0"}
     lean = plan["method"] == "qlora" and plan.get("base_dtype") == "compute"      # carlegid_triton
     model = _from_pretrained(AutoModelForCausalLM, job["base_model"], kwargs, lean)
     if plan["device"] == "mps":
@@ -261,12 +262,17 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     from engine.domains.science.mlresearch.training.run_meter import RunMeter
     from engine.domains.science.mlresearch.training.step_guard import GO, Decision, Limits, StepGuard
 
+    import lora_ddp                                                     # FEAT-17: several GPUs (DDP)
     limits = Limits.from_dict(job.get("limits"))
     extra = job.get("limits") or {}
     seed = int(job.get("seed", plan.get("seed", 0)))
     set_seed(seed)
-    guard = StepGuard(run_dir, limits, parent_pid=os.getppid(), resume_from=resume)
-    signal.signal(signal.SIGTERM, lambda *_: guard.request("CarlEgid stops: checkpoint and pause"))
+    main, distributed = lora_ddp.main(), lora_ddp.world() > 1
+    guard = StepGuard(run_dir, limits, parent_pid=os.getppid(), resume_from=resume) if main else lora_ddp.Follower()
+    if main:
+        signal.signal(signal.SIGTERM, lambda *_: guard.request("CarlEgid stops: checkpoint and pause"))
+    else:                                                               # rank 0 decides; the others follow it
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     meter = RunMeter(torch, plan["device"])
 
     model, tokenizer = _load(job, plan, torch, fresh=resume is None)
@@ -337,8 +343,10 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     if packed:
         model.config.use_cache = False                                  # a cache disables the document masks
     train, batch_size = (train, plan["batch_size"]) if dpo else batches(train, plan, packed)
-    files.update_json(run_dir / files.PROGRESS, options={"chunked_loss": chunked, "packing": packed,
-                      "allocator": allocator, "backend": plan.get("backend", "peft"), "kernels": kernels})
+    if main:
+        files.update_json(run_dir / files.PROGRESS, options={"chunked_loss": chunked, "packing": packed,
+                          "allocator": allocator, "backend": plan.get("backend", "peft"), "kernels": kernels,
+                          **({"gpus": lora_ddp.world()} if distributed else {})})
 
     def collate(batch: list[dict]) -> dict:
         if vision:
@@ -401,34 +409,35 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         def on_train_begin(self, args, state, control, model=None, **_):
             if plan.get("recompute") == "auto" and model is not None:
                 kept = selective_recompute(model, int(plan.get("full_layers") or 0))
-                files.update_json(run_dir / files.PROGRESS, full_layers=kept)
+                if main:
+                    files.update_json(run_dir / files.PROGRESS, full_layers=kept)
 
         def on_step_end(self, args, state, control, **_):
             tokens, trained[0] = trained[0], 0
             meter.step(tokens)
             loss = next((item["loss"] for item in reversed(state.log_history) if "loss" in item), None)
             decision = guard.step(state.global_step, tokens, loss)
-            if not decision.go:
-                self.decision = decision
+            if lora_ddp.agree(not decision.go, torch):                   # rank 0's decision, on every rank
+                self.decision = decision if not decision.go else Decision(files.PAUSE, "rank 0 stopped the run")
                 control.should_save = True                           # the checkpoint comes first
                 control.should_training_stop = True
 
         def on_evaluate(self, args, state, control, metrics=None, **_):
             if finished[0] or not metrics or "eval_loss" not in metrics:
                 return
-            if curve_step(run_dir, job.get("search"), metrics["eval_loss"]):
+            if lora_ddp.agree(main and curve_step(run_dir, job.get("search"), metrics["eval_loss"]), torch):
                 pruned[0] = True
                 control.should_training_stop = True
 
         def on_save(self, args, state, control, **_):
             decision = guard.checkpoint_saved()
-            if not decision.go and self.decision.go:
-                self.decision = decision
+            if lora_ddp.agree(not decision.go, torch) and self.decision.go:
+                self.decision = decision if not decision.go else Decision(files.STOP, "rank 0 stopped the run")
                 control.should_training_stop = True
 
     callback = Guard()
     logged = []
-    if job.get("logging"):                                          # UNS-10: the run chose training logs
+    if job.get("logging") and main:                                 # UNS-10: the run chose training logs
         from lora_scalars import callbacks as scalar_callbacks
         logged = scalar_callbacks(TrainerCallback, run_dir, job, meter)
     fields = {f.name for f in dataclasses.fields(TrainingArguments)}
@@ -441,6 +450,8 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         eval_strategy="epoch" if validation else "no", bf16=plan["dtype"] == "bf16", fp16=plan["dtype"] == "fp16",
         report_to=[], remove_unused_columns=False, gradient_checkpointing=plan.get("backend") != "unsloth",
         use_cpu=plan["device"] == "cpu", seed=seed, data_seed=seed,
+        **({"ddp_find_unused_parameters": False, "gradient_checkpointing_kwargs": {"use_reentrant": False},
+            **({"ddp_backend": "gloo"} if plan["device"] == "cpu" else {})} if distributed else {}),
         **argument_options(plan, fields, bool(plan.get("packing")) and not packed, job.get("hyper")))
     import inspect
 
@@ -450,14 +461,19 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                              data_collator=collate, callbacks=[callback, *logged], **own)
     trainer.train(resume_from_checkpoint=str(resume) if resume else None)
     finished[0] = True
-    files.append_line(run_dir / files.METRICS / files.SEGMENTS, meter.summary())
+    if main:
+        files.append_line(run_dir / files.METRICS / files.SEGMENTS, meter.summary())
     if pruned[0]:
         return guard.record_exit(Decision(files.STOP, PRUNED))
     if not callback.decision.go:
         return guard.record_exit(callback.decision)
     if validation:                                                  # before a full model is cast to be saved
-        files.write_json(run_dir / files.METRICS / "eval.json", trainer.evaluate())
+        evaluated = trainer.evaluate()                              # every rank: it is a collective under DDP
+        if main:
+            files.write_json(run_dir / files.METRICS / "eval.json", evaluated)
     adapter_dir = run_dir / (files.MODEL if full else files.ADAPTER)
+    if not main:
+        return guard.record_exit(GO)                                # rank 0 alone writes the result
     if full:
         from lora_full import save as save_full
         save_full(model, tokenizer, adapter_dir, job["base_model"], torch)

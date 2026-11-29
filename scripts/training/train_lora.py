@@ -251,6 +251,8 @@ def plan_training(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, dat
                                            EFFECTIVE_BATCH)
     if vision:
         lora_vision.adjust(plan, hyper or {})
+    from lora_ddp import choose                       # FEAT-17: several GPUs only when asked and the plan fits
+    choose(plan, hardware, int((options or TrainingOptions()).gpus), "gradient_accumulation" in (hyper or {}))
     return plan
 
 
@@ -458,8 +460,10 @@ def supervise_run(run_dir: Path, job: dict) -> int:
 def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, env: EnvFacts | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.worker:
+        from lora_ddp import finish
         from lora_worker import worker
-        return worker(Path(args.worker), Path(args.from_checkpoint) if args.from_checkpoint else None)
+        code = worker(Path(args.worker), Path(args.from_checkpoint) if args.from_checkpoint else None)
+        return finish(Path(json.loads(Path(args.worker).read_text(encoding="utf-8"))["out_dir"]), code)   # FEAT-17
     if args.resume:
         run_dir = Path(args.resume).expanduser().resolve()
         job = json.loads((run_dir / "plan.json").read_text(encoding="utf-8")) if (run_dir / "plan.json").is_file() else {}

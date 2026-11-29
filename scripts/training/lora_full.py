@@ -245,7 +245,8 @@ def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no c
     dtype = torch.float32 if plan.get("full_precision", "fp32") == "fp32" else torch.bfloat16
     kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
     if plan["device"] in ("cuda", "xpu"):
-        kwargs["device_map"] = {"": 0 if plan["device"] == "cuda" else "xpu:0"}
+        from lora_ddp import device_index                          # FEAT-17: this process's GPU under DDP
+        kwargs["device_map"] = {"": device_index() if plan["device"] == "cuda" else "xpu:0"}
     model = AutoModelForCausalLM.from_pretrained(job["base_model"], **kwargs)
     if plan["device"] == "mps":
         model = model.to("mps")

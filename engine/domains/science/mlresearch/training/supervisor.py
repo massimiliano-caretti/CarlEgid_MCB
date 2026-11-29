@@ -70,13 +70,18 @@ def live_probes(run_dir: Path) -> Probes:
 
 
 def worker_launcher(python: str, train_lora: Path, job_file: Path) -> Callable[[Path | None], Any]:
-    """Starts the worker in the training Python, Hugging Face offline, resuming from `checkpoint` when given."""
+    """Starts the worker in the training Python, Hugging Face offline, resuming from `checkpoint` when given; a plan
+    over several GPUs (FEAT-17, plan.world_size) starts one process per GPU through torchrun (ddp_launch.py)."""
+    from engine.domains.science.mlresearch.training import ddp_launch
+
     def launch(checkpoint: Path | None):
-        command = [python, str(train_lora), "--worker", str(job_file)]
-        if checkpoint is not None:
-            command += ["--from-checkpoint", str(checkpoint)]
+        world = ddp_launch.world_of(job_file)
+        command = ddp_launch.command(python, train_lora, job_file, world, checkpoint)
         environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1"}
-        return subprocess.Popen(command, cwd=str(train_lora.parents[2]), env=environment)
+        if world > 1:
+            (Path(job_file).parent / ddp_launch.EXIT_FILE).unlink(missing_ok=True)     # never an older segment's
+        process = subprocess.Popen(command, cwd=str(train_lora.parents[2]), env=environment)
+        return ddp_launch.Launched(process, Path(job_file).parent) if world > 1 else process
     return launch
 
 

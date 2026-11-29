@@ -3168,6 +3168,7 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_optimizer: default          # default | 8bit | paged_8bit (bitsandbytes on NVIDIA only; opt-in: other numerics)
   training_allocator: true             # expandable allocator segments on NVIDIA CUDA only (no numerical change)
   training_recompute: all              # all | auto (auto: the layers that fit keep their activations; opt-in until measured)
+  training_gpus: 1                     # FEAT-17: GPUs of one run in data parallel (torchrun, DDP): 1 = one GPU as before, N = up to N, 0 = every GPU the plan fits on
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
   training_embedding_adopt: false      # UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps
   hf_cache_models: true                # item 25: the Hugging Face hub cache (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub) read in place, never copied or moved: one snapshot per model repository (refs/main) as a base model of the Training page and an entry of the Model Hub's "On this computer", labelled as from the Hugging Face cache; incomplete downloads not offered; off = the cache is not read
