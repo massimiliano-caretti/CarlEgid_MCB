@@ -70,7 +70,8 @@ def _user_to_dict(row) -> dict[str, Any]:
     keys = row.keys() if hasattr(row, "keys") else ()
     return {"id": row["id"], "username": row["username"], "display_name": row["display_name"],
             "role": row["role"] or ROLE_USER, "totp_enabled": bool(row["totp_enabled"]), "created_at": row["created_at"],
-            "gender": (row["gender"] if "gender" in keys else "") or ""}
+            "gender": (row["gender"] if "gender" in keys else "") or "",
+            "disabled": bool(row["disabled"]) if "disabled" in keys else False}      # FEAT-20: SCIM deactivated
 
 
 class UserStore:
@@ -112,6 +113,8 @@ class UserStore:
         stored = rows[0]["password_hash"] if rows else _dummy_password_hash()
         if not verify_password(password or "", stored) or not rows:
             raise AuthError(msg("Wrong user name or password"))
+        if "disabled" in rows[0].keys() and rows[0]["disabled"]:        # FEAT-20: deactivated by the provider
+            raise AuthError(msg("This account is disabled: ask the owner"))
         if rows[0]["totp_enabled"]:
             if not code:
                 raise TotpRequired(msg("Enter the code from your authenticator app"))
@@ -260,7 +263,7 @@ class UserStore:
             "WHERE s.token_hash = ?",
             (_token_hash(token),),
         )
-        if not rows:
+        if not rows or ("disabled" in rows[0].keys() and rows[0]["disabled"]):   # FEAT-20: a disabled account
             return None
         last_seen = datetime.fromisoformat(rows[0]["last_seen"])
         signed_in = datetime.fromisoformat(rows[0]["signed_in"])

@@ -52,17 +52,17 @@ def kinds(page, lora, monkeypatch, tmp_path):  # noqa: F811
     return page
 
 
-def test_the_catalogue_lists_every_kind_and_vision_on_hold(kinds):
+def test_the_catalogue_lists_every_kind_and_vision_as_a_lora(kinds):
     catalog = _ok(kinds.client.get("/api/training/catalog"))
     by_id = {row["id"]: row for row in catalog["kinds"]}
-    assert list(by_id) == ["lora", "embedding", "voice", "vision"]
+    assert list(by_id) == ["lora", "embedding", "voice", "image", "vision"]
     assert [row["name"] for row in by_id["embedding"]["models"]] == ["minilm"]
     assert by_id["embedding"]["carlegid_model"]["name"] == kinds.settings.memory.embedding_model
     assert [row["path"] for row in by_id["voice"]["checkpoints"]] == [str(kinds.checkpoint)]
     assert [(row["name"], row["clips"]) for row in by_id["voice"]["datasets"]] == [("my_recordings", 25)]
     engines = {row["id"]: row["trainable"] for row in by_id["voice"]["engines"]}
     assert engines == {"piper": True, "qwen3tts": False, "kokoro": False, "chatterbox": False}
-    assert by_id["voice"]["consents"] == ["own", "given"] and "I213 G" in by_id["vision"]["on_hold"]
+    assert by_id["voice"]["consents"] == ["own", "given"] and by_id["vision"] == {"id": "vision", "as": "lora"}
 
 
 def test_an_embedding_plan_and_a_voice_start_through_the_chats_tools(kinds):
@@ -80,10 +80,10 @@ def test_an_embedding_plan_and_a_voice_start_through_the_chats_tools(kinds):
     assert state["runs"][0]["kind"] == "voice"
 
 
-def test_vision_and_an_unknown_consent_are_refused_before_anything_runs(kinds):
+def test_a_vision_run_without_its_folders_and_an_unknown_consent_are_refused_before_anything_runs(kinds):
     vision = kinds.client.post("/api/training/start", json={"args": {"kind": "vision", "base_model": "/x",
                                                                      "data": "/y"}, "confirm": True})
-    assert vision.status_code == 400 and "vision: on hold" in vision.json()["detail"]
+    assert vision.status_code in (400, 409) and "on hold" not in vision.json()["detail"]     # FEAT-10: a LoRA
     consent = kinds.client.post("/api/training/config/dump", json={"args": {"kind": "voice", "consent": "maybe"}})
     assert consent.status_code == 400 and "consent: one of own, given" in consent.json()["detail"]
     assert kinds.started == []

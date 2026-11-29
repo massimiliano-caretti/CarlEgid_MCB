@@ -3,7 +3,7 @@ UNS-28: the data and the plans of the other kinds of run (engine/domains/science
 on temporary folders: the pairs / triplets an embedding run reads (explicit columns, lists, imported chats), its
 held-out split and retrieval measure; the recordings a voice run reads (WAV headers only); the embedding planner's
 method / batch / gradient cache choice and refusals; the voice planner's consent, checkpoint, package and memory
-checks; vision refused as on hold.
+checks; vision is the LoRA path (FEAT-10).
 """
 
 from __future__ import annotations
@@ -37,10 +37,9 @@ def _wav(path, seconds: float, rate: int = 22050):
 # Kinds
 # --------------------------------------------------------------------------- #
 
-def test_absent_kind_is_lora_and_vision_stays_on_hold():
+def test_absent_kind_is_lora_and_vision_is_the_lora_path():
     assert kinds.kind_of({}) == "lora" and kinds.kind_of({"kind": "Embedding"}) == "embedding"
-    with pytest.raises(ValueError, match="on hold .I213 G"):
-        kinds.kind_of({"kind": "vision"})
+    assert kinds.kind_of({"kind": "vision"}) == "lora"                 # FEAT-10: lora_vision.py on the LoRA path
     with pytest.raises(ValueError, match="kind: one of"):
         kinds.kind_of({"kind": "dpo"})
     assert kinds.of_job({}) == "lora" and kinds.of_job({"kind": "voice"}) == "voice"

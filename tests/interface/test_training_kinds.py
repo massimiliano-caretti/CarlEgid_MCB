@@ -1,7 +1,7 @@
 """
 UNS-28: the kind of run on the Training page (interface/js/components/training_kinds.js, training_form.js) in node
 with the fake DOM and engine client of test_artifacts_interface.py: the page opens on LoRA (the page of before), vision
-is listed and cannot be chosen; an embedding run offers the embedding folders, hides the LoRA-only fields and never
+(FEAT-10: a LoRA) and image (FEAT-15) are listed; an embedding run offers the embedding folders, hides the LoRA-only fields and never
 sends them; a voice run sends its consent, name and language; the plan of a kind is shown with its own facts; a voice
 goes to the voices store only after the page's confirmation; an embedding export shows the retrieval before / after.
 """
@@ -18,7 +18,7 @@ CATALOG.kinds = [{ id: "lora" },
   { id: "voice", engines: [{ id: "piper", trainable: true, why: "" }, { id: "kokoro", trainable: false, why: "x" }],
     checkpoints: [{ path: "/v/paola.ckpt", name: "base/paola.ckpt", size_mb: 800 }],
     datasets: [{ path: "/r/mine", name: "mine", clips: 40 }], consents: ["own", "given"] },
-  { id: "vision", on_hold: "on hold (I213 G)" }];
+  { id: "vision", as: "lora" }];
 CATALOG.fields.push({ name: "lora_dropout", kind: "number", summary: "Dropout", default: "0.05" });
 const STATE = { runs: [], active: "", queue: [] };
 const options = (root, id) => walk(root).filter((n) => n.tagName === "datalist" && n.id === id).flatMap((n) => n.children.map((o) => o.attrs.value ?? o.value));
@@ -49,9 +49,10 @@ await buttonsNamed(layer.lastElementChild, "Start").at(-1).click(); await tick()
 const sent = client.calls.filter((c) => c.path === "/api/training/start").map((c) => c.body);
 page.close();
 console.log(JSON.stringify({ kindOptions, loraModels, embeddingModels, hidden, sent,
-  notes: text.includes("never made CarlEgid's embedding model by itself") && text.includes("BAAI/bge-m3") && text.includes("on hold (I213 G)") }));
+  notes: text.includes("never made CarlEgid's embedding model by itself") && text.includes("BAAI/bge-m3") && !text.includes("on hold") }));
 """)
-    assert out["kindOptions"] == [["lora", False], ["embedding", False], ["voice", False], ["vision", True]]
+    assert out["kindOptions"] == [["lora", False], ["embedding", False], ["voice", False], ["image", True],
+                                  ["vision", False]]     # FEAT-15: not in this fake catalogue; FEAT-10: a LoRA
     assert out["loraModels"] == ["/m/qwen"] and out["embeddingModels"] == ["/m/minilm"]
     assert out["hidden"] == {"rank": True, "dropout": True, "epochs": False, "learning_rate": False}
     assert out["sent"] == [{"args": {"base_model": "/m/minilm", "data": "/d/set", "epochs": 1, "kind": "embedding"},

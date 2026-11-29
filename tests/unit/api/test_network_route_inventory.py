@@ -69,6 +69,18 @@ NETWORK_REACHABLE = {
         "POST /api/arena/{arena_id}/discard",
         "POST /api/arena/{arena_id}/apply",
     },
+    "routes.chat.team_channels": {
+        "GET /api/team-channels",                         # FEAT-18: the channels this account is a member of
+        "GET /api/team-channels/{channel_id}/messages",   # a member's (403 otherwise)
+        "POST /api/team-channels/{channel_id}/messages",  # a member's; @CarlEgid answers with the account's model
+    },
+    "routes.system.scim": {                  # FEAT-20: the identity provider, with its own bearer token (401 without)
+        "GET /scim/v2/ServiceProviderConfig", "GET /scim/v2/ResourceTypes",
+        "GET /scim/v2/Users", "POST /scim/v2/Users", "GET /scim/v2/Users/{user_id}", "PUT /scim/v2/Users/{user_id}",
+        "PATCH /scim/v2/Users/{user_id}", "DELETE /scim/v2/Users/{user_id}",
+        "GET /scim/v2/Groups", "POST /scim/v2/Groups", "GET /scim/v2/Groups/{group_id}",
+        "PUT /scim/v2/Groups/{group_id}", "PATCH /scim/v2/Groups/{group_id}", "DELETE /scim/v2/Groups/{group_id}",
+    },
     "routes.system.oidc_auth": {
         "POST /api/auth/oidc/start",         # FEAT-20: sign-in with the identity provider (off by default: 409)
         "POST /api/auth/oidc/complete",      # verified ID token, single-use state; failures count toward the limit

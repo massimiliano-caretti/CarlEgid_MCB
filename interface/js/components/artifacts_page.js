@@ -39,7 +39,7 @@ export const PAGE_ID = "artifacts-page";
 export const OPEN_CLASS = "artifacts-page-open";
 export const SCOPES = { all: "everything", mine: "mine", shared: "with_me" };
 const PAGE_HASH = /^#\/artifacts\/?$/;
-const LEAVING = "#new-chat, .conversation-title";           // the sidebar's ways back to a chat
+const LEAVING = "#new-chat, .conversation-title, #open-team-channels";           // the sidebar's ways back to a chat
 const RELOAD_DELAY_MS = 150;
 
 let active = null;          // the page shown: {close, reload}

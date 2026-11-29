@@ -19,7 +19,7 @@ from engine.api.contracts.devices import (ContextChoices, ContextChoiceSet, Mode
 from engine.api.contracts.system import Model
 from engine.api.contracts import Contract, typed
 from engine.core.i18n import msg
-from engine.core.service_views import ModelAccess, SettingsView
+from engine.core.service_views import ChatModels, ModelAccess, SettingsView
 from engine.security.auth.access_policy import Access
 
 router = APIRouter(prefix="/api/models", tags=["models"])
@@ -44,18 +44,22 @@ async def _reachable(services: SettingsView, read):
                                                         url=services.settings.ollama.base_url)) from exc
 
 
-def _for(access: Access, services: ModelAccess, rows: list[dict]) -> list[dict]:
+def _for(access: Access, services: ChatModels, rows: list[dict]) -> list[dict]:
     """The owner sees every model; anyone else not the panel's provider connections (UNS-27) nor the Hugging Face
-    folders still to convert."""
+    folders still to convert, and (FEAT-19) only the models their groups allow, when a group lists some."""
     if access.owner:
         return rows
+    from engine.security.auth.user_groups import allowed
+
     backend = services.remote_models
+    permitted = allowed(services, access.user_id, "model")
     return [row for row in rows if row.get("source") != "convertible"
-            and not (row.get("source") == "remote" and backend is not None and backend.owner_only(row["name"]))]
+            and not (row.get("source") == "remote" and backend is not None and backend.owner_only(row["name"]))
+            and (permitted is None or row["name"] in permitted)]
 
 
 @router.get("", **typed(list[Model]))
-async def list_models(check: bool = False, services: ModelAccess = Depends(get_services),
+async def list_models(check: bool = False, services: ChatModels = Depends(get_services),
                       access: Access = Depends(get_access)):
     """check=true (the person opened the model list): the names are compared with Ollama's first (one /api/tags)."""
     return _for(access, services, await _reachable(services, lambda: services.models.list_models(check=check)))

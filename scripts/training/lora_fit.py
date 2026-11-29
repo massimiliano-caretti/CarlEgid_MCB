@@ -33,8 +33,9 @@ def _has_safetensors(model: Any) -> bool:
     return folder.is_dir() and any(folder.glob("*.safetensors"))
 
 
-def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any) -> None:
-    """Sets the overridden plan values; a usable plan that cannot take them is refused with the reason."""
+def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: int = 0) -> None:
+    """Sets the overridden plan values; a usable plan that cannot take them is refused with the reason (wanted: the
+    tokens per example the plan tries to keep, for FEAT-14's full fine-tuning plan)."""
     plan.lora_alpha = int(hyper.get("lora_alpha", plan.lora_alpha))
     plan.learning_rate = float(hyper.get("learning_rate", plan.learning_rate))
     if "optimizer" in hyper:
@@ -52,6 +53,14 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any) -> None:
         plan.packing = False
         plan.notes = [*getattr(plan, "notes", []), "Continued pre-training: the text in full windows of the "
                       "sequence length, every token learned (no chat template)"]
+    elif hyper.get("objective") == "grpo":               # FEAT-11: groups of answers scored by checks (lora_grpo.py)
+        from lora_grpo import adjust_plan as grpo_plan
+
+        adjusted = grpo_plan(plan.__dict__, bool(hyper.get("full_finetune")))
+        kept = {"learning_rate"} & set(hyper) | ({"grad_accum"} if "gradient_accumulation" in hyper else set())
+        plan.__dict__.update({key: value for key, value in adjusted.items() if key not in kept})
+        plan.notes = [*getattr(plan, "notes", []), f"GRPO: {adjusted['grpo_generations']} answers per prompt written "
+                      f"and scored at every step (up to {adjusted['grpo_max_new']} new tokens each): slower steps"]
     elif hyper.get("objective") == "kto":                # FEAT-13: single answers, a reference pass (lora_prefs.py)
         plan.packing, plan.chunked_loss = False, False
         if "learning_rate" not in hyper:
@@ -66,6 +75,10 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any) -> None:
                               and key not in kept})
         plan.notes = [*getattr(plan, "notes", []), "DPO: half the batch, twice the accumulation (two sequences per "
                       "pair); the reference is the base with the adapter off (no second copy)"]
+    if plan.ok and hyper.get("full_finetune"):           # FEAT-14: every weight trained (lora_full.py)
+        from lora_full import adjust as full_plan
+
+        full_plan(plan, hyper, model, wanted or plan.seq_len, getattr(env, "packages", {}) or {})
 
 
 # --------------------------------------------------------------------------- #
@@ -90,6 +103,8 @@ def suggestions(replan: Callable[[int, dict], Any], plan: Any, hyper: dict, rank
                 effective_batch: int) -> list[str]:
     """Notes ("fit: ...") for a plan that did not fit, cut the examples, or shrank the effective batch."""
     notes = []
+    if hyper.get("full_finetune"):                       # FEAT-14: the refusal names the way out (LoRA, layers)
+        return notes
     out_of_memory = not plan.ok and plan.reason.startswith("not enough VRAM")
     cut = plan.ok and plan.seq_len < wanted
     if out_of_memory or cut:

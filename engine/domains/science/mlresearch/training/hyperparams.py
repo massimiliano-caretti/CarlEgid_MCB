@@ -68,13 +68,18 @@ FIELDS: dict[str, Field] = {
     "max_grad_norm": Field("number", "Gradient clipping norm (0 = none)", "1.0 (the Trainer's default)",
                            "absent 1.0", 0.0, 100.0),
     # FEAT-9: DPO on pairs of a preferred and a rejected answer (scripts/training/lora_dpo.py); FEAT-12: cpt, continued
-    # pre-training on raw text (scripts/training/lora_cpt.py); FEAT-13: orpo and kto (scripts/training/lora_prefs.py)
+    # pre-training on raw text (scripts/training/lora_cpt.py); FEAT-13: orpo and kto (scripts/training/lora_prefs.py);
+    # FEAT-11: grpo, groups of answers scored by verifiable checks (scripts/training/lora_grpo.py)
     "objective": Field("choice", "Objective: learn the answers (SFT); prefer the chosen answer (DPO, or ORPO "
-                       "without a reference pass); good / bad answers (KTO); read raw text (continued pre-training)",
-                       "sft", "sft | dpo | orpo (pairs) | kto (good/bad) | cpt (text)",
-                       choices=("sft", "dpo", "orpo", "kto", "cpt")),
+                       "without a reference pass); good / bad answers (KTO); read raw text (continued pre-training); "
+                       "answers scored by checks (GRPO)",
+                       "sft", "sft | dpo | orpo (pairs) | kto (good/bad) | cpt (text) | grpo (checks)",
+                       choices=("sft", "dpo", "orpo", "kto", "cpt", "grpo")),
     "dpo_beta": Field("number", "DPO / KTO beta: how strongly the preferences pull away from the base", "0.1",
                       "DPO / KTO, absent 0.1", 0.01, 1.0),
+    # FEAT-14: every weight trained (with layers: the chosen layers' weights), scripts/training/lora_full.py
+    "full_finetune": Field("boolean", "Full fine-tuning: train every weight, not an adapter (much more memory)",
+                           "off (LoRA)", "train every weight"),
 }
 
 
@@ -204,6 +209,10 @@ def compatibility(hyper: dict, method: str, backend: str, packages: dict, accele
             return "LoftQ with DoRA is not supported by peft's LoftQ initialisation"
         if not has_safetensors:
             return "LoftQ reads the base weights from *.safetensors files: this model folder has none"
+    if hyper.get("full_finetune"):                       # FEAT-14: no adapter, so none of its options
+        given = [name for name in ("use_dora", "use_rslora", "loftq") if hyper.get(name)]
+        if given:
+            return f"{', '.join(given)}: LoRA options, and full fine-tuning trains no adapter"
     optimizer = hyper.get("optimizer")
     if optimizer in BNB_OPTIMIZERS and (accelerator != "cuda" or not packages.get("bitsandbytes")):
         return f"optimizer {optimizer} needs bitsandbytes on an NVIDIA (CUDA) GPU"
@@ -224,7 +233,8 @@ def resolved(plan: dict, hyper: dict) -> dict:
             "loftq": bool(hyper.get("loftq", False)), "lr_scheduler": hyper.get("lr_scheduler", "cosine"),
             "optimizer": plan.get("optim") or "default", "warmup_ratio": hyper.get("warmup_ratio", 0.05),
             "gradient_accumulation": plan.get("grad_accum"), "weight_decay": hyper.get("weight_decay", 0.0),
-            "max_grad_norm": hyper.get("max_grad_norm", 1.0)}
+            "max_grad_norm": hyper.get("max_grad_norm", 1.0),
+            **({"full_finetune": True} if hyper.get("full_finetune") else {})}
 
 
 def describe() -> list[dict]:

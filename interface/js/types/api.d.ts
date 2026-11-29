@@ -1221,6 +1221,19 @@ export type Channel = {
   [key: string]: any;
 };
 
+export type ChannelBody = {
+  members?: Array<string>;
+  name: string;
+  [key: string]: any;
+};
+
+export type ChannelChange = {
+  archived?: boolean | null;
+  members?: Array<string> | null;
+  name?: string | null;
+  [key: string]: any;
+};
+
 export type Channels = {
   channels: Array<Channel>;
   [key: string]: any;
@@ -3259,6 +3272,12 @@ export type Message = {
   [key: string]: any;
 };
 
+export type MessageBody = {
+  text: string;
+  thread?: string | null;
+  [key: string]: any;
+};
+
 /** The rows the bin under a message removed (conversation_store delete_message): one user message, or a whole answer turn with its earlier versions. */
 export type MessageDeleted = {
   deleted: Array<string>;
@@ -4710,6 +4729,21 @@ export type ScheduleRecipeBody = {
   [key: string]: any;
 };
 
+/** FEAT-20: SCIM provisioning on / off and where its token is ("env", "file" or None), never the token. */
+export type ScimState = {
+  enabled: boolean;
+  env_var: string;
+  token: string | null;
+  [key: string]: any;
+};
+
+/** A new SCIM token, shown once. */
+export type ScimToken = {
+  enabled: boolean;
+  token: string;
+  [key: string]: any;
+};
+
 export type SealBody = {
   enabled: boolean;
   [key: string]: any;
@@ -5237,6 +5271,19 @@ export type SteeredModelRequest = {
   [key: string]: any;
 };
 
+/** PUT /api/steering/models: the saved model (engine/llm/activation_steering/backend/models.py SteeredModel), its live scales, its folder's facts and why it cannot load yet (error). FEAT-3: a run's adapter or model too. */
+export type SteeredModelView = {
+  device: string;
+  direction: string;
+  error: string | null;
+  folder: Record<string, any> | null;
+  name: string;
+  path: string;
+  quantization: string;
+  scales: any;
+  [key: string]: any;
+};
+
 /** GET / POST /api/steering/scale: the live scale of a steered model and its defaults. */
 export type SteeringScale = {
   attn: number;
@@ -5390,6 +5437,56 @@ export type TaskBody = {
 export type TaskStateImported = {
   conversation_id: string;
   run_id: string;
+  [key: string]: any;
+};
+
+export type TeamChannel = {
+  archived: boolean;
+  created_at: string;
+  created_by: string | null;
+  id: string;
+  last_at: string | null;
+  members: Array<string>;
+  messages: number;
+  name: string;
+  [key: string]: any;
+};
+
+export type TeamChannelAccount = {
+  id: string;
+  name: string;
+  [key: string]: any;
+};
+
+export type TeamChannelRemoved = {
+  removed: boolean;
+  [key: string]: any;
+};
+
+export type TeamChannels = {
+  accounts: Array<TeamChannelAccount>;
+  channels: Array<TeamChannel>;
+  owner: boolean;
+  [key: string]: any;
+};
+
+export type TeamMessage = {
+  answering?: boolean;
+  assistant: boolean;
+  author: string;
+  channel_id: string;
+  created_at: string;
+  id: string;
+  model: string | null;
+  parent_id: string | null;
+  replies?: number;
+  text: string;
+  user_id: string | null;
+  [key: string]: any;
+};
+
+export type TeamMessages = {
+  messages: Array<TeamMessage>;
   [key: string]: any;
 };
 

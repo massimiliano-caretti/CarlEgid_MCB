@@ -72,7 +72,7 @@ def _row(name: str, folder: Path, step: int | None, train: float | None, evaluat
 def list_checkpoints(run_dir: Path) -> list[dict]:
     """Every export source of the run, oldest first, the final adapter last (when the run finished)."""
     run_dir = Path(run_dir)
-    found = [path for path in files.checkpoints(run_dir) if (path / "adapter_config.json").is_file()]
+    found = [path for path in files.checkpoints(run_dir) if files.is_weights_folder(path)]    # FEAT-14: full too
     history = _history(found[-1] / STATE) if found else []      # the newest holds every step before it
     train, evaluated = _losses(history)
     rows = []
@@ -82,8 +82,8 @@ def list_checkpoints(run_dir: Path) -> list[dict]:
             own_train, own_eval = _losses(_history(path / STATE))
             train, evaluated = {**own_train, **train}, {**own_eval, **evaluated}
         rows.append(_row(path.name, path, step, train.get(step), evaluated.get(step)))
-    adapter = run_dir / files.ADAPTER
-    if (adapter / "adapter_config.json").is_file():
+    adapter = files.final_weights(run_dir)                       # the adapter, or a full model (FEAT-14)
+    if adapter is not None:
         progress = files.read_json(run_dir / files.PROGRESS)
         final_eval = files.read_json(run_dir / files.METRICS / "eval.json").get("eval_loss")
         step = progress.get("step") if isinstance(progress.get("step"), int) else None

@@ -71,6 +71,7 @@ from lora_imatrix import (IMATRIX_TYPES, default_threads, find_imatrix, installe
 from lora_ollama import _quote, find_converter, find_llamacpp, ollama_steps                          # noqa: E402,F401
 from lora_report import format_report, measured_runs, plan_report                                    # noqa: E402,F401
 from lora_worker import assistant_mask                                                       # noqa: E402,F401
+from lora_data import CHARS_PER_TOKEN, DatasetFacts, dataset_facts                           # noqa: E402,F401
 from trajectory_dataset import confirm_sample, sample_unread                                 # noqa: E402
 
 DEFAULT_DATA = PROJECT_DIR / "data" / "training" / "trajectories"
@@ -82,7 +83,6 @@ BATCH_CANDIDATES = (8, 4, 2, 1)
 MIN_SEQ = 512
 USABLE_SHARE = 0.90                 # of the free VRAM
 CPU_MAX_PARAMS_B = 1.5              # --allow-cpu: only tiny models (anything bigger takes days)
-CHARS_PER_TOKEN = 3.5
 
 
 # --------------------------------------------------------------------------- #
@@ -112,14 +112,6 @@ class ModelFacts:
     context_length: int
     model_type: str = ""
     has_tools: bool = False
-
-
-@dataclass
-class DatasetFacts:
-    train: int = 0
-    validation: int = 0
-    p95_tokens: int = 0
-    max_tokens: int = 0
 
 
 @dataclass
@@ -204,28 +196,6 @@ def read_model(path: str | Path) -> ModelFacts:
                       has_tools=folder.has_tools)
 
 
-def dataset_facts(data_dir: Path) -> DatasetFacts:
-    facts = DatasetFacts()
-    lengths = []
-    for name in ("train.jsonl", "validation.jsonl"):
-        path = Path(data_dir) / name
-        if not path.is_file():
-            continue
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            if name == "train.jsonl":
-                facts.train += 1
-            else:
-                facts.validation += 1
-            lengths.append(int(len(line) / CHARS_PER_TOKEN))
-    if lengths:
-        lengths.sort()
-        facts.p95_tokens = lengths[min(len(lengths) - 1, int(0.95 * len(lengths)))]
-        facts.max_tokens = lengths[-1]
-    return facts
-
-
 # --------------------------------------------------------------------------- #
 # Planning (pure: facts in, plan out)
 # --------------------------------------------------------------------------- #
@@ -262,18 +232,25 @@ def wanted_length(model: ModelFacts, data: DatasetFacts, max_seq: int = 0) -> in
 def plan_training(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: DatasetFacts,
                   allow_cpu: bool = False, rank: int = 16, epochs: int = 2, max_seq: int = 0, seed: int = 42,
                   keep_checkpoints: int = 2, options: TrainingOptions | None = None, hyper: dict | None = None) -> Plan:
-    """The plan; hyper (UNS-4, validated overrides): applied and checked by lora_fit.py, absent = the plan of before."""
+    """The plan; hyper (UNS-4, validated overrides): applied and checked by lora_fit.py, absent = the plan of before.
+    FEAT-10: a vision-language base model's images count in the window, its plan is adjusted (lora_vision.py)."""
+    import lora_vision
+    vision = lora_vision.is_vision_folder(model.path)
+    data = lora_vision.with_images(model.path, data) if vision else data
     if not hyper:
-        return _plan(hardware, env, model, data, allow_cpu, rank, epochs, max_seq, seed, keep_checkpoints, options, {})
+        plan = _plan(hardware, env, model, data, allow_cpu, rank, epochs, max_seq, seed, keep_checkpoints, options, {})
+    else:
+        def replan(variant_rank: int, variant: dict) -> Plan:
+            return _plan(hardware, env, model, data, allow_cpu, variant_rank, epochs, max_seq, seed, keep_checkpoints,
+                         options, variant)
 
-    def replan(variant_rank: int, variant: dict) -> Plan:
-        return _plan(hardware, env, model, data, allow_cpu, variant_rank, epochs, max_seq, seed, keep_checkpoints,
-                     options, variant)
-
-    import lora_fit
-    plan = replan(rank, hyper)
-    lora_fit.apply(plan, hyper, env, hardware, model)
-    plan.notes += lora_fit.suggestions(replan, plan, hyper, rank, wanted_length(model, data, max_seq), EFFECTIVE_BATCH)
+        import lora_fit
+        plan = replan(rank, hyper)
+        lora_fit.apply(plan, hyper, env, hardware, model, wanted_length(model, data, max_seq))
+        plan.notes += lora_fit.suggestions(replan, plan, hyper, rank, wanted_length(model, data, max_seq),
+                                           EFFECTIVE_BATCH)
+    if vision:
+        lora_vision.adjust(plan, hyper or {})
     return plan
 
 

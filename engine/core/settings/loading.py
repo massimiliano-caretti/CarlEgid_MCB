@@ -129,6 +129,8 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # FEAT-21: the owner's prices for the usage dashboard's estimated costs ({pattern: [USD/M input, USD/M output]})
     "usage_prices": {"models": {}},
     # FEAT-20: sign-in with an OpenID Connect provider (engine/security/auth/oidc.py): off
+    # FEAT-20: SCIM 2.0 provisioning by the identity provider (engine/security/auth/scim.py): off
+    "scim": {"enabled": False, "token_env_var": "CARLEGID_SCIM_TOKEN"},
     "oidc": {"enabled": False, "label": "", "issuer": "", "client_id": "", "secret_env_var": "CARLEGID_OIDC_CLIENT_SECRET",
              "scopes": "openid email profile", "create_accounts": False, "allowed_domains": []},
     # Inbound automation trigger POST /v1/triggers/{id} (engine/api/routes/integrations/triggers.py), with a "trigger" API key

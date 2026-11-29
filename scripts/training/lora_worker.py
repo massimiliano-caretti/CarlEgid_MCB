@@ -14,6 +14,7 @@ transformers keeps the examples apart (else length-grouped padded batches), sele
 (lora_recompute.py), the optimizer, Liger, Unsloth's loader, or CarlEgid's own kernels (carlegid_triton: the plan's
 "kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path.
 FEAT-12: hyper "objective" cpt reads raw text (lora_cpt.py: full windows, every token learned).
+FEAT-11: grpo writes groups of answers and scores them with checks (lora_grpo.py).
 FEAT-13: orpo (the same pairs, no reference pass) and kto
 (answers marked good or bad, lora_prefs.py). FEAT-9: hyper "objective" dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is
 the same model with the adapter off, the rewards are logged beside the loss. With a search (lora_search.py) every
@@ -197,6 +198,12 @@ def _load(job: dict, plan: dict, torch: Any, fresh: bool = True) -> tuple[Any, A
     """(model with its LoRA adapter, tokenizer) through the plan's backend; fresh: not resumed from a checkpoint."""
     hyper = job.get("hyper") or {}
     dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(plan["dtype"], torch.float32)
+    if plan.get("vision"):                            # FEAT-10: a vision-language model (its processor)
+        from lora_vision import load as load_vision
+        return load_vision(job, plan, torch)
+    if plan["method"] == "full":                      # FEAT-14: every weight (or the chosen layers'), no adapter
+        from lora_full import load as load_full
+        return load_full(job, plan, torch)
     if plan.get("backend") == "unsloth":
         from unsloth import FastLanguageModel
         model, tokenizer = FastLanguageModel.from_pretrained(
@@ -263,14 +270,19 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     meter = RunMeter(torch, plan["device"])
 
     model, tokenizer = _load(job, plan, torch, fresh=resume is None)
-    model.print_trainable_parameters()
+    processor, vision = tokenizer, bool(plan.get("vision"))             # FEAT-10: images (lora_vision.py)
+    tokenizer = getattr(processor, "tokenizer", processor)
+    full = plan["method"] == "full"                                     # FEAT-14 (lora_full.py)
+    if not full:
+        model.print_trainable_parameters()
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     hyper = job.get("hyper") or {}
     objective = hyper.get("objective") or "sft"
-    dpo = objective in ("dpo", "orpo", "kto")                            # a preference objective (FEAT-9, FEAT-13)
+    dpo = objective in ("dpo", "orpo", "kto", "grpo")                    # a preference objective (FEAT-9, 13, 11)
     if dpo:
         import lora_dpo
+        import lora_grpo
         import lora_prefs
         beta = float(hyper.get("dpo_beta", lora_dpo.DEFAULT_BETA))
         encode_pairs, collate_pairs, preference_loss = {
@@ -280,8 +292,16 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                      lambda m, batch: lora_prefs.orpo_loss(m, batch, lora_prefs.DEFAULT_ORPO_LAMBDA, torch)),
             "kto": (lora_prefs.encode_kto, lora_prefs.collate_kto,
                     lambda m, batch: lora_prefs.kto_loss(m, batch, beta, torch)),
+            "grpo": (lambda rows, tok, seq: lora_grpo.encode_prompts(rows, tok, seq, int(plan["grpo_max_new"])),
+                     lora_grpo.collate_prompts, lambda m, batch: lora_grpo.grpo_loss(m, batch, tokenizer, plan, torch)),
         }[objective]
-    if hyper.get("objective") == "cpt":                                 # FEAT-12: raw text, lora_cpt.py
+    if vision:
+        import lora_vision
+        train = lora_vision.encode(load_examples(job["data_dir"], "train.jsonl"), processor, job["data_dir"],
+                                   plan["seq_len"])
+        validation = lora_vision.encode(load_examples(job["data_dir"], "validation.jsonl"), processor,
+                                        job["data_dir"], plan["seq_len"])
+    elif hyper.get("objective") == "cpt":                               # FEAT-12: raw text, lora_cpt.py
         from lora_cpt import documents, encode_text
         train = encode_text(documents(job["data_dir"], "train"), tokenizer, plan["seq_len"])
         validation = encode_text(documents(job["data_dir"], "validation"), tokenizer, plan["seq_len"])
@@ -292,6 +312,13 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     if not train:
         print("No usable training example after rendering", flush=True)
         return guard.record_exit(Decision(files.STOP, "no usable training example"))
+    if full and objective in ("dpo", "kto"):          # FEAT-14: no adapter to switch off, the reference once now
+        from lora_full import add_reference
+        logps = lora_dpo.answer_logps if objective == "dpo" else (lambda m, i, t: lora_prefs._answer_stats(m, i, t)[0])
+        compute = torch.bfloat16 if plan["dtype"] == "bf16" else torch.float16
+        for items in (train, validation):
+            add_reference(items, model, lambda chunk: collate_pairs(chunk, tokenizer.pad_token_id, torch), logps,
+                          torch, plan["batch_size"], objective == "dpo", compute)
 
     from lora_loss import causal_lm_loss, supports_chunked_loss
     from lora_packing import boundary_aware, flatten
@@ -314,6 +341,8 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                       "allocator": allocator, "backend": plan.get("backend", "peft"), "kernels": kernels})
 
     def collate(batch: list[dict]) -> dict:
+        if vision:
+            return lora_vision.collate(batch, processor, job["data_dir"], plan["seq_len"], torch)
         if dpo:
             return collate_pairs(batch, tokenizer.pad_token_id, torch)
         if "examples" in batch[0]:
@@ -331,17 +360,20 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
 
     class GuardedTrainer(Trainer):
         def training_step(self, model, inputs, *args, **kwargs):
-            if dpo:
-                trained[0] += int(inputs["answer_mask"].sum())               # the answers' tokens of both sides
-            else:
-                trained[0] += int((inputs["labels"][..., 1:] != -100).sum())   # shifted labels: the tokens learned
+            if dpo:                                                  # GRPO counts the answers it writes
+                trained[0] += int(inputs["answer_mask"].sum()) if "answer_mask" in inputs else 0
+            else:                                                    # shifted labels: the tokens learned
+                trained[0] += int((inputs["labels"][..., 1:] != -100).sum())
             return super().training_step(model, inputs, *args, **kwargs)
 
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
             if dpo:
                 with self.accelerator.autocast():
                     loss, metrics = preference_loss(self.accelerator.unwrap_model(model), inputs)
-                preference.update(metrics)
+                written = int(metrics.pop("tokens", 0))                 # GRPO: the answers' tokens written
+                if model.training:
+                    trained[0] += written
+                    preference.update(metrics)                      # an evaluation's never mixed into a step's
                 return (loss, {"loss": loss}) if return_outputs else loss
             if not chunked:
                 return super().compute_loss(model, inputs, return_outputs, num_items_in_batch)
@@ -410,8 +442,12 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         report_to=[], remove_unused_columns=False, gradient_checkpointing=plan.get("backend") != "unsloth",
         use_cpu=plan["device"] == "cpu", seed=seed, data_seed=seed,
         **argument_options(plan, fields, bool(plan.get("packing")) and not packed, job.get("hyper")))
+    import inspect
+
+    named = "processing_class" if "processing_class" in inspect.signature(Trainer.__init__).parameters else "tokenizer"
+    own = {named: tokenizer} if full else {}             # FEAT-14: each checkpoint a whole, convertible model
     trainer = GuardedTrainer(model=model, args=arguments, train_dataset=train, eval_dataset=validation or None,
-                             data_collator=collate, callbacks=[callback, *logged])
+                             data_collator=collate, callbacks=[callback, *logged], **own)
     trainer.train(resume_from_checkpoint=str(resume) if resume else None)
     finished[0] = True
     files.append_line(run_dir / files.METRICS / files.SEGMENTS, meter.summary())
@@ -419,10 +455,14 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         return guard.record_exit(Decision(files.STOP, PRUNED))
     if not callback.decision.go:
         return guard.record_exit(callback.decision)
-    adapter_dir = run_dir / files.ADAPTER
-    model.save_pretrained(str(adapter_dir))
-    tokenizer.save_pretrained(str(adapter_dir))
-    if validation:
+    if validation:                                                  # before a full model is cast to be saved
         files.write_json(run_dir / files.METRICS / "eval.json", trainer.evaluate())
-    print(f"Adapter saved in {adapter_dir}", flush=True)
+    adapter_dir = run_dir / (files.MODEL if full else files.ADAPTER)
+    if full:
+        from lora_full import save as save_full
+        save_full(model, tokenizer, adapter_dir, job["base_model"], torch)
+    else:
+        model.save_pretrained(str(adapter_dir))
+        processor.save_pretrained(str(adapter_dir))                 # a vision model's whole processor
+    print(f"{'Model' if full else 'Adapter'} saved in {adapter_dir}", flush=True)
     return guard.record_exit(GO)

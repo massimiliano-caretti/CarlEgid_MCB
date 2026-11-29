@@ -70,3 +70,51 @@ def write_dataset(folder: Path, train: int = 12, validation: int = 4) -> Path:
         (folder / name).write_text("".join(json.dumps(row) + "\n" for row in conversations(count, seed)),
                                    encoding="utf-8")
     return folder
+
+
+VISION_TEMPLATE = ("{% for m in messages %}<|{{ m['role'] }}|> {% if m['content'] is string %}{{ m['content'] }}"
+                   "{% else %}{% for c in m['content'] %}{% if c['type'] == 'image' %}<image> {% else %}{{ c['text'] }} "
+                   "{% endif %}{% endfor %}{% endif %} </s> {% endfor %}"
+                   "{% if add_generation_prompt %}<|assistant|> {% endif %}")
+
+
+def vision_model_folder(folder: Path, seed: int = 0) -> Path:
+    """FEAT-10: a saved tiny LLaVA (a 1-layer CLIP tower on 28 x 28 images, the tiny Llama) and its processor."""
+    import torch
+    from transformers import (CLIPImageProcessor, CLIPVisionConfig, LlamaConfig, LlavaConfig,
+                              LlavaForConditionalGeneration, LlavaProcessor)
+
+    folder = Path(folder)
+    words = tokenizer()
+    words.add_tokens(["<image>"], special_tokens=True)
+    torch.manual_seed(seed)
+    vision = CLIPVisionConfig(hidden_size=16, intermediate_size=32, num_hidden_layers=1, num_attention_heads=2,
+                              image_size=28, patch_size=14, projection_dim=16)
+    text = LlamaConfig(vocab_size=64, hidden_size=32, intermediate_size=64, num_hidden_layers=2, num_attention_heads=2,
+                       num_key_value_heads=2, max_position_embeddings=256, initializer_range=0.3)  # a frozen head that
+    # can still reach confident answers (at 0.02 its logits stay within about +-0.6: a loss floor near ln 33)
+    config = LlavaConfig(vision_config=vision, text_config=text, image_token_index=words.convert_tokens_to_ids("<image>"),
+                         vision_feature_layer=-1, vision_feature_select_strategy="full")
+    LlavaForConditionalGeneration(config).save_pretrained(folder)
+    images = CLIPImageProcessor(size={"shortest_edge": 28}, crop_size={"height": 28, "width": 28})
+    LlavaProcessor(image_processor=images, tokenizer=words, patch_size=14, vision_feature_select_strategy="full",
+                   chat_template=VISION_TEMPLATE, num_additional_image_tokens=1).save_pretrained(folder)
+    return folder
+
+
+def write_vision_dataset(folder: Path, train: int = 8, validation: int = 2) -> Path:
+    """Red images answered "fine thanks", blue ones "error fail" (files inside the folder, named relative to it)."""
+    from PIL import Image
+
+    folder = Path(folder)
+    (folder / "images").mkdir(parents=True, exist_ok=True)
+    for name, colour in (("red.png", (220, 20, 20)), ("blue.png", (20, 20, 220))):
+        Image.new("RGB", (40, 30), colour).save(folder / "images" / name)
+    for name, count in (("train.jsonl", train), ("validation.jsonl", validation)):
+        rows = []
+        for index in range(count):
+            red = index % 2 == 0
+            rows.append({"image": f"images/{'red' if red else 'blue'}.png", "prompt": "hello",
+                         "answer": "fine thanks" if red else "error fail"})
+        (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return folder

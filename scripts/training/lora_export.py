@@ -118,7 +118,8 @@ def _adapter_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: 
 
 
 def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: str, python: str,
-                  base_model: str | None, llama: LlamaCpp, imatrix: dict | None = None) -> None:
+                  base_model: str | None, llama: LlamaCpp, imatrix: dict | None = None,
+                  merged_already: bool = False) -> None:
     if not base_model or not Path(base_model).expanduser().is_dir():
         plan.refusal = ("the merged route needs the base model's local folder (base_model, or the adapter's "
                         "base_model_name_or_path): it is never downloaded")
@@ -126,10 +127,14 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     folder = Path(plan.folder)
     merged, f16 = folder / "merged", folder / "model-f16.gguf"
     base_mb = weights_mb(Path(base_model).expanduser())
-    plan.commands.append([python, str(MERGE), "--base", str(base_model), "--adapter", str(adapter), "--out", str(merged)])
-    plan.steps.append("merge the adapter into a 16-bit copy of the base (CPU)")
+    if merged_already:                                    # FEAT-14: the full model itself, nothing to merge
+        merged = Path(base_model)
+    else:
+        plan.commands.append([python, str(MERGE), "--base", str(base_model), "--adapter", str(adapter), "--out",
+                              str(merged)])
+        plan.steps.append("merge the adapter into a 16-bit copy of the base (CPU)")
     plan.outputs["merged"] = str(merged)
-    disk, final_mb, create_quant = base_mb, base_mb, quantize
+    disk, final_mb, create_quant = (0 if merged_already else base_mb), base_mb, quantize
     if llama.convert_hf is not None:
         plan.commands.append([python, str(llama.convert_hf), str(merged), "--outfile", str(f16), "--outtype", "f16"])
         plan.steps.append("convert the merged model to GGUF f16")
@@ -149,7 +154,7 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
         elif quantize:
             final_mb = base_mb * QUANTS[quantize]
     else:
-        source = "./merged"
+        source = str(merged) if merged_already else "./merged"
         final_mb = base_mb * QUANTS[quantize] if quantize else base_mb
         plan.notes.append("llama.cpp's convert_hf_to_gguf.py was not found: the Modelfile imports the merged "
                           "safetensors folder, which Ollama converts itself only for some architectures (Llama, "
@@ -160,7 +165,7 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     plan.steps.append("ollama create" + (f" --quantize {create_quant}" if create_quant else ""))
     plan.outputs["modelfile"] = str(folder / "Modelfile")
     plan.disk_mb = int(disk + final_mb) + 1                       # files here + Ollama's copy of the final model
-    plan.ram_mb = int(base_mb + MERGE_RAM_EXTRA_MB)
+    plan.ram_mb = 0 if merged_already else int(base_mb + MERGE_RAM_EXTRA_MB)
     template = f" as {ollama_base}'s (ollama show --modelfile {ollama_base})" if ollama_base else ""
     plan.notes.append("the chat template comes from the base's tokenizer (in the GGUF metadata); if tool calls or "
                       f"turns look wrong, add a TEMPLATE{template} to the Modelfile.")
@@ -224,6 +229,9 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
     adapter = Path(adapter_dir).expanduser().resolve()
     if adapter.parent.name == "checkpoints" and not checkpoint:     # a checkpoint folder named directly
         adapter, checkpoint = adapter.parent.parent / "adapter", adapter.name
+    whole = adapter.parent / "model"                                # FEAT-14: a full fine-tuning's model
+    if not (adapter / "adapter_config.json").is_file() and (whole / "config.json").is_file():
+        adapter = whole
     route = str(route or "adapter").lower()
     quantize = str(quantize or "").upper()
     folder = adapter.parent / EXPORT_DIR
@@ -234,14 +242,19 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
     source, run_dir = _source(plan, adapter, checkpoint)
     if plan.refusal:
         return plan
-    if not (source / "adapter_config.json").is_file():
+    full = not (source / "adapter_config.json").is_file() and (source / "config.json").is_file()   # FEAT-14
+    if full and route == "adapter":
+        route = plan.route = "merged"                                  # a whole model has no adapter to apply
+        plan.notes.append("a fully fine-tuned model has no adapter: exported whole (the merged route, no merge)")
+    if not full and not (source / "adapter_config.json").is_file():
         plan.refusal = f"{source}: not a LoRA adapter folder (adapter_config.json missing)"
     elif route not in ROUTES:
         plan.refusal = f"route {route}: adapter or merged"
     elif refusal := _quantize_refusal(quantize, imatrix, route, llama):
         plan.refusal = refusal
     else:
-        base = str(Path(base_model).expanduser().resolve()) if base_model else adapter_base(source)
+        base = str(source) if full else (str(Path(base_model).expanduser().resolve()) if base_model
+                                         else adapter_base(source))
         if route == "adapter":
             _adapter_route(plan, source, ollama_base, quantize, python, base, llama)
             return plan
@@ -254,7 +267,7 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
                 return plan
             plan.imatrix = matrix["public"]
             plan._calibration = matrix["calibration"]                  # written by write_plan, never in the plan
-        _merged_route(plan, source, ollama_base, quantize, python, base, llama, matrix)
+        _merged_route(plan, source, ollama_base, quantize, python, base, llama, matrix, merged_already=full)
     return plan
 
 

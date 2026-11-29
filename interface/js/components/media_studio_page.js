@@ -36,7 +36,7 @@ const STYLE_ID = "media-studio-page-style";
 const STREAM = "/api/media-studio/stream";
 const REMEMBER = "carlegid.mediaStudio";
 const STATUS_OP = "translate_status";
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-model-hub, #open-cache-cleanup";   // its own tabs' entries (#open-media-audio...) switch the tab
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-model-hub, #open-cache-cleanup, #open-team-channels";   // its own tabs' entries (#open-media-audio...) switch the tab
 
 let active = null;
 let watchingChats = false;

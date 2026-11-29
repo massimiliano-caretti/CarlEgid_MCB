@@ -71,3 +71,24 @@ def test_groups_limit_only_what_they_list(isolated_settings):
         user_groups.forget_user(services, anna["id"])
         assert anna["id"] not in client.get("/api/groups").json()["groups"][0]["members"]
         assert client.delete(f"/api/groups/{group['id']}").json() == {"removed": True}
+
+
+def test_the_model_menu_shows_a_group_only_its_models():
+    from engine.api.routes.system.models import _for
+    from engine.security.auth.access_policy import Access
+
+    rows = [{"name": "small:1b", "source": "ollama"}, {"name": "big:70b", "source": "ollama"}]
+    limits = {"anna": frozenset({"small:1b"}), "marco": None}
+    services = SimpleNamespace(remote_models=None)
+    original = user_groups.allowed
+    user_groups.allowed = lambda _services, user_id, kind: limits[user_id] if kind == "model" else None
+    try:
+        def seen(user_id, role="user"):
+            access = Access(user={"id": user_id, "role": role}, local=False)
+            return [row["name"] for row in _for(access, services, rows)]
+
+        assert seen("anna") == ["small:1b"]                               # her group lists one model
+        assert seen("marco") == ["small:1b", "big:70b"]                   # no group that lists models: every one
+        assert seen("anna", "admin") == ["small:1b", "big:70b"]           # the owner sees them all
+    finally:
+        user_groups.allowed = original

@@ -22,7 +22,7 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-WORKERS = {"embedding": "embedding_worker", "voice": "voice_worker"}
+WORKERS = {"embedding": "embedding_worker", "voice": "voice_worker", "image": "image_worker"}   # FEAT-15: image
 
 
 def read_job(run_dir: Path) -> dict:

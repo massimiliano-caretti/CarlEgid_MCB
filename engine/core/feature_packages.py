@@ -41,7 +41,7 @@ PACKAGES: dict[str, tuple[Package, ...]] = {
     "core": (_p("fastapi", required=True), _p("uvicorn", required=True), _p("starlette", required=True),
              _p("pydantic", required=True), _p("pydantic-core", "pydantic_core", True), _p("httpx", required=True),
              _p("PyYAML", "yaml", True), _p("numpy", required=True), _p("pillow", "PIL", True),
-             _p("ddgs"), _p("mcp"), _p("jsonschema"), _p("cryptography"), _p("segno")),
+             _p("ddgs"), _p("mcp"), _p("jsonschema"), _p("cryptography"), _p("segno"), _p("PyJWT", "jwt")),
     "memory": (),
     "knowledge": (_p("pypdf"), _p("python-docx", "docx"), _p("python-pptx", "pptx"), _p("openpyxl"),
                   _p("icalendar")),

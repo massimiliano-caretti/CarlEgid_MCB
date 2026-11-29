@@ -119,7 +119,7 @@ def family_sections(fam: dict, tr: dict, inf: dict, meas: dict) -> list[str]:
             if modality == "text":
                 training, status = _text_training(family, fam, tr, meas)
             elif modality == "vision":
-                training, status = f"on hold: {tr['vision_on_hold']}", "-"
+                training, status = tr["vision_training"], CODE if items else "-"
             elif modality == "embedding":
                 training, status = _embedding_training(family, items, fam, tr), CODE
             else:
@@ -228,7 +228,7 @@ def optimisation_section(tr: dict, meas: dict) -> list[str]:
     lines += _table(["Kernel", "In carlegid_triton", f"As recorded in registry.py ({meas['measured_on']})"], kernel_rows)
     lines += ["Other kinds: embedding runs take a sentence-transformers folder (one of "
               f"{_ticks(tr['st_markers'])}) or an encoder of model type {_ticks(tr['encoder_types'])}; voice runs "
-              f"fine-tune {tr['piper']} only; vision fine-tuning is on hold.", ""]
+              f"fine-tune {tr['piper']} only; vision runs are a LoRA / QLoRA of a vision-language model (FEAT-10).", ""]
     return lines
 
 

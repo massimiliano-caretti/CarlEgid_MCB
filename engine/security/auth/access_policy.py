@@ -107,7 +107,8 @@ def user_is_owner(user: dict[str, Any] | None) -> bool:
 
 
 # Routes reachable from the network without signing in (the others require an account)
-PUBLIC_PATHS = {"/api/health", "/api/version", "/api/tls/authority.crt", "/api/config", "/api/auth/login", "/api/auth/register", "/api/auth/me"}
+PUBLIC_PATHS = {"/api/health", "/api/version", "/api/tls/authority.crt", "/api/config", "/api/auth/login", "/api/auth/register", "/api/auth/me",
+                "/api/auth/oidc/start", "/api/auth/oidc/complete"}    # FEAT-20: the provider's sign-in (link: signed in)
 
 
 def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, Any] | None]) -> tuple[int, str] | None:
@@ -125,6 +126,8 @@ def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, A
     if path in PUBLIC_PATHS or path.startswith("/v1/"):       # /v1 has its own API key
         return None
     if path.startswith("/api/browser/"):                     # browser extension: its own pairing token (routes_browser.py)
+        return None
+    if path.startswith("/scim/v2/"):                         # FEAT-20: the identity provider's own bearer token (scim.py)
         return None
     if connection.scope.get("method") == "GET" and path.startswith("/api/shared/"):
         return None                                           # shared read-only chats: the link is the key

@@ -145,9 +145,13 @@ def collate_pairs(batch: list[dict], pad: int, torch: Any) -> dict:
     sequences = [item["chosen_ids"] for item in batch] + [item["rejected_ids"] for item in batch]
     masks = [item["chosen_mask"] for item in batch] + [item["rejected_mask"] for item in batch]
     width = max(len(ids) for ids in sequences)
-    return {"input_ids": torch.tensor([ids + [pad] * (width - len(ids)) for ids in sequences]),
-            "attention_mask": torch.tensor([[1] * len(ids) + [0] * (width - len(ids)) for ids in sequences]),
-            "answer_mask": torch.tensor([mask + [0] * (width - len(mask)) for mask in masks])}
+    out = {"input_ids": torch.tensor([ids + [pad] * (width - len(ids)) for ids in sequences]),
+           "attention_mask": torch.tensor([[1] * len(ids) + [0] * (width - len(ids)) for ids in sequences]),
+           "answer_mask": torch.tensor([mask + [0] * (width - len(mask)) for mask in masks])}
+    if "reference" in batch[0]:                               # FEAT-14: the frozen start's, in the same order
+        out["reference"] = torch.tensor([item["reference"][0] for item in batch]
+                                        + [item["reference"][1] for item in batch])
+    return out
 
 
 def answer_logps(model: Any, inputs: dict, torch: Any) -> Any:
@@ -162,8 +166,10 @@ def answer_logps(model: Any, inputs: dict, torch: Any) -> Any:
 def dpo_loss(model: Any, inputs: dict, beta: float, torch: Any) -> tuple[Any, dict[str, float]]:
     half = inputs["input_ids"].shape[0] // 2
     policy = answer_logps(model, inputs, torch)
-    with torch.no_grad(), model.disable_adapter():
-        reference = answer_logps(model, inputs, torch)
+    reference = inputs.get("reference")                       # FEAT-14: computed once before a full fine-tuning
+    if reference is None:
+        with torch.no_grad(), model.disable_adapter():
+            reference = answer_logps(model, inputs, torch)
     chosen = beta * (policy[:half] - reference[:half])
     rejected = beta * (policy[half:] - reference[half:])
     loss = -torch.nn.functional.logsigmoid(chosen - rejected).mean()

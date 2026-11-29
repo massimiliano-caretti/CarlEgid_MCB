@@ -2170,6 +2170,9 @@ integrations:
     enabled: false                     # false = nothing written; the switch is in an automation's History
     folder: ""                         # "" = data/automations_git
     remote: ""                         # a remote to push to and review by pull request ("" = none, nothing leaves)
+  scim:                                # the identity provider provisions accounts and groups (FEAT-20, SCIM 2.0)
+    enabled: false                     # its endpoint: http(s)://<host>:8780/scim/v2, from the local network only
+    token_env_var: CARLEGID_SCIM_TOKEN # or data/secrets/scim_token: the provider's bearer token (32+ characters)
   oidc:                                # sign-in with the company's identity provider (FEAT-20, OpenID Connect)
     enabled: false                     # false = only CarlEgid's own accounts; true + issuer + client_id = the SSO button
     label: ""                          # the sign-in button: "Sign in with <label>"

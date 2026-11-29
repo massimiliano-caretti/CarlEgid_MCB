@@ -46,8 +46,9 @@ const HYPER = {
   weight_decay: [mark("Weight decay"), "0"],
   max_grad_norm: [mark("Gradient clipping (0 = none)"), "1.0"],
   layers: [mark("Only these layers (e.g. 20-27)"), mark("every layer")],
-  objective: [mark("Objective: SFT, DPO / ORPO (pairs), KTO (good / bad), CPT (raw text)"), "sft"],
+  objective: [mark("Objective: SFT, DPO / ORPO (pairs), KTO (good / bad), CPT (raw text), GRPO (checks)"), "sft"],
   dpo_beta: [mark("DPO / KTO beta"), "0.1"],
+  full_finetune: [mark("Full fine-tuning: every weight, no adapter"), mark("off (LoRA)")],
 };
 
 /** A labelled control in the form's grid. */

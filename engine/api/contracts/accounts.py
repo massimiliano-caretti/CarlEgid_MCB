@@ -65,3 +65,18 @@ class OidcStart(Contract):
 
     authorization_url: str
     redirect_uri: str
+
+
+class ScimState(Contract):
+    """FEAT-20: SCIM provisioning on / off and where its token is ("env", "file" or None), never the token."""
+
+    enabled: bool
+    token: str | None
+    env_var: str
+
+
+class ScimToken(Contract):
+    """A new SCIM token, shown once."""
+
+    token: str
+    enabled: bool

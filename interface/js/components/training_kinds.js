@@ -2,7 +2,7 @@
 /**
  * UNS-28: the kind of run on the Training page (training_form.js, training_page.js). LoRA of a chat model is the
  * default and the page of before; an embedding model and a voice go through the same tools, plan, queue, runs and
- * export; vision is listed on hold (I213 G) and cannot be chosen.
+ * export; vision (FEAT-10) is the LoRA path with a vision-language base model and image-text examples.
  *
  *   kindSection(catalog, onKind)   the choice, a voice run's consent / name / language, the kind's notes (what the
  *                                  trained model is used for, the TTS engines that can be trained here)
@@ -14,11 +14,13 @@ import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 
 export const KIND_LABELS = { lora: mark("LoRA of a chat model"), embedding: mark("Embedding model (retrieval)"),
-  voice: mark("Voice (text to speech)"), vision: mark("Vision (on hold)") };
+  voice: mark("Voice (text to speech)"), image: mark("Image: a style or a subject (Stable Diffusion, SDXL)"),
+  vision: mark("Vision: LoRA of an image-and-text model") };
 // The run fields and hyperparameters each kind uses (training/kinds/kind_facts.py KIND_HYPER); lora uses them all
 const USES = {
   embedding: ["name", "epochs", "max_seq", "seed", "learning_rate", "warmup_ratio", "weight_decay", "max_grad_norm"],
   voice: ["name", "epochs", "seed", "learning_rate"],
+  image: ["name", "rank", "epochs", "seed", "learning_rate", "weight_decay", "max_grad_norm"],
 };
 const LABELS = {
   lora: [mark("Base model folder"), mark("Data folder (train.jsonl, validation.jsonl)")],
@@ -26,6 +28,10 @@ const LABELS = {
     mark("Pairs folder (train.jsonl: query, positive, optional negative; or imported chats)")],
   voice: [mark("Piper training checkpoint (.ckpt)"),
     mark("Recordings folder (metadata.csv with wavs/, or train.jsonl with audio and text)")],
+  image: [mark("Diffusers model folder (Stable Diffusion 1.x / 2.x or SDXL)"),
+    mark("Images folder (each image with its caption: a .txt beside it, caption.txt or metadata.jsonl)")],
+  vision: [mark("Vision-language model folder (Qwen2-VL, Gemma 3, LLaVA...)"),
+    mark("Examples folder (train.jsonl: image, prompt, answer; the images inside it)")],
 };
 const ENGINE_WORDS = { piper: mark("Piper: can be trained here, from a Piper training checkpoint"),
   qwen3tts: mark("Qwen3-TTS: inference only here (its fine-tuning scripts are not installed)"),
@@ -46,6 +52,7 @@ export function choices(catalog, kind) {
   const found = (catalog.kinds || []).find((item) => item.id === kind) || {};
   if (kind === "embedding") return { models: found.models || [], datasets: catalog.datasets || [] };
   if (kind === "voice") return { models: found.checkpoints || [], datasets: found.datasets || [] };
+  if (kind === "image") return { models: found.models || [], datasets: found.datasets || [] };
   return { models: catalog.models || [], datasets: catalog.datasets || [] };
 }
 
@@ -56,6 +63,12 @@ function notes(catalog, kind) {
     lines.push(t("The trained model is never made CarlEgid's embedding model by itself: the memories would have to be re-embedded first."));
     const own = found.carlegid_model;
     if (own?.repo) lines.push(t("CarlEgid's embedding model {name} runs in Ollama: to train it, its weights {repo} are needed as a local folder (downloaded only with your OK).", { name: own.name, repo: own.repo }));
+  }
+  if (kind === "image") {
+    lines.push(t("A LoRA of the UNet: the images and captions are encoded once, then only the UNet trains on the GPU. Name the subject or the style with a rare word in every caption (e.g. 'sks'). The adapter is used in ComfyUI or diffusers, never by itself."));
+  }
+  if (kind === "vision") {
+    lines.push(t("The adapter goes on the language model only; the vision part stays as it is. Each image counts in the tokens of its example."));
   }
   if (kind === "voice") {
     lines.push(t("A voice is trained only with a declaration of consent. It goes to the voices store and speaks only when you choose it."));
@@ -72,7 +85,7 @@ const labelled = (label, control) => el("label.training-field", {}, [el("span.tr
 export function kindSection(catalog, onKind) {
   const known = new Set((catalog.kinds || []).map((item) => item.id));
   const select = el("select.training-input", { name: "kind" }, Object.keys(KIND_LABELS).map((id) => el("option",
-    { value: id, text: t(KIND_LABELS[id]), disabled: id === "vision" || (id !== "lora" && !known.has(id)) })));
+    { value: id, text: t(KIND_LABELS[id]), disabled: id !== "lora" && !known.has(id) })));
   const consent = el("select.training-input", { name: "consent" }, [el("option", { value: "", text: t("Choose the declaration") }),
     el("option", { value: "own", text: t("It is my own voice") }),
     el("option", { value: "given", text: t("The person whose voice it is agreed") })]);
@@ -84,8 +97,7 @@ export function kindSection(catalog, onKind) {
   const current = () => select.value || "lora";              // a select without a choice yet: the first, lora
   const describe = () => {
     voice.hidden = current() !== "voice";
-    note.replaceChildren(...notes(catalog, current()),
-      el("p.training-field-hint", { text: t("Vision fine-tuning is on hold (I213 G).") }));
+    note.replaceChildren(...notes(catalog, current()));
   };
   const show = () => { describe(); onKind(current()); };
   describe();

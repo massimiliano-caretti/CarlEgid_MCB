@@ -1,0 +1,58 @@
+/* =====================================================================
+   The team channels page (js/components/team_channels_page.js, FEAT-18): a full view in place of the chat, the
+   channels on the left, a channel's messages, a thread on the right. Loaded by the page when it first opens (never
+   by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+.team-channels-page { display: none; }
+body.team-channels-page-open .main > :not(.team-channels-page) { display: none !important; }
+body.team-channels-page-open .team-channels-page:not([hidden]) {
+  display: flex; flex: 1; min-height: 0; background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.team-channels-inner { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 20px 28px 16px; }
+.team-channels-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.team-channels-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.team-channels-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+.team-channels-body { display: flex; flex: 1; min-height: 0; gap: 16px; }
+
+.team-channel-list { display: flex; flex-direction: column; gap: 4px; width: 200px; flex: none; overflow-y: auto; }
+.team-channel-link {
+  text-align: left; padding: 6px 10px; border: none; border-radius: var(--radius-sm); background: none;
+  color: var(--text-soft); font: 14px var(--font-sans); cursor: pointer; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-channel-link:hover, .team-channel-link.selected { background: var(--bg-elevated); color: var(--text); }
+.team-channel-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.team-channel-main, .team-thread { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.team-channel-main { flex: 1; }
+.team-thread { width: 340px; flex: none; border-left: 1px solid var(--border-soft); padding-left: 14px; }
+.team-thread[hidden] { display: none; }
+.team-channel-head, .team-thread-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.team-channel-title { margin: 0; font: 600 16px var(--font-sans); }
+.team-thread-head h3 { margin: 0; font: 600 14px var(--font-sans); flex: 1; }
+.team-feed { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 10px; }
+
+.team-message { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-elevated); }
+.team-message-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.team-message-entity { color: var(--accent); }
+.team-message-time { color: var(--text-muted); font-size: 11px; }
+.team-message-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; margin-top: 2px; }
+.team-message-thread { margin-top: 6px; }
+.team-message-note { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+
+.team-composer { display: flex; gap: 8px; align-items: flex-end; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+.team-composer-input {
+  flex: 1; resize: vertical; min-height: 44px; max-height: 200px; padding: 8px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text); font: 14px var(--font-sans);
+}
+.team-composer-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.team-members { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+.team-member { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+
+@media (max-width: 860px) {
+  .team-channels-sidebar-button { display: inline-block; }
+  .team-channels-body { flex-direction: column; }
+  .team-channel-list { width: auto; flex-direction: row; flex-wrap: wrap; }
+  .team-thread { width: auto; border-left: none; border-top: 1px solid var(--border-soft); padding: 10px 0 0; }
+}

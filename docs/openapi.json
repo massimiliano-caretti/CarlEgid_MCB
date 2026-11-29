@@ -4933,6 +4933,69 @@
     "title": "Channel",
     "type": "object"
    },
+   "ChannelBody": {
+    "properties": {
+     "members": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Members",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ChannelBody",
+    "type": "object"
+   },
+   "ChannelChange": {
+    "properties": {
+     "archived": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Archived"
+     },
+     "members": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Members"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "title": "ChannelChange",
+    "type": "object"
+   },
    "Channels": {
     "additionalProperties": true,
     "properties": {
@@ -13831,6 +13894,30 @@
     "title": "Message",
     "type": "object"
    },
+   "MessageBody": {
+    "properties": {
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "thread": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thread"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "MessageBody",
+    "type": "object"
+   },
    "MessageDeleted": {
     "additionalProperties": true,
     "description": "The rows the bin under a message removed (conversation_store delete_message): one user message, or a whole\nanswer turn with its earlier versions.",
@@ -19991,6 +20078,58 @@
     "title": "ScheduleRecipeBody",
     "type": "object"
    },
+   "ScimState": {
+    "additionalProperties": true,
+    "description": "FEAT-20: SCIM provisioning on / off and where its token is (\"env\", \"file\" or None), never the token.",
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "env_var": {
+      "title": "Env Var",
+      "type": "string"
+     },
+     "token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token"
+     }
+    },
+    "required": [
+     "enabled",
+     "token",
+     "env_var"
+    ],
+    "title": "ScimState",
+    "type": "object"
+   },
+   "ScimToken": {
+    "additionalProperties": true,
+    "description": "A new SCIM token, shown once.",
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "enabled"
+    ],
+    "title": "ScimToken",
+    "type": "object"
+   },
    "SealBody": {
     "properties": {
      "enabled": {
@@ -22227,6 +22366,70 @@
     "title": "SteeredModelRequest",
     "type": "object"
    },
+   "SteeredModelView": {
+    "additionalProperties": true,
+    "description": "PUT /api/steering/models: the saved model (engine/llm/activation_steering/backend/models.py SteeredModel), its\nlive scales, its folder's facts and why it cannot load yet (error). FEAT-3: a run's adapter or model too.",
+    "properties": {
+     "device": {
+      "title": "Device",
+      "type": "string"
+     },
+     "direction": {
+      "title": "Direction",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "quantization": {
+      "title": "Quantization",
+      "type": "string"
+     },
+     "scales": {
+      "title": "Scales"
+     }
+    },
+    "required": [
+     "name",
+     "path",
+     "direction",
+     "quantization",
+     "device",
+     "scales",
+     "error",
+     "folder"
+    ],
+    "title": "SteeredModelView",
+    "type": "object"
+   },
    "SteeringScale": {
     "additionalProperties": true,
     "description": "GET / POST /api/steering/scale: the live scale of a steered model and its defaults.",
@@ -22950,6 +23153,237 @@
      "run_id"
     ],
     "title": "TaskStateImported",
+    "type": "object"
+   },
+   "TeamChannel": {
+    "additionalProperties": true,
+    "properties": {
+     "archived": {
+      "title": "Archived",
+      "type": "boolean"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last At"
+     },
+     "members": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Members",
+      "type": "array"
+     },
+     "messages": {
+      "title": "Messages",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "created_by",
+     "created_at",
+     "archived",
+     "members",
+     "messages",
+     "last_at"
+    ],
+    "title": "TeamChannel",
+    "type": "object"
+   },
+   "TeamChannelAccount": {
+    "additionalProperties": true,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "TeamChannelAccount",
+    "type": "object"
+   },
+   "TeamChannelRemoved": {
+    "additionalProperties": true,
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "TeamChannelRemoved",
+    "type": "object"
+   },
+   "TeamChannels": {
+    "additionalProperties": true,
+    "properties": {
+     "accounts": {
+      "items": {
+       "$ref": "#/components/schemas/TeamChannelAccount"
+      },
+      "title": "Accounts",
+      "type": "array"
+     },
+     "channels": {
+      "items": {
+       "$ref": "#/components/schemas/TeamChannel"
+      },
+      "title": "Channels",
+      "type": "array"
+     },
+     "owner": {
+      "title": "Owner",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "channels",
+     "accounts",
+     "owner"
+    ],
+    "title": "TeamChannels",
+    "type": "object"
+   },
+   "TeamMessage": {
+    "additionalProperties": true,
+    "properties": {
+     "answering": {
+      "default": false,
+      "title": "Answering",
+      "type": "boolean"
+     },
+     "assistant": {
+      "title": "Assistant",
+      "type": "boolean"
+     },
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "channel_id": {
+      "title": "Channel Id",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent Id"
+     },
+     "replies": {
+      "default": 0,
+      "title": "Replies",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     }
+    },
+    "required": [
+     "id",
+     "channel_id",
+     "parent_id",
+     "user_id",
+     "assistant",
+     "author",
+     "text",
+     "model",
+     "created_at"
+    ],
+    "title": "TeamMessage",
+    "type": "object"
+   },
+   "TeamMessages": {
+    "additionalProperties": true,
+    "properties": {
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/TeamMessage"
+      },
+      "title": "Messages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "messages"
+    ],
+    "title": "TeamMessages",
     "type": "object"
    },
    "TemplateCopyRemoved": {
@@ -55019,6 +55453,74 @@
     "web"
    ]
   },
+  "/api/scim": {
+   "get": {
+    "operationId": "scim_state_api_scim_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScimState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Scim State",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/scim/token": {
+   "post": {
+    "operationId": "scim_token_api_scim_token_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScimToken"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Scim Token",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/secrets/sealing": {
    "get": {
     "description": "Whether the credentials of data/secrets are sealed at rest, and where the key is (never the key).",
@@ -56467,27 +56969,32 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/SteeredModelView"
+        }
        }
       },
       "description": "Successful Response"
      },
-     "422": {
+     "4XX": {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
+         "$ref": "#/components/schemas/ErrorBody"
         }
        }
       },
-      "description": "Validation Error"
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
      }
     },
     "summary": "Save Model",
     "tags": [
      "models"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/steering/models/{name}": {
    "delete": {
@@ -57826,6 +58333,295 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/team-channels": {
+   "get": {
+    "operationId": "channels_api_team_channels_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamChannels"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Channels",
+    "tags": [
+     "team-channels"
+    ]
+   },
+   "post": {
+    "operationId": "create_channel_api_team_channels_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChannelBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamChannel"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Create Channel",
+    "tags": [
+     "team-channels"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/team-channels/{channel_id}": {
+   "delete": {
+    "operationId": "remove_channel_api_team_channels__channel_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "channel_id",
+      "required": true,
+      "schema": {
+       "title": "Channel Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamChannelRemoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Remove Channel",
+    "tags": [
+     "team-channels"
+    ]
+   },
+   "put": {
+    "operationId": "change_channel_api_team_channels__channel_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "channel_id",
+      "required": true,
+      "schema": {
+       "title": "Channel Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChannelChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamChannel"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Change Channel",
+    "tags": [
+     "team-channels"
+    ]
+   }
+  },
+  "/api/team-channels/{channel_id}/messages": {
+   "get": {
+    "operationId": "read_messages_api_team_channels__channel_id__messages_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "channel_id",
+      "required": true,
+      "schema": {
+       "title": "Channel Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "thread",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Thread"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamMessages"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Read Messages",
+    "tags": [
+     "team-channels"
+    ]
+   },
+   "post": {
+    "operationId": "write_message_api_team_channels__channel_id__messages_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "channel_id",
+      "required": true,
+      "schema": {
+       "title": "Channel Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MessageBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamMessage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Write Message",
+    "tags": [
+     "team-channels"
+    ]
+   }
   },
   "/api/tls/authority.crt": {
    "get": {

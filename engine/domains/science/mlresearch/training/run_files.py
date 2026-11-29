@@ -29,6 +29,7 @@ HOST = "host.json"
 STOP_REQUEST = "stop_request.json"   # the owner asked to stop (finetune_run stop): checkpoint, then a resumable stop
 REPRODUCIBILITY = "reproducibility.json"
 CHECKPOINTS, METRICS, ADAPTER = "checkpoints", "metrics", "adapter"
+MODEL = "model"                      # FEAT-14: a full fine-tuning's whole model (no adapter); UNS-28 kinds too
 SEGMENTS, RUN_METRICS = "segments.jsonl", "run_metrics.json"
 CHECKPOINT_PATTERN = re.compile(r"checkpoint-(\d+)$")
 
@@ -150,3 +151,18 @@ def free_mb(path: Path) -> float:
     while not path.exists() and path != path.parent:
         path = path.parent
     return shutil.disk_usage(path).free / (1024 * 1024)
+
+
+def is_weights_folder(path: Path) -> bool:
+    """A LoRA adapter (adapter_config.json) or a whole model / a full fine-tuning's checkpoint (config.json)."""
+    path = Path(path)
+    return (path / "adapter_config.json").is_file() or (path / "config.json").is_file()
+
+
+def final_weights(run_dir: Path) -> Path | None:
+    """The run's trained result: its adapter folder, or (FEAT-14) the fully fine-tuned model; None before the end."""
+    adapter = Path(run_dir) / ADAPTER
+    if (adapter / "adapter_config.json").is_file():
+        return adapter
+    model = Path(run_dir) / MODEL
+    return model if (model / "config.json").is_file() and not (model / "modules.json").is_file() else None

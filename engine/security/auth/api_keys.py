@@ -163,7 +163,7 @@ class ApiKeyStore:
         user = None
         if row["user_id"] is not None:
             user = self._users.get(row["user_id"]) if self._users is not None else None
-            if user is None:
+            if user is None or user.get("disabled"):                    # FEAT-20: a disabled account's keys too
                 return None
         last = _parse_time(row["last_used"])
         if last is None or (now - last).total_seconds() >= LAST_USED_RESOLUTION_S:

@@ -15,11 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from engine.domains.science.mlresearch.training import hyperparams, run_record
-from engine.domains.science.mlresearch.training.kinds import EMBEDDING, VOICE
+from engine.domains.science.mlresearch.training.kinds import EMBEDDING, IMAGE, VOICE
 from engine.domains.science.mlresearch.training.kinds import embedding_plan, pairs, voice_data, voice_plan
 
 KIND_HYPER = {EMBEDDING: ("learning_rate", "warmup_ratio", "weight_decay", "max_grad_norm"),
-              VOICE: ("learning_rate",)}
+              VOICE: ("learning_rate",), IMAGE: ("learning_rate", "weight_decay", "max_grad_norm")}
 
 
 def hyper_of(kind: str, args: dict) -> dict:
@@ -74,6 +74,20 @@ async def facts(kind: str, args: dict, settings: Any, path_of) -> dict:
             unread = lora.sample_unread(Path(data))
             if unread:
                 plan.update(ok=False, reason=unread)
+    elif kind == IMAGE:                                      # FEAT-15: a LoRA of a diffusion UNet
+        from engine.domains.science.mlresearch.training.kinds import image_data, image_plan
+
+        base = path_of(args.get("base_model"), "diffusers model folder (model_index.json)")
+        model = await asyncio.to_thread(image_data.read_pipeline, base)
+        python = env.python
+        packages = await asyncio.to_thread(lora.package_versions, python, image_plan.REQUIRED) if python else {}
+        hardware = (await asyncio.to_thread(lora.detect_hardware, python or training_python(settings))).to_dict()
+        dataset = await asyncio.to_thread(image_data.facts, data)
+        plan = image_plan.plan(model, dataset, hardware, python, packages, epochs=int(args.get("epochs") or 0),
+                               rank=int(args.get("rank") or image_plan.DEFAULT_RANK), seed=seed,
+                               keep_checkpoints=keep, overhead_mb=float(ml.overhead_mb),
+                               learning_rate=hyper.get("learning_rate"))
+        output_mb = max(50.0, plan["estimated_disk_mb"] / 2)
     else:
         base, why = voice_plan.base_checkpoint(args.get("base_model") and path_of(args.get("base_model"),
                                                                                     "voice checkpoint"))

@@ -125,7 +125,7 @@ async def export(args: dict, context: ToolContext) -> ToolResult:
     if kind != kinds.LORA:                                          # UNS-28: an embedding model / a voice
         return await kind_export(kind, run_dir, args, context)
     from_checkpoint = str(args.get("checkpoint") or "final").strip().lower() != "final"
-    if not from_checkpoint and not (run_dir / files.ADAPTER / "adapter_config.json").is_file():
+    if not from_checkpoint and files.final_weights(run_dir) is None:     # an adapter, or a full model (FEAT-14)
         status = files.read_json(run_dir / files.RUN).get("status") or files.WAITING
         return ToolResult.failure(f"{run_dir.name} has no adapter yet (it is {status}): export a finished run, or "
                                   "one of its checkpoints (finetune_read checkpoints)")

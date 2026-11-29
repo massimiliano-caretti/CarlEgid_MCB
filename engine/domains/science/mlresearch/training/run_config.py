@@ -27,7 +27,7 @@ NAME = re.compile(r"^[\w][\w.-]{0,63}$")
 RUN_KEYS = {"base_model": str, "data": str, "rank": int, "epochs": int, "max_seq": int, "seed": int, "name": str,
             "log_to": str,                         # UNS-10: none | tensorboard | wandb_offline | both
             "kind": str, "consent": str, "voice_name": str, "voice_language": str}     # UNS-28 (training/kinds)
-CHOICES = {"kind": ("lora", "embedding", "voice"), "consent": ("own", "given")}
+CHOICES = {"kind": ("lora", "embedding", "voice", "vision"), "consent": ("own", "given")}
 SECTION = "hyperparameters"
 
 
@@ -53,7 +53,7 @@ def validate(mapping: object) -> dict:
         elif key == "log_to" and value not in run_logging.TARGETS:
             problems.append(f"log_to: one of {', '.join(run_logging.TARGETS)}")
         elif key in CHOICES and value not in CHOICES[key]:
-            problems.append(f"{key}: one of {', '.join(CHOICES[key])}" + (" (vision: on hold)" if key == "kind" else ""))
+            problems.append(f"{key}: one of {', '.join(CHOICES[key])}")
         else:
             args[key] = value.strip() if isinstance(value, str) else value
     if mapping.get("format") not in (None, FORMAT):

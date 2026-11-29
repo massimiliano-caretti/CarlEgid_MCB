@@ -375,6 +375,12 @@ export function startGalleryEntry(sidebar) {
       ...options, onOpenChat: (id) => sidebar.handlers.onSelect(id) })) });
 }
 
+/** More > Channels (FEAT-18): team_channels_page.js at the first click (or #/channels); every signed-in account. */
+export function startTeamChannelsEntry(sidebar) {
+  startPageEntry(sidebar, { id: "open-team-channels", hash: "#/channels", everyone: true,
+    load: (client, options) => import("./team_channels_page.js").then((m) => m.openTeamChannelsPage(client, options)) });
+}
+
 // ---------------------------------------------------------------------------------------------- the palette
 
 /** Ctrl+P (the user's own key when rebound) and More > Command palette open command_palette.js, loaded on first use. */
@@ -440,6 +446,7 @@ export function startAppShell(sidebar) {
   startApiMonitorEntry(sidebar);
   startDataBuilderEntry(sidebar);
   startGalleryEntry(sidebar);
+  startTeamChannelsEntry(sidebar);
   startCommandPalette(sidebar);
   startMediaStudioEntry(sidebar);
   startModelHubEntry(sidebar);

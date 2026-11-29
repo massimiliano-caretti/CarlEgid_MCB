@@ -101,6 +101,7 @@
     "js/components/training_kind_results.js",
     "js/components/api_monitor_view.js",
     "js/components/api_monitor_page.js",
+    "js/components/team_channels_page.js",
     "js/components/data_builder_api.js",
     "js/components/data_builder_editor.js",
     "js/components/data_builder_results.js",

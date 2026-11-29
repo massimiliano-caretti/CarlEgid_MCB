@@ -64,10 +64,14 @@ async def _facts(args: dict, context: ToolContext) -> dict:
     base = _existing(args.get("base_model"), context, "base model folder")
     data = _existing(args.get("data"), context, "data folder (train.jsonl / validation.jsonl)")
     objective = hyper.get("objective")
-    if objective in ("dpo", "orpo", "kto", "cpt"):          # FEAT-9 / 13 pairs or marked answers, FEAT-12 text
+    if objective in ("dpo", "orpo", "kto", "cpt", "grpo"):  # FEAT-9 / 13 pairs, marked answers, 12 text, 11 checks
         report = await asyncio.to_thread(_script_check, objective, data)
         if report["problems"]:
             raise ValueError(f"{objective.upper()} data: " + "; ".join(report["problems"]))
+    elif await asyncio.to_thread(lambda: _script("vision").is_vision_folder(base)):   # FEAT-10: images in the folder
+        report = await asyncio.to_thread(_script_check, "vision", data)
+        if report["problems"]:
+            raise ValueError("image-text data: " + "; ".join(report["problems"]))
     await asyncio.to_thread(_scanned, base, _sandbox(context).settings)        # UNS-23: before anything loads it
     lora = await asyncio.to_thread(load_train_lora)
     python = training_python(_sandbox(context).settings)
@@ -103,16 +107,22 @@ CPT_WINDOW = 2048                                           # FEAT-12: the plann
 
 
 def _script_check(objective: str, data: Path) -> dict:
-    """The data check of scripts/training/lora_dpo.py, lora_prefs.py or lora_cpt.py (loaded once, standard library
-    only)."""
+    """The data check of scripts/training/lora_dpo.py, lora_prefs.py, lora_cpt.py, lora_grpo.py or lora_vision.py
+    (loaded once, standard library only)."""
+    script, check = {"dpo": ("dpo", "check_data"), "orpo": ("dpo", "check_data"), "kto": ("prefs", "check_kto"),
+                     "cpt": ("cpt", "check_data"), "grpo": ("grpo", "check_data"),
+                     "vision": ("vision", "check_data")}[objective]
+    return getattr(_script(script), check)(data)
+
+
+def _script(script: str):
+    """scripts/training/lora_<script>.py, loaded once by that name (lora_prefs imports lora_dpo by it)."""
     import importlib.util
     import sys
 
     from engine.domains.science.mlresearch import TRAIN_LORA
 
-    script, check = {"dpo": ("dpo", "check_data"), "orpo": ("dpo", "check_data"), "kto": ("prefs", "check_kto"),
-                     "cpt": ("cpt", "check_data")}[objective]
-    name = f"lora_{script}"                                 # lora_prefs imports lora_dpo by this name
+    name = f"lora_{script}"
     if str(TRAIN_LORA.parent) not in sys.path:
         sys.path.append(str(TRAIN_LORA.parent))
     if name not in sys.modules:
@@ -120,7 +130,7 @@ def _script_check(objective: str, data: Path) -> dict:
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
         spec.loader.exec_module(module)
-    return getattr(sys.modules[name], check)(data)
+    return sys.modules[name]
 
 
 def _dpo_data(data: Path) -> dict:
@@ -161,7 +171,7 @@ async def plan(args: dict, context: ToolContext) -> ToolResult:
     from engine.domains.science.mlresearch.training import kinds
 
     args = await asyncio.to_thread(_configured, args, context)
-    kind = kinds.kind_of(args)                                      # UNS-28: ValueError for vision (on hold)
+    kind = kinds.kind_of(args)                                      # UNS-28 (vision: the LoRA path, FEAT-10)
     if kind != kinds.LORA:
         from engine.domains.science.mlresearch.training.kinds import kind_runs
 
@@ -237,7 +247,7 @@ async def start(tool: Any, args: dict, context: ToolContext) -> ToolResult:
     from engine.domains.science.mlresearch.training import kinds
 
     args = await asyncio.to_thread(_configured, args, context)
-    kind = kinds.kind_of(args)                                      # UNS-28: embedding / voice runs
+    kind = kinds.kind_of(args)                                      # UNS-28: embedding / voice / image runs
     if kind != kinds.LORA:
         from engine.domains.science.mlresearch.training.kinds import kind_runs
 

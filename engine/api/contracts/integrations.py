@@ -173,6 +173,20 @@ class SteeringStatus(Contract):
     worker: dict[str, Any]
 
 
+class SteeredModelView(Contract):
+    """PUT /api/steering/models: the saved model (engine/llm/activation_steering/backend/models.py SteeredModel), its
+    live scales, its folder's facts and why it cannot load yet (error). FEAT-3: a run's adapter or model too."""
+
+    name: str
+    path: str
+    direction: str
+    quantization: str
+    device: str
+    scales: Any
+    error: str | None
+    folder: dict[str, Any] | None
+
+
 class SteeringScale(Contract):
     """GET / POST /api/steering/scale: the live scale of a steered model and its defaults."""
 

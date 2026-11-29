@@ -12,6 +12,10 @@ is ever put to use by itself.
               copies it into the voices store, <data_dir>/voices/<user>/trained/<name>.onnx with its record (the
               consent declaration, the run, the base), never over an existing voice. It speaks only when it is
               chosen: the settings line speech.tts_voices is given, nothing is changed
+  image       FEAT-15: the trained adapter (<run>/lora: the diffusers file and the kohya-format file ComfyUI's LoRA
+              loaders read), the before / after samples and the denoising loss before / after. run: true (asked)
+              copies the ComfyUI file into CarlEgid's own folder <data_dir>/training/image_loras, never into
+              ComfyUI's (shared, read only here): ComfyUI reads it once its extra_model_paths.yaml names that folder
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.domains.science.mlresearch.training import run_files as files
-from engine.domains.science.mlresearch.training.kinds import EMBEDDING
+from engine.domains.science.mlresearch.training.kinds import EMBEDDING, IMAGE
 
 MODEL, VOICE_DIR, RETRIEVAL = "model", "voice", "retrieval.json"
 NO_SWAP = ("CarlEgid's embedding model is never swapped by itself: the memories, the knowledge index and the workflow "
@@ -107,7 +111,38 @@ def voice_export(run_dir: Path, args: dict, settings: Any, user_id: str | None) 
     return result
 
 
+IMAGE_LORAS = "image_loras"
+
+
+def image_export(run_dir: Path, args: dict, settings: Any) -> dict:
+    """FEAT-15: the trained image adapter, how ComfyUI and diffusers use it; run: true copies it into CarlEgid's
+    own LoRA folder (never ComfyUI's), never over an existing file."""
+    summary = files.read_json(Path(run_dir) / files.METRICS / "image.json")
+    found = summary.get("files") or {}
+    comfy = Path(str(found.get("comfyui") or ""))
+    if not found or not comfy.is_file():
+        raise ValueError(f"{Path(run_dir).name} has no trained adapter yet (it is "
+                         f"{files.read_json(Path(run_dir) / files.RUN).get('status') or 'not finished'})")
+    folder = Path(settings.paths.data_dir) / "training" / IMAGE_LORAS
+    name = str(args.get("name") or comfy.stem.replace("_comfyui", ""))
+    target = folder / f"{name}.safetensors"
+    paths = f"carlegid:\n    loras: {folder}"
+    result = _out("image_lora", name, [], False, lora=str(comfy), diffusers=str(found.get("diffusers") or ""),
+                  target=str(target), comfyui_paths=paths, samples=summary.get("samples") or {},
+                  probe_loss=summary.get("probe_loss") or {}, disk_mb=round(comfy.stat().st_size / 1024 / 1024, 1))
+    if not args.get("run"):
+        return result
+    if target.exists():
+        raise ValueError(f"{target.name} is already in {folder}: nothing is replaced (export with another name)")
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(comfy, target)
+    result.update(ran=True, stored=True)
+    return result
+
+
 def export(kind: str, run_dir: Path, args: dict, settings: Any, user_id: str | None) -> dict:
+    if kind == IMAGE:
+        return image_export(run_dir, args, settings)
     return embedding_export(run_dir, args, settings) if kind == EMBEDDING else \
         voice_export(run_dir, args, settings, user_id)
 
@@ -115,6 +150,17 @@ def export(kind: str, run_dir: Path, args: dict, settings: Any, user_id: str | N
 
 def describe(data: dict) -> str:
     """The export's answer in one paragraph."""
+    if data["route"] == "image_lora":
+        loss = data.get("probe_loss") or {}
+        measured = (f" Denoising loss on the examples {loss['before']:.4f} -> {loss['after']:.4f}."
+                    if loss.get("before") is not None and loss.get("after") is not None else "")
+        where = (f"copied to {data['target']}" if data["ran"] else f"ready ({data['lora']}; run: true copies it to "
+                 f"{data['target']})")
+        sample = (f" Samples: {data['samples']['before']} and {data['samples']['after']}."
+                  if data.get("samples", {}).get("after") else "")
+        return (f"Image adapter {data['name']} {where}.{measured}{sample} In ComfyUI: a LoraLoader node, once "
+                f"extra_model_paths.yaml has: {data['comfyui_paths']} (CarlEgid never writes ComfyUI's folders). "
+                f"With diffusers: pipe.load_lora_weights('{Path(data['diffusers']).parent}').")
     if data["route"] == "voice_store":
         where = "stored in the voices store" if data["ran"] else "ready for the voices store (run: true stores it)"
         return f"Voice {data['name']} {where}: {data['target']}. To speak with it: {data['choose']}."

@@ -31,11 +31,14 @@ def _size(path: Path) -> int:
 def _row(run: dict, run_dir: Path) -> dict[str, Any]:
     plan = files.read_json(run_dir / files.PLAN)
     adapter = run_dir / files.ADAPTER
+    whole = files.final_weights(run_dir)                       # FEAT-14: a full fine-tuning's model
+    whole = whole if whole is not None and whole.name == files.MODEL else None
     ggufs = sorted(run_dir.glob("export/**/*.gguf"))[:MAX_GGUF] if (run_dir / "export").is_dir() else []
     return {"handle": run["handle"], "status": run.get("status"), "step": run.get("step"), "loss": run.get("loss"),
             "base_model": str(plan.get("base_model") or ""), "data": str(plan.get("data_dir") or ""),
             "method": str((plan.get("plan") or {}).get("method") or ""), "run_dir": str(run_dir),
             "adapter": {"path": str(adapter), "size": _size(adapter)} if adapter.is_dir() else None,
+            "full_model": {"path": str(whole), "size": _size(whole)} if whole is not None else None,
             "models": [{"path": str(path), "name": path.name, "size": _size(path)} for path in ggufs],
             "ollama": run.get("export")}
 
@@ -47,6 +50,6 @@ def listing(services: ToolTurn) -> list[dict[str, Any]]:
     for run in page_bridge.run_rows(services):
         run_dir = root / run["handle"]
         row = _row(run, run_dir)
-        if row["adapter"] or row["models"] or row["ollama"] or run.get("status") in files.ACTIVE:
+        if row["adapter"] or row["full_model"] or row["models"] or row["ollama"] or run.get("status") in files.ACTIVE:
             rows.append(row)
     return rows

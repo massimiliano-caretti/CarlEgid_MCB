@@ -36,12 +36,29 @@ function publishButton(client, item) {
     onclick: async () => (await import("./model_hub_publish.js")).openPublish(client, item) });
 }
 
+/** FEAT-3: the run's adapter or model chatted with in its own format (the PyTorch worker, no direction). */
+function chatButton(client, name, path) {
+  return el("button.button.small", { type: "button", text: t("Chat with it"), title: t("Adds it to the model list: it loads in the training Python at the first message"),
+    onclick: async () => {
+      try {
+        const saved = await client.request("/api/steering/models", { method: "PUT", body: { name, path } });
+        showToast(t("{name} is in the model list", { name: saved.name }));
+      } catch (error) { showToast(error.message, { error: true }); }
+    } });
+}
+
 function runItem(run, client) {
   const parts = [];
   const about = { base_model: run.base_model, method: run.method };
   if (run.adapter) {
     parts.push(el("li", {}, [t("LoRA adapter: {path} ({size})", { path: run.adapter.path, size: bytes(run.adapter.size) }), " ",
-      publishButton(client, { ...about, source: run.adapter.path, kind: "model", name: `${run.handle}-lora`, adapter: true })]));
+      publishButton(client, { ...about, source: run.adapter.path, kind: "model", name: `${run.handle}-lora`, adapter: true }), " ",
+      chatButton(client, run.handle, run.adapter.path)]));
+  }
+  if (run.full_model) {   // FEAT-14: a full fine-tuning's whole model
+    parts.push(el("li", {}, [t("Fully fine-tuned model: {path} ({size})", { path: run.full_model.path, size: bytes(run.full_model.size) }), " ",
+      publishButton(client, { ...about, source: run.full_model.path, kind: "model", name: `${run.handle}-full` }), " ",
+      chatButton(client, run.handle, run.full_model.path)]));
   }
   for (const model of run.models || []) {
     parts.push(el("li", {}, [t("Model file: {path} ({size})", { path: model.path, size: bytes(model.size) }), " ",

@@ -270,9 +270,11 @@ LORA = {"base_model": text("Local Hugging Face model folder"),
         "log_to": {"type": "string", "enum": ["none", "tensorboard", "wandb_offline", "both"],
                    "description": "Training logs in the run folder"},
         **hyperparams.schema_properties(),
-        # UNS-28: other kinds of run (training/kinds): an embedding model on pairs, a Piper voice on recordings
-        "kind": text("lora (default), embedding (base_model: sentence-embedding folder, data: pairs) or voice "
-                     "(base_model: Piper .ckpt, data: clips + transcripts)", enum=["lora", "embedding", "voice"]),
+        # UNS-28: other kinds of run (training/kinds): an embedding model on pairs, a Piper voice on recordings;
+        # FEAT-15 image (a diffusion LoRA), FEAT-10 vision (a LoRA of a vision-language model)
+        "kind": text("lora (default), embedding (sentence-embedding folder, pairs), voice (Piper .ckpt, clips), "
+                     "image (diffusers folder, captioned images) or vision", enum=["lora", "embedding", "voice",
+                                                                                   "image", "vision"]),
         "consent": text("voice: own (your voice) or given (the person agreed); required", enum=["own", "given"]),
         "voice_name": text("voice: name in the voices store"),
         "voice_language": text("voice: espeak-ng language (it, en-us...)")}

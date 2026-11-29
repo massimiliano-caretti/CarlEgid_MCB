@@ -14,6 +14,8 @@ in settings.yaml.
                                               signed-in account that asked to link it, else (create_accounts on, the
                                               e-mail verified and in an allowed domain) a new ordinary account; never
                                               the owner's role, never an account matched by name or e-mail alone
+                                              (save the one the same provider provisioned by SCIM for that verified
+                                              e-mail, scim.py); a disabled account never signs in
 
 The provider's addresses come from its discovery document (<issuer>/.well-known/openid-configuration), whose issuer
 must be exactly the configured one; every request passes the owner-typed rule of the SSRF guard (a provider on the
@@ -67,16 +69,12 @@ def public_state(settings: Any) -> dict[str, Any]:
 
 
 def _secret(settings: Any) -> str:
-    import os
+    """The variable, else data/secrets/oidc_client_secret (sealed at rest when the owner's switch is on); "" = a
+    public client (PKCE only)."""
+    from engine.integrations.channels.common import SecretStore
 
     variable = str(options(settings).get("secret_env_var") or "CARLEGID_OIDC_CLIENT_SECRET")
-    if os.environ.get(variable):
-        return os.environ[variable].strip()
-    path = Path(settings.paths.data_dir) / "secrets" / SECRET_FILE
-    try:
-        return path.read_text(encoding="utf-8").strip()
-    except OSError:
-        return ""                                        # a public client (PKCE only)
+    return SecretStore(Path(settings.paths.data_dir) / "secrets", SECRET_FILE, variable).token()
 
 
 async def _get(url: str) -> Any:
@@ -210,12 +208,21 @@ def account(services: ConversationStorage, settings: Any, claims: dict[str, Any]
     rows = database.query("SELECT user_id FROM oidc_identities WHERE issuer = ? AND subject = ?", (issuer, subject))
     if rows:
         user = services.users.get(rows[0]["user_id"])
+        if user is not None and user.get("disabled"):
+            raise OidcProblem("this account is disabled: ask the owner")
         if user is not None:
             return user
+    provisioned = None
+    if not link_user and claims.get("email_verified") is True and claims.get("email"):
+        from engine.security.auth.scim import user_for_email          # the account this provider provisioned
+
+        provisioned = user_for_email(services, str(claims["email"]))
     if link_user:
         user = services.users.get(link_user)
         if user is None:
             raise OidcProblem("the account to link no longer exists")
+    elif provisioned is not None:
+        user = provisioned
     elif options(settings).get("create_accounts") is True and _domain_allowed(settings, claims):
         base = USERNAME.sub("", str(claims.get("preferred_username") or claims.get("email", "").split("@")[0]))[:24]
         base = base if len(base) >= 3 else f"user{base}"
@@ -227,6 +234,8 @@ def account(services: ConversationStorage, settings: Any, claims: dict[str, Any]
                                        str(claims.get("name") or claims.get("preferred_username") or name)[:60])
     else:
         raise OidcProblem("no CarlEgid account is linked to this identity: ask the owner")
+    if user.get("disabled"):
+        raise OidcProblem("this account is disabled: ask the owner")
     with database.transaction() as conn:
         conn.execute("INSERT OR REPLACE INTO oidc_identities (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)",
                      (issuer, subject, user["id"], utc_now_iso()))

@@ -42,6 +42,13 @@ def merge(base: Path, adapter: Path, out: Path) -> dict:
 
     config = json.loads((base / "config.json").read_text(encoding="utf-8"))
     dtype = merged_dtype(config)
+    vision = isinstance(config.get("vision_config"), dict)          # FEAT-10: a vision-language model
+    if vision:
+        try:
+            from transformers import AutoModelForImageTextToText as AutoModelForCausalLM  # noqa: N814
+        except ImportError:
+            from transformers import AutoModelForVision2Seq as AutoModelForCausalLM  # noqa: N814
+        from transformers import AutoProcessor as AutoTokenizer  # noqa: N814
     model = AutoModelForCausalLM.from_pretrained(str(base), local_files_only=True, low_cpu_mem_usage=True,
                                                  **{dtype_argument(transformers.__version__): getattr(torch, dtype)})
     merged = PeftModel.from_pretrained(model, str(adapter), is_trainable=False).merge_and_unload()

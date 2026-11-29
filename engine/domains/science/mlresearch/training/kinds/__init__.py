@@ -11,26 +11,30 @@ queue, supervisor (heat guard, time / energy / step caps, the chat's VRAM first,
   voice      fine-tuning of a local TTS voice on recorded clips with their transcripts, a declaration of consent
              always (voice_plan.py, scripts/training/voice_worker.py); the voice goes to the voices store and speaks
              only when it is chosen
-  vision     ON HOLD (I213 G; TODO_LIST UNS-28 and UNS-8): refused with that reason, nothing of it is built
+  image      FEAT-15: a LoRA of a Stable Diffusion 1.x / 2.x or SDXL UNet for a style or a recurring subject, from
+             captioned images (image_data.py, image_plan.py, scripts/training/image_worker.py); used in ComfyUI or
+             through diffusers, never put to use by itself
+  vision     FEAT-10: the LoRA / QLoRA path itself with a vision-language base model and image-text examples
+             (scripts/training/lora_vision.py recognises the model by its config); the kind is a name for lora
 
-Every module here that the training Python imports (pairs.py, voice_data.py) uses the standard library only.
+Every module here that the training Python imports (pairs.py, voice_data.py, image_data.py) uses the standard
+library only.
 """
 
 from __future__ import annotations
 
-LORA, EMBEDDING, VOICE, VISION = "lora", "embedding", "voice", "vision"
-KINDS = (LORA, EMBEDDING, VOICE)
-ON_HOLD = {VISION: "vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built"}
+LORA, EMBEDDING, VOICE, VISION, IMAGE = "lora", "embedding", "voice", "vision", "image"
+KINDS = (LORA, EMBEDDING, VOICE, IMAGE)
+ALIASES = {VISION: LORA}                    # FEAT-10: a vision-language model trains on the LoRA path
 SCRIPT = "train_kinds.py"                   # scripts/training/: the supervisor and the workers of the other kinds
 
 
 def kind_of(args: dict) -> str:
-    """The run's kind from its arguments (absent = lora); ValueError for an unknown kind or one on hold."""
+    """The run's kind from its arguments (absent = lora, vision = lora); ValueError for an unknown kind."""
     kind = str((args or {}).get("kind") or LORA).strip().lower()
-    if kind in ON_HOLD:
-        raise ValueError(ON_HOLD[kind])
+    kind = ALIASES.get(kind, kind)
     if kind not in KINDS:
-        raise ValueError(f"kind: one of {', '.join(KINDS)} ({VISION}: on hold)")
+        raise ValueError(f"kind: one of {', '.join(KINDS)}, {VISION} (a LoRA of a vision-language model)")
     return kind
 
 

@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.integrations import SteeringScale, SteeringStatus
+from engine.api.contracts.integrations import SteeredModelView, SteeringScale, SteeringStatus
 from engine.api.dependencies import get_services, require_owner
 from engine.security.auth.access_policy import Access
 from engine.core import stream_events
@@ -105,7 +105,7 @@ async def probe_environment(services: ModelAccess = Depends(get_services)):
     return await _backend(services).probe(refresh=True)
 
 
-@router.put("/models")
+@router.put("/models", **typed(SteeredModelView))
 async def save_model(body: SteeredModelRequest, services: ModelAccess = Depends(get_services)):
     backend = _backend(services)
     data = body.model_dump(exclude={"previous_name"})

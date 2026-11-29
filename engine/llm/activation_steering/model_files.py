@@ -3,7 +3,9 @@ Torch-free reading of a Hugging Face model folder (config.json, tokenizer files,
 
 Used by the engine to validate a steered model before any worker is started: layer count and
 hidden size (direction file shape), chat-template features (tools, enable_thinking), weight size
-(VRAM estimate).
+(VRAM estimate). FEAT-3: a LoRA adapter folder (adapter_config.json, a fine-tuning run's adapter) is read as its
+local base model plus the adapter, which the worker applies at load (the chat with a model in its own format,
+before any export).
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ class ModelFolder:
     torch_dtype: str = ""
     has_tools: bool = False
     has_thinking: bool = False
+    base: str = ""                          # FEAT-3: an adapter folder's local base model ("" = a whole model)
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -78,8 +81,33 @@ def _chat_template(folder: Path) -> str:
     return "\n".join(texts)
 
 
+def adapter_base(folder: Path) -> Path | None:
+    """The local base folder of a LoRA adapter folder (None: not an adapter); ModelFolderError when unusable."""
+    adapter = folder / "adapter_config.json"
+    if (folder / "config.json").is_file() or not adapter.is_file():
+        return None
+    try:
+        base = Path(str(json.loads(adapter.read_text(encoding="utf-8")).get("base_model_name_or_path") or ""))
+    except ValueError as exc:
+        raise ModelFolderError(f"{adapter}: invalid JSON ({exc})") from exc
+    base = base.expanduser()
+    if not base.is_absolute() or not (base / "config.json").is_file():
+        raise ModelFolderError(f"{folder}: an adapter whose base {base} is not a local model folder (nothing is "
+                               "downloaded)")
+    return base
+
+
 def read_model_folder(path: str | Path) -> ModelFolder:
     folder = Path(path).expanduser()
+    base = adapter_base(folder)
+    if base is not None:                                  # FEAT-3: the base's facts, the adapter's own template
+        found = read_model_folder(base)
+        template = _chat_template(folder) or ""
+        adapter = sum(f.stat().st_size for f in folder.glob("adapter_model*"))
+        return ModelFolder(**{**found.to_dict(), "architectures": found.architectures, "path": str(folder),
+                              "weight_bytes": found.weight_bytes + adapter, "base": str(base),
+                              "has_tools": found.has_tools or "tools" in template,
+                              "has_thinking": found.has_thinking or "enable_thinking" in template})
     config_file = folder / "config.json"
     if not config_file.is_file():
         raise ModelFolderError(f"{folder}: config.json not found (expected a Hugging Face model folder)")

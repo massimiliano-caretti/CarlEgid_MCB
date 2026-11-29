@@ -74,6 +74,8 @@ async def delete_account_and_data(services: AccountData, runner: "ChatRunner", u
             conn.execute("DELETE FROM permission_grants WHERE user_id = ?", (user_id,))
         if "user_group_members" in existing:          # FEAT-19: out of every group
             conn.execute("DELETE FROM user_group_members WHERE user_id = ?", (user_id,))
+        if "team_channel_members" in existing:        # FEAT-18: out of every team channel
+            conn.execute("DELETE FROM team_channel_members WHERE user_id = ?", (user_id,))
         if "oidc_identities" in existing:             # FEAT-20: its identity provider links
             conn.execute("DELETE FROM oidc_identities WHERE user_id = ?", (user_id,))
         if set(COLLECTION_TABLES) <= existing:

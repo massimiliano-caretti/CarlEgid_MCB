@@ -127,13 +127,16 @@ def collate_kto(batch: list[dict], pad: int, torch: Any) -> dict:
     return {"input_ids": torch.tensor([item["ids"] + [pad] * (width - len(item["ids"])) for item in batch]),
             "attention_mask": torch.tensor([[1] * len(item["ids"]) + [0] * (width - len(item["ids"])) for item in batch]),
             "answer_mask": torch.tensor([item["mask"] + [0] * (width - len(item["mask"])) for item in batch]),
-            "good": torch.tensor([item["good"] for item in batch])}
+            "good": torch.tensor([item["good"] for item in batch]),
+            **({"reference": torch.tensor([item["reference"] for item in batch])} if "reference" in batch[0] else {})}
 
 
 def kto_loss(model: Any, inputs: dict, beta: float, torch: Any) -> tuple[Any, dict[str, float]]:
     policy, _ = _answer_stats(model, inputs, torch)
-    with torch.no_grad(), model.disable_adapter():
-        reference, _ = _answer_stats(model, inputs, torch)
+    reference = inputs.get("reference")                       # FEAT-14: computed once before a full fine-tuning
+    if reference is None:
+        with torch.no_grad(), model.disable_adapter():
+            reference, _ = _answer_stats(model, inputs, torch)
     ratio = policy - reference
     point = ratio.detach().mean().clamp(min=0)
     good = inputs["good"].bool()

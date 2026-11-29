@@ -13,7 +13,7 @@ Native tool-call markers checked in the template: `to=functions`, `<|call|>`; te
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | gpt-oss:20b | 131,072 | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton: no kernel patched (only model types `llama`, `qwen2`, `qwen3`, `mistral`), its PyTorch path | code |
-| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | - |
 | audio | none in the guide | - | - | - | - |
 | embedding | none in the guide | - | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder | code |
 
@@ -24,7 +24,7 @@ Native tool-call markers checked in the template: `tool▁call`, `tool_call`; te
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | none in the guide | - | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton: no kernel patched (only model types `llama`, `qwen2`, `qwen3`, `mistral`), its PyTorch path | code |
-| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | - |
 | audio | none in the guide | - | - | - | - |
 | embedding | none in the guide | - | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder | code |
 
@@ -35,7 +35,7 @@ Native tool-call markers checked in the template: `[TOOL_CALLS]`; text formats r
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | devstral:24b | 131,072 | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton kernels on model types `mistral` | code |
-| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | - |
 | audio | none in the guide | - | - | - | - |
 | embedding | none in the guide | - | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder | code |
 
@@ -46,7 +46,7 @@ Native tool-call markers checked in the template: `<|tool_call|>`, `functools`, 
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | none in the guide | - | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton: no kernel patched (only model types `llama`, `qwen2`, `qwen3`, `mistral`), its PyTorch path | code |
-| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | - |
 | audio | none in the guide | - | - | - | - |
 | embedding | none in the guide | - | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder | code |
 
@@ -57,7 +57,7 @@ Native tool-call markers checked in the template: `tool_call`, `tool_code`, `<st
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | gemma3:4b, gemma3:12b | 131,072 | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton: no kernel patched (only model types `llama`, `qwen2`, `qwen3`, `mistral`), its PyTorch path | code |
-| vision | gemma3:4b, gemma3:12b | 131,072 | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | gemma3:4b, gemma3:12b | 131,072 | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | code |
 | audio | none in the guide | - | - | - | - |
 | embedding | none in the guide | - | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder; the Ollama GGUF cannot be trained, its weights: embeddinggemma -> google/embeddinggemma-300m | code |
 
@@ -68,7 +68,7 @@ Native tool-call markers checked in the template: `<tool_call>`; text formats re
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | qwen3.5:4b, qwen3:8b, qwen3:4b, qwen3:1.7b, qwen3-coder:30b, qwen2.5-coder:14b, qwen2.5-coder:7b, qwen2.5-coder:1.5b, qwen3-vl:8b, qwen2.5vl:7b, qwen2.5vl:3b | 262,144 | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton kernels on model types `qwen2`, `qwen3` | **measured**: QLoRA of Qwen3-1.7B on NVIDIA GeForce RTX 3070 Laptop GPU, backends `peft`, `carlegid`, `liger`, `unsloth`, `carlegid_triton`; everything else code |
-| vision | qwen3.5:4b, qwen3-vl:8b, qwen2.5vl:7b, qwen2.5vl:3b | 262,144 | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | qwen3.5:4b, qwen3-vl:8b, qwen2.5vl:7b, qwen2.5vl:3b | 262,144 | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | code |
 | audio | qwen3tts | - | qwen3tts (voice clone engine) | qwen3tts: not trainable (the qwen_tts package is inference only (its repository's fine-tuning scripts are not installed)) | code |
 | embedding | qwen3-embedding:0.6b | 32,768 | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder; the Ollama GGUF cannot be trained, its weights: qwen3-embedding -> Qwen/Qwen3-Embedding-0.6B | code |
 
@@ -79,7 +79,7 @@ Native tool-call markers checked in the template: `<|python_tag|>`, `"parameters
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | llama3.2:3b, llama3.2-vision:11b | 131,072 | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton kernels on model types `llama` | code |
-| vision | llama3.2-vision:11b | 131,072 | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | llama3.2-vision:11b | 131,072 | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | code |
 | audio | none in the guide | - | - | - | - |
 | embedding | none in the guide | - | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder | code |
 
@@ -90,7 +90,7 @@ Native tool-call markers checked in the template: none; text formats recovered: 
 | Modality | Models (guide / engines) | Max context | Inference | Fine-tuning | Status |
 | --- | --- | --- | --- | --- | --- |
 | text | none in the guide | - | Ollama; llama-server (GGUF, opt-in per model); MLX folders (macOS Apple silicon only, model_folders.mlx: off); OpenAI-compatible endpoints (remote_models.enabled: off, the chat leaves this computer) | LoRA; QLoRA where bitsandbytes has a 4-bit backend; chunked loss unless the config transforms the logits; carlegid_triton: no kernel patched (only model types `llama`, `qwen2`, `qwen3`, `mistral`), its PyTorch path | code |
-| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | on hold: vision fine-tuning is on hold (I213 G, TODO_LIST UNS-28): nothing of it is built | - |
+| vision | none in the guide | - | Ollama (vision models); llama-server with the model's mmproj (llamacpp.vision: on); a remote endpoint declared with vision | LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py) | - |
 | audio | piper, kokoro, chatterbox, whisperspeech, whisperspeech_medium | - | piper (CarlEgid voice); kokoro (CarlEgid voice); chatterbox (voice clone engine); whisperspeech (voice clone engine); whisperspeech_medium (voice clone engine) | piper: fine-tune from a checkpoint (rhasspy/piper-checkpoints); kokoro: not trainable (Kokoro's training code is not published); chatterbox: not trainable (chatterbox-tts is inference only); whisperspeech: no fine-tuning path in the code; whisperspeech_medium: no fine-tuning path in the code | code |
 | embedding | bge-m3, nomic-embed-text | 8,192 | Ollama | embedding run (contrastive; full or LoRA) on a local sentence-transformers folder or encoder; the Ollama GGUF cannot be trained, its weights: bge-m3 -> BAAI/bge-m3, nomic-embed-text -> nomic-ai/nomic-embed-text-v1.5, mxbai-embed-large -> mixedbread-ai/mxbai-embed-large-v1, all-minilm -> sentence-transformers/all-MiniLM-L6-v2, snowflake-arctic-embed -> Snowflake/snowflake-arctic-embed-l, granite-embedding -> ibm-granite/granite-embedding-278m-multilingual | code |
 
@@ -154,7 +154,7 @@ From scripts/training/lora_backends.py (the fallback texts are the notes it writ
 | `fp32_residual` | off | fixes the bf16 drift of the plain path (0.032 -> 0.005), but with the fused steps the bf16 residual is closer to fp32 truth (0.0038 vs 0.0053) and 8-12% faster: OFF |
 | `offload` | on | peak 2127 -> 1819 MB (fp32 residual), 1759 MB (bf16), -2.6% speed |
 
-Other kinds: embedding runs take a sentence-transformers folder (one of `modules.json`, `config_sentence_transformers.json`, `sentence_bert_config.json`) or an encoder of model type `bert`, `camembert`, `deberta-v2`, `distilbert`, `electra`, `gte`, `modernbert`, `mpnet`, `new`, `nomic_bert`, `roberta`, `xlm-roberta`; voice runs fine-tune piper only; vision fine-tuning is on hold.
+Other kinds: embedding runs take a sentence-transformers folder (one of `modules.json`, `config_sentence_transformers.json`, `sentence_bert_config.json`) or an encoder of model type `bert`, `camembert`, `deberta-v2`, `distilbert`, `electra`, `gte`, `modernbert`, `mpnet`, `new`, `nomic_bert`, `roberta`, `xlm-roberta`; voice runs fine-tune piper only; vision runs are a LoRA / QLoRA of a vision-language model (FEAT-10).
 
 ## Measured on this machine
 

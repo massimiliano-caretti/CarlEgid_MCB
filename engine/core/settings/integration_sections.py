@@ -175,6 +175,13 @@ class UsagePricesSection:
 
 
 @dataclass
+class ScimSection:
+    """integrations.scim (FEAT-20): the identity provider creates, updates and disables accounts and groups."""
+    enabled: bool = False
+    token_env_var: str = "CARLEGID_SCIM_TOKEN"     # or data/secrets/scim_token (at least 32 characters)
+
+
+@dataclass
 class OidcSection:
     """integrations.oidc (FEAT-20): sign-in with the company's identity provider; the secret never here."""
     enabled: bool = False
@@ -295,7 +302,7 @@ INTEGRATION_SECTIONS: dict[str, type] = {
     "discord": DiscordSection, "matrix": MatrixSection, "signal": SignalSection, "email": EmailChannelSection,
     "slack": SlackSection, "teams": TeamsSection, "linear": LinearSection,
     "forge": ForgeSection, "forge_watch": ForgeWatchSection, "webhooks": WebhooksSection, "triggers": TriggersSection,
-    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "oidc": OidcSection,
+    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "oidc": OidcSection, "scim": ScimSection,
     "mcp_serve": McpServeSection, "mcp_bridge": McpBridgeSection, "mcp_web": McpWebSection,
     "package_catalog": PackageCatalogSection, "connectors": ConnectorsSection, "avatar_photo": AvatarPhotoSection,
     "huggingface": HuggingFaceSection,

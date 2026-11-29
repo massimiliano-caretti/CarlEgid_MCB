@@ -3,7 +3,7 @@ UNS-28: finetune_read plan / finetune_run start, resume and export with args.kin
 own tools, with the fakes of test_ml_train_lora.py (an 8 GB GPU, the shells' start recorded, the lease kept by a
 fake): every check of a LoRA start holds, the run goes to train_kinds.py --supervise in the same runs folder, a voice
 is trained only with a declaration of consent and goes to the voices store only by an asked export, an embedding model
-is never adopted by an export, vision is refused as on hold. Nothing trains, nothing touches a GPU.
+is never adopted by an export, vision is planned on the LoRA path (FEAT-10). Nothing trains, nothing touches a GPU.
 """
 
 from __future__ import annotations
@@ -98,12 +98,11 @@ def test_lora_settings_are_refused_by_name_for_another_kind(services, kinds_env,
     assert shells[0] == []
 
 
-def test_vision_stays_on_hold(services, kinds_env, encoder_data, shells, tmp_path):
+def test_vision_is_planned_on_the_lora_path(services, kinds_env, encoder_data, shells, tmp_path):
     context, _ = _context(services, project_root=tmp_path)
-    for operation in ("plan", "start"):
-        result = run({"operation": operation, "args": {"kind": "vision", "base_model": str(encoder_data[0]),
-                                                       "data": str(encoder_data[1])}}, context)
-        assert not result.ok and "on hold (I213 G" in result.output
+    result = run({"operation": "plan", "args": {"kind": "vision", "base_model": str(encoder_data[0]),
+                                                "data": str(encoder_data[1])}}, context)
+    assert "on hold" not in result.output and "kind: one of" not in result.output       # FEAT-10
     assert shells[0] == []
 
 
@@ -204,9 +203,10 @@ def test_a_voice_goes_to_the_store_only_by_an_asked_export_and_replaces_nothing(
     assert services.settings.speech.tts_voices.get("mine") is None          # chosen only by the owner
 
 
-def test_the_yaml_configuration_carries_the_kind_and_refuses_vision():
+def test_the_yaml_configuration_carries_the_kind():
     assert run_config.validate({"kind": "voice", "consent": "given", "voice_language": "it"})["consent"] == "given"
-    with pytest.raises(ValueError, match="kind: one of lora, embedding, voice .vision: on hold"):
-        run_config.validate({"kind": "vision"})
+    assert run_config.validate({"kind": "vision"})["kind"] == "vision"                  # FEAT-10: a LoRA
+    with pytest.raises(ValueError, match="kind: one of lora, embedding, voice, vision"):
+        run_config.validate({"kind": "dpo"})
     with pytest.raises(ValueError, match="consent: one of own, given"):
         run_config.validate({"consent": "yes"})

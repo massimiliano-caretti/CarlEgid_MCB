@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**375 settings are off by default**: 2 A/B run, stays off, 102 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
+**376 settings are off by default**: 2 A/B run, stays off, 103 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
 
 ## server
 
@@ -539,6 +539,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.automation_git.enabled` | `false` | false = nothing written; the switch is in an automation's History | not evaluated yet |  |  |
 | `integrations.oidc.enabled` | `false` | false = only CarlEgid's own accounts; true + issuer + client_id = the SSO button | not evaluated yet |  |  |
 | `integrations.oidc.create_accounts` | `false` | true: a verified e-mail of allowed_domains gets an ordinary account | not evaluated yet |  |  |
+| `integrations.scim.enabled` | `false` | its endpoint: http(s)://<host>:8780/scim/v2, from the local network only | not evaluated yet |  |  |
 | `integrations.mcp_serve.ask_agent` | `false` | true = also offer ask_agent(agent, task): one of your custom agents (assistants, home agent files, plugins; listed first) or a domain agent works on the task and returns its report. Nobody can answer a dialog over MCP: an action that needs a confirmation is refused; no nested delegation | not evaluated yet |  |  |
 | `integrations.mcp_serve.http` | `false` | true = `carlegid mcp-serve --http` may also serve the Streamable HTTP transport (http://127.0.0.1:8789/mcp): every request carries an owner's API key (Settings > Integrations > API keys, scope full or read_only); docs/CLIENTS.md | not evaluated yet |  |  |
 | `integrations.mcp_serve.http_allow_network` | `false` | true = http_host may be a network address (the key still required) | not evaluated yet |  |  |

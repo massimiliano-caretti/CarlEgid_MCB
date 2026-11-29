@@ -459,6 +459,32 @@ def user_groups(connection: sqlite3.Connection) -> None:
         connection.execute(statement)
 
 
+def team_channels(connection: sqlite3.Connection) -> None:
+    """Version 31 (FEAT-18): the shared team channels, their members and their messages (engine/assistant/
+    team_channels.py). New tables only; a message's thread is its parent_id (the thread's first message)."""
+    connection.execute("CREATE TABLE IF NOT EXISTS team_channels (id TEXT PRIMARY KEY, name TEXT NOT NULL, "
+                       "created_by TEXT, created_at TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0)")
+    connection.execute("CREATE TABLE IF NOT EXISTS team_channel_members (channel_id TEXT NOT NULL, user_id TEXT NOT NULL, "
+                       "PRIMARY KEY (channel_id, user_id))")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_members_user ON team_channel_members(user_id)")
+    connection.execute("CREATE TABLE IF NOT EXISTS team_channel_messages (id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, "
+                       "parent_id TEXT, user_id TEXT, assistant INTEGER NOT NULL DEFAULT 0, text TEXT NOT NULL, "
+                       "model TEXT, created_at TEXT NOT NULL)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_messages_channel ON team_channel_messages("
+                       "channel_id, parent_id)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_messages_parent ON team_channel_messages(parent_id)")
+
+
+def scim_provisioning(connection: sqlite3.Connection) -> None:
+    """Version 32 (FEAT-20 SCIM): users.disabled (an account the identity provider deactivated: no sign-in) and
+    scim_links (the provider's externalId and e-mail of a user or a group, engine/security/auth/scim.py)."""
+    add_columns(connection, {"users": [("disabled", "INTEGER NOT NULL DEFAULT 0")]})
+    connection.execute("CREATE TABLE IF NOT EXISTS scim_links (kind TEXT NOT NULL, id TEXT NOT NULL, external_id TEXT, "
+                       "email TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (kind, id))")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_scim_links_external ON scim_links(kind, external_id)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_scim_links_email ON scim_links(kind, email)")
+
+
 def oidc_identities(connection: sqlite3.Connection) -> None:
     """Version 30 (FEAT-20): oidc_identities, the identity provider's subjects linked to CarlEgid accounts
     (engine/security/auth/oidc.py). A new table only."""
@@ -544,4 +570,6 @@ MAIN_STEPS = (
          user_groups),
     Step(30, "oidc_identities: the identity provider's subjects linked to CarlEgid accounts (FEAT-20)",
          oidc_identities),
+    Step(31, "team_channels + members + messages: the shared team channels with threads (FEAT-18)", team_channels),
+    Step(32, "users.disabled + scim_links: SCIM provisioning by the identity provider (FEAT-20)", scim_provisioning),
 )

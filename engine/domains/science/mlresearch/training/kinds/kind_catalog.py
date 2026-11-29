@@ -7,7 +7,9 @@ UNS-28: what the Training page offers for each kind of run, read from this compu
   voice      the TTS engines and whether each can be trained here (voice_plan.ENGINES), the Piper training
              checkpoints (*.ckpt) under the model folders and <training_root>/voices, the recording folders
              (metadata.csv) under <training_root>, and the consent choices
-  vision     on hold (I213 G): listed, never offered
+  image      FEAT-15: the diffusers pipeline folders (model_index.json with a UNet) under the model folders, and the
+             folders of captioned images under <training_root>
+  vision     FEAT-10: the LoRA path with a vision-language base model (the page's own models and datasets)
 
 The walks are the bounded ones of page_catalog.py (depth, entries); the embedding folders reuse the models walk.
 """
@@ -18,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 from engine.domains.science.mlresearch.training import page_catalog, run_record
-from engine.domains.science.mlresearch.training.kinds import EMBEDDING, LORA, ON_HOLD, VISION, VOICE
-from engine.domains.science.mlresearch.training.kinds import embedding_plan, voice_data, voice_plan
+from engine.domains.science.mlresearch.training.kinds import EMBEDDING, IMAGE, LORA, VISION, VOICE
+from engine.domains.science.mlresearch.training.kinds import embedding_plan, image_data, voice_data, voice_plan
 
 VOICES = "voices"                         # <training_root>/voices: checkpoints and recordings kept for voice runs
 
@@ -61,12 +63,46 @@ def recordings(settings: Any) -> list[dict]:
              "clips": page_catalog.lines(folder / voice_data.METADATA)} for folder in found]
 
 
+def _is_pipeline(folder: Path, names: set[str]) -> bool:
+    return "model_index.json" in names and "unet" in names
+
+
+def pipelines(settings: Any) -> list[dict]:
+    """FEAT-15: the Stable Diffusion / SDXL folders an image run trains (the others are left out)."""
+    rows = []
+    for root in [root for root in page_catalog.model_roots(settings) if root.is_dir()]:
+        for folder in page_catalog._folders(root, page_catalog.MODEL_DEPTH, _is_pipeline):
+            try:
+                found = image_data.read_pipeline(folder)
+            except ValueError:
+                continue
+            rows.append({"path": str(folder), "name": folder.name, "family": found["family"],
+                         "resolution": found["resolution"]})
+    return list({row["path"]: row for row in rows}.values())[:page_catalog.MAX_FOUND]
+
+
+def _has_images(folder: Path, names: set[str]) -> bool:
+    if image_data.METADATA in names or image_data.COMMON in names:
+        return True
+    stems = {name.rsplit(".", 1)[0] for name in names if name.lower().endswith(image_data.IMAGE_SUFFIXES)}
+    return any(f"{stem}.txt" in names for stem in stems)
+
+
+def image_sets(settings: Any) -> list[dict]:
+    root = run_record.training_root(settings)
+    found = page_catalog._folders(root, page_catalog.DATA_DEPTH, _has_images,
+                                  (run_record.runs_root(settings), root / "models"))
+    return [{"path": str(folder), "name": str(folder.relative_to(root)) if folder != root else folder.name}
+            for folder in found]
+
+
 def describe(settings: Any, models: list[dict]) -> list[dict]:
-    """The kinds as the page lists them, in order: lora, embedding, voice, then vision (on hold)."""
+    """The kinds as the page lists them, in order: lora, embedding, voice, image, then vision (a LoRA, FEAT-10)."""
     return [{"id": LORA},
             {"id": EMBEDDING, "models": encoders(models), "carlegid_model": embedding_plan.carlegid_model(settings)},
             {"id": VOICE, "engines": [{"id": engine, "trainable": not why, "why": why}
                                       for engine, why in voice_plan.ENGINES.items()],
              "checkpoints": checkpoints(settings), "datasets": recordings(settings),
              "consents": list(voice_plan.CONSENTS)},
-            {"id": VISION, "on_hold": ON_HOLD[VISION]}]
+            {"id": IMAGE, "models": pipelines(settings), "datasets": image_sets(settings)},
+            {"id": VISION, "as": LORA}]

@@ -217,6 +217,12 @@ export class AccountPanel {
     const security = el("div");
     body.append(security);
     this.renderSecurity(security);
+    const oidc = appState.get("config")?.access?.oidc;
+    if (oidc?.enabled) {   // FEAT-20: the identity provider's sign-in, linked to this account
+      body.append(el("h3", { text: t("Company account") }),
+        el("p.muted", { text: t("Link your {provider} account: then you can sign in here with it too.", { provider: oidc.label }) }),
+        el("button.button.small", { text: t("Link my {provider} account", { provider: oidc.label }), onclick: () => startOidc(this.client, true) }));
+    }
     footer.append(
       el("button.button.danger", { onclick: async () => { close(); await this.logout(); } }, [icon(ICONS.close), t("Sign out")]),
       el("button.button.primary", {

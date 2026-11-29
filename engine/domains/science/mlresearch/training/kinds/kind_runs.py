@@ -1,5 +1,5 @@
 """
-finetune_read plan / finetune_run start of an embedding or voice run (tools/lora.py hands them here by args.kind).
+finetune_read plan / finetune_run start of an embedding, voice or image run (tools/lora.py hands them here by args.kind).
 
 The start keeps every check of a LoRA start, in the same order: owner only and one GPU job at a time (lora.start,
 before it hands over), a plan that can run (or the refusal with the install command, never run), the VRAM of the plan
@@ -20,10 +20,10 @@ from typing import Any
 
 from engine.domains.science.mlresearch.training import job_handles, run_config, run_record
 from engine.domains.science.mlresearch.training import run_files as files
-from engine.domains.science.mlresearch.training.kinds import EMBEDDING, SCRIPT, kind_facts
+from engine.domains.science.mlresearch.training.kinds import EMBEDDING, IMAGE, SCRIPT, VOICE, kind_facts
 from engine.tools.framework.base import ToolContext, ToolResult
 
-WHAT = {EMBEDDING: "embedding model", "voice": "voice"}
+WHAT = {EMBEDDING: "embedding model", VOICE: "voice", IMAGE: "image adapter"}
 
 
 def script() -> Path:
@@ -77,7 +77,9 @@ def _job(kind: str, found: dict, run_dir: Path, args: dict, context: ToolContext
            "hardware": found["hardware"], "dataset": found["dataset"]}
     if found["hyper"]:
         job["hyper"] = found["hyper"]
-    if kind != EMBEDDING:
+    if kind == IMAGE:
+        job["name"] = Path(run_dir).name.split("-")[0] or "image"
+    if kind == VOICE:
         job["voice"] = {"name": _voice_name(args, found), "consent": found["plan"]["consent"],
                         "declared_by": context.user_id, "declared_at": time.time(),
                         "language": found["plan"]["espeak_voice"]}

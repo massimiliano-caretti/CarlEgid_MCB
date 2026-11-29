@@ -85,7 +85,7 @@ def training() -> dict[str, Any]:
     import lora_packing
     from carlegid_kernels import patch, registry
     from engine.core.settings import MlResearchSettings
-    from engine.domains.science.mlresearch.training.kinds import ON_HOLD, VISION, embedding_plan, voice_plan
+    from engine.domains.science.mlresearch.training.kinds import embedding_plan, voice_plan
 
     return {"backends": [name for name in lora_backends.BACKENDS], "own": lora_backends.OWN,
             "licences": lora_backends.LICENCES, "unsloth_env": lora_backends.UNSLOTH_ENV,
@@ -94,7 +94,7 @@ def training() -> dict[str, Any]:
             "cpu_max_params_b": constant("scripts/training/train_lora.py", "CPU_MAX_PARAMS_B"),
             "force_fallback": constant("scripts/training/carlegid_kernels/runtime.py", "FORCE_FALLBACK"),
             "kernel_families": patch.FAMILIES, "kernels": registry.KERNELS, "kernel_names": registry.NAMES,
-            "defaults": MlResearchSettings(), "vision_on_hold": ON_HOLD[VISION],
+            "defaults": MlResearchSettings(), "vision_training": "LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py)",
             "encoder_types": sorted(embedding_plan.ENCODER_TYPES), "st_markers": embedding_plan.ST_MARKERS,
             "embedding_sources": embedding_plan.OLLAMA_SOURCES, "voice_engines": voice_plan.ENGINES,
             "piper": voice_plan.PIPER, "piper_checkpoints": voice_plan.CHECKPOINTS_REPO}

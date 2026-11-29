@@ -58,7 +58,7 @@ def _candidates(run_dir: Path) -> list[tuple[str, str, Path | None]]:
             ("loss_chart", "Loss chart", run_dir / files.METRICS / "loss.png"),
             ("plan", "Plan and job", run_dir / files.PLAN),
             ("comparison", "Comparison report", comparison),
-            ("embedding_model", "Trained embedding model folder", run_dir / "model"),          # UNS-28
+            ("embedding_model", "Trained model folder (embedding, or a full fine-tuning)", run_dir / "model"),
             ("retrieval", "Retrieval before / after", run_dir / files.METRICS / "retrieval.json"),
             ("voice", "Trained voice folder", run_dir / "voice")]
 

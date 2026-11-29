@@ -117,11 +117,22 @@ class WorkerState:
             dtype = self._dtype(spec.get("dtype") or "auto", device)
             # A model folder on disk only: a path that is not one is never looked up (or downloaded) on the Hub
             kwargs["local_files_only"] = True
-            tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+            from engine.llm.activation_steering.model_files import adapter_base
+            base = adapter_base(Path(path))                 # FEAT-3: a LoRA adapter on its local base
+            tokenizer = AutoTokenizer.from_pretrained(path if (Path(path) / "tokenizer_config.json").is_file()
+                                                      else str(base or path), local_files_only=True)
+            weights = str(base or path)
             try:
-                model = AutoModelForCausalLM.from_pretrained(path, dtype=dtype, **kwargs)
+                model = AutoModelForCausalLM.from_pretrained(weights, dtype=dtype, **kwargs)
             except TypeError:                          # transformers < 4.56
-                model = AutoModelForCausalLM.from_pretrained(path, torch_dtype=dtype, **kwargs)
+                model = AutoModelForCausalLM.from_pretrained(weights, torch_dtype=dtype, **kwargs)
+            if base is not None:
+                if importlib.util.find_spec("peft") is None:
+                    raise core.SteeringError(f"a LoRA adapter needs peft in the worker environment ({sys.executable})")
+                from peft import PeftModel
+                model = PeftModel.from_pretrained(model, path, is_trainable=False)
+                if quantization == "none":
+                    model = model.merge_and_unload()       # a plain model again: the steering hooks find its layers
             if "quantization_config" not in kwargs:
                 model.to(device)
             model.eval()
