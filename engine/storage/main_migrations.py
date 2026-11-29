@@ -459,6 +459,14 @@ def user_groups(connection: sqlite3.Connection) -> None:
         connection.execute(statement)
 
 
+def oidc_identities(connection: sqlite3.Connection) -> None:
+    """Version 30 (FEAT-20): oidc_identities, the identity provider's subjects linked to CarlEgid accounts
+    (engine/security/auth/oidc.py). A new table only."""
+    connection.execute("CREATE TABLE IF NOT EXISTS oidc_identities (issuer TEXT NOT NULL, subject TEXT NOT NULL, "
+                       "user_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (issuer, subject))")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_oidc_identities_user ON oidc_identities(user_id)")
+
+
 def chat_order(connection: sqlite3.Connection) -> None:
     """Version 25 (UNS-19): conversations.sort_order, the place a user gave a pinned chat by dragging it in the
     sidebar (0 the top). NULL for every chat of before, and a NULL keeps today's order exactly: pinned on top, the most
@@ -534,4 +542,6 @@ MAIN_STEPS = (
          usage_index),
     Step(29, "user_groups + members + grants: the owner's groups of accounts and what they may use (FEAT-19)",
          user_groups),
+    Step(30, "oidc_identities: the identity provider's subjects linked to CarlEgid accounts (FEAT-20)",
+         oidc_identities),
 )

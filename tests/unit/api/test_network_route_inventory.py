@@ -69,6 +69,10 @@ NETWORK_REACHABLE = {
         "POST /api/arena/{arena_id}/discard",
         "POST /api/arena/{arena_id}/apply",
     },
+    "routes.system.oidc_auth": {
+        "POST /api/auth/oidc/start",         # FEAT-20: sign-in with the identity provider (off by default: 409)
+        "POST /api/auth/oidc/complete",      # verified ID token, single-use state; failures count toward the limit
+    },
     "routes.system.auth": {
         "POST /api/auth/register",           # UNS-22: also redeems an invite code (always an ordinary user account)
         "POST /api/auth/login",

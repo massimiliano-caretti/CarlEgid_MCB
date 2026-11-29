@@ -128,6 +128,9 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     "automation_git": {"enabled": False, "folder": "", "remote": ""},
     # FEAT-21: the owner's prices for the usage dashboard's estimated costs ({pattern: [USD/M input, USD/M output]})
     "usage_prices": {"models": {}},
+    # FEAT-20: sign-in with an OpenID Connect provider (engine/security/auth/oidc.py): off
+    "oidc": {"enabled": False, "label": "", "issuer": "", "client_id": "", "secret_env_var": "CARLEGID_OIDC_CLIENT_SECRET",
+             "scopes": "openid email profile", "create_accounts": False, "allowed_domains": []},
     # Inbound automation trigger POST /v1/triggers/{id} (engine/api/routes/integrations/triggers.py), with a "trigger" API key
     "triggers": {"max_per_minute": 6, "max_payload_bytes": 16384},
     # `carlegid mcp-serve` (engine/integrations/mcp_server.py): tools offered to MCP clients; empty = a read-only set,

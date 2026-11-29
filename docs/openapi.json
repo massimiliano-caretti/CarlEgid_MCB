@@ -14522,6 +14522,26 @@
     "title": "OAuthStarted",
     "type": "object"
    },
+   "OidcStart": {
+    "additionalProperties": true,
+    "description": "FEAT-20: where the browser signs in at the identity provider, and the address it comes back to.",
+    "properties": {
+     "authorization_url": {
+      "title": "Authorization Url",
+      "type": "string"
+     },
+     "redirect_uri": {
+      "title": "Redirect Uri",
+      "type": "string"
+     }
+    },
+    "required": [
+     "authorization_url",
+     "redirect_uri"
+    ],
+    "title": "OidcStart",
+    "type": "object"
+   },
    "Ok": {
     "additionalProperties": true,
     "properties": {
@@ -26135,6 +26155,47 @@
     "title": "StartBody",
     "type": "object"
    },
+   "engine__api__routes__system__oidc_auth__CompleteBody": {
+    "properties": {
+     "code": {
+      "default": "",
+      "title": "Code",
+      "type": "string"
+     },
+     "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "CompleteBody",
+    "type": "object"
+   },
+   "engine__api__routes__system__oidc_auth__StartBody": {
+    "properties": {
+     "link": {
+      "default": false,
+      "title": "Link",
+      "type": "boolean"
+     },
+     "origin": {
+      "title": "Origin",
+      "type": "string"
+     }
+    },
+    "required": [
+     "origin"
+    ],
+    "title": "StartBody",
+    "type": "object"
+   },
    "engine__api__routes__system__packages__InstallBody": {
     "properties": {
      "items": {
@@ -31065,6 +31126,94 @@
    },
    "x-clients": [
     "vscode",
+    "web"
+   ]
+  },
+  "/api/auth/oidc/complete": {
+   "post": {
+    "operationId": "oidc_complete_api_auth_oidc_complete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__system__oidc_auth__CompleteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignIn"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oidc Complete",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/auth/oidc/start": {
+   "post": {
+    "operationId": "oidc_start_api_auth_oidc_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__system__oidc_auth__StartBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OidcStart"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oidc Start",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
     "web"
    ]
   },

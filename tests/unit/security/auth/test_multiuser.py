@@ -42,7 +42,8 @@ def test_network_gate(app):
     assert lan.get("/api/conversations").status_code == 401            # no guest from the network
     config = lan.get("/api/config").json()
     assert config["access"] == {"owner": False, "local": False, "login_required": True, "registration": True,
-                                "ai_disclosure": True, "invite_required": False}
+                                "ai_disclosure": True, "invite_required": False,
+                                "oidc": {"enabled": False, "label": "SSO"}}
     assert config["network"] is None
     assert client_from(app, LOCAL).get("/api/config").json()["access"]["owner"] is True
 

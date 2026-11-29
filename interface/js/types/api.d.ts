@@ -3426,6 +3426,13 @@ export type OAuthStarted = {
   [key: string]: any;
 };
 
+/** FEAT-20: where the browser signs in at the identity provider, and the address it comes back to. */
+export type OidcStart = {
+  authorization_url: string;
+  redirect_uri: string;
+  [key: string]: any;
+};
+
 export type Ok = {
   ok: boolean;
   [key: string]: any;
@@ -6212,6 +6219,19 @@ export type EngineApiRoutesSystemModelHubStartBody = {
   allow_pickle?: boolean;
   confirm?: boolean;
   token?: string;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesSystemOidcAuthCompleteBody = {
+  code?: string;
+  error?: string;
+  state: string;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesSystemOidcAuthStartBody = {
+  link?: boolean;
+  origin: string;
   [key: string]: any;
 };
 

@@ -128,6 +128,7 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
             # UNS-22: the sign-up form asks for the owner's invite code (a code is still accepted when not required)
             "invite_required": not access.local and bool(getattr(settings.server, "registration_invites", False)),
             "ai_disclosure": ai_disclosure.shown_to(settings, access.owner),   # network users only (GR11)
+            "oidc": _oidc_state(settings),                                    # FEAT-20: the sign-in button
         },
         "network": network_info(services) if access.owner else None,
         # CarlEgid before sign-in and for a user with no person yet; his reference person's name once he has one
@@ -385,6 +386,12 @@ class OAuthCompleteBody(BaseModel):
     state: str
     code: str = ""
     error: str = ""
+
+
+def _oidc_state(settings) -> dict:
+    from engine.security.auth.oidc import public_state
+
+    return public_state(settings)
 
 
 def _redirect_uri(origin: str, request: Request, services: SettingsView) -> str:

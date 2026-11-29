@@ -175,6 +175,19 @@ class UsagePricesSection:
 
 
 @dataclass
+class OidcSection:
+    """integrations.oidc (FEAT-20): sign-in with the company's identity provider; the secret never here."""
+    enabled: bool = False
+    label: str = ""                        # the button: "Sign in with <label>"
+    issuer: str = ""                       # e.g. https://login.example.org/realms/acme
+    client_id: str = ""
+    secret_env_var: str = "CARLEGID_OIDC_CLIENT_SECRET"   # or data/secrets/oidc_client_secret; none = PKCE only
+    scopes: str = "openid email profile"
+    create_accounts: bool = False          # a verified identity of an allowed domain gets an ordinary account
+    allowed_domains: list = field(default_factory=list)
+
+
+@dataclass
 class TriggersSection:
     max_per_minute: int = 6
     max_payload_bytes: int = 16384
@@ -282,7 +295,7 @@ INTEGRATION_SECTIONS: dict[str, type] = {
     "discord": DiscordSection, "matrix": MatrixSection, "signal": SignalSection, "email": EmailChannelSection,
     "slack": SlackSection, "teams": TeamsSection, "linear": LinearSection,
     "forge": ForgeSection, "forge_watch": ForgeWatchSection, "webhooks": WebhooksSection, "triggers": TriggersSection,
-    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection,
+    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "oidc": OidcSection,
     "mcp_serve": McpServeSection, "mcp_bridge": McpBridgeSection, "mcp_web": McpWebSection,
     "package_catalog": PackageCatalogSection, "connectors": ConnectorsSection, "avatar_photo": AvatarPhotoSection,
     "huggingface": HuggingFaceSection,

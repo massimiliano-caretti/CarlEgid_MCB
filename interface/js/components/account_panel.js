@@ -32,6 +32,36 @@ function takeLinkInvite() {
   } catch { return ""; }
 }
 
+const OIDC_PENDING = "carlegid.oidcPending";
+
+/** FEAT-20: back from the identity provider (?code&state with our pending mark): the session, then a fresh start. */
+export async function completeOidcSignIn(client) {
+  const params = new URLSearchParams(location.search);
+  let pending = null;
+  try { pending = sessionStorage.getItem(OIDC_PENDING); sessionStorage.removeItem(OIDC_PENDING); } catch { /* none */ }
+  if (!pending || !params.has("state")) return;
+  history.replaceState(null, "", location.pathname + location.hash);     // the code never stays in the address bar
+  try {
+    const result = await client.request("/api/auth/oidc/complete", { method: "POST", body: {
+      state: params.get("state"), code: params.get("code") || "", error: params.get("error") || "" } });
+    client.setToken(result.token);
+    location.reload();
+  } catch (error) {
+    showToast(error.message, { error: true });
+  }
+}
+
+/** FEAT-20: to the identity provider (link: the signed-in account links its identity). */
+async function startOidc(client, link = false) {
+  try {
+    const { authorization_url: url } = await client.request("/api/auth/oidc/start", { method: "POST", body: { origin: location.origin, link } });
+    sessionStorage.setItem(OIDC_PENDING, "1");
+    location.assign(url);
+  } catch (error) {
+    showToast(error.message, { error: true });
+  }
+}
+
 export class AccountPanel {
   /**
    * @param {EngineClient} client
@@ -157,6 +187,7 @@ export class AccountPanel {
         text: mode === "login" ? t("No account yet? Create one") : t("Already have an account? Sign in"),
         onclick: () => { close(); this.openLogin(mode === "login" ? "register" : "login"); },
       }) : el("span.muted", { text: t("For a new account ask the owner of CarlEgid") }),
+      ...(access.oidc?.enabled && mode === "login" ? [el("button.button", { text: t("Sign in with {provider}", { provider: access.oidc.label }), onclick: () => startOidc(this.client) })] : []),
       el("button.button.primary", { text: mode === "login" ? t("Sign in") : t("Create account"), onclick: submit }),
     );
     username.focus();

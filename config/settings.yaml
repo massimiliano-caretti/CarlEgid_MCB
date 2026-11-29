@@ -2170,6 +2170,15 @@ integrations:
     enabled: false                     # false = nothing written; the switch is in an automation's History
     folder: ""                         # "" = data/automations_git
     remote: ""                         # a remote to push to and review by pull request ("" = none, nothing leaves)
+  oidc:                                # sign-in with the company's identity provider (FEAT-20, OpenID Connect)
+    enabled: false                     # false = only CarlEgid's own accounts; true + issuer + client_id = the SSO button
+    label: ""                          # the sign-in button: "Sign in with <label>"
+    issuer: ""                         # its discovery document is <issuer>/.well-known/openid-configuration
+    client_id: ""                      # register CarlEgid's interface root (http(s)://<host>:8781/) as redirect URI
+    secret_env_var: CARLEGID_OIDC_CLIENT_SECRET   # or data/secrets/oidc_client_secret (none: a public PKCE client)
+    scopes: "openid email profile"
+    create_accounts: false             # true: a verified e-mail of allowed_domains gets an ordinary account
+    allowed_domains: []
   usage_prices:                        # Statistics: estimated costs (FEAT-21); no price is built in, a local model costs 0
     models: {}                         # e.g. {"claude-sonnet*": [3.0, 15.0]}: USD per million input / output tokens
   triggers:                            # POST /v1/triggers/{automation id} with a "trigger" API key (local network only)

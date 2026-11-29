@@ -5,7 +5,7 @@
 
 import { EngineClient } from "./api/engine_client.js";
 import { ChatController } from "./chat_controller.js";
-import { AccountPanel } from "./components/account_panel.js";
+import { AccountPanel, completeOidcSignIn } from "./components/account_panel.js";
 import { applyFeatures, featureOn } from "./state/features.js";
 import { ActivityPanel } from "./components/activity_panel.js";
 import { AgentsBadge } from "./components/agents_badge.js";
@@ -335,7 +335,7 @@ async function main() {
     await showSharedConversation(client, sharedLink[1]);
     return;
   }
-  completeMcpSignIn(client);
+  completeMcpSignIn(client); completeOidcSignIn(client);   // FEAT-20: back from the identity provider
 
   // --- components -------------------------------------------------------
   const canvas = new CodeCanvas(client, openLightbox);

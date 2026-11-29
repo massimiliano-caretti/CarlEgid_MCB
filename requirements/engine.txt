@@ -32,6 +32,7 @@ icalendar>=7.3
 mss>=10.2                        # screenshots
 segno>=1.6                       # QR codes (pairing)
 cryptography>=50                 # TLS certificate for LAN access
+PyJWT>=2.8                       # FEAT-20: the identity provider's ID tokens verified (with cryptography)
 pywebpush>=2.5                   # push notifications
 py-vapid>=1.9
 # OUTLIER_MCB (optional, the self's creative engine: personality.creativity.outlier, TODO_PERSONALITY R20.1, PD44):

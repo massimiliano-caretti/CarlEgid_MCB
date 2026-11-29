@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 29,
-  "sha256": "4f5dd47d1591c913a6a144c80261c3b5eaa8641e5fb86106cf72ad85e7fc7a6f",
+  "version": 30,
+  "sha256": "d6128295975a7289571b337e7bb6ee1fda5c361e06ffb6bafc3c7094a54c8b47",
   "schema": [
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
    "index idx_artifact_chats_conversation: CREATE INDEX idx_artifact_chats_conversation ON artifact_chats(conversation_id)",
@@ -37,6 +37,7 @@
    "index idx_messages_role: CREATE INDEX idx_messages_role ON messages(role, hidden, created_at)",
    "index idx_messages_variant_group: CREATE INDEX idx_messages_variant_group ON messages(variant_group)",
    "index idx_notifications_user: CREATE INDEX idx_notifications_user ON notifications(user_id, read)",
+   "index idx_oidc_identities_user: CREATE INDEX idx_oidc_identities_user ON oidc_identities(user_id)",
    "index idx_permission_rules_user: CREATE INDEX idx_permission_rules_user ON permission_rules(user_id, project_id)",
    "index idx_project_memories_project: CREATE INDEX idx_project_memories_project ON project_memories(project_id, created_at)",
    "index idx_scheduled_due: CREATE INDEX idx_scheduled_due ON scheduled_tasks(enabled, next_run_at)",
@@ -94,6 +95,7 @@
    "table messages_fts_vocab: CREATE VIRTUAL TABLE messages_fts_vocab USING fts5vocab(messages_fts, 'row')",
    "table meta: key:TEXT:0:None:1, value:TEXT:0:None:0 | pk:1:key",
    "table notifications: body:TEXT:0:None:0, body_key:TEXT:0:None:0, body_params:TEXT:0:None:0, conversation_id:TEXT:0:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, read:INTEGER:1:0:0, title:TEXT:1:None:0, title_key:TEXT:0:None:0, title_params:TEXT:0:None:0, user_id:TEXT:0:None:0 | pk:1:id",
+   "table oidc_identities: created_at:TEXT:1:None:0, issuer:TEXT:1:None:1, subject:TEXT:1:None:2, user_id:TEXT:1:None:0 | pk:1:issuer+subject",
    "table permission_rules: action:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, path:TEXT:1:None:0, project_id:TEXT:0:None:0, scope:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table project_hook_approvals: approved_at:TEXT:1:None:0, root:TEXT:1:None:1, signature:TEXT:1:None:2, user_id:TEXT:0:None:0 | pk:1:root+signature",
    "table project_hook_chat_decisions: conversation_id:TEXT:1:None:1, decided_at:REAL:1:None:0, decision:TEXT:1:None:0, signature:TEXT:1:None:2 | pk:1:conversation_id+signature",

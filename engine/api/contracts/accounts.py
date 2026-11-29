@@ -58,3 +58,10 @@ class SessionRevoked(Contract):
 
 class SessionsRevoked(Contract):
     revoked: int                 # how many other devices were signed out
+
+
+class OidcStart(Contract):
+    """FEAT-20: where the browser signs in at the identity provider, and the address it comes back to."""
+
+    authorization_url: str
+    redirect_uri: str
