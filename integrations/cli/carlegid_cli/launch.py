@@ -1,5 +1,6 @@
 """
-`carlegid start | stop | open | status`: the engine's launchers from the terminal. `carlegid start AGENT` starts an
+`carlegid start | stop | open | status | update`: the engine's launchers from the terminal (update:
+carlegid_cli/update.py, FEAT-2). `carlegid start AGENT` starts an
 installed coding agent on the running engine's endpoint instead (carlegid_cli/agents.py).
 
 The CLI can be installed without the engine, so the engine folder comes from CARLEGID_HOME or the "engine_dir" key of
@@ -22,7 +23,7 @@ from typing import Mapping, TextIO
 from carlegid_cli.client import load_cli_config
 
 LAUNCHERS = ("start", "stop", "open", "status")
-COMMANDS = (*LAUNCHERS, "login", "logout")            # login / logout: account.py (no launcher, no engine folder)
+COMMANDS = (*LAUNCHERS, "login", "logout", "update")  # login / logout: account.py; update: update.py (FEAT-2)
 SHELL_SCRIPTS = ("start", "stop", "open")             # scripts/launch/<command>_carlegid.sh
 AGENT_NAMES = ("claude", "opencode", "pi", "codex", "aider", "qwen")   # carlegid_cli/agents.py AGENTS (loaded on use)
 EXIT_ERROR = 1
@@ -51,6 +52,8 @@ def add_parsers(commands) -> None:
             add_agent_arguments(command)
     from carlegid_cli.account import add_parsers as add_account_parsers
     add_account_parsers(commands)
+    from carlegid_cli.update import add_parser as add_update_parser
+    add_update_parser(commands)
 
 
 def add_agent_arguments(start) -> None:
@@ -94,6 +97,17 @@ def launcher_command(folder: Path, command: str, extra: list[str], *, platform: 
 
 def cmd_launch(args: argparse.Namespace, extra: list[str], stderr: TextIO, *, runner=subprocess.call,
                environ: Mapping[str, str] | None = None, config: Mapping | None = None) -> int:
+    if args.command == "update":                      # FEAT-2: the engine folder fast-forwarded (update.py)
+        folder = engine_folder(environ, config)
+        if extra:
+            stderr.write(f"error: unrecognized arguments: {' '.join(extra)}\n")
+            return EXIT_ERROR
+        if folder is None or not is_engine_folder(folder):
+            stderr.write("error: the engine folder is unknown or not an engine folder: run "
+                         "scripts/install/install_cli.sh in it, or set CARLEGID_HOME\n")
+            return EXIT_ERROR
+        from carlegid_cli.update import cmd_update
+        return cmd_update(args, folder, sys.stdout, stderr)
     if args.command not in LAUNCHERS:                 # login / logout
         from carlegid_cli.account import cmd_account
         if extra:

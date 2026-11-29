@@ -14,7 +14,7 @@ imports.
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 337 | core 323, coding 173, llm 108, tools 96, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 8, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
 | api | 0 | 226 | core 302, security 107, assistant 77, integrations 77, agents 70, formats 51, llm 43, storage 35, tools 32, domains 28, coding 25, memory 23, app 21, sandbox 10, knowledge 6, maintenance 6 | 3 |
-| app | 0 | 13 | core 35, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 11, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
+| app | 0 | 13 | core 35, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 232 | core 163, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
 | coding | 0 | 324 | core 128, agents 43, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1194 | tools 694, core 436, formats 266, coding 46, storage 35, security 31, sandbox 26, agents 25, integrations 22, llm 19, assistant 10, knowledge 8, memory 2 | 10 |
@@ -90,7 +90,7 @@ imports.
 | readiness | core 2, integrations 1 |
 | release | core 3, assistant 1, coding 1, domains 1 |
 | run_marker | core 1 |
-| warm_up | agents 3, core 3, domains 3, llm 3, sandbox 3, assistant 1, integrations 1 |
+| warm_up | agents 3, core 3, domains 3, llm 3, sandbox 3, assistant 1, integrations 1, memory 1 |
 
 ## assistant
 
