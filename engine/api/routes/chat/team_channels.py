@@ -26,7 +26,7 @@ from engine.api.contracts import typed
 from engine.api.contracts.team_channels import TeamChannel, TeamChannelRemoved, TeamChannels, TeamMessage, TeamMessages
 from engine.api.dependencies import get_access, get_services, require_owner
 from engine.assistant import team_channels
-from engine.core.service_views import ChatModels, ConversationStorage
+from engine.core.service_views import ConversationStorage
 from engine.security.auth.access_policy import Access
 
 router = APIRouter(prefix="/api/team-channels", tags=["team-channels"])
@@ -110,7 +110,7 @@ async def read_messages(channel_id: str, thread: str | None = None, after: str |
 
 @router.post("/{channel_id}/messages", **typed(TeamMessage))
 async def write_message(channel_id: str, body: MessageBody, access: Access = Depends(get_access),
-                        services: ChatModels = Depends(get_services)):
+                        services: team_channels.ChannelServices = Depends(get_services)):
     _signed_in(access)
     try:
         return team_channels.post(services, channel_id, access.user_id, access.owner, body.text, body.thread)

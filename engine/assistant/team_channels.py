@@ -5,7 +5,8 @@ Entity answer there. Not the messaging channels (Telegram, Matrix...: engine/int
 
   create / update / remove     the owner's: a channel's name, its members (account ids; the owner sees every one)
   visible(services, access)    the channels this account may read (a member, or the owner)
-  post(...)                    a message, or a reply in a thread (parent_id: the thread's first message); a mention
+  post(...)                    a message, or a reply in a thread (parent_id: the thread's first message); @username
+                               of a member sends them a notice (and a push to their devices); a mention
                                of @CarlEgid queues the Entity's answer in that thread (one at a time per channel, at
                                most MAX_PENDING waiting: a flood of mentions gets no more answers meanwhile)
   messages(...)                a channel's first messages with their reply counts, or one thread; `after` (an id)
@@ -24,12 +25,15 @@ import re
 from typing import Any
 
 from engine.core.ids import new_id, utc_now_iso
-from engine.core.service_views import ChatModels, ConversationStorage
+from typing import Protocol
+
+from engine.core.service_views import ChatModels, ConversationStorage, Scheduling
 
 logger = logging.getLogger(__name__)
 
 NAME = re.compile(r"^[\w][\w .'\-]{0,59}$", re.UNICODE)
 MENTION = re.compile(r"(?i)(?<![\w@])@carlegid\b")
+PEOPLE = re.compile(r"(?<![\w@])@([A-Za-z0-9_.\-]{3,32})")
 MAX_TEXT = 8000
 MAX_CHANNELS = 200
 MAX_MEMBERS = 500
@@ -49,6 +53,10 @@ _pending: dict[str, int] = {}
 
 class ChannelProblem(ValueError):
     """Why the request cannot be done (shown to the person)."""
+
+
+class ChannelServices(ChatModels, Scheduling, Protocol):
+    """What a message needs: the stores, the models (CarlEgid's answer) and the notices (a mention)."""
 
 
 # ------------------------------------------------------------------------------------------------- channels
@@ -173,7 +181,7 @@ def _message(services: ConversationStorage, row: Any) -> dict:
     return item
 
 
-def post(services: ChatModels, channel_id: str, user_id: str | None, owner: bool, text: str,
+def post(services: ChannelServices, channel_id: str, user_id: str | None, owner: bool, text: str,
          parent_id: str | None = None) -> dict:
     row = _readable(services, channel_id, user_id, owner)
     if row["archived"]:
@@ -194,6 +202,9 @@ def post(services: ChatModels, channel_id: str, user_id: str | None, owner: bool
                      "created_at) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)",
                      (message_id, channel_id, parent_id, user_id, text, utc_now_iso()))
     message = _message(services, db.query("SELECT * FROM team_channel_messages WHERE id = ?", (message_id,))[0])
+    named = {name.lower() for name in PEOPLE.findall(text)} - {ENTITY.lower()}
+    if named:
+        _notify_people(services, row, message, named)
     if MENTION.search(text) and _pending.get(channel_id, 0) < MAX_PENDING:
         message["answering"] = True
         _pending[channel_id] = _pending.get(channel_id, 0) + 1
@@ -202,6 +213,22 @@ def post(services: ChatModels, channel_id: str, user_id: str | None, owner: bool
         task.add_done_callback(_tasks.discard)
         task.add_done_callback(lambda _task: _pending.__setitem__(channel_id, max(0, _pending.get(channel_id, 1) - 1)))
     return message
+
+
+def _tasks_of(services: ChannelServices):
+    return getattr(getattr(services, "scheduler", None), "tasks", None)
+
+
+def _notify_people(services: ChannelServices, channel: dict, message: dict, names: set[str]) -> None:
+    """A notice (and a push to their devices) for every member named @username, never the author."""
+    tasks = _tasks_of(services)
+    if tasks is None:
+        return
+    members = set(_members(services, channel["id"]))
+    for user in services.users.list_users():
+        if user["username"].lower() in names and user["id"] != message.get("user_id") and \
+                (user["id"] in members or user.get("role") == "admin"):
+            tasks.notify(user["id"], f"{message['author']} mentioned you in #{channel['name']}", message["text"][:300])
 
 
 def messages(services: ConversationStorage, channel_id: str, user_id: str | None, owner: bool, thread: str | None = None,
@@ -248,7 +275,7 @@ def model_for(services: ConversationStorage, user_id: str | None) -> str:
     return model_gate(services, user_id, wanted)
 
 
-async def answer(services: ChatModels, channel: dict, message: dict, user_id: str | None) -> dict | None:
+async def answer(services: ChannelServices, channel: dict, message: dict, user_id: str | None) -> dict | None:
     """The Entity's answer in the mention's thread (an error is written there too, so nobody waits for nothing)."""
     lock = _locks.setdefault(channel["id"], asyncio.Lock())
     async with lock:
@@ -265,6 +292,9 @@ async def answer(services: ChatModels, channel: dict, message: dict, user_id: st
             conn.execute("INSERT INTO team_channel_messages (id, channel_id, parent_id, user_id, assistant, text, "
                          "model, created_at) VALUES (?, ?, ?, NULL, 1, ?, ?, ?)",
                          (message_id, channel["id"], root, text[:MAX_TEXT], model, utc_now_iso()))
+        tasks = _tasks_of(services)
+        if tasks is not None and user_id:                       # the person who asked: the answer is there
+            tasks.notify(user_id, f"CarlEgid answered in #{channel['name']}", text[:300])
         return _message(services, services.database.query("SELECT * FROM team_channel_messages WHERE id = ?",
                                                           (message_id,))[0])
 

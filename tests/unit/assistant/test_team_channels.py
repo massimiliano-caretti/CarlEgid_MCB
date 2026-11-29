@@ -68,6 +68,15 @@ def test_members_write_threads_and_carlegid_answers(isolated_settings, monkeypat
         later = client.post(base, json={"text": "second"}, headers=_headers(anna)).json()
         assert [m["text"] for m in client.get(f"{base}?after={first['id']}", headers=_headers(anna)).json()["messages"]] == ["second"]
         assert later["author"] == "anna"
+        tasks = services.scheduler.tasks
+        client.post(base, json={"text": "@marco @nobody look"}, headers=_headers(anna))
+        assert tasks.notifications(marco["id"]) == []                                      # not a member: no notice
+        client.put(f"/api/team-channels/{channel['id']}", json={"members": [anna["id"], marco["id"]]},
+                   headers=_headers(owner))
+        client.post(base, json={"text": "@Marco look"}, headers=_headers(anna))
+        notices = tasks.notifications(marco["id"])
+        assert len(notices) == 1 and "anna mentioned you in #release" in notices[0]["title"]
+        assert any("CarlEgid answered in #release" in n["title"] for n in tasks.notifications(owner["id"]))
         client.put(f"/api/team-channels/{channel['id']}", json={"archived": True}, headers=_headers(owner))
         assert client.post(base, json={"text": "late"}, headers=_headers(anna)).status_code == 400
         assert client.delete(f"/api/team-channels/{channel['id']}", headers=_headers(owner)).json() == {"removed": True}
