@@ -13,8 +13,10 @@ date_forms(day, language)     the same day as a memory would write it, to add to
 
 from __future__ import annotations
 
+import functools
 import re
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 MAX_SAID_DATES = 4
 MAX_DAYS_AHEAD = 60
@@ -42,19 +44,18 @@ _MONTH_NUMBER = {name: number + 1 for names in _MONTHS.values() for number, name
 _MONTH_NUMBER.update({name[:3]: number + 1 for number, name in enumerate(_MONTHS["en"])
                       if name[:3] not in ("mar", "may")})     # "mar" is also Tuesday and the sea in Italian
 _MONTH_WORDS = "|".join(sorted(_MONTH_NUMBER, key=len, reverse=True))
-_WRITTEN = re.compile(
+_WRITTEN_PATTERN = (
     r"(?<![\d-])(?P<iso_y>20\d\d)-(?P<iso_m>\d\d)-(?P<iso_d>\d\d)(?!\d)"
     r"|(?<![\d/])(?P<num_d>\d{1,2})/(?P<num_m>\d{1,2})/(?P<num_y>20\d\d)(?!\d)"
     rf"|(?<![\d/-])(?P<d1>\d{{1,2}})(?:st|nd|rd|th|°|º|\.)?\s+(?:de\s+|di\s+)?(?P<m1>{_MONTH_WORDS})\b\.?"
     r"(?:,?\s+(?:de\s+)?(?P<y1>20\d\d)\b)?"
-    rf"|\b(?P<m2>{_MONTH_WORDS})\.?\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?(?![\d/:])(?:,?\s+(?P<y2>20\d\d)\b)?",
-    re.IGNORECASE)
+    rf"|\b(?P<m2>{_MONTH_WORDS})\.?\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?(?![\d/:])(?:,?\s+(?P<y2>20\d\d)\b)?")
 
 
 def written_dates(text: str, anchor: date) -> list[tuple[date, int]]:
     """(the date, where it is written) for every date of the text, in order."""
     found = []
-    for match in _WRITTEN.finditer(text or ""):
+    for match in patterns().written.finditer(text or ""):
         parts = match.groupdict()
         if parts["iso_y"]:
             year, month, day = int(parts["iso_y"]), int(parts["iso_m"]), int(parts["iso_d"])
@@ -112,21 +113,25 @@ def _compiled(pattern: str) -> re.Pattern:
     return re.compile(rf"(?<![\w-])(?:{pattern})(?![\w-])", re.IGNORECASE)
 
 
-_OFFSETS = {language: [(days, _compiled(words)) for days, words in phrases] for language, phrases in _PHRASES.items()}
-_SPANS = {language: _compiled(words) for language, words in _IN_DAYS.items()}
-_WEEKENDS = {language: _compiled(rf"(?:(?:{_NEXT_WORDS}) )?(?:{words})(?: (?:{_NEXT_WORDS}))?")
-             for language, words in _WEEKEND.items()}
-
-
 def _weekday_words(language: str, name: str) -> str:
     return f"{name}|{name[:-1]}i" if language == "it" and name.endswith("ì") else name
 
 
-_WEEKDAY_PATTERNS = {
-    language: [_compiled(rf"(?:(?P<before>{_NEXT_WORDS}|{_LAST_WORDS}) )?(?:{_weekday_words(language, name)})"
-                         rf"(?: (?P<after>{_NEXT_WORDS}|{_LAST_WORDS}))?") for name in names]
-    for language, names in _WEEKDAYS.items()}
-_LAST = re.compile(_LAST_WORDS, re.IGNORECASE)
+@functools.cache
+def patterns() -> SimpleNamespace:
+    """The 72 compiled patterns, built at their first use (about 45 ms: never on the engine's start-up path; the
+    warm-up builds them in a thread, engine/app/warm_up.py)."""
+    return SimpleNamespace(
+        written=re.compile(_WRITTEN_PATTERN, re.IGNORECASE),
+        offsets={language: [(days, _compiled(words)) for days, words in phrases]
+                 for language, phrases in _PHRASES.items()},
+        spans={language: _compiled(words) for language, words in _IN_DAYS.items()},
+        weekends={language: _compiled(rf"(?:(?:{_NEXT_WORDS}) )?(?:{words})(?: (?:{_NEXT_WORDS}))?")
+                  for language, words in _WEEKEND.items()},
+        weekdays={language: [_compiled(rf"(?:(?P<before>{_NEXT_WORDS}|{_LAST_WORDS}) )?"
+                                       rf"(?:{_weekday_words(language, name)})(?: (?P<after>{_NEXT_WORDS}|{_LAST_WORDS}))?")
+                             for name in names] for language, names in _WEEKDAYS.items()},
+        last=re.compile(_LAST_WORDS, re.IGNORECASE))
 
 
 def _weekend(today: date, following: bool) -> list[date]:
@@ -158,14 +163,16 @@ def said_dates(text: str, today: date) -> tuple[str, list[date]]:
             return " " * len(match.group(0))
         text = pattern.sub(blank, text)
 
-    for language in _OFFSETS:
-        take(_SPANS[language], language, _in_days(today))
-        take(_WEEKENDS[language], language, lambda m: _weekend(today, bool(re.search(_NEXT_WORDS, m.group(0), re.I))))
-        for offset, pattern in _OFFSETS[language]:
+    compiled = patterns()
+    for language in compiled.offsets:
+        take(compiled.spans[language], language, _in_days(today))
+        take(compiled.weekends[language], language,
+             lambda m: _weekend(today, bool(re.search(_NEXT_WORDS, m.group(0), re.I))))
+        for offset, pattern in compiled.offsets[language]:
             take(pattern, language, lambda _m, days=offset: [today + timedelta(days=days)])
-        for weekday, pattern in enumerate(_WEEKDAY_PATTERNS[language]):
+        for weekday, pattern in enumerate(compiled.weekdays[language]):
             take(pattern, language, lambda m, day=weekday: [
-                _weekday(day, today, bool(_LAST.fullmatch(m.group("before") or m.group("after") or "")))])
+                _weekday(day, today, bool(compiled.last.fullmatch(m.group("before") or m.group("after") or "")))])
     hits.sort(key=lambda hit: hit[0])
     days = [day for _, _, found in hits for day in found] + dates_in_text(text, today)
     unique = list(dict.fromkeys(days))[:MAX_SAID_DATES]

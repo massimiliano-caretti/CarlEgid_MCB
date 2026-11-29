@@ -185,6 +185,8 @@ async def background_startup(services: "EngineServices", app=None) -> None:
             from engine.domains.framework import on_demand, registry
             from engine.domains.framework.playbooks import detect_domains
             precompile_keywords()                          # the tool selector's keyword patterns (out of the import)
+            from engine.memory.date_words import patterns
+            patterns()                                     # the date words' 72 patterns (out of the import too)
             on_demand.precompile(registry.candidates(services.settings, False, None))
             detect_domains("", [])
         await asyncio.to_thread(compile_all)            # the first turn's Agent Gate never compiles them on the loop
