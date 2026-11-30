@@ -35,6 +35,7 @@ DONE, ROLLED_BACK, FAILED, GAVE_UP, CANCELLED, NOT_RUNNING = ("done", "rolled_ba
 ACTIVE = (WAITING, STOPPING, UPDATING, STARTING)
 CHECK_EVERY_S, MAX_WAIT_S = 20.0, 12 * 3600.0
 START_GRACE_S = 60.0
+LAUNCHER_TIMEOUT_S = 15.0
 START_TIMEOUT_S, VERSION_WAIT_S = 240.0, 60.0
 LOG_LINES = 40
 
@@ -71,17 +72,33 @@ def status(data_dir: Path) -> dict:
     return state
 
 
+def _worker_command(target: str, version: str) -> list[str]:
+    return [sys.executable, "-u", "-m", "engine.app.update_apply", "--target", target, "--version", version]
+
+
+def _launch_worker(command: list[str]) -> int:
+    from engine.core.platform import os_support
+
+    return subprocess.Popen([*command, "--launcher-pid", str(os.getpid())], stdin=subprocess.DEVNULL,
+                            stdout=sys.stderr, stderr=subprocess.STDOUT, **os_support.detached_options()).pid
+
+
 def _spawn(data_dir: Path, target: str, version: str) -> int:
     from engine.app.launch import PROJECT_DIR
     from engine.core.platform import os_support
 
     logs = Path(data_dir) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
+    command = _worker_command(target, version)
     with open(logs / "update_apply.log", "ab") as log:
-        process = subprocess.Popen([sys.executable, "-m", "engine.app.update_apply", "--target", target,
-                                    "--version", version], cwd=PROJECT_DIR, stdin=subprocess.DEVNULL, stdout=log,
-                                   stderr=subprocess.STDOUT, **os_support.detached_options())
-    return process.pid
+        if os_support.is_windows():
+            # taskkill /T follows parent PIDs even across detached consoles. End the intermediate launcher first.
+            launcher = subprocess.run([*command, "--launch-worker"], cwd=PROJECT_DIR, stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.PIPE, stderr=log, text=True, check=True,
+                                      timeout=LAUNCHER_TIMEOUT_S, creationflags=subprocess.CREATE_NO_WINDOW)
+            return int(launcher.stdout.strip())
+        return subprocess.Popen(command, cwd=PROJECT_DIR, stdin=subprocess.DEVNULL, stdout=log,
+                                stderr=subprocess.STDOUT, **os_support.detached_options()).pid
 
 
 def schedule(data_dir: Path, target: str, version: str = "", spawn: Callable | None = None) -> dict:
@@ -89,9 +106,13 @@ def schedule(data_dir: Path, target: str, version: str = "", spawn: Callable | N
     current = status(data_dir)
     if current.get("state") in ACTIVE:
         return current
-    _write(data_dir, pid=None, requested_at=time.time(), state=WAITING, target=target, version=version,
-           waiting_for=[])
-    pid = (spawn or _spawn)(Path(data_dir), target, version)
+    waiting = _write(data_dir, pid=None, requested_at=time.time(), state=WAITING, target=target, version=version,
+                     waiting_for=[])
+    try:
+        pid = (spawn or _spawn)(Path(data_dir), target, version)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        waiting.update(state=FAILED, error=said(msg("The update helper stopped unexpectedly (data/logs/update_apply.log).")))
+        return _write(data_dir, **waiting)
     return {**status(data_dir), "pid": pid}
 
 
@@ -134,15 +155,20 @@ def _engine_version(config: dict, wait_s: float = VERSION_WAIT_S) -> str:
     from engine.app import launch
 
     url = launch.health_url(config).removesuffix("/api/health") + "/api/version"
+    interface = launch.interface_url(config)
     context = ssl._create_unverified_context()                  # the local self-signed certificate
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context))
     deadline = time.monotonic() + wait_s
     while time.monotonic() < deadline:
         try:
             with opener.open(url, timeout=3) as answer:
-                return str(json.loads(answer.read().decode("utf-8") or "{}").get("version") or "")
+                version = str(json.loads(answer.read().decode("utf-8") or "{}").get("version") or "")
+            if version:
+                with opener.open(interface, timeout=3):
+                    return version
         except Exception:
-            time.sleep(1.0)
+            pass
+        time.sleep(1.0)
     return ""
 
 
@@ -227,6 +253,7 @@ def run(config: dict, target: str, version: str = "", root: Path | None = None,
 
 def main(argv: list[str] | None = None) -> int:
     from engine.app import launch
+    from engine.core.platform import os_support
 
     parser = argparse.ArgumentParser(prog="python -m engine.app.update_apply",
                                      description="Update CarlEgid to a checked commit once nobody chats.")
@@ -234,7 +261,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", default="")
     parser.add_argument("--check-every-s", type=float, default=CHECK_EVERY_S)
     parser.add_argument("--max-wait-s", type=float, default=MAX_WAIT_S)
+    parser.add_argument("--launch-worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--launcher-pid", type=int, help=argparse.SUPPRESS)
     arguments = parser.parse_args(argv)
+    if arguments.launch_worker:
+        print(_launch_worker(_worker_command(arguments.target, arguments.version)), flush=True)
+        return 0
+    if arguments.launcher_pid is not None:
+        deadline = time.monotonic() + LAUNCHER_TIMEOUT_S
+        while _alive(arguments.launcher_pid):
+            if time.monotonic() >= deadline:
+                print("The update launcher did not exit.", file=sys.stderr, flush=True)
+                return 1
+            time.sleep(0.05)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     return run(launch.load_config(), arguments.target, arguments.version, check_every_s=arguments.check_every_s,
                max_wait_s=arguments.max_wait_s)

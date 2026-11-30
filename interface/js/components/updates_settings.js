@@ -19,13 +19,14 @@ import { showToast } from "./toast.js";
 
 const BASE = "/api/system/updates";
 const POLL_MS = 4000;
+const RELOAD_DELAY_MS = 2500;
 const ACTIVE = new Set(["waiting", "stopping", "updating", "starting"]);
 const APPLY_STATES = {
   waiting: mark("Update waiting: it starts as soon as nobody chats."),
   stopping: mark("Stopping CarlEgid for the update..."),
   updating: mark("Updating the files..."),
-  starting: mark("Starting the new version..."),
-  done: mark("Updated to {version}."),
+  starting: mark("Update installed. Restarting CarlEgid..."),
+  done: mark("Update complete. CarlEgid restarted on version {version}."),
   rolled_back: mark("The update was undone: CarlEgid is running the version it had."),
   failed: mark("The update failed."),
   gave_up: mark("Not updated: somebody was still chatting after 12 hours."),
@@ -90,7 +91,7 @@ function checkBlock(check, onApply) {
 function applyBlock(apply, onCancel) {
   const state = apply?.state || "";
   if (!APPLY_STATES[state]) return null;
-  const rows = [el("p", { text: t(APPLY_STATES[state], { version: apply.running_version || apply.version || "" }) })];
+  const rows = [el("p", { role: "status", text: t(APPLY_STATES[state], { version: apply.running_version || apply.version || "" }) })];
   if (state === "waiting" && apply.waiting_for?.length) rows.push(el("p.muted", { text: apply.waiting_for.join("; ") }));
   if (apply.error) rows.push(el("p.error-box", { text: said(apply.error) }));
   if (apply.log?.length) rows.push(el("details", {}, [el("summary", { text: t("The engine's last log lines") }), el("pre", { text: apply.log.join("\n") })]));
@@ -99,14 +100,21 @@ function applyBlock(apply, onCancel) {
   return el("div.memory-item", {}, rows);
 }
 
-function render(container, client, status) {
+function render(container, client, status, followingUpdate = false) {
   clear(container);
   let timer = 0;
   const poll = () => {
     clearTimeout(timer);
     timer = window.setTimeout(async () => {
       if (!container.isConnected) return;              // Settings closed: no more requests
-      try { render(container, client, await client.request(BASE)); } catch (_) { poll(); }   // restarting: try again
+      try {
+        render(container, client, await client.request(BASE), true);
+      } catch (_) {
+        if (status.apply?.state !== "waiting") {
+          progress.querySelector('[role="status"]').textContent = t("The update has started; this page reconnects by itself.");
+        }
+        poll();
+      }
     }, POLL_MS);
   };
   const check = async (button) => {
@@ -119,8 +127,8 @@ function render(container, client, status) {
     if (!ok) return;
     try {
       const answer = await client.request(`${BASE}/apply`, { method: "POST", body: { target: found.remote_head } });
-      showToast(t("The update has started; this page reconnects by itself."));
-      render(container, client, { ...status, apply: answer });
+      if (ACTIVE.has(answer.state)) showToast(t("The update has started; this page reconnects by itself."));
+      render(container, client, { ...status, apply: answer }, true);
     } catch (error) { showToast(error.message, { error: true }); }
   };
   const cancel = async () => {
@@ -128,14 +136,20 @@ function render(container, client, status) {
   };
   const button = el("button.button", { text: t("Check for updates"), onclick: () => check(button) });
   const applying = ACTIVE.has(status.apply?.state || "");
+  const progress = applyBlock(status.apply, cancel);
+  const lastCheck = status.check?.version && status.check.version !== status.version ? null : status.check;
   if (applying) { button.disabled = true; button.setAttribute("disabled", ""); }
   container.append(...[
     el("p.muted", { text: t("Version {version}. CarlEgid asks its GitHub repository for new versions only when you press the button.", { version: status.version || "?" }) }),
     el("div.form-row", { style: "gap:8px" }, [button]),
-    applyBlock(status.apply, cancel),
-    applying ? null : checkBlock(status.check, apply),
+    progress,
+    applying ? null : checkBlock(lastCheck, apply),
   ].filter(Boolean));
   if (applying) poll();
+  else if (followingUpdate && status.apply?.state === "done") {
+    showToast(t(APPLY_STATES.done, { version: status.apply.running_version || status.apply.version }));
+    window.setTimeout(() => { if (container.isConnected) window.location.reload(); }, RELOAD_DELAY_MS);
+  }
 }
 
 /** Fills `container`: the page's translations first, then the engine's answer. */

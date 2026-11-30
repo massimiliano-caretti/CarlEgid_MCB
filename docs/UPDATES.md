@@ -32,11 +32,12 @@ Code:
    - **It waits until nobody chats.** This uses the same guard as every stop of CarlEgid. A waiting update can be
      cancelled. After 12 hours it gives up.
    - **CarlEgid stops,** and this copy moves to *exactly* the commit you saw (`git merge --ff-only <sha>`).
-   - **The new code starts,** through its own launcher, and is asked its version (`/api/version`).
+   - **The new code starts** through its own launcher. The helper checks the engine version (`/api/version`) and waits
+     for the interface to answer before declaring the update complete.
    - **If it does not start,** or answers with another version, the update is undone. The copy goes back with
      `git reset --keep <previous>`, which never overwrites a local change, and the old code starts again. The reason
      and the engine's last log lines stay on the page.
-3. **When it is done,** the page offers to reload, so you get the new interface.
+3. **When it is done,** the page confirms the restart and reloads automatically once the new interface is ready.
 
 The state of the last check is kept in `data/run/update_check.json`, the state of the update in
 `data/run/update_apply.json`, and the helper's log in `data/logs/update_apply.log`.

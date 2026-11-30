@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0613 - 2026-11-30
+- On Windows, the updater now keeps running when it closes the old CarlEgid processes.
+- The update panel reports the restart, waits for the new engine and interface, then reloads automatically.
+- Action: If an older Windows update gets stuck while stopping, stop CarlEgid with its launcher, run git pull --ff-only origin main in the installed Git copy, then start CarlEgid again.
+
 ## G:001.0612 - 2026-11-30
 - A dense model can now answer from CarlEgid's own llama-server instead of Ollama. Measured here, it is as fast as a
   plain llama-server and up to 15% faster than Ollama, and after a tool call it reads only the new part of the

@@ -11,13 +11,16 @@ started or stopped and nothing leaves this computer: the stop, the start and the
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 import pytest
 
 from engine.app import update_apply, updates
+from engine.core.platform import os_support
 
 ROOT = Path(__file__).resolve().parents[3]
 GIT = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "init.defaultBranch=main",
@@ -47,13 +50,13 @@ def github(tmp_path) -> dict:
     remote = tmp_path / "CarlEgid_MCB.git"
     run(tmp_path, "init", "-q", "--bare", str(remote))
     dev = tmp_path / "dev"
-    run(tmp_path, "clone", "-q", f"file://{remote}", str(dev))
+    run(tmp_path, "clone", "-q", remote.as_uri(), str(dev))
     commit(dev, {"config/VERSION": "G:001.0001\n", "app.py": "print(1)\n", ".gitignore": "data/\n",
                  "requirements/engine.txt": "packaging>=1\n",
                  "CHANGELOG.md": "# CarlEgid changes\n\n## G:001.0001 - 2026-11-28\n- The start\n"}, "start")
     run(dev, "push", "-q", "origin", "HEAD:main")
     copy = tmp_path / "copy"
-    run(tmp_path, "clone", "-q", f"file://{remote}", str(copy))
+    run(tmp_path, "clone", "-q", remote.as_uri(), str(copy))
     return {"remote": remote, "dev": dev, "copy": copy}
 
 
@@ -111,7 +114,7 @@ def test_ahead_diverged_and_a_foreign_remote(github, tmp_path):
     assert found["state"] == updates.DIVERGED and not found["can_update"]
     other = tmp_path / "Other.git"
     run(tmp_path, "init", "-q", "--bare", str(other))
-    run(copy, "remote", "set-url", "origin", f"file://{other}")
+    run(copy, "remote", "set-url", "origin", other.as_uri())
     found = updates.inspect(copy)
     assert found["state"] == updates.UNAVAILABLE and "is not CarlEgid's GitHub repository" in found["error"]["text"]
     plain = tmp_path / "unpacked"
@@ -182,6 +185,67 @@ def test_a_stopped_carlegid_or_a_changed_file_is_never_updated(github, tmp_path)
     assert update_apply.run(_config(tmp_path), sha, running=lambda cfg: True, **common) == 1
     assert update_apply.status(tmp_path / "data_dir")["state"] == update_apply.FAILED
     assert (copy / "app.py").read_text() == "edited meanwhile\n"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="taskkill follows the Windows process tree")
+def test_windows_update_worker_survives_the_engine_shutdown():
+    # The engine remains alive while the relay exits and leaves the worker behind.
+    engine_code = (
+        "import subprocess, sys; "
+        "worker = subprocess.run([sys.executable, '-c', sys.argv[1]], stdout=subprocess.PIPE, "
+        "stderr=subprocess.DEVNULL, text=True, check=True, timeout=10); "
+        "print(worker.stdout, end='', flush=True); sys.stdin.read()"
+    )
+    relay_code = (
+        "import sys; from engine.app.update_apply import _launch_worker; "
+        "print(_launch_worker([sys.executable, '-c', 'import time; time.sleep(30)']))"
+    )
+    with subprocess.Popen([sys.executable, "-c", engine_code, relay_code], cwd=ROOT, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as engine:
+        worker = None
+        try:
+            worker = int(engine.stdout.readline())
+            os_support.kill_tree(engine.pid)
+            engine.wait(timeout=10)
+            assert os_support.pid_alive(worker)
+        finally:
+            if engine.poll() is None:
+                engine.kill()
+            if worker is not None and os_support.pid_alive(worker):
+                os_support.kill_tree(worker)
+
+
+def test_spawn_failure_is_reported_and_can_be_retried(tmp_path):
+    def broken(*_):
+        raise OSError("cannot start the update worker")
+
+    result = update_apply.schedule(tmp_path, "first", spawn=broken)
+    assert result["state"] == update_apply.FAILED
+    assert update_apply.status(tmp_path)["error"]
+    assert update_apply.schedule(tmp_path, "second", spawn=lambda *_: 123)["target"] == "second"
+
+
+def test_the_restart_waits_for_the_interface_after_the_engine_answers(monkeypatch):
+    from engine.app import launch
+
+    config = {}
+    interface = launch.interface_url(config)
+    version = launch.health_url(config).replace("/api/health", "/api/version")
+    requests = []
+
+    class Opener:
+        def open(self, url, timeout):
+            requests.append(url)
+            if url == version:
+                return io.BytesIO(b'{"version":"G:001.0002"}')
+            if requests.count(interface) == 1:
+                raise OSError("the interface is still starting")
+            return io.BytesIO(b"ready")
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *_: Opener())
+    monkeypatch.setattr(update_apply.time, "sleep", lambda _: None)
+    assert update_apply._engine_version(config) == "G:001.0002"
+    assert requests == [version, interface, version, interface]
 
 
 def test_one_update_at_a_time_and_cancel(tmp_path):
