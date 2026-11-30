@@ -66,5 +66,6 @@ both (0.75 s against 0.71 s on the 9B).
 
 - **Unsloth Studio, same rows.** Start its own instance on port 8785 with `unsloth studio run --model <the same GGUF>
   --api-only`, keep the key it prints, and run `--targets openai --openai-url http://127.0.0.1:8785`.
-- **The 9B on CarlEgid's llama-server.** This is OWN-1 and INF-4. The measure shows it faster than Ollama, with the
-  same tool calling. Switching it on is the owner's decision.
+- **The 9B on CarlEgid's llama-server.** This was OWN-1 and INF-4: the owner switched it on the same day
+  (G:001.0612). Since G:001.0615 the OpenAI-compatible `/v1` route serves it from llama-server too, so editors and
+  agents that use `/v1` get the same speed, and Ollama no longer loads a second copy beside the server.

@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0615 - 2026-11-30
+- Editors and agents that talk to CarlEgid's OpenAI-compatible address (/v1) now get a model switched on for
+  llama-server (Settings > Models > llama.cpp) from CarlEgid's own llama-server, like CarlEgid's chat does. Before,
+  Ollama loaded a second copy of the model beside the server. If the server cannot start (no GPU, busy), Ollama answers
+  as before; a request with images stays on Ollama.
+- reasoning_effort "none" switches the model's thinking off on llama-server too, as it does on Ollama.
+
 ## G:001.0614 - 2026-11-30
 - An unused import left in the updater by 0613 is removed, so the code checks pass again.
 

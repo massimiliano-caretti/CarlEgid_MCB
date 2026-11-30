@@ -7,8 +7,10 @@ agents: Codex (CLI and VS Code extension), Continue, Cline, Open WebUI...
                                tools and memories; the conversation appears in the history
                              - other models: forwarded directly to Ollama (the client's
                                tools, e.g. those of Codex, stay managed by the client)
-                             - a local GGUF alias (llamacpp.local_models): to CarlEgid's
-                               llama-server with the alias's adapter (local_forward.py)
+                             - a local GGUF alias (llamacpp.local_models), or an Ollama model
+                               switched on for llama-server (llamacpp.models): to CarlEgid's
+                               llama-server (local_forward.py); the second goes back to Ollama
+                               when no server can start
 
 Security: the API listens only on 127.0.0.1; if an api_key is set in settings.yaml
 it is required as "Authorization: Bearer <key>". The actions that would need
@@ -51,7 +53,7 @@ from engine.api.dependencies import get_chat_runner, get_services
 from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.core.service_views import ChatModels, CompatApi, ModelAccess
-from engine.api.compat.local_forward import forward_to_local, is_local_alias
+from engine.api.compat.local_forward import forward_to_local, is_local_alias, served_by_llamacpp
 from engine.llm.catalogue.model_registry import runs_locally
 
 logger = logging.getLogger(__name__)
@@ -97,8 +99,8 @@ async def chat_completions(request: Request, services: CompatApi = Depends(get_s
     try:
         if body.get("model") != AGENT_MODEL_ID:
             check_raw_model_access(request)
-            if is_local_alias(services, str(body.get("model") or "")):   # llamacpp.local_models: CarlEgid's server
-                return await answer_unless_disconnected(request, forward_to_local(body, services))
+            if served_by_llamacpp(services, body):         # CarlEgid's llama-server (local_forward.py)
+                return await answer_unless_disconnected(request, _to_llamacpp(body, services))
             return await answer_unless_disconnected(request, forward_to_ollama(body, services))
         return await answer_unless_disconnected(request, run_carlegid_agent(body, request, services, runner))
     except MALFORMED_ERRORS as exc:                  # fields of the wrong type: the client's mistake, not a 500
@@ -133,6 +135,16 @@ async def _too_long_for_model(body: dict, services: ModelAccess) -> JSONResponse
         return JSONResponse({"error": {"message": str(exc.detail), "type": "invalid_request_error", "param": "messages",
                                        "code": "context_length_exceeded"}}, status_code=400)
     return None
+
+
+async def _to_llamacpp(body: dict, services: ModelAccess):
+    """A local GGUF alias: its server or a clear error. An Ollama model switched on: Ollama when no server starts."""
+    if is_local_alias(services, str(body["model"])):
+        return await forward_to_local(body, services)
+    refusal = await _too_long_for_model(body, services)
+    if refusal is not None:
+        return refusal
+    return await forward_to_local(body, services, fallback=lambda: forward_to_ollama(body, services))
 
 
 async def forward_to_ollama(body: dict, services: ModelAccess):

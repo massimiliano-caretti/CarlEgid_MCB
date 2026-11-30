@@ -5,6 +5,8 @@ OpenAI-compatible text endpoints beyond chat (UNS-21), OpenAI API spec 2.3.0 (v1
                          - model "carlegid": the prompt is one user message to the CarlEgid agent (its chat in
                            CarlEgid's own space, like /v1/chat/completions); object "text_completion"
                          - a local GGUF alias (llamacpp.local_models): its llama-server's /v1/completions
+                         - an Ollama model switched on for llama-server (llamacpp.models): the same,
+                           Ollama's when no server can start
                          - another local model: Ollama's own /v1/completions, the body as the client sent it
   POST /v1/embeddings    vectors of CarlEgid's embedding model (memory.embedding_model, through the same
                          OllamaClient.embed as the memory: its cache, GPU coordination, device policy and the
@@ -34,7 +36,7 @@ from engine.agents.chat.runner import ChatRunner
 from engine.api.compat.common import (AGENT_MODEL_ID, MALFORMED_ERRORS, agent_text_events, agent_turn, check_api_key,
                                       check_raw_model_access, json_object_body, requested_effort, validate_turn)
 from engine.api.compat.gpu_admission import admit_llm
-from engine.api.compat.local_forward import forward_to_local, is_local_alias
+from engine.api.compat.local_forward import forward_to_local, is_local_alias, served_by_llamacpp
 from engine.api.compat.v1_shapes import error, invalid, note_usage, unavailable
 from engine.api.dependencies import get_chat_runner, get_services
 from engine.api.disconnect import answer_unless_disconnected
@@ -86,6 +88,9 @@ async def completions(request: Request, services: CompatApi = Depends(get_servic
         forwarded = {**body, "prompt": prompt}
         if is_local_alias(services, model):
             return await answer_unless_disconnected(request, forward_to_local(forwarded, services, "/v1/completions"))
+        if served_by_llamacpp(services, forwarded):    # an Ollama model switched on: Ollama only if no server starts
+            return await answer_unless_disconnected(request, forward_to_local(
+                forwarded, services, "/v1/completions", fallback=lambda: forward_completion(forwarded, services)))
         return await answer_unless_disconnected(request, forward_completion(forwarded, services))
     except MALFORMED_ERRORS as exc:
         logger.warning("Malformed /v1/completions request: %s", exc, exc_info=True)
