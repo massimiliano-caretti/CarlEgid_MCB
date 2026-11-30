@@ -25,6 +25,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -32,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 DEFAULT_OUT = ROOT / "data" / "training" / "tuning.json"
-CarlEgid = "https://127.0.0.1:8780"
+CarlEgid = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")      # TLS or not, as server.tls set it
 WORRY_HEADROOM_C, FEAR_HEADROOM_C = 5, 2          # engine/assistant/personality/reflexes.py HEAT_HEADROOM_C
 WAIT_S, MAX_WAIT_S = 15, 1800
 
@@ -42,10 +43,16 @@ WAIT_S, MAX_WAIT_S = 15, 1800
 # --------------------------------------------------------------------------- #
 
 def _get(path: str, method: str = "GET", timeout: int = 20):
+    """CarlEgid's answer, over https or plain http (an https call to a plain engine fails at once, before it runs)."""
     context = ssl._create_unverified_context()               # CarlEgid's own self-signed certificate, local only
-    request = urllib.request.Request(CarlEgid + path, method=method, data=b"" if method == "POST" else None)
-    with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
-        return json.loads(response.read().decode())
+    for number, base in enumerate(CarlEgid):
+        request = urllib.request.Request(base + path, method=method, data=b"" if method == "POST" else None)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
+                return json.loads(response.read().decode())
+        except urllib.error.URLError as exc:
+            if number == len(CarlEgid) - 1 or not isinstance(exc.reason, ssl.SSLError):
+                raise
 
 
 def chats_active() -> list:

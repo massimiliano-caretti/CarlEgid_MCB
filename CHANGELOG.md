@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0617 - 2026-11-30
+- The training measurement (scripts/training/lora_backend_bench.py) works again: CarlEgid's own methods stopped at
+  once (the engine package not found), and its check "wait while someone chats" never reached a CarlEgid running
+  without https, so it always read "nobody chats".
+- Measured here on Qwen3-1.7B (QLoRA, 1,024 tokens, batch 2, the same loss for all): Unsloth 1,812 tokens/s with
+  2.4 GB of GPU memory; plain peft 905 with 7.2 GB; CarlEgid's own method 591 with 3.8 GB; Liger 606 with 4.2 GB.
+
 ## G:001.0616 - 2026-11-30
 - Unsloth Studio measured on this computer against CarlEgid, with the same model and questions
   (docs/research/2026-11-30-serving-speed-measured.md). After a tool call Unsloth reads the whole conversation again
