@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0610 - 2026-11-30
+- The installer now uses dependency lists that include Windows packages where needed and skip Linux-only packages on Windows.
+- The full engine requirements now include Jinja2 and use PyAV 19.0.2 in place of the withdrawn 19.0.1 release.
+- Action: Refresh the pinned requirements for your installed profile in its conda environment before applying the update. For the full engine, install Jinja2 3.1.6, MarkupSafe 3.0.4 and PyAV 19.0.2.
+
 ## G:001.0609 - 2026-11-29
 - Settings > Updates: a button asks CarlEgid's GitHub repository what is new and shows these notes and the list of
   changes; "Update now" takes a backup of the data folder, waits until nobody chats, restarts CarlEgid on the new
