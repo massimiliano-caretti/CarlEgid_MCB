@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0616 - 2026-11-30
+- Unsloth Studio measured on this computer against CarlEgid, with the same model and questions
+  (docs/research/2026-11-30-serving-speed-measured.md). After a tool call Unsloth reads the whole conversation again
+  (372 tokens), CarlEgid only the new part (41): the next answer starts 2.5-3 times sooner. On ordinary answers
+  CarlEgid is as fast or faster (4B: 80.8 against 65.4 tokens per second); on the tool-call answer itself Unsloth is
+  about 0.1 s faster. No change to the program.
+
 ## G:001.0615 - 2026-11-30
 - Editors and agents that talk to CarlEgid's OpenAI-compatible address (/v1) now get a model switched on for
   llama-server (Settings > Models > llama.cpp) from CarlEgid's own llama-server, like CarlEgid's chat does. Before,
