@@ -253,7 +253,6 @@ def run(config: dict, target: str, version: str = "", root: Path | None = None,
 
 def main(argv: list[str] | None = None) -> int:
     from engine.app import launch
-    from engine.core.platform import os_support
 
     parser = argparse.ArgumentParser(prog="python -m engine.app.update_apply",
                                      description="Update CarlEgid to a checked commit once nobody chats.")

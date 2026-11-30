@@ -7,6 +7,9 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0614 - 2026-11-30
+- An unused import left in the updater by 0613 is removed, so the code checks pass again.
+
 ## G:001.0613 - 2026-11-30
 - On Windows, the updater now keeps running when it closes the old CarlEgid processes.
 - The update panel reports the restart, waits for the new engine and interface, then reloads automatically.
