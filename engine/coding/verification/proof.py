@@ -20,6 +20,7 @@ tree, so a reader (the delivery report, the run API, the CLI, the SDK) can tell 
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import subprocess
@@ -149,4 +150,17 @@ def check(proof: dict, root: Path | str | None) -> dict:
     return checked
 
 
-__all__ = ["CURRENT", "STALE", "UNKNOWN", "build", "check", "tree_id"]
+async def attach_to_card(card: dict, session: Any, context: Any, loop: Any) -> None:
+    """The coordinator's step: card["proof"] built off the event loop, and the run part "proof"; a failure leaves the
+    card as it was (the proof is an extra)."""
+    root = getattr(context, "project_root", None) or getattr(context, "code_root", None)
+    try:
+        card["proof"] = await asyncio.to_thread(build, card, session, root)
+    except Exception as exc:
+        logger.warning("Proof block not built: %s", exc, exc_info=True)
+    recorder = getattr(loop, "task_recorder", None)
+    if recorder is not None and card.get("proof"):
+        recorder.set_part("proof", card["proof"])
+
+
+__all__ = ["CURRENT", "STALE", "UNKNOWN", "attach_to_card", "build", "check", "tree_id"]

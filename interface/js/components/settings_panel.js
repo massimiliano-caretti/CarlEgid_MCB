@@ -41,6 +41,8 @@ export const MCP_OAUTH_PENDING = "carlegid.mcpOAuthPending";
 const LEGACY_OUTCOMES = { eseguito: "ok", errore: "error", negato: "denied" };
 const OUTCOME_LABELS = { ok: mark("ok"), error: mark("error"), denied: mark("denied") };
 
+const mountLater = (body, tag, load, render) => { const place = body.appendChild(el(tag)); load().then((m) => render(m, place)).catch(() => place.remove()); };   // a section loaded when Settings opens, in its place
+
 export class SettingsPanel {
   constructor(client, onProfilesChanged) {
     this.client = client;
@@ -52,6 +54,7 @@ export class SettingsPanel {
     const owner = appState.get("config")?.access?.owner !== false;
     const on = (name) => featureOn(appState.get("config"), name);   // a reduced profile: its sections only (I217)
     this.renderGeneral(body);
+    if (owner) mountLater(body, "div.updates-settings", () => import("./updates_settings.js"), (m, place) => m.renderUpdatesSettings(place, this.client));   // Updates from GitHub
     renderInterfaceSettings(body);                    // shortcuts, vim mode of the box, status line
     this.renderProgramming(body);
     if (on("cameras")) renderCameraSettings(body, this.client);
@@ -63,10 +66,7 @@ export class SettingsPanel {
     if (owner) { this.renderConnectors(body); renderNativeConnectors(body, this.client); }   // MCP, then the native ones
     if (owner) this.renderPackages(body);
     if (on("browser")) renderBrowserExtensionSettings(body, this.client);
-    if (owner && on("coding")) {                           // CarlEgid in VS Code: install / remove (vscode_settings.js, loaded now)
-      const place = body.appendChild(el("div.vscode-settings"));
-      import("./vscode_settings.js").then((m) => m.renderVsCodeSettings(place, this.client)).catch(() => place.remove());
-    }
+    if (owner && on("coding")) mountLater(body, "div.vscode-settings", () => import("./vscode_settings.js"), (m, place) => m.renderVsCodeSettings(place, this.client));   // CarlEgid in VS Code: install / remove
     if (owner) renderClientConfigs(body, this.client);     // Cline, Continue, Codex, Aider, Zed/JetBrains (ACP)...: copy configuration
     if (on("api")) renderApiKeysSettings(body, this.client);   // the user's own /v1 keys (scope, expiry, revoke)
     if (owner) renderIntegrationSections(body, this.client, on);   // webhooks ... nightly batch (settings_integrations.js)

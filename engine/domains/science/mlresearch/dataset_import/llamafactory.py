@@ -7,7 +7,7 @@ validation.jsonl folder any other import gives.
   read_entry(info_file, name)      (the source files, the options fields: format, mapping, tags); ValueError naming
                                    what this importer does not take
 
-What maps (data/README.md of LlamaFactory 0.9.x):
+What maps (the dataset README of LlamaFactory 0.9.x):
   formatting alpaca (the default)  columns prompt -> instruction, query -> input, response -> output, system,
                                    history (earlier [instruction, answer] pairs)
   formatting sharegpt              columns messages -> the conversations column, system; tags role_tag, content_tag

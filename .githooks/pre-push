@@ -1,0 +1,6 @@
+#!/bin/sh
+# CarlEgid's push check (docs/UPDATES.md): every push to GitHub's main is an update the installed copies take.
+# Enabled once per clone with: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)" || exit 1
+python="$(command -v python3 || command -v python)"
+exec "$python" "$root/scripts/ci/check_release_notes.py" --pre-push "$1" "$2"

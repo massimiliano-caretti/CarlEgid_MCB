@@ -1,0 +1,19 @@
+# CarlEgid changes
+
+What each version brings, newest first. Settings > Updates shows the sections newer than the installed version
+before the owner updates, and the push check (scripts/ci/check_release_notes.py) refuses a push to GitHub's main
+without the section of its version. How to write one: docs/UPDATES.md, "Every push is an update".
+
+A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
+updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
+
+## G:001.0609 - 2026-11-29
+- Settings > Updates: a button asks CarlEgid's GitHub repository what is new and shows these notes and the list of
+  changes; "Update now" takes a backup of the data folder, waits until nobody chats, restarts CarlEgid on the new
+  version and undoes the update by itself when the new version does not start.
+- The proof of a coding turn bound to the files it was proven on (shown in the delivery report and the run API).
+- LlamaFactory's dataset_info.json can be imported (import_dataset.py --dataset-info DIR --dataset NAME).
+- Every push to GitHub's main is checked (.githooks/pre-push): version raised, a section here, requirement changes
+  said, history never rewritten.
+
+Earlier versions (up to G:001.0608): the git history.
