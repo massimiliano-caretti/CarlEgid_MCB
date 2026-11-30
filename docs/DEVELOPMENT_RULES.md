@@ -12,7 +12,8 @@ building it; follow them literally.
   also gets its field in engine/core/settings/integration_sections.py: an unlisted key is reported as a typo
   (a warning at load and in the doctor, never a stop).
 - New third-party dependencies: add them to `requirements/engine.txt` (or `agent.txt` / `optional.txt`) and refresh the
-  lockfile of that environment (`pip freeze`).
+  lockfile of that environment (`pip freeze`), then put back the environment markers `pip freeze` drops (a pin with no
+  Windows build, e.g. `uvloop==0.23.0 ; sys_platform != "win32"`) and regenerate `scripts/dev/hash_lock.py --fetch`.
 
 ## Code and language
 - All code, comments, docstrings, logs, tool descriptions and prompts in **English**.

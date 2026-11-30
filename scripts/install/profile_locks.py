@@ -7,7 +7,8 @@ pinned exactly as in requirements/engine.lock.txt (and their hash blocks of requ
     python scripts/install/profile_locks.py --check   exit code 1 when a written file is not what it would write
 
 The dependencies are read from the installed distributions' metadata (the engine environment the locks come from:
-nothing is downloaded); a requirement's environment marker is evaluated for this computer, as engine.lock.txt was.
+nothing is downloaded); a requirement whose environment marker holds on Linux, macOS or Windows is kept, its line
+copied with its marker from engine.lock.txt, so the same locks install on every system (pip skips it elsewhere).
 The full profile keeps requirements/engine.lock.txt as it is. install_engine.sh / .ps1 --profile <name> install one.
 """
 
@@ -30,6 +31,10 @@ REQUIREMENTS = ROOT / "requirements"
 LOCK = REQUIREMENTS / "engine.lock.txt"
 HASHES = REQUIREMENTS / "engine.hashes.txt"
 PROFILES = ("minimal", "coding")            # full = engine.lock.txt; custom = the owner's own choice (full installed)
+# the systems the locks install on: a dependency that one of them needs belongs to the profile
+SYSTEMS = ({"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix"},
+           {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix"},
+           {"sys_platform": "win32", "platform_system": "Windows", "os_name": "nt"})
 
 
 def normalised(name: str) -> str:
@@ -51,7 +56,7 @@ def pins(path: Path = LOCK) -> dict[str, str]:
 
 
 def closure(names: list[str]) -> set[str]:
-    """The distributions and every one they require here (installed metadata, markers of this computer, extras)."""
+    """The distributions and every one they require (installed metadata, markers of any of SYSTEMS, extras)."""
     from packaging.requirements import Requirement
 
     seen: set[str] = set()
@@ -70,8 +75,8 @@ def closure(names: list[str]) -> set[str]:
         for text in requires:
             requirement = Requirement(text)
             marker = requirement.marker
-            wanted = (marker is None or any(marker.evaluate({"extra": extra}) for extra in extras)
-                      or marker.evaluate({"extra": ""}))
+            wanted = marker is None or any(marker.evaluate({**system, "extra": extra})
+                                           for system in SYSTEMS for extra in ("", *extras))
             if wanted:
                 todo.append((normalised(requirement.name), frozenset(requirement.extras)))
     return seen
