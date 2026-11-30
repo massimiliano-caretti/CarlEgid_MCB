@@ -63,7 +63,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))                # the si
 from lora_backends import BACKENDS, OPTIONAL_PACKAGES, TrainingOptions, choose, estimate_chunked, options_of   # noqa: E402,F401
 from lora_tuning import FILE_NAME as TUNING_FILE, read as read_tuning                                # noqa: E402
 from lora_hardware import TORCH_DEVICE, GpuFacts, HardwareFacts, bitsandbytes_4bit, detect_hardware  # noqa: E402,F401
-from lora_memory import MB, estimate_disk_mb, estimate_mb, layers_without_recompute                  # noqa: E402,F401
+from lora_memory import (MB, OFFLOAD_BY_BUDGET, estimate_disk_mb, estimate_mb, layers_without_recompute,  # noqa: E402,F401
+                         recompute_plan)
 from lora_export import QUANTS, ROUTES, export_ollama, plan_export, weights_mb, write_plan           # noqa: E402,F401
 from lora_checkpoints import best as best_checkpoint, format_rows, list_checkpoints                  # noqa: E402,F401
 from lora_imatrix import (IMATRIX_TYPES, default_threads, find_imatrix, installed_types, model_layers,  # noqa: E402,F401
@@ -140,6 +141,7 @@ class Plan:
     alloc_env: dict[str, str] = field(default_factory=dict)
     recompute: str = "all"                     # all | auto (selective: full_layers kept without recomputation)
     full_layers: int = 0
+    offload_layers: int = 0                    # carlegid_triton: recomputed layers whose input waits in RAM
     liger: bool = False
     kernels: list[str] = field(default_factory=list)   # carlegid_triton: CarlEgid's kernels switched on
     base_dtype: str = ""                       # "compute": QLoRA without peft's fp32 copy of norms / embeddings
@@ -332,8 +334,11 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
     if plan.reason:
         return plan
     if plan.recompute == "auto":                    # selective recomputation: the layers the room left holds
-        plan.full_layers = layers_without_recompute(model, seq, batch, need, budget, plan.backend)
-        need = estimate_mb(model, quant, seq, batch, rank, chunked, plan.full_layers, targets, dora, plan.backend)
+        offload = OFFLOAD_BY_BUDGET and plan.backend == "carlegid_triton" and "offload" in plan.kernels and \
+            plan.device == "cuda"
+        plan.full_layers, plan.offload_layers = recompute_plan(model, seq, batch, need, budget, plan.backend, offload)
+        need = estimate_mb(model, quant, seq, batch, rank, chunked, plan.full_layers, targets, dora, plan.backend,
+                           plan.offload_layers)
     plan.__dict__.update(ok=True, seq_len=seq, batch_size=batch, grad_accum=max(1, math.ceil(EFFECTIVE_BATCH / batch)),
                          estimated_mb=need)
     if seq < data.p95_tokens:
@@ -369,7 +374,8 @@ def format_plan(plan: Plan, hardware: HardwareFacts, env: EnvFacts, model: Model
                      f"{plan.estimated_disk_mb / 1024:.1f} GB")
         lines.append(f"Backend: {plan.backend} ({plan.backend_reason}); loss {'chunked' if plan.chunked_loss else 'full'}"
                      f", {'packed' if plan.packing else 'padded'} batches, recompute {plan.recompute}"
-                     f"{f' ({plan.full_layers} layers kept)' if plan.full_layers else ''}, optimizer "
+                     f"{f' ({plan.full_layers} layers kept)' if plan.full_layers else ''}"
+                     f"{f', {plan.offload_layers} layer inputs in RAM' if plan.offload_layers else ''}, optimizer "
                      f"{plan.optim or 'default'}{', allocator ' + ' '.join(plan.alloc_env.values()) if plan.alloc_env else ''}"
                      f"{', kernels ' + ' '.join(plan.kernels) if plan.backend == 'carlegid_triton' else ''}")
     else:

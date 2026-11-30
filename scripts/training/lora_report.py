@@ -132,7 +132,7 @@ def plan_report(plan: dict, model: dict, dataset: dict, accelerator: str, limits
     if disk["free_mb"] is not None and disk["run_mb"] and disk["free_mb"] < disk["run_mb"] + (disk["margin_mb"] or 0):
         warnings.append("not enough free disk for the run + the margin: a start is refused")
     backend = {key: plan.get(key) for key in ("backend", "backend_reason", "chunked_loss", "packing", "recompute",
-                                              "full_layers", "optim", "liger")}
+                                              "full_layers", "offload_layers", "optim", "liger")}
     return {"backend": backend, "memory": memory, "speed": speed, "disk": disk, "energy": energy,
             "caps": {"max_hours": max_h or None, "max_energy_wh": limits.get("max_energy_wh")}, "warnings": warnings}
 

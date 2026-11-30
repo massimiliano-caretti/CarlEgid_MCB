@@ -331,7 +331,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
 
     from lora_loss import causal_lm_loss, supports_chunked_loss
     from lora_packing import boundary_aware, flatten
-    from lora_recompute import keep_layers, out_of_memory, retreat
+    from lora_recompute import keep_layers, offloaded_layers, out_of_memory, retreat
     from lora_search import PRUNED
     chunked, why = supports_chunked_loss(model) if plan.get("chunked_loss") else (False, "")
     kernels: list[str] = []
@@ -390,7 +390,8 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
             print(f"Out of GPU memory at step {self.state.global_step + 1} with layers kept: every layer is "
                   "recomputed from now on (slower, as much memory as planned without them)", flush=True)
             if main:
-                files.update_json(run_dir / files.PROGRESS, full_layers=0, memory_retreat=self.state.global_step + 1)
+                files.update_json(run_dir / files.PROGRESS, full_layers=0, offload_layers=offloaded_layers(model),
+                                  memory_retreat=self.state.global_step + 1)
             return super().training_step(model, inputs, *args, **kwargs)
 
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
@@ -462,9 +463,9 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
 
         def on_train_begin(self, args, state, control, model=None, **_):
             if plan.get("recompute") == "auto" and model is not None:
-                kept = keep_layers(model, int(plan.get("full_layers") or 0))
+                kept = keep_layers(model, int(plan.get("full_layers") or 0), plan.get("offload_layers"))
                 if main:
-                    files.update_json(run_dir / files.PROGRESS, full_layers=kept)
+                    files.update_json(run_dir / files.PROGRESS, full_layers=kept, offload_layers=offloaded_layers(model))
 
         def on_step_end(self, args, state, control, **_):
             if self.flag is not None:                                # read after the step, beside the loss's own

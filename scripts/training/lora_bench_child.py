@@ -66,9 +66,10 @@ def load(args, torch):                                    # pragma: no cover - n
         from carlegid_kernels.patch import apply
         args.applied = apply(model, None if args.kernels in ("", "kept") else args.kernels.split(","))
         print(json.dumps({"kernels": args.applied}), flush=True)
-    if args.full_layers and backend != "unsloth":
-        from lora_recompute import selective_recompute
-        args.full_layers = selective_recompute(model, args.full_layers)
+    if backend != "unsloth":
+        from lora_recompute import keep_layers, offloaded_layers       # as the worker: the offload by layer
+        args.full_layers = keep_layers(model, args.full_layers, None if args.offload_layers < 0 else args.offload_layers)
+        args.offload_layers = offloaded_layers(model)
     return model
 
 
@@ -133,7 +134,7 @@ def run(args) -> dict:                                     # pragma: no cover - 
             "torch_peak_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
             "torch_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20),
             "versions": versions(), "first_step_s": round(times[0], 3), "full_layers": args.full_layers,
-            "dropout": args.dropout}
+            "offload_layers": args.offload_layers, "dropout": args.dropout}
 
 
 def versions() -> dict:
@@ -178,6 +179,9 @@ def main(argv=None) -> int:                                # pragma: no cover
     parser.add_argument("--dropout", type=float, default=0.0, help="LoRA dropout (the worker's default is 0.05)")
     parser.add_argument("--full-layers", type=int, default=0,
                         help="the last N decoder layers keep their activations (not recomputed in the backward)")
+    parser.add_argument("--offload-layers", type=int, default=-1,
+                        help="carlegid_triton: the inputs of the first N recomputed layers wait in RAM (-1: the "
+                             "worker's rule for a plan without it, all but the last layer's when none is kept)")
     args = parser.parse_args(argv)
     if args.prepare:
         sys.path.insert(0, str(HERE))
