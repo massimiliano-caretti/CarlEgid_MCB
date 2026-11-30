@@ -18,9 +18,13 @@ FORCE_FALLBACK = "CARLEGID_KERNELS"
 
 
 def triton_ok(*tensors) -> bool:
+    """Called before every kernel launch (about 1,300 a QLoRA step): a plain loop, no generator."""
     if triton is None or os.environ.get(FORCE_FALLBACK, "").lower() == "fallback":
         return False
-    return all(getattr(t, "is_cuda", False) for t in tensors)
+    for tensor in tensors:
+        if not getattr(tensor, "is_cuda", False):
+            return False
+    return True
 
 
 def row_configs(rows=(1, 2, 4, 8, 16), warps=(1, 2, 4, 8, 16)) -> list:

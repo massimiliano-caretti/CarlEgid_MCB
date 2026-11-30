@@ -60,3 +60,65 @@ def test_a_skipped_step_changes_nothing_and_the_next_one_trains_as_without_it():
     assert all(torch.equal(a, b) for a, b in zip(clean.parameters(), hit.parameters()))
     assert all(torch.isfinite(p).all() for p in hit.parameters())
     assert finite.all_finite([], torch)
+
+
+def _fused_adamw(torch, layer):
+    try:
+        return torch.optim.AdamW(layer.parameters(), lr=0.1, weight_decay=0.01, fused=True)
+    except (RuntimeError, ValueError) as error:                       # a torch without fused AdamW on this device
+        pytest.skip(f"fused AdamW unavailable: {error}")
+
+
+def test_the_fused_optimizer_skips_a_flagged_step_on_the_device_exactly_like_dropped_gradients():
+    """found_inf (the GradScaler's switch) makes torch's fused AdamW skip weights, moments and step count, so a step
+    flagged on the device equals the dropped-gradient skip, and no host read is needed before optimizer.step()."""
+    torch = pytest.importorskip("torch")
+
+    def run(skip_on_device: bool):
+        torch.manual_seed(0)
+        layer = torch.nn.Linear(4, 3)
+        optimizer = _fused_adamw(torch, layer)
+        assert finite.device_skippable(optimizer, torch) is optimizer
+        snapshots = []
+        for batch in (torch.ones(2, 4), torch.tensor([[float("nan"), 1.0, 1.0, 1.0]] * 2), torch.ones(2, 4) * 2):
+            layer(batch).pow(2).sum().backward()
+            params = list(layer.parameters())
+            grads = finite.gradients(params)
+            norm = torch.nn.utils.clip_grad_norm_(params, 1.0)
+            if skip_on_device:
+                optimizer.found_inf = finite.nonfinite_flag(grads, torch, norm)
+            elif not finite.all_finite(grads, torch):
+                finite.drop_gradients(params)
+            optimizer.step()
+            optimizer.__dict__.pop("found_inf", None)
+            optimizer.zero_grad(set_to_none=True)
+            snapshots.append([p.detach().clone() for p in params] +
+                             [v.clone() for v in optimizer.state[layer.weight].values()])
+        return snapshots
+
+    device, host = run(True), run(False)
+    assert all(torch.equal(a, b) for step_a, step_b in zip(device, host) for a, b in zip(step_a, step_b))
+    assert all(torch.equal(a, b) for a, b in zip(device[0], device[1]))      # the NaN step changed nothing
+    assert not all(torch.equal(a, b) for a, b in zip(device[1], device[2]))  # the next one trains
+
+
+def test_the_nonfinite_flag_needs_no_host_read_and_follows_the_norm():
+    torch = pytest.importorskip("torch")
+    good, bad = [torch.ones(3), torch.zeros(2)], [torch.ones(3), torch.tensor([float("inf"), 0.0])]
+    assert float(finite.nonfinite_flag(good, torch)) == 0.0 and float(finite.nonfinite_flag(bad, torch)) == 1.0
+    assert float(finite.nonfinite_flag([], torch, torch.tensor(float("nan")))) == 1.0
+    assert float(finite.nonfinite_flag([], torch, torch.tensor(2.0))) == 0.0
+    assert finite.nonfinite_flag([], torch) is None
+
+
+def test_only_a_fused_adam_is_skipped_on_the_device():
+    torch = pytest.importorskip("torch")
+    layer = torch.nn.Linear(2, 2)
+    assert finite.device_skippable(torch.optim.AdamW(layer.parameters(), foreach=False), torch) is None
+    assert finite.device_skippable(torch.optim.SGD(layer.parameters(), lr=0.1), torch) is None
+    fused = _fused_adamw(torch, layer)
+
+    class Wrapper:                                                    # accelerate's AcceleratedOptimizer
+        optimizer = fused
+    assert finite.device_skippable(Wrapper(), torch) is fused
+    assert finite.device_skippable(None, torch) is None

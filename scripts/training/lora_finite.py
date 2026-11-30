@@ -9,8 +9,14 @@ weight and its moments, and the run goes on to the end with a dead adapter; the 
 
 How a step is skipped: after clipping, before optimizer.step(), every trainable parameter's gradient is set to None.
 PyTorch's optimizers leave a parameter without a gradient untouched (weights, moments and step count), so the step
-is exactly as if that batch had not been drawn. One device-to-host read per optimizer step (the gradients' finite
-flag); the Trainer already reads the gradient norm every step when it logs every step.
+is exactly as if that batch had not been drawn. That needs one device-to-host read before the optimizer step (the
+gradients' finite flag), and the GPU idles while the host then queues the step.
+
+With the HF Trainer's default optimizer (torch's fused AdamW) there is no read before the step: the flag stays on the
+device as the optimizer's found_inf, the same switch the fp16 GradScaler uses, and the fused kernel skips the whole
+update itself (weights, moments and step count untouched, as with no gradient). The flag is read after the step,
+where the Trainer reads the loss for its log anyway (logging every step). The flag comes from the gradient norm the
+clipping already made (a NaN / inf anywhere makes it NaN / inf), so no extra pass over the gradients is made.
 """
 
 from __future__ import annotations
@@ -67,3 +73,29 @@ def drop_gradients(parameters: Iterable[Any]) -> int:
             p.grad = None
             count += 1
     return count
+
+
+def nonfinite_flag(grads: list, torch: Any, norm: Any = None) -> Any:
+    """A 0-d fp32 device tensor, 1.0 when a gradient holds a NaN or an infinity, else 0.0; no host read. `norm`: the
+    total gradient norm already made by the clipping (non-finite exactly when some gradient is)."""
+    if norm is None or not torch.is_tensor(norm):
+        if not grads:
+            return None
+        norms = torch._foreach_norm(grads) if hasattr(torch, "_foreach_norm") else [g.norm() for g in grads]
+        norm = torch.stack([n.float() for n in norms])
+    return (~torch.isfinite(norm.detach()).all()).float()
+
+
+def device_skippable(optimizer: Any, torch: Any) -> Any:
+    """The torch Adam / AdamW under the Trainer's optimizer wrapper when it runs fused (its kernel reads found_inf and
+    skips the update on the device), else None."""
+    inner = optimizer
+    for _ in range(3):                                   # accelerate's AcceleratedOptimizer, then the torch one
+        if isinstance(inner, (torch.optim.Adam, torch.optim.AdamW)):
+            fused = bool(inner.defaults.get("fused")) and all(
+                bool(group.get("fused")) for group in inner.param_groups)
+            return inner if fused else None
+        inner = getattr(inner, "optimizer", None)
+        if inner is None:
+            return None
+    return None

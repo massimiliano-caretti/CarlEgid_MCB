@@ -103,6 +103,27 @@ def test_packing_keeps_each_token_and_its_next_token_label():
     assert labels.tolist() == shifted[0, :5].tolist() + shifted[1, :3].tolist()
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="host syncs are a GPU matter")
+def test_packing_reads_the_host_once():
+    import warnings
+    varlen = importlib.import_module("carlegid_kernels.varlen")
+    batch = inputs("cuda", (23, 11, 17))
+    shifted = torch.nn.functional.pad(batch["labels"][:, 1:], (0, 1), value=-100)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        torch.cuda.set_sync_debug_mode("warn")
+        try:
+            packed, labels = varlen.pack(batch, shifted)
+        finally:
+            torch.cuda.set_sync_debug_mode(0)
+    assert sum("called a synchronizing" in str(w.message) for w in caught) == 1
+    keep = batch["attention_mask"].reshape(-1).bool().cpu()
+    assert packed["input_ids"][0].tolist() == batch["input_ids"].reshape(-1).cpu()[keep].tolist()
+    assert labels.tolist() == shifted.reshape(-1).cpu()[keep].tolist()
+    assert packed["cu_seq_lens_q"].tolist() == [0, 23, 34, 51] and packed["max_length_q"] == 23
+    assert packed["attention_mask"].dim() == 4          # transformers takes it as is: no packed-sequence search
+
+
 def test_other_families_are_left_alone():
     model = tiny.model("llama", vocab=97, hidden=32)
     model.config.model_type = "gemma"                          # (1 + w) norms, another activation: not covered

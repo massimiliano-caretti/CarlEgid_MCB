@@ -368,8 +368,13 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     trained = [0]                                                    # tokens with a label since the last step
     preference: dict = {}                                            # DPO: the last step's rewards, logged with it
     pruned, finished = [False], [False]                          # finished: the last evaluate() is not an epoch
+    clipped = [None]                                                 # this step's total gradient norm (device)
 
     class GuardedTrainer(Trainer):
+        def _clip_grad_norm(self, model):                            # kept for the finite guard: no second pass
+            clipped[0] = super()._clip_grad_norm(model)
+            return clipped[0]
+
         def training_step(self, model, inputs, *args, **kwargs):
             if dpo:                                                  # GRPO counts the answers it writes
                 trained[0] += int(inputs["answer_mask"].sum()) if "answer_mask" in inputs else 0
@@ -417,22 +422,37 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                 logs = {**logs, **preference}                        # the rewards beside the loss (charts, logs)
             return super().log(logs, *args, **kwargs)
 
-    from lora_finite import FiniteGuard, all_finite, drop_gradients
+    from lora_finite import FiniteGuard, all_finite, device_skippable, drop_gradients, nonfinite_flag
     finite = FiniteGuard() if plan["dtype"] != "fp16" else None     # fp16: the GradScaler skips its own inf steps
 
     class Guard(TrainerCallback):
         decision = GO
+        fused = None                                                 # the fused optimizer given this step's flag
+        flag = None                                                  # (step, NaN / inf flag on the device)
 
-        def on_pre_optimizer_step(self, args, state, control, model=None, **_):
+        def on_pre_optimizer_step(self, args, state, control, model=None, optimizer=None, **_):
+            norm, clipped[0] = clipped[0], None
             if finite is None or model is None:
                 return
             trainable = [p for p in model.parameters() if p.requires_grad]
-            action = finite.record(state.global_step + 1, all_finite([p.grad for p in trainable
-                                                                       if p.grad is not None], torch))
-            if not action:
+            grads = [p.grad for p in trainable if p.grad is not None]
+            self.fused = device_skippable(optimizer, torch)
+            if self.fused is not None:                               # no host read: the fused step skips itself
+                self.fused.found_inf = nonfinite_flag(grads, torch, norm)
+                self.flag = (state.global_step + 1, self.fused.found_inf)
                 return
-            drop_gradients(trainable)                                # the optimizer leaves every weight as it was
-            print(f"Step {state.global_step + 1} skipped: NaN or infinite gradients", flush=True)
+            action = finite.record(state.global_step + 1, all_finite(grads, torch))
+            if action:
+                drop_gradients(trainable)                            # the optimizer leaves every weight as it was
+                self.skipped(action, state.global_step + 1, control)
+
+        def on_optimizer_step(self, args, state, control, **_):
+            if self.fused is not None:
+                self.fused.__dict__.pop("found_inf", None)           # read by this step only
+                self.fused = None
+
+        def skipped(self, action, step, control):
+            print(f"Step {step} skipped: NaN or infinite gradients", flush=True)
             if main:
                 files.update_json(run_dir / files.PROGRESS, **finite.summary())
             if action == "stop":
@@ -447,6 +467,11 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                     files.update_json(run_dir / files.PROGRESS, full_layers=kept)
 
         def on_step_end(self, args, state, control, **_):
+            if self.flag is not None:                                # read after the step, beside the loss's own
+                (step, flag), self.flag = self.flag, None
+                action = finite.record(step, not bool(flag))
+                if action:
+                    self.skipped(action, step, control)
             tokens, trained[0] = trained[0], 0
             meter.step(tokens)
             loss = next((item["loss"] for item in reversed(state.log_history) if "loss" in item), None)

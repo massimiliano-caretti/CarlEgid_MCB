@@ -112,19 +112,40 @@ def right_padded(mask: torch.Tensor) -> torch.Tensor:
 
 
 def pack(inputs: dict, shifted: torch.Tensor) -> tuple[dict, torch.Tensor] | None:
-    """(packed model inputs, packed shifted labels), or None when the batch cannot be packed exactly."""
+    """(packed model inputs, packed shifted labels), or None when the batch cannot be packed exactly.
+
+    One device-to-host read (the row lengths and the right-padding check together), before the forward is queued;
+    the token index is made on the device at its known size (no nonzero sync), and the model gets a placeholder
+    4-D mask so transformers does not look for packed sequences in the position ids (a read of its own)."""
     ids, mask = inputs.get("input_ids"), inputs.get("attention_mask")
     if ids is None or ids.dim() != 2 or any(inputs.get(k) is not None for k in ("position_ids", "inputs_embeds")):
         return None
+    rows, width = ids.shape
     if mask is None:
-        mask = torch.ones_like(ids)
-    if not bool(right_padded(mask).all()):
-        return None
-    lengths = mask.sum(-1)
-    keep = mask.reshape(-1).bool()
-    positions = torch.arange(ids.shape[1], device=ids.device).expand_as(ids).reshape(-1)[keep]
-    starts = torch.zeros(lengths.numel() + 1, dtype=torch.int32, device=ids.device)
-    starts[1:] = lengths.cumsum(0)
-    packed = {"input_ids": ids.reshape(-1)[keep][None], "position_ids": positions[None], "cu_seq_lens_q": starts,
-              "cu_seq_lens_k": starts, "max_length_q": int(lengths.max()), "max_length_k": int(lengths.max())}
-    return packed, shifted.reshape(-1)[keep]
+        counts = torch.full((rows,), width, device=ids.device)
+        lengths, index = [width] * rows, torch.arange(rows * width, device=ids.device)
+    else:
+        counts = mask.sum(-1)
+        host = torch.cat([counts, right_padded(mask).all().view(1).to(counts.dtype)]).tolist()
+        if not host[-1]:
+            return None
+        lengths = [int(n) for n in host[:-1]]
+        index = _token_index(mask.reshape(-1).bool(), sum(lengths))
+    starts = torch.zeros(rows + 1, dtype=torch.int32, device=ids.device)
+    starts[1:] = counts.cumsum(0)
+    longest = max(lengths, default=0)
+    packed = {"input_ids": ids.reshape(-1)[index][None], "position_ids": (index % width)[None],
+              "cu_seq_lens_q": starts, "cu_seq_lens_k": starts, "max_length_q": longest, "max_length_k": longest,
+              "attention_mask": torch.empty((1, 1, 0, 0), dtype=torch.bool, device=ids.device)}
+    return packed, shifted.reshape(-1)[index]
+
+
+def _token_index(keep: torch.Tensor, total: int) -> torch.Tensor:
+    """Positions of the kept tokens, their number known on the host (torch.nonzero_static: no sync)."""
+    static = getattr(torch, "nonzero_static", None)
+    if static is not None:
+        try:
+            return static(keep, size=total)[:, 0]
+        except (RuntimeError, NotImplementedError):          # pragma: no cover - a device without it
+            pass
+    return keep.nonzero()[:, 0]

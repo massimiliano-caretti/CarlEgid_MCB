@@ -142,6 +142,64 @@ def test_fused_cross_entropy_without_any_label_is_zero():
     assert float(loss) == 0.0 and float(h.grad.abs().sum()) == 0.0
 
 
+@needs_gpu
+@pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16])
+def test_the_loss_kernel_stays_exact_past_the_softmax_cliff(dtype):
+    """Rows whose target leads every other logit by 5 to 30 nats (and one far below), logits offset by +80, 151,936
+    columns: the loss and the target column of the gradient match fp64 (made without cancellation) to fp32's
+    relative precision; the plain log-sum-exp - target gives 0 past ~17 nats."""
+    vocab, offsets = 151936, (5.0, 12.0, 17.0, 20.0, 30.0)
+    generator = torch.Generator(device="cuda").manual_seed(0)
+    base = torch.randn(vocab, device="cuda", dtype=torch.float64, generator=generator) * 2 + 80
+    rows, labels = [], []
+    for i, lead in enumerate(offsets):
+        z = base.clone()
+        z[100 + i] = z.max() + lead
+        rows.append(z)
+        labels.append(100 + i)
+    z = base.clone()
+    z[7] = z.min() - 50
+    rows.append(z)
+    labels.append(7)
+    logits = torch.stack(rows).to(dtype)
+    y = torch.tensor(labels, device="cuda")
+    exact = logits.double()
+    picked = exact.gather(1, y[:, None])[:, 0]
+    others = exact.scatter(1, y[:, None], float("-inf"))
+    loss64 = torch.log1p(torch.exp(torch.logsumexp(others, -1) - picked))
+    target64 = -torch.exp(others - torch.logsumexp(exact, -1)[:, None]).sum(-1)       # p_t - 1
+    losses = torch.empty(len(rows), device="cuda")
+    work = logits.clone()
+    cross_entropy._rows[(len(rows),)](work, work.stride(0), y, losses, vocab, torch.ones(1, device="cuda"),
+                                      GRAD=True)
+    torch.testing.assert_close(losses.double(), loss64, rtol=2e-6, atol=0)
+    stored = 4e-3 if dtype == torch.bfloat16 else 2e-6                               # the gradient's own rounding
+    torch.testing.assert_close(work.double().gather(1, y[:, None])[:, 0], target64, rtol=stored, atol=0)
+    assert bool((losses > 0).all())
+
+
+@needs_gpu
+def test_the_fused_loss_reads_the_host_once_and_keeps_a_num_items_tensor_on_the_device():
+    import warnings
+    h = torch.randn(64, 32, device="cuda", requires_grad=True)
+    w = torch.randn(999, 32, device="cuda") * 0.1
+    labels = torch.randint(0, 999, (64,), device="cuda")
+    labels[:9] = -100
+    items = torch.tensor(80, device="cuda")
+    cross_entropy.linear_cross_entropy(h, w, labels, num_items_in_batch=items)               # compiled, tuned
+    torch.cuda.synchronize()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        torch.cuda.set_sync_debug_mode("warn")
+        try:
+            loss = cross_entropy.linear_cross_entropy(h, w, labels, num_items_in_batch=items)
+        finally:
+            torch.cuda.set_sync_debug_mode(0)
+    assert sum("called a synchronizing" in str(w.message) for w in caught) == 1                   # the labelled-row count
+    reference = lora_loss.linear_cross_entropy(h.detach(), w, labels, num_items_in_batch=80)
+    torch.testing.assert_close(loss, reference, atol=1e-4, rtol=1e-4)
+
+
 # --------------------------------------------------------------------------- #
 # Fallbacks: the same functions without Triton / CUDA
 # --------------------------------------------------------------------------- #
