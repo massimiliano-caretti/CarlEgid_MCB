@@ -515,8 +515,12 @@ def test_planner_extends_with_yarn_only_when_useful_and_possible():
     assert run(planner.options_for(QWEN25_MODEL, 16384, min_ctx=45000))["num_ctx"] == 32768
 
 
-def test_llamacpp_backend_routes_yarn_models(tmp_path):
+def test_llamacpp_backend_routes_yarn_models(tmp_path, monkeypatch):
     from engine.llm.backends.llamacpp import LlamaCppBackend, ModelProfile
+
+    monkeypatch.setattr("engine.llm.backends.llamacpp.process.CONVENTIONAL_BINARIES", ())   # never this computer's
+    monkeypatch.setattr("engine.llm.backends.llamacpp.builds.PACKAGE_PLACES", {})             # llama-server builds
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
 
     ollama = SimpleNamespace(dispatch=None)
     backend = LlamaCppBackend(SimpleNamespace(models=[], binary=""), ollama, tmp_path, which=lambda name: None)

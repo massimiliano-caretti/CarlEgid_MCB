@@ -6,6 +6,7 @@ builds.py, hardware.py), on fake computers: one per vendor and operating system,
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import stat
 from dataclasses import replace
@@ -202,6 +203,17 @@ def test_package_places_of_each_system():
     assert [(b.path, b.backends) for b in discover_builds([], windows, ())] == [(links, ("vulkan",))]
 
 
+def test_the_per_user_opt_folder_and_its_newest_build():
+    """Releases unpacked by hand in ~/.local/opt/llama.cpp-b<N>/llama-b<N>/ (no PATH entry) are found, newest first."""
+    old, new = ("~/.local/opt/llama.cpp-b11537/llama-b11537/llama-server",
+                "~/.local/opt/llama.cpp-b12359/llama-b12359/llama-server")
+    cuda = {os.path.expanduser(path).rsplit("/", 1)[0] + "/libggml-cuda.so": "" for path in (old, new)}
+    probe = FakeProbe(executables={old, new}, files=cuda)
+    found = discover_builds([], probe, conventional=())
+    assert [(b.path, b.source, b.backends, b.version) for b in found] == [
+        (old, "package", ("cuda",), 11537), (new, "package", ("cuda",), 12359)]
+    assert choose_build(found, [NVIDIA]).build.path == new
+
 NVIDIA = Accelerator("nvidia", "RTX", 1, {"cuda": True, "vulkan": True})
 AMD_NO_ROCM = Accelerator("amd", "RX", 1, {"rocm": False, "vulkan": True})
 APPLE = Accelerator("apple", "Apple Silicon", 1, {"metal": True})
@@ -279,6 +291,8 @@ def test_hardware_of_a_configured_binary_is_that_build():
 
 def test_backend_binary_and_status_carry_the_choice(tmp_path, monkeypatch):
     monkeypatch.setattr(lb.process, "CONVENTIONAL_BINARIES", ())
+    monkeypatch.setattr("engine.llm.backends.llamacpp.builds.PACKAGE_PLACES", {})              # never a build installed on this computer
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     server = tmp_path / "llama-server"
     server.write_text("#!/bin/sh\necho usage\n")
     server.chmod(server.stat().st_mode | stat.S_IEXEC)

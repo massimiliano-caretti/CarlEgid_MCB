@@ -102,7 +102,7 @@ suits its GPU (`engine/llm/backends/llamacpp/builds.py`):
 | none | CPU | `llama-b<N>-bin-ubuntu-x64.tar.gz`, `llama-b<N>-bin-win-cpu-x64.zip` |
 
 The builds come from https://github.com/ggml-org/llama.cpp/releases. Unpack one and add its folder to
-`llamacpp.build_dirs`. CarlEgid also looks on the PATH, in `~/llama.cpp`, in Homebrew's and winget's folders, and in
-`/opt/llama.cpp*`. Settings > Models shows the GPU found, the build in use and its backend. When the right build is
+`llamacpp.build_dirs`. CarlEgid also looks on the PATH, in `~/llama.cpp`, in Homebrew's and winget's folders, in
+`/opt/llama.cpp*` and in `~/.local/opt/llama.cpp*`. Among builds of the same backend, the newest (`b<N>`) is used. Settings > Models shows the GPU found, the build in use and its backend. When the right build is
 missing, it names the asset to fetch. `llamacpp.accelerator` forces a backend (`vulkan`, `cpu`, ...). A set
 `llamacpp.binary` is always used as it is.

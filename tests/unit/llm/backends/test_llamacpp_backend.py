@@ -151,9 +151,11 @@ FAKE_SERVER = textwrap.dedent(r'''
 
 
 @pytest.fixture(autouse=True)
-def no_conventional_binaries(monkeypatch):
-    """Tests never pick up a real llama-server installed on the machine."""
+def no_conventional_binaries(monkeypatch, tmp_path):
+    """Tests never pick up a real llama-server installed on the machine (its usual, package or managed places)."""
     monkeypatch.setattr(lb.process, "CONVENTIONAL_BINARIES", ())
+    monkeypatch.setattr("engine.llm.backends.llamacpp.builds.PACKAGE_PLACES", {})
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
 
 
 @pytest.fixture()

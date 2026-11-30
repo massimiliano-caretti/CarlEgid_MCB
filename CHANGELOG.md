@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0611 - 2026-11-30
+- llama.cpp: the release builds unpacked by hand in ~/.local/opt/llama.cpp*/ are now found without any setting. On
+  this computer that is the CUDA build b12359, so CarlEgid's own llama-server is available. Among builds of the same
+  backend, the newest is used. No model is moved to it until you switch one on in Settings > Models.
+
 ## G:001.0610 - 2026-11-30
 - The installer now uses dependency lists that include Windows packages where needed and skip Linux-only packages on Windows.
 - The full engine requirements now include Jinja2 and use PyAV 19.0.2 in place of the withdrawn 19.0.1 release.

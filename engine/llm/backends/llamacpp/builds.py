@@ -7,7 +7,7 @@ Where builds are looked for (in this order; llamacpp.binary set = only that one,
   conventional  ~/llama.cpp/build/bin, ~/llama.cpp (a build from source)
   folder        llamacpp.build_dirs (a release archive unpacked there, up to three levels down)
   package       the package managers' places: Homebrew (/opt/homebrew/bin, /usr/local/bin), winget (its Links and
-                Packages folders), /opt/llama.cpp*
+                Packages folders), /opt/llama.cpp* and the per-user ~/.local/opt/llama.cpp* (a release unpacked by hand)
 
 The backend of a build comes from the libraries beside it (or in ../lib): libggml-cuda / -hip / -vulkan / -sycl /
 -metal / -openvino (.so, .dylib, .dll), else from its folder name (the release archives say it:
@@ -37,7 +37,8 @@ CONVENTIONAL = ("~/llama.cpp/build/bin/llama-server", "~/llama.cpp/llama-server"
 PACKAGE_PLACES = {
     "Darwin": ("/opt/homebrew/bin/llama-server", "/usr/local/bin/llama-server"),
     "Linux": ("/opt/llama.cpp*/llama-server", "/opt/llama.cpp*/*/llama-server", "/opt/llama.cpp*/bin/llama-server",
-              "/home/linuxbrew/.linuxbrew/bin/llama-server"),
+              "~/.local/opt/llama.cpp*/llama-server", "~/.local/opt/llama.cpp*/*/llama-server",
+              "~/.local/opt/llama.cpp*/*/bin/llama-server", "/home/linuxbrew/.linuxbrew/bin/llama-server"),
     "Windows": ("%LOCALAPPDATA%\\Microsoft\\WinGet\\Links\\llama-server.exe",
                 "%LOCALAPPDATA%\\Microsoft\\WinGet\\Packages\\ggml.llamacpp*\\llama-server.exe"),
 }

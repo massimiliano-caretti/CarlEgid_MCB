@@ -237,7 +237,8 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        # vulkan, AMD rocm > vulkan, Intel sycl > vulkan, Mac metal, else cpu) | a backend
                                        # name; a missing build is named in Settings > Models (nothing is downloaded)
   build_dirs: []                       # folders of unpacked llama.cpp release builds (looked at 3 levels down), besides
-                                       # the PATH, ~/llama.cpp, Homebrew, winget and /opt/llama.cpp*
+                                       # the PATH, ~/llama.cpp, Homebrew, winget, /opt/llama.cpp* and
+                                       # ~/.local/opt/llama.cpp*
   models: []                           # opted-in Ollama models (or toggle them in Settings > Models); [] = everything on Ollama
   n_cpu_moe: auto                      # layers whose experts stay in RAM: auto = computed from the free VRAM
   cache_type: q8_0                     # KV cache type of llama-server
