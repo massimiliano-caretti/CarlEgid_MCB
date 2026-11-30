@@ -33,7 +33,8 @@ from __future__ import annotations
 import torch
 
 from carlegid_kernels.dequant_cache import dense
-from carlegid_kernels.dropout import dropout_seed, dropped, keep_mask, through_dropout  # noqa: F401 - re-exported
+from carlegid_kernels.dropout import (dropout_seed, dropped, dropped_grad, dropped_matmul,  # noqa: F401 - re-exported
+                                      keep_mask, through_dropout, through_dropout_sum)
 
 FP32 = torch.float32
 
@@ -55,7 +56,7 @@ class _QLoRALinear(torch.autograd.Function):
         a = lora_a.to(dtype)
         b = (lora_b * scale).to(dtype)
         seed = dropout_seed((p,))
-        xa = dropped(rows, p, seed) @ a.t()
+        xa = dropped_matmul(rows, a, (p,), seed)            # the mask applied inside the GEMM (dropout.py)
         if wide:                                              # fp32 output: added to the fp32 residual unrounded
             out = _mm32(xa, b.t())
             if bias is not None:
@@ -84,12 +85,12 @@ class _QLoRALinear(torch.autograd.Function):
         if ctx.needs_input_grad[0]:
             full = dense((weight,), (ctx.state,), dtype)
             if ctx.x_dtype == FP32:
-                dx = _mm32(dy, full, through_dropout(_mm32(dyb, a), ctx.p, ctx.seed))
+                dx = _mm32(dy, full, through_dropout_sum(dyb, a, (ctx.p,), ctx.seed, _mm32, FP32))
             else:
-                dx = through_dropout(dyb @ a, ctx.p, ctx.seed).addmm_(dy, full).to(ctx.x_dtype)
+                dx = through_dropout_sum(dyb, a, (ctx.p,), ctx.seed, torch.mm, dtype).addmm_(dy, full).to(ctx.x_dtype)
             dx = dx.view(ctx.shape)
         if ctx.needs_input_grad[1]:
-            da = _mm32(dyb.t(), dropped(rows, ctx.p, ctx.seed)).to(lora_a.dtype)
+            da = dropped_grad(dyb, rows, (ctx.p,), ctx.seed, _mm32).to(lora_a.dtype)
         if ctx.needs_input_grad[2]:
             db = (_mm32(dy.t(), xa) * scale).to(lora_b.dtype)
         return dx, da, db, None, None, None, None, None, None, None

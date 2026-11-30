@@ -17,8 +17,9 @@ What it changes against three separate projections and an activation:
     carlegid_last_saver: the last op of its decoder layer that keeps tensors for the backward (the stock Llama /
     Qwen / Mistral layer, checkpointed one layer at a time), so nothing recomputed after it reads the output;
   - LoRA dropout: each adapter's own mask on its own input (gate and up on x, down on the activation), made again
-    from the call's seed in the backward (qlora_linear.dropped), never stored; with dropout the gate and up
-    adapters read x through different masks, so their A products are two small GEMMs instead of one.
+    from the call's seed in the backward, never stored; the masks are applied inside the adapters' A products
+    (dropout.dropped_matmul / dropped_grad / through_dropout_sum: one Triton kernel reads x once for gate and up
+    together), so no dropped copy of x or of the activation is ever written.
 Rounding points are those of the plain path (each projection's output rounded once to the compute dtype, the
 activation in fp32 inside), so the numerics match it; the tests compare both on odd shapes.
 """
@@ -28,8 +29,9 @@ from __future__ import annotations
 import torch
 
 from carlegid_kernels.dequant_cache import dense
-from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _mm32, dropout_p, dropout_seed, dropped,
-                                           is_qlora_layer, through_dropout)
+from carlegid_kernels.dropout import dropped_grad, dropped_matmul, through_dropout_sum
+from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _mm32, dropout_p, dropout_seed,
+                                           is_qlora_layer)
 from carlegid_kernels.swiglu import halves_backward, halves_forward
 
 
@@ -55,15 +57,11 @@ class _QLoRAMLP(torch.autograd.Function):
         rows = x.reshape(-1, x.shape[-1])
         rows = rows if rows.dtype == dtype else rows.to(dtype)
         seed = dropout_seed(ps)
-        if ps[0] > 0 or ps[1] > 0:                            # gate and up read x through their own masks
-            xa = torch.cat([dropped(rows, ps[0], seed, 0) @ a_gate.to(dtype).t(),
-                            dropped(rows, ps[1], seed, 1) @ a_up.to(dtype).t()], 1)
-        else:
-            xa = rows @ torch.cat([a_gate, a_up]).to(dtype).t()
+        xa = dropped_matmul(rows, torch.cat([a_gate, a_up]).to(dtype), ps[:2], seed)  # gate and up: own masks
         gu = xa @ _block_b(b_gate, b_up, scales, dtype).t()
         gu.addmm_(rows, dense(weights[:2], states[:2], dtype, rows.shape[0], a_gate).t())
         h = halves_forward(gu)
-        ha = dropped(h, ps[2], seed, 2) @ a_down.to(dtype).t()
+        ha = dropped_matmul(h, a_down.to(dtype), ps[2:], seed, first=2)
         ctx.save_for_backward(rows, xa, gu, ha, a_gate, b_gate, a_up, b_up, a_down, b_down, *weights)
         ctx.states, ctx.scales, ctx.dtype, ctx.x_dtype, ctx.shape = states, scales, dtype, x.dtype, x.shape
         ctx.ps, ctx.seed = ps, seed
@@ -86,10 +84,11 @@ class _QLoRAMLP(torch.autograd.Function):
         # down projection
         dyb = dy @ (b_down * scales[2]).to(dtype)
         h = halves_forward(gu)
-        d_a_down = _mm32(dyb.t(), dropped(h, ps[2], seed, 2)).to(a_down.dtype)
+        d_a_down = dropped_grad(dyb, h, ps[2:], seed, _mm32, first=2).to(a_down.dtype)
         d_b_down = (_mm32(dy.t(), ha) * scales[2]).to(b_down.dtype)
         del h
-        dh = through_dropout(dyb @ a_down.to(dtype), ps[2], seed, 2).addmm_(dy, dense(weights[2:], states[2:], dtype))
+        dh = through_dropout_sum(dyb, a_down.to(dtype), ps[2:], seed, torch.mm, dtype, first=2)
+        dh.addmm_(dy, dense(weights[2:], states[2:], dtype))
         # the activation, then gate and up together
         dgu = halves_backward(dh, gu)
         del dh
@@ -97,23 +96,15 @@ class _QLoRAMLP(torch.autograd.Function):
         d_b_gate = (_mm32(dgu[:, :width].t(), xa[:, :rank]) * scales[0]).to(b_gate.dtype)
         d_b_up = (_mm32(dgu[:, width:].t(), xa[:, rank:]) * scales[1]).to(b_up.dtype)
         dgu_b = dgu @ _block_b(b_gate, b_up, scales, dtype)
-        masked = ps[0] > 0 or ps[1] > 0
-        if masked:
-            d_a_gate = _mm32(dgu_b[:, :rank].t(), dropped(rows, ps[0], seed, 0)).to(a_gate.dtype)
-            d_a_up = _mm32(dgu_b[:, rank:].t(), dropped(rows, ps[1], seed, 1)).to(a_up.dtype)
-        else:
-            d_a = _mm32(dgu_b.t(), rows)
-            d_a_gate, d_a_up = d_a[:rank].to(a_gate.dtype), d_a[rank:].to(a_up.dtype)
+        d_a = dropped_grad(dgu_b, rows, ps[:2], seed, _mm32)
+        d_a_gate, d_a_up = d_a[:rank].to(a_gate.dtype), d_a[rank:].to(a_up.dtype)
         dx = None
         if ctx.needs_input_grad[0]:
             full = dense(weights[:2], states[:2], dtype)
             wide = ctx.x_dtype == FP32
-            mm = _mm32 if wide else torch.mm
-            if masked:                                        # each adapter's part back through its own mask
-                part = through_dropout(mm(dgu_b[:, :rank], a_gate.to(dtype)), ps[0], seed, 0)
-                part += through_dropout(mm(dgu_b[:, rank:], a_up.to(dtype)), ps[1], seed, 1)
-            else:
-                part = mm(dgu_b, torch.cat([a_gate, a_up]).to(dtype))
+            # the adapters' part, each back through its own mask
+            part = through_dropout_sum(dgu_b, torch.cat([a_gate, a_up]).to(dtype), ps[:2], seed,
+                                       _mm32 if wide else torch.mm, FP32 if wide else dtype)
             dx = _mm32(dgu, full, part) if wide else part.addmm_(dgu, full).to(ctx.x_dtype)
             dx = dx.view(ctx.shape)
         return dx, d_a_gate, d_b_gate, d_a_up, d_b_up, d_a_down, d_b_down, None, None, None, None, None, None, None

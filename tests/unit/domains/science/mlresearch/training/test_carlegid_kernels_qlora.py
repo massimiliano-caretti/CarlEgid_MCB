@@ -333,3 +333,29 @@ def test_with_dropout_a_checkpointed_replay_makes_the_same_masks(device, kind):
     for name, grad in plain.items():
         torch.testing.assert_close(replayed[name], grad, atol=float(grad.abs().max()) * 1e-3 + 1e-7, rtol=0)
     assert any(not torch.allclose(no_dropout[n], g, atol=1e-4) for n, g in plain.items())
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="the dropout kernels run on CUDA")
+@pytest.mark.parametrize("checkpointed", [False, True])
+def test_on_cuda_dropout_writes_no_dropped_copy(monkeypatch, checkpointed):
+    """With dropout on, the fused q / k / v, MLP and projection steps apply the masks inside the adapters' A products
+    (dropout.dropped_matmul / dropped_grad / through_dropout_sum): the copy-writing `dropped` and `through_dropout`
+    are never called, in the forward, in a checkpointed replay or in the backward."""
+    dropout = importlib.import_module("carlegid_kernels.dropout")
+
+    def refused(*args, **kwargs):
+        raise AssertionError("a dropped copy was written")
+    ids = torch.randint(0, 97, (2, 19), generator=torch.Generator().manual_seed(9)).to("cuda")
+    model = quantised_model("qwen3", "cuda", 0.3)
+    if checkpointed:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        model.enable_input_require_grads()
+    model.train()
+    patch.apply(model, ["qlora_qkv", "qlora_mlp", "qlora_linear"])
+    monkeypatch.setattr(dropout, "dropped", refused)
+    monkeypatch.setattr(dropout, "through_dropout", refused)
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        loss = model(input_ids=ids, labels=ids, attention_mask=torch.ones_like(ids)).loss
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
