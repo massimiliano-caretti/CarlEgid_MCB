@@ -27,24 +27,10 @@ from __future__ import annotations
 
 import torch
 
-from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _dequantize, _mm32, dropout_p,
-                                           dropout_seed, dropped, is_qlora_layer, through_dropout)
+from carlegid_kernels.dequant_cache import dense
+from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _mm32, dropout_p, dropout_seed, dropped,
+                                           is_qlora_layer, through_dropout)
 from carlegid_kernels.swiglu import halves_backward, halves_forward
-
-
-def _side_by_side(weights, states, dtype, hidden):
-    from bitsandbytes.functional import dequantize_4bit
-    sizes = [state.shape[0] for state in states]
-    full = torch.empty(sum(sizes), hidden, dtype=dtype, device=weights[0].device)
-    start = 0
-    for weight, state, size in zip(weights, states, sizes):
-        part = full[start:start + size]
-        if state.dtype == dtype:
-            dequantize_4bit(weight, state, out=part)
-        else:
-            part.copy_(_dequantize(weight, state, dtype))
-        start += size
-    return full
 
 
 def _block_b(b_gate, b_up, scales, dtype):
@@ -75,7 +61,7 @@ class _QLoRAMLP(torch.autograd.Function):
         else:
             xa = rows @ torch.cat([a_gate, a_up]).to(dtype).t()
         gu = xa @ _block_b(b_gate, b_up, scales, dtype).t()
-        gu.addmm_(rows, _side_by_side(weights[:2], states[:2], dtype, rows.shape[1]).t())
+        gu.addmm_(rows, dense(weights[:2], states[:2], dtype, rows.shape[0], a_gate).t())
         h = halves_forward(gu)
         ha = dropped(h, ps[2], seed, 2) @ a_down.to(dtype).t()
         ctx.save_for_backward(rows, xa, gu, ha, a_gate, b_gate, a_up, b_up, a_down, b_down, *weights)
@@ -85,10 +71,10 @@ class _QLoRAMLP(torch.autograd.Function):
         if last and recomputing():                            # the output is never read: skip its GEMM
             return torch.empty(shape, dtype=FP32 if wide else dtype, device=x.device)
         if wide:                                              # fp32 output for the fp32 residual stream
-            out = _mm32(h, _dequantize(weights[2], states[2], dtype).t(), _mm32(ha, (b_down * scales[2]).to(dtype).t()))
+            out = _mm32(h, dense(weights[2:], states[2:], dtype).t(), _mm32(ha, (b_down * scales[2]).to(dtype).t()))
         else:
             out = ha @ (b_down * scales[2]).to(dtype).t()
-            out.addmm_(h, _dequantize(weights[2], states[2], dtype).t())
+            out.addmm_(h, dense(weights[2:], states[2:], dtype).t())
         return out.view(shape)
 
     @staticmethod
@@ -103,7 +89,7 @@ class _QLoRAMLP(torch.autograd.Function):
         d_a_down = _mm32(dyb.t(), dropped(h, ps[2], seed, 2)).to(a_down.dtype)
         d_b_down = (_mm32(dy.t(), ha) * scales[2]).to(b_down.dtype)
         del h
-        dh = through_dropout(dyb @ a_down.to(dtype), ps[2], seed, 2).addmm_(dy, _dequantize(weights[2], states[2], dtype))
+        dh = through_dropout(dyb @ a_down.to(dtype), ps[2], seed, 2).addmm_(dy, dense(weights[2:], states[2:], dtype))
         # the activation, then gate and up together
         dgu = halves_backward(dh, gu)
         del dh
@@ -120,7 +106,7 @@ class _QLoRAMLP(torch.autograd.Function):
             d_a_gate, d_a_up = d_a[:rank].to(a_gate.dtype), d_a[rank:].to(a_up.dtype)
         dx = None
         if ctx.needs_input_grad[0]:
-            full = _side_by_side(weights[:2], states[:2], dtype, rows.shape[1])
+            full = dense(weights[:2], states[:2], dtype)
             wide = ctx.x_dtype == FP32
             mm = _mm32 if wide else torch.mm
             if masked:                                        # each adapter's part back through its own mask

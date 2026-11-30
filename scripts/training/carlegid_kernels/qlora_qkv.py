@@ -19,7 +19,7 @@ import torch
 
 from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _mm32, dropout_p, dropout_seed, dropped,
                                            is_qlora_layer, through_dropout)
-from carlegid_kernels.qlora_mlp import _side_by_side
+from carlegid_kernels.dequant_cache import dense
 
 NAMES = ("q_proj", "k_proj", "v_proj")
 
@@ -45,7 +45,7 @@ class _QLoRAGroup(torch.autograd.Function):
         else:
             xa = rows @ torch.cat([a1, a2, a3]).to(dtype).t()
         out = xa @ _block((b1, b2, b3), scales, dtype).t()
-        out.addmm_(rows, _side_by_side(weights, states, dtype, rows.shape[1]).t())
+        out.addmm_(rows, dense(weights, states, dtype, rows.shape[0], a1).t())
         ctx.save_for_backward(rows, xa, a1, b1, a2, b2, a3, b3, *weights)
         ctx.states, ctx.scales, ctx.dtype, ctx.x_dtype, ctx.shape = states, scales, dtype, x.dtype, x.shape
         ctx.ps, ctx.seed = ps, seed
@@ -71,7 +71,7 @@ class _QLoRAGroup(torch.autograd.Function):
             row, rank = row + b.shape[0], rank + b.shape[1]
         dx = None
         if ctx.needs_input_grad[0]:
-            full = _side_by_side(weights, ctx.states, dtype, rows.shape[1])
+            full = dense(weights, ctx.states, dtype)
             wide = ctx.x_dtype == FP32
             mm = _mm32 if wide else torch.mm
             if masked:                                        # each adapter's part back through its own mask

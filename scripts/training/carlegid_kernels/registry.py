@@ -20,7 +20,7 @@ Steps on the way (fp32 residual unless said): the four alone (bf16 residual) 127
 from __future__ import annotations
 
 NAMES = ("cross_entropy", "rmsnorm", "rope", "swiglu", "qlora_linear", "qlora_mlp", "qlora_qkv", "varlen",
-         "fp32_residual", "offload")
+         "fp32_residual", "offload", "dequant_cache")
 OWNER = "ON by the owner, 2026-11-25"
 
 KERNELS: dict[str, dict] = {
@@ -28,7 +28,8 @@ KERNELS: dict[str, dict] = {
     "rmsnorm": {"on": True, "measured": f"micro 0.147 ms vs Liger 0.176, PyTorch 1.52; {OWNER}"},
     "rope": {"on": True, "measured": f"micro 0.190 ms vs Liger 0.188, PyTorch 1.16; {OWNER}"},
     "swiglu": {"on": True, "measured": f"micro 0.643 ms vs Liger 0.648, PyTorch 1.09; {OWNER}"},
-    "qlora_linear": {"on": True, "measured": "1072 -> 1489 tokens/s end to end; adapter gradients in fp32"},
+    "qlora_linear": {"on": True, "measured": "1072 -> 1489 tokens/s end to end; adapter gradients in fp32; NF4 "
+                                             "in one launch (nf4.py, same bits): +1.5-1.8% (2026-11-30)"},
     "qlora_mlp": {"on": True, "measured": "gate + up one GEMM, the down GEMM skipped in the recomputation: "
                                           "1602 -> 1674-1809 tokens/s with qlora_qkv and offload"},
     "qlora_qkv": {"on": True, "measured": "1465 -> 1531 tokens/s"},
@@ -38,6 +39,10 @@ KERNELS: dict[str, dict] = {
                                                "the fused steps the bf16 residual is closer to fp32 truth "
                                                "(0.0038 vs 0.0053) and 8-12% faster: OFF"},
     "offload": {"on": True, "measured": "peak 2127 -> 1819 MB (fp32 residual), 1759 MB (bf16), -2.6% speed"},
+    "dequant_cache": {"on": True, "measured": "2026-11-30, dropout 0.05, exact: 28 layers kept the worker's way "
+                                              "2141-2151 -> 2225-2234 tokens/s (+3.9%), 0 kept 1692-1709 -> "
+                                              "1800 (+5-6%); holds the 2688 MB of 16-bit weights in the VRAM the "
+                                              "step leaves idle (peak 4671 -> 6967 MB), given back on OOM"},
 }
 
 

@@ -18,9 +18,10 @@ LoRA dropout (peft's lora_dropout, nn.Dropout on the adapter's input only) is do
 Each call draws a seed from the CPU generator (torch.utils.checkpoint restores it when it replays a layer, so the
 replay draws the same seed) and the mask is made again from it in the backward (dropout.py: in registers, one pass);
 so no [tokens x in] mask is held per projection, and the fused steps stay on with dropout.
-The 4-bit weight is dequantised with bitsandbytes' own kernel (the same bits as the plain path), once in the forward
-and once in the backward; it is never kept. Everything else is plain PyTorch, so this runs wherever bitsandbytes'
-4-bit layer runs (CUDA, ROCm, XPU, CPU).
+The 4-bit weight is dequantised in one Triton launch with the same bits as bitsandbytes' own kernel (nf4.py; that
+kernel where Triton does not run), once in the forward and once in the backward, or taken from the cache of 16-bit
+copies in idle VRAM when it holds it (dequant_cache.py). Everything else is plain PyTorch, so this runs wherever
+bitsandbytes' 4-bit layer runs (CUDA, ROCm, XPU, CPU).
 
 `fast_forward` replaces a peft LoRA Linear4bit's forward; any case it does not cover (adapters disabled or merged,
 several active adapters, a dropout other than nn.Dropout, DoRA or another variant, per-sample adapter names) goes to
@@ -31,15 +32,10 @@ from __future__ import annotations
 
 import torch
 
+from carlegid_kernels.dequant_cache import dense
 from carlegid_kernels.dropout import dropout_seed, dropped, keep_mask, through_dropout  # noqa: F401 - re-exported
 
 FP32 = torch.float32
-
-
-def _dequantize(weight: torch.Tensor, state, dtype: torch.dtype) -> torch.Tensor:
-    from bitsandbytes.functional import dequantize_4bit
-    full = dequantize_4bit(weight, state)
-    return full if full.dtype == dtype else full.to(dtype)
 
 
 def _mm32(a: torch.Tensor, b: torch.Tensor, add: torch.Tensor | None = None) -> torch.Tensor:
@@ -64,12 +60,12 @@ class _QLoRALinear(torch.autograd.Function):
             out = _mm32(xa, b.t())
             if bias is not None:
                 out += bias.float()
-            out = _mm32(rows, _dequantize(weight, state, dtype).t(), out)
+            out = _mm32(rows, dense((weight,), (state,), dtype, rows.shape[0], lora_a).t(), out)
         else:
             out = xa @ b.t()
             if bias is not None:
                 out += bias.to(dtype)
-            out.addmm_(rows, _dequantize(weight, state, dtype).t())
+            out.addmm_(rows, dense((weight,), (state,), dtype, rows.shape[0], lora_a).t())
         ctx.save_for_backward(rows, xa, lora_a, lora_b, weight)
         ctx.state, ctx.scale, ctx.dtype, ctx.x_dtype, ctx.shape = state, scale, dtype, x.dtype, x.shape
         ctx.p, ctx.seed = p, seed
@@ -86,7 +82,7 @@ class _QLoRALinear(torch.autograd.Function):
         dyb = dy @ b                                          # tokens x r
         dx = da = db = None
         if ctx.needs_input_grad[0]:
-            full = _dequantize(weight, ctx.state, dtype)
+            full = dense((weight,), (ctx.state,), dtype)
             if ctx.x_dtype == FP32:
                 dx = _mm32(dy, full, through_dropout(_mm32(dyb, a), ctx.p, ctx.seed))
             else:

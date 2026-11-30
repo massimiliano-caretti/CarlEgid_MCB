@@ -126,7 +126,9 @@ def run(args) -> dict:                                     # pragma: no cover - 
                     "losses": losses}
     measured = times[args.warmup:]
     ordered = sorted(measured)
-    return {"backend": args.backend, "python": sys.executable, "adapted_modules": adapted,
+    cache = sys.modules.get("carlegid_kernels.dequant_cache")      # the 16-bit weights kept in idle VRAM (MB)
+    extra = {"dequant_cache": cache.stats()} if cache is not None and cache.CACHE.on else {}
+    return {**extra, "backend": args.backend, "python": sys.executable, "adapted_modules": adapted,
             "losses": [round(x, 5) for x in losses], "step_times": [round(x, 4) for x in times],
             "step_s": round(ordered[len(ordered) // 2], 4),
             "tokens_per_s": round(sum(tokens[args.warmup:]) / sum(measured), 1),

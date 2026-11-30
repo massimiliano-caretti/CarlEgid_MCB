@@ -15,6 +15,8 @@ and the list of kernels applied comes back empty.
   fp32_residual  the embedding output in fp32, so the residual stream and its gradient are fp32 as in peft's QLoRA
            preparation, while the embeddings and norms stay stored in bf16 (the precision of the plain path at
            the memory of the bf16 one);
+  dequant_cache  nothing patched: the fused QLoRA steps keep the 16-bit copies of the 4-bit base weights that fit
+           in the VRAM the step leaves idle (dequant_cache.py; CUDA only, measured room, dropped on OOM);
   offload  nothing patched: causal_lm_loss keeps the step's large saved activations in pinned CPU memory between
            the forward and the backward (offload.py);
   cross_entropy  nothing patched: the worker's loss goes through causal_lm_loss below.
@@ -181,6 +183,12 @@ def apply(model: Any, names: list[str] | None = None) -> list[str]:
         import torch
         if torch.cuda.is_available():
             applied.append("offload")
+    if "dequant_cache" in names and {"qlora_linear", "qlora_mlp", "qlora_qkv"} & set(applied):
+        import torch
+        if torch.cuda.is_available():
+            from carlegid_kernels.dequant_cache import enable
+            enable()
+            applied.append("dequant_cache")
     base.carlegid_kernels = list(applied)
     return applied
 

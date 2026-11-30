@@ -11,10 +11,13 @@ layer's activations and never the last layer's input. With layers kept and nothi
 (the default: the plan moves inputs only with lora_memory.OFFLOAD_BY_BUDGET, measured as a tie and left off).
 `retreat` after an out-of-memory error goes to the plan's floor: every layer recomputed and every input but the last
 layer's moved, so a plan whose estimate was too bold goes on instead of failing.
+When carlegid_triton's cache of dequantised weights (carlegid_kernels/dequant_cache.py) holds anything, the
+first retreat gives that back instead (and turns it off), keeping the layers.
 """
 
 from __future__ import annotations
 
+import sys
 from typing import Any
 
 from lora_memory import offloadable
@@ -123,19 +126,25 @@ def out_of_memory(error: BaseException) -> bool:
     return type(error).__name__ == "OutOfMemoryError" or "out of memory" in str(error).lower()
 
 
-def retreat(model: Any, parameters: list) -> bool:
+def retreat(model: Any, parameters: list) -> str:
     """
-    After an out-of-memory error: the plan's floor, every layer recomputed and the offload on every input it may
-    move, every gradient of the window dropped (a backward cut short may have added part of its batch); False when
-    the run is already there (nothing to give back: the error is real).
+    After an out-of-memory error, what is given back: "cache" (the cache of dequantised weights dropped and turned
+    off, when it held anything), else "layers" (the plan's floor: every layer recomputed and the offload on every
+    input it may move); every gradient of the window is dropped (a backward cut short may have added part of its
+    batch). "" when the run is already at the floor with nothing cached: the error is real.
     """
-    flags = recomputed(model)
-    room = offloadable(len(flags), 0) - offloaded_layers(model) if _offload_applied(_kernels_holder(model)) else 0
-    if all(flags) and room <= 0:
-        return False
-    selective_recompute(model, 0)
-    _offload(model, None)
+    cache = sys.modules.get("carlegid_kernels.dequant_cache")    # loaded only when the fused steps run
+    if cache is not None and cache.drop(off=True):
+        given = "cache"
+    else:
+        flags = recomputed(model)
+        room = offloadable(len(flags), 0) - offloaded_layers(model) if _offload_applied(_kernels_holder(model)) else 0
+        if all(flags) and room <= 0:
+            return ""
+        selective_recompute(model, 0)
+        _offload(model, None)
+        given = "layers"
     for parameter in parameters:
         parameter.grad = None
-    return True
+    return given
 

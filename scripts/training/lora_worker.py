@@ -380,19 +380,27 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                 trained[0] += int(inputs["answer_mask"].sum()) if "answer_mask" in inputs else 0
             else:                                                    # shifted labels: the tokens learned
                 trained[0] += int((inputs["labels"][..., 1:] != -100).sum())
-            try:
-                return super().training_step(model, inputs, *args, **kwargs)
-            except RuntimeError as error:                            # torch's OutOfMemoryError, Triton's launch
-                if not out_of_memory(error) or distributed or \
-                        not retreat(model, [p for p in model.parameters() if p.requires_grad]):
-                    raise
-            torch.cuda.empty_cache()                                 # outside the except: its frames are freed
-            print(f"Out of GPU memory at step {self.state.global_step + 1} with layers kept: every layer is "
-                  "recomputed from now on (slower, as much memory as planned without them)", flush=True)
-            if main:
-                files.update_json(run_dir / files.PROGRESS, full_layers=0, offload_layers=offloaded_layers(model),
-                                  memory_retreat=self.state.global_step + 1)
-            return super().training_step(model, inputs, *args, **kwargs)
+            while True:                                              # the cache given back first, then layers
+                try:
+                    return super().training_step(model, inputs, *args, **kwargs)
+                except RuntimeError as error:                        # torch's OutOfMemoryError, Triton's launch
+                    given = out_of_memory(error) and not distributed and \
+                        retreat(model, [p for p in model.parameters() if p.requires_grad])
+                    if not given:
+                        raise
+                torch.cuda.empty_cache()                             # outside the except: its frames are freed
+                step = self.state.global_step + 1
+                if given == "cache":
+                    print(f"Out of GPU memory at step {step}: the cache of dequantised weights is given back and "
+                          "turned off (slightly slower)", flush=True)
+                    if main:
+                        files.update_json(run_dir / files.PROGRESS, dequant_cache_mb=0, memory_retreat=step)
+                    continue
+                print(f"Out of GPU memory at step {step} with layers kept: every layer is "
+                      "recomputed from now on (slower, as much memory as planned without them)", flush=True)
+                if main:
+                    files.update_json(run_dir / files.PROGRESS, full_layers=0, offload_layers=offloaded_layers(model),
+                                      memory_retreat=step)
 
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
             if dpo:
