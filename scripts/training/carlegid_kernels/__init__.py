@@ -10,6 +10,7 @@ a pure-PyTorch fallback (no Triton, no CUDA / ROCm GPU, or CARLEGID_KERNELS=fall
   qlora_linear.py   a QLoRA projection (4-bit base + adapter) in one autograd step, adapter gradients in fp32;
   qlora_mlp.py      the whole QLoRA MLP: gate + up one GEMM, the activation in place, down skipped when recomputed;
   qlora_qkv.py      q / k / v of an attention as one QLoRA GEMM;
+  qk_norm_rope.py   Qwen3's per-head q / k RMSNorms and the rotary embedding in one pass each way;
   nf4.py            NF4 / FP4 dequantisation in one launch, the same bits as bitsandbytes' (double-quantised scales
                     decoded in registers);
   dequant_cache.py  the 16-bit copies of the 4-bit base weights kept in the VRAM the step leaves idle (measured room,

@@ -19,8 +19,8 @@ Steps on the way (fp32 residual unless said): the four alone (bf16 residual) 127
 
 from __future__ import annotations
 
-NAMES = ("cross_entropy", "rmsnorm", "rope", "swiglu", "qlora_linear", "qlora_mlp", "qlora_qkv", "varlen",
-         "fp32_residual", "offload", "dequant_cache")
+NAMES = ("cross_entropy", "rmsnorm", "rope", "swiglu", "qlora_linear", "qlora_mlp", "qlora_qkv", "qk_norm_rope",
+         "varlen", "fp32_residual", "offload", "dequant_cache")
 OWNER = "ON by the owner, 2026-11-25"
 
 KERNELS: dict[str, dict] = {
@@ -33,6 +33,9 @@ KERNELS: dict[str, dict] = {
     "qlora_mlp": {"on": True, "measured": "gate + up one GEMM, the down GEMM skipped in the recomputation: "
                                           "1602 -> 1674-1809 tokens/s with qlora_qkv and offload"},
     "qlora_qkv": {"on": True, "measured": "1465 -> 1531 tokens/s"},
+    "qk_norm_rope": {"on": True, "measured": "2026-11-30, dropout 0.05: 28 layers kept 2178-2211 -> 2219-2225 "
+                                             "tokens/s, peak 4671 -> 4386 MB; every layer recomputed 1681-1691 -> "
+                                             "1688-1709, peak 1758 -> 1748 MB; micro 0.96 -> 0.65 ms a layer"},
     "varlen": {"on": True, "measured": "937 -> 1072 tokens/s: padding-free steps, FlashAttention varlen in place "
                                        "of the masked memory-efficient kernel (200 -> 34 ms of attention a step)"},
     "fp32_residual": {"on": False, "measured": "fixes the bf16 drift of the plain path (0.032 -> 0.005), but with "

@@ -24,7 +24,9 @@ registry = importlib.import_module("carlegid_kernels.registry")
 runtime = importlib.import_module("carlegid_kernels.runtime")
 DEVICES = ["cpu"] + (["cuda"] if runtime.triton is not None and torch.cuda.is_available() else [])
 ALL = list(registry.NAMES)
-UNQUANTISED = [name for name in ALL if not name.startswith("qlora") and name != "dequant_cache"]   # the cache needs them
+UNQUANTISED = [name for name in ALL if not name.startswith("qlora")   # test_carlegid_kernels_qlora.py
+               and name != "dequant_cache"                          # the cache needs the qlora steps
+               and name != "qk_norm_rope"]                          # Qwen3 only: test_carlegid_qk_norm_rope.py
 
 
 def adapted(kind, device):

@@ -10,6 +10,8 @@ and the list of kernels applied comes back empty.
   qlora_mlp      each SiLU MLP whose three projections are such layers: gate and up in one GEMM, the activation
            and the down projection in the same autograd step (qlora_mlp.py);
   qlora_qkv      each attention whose q / k / v are such layers: the three in one GEMM (qlora_qkv.py);
+  qk_norm_rope   each attention with per-head q / k RMSNorms (Qwen3): the norms and the rotary embedding in one
+           pass each way (qk_norm_rope.py), inside qlora_qkv's step or, without it, in the family's own forward;
   varlen   the attention implementation "carlegid_varlen": causal_lm_loss packs right-padded batches into their
            real tokens and attention runs per example (varlen.py);
   fp32_residual  the embedding output in fp32, so the residual stream and its gradient are fp32 as in peft's QLoRA
@@ -129,6 +131,19 @@ def _patch_qlora_mlp(base: Any) -> int:
     return count
 
 
+def _patch_qk_norm_rope(base: Any) -> int:
+    from carlegid_kernels.qk_norm_rope import attention_forward, covers
+    count = 0
+    for module in base.modules():
+        if type(module).__name__.endswith("Attention") and covers(module) and \
+                all(name in module._modules for name in ("q_proj", "k_proj", "v_proj", "o_proj")):
+            if "carlegid_attention_fallback" not in module.__dict__ and "forward" not in module.__dict__:
+                module.forward = types.MethodType(attention_forward, module)     # not taken by qlora_qkv
+            module.carlegid_qk_norm_rope = True
+            count += 1
+    return count
+
+
 def _to_fp32(module, inputs, output):
     return output.float() if output.is_floating_point() else output
 
@@ -171,6 +186,8 @@ def apply(model: Any, names: list[str] | None = None) -> list[str]:
     if "qlora_qkv" in names and any(type(getattr(m, "base_layer", None)).__name__ == "Linear4bit"
                                     for m in model.modules()) and _patch_qlora_qkv(base):
         applied.append("qlora_qkv")
+    if "qk_norm_rope" in names and _patch_qk_norm_rope(base):
+        applied.append("qk_norm_rope")
     if "fp32_residual" in names and _patch_residual(base):
         applied.append("fp32_residual")
     if "cross_entropy" in names and supports_chunked_loss(model)[0]:

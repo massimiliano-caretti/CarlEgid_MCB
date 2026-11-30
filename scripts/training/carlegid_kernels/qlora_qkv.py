@@ -7,8 +7,8 @@ where three projections make three GEMMs and two adds. The adapter gradients com
 each adapter reads x through its own mask, made again from the call's seed in the backward (never stored).
 
 attention_forward replaces the forward of a Llama / Qwen2 / Qwen3 / Mistral attention module whose q / k / v
-are peft LoRA layers around 4-bit Linears; the rest of the forward (q / k norms when the family has them, the
-rotary embedding, the cache, the attention implementation, o_proj) is the family's own code path, reproduced.
+are peft LoRA layers around 4-bit Linears; the rest of the forward (attend: q / k norms when the family has them,
+the rotary embedding, the cache, the attention implementation, o_proj) is the family's own code path, reproduced.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import sys
 
 import torch
 
+from carlegid_kernels.qk_norm_rope import norm_rope
 from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _mm32, dropout_p, dropout_seed, dropped,
                                            is_qlora_layer, through_dropout)
 from carlegid_kernels.dequant_cache import dense
@@ -120,16 +121,19 @@ def attention_forward(self, hidden_states, position_embeddings, attention_mask=N
     if qkv is None:
         return self.carlegid_attention_fallback(hidden_states, position_embeddings, attention_mask,
                                                 past_key_values=past_key_values, **kwargs)
-    family = sys.modules[type(self).__module__]
     input_shape = hidden_states.shape[:-1]
     hidden_shape = (*input_shape, -1, self.head_dim)
     sizes = [self._modules[name].base_layer.out_features for name in NAMES]
     q, k, v = (part.view(hidden_shape) for part in qkv.split(sizes, -1))
-    if "q_norm" in self._modules:
-        q, k = self.q_norm(q), self.k_norm(k)
-    q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
-    cos, sin = position_embeddings
-    q, k = family.apply_rotary_pos_emb(q, k, cos, sin)
+    return attend(self, sys.modules[type(self).__module__], q, k, v, input_shape, position_embeddings,
+                  attention_mask, past_key_values, **kwargs)
+
+
+def attend(self, family, q, k, v, input_shape, position_embeddings, attention_mask, past_key_values, **kwargs):
+    """The family's attention after the projections, q / k / v [B, T, H, D]: q / k norms and rotation (in one
+    pass when qk_norm_rope is on), the cache, the attention implementation, o_proj."""
+    q, k = norm_rope(self, family, q, k, position_embeddings)
+    v = v.transpose(1, 2)
     if past_key_values is not None:
         k, v = past_key_values.update(k, v, self.layer_idx)
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
