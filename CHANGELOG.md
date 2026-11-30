@@ -11,6 +11,9 @@ updating (a package to install, a setting to write) is a line `- Action: ...`: t
 - llama.cpp: the release builds unpacked by hand in ~/.local/opt/llama.cpp*/ are now found without any setting. On
   this computer that is the CUDA build b12359, so CarlEgid's own llama-server is available. Among builds of the same
   backend, the newest is used. No model is moved to it until you switch one on in Settings > Models.
+- A new measure of chat speed (scripts/bench/serve_speed_bench.py): on this computer CarlEgid's llama-server
+  answers as fast as a plain llama-server and 2-15% faster than Ollama, and after a tool call it reads 41 tokens
+  again where Ollama reads 367 (docs/research/2026-11-30-serving-speed-measured.md).
 
 ## G:001.0610 - 2026-11-30
 - The installer now uses dependency lists that include Windows packages where needed and skip Linux-only packages on Windows.
