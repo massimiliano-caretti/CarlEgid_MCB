@@ -88,11 +88,39 @@ The default CarlEgid run is now 46% faster than this morning on this machine.
 - The memory estimate for kept layers is per engine: carlegid_triton keeps about 108 MB a layer at 2,048 tokens
   (factor 15 bytes per token x hidden, with a margin), the other engines keep the old factor 34.
 
-## Next (from the reader's ranked list, not done yet)
+## The ranked list, built and measured (G:001.0619)
 
-- A cache of dequantised 4-bit weights in idle VRAM (exact; about 3-4%, at a visible memory cost).
-- Cheaper Triton launches and no host syncs in the step (about 1-4%).
-- One-launch NF4 dequantisation kernel bit-exact with bitsandbytes (about 1-2%).
-- Fused Qwen3 QK-norm + RoPE (about 1-2%).
-- Dropout: one GEMM for gate / up and for q / k / v again with dropout on (the 8.5% left).
-- Loss precision past the softmax cliff, the stochastic-rounding merge for export.
+Six items in parallel, each written from the ideas document only, each measured before / after under one shared GPU
+lock (one timing at a time), then merged and measured together. Details and raw numbers: 2026-11-30-trk2-A.md to -F.md.
+
+| item | result | kept |
+| --- | --- | --- |
+| A. NF4 dequantisation in one launch, bit-exact with bitsandbytes | +1.6-2.7% (worker path) | on |
+| A. cache of dequantised weights in idle VRAM (exact; given back first on out-of-memory) | +3.9-6% when it holds 2.7 GB | on |
+| B. LoRA dropout inside the adapter GEMMs (Philox in registers, no dropped copy) | dropout 0.05: +6.7-7.3%; its cost 8.8% -> 1-2% | on |
+| C. Qwen3 q / k RMSNorm + RoPE in one pass each way | +0.7-1.3%, -285 MB with 28 layers kept | on |
+| D. host syncs 9 -> 2 per step, cheaper launches | speed-neutral (the GPU is busy 98.7-99.5% of the step) | on |
+| D. loss past the softmax cliff (softplus / expm1 form) | rel. error 1.0 -> <= 4e-7 at 17-30 nats, no cost | on |
+| E. activation offload by layer, planned from the budget | a tie (+0.4-1.0%, more memory) | built, planning off |
+| F. stochastic / float32 rounding of the merged export | stochastic better at 20 steps, worse at 100 | options, default nearest |
+
+All together, the real worker on the chat data (QLoRA, dropout 0.05, `training_recompute: auto`, 28 layers kept,
+20 steps, runs in B A A B order):
+
+| | tok/s | peak allocated | loss |
+| --- | --- | --- | --- |
+| G:001.0618 | 2017 / 1981 | 5217 MB | 3.4543 / 3.4542 |
+| G:001.0619 | 2141 / 2170 | 5978 MB | 3.4533 / 3.4536 |
+
++7.8%. The sum of the single gains is larger because on the chat data (longer batches, a larger step swing) the
+cache finds 1.1 GB beside the 28 kept layers, not the 2.7 GB of the bench. Out-of-memory with the cache full, tried
+for real (memory capped at 72%): the cache was given back at step 4, the 28 layers stayed, the run finished.
+
+Note: before 0619 the bench's `--full-layers` left the activation offload on (every kept activation went to RAM and
+back), which the worker never does; the bench now keeps layers as the worker does.
+
+## Next
+
+- Fewer kept layers and a fuller cache on chat data (which one pays more per MB, measured).
+- fp32 logits for the loss (~0.6% cost, more exact than any cliff fix).
+- `--rounding float32` in the export plan when llama.cpp's converter is found.

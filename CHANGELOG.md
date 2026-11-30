@@ -7,6 +7,29 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0619 - 2026-11-30
+- Training with CarlEgid's own engine is about 8% faster again. On this computer (Qwen3-1.7B, default settings) a run
+  trains 2,141-2,170 tokens per second against 1,981-2,017 with G:001.0618, with the same loss. Every idea left from
+  the study of how Unsloth trains was written as CarlEgid's own code and measured; each one is in
+  docs/research/2026-11-30-trk2-A.md to -F.md:
+  - LoRA dropout is now applied inside the adapters' own matrix products. It cost 8.8% of the speed and now costs
+    1-2%.
+  - The 4-bit weights are unpacked in one step that gives exactly the same numbers as bitsandbytes, and the unpacked
+    copies are kept in the GPU memory the run leaves free (1.1 GB here). If memory runs out, this cache is given
+    back first and the run goes on.
+  - Qwen3's q / k normalisation and its rotary step run as one step: a little faster, 285 MB less memory with the
+    layers kept.
+  - The loss is now exact when the model is already very sure of the right token. Before, its loss and its gradient
+    were rounded to zero there.
+  - The NaN check of 0618 now runs on the GPU without waiting; the step waits for the processor 2 times instead of 9.
+- Merged export (lora_merge.py) has a new option `--rounding stochastic|float32`. The default stays as before: it
+  measured best on a 100-step adapter, while stochastic rounding was better only on a 20-step one.
+- Moving part of a run's memory to RAM can now be done layer by layer. It measured as a tie on this GPU, so it stays
+  off.
+- The training measurement now keeps layers the way a real run does. Its earlier figures with layers kept are not
+  comparable with the new ones.
+- The interface now carries the right version number. With 0618 it still said 0617.
+
 ## G:001.0618 - 2026-11-30
 - Training is much faster with CarlEgid's own engine (carlegid_triton). On this computer (Qwen3-1.7B, default
   settings) a run trains 1,949 tokens per second against 1,287-1,351 this morning, with the same loss
