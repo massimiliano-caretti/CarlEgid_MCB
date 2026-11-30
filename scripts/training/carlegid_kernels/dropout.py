@@ -31,7 +31,9 @@ if triton is not None:
         u0, u1, u2, u3 = tl.rand4x(seed, counters)
         return tl.join(tl.join(u0, u2), tl.join(u1, u3))
 
-    @triton.jit
+    # Not specialised on the seed and the sizes: Triton would compile a new variant whenever a random seed or a
+    # packed batch's token count happens to be divisible by 16 (seconds of compilation in the middle of training).
+    @triton.jit(do_not_specialize=["n", "seed"])
     def _dropout(X, OUT, n, seed, p, scale, MASK_ONLY: tl.constexpr, BLOCK: tl.constexpr):
         start = tl.program_id(0) * BLOCK                                   # int32: n < 2**31 (checked by the caller)
         offsets = start + tl.arange(0, BLOCK)
@@ -126,7 +128,8 @@ def _fusable(rows: torch.Tensor, count: int, rank: int, *others: torch.Tensor) -
 
 def _launch_args(ps, seed: int, first: int) -> list:
     """Seeds, probabilities and scales of the (up to three) adapters, padded to three."""
-    seeds = [_seed(seed, first + i) for i in range(len(ps))] + [0] * (3 - len(ps))
+    seeds = [_seed(seed, first + i) for i in range(len(ps))]
+    seeds += seeds[:1] * (3 - len(ps))                 # unused; the same integer type as a real seed (one variant)
     probs = [float(p) for p in ps] + [0.0] * (3 - len(ps))
     scales = [1.0 / (1.0 - p) if p > 0 else 1.0 for p in probs]
     return [*seeds, *probs, *scales]
@@ -155,7 +158,7 @@ if triton is not None:
         """A tile of rows through one adapter's dropout, in the rows' dtype (exactly `dropped`'s values)."""
         return tl.where(u >= p, x.to(tl.float32) * scale, 0.0).to(x.dtype)
 
-    @triton.jit
+    @triton.jit(do_not_specialize=["M", "s0", "s1", "s2"])
     def _dropped_matmul(X, A, OUT, M, K, R, s0, s1, s2, p0, p1, p2, c0, c1, c2, N: tl.constexpr, RP: tl.constexpr,
                         BM: tl.constexpr, BK: tl.constexpr, PACKED: tl.constexpr):
         rm = tl.program_id(0) * BM + tl.arange(0, BM)
@@ -185,7 +188,7 @@ if triton is not None:
         if N > 2:
             tl.store(out_ptr + 2 * R, acc2.to(OUT.dtype.element_ty), mask=out_mask)
 
-    @triton.jit
+    @triton.jit(do_not_specialize=["M", "CHUNK", "s0", "s1", "s2"])
     def _dropped_grad(G, X, OUT, M, K, R, CHUNK, s0, s1, s2, p0, p1, p2, c0, c1, c2, N: tl.constexpr,
                       RP: tl.constexpr, BM: tl.constexpr, BK: tl.constexpr, PACKED: tl.constexpr):
         k0 = tl.program_id(0) * BK
@@ -218,7 +221,7 @@ if triton is not None:
         if N > 2:
             tl.store(out_ptr + 2 * R * K, acc2, mask=out_mask)
 
-    @triton.jit
+    @triton.jit(do_not_specialize=["M", "s0", "s1", "s2"])
     def _through_dropout_sum(G, A, OUT, M, K, R, s0, s1, s2, p0, p1, p2, c0, c1, c2, N: tl.constexpr,
                              RP: tl.constexpr, BM: tl.constexpr, BK: tl.constexpr, PACKED: tl.constexpr):
         rm = tl.program_id(0) * BM + tl.arange(0, BM)
