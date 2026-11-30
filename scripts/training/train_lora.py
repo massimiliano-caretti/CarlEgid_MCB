@@ -332,8 +332,8 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
     if plan.reason:
         return plan
     if plan.recompute == "auto":                    # selective recomputation: the layers the room left holds
-        plan.full_layers = layers_without_recompute(model, seq, batch, need, budget)
-        need = estimate_mb(model, quant, seq, batch, rank, chunked, plan.full_layers, targets, dora)
+        plan.full_layers = layers_without_recompute(model, seq, batch, need, budget, plan.backend)
+        need = estimate_mb(model, quant, seq, batch, rank, chunked, plan.full_layers, targets, dora, plan.backend)
     plan.__dict__.update(ok=True, seq_len=seq, batch_size=batch, grad_accum=max(1, math.ceil(EFFECTIVE_BATCH / batch)),
                          estimated_mb=need)
     if seq < data.p95_tokens:

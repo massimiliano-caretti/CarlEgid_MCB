@@ -5,7 +5,9 @@ memory holds WITHOUT recomputation; those are the LAST layers (their activations
 so they are freed soonest), every other layer is recomputed. The gradients are the same either way (recomputation
 replays the forward with the same RNG state); test_lora_recompute.py checks it on a tiny model.
 
-Adaptive offload of saved activations to pinned RAM is not built (it needs the GPU to be measured).
+When layers are kept, carlegid_triton's offload of saved activations is switched off (it would move every kept
+activation to pinned RAM and back); `retreat` undoes both after an out-of-memory error, so a plan whose estimate
+was too bold goes on with every layer recomputed instead of failing.
 """
 
 from __future__ import annotations
@@ -43,3 +45,42 @@ def selective_recompute(model: Any, full_layers: int) -> int:
 def recomputed(model: Any) -> list[bool]:
     """Per decoder layer: recomputed in the backward (for the run's record and the tests)."""
     return [bool(getattr(layer, "gradient_checkpointing", False)) for layer in decoder_layers(model)]
+
+
+def _kernels_holder(model: Any) -> Any:
+    return model.get_base_model() if hasattr(model, "get_base_model") else model
+
+
+def keep_layers(model: Any, full_layers: int) -> int:
+    """selective_recompute, and with layers kept, carlegid_triton's offload off (remembered for `retreat`)."""
+    kept = selective_recompute(model, full_layers)
+    holder = _kernels_holder(model)
+    applied = getattr(holder, "carlegid_kernels", None)
+    if kept and isinstance(applied, list) and "offload" in applied:
+        applied.remove("offload")
+        holder.carlegid_offload_paused = True
+    return kept
+
+
+def out_of_memory(error: BaseException) -> bool:
+    """A GPU out-of-memory error: torch's OutOfMemoryError, or a kernel launch that failed for memory (Triton raises
+    a plain RuntimeError "Triton Error [CUDA]: out of memory")."""
+    return type(error).__name__ == "OutOfMemoryError" or "out of memory" in str(error).lower()
+
+
+def retreat(model: Any, parameters: list) -> bool:
+    """
+    After an out-of-memory error: every layer recomputed again, the offload back on, every gradient of the window
+    dropped (a backward cut short may have added part of its batch); False when no layer was kept (nothing to give
+    back: the error is real).
+    """
+    if all(recomputed(model)):
+        return False
+    selective_recompute(model, 0)
+    holder = _kernels_holder(model)
+    if getattr(holder, "carlegid_offload_paused", False):
+        holder.carlegid_kernels.append("offload")
+        holder.carlegid_offload_paused = False
+    for parameter in parameters:
+        parameter.grad = None
+    return True

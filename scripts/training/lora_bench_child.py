@@ -7,7 +7,7 @@ use_liger_kernel does), CarlEgid's chunked loss for carlegid, CarlEgid's kernels
 Every backend gets the same: base model, token batches (lora_bench_data.py), rank / alpha, no dropout, the seven
 projections adapted, the LoRA A matrices re-initialised from the same seed per module NAME (so the curves are
 comparable across loaders and peft versions), AdamW at a constant learning rate, bf16 autocast, gradient
-checkpointing. Printed result (one JSON line): per-step losses and times, trained tokens/s over the measured
+checkpointing (on every layer, or on all but the last --full-layers). Printed result (one JSON line): per-step losses and times, trained tokens/s over the measured
 steps (after the warm-up ones), torch peak allocated / reserved memory.
 """
 
@@ -55,7 +55,7 @@ def load(args, torch):                                    # pragma: no cover - n
     plan = {"backend": "unsloth" if backend == "unsloth" else "peft", "dtype": "bf16", "seq_len": args.seq,
             "method": args.method, "lora_rank": args.rank, "lora_alpha": 2 * args.rank, "device": "cuda",
             "base_dtype": args.base_dtype}
-    job = {"base_model": args.model, "seed": args.seed, "hyper": {"lora_dropout": 0.0, "target_modules": TARGETS}}
+    job = {"base_model": args.model, "seed": args.seed, "hyper": {"lora_dropout": args.dropout, "target_modules": TARGETS}}
     model, _ = _load(job, plan, torch)
     if backend != "unsloth":
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -66,6 +66,9 @@ def load(args, torch):                                    # pragma: no cover - n
         from carlegid_kernels.patch import apply
         args.applied = apply(model, None if args.kernels in ("", "kept") else args.kernels.split(","))
         print(json.dumps({"kernels": args.applied}), flush=True)
+    if args.full_layers and backend != "unsloth":
+        from lora_recompute import selective_recompute
+        args.full_layers = selective_recompute(model, args.full_layers)
     return model
 
 
@@ -129,7 +132,8 @@ def run(args) -> dict:                                     # pragma: no cover - 
             "trained_tokens": sum(tokens[args.warmup:]),
             "torch_peak_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
             "torch_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20),
-            "versions": versions(), "first_step_s": round(times[0], 3)}
+            "versions": versions(), "first_step_s": round(times[0], 3), "full_layers": args.full_layers,
+            "dropout": args.dropout}
 
 
 def versions() -> dict:
@@ -171,6 +175,9 @@ def main(argv=None) -> int:                                # pragma: no cover
     parser.add_argument("--max-temp", type=int, default=0)
     parser.add_argument("--prepare", help="write the token batches to this file and exit")
     parser.add_argument("--batch", type=int, default=2)
+    parser.add_argument("--dropout", type=float, default=0.0, help="LoRA dropout (the worker's default is 0.05)")
+    parser.add_argument("--full-layers", type=int, default=0,
+                        help="the last N decoder layers keep their activations (not recomputed in the backward)")
     args = parser.parse_args(argv)
     if args.prepare:
         sys.path.insert(0, str(HERE))

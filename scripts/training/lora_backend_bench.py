@@ -163,7 +163,8 @@ def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> di
     command = [python, str(HERE / "lora_bench_child.py"), "--backend", backend, "--model", args.model,
                "--data", str(data), "--method", args.method, "--seq", str(args.seq), "--rank", str(args.rank),
                "--seed", str(args.seed), "--warmup", str(args.warmup), "--steps", str(args.steps),
-               "--max-temp", str(limit_c - FEAR_HEADROOM_C)]
+               "--max-temp", str(limit_c - FEAR_HEADROOM_C), "--full-layers", str(args.full_layers),
+               "--dropout", str(args.dropout)]
     if backend == "carlegid_triton":
         command += ["--kernels", args.kernels or "kept", "--base-dtype", args.base_dtype]
     env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONNOUSERSITE": "1",
@@ -193,8 +194,10 @@ def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> di
 
 
 def variant(row: dict) -> tuple:
-    """What tells two rows of one backend apart (carlegid_triton: its kernels and the dtype of norms / embeddings)."""
-    return row.get("backend"), tuple(sorted(row.get("kernels") or [])), row.get("base_dtype") or ""
+    """What tells two rows of one backend apart (carlegid_triton: its kernels and the dtype of norms / embeddings;
+    any backend: how many layers were not recomputed, the LoRA dropout)."""
+    return (row.get("backend"), tuple(sorted(row.get("kernels") or [])), row.get("base_dtype") or "",
+            int(row.get("full_layers") or 0), float(row.get("dropout") or 0.0))
 
 
 def hardware_facts(python: str):
@@ -215,6 +218,9 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--steps", type=int, default=25)
     parser.add_argument("--kernels", default="", help="carlegid_triton: the kernels to switch on, comma-separated, or none (default: the kept ones)")
+    parser.add_argument("--dropout", type=float, default=0.0, help="LoRA dropout of every backend (worker default 0.05)")
+    parser.add_argument("--full-layers", type=int, default=0,
+                        help="the last N decoder layers are not recomputed in the backward (more memory, less work)")
     parser.add_argument("--base-dtype", default="compute", choices=("fp32", "compute"),
                         help="carlegid_triton, QLoRA: norms / embeddings in fp32 (as peft prepares them) or bf16")
     parser.add_argument("--cool-c", type=int, default=60, help="wait until the GPU is this cool before each backend "

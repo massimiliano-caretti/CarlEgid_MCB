@@ -14,6 +14,11 @@ import math
 MB = 1024 * 1024
 CUDA_OVERHEAD_MB = 900              # CUDA context, cuBLAS workspaces, allocator fragmentation
 WORKING_FACTOR = 34                 # bytes per token x hidden of one decoder layer's saved activations (bf16)
+# carlegid_triton saves less per layer (fused MLP / QKV steps, no copies of the activation, varlen attention, no
+# dropout mask): measured 2026-11-30, Qwen3-1.7B QLoRA, 2048 tokens, 100 MiB a layer in the bench, 108 in the
+# worker (dropout 0.05: 5216 MB with 28 layers kept, 2178 with none), 116 on chat data = 12.5-14.5 bytes per
+# token x hidden; 15 keeps a margin
+OWN_KERNELS_WORKING_FACTOR = 15
 RECOMPUTE_MARGIN = 0.8              # selective recomputation spends at most this share of the room left
 OUTER_MODULES = ("lm_head", "embed_tokens")   # adapted once (vocab x hidden), not per decoder layer
 DORA_WIDTH = 5.5                    # DoRA: the widest adapted matrix ~ hidden x (this x hidden), bf16, x2 (W + BA)
@@ -34,9 +39,11 @@ def logits_bytes(tokens: int, hidden: int, vocab: int, chunked: bool) -> float:
     return chunk * vocab * 4 * 2 + tokens * hidden * 2
 
 
-def layer_working_bytes(model, tokens: int) -> float:
-    """One decoder layer's activations kept for the backward when it is not recomputed."""
-    return tokens * model.hidden * 2 * WORKING_FACTOR
+def layer_working_bytes(model, tokens: int, backend: str = "") -> float:
+    """One decoder layer's activations kept for the backward when it is not recomputed (per backend: CarlEgid's
+    kernels keep fewer)."""
+    factor = OWN_KERNELS_WORKING_FACTOR if backend == "carlegid_triton" else WORKING_FACTOR
+    return tokens * model.hidden * 2 * factor
 
 
 def lora_params(model, rank: int, targets=None) -> float:
@@ -54,7 +61,7 @@ def dora_bytes(model) -> float:
 
 
 def estimate_mb(model, quant: str, seq_len: int, batch: int, rank: int, chunked: bool = False,
-                full_layers: int = 0, targets=None, dora: bool = False) -> int:
+                full_layers: int = 0, targets=None, dora: bool = False, backend: str = "") -> int:
     """
     Rough peak VRAM of LoRA training with gradient checkpointing (weights + adapter state + activations + logits);
     full_layers = decoder layers kept without recomputation (selective recomputation); targets / dora: UNS-4.
@@ -66,19 +73,19 @@ def estimate_mb(model, quant: str, seq_len: int, batch: int, rank: int, chunked:
     tokens = seq_len * batch
     activations = tokens * model.hidden * model.n_layers * 2 * 2      # checkpointed layer inputs (bf16) x2 margin
     working = layer_working_bytes(model, tokens)                      # one layer recomputed during backward
-    kept = layer_working_bytes(model, tokens) * max(0, min(full_layers, model.n_layers))
+    kept = layer_working_bytes(model, tokens, backend) * max(0, min(full_layers, model.n_layers))
     logits = logits_bytes(tokens, model.hidden, model.vocab, chunked)
     extra = dora_bytes(model) if dora else 0
     return int((weights + adapter_state + activations + working + kept + logits + extra) / MB) + CUDA_OVERHEAD_MB
 
 
-def layers_without_recompute(model, seq_len: int, batch: int, need_mb: int, budget_mb: int) -> int:
+def layers_without_recompute(model, seq_len: int, batch: int, need_mb: int, budget_mb: int, backend: str = "") -> int:
     """
     Selective recomputation: how many decoder layers fit WITHOUT being recomputed in the room the plan leaves
     (budget - estimate with every layer recomputed), at most RECOMPUTE_MARGIN of that room, at most all layers.
     """
     room = (budget_mb - need_mb) * MB * RECOMPUTE_MARGIN
-    per_layer = layer_working_bytes(model, seq_len * batch)
+    per_layer = layer_working_bytes(model, seq_len * batch, backend)
     if room <= 0 or per_layer <= 0:
         return 0
     return int(min(model.n_layers, room // per_layer))

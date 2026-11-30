@@ -45,3 +45,34 @@ def test_gradients_equal_with_all_some_or_no_layers_recomputed():
         results.append(torch.autograd.grad(loss, list(model.parameters())))
     for other in results[1:]:
         assert all(torch.allclose(a, b, atol=1e-6) for a, b in zip(results[0], other))
+
+
+def test_kept_layers_pause_the_offload_and_an_out_of_memory_retreat_undoes_both():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    from tests.support import tiny_causal_lm as tiny
+    recompute = importlib.import_module("lora_recompute")
+
+    model = tiny.model("llama", vocab=64, layers=4).train()
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    model.carlegid_kernels = ["cross_entropy", "offload"]
+    assert recompute.keep_layers(model, 3) == 3 and model.carlegid_kernels == ["cross_entropy"]
+    params = list(model.parameters())
+    ids = torch.randint(0, 64, (2, 12), generator=torch.Generator().manual_seed(1))
+    model(input_ids=ids, labels=ids).loss.backward()                  # a window half accumulated
+    assert recompute.retreat(model, params)
+    assert all(recompute.recomputed(model)) and model.carlegid_kernels == ["cross_entropy", "offload"]
+    assert all(p.grad is None for p in params)
+    assert not recompute.retreat(model, params)                       # nothing left to give back: a real error
+    plain = tiny.model("llama", vocab=64, layers=4).train()
+    plain.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    plain.carlegid_kernels = ["offload"]
+    assert recompute.keep_layers(plain, 0) == 0 and plain.carlegid_kernels == ["offload"]   # none kept: offload stays
+
+
+def test_out_of_memory_errors_of_torch_and_triton_are_recognised():
+    recompute = importlib.import_module("lora_recompute")
+    OutOfMemoryError = type("OutOfMemoryError", (RuntimeError,), {})
+    assert recompute.out_of_memory(OutOfMemoryError("CUDA out of memory. Tried to allocate 2.00 GiB"))
+    assert recompute.out_of_memory(RuntimeError("Triton Error [CUDA]: out of memory"))
+    assert not recompute.out_of_memory(RuntimeError("expected scalar type BFloat16 but found Float"))

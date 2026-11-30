@@ -97,6 +97,13 @@ def test_chunked_loss_and_selective_recompute_train_exactly_like_the_plain_path(
     assert done.returncode == 0 and kept["full_layers"] == 1 and kept_curve == plain_curve
 
 
+def test_a_diverging_run_skips_its_nan_steps_then_stops_with_the_reason(tmp_path, training_python):
+    done, progress, _ = run(tmp_path, "diverge", {"learning_rate": 1e30})
+    assert progress["exit"]["reason"].startswith("training diverged"), (progress, done.stderr[-2000:])
+    assert progress["nonfinite_steps"] == 3 and progress["step"] < 6
+    assert "NaN or infinite gradients" in done.stdout
+
+
 def test_packed_rows_train_and_a_bad_trial_is_pruned(tmp_path, training_python):
     done, packed, curve = run(tmp_path, "packed", {"backend": "carlegid", "chunked_loss": True, "packing": True},
                               search={"best_curve": [0.001, 0.001], "margin": 0.02})

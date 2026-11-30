@@ -14,17 +14,24 @@ What the plain path (bitsandbytes' 4-bit matmul inside peft's LoRA layer) does i
     of q / k / v (or gate / up) add up in fp32 as they do in the plain path under autocast;
   - a projection that writes into the fp32 residual stream (o_proj; patch.py sets carlegid_wide_output) can give
     its output in fp32 straight from cuBLAS' fp32 accumulator, where the plain path rounds it to bf16 first.
+LoRA dropout (peft's lora_dropout, nn.Dropout on the adapter's input only) is done here too: the mask is never stored.
+Each call draws a seed from the CPU generator (torch.utils.checkpoint restores it when it replays a layer, so the
+replay draws the same seed) and the mask is made again from it in the backward (dropout.py: in registers, one pass);
+so no [tokens x in] mask is held per projection, and the fused steps stay on with dropout.
 The 4-bit weight is dequantised with bitsandbytes' own kernel (the same bits as the plain path), once in the forward
 and once in the backward; it is never kept. Everything else is plain PyTorch, so this runs wherever bitsandbytes'
 4-bit layer runs (CUDA, ROCm, XPU, CPU).
 
 `fast_forward` replaces a peft LoRA Linear4bit's forward; any case it does not cover (adapters disabled or merged,
-several active adapters, dropout, DoRA or another variant, per-sample adapter names) goes to the original forward.
+several active adapters, a dropout other than nn.Dropout, DoRA or another variant, per-sample adapter names) goes to
+the original forward.
 """
 
 from __future__ import annotations
 
 import torch
+
+from carlegid_kernels.dropout import dropout_seed, dropped, keep_mask, through_dropout  # noqa: F401 - re-exported
 
 FP32 = torch.float32
 
@@ -46,12 +53,13 @@ def _mm32(a: torch.Tensor, b: torch.Tensor, add: torch.Tensor | None = None) -> 
 
 class _QLoRALinear(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, lora_a, lora_b, weight, state, bias, scale, dtype, wide):
+    def forward(ctx, x, lora_a, lora_b, weight, state, bias, scale, dtype, wide, p=0.0):
         rows = x.reshape(-1, x.shape[-1])
         rows = rows if rows.dtype == dtype else rows.to(dtype)
         a = lora_a.to(dtype)
         b = (lora_b * scale).to(dtype)
-        xa = rows @ a.t()
+        seed = dropout_seed((p,))
+        xa = dropped(rows, p, seed) @ a.t()
         if wide:                                              # fp32 output: added to the fp32 residual unrounded
             out = _mm32(xa, b.t())
             if bias is not None:
@@ -64,6 +72,7 @@ class _QLoRALinear(torch.autograd.Function):
             out.addmm_(rows, _dequantize(weight, state, dtype).t())
         ctx.save_for_backward(rows, xa, lora_a, lora_b, weight)
         ctx.state, ctx.scale, ctx.dtype, ctx.x_dtype, ctx.shape = state, scale, dtype, x.dtype, x.shape
+        ctx.p, ctx.seed = p, seed
         return out.view(*x.shape[:-1], out.shape[-1])
 
     @staticmethod
@@ -79,24 +88,26 @@ class _QLoRALinear(torch.autograd.Function):
         if ctx.needs_input_grad[0]:
             full = _dequantize(weight, ctx.state, dtype)
             if ctx.x_dtype == FP32:
-                dx = _mm32(dy, full, _mm32(dyb, a))
+                dx = _mm32(dy, full, through_dropout(_mm32(dyb, a), ctx.p, ctx.seed))
             else:
-                dx = (dyb @ a).addmm_(dy, full).to(ctx.x_dtype)
+                dx = through_dropout(dyb @ a, ctx.p, ctx.seed).addmm_(dy, full).to(ctx.x_dtype)
             dx = dx.view(ctx.shape)
         if ctx.needs_input_grad[1]:
-            da = _mm32(dyb.t(), rows).to(lora_a.dtype)
+            da = _mm32(dyb.t(), dropped(rows, ctx.p, ctx.seed)).to(lora_a.dtype)
         if ctx.needs_input_grad[2]:
             db = (_mm32(dy.t(), xa) * scale).to(lora_b.dtype)
-        return dx, da, db, None, None, None, None, None, None
+        return dx, da, db, None, None, None, None, None, None, None
 
 
-def reference(x, lora_a, lora_b, weight_full, bias, scale, dtype):
-    """The plain path's maths with the base weight already dequantised (the tests' reference)."""
+def reference(x, lora_a, lora_b, weight_full, bias, scale, dtype, keep=None, p=0.0):
+    """The plain path's maths with the base weight already dequantised (the tests' reference); keep: the dropout's
+    keep mask of the adapter input."""
     rows = x.to(dtype)
     out = rows @ weight_full.to(dtype).t()
     if bias is not None:
         out = out + bias.to(dtype)
-    return out + (rows @ lora_a.to(dtype).t()) @ lora_b.to(dtype).t() * scale
+    inner = rows if keep is None else torch.where(keep, rows * (1.0 / (1.0 - p)), 0.0).to(dtype)
+    return out + (inner @ lora_a.to(dtype).t()) @ lora_b.to(dtype).t() * scale
 
 
 def _compute_dtype(module, x: torch.Tensor) -> torch.dtype:
@@ -116,12 +127,17 @@ def _covered(module, x, kwargs) -> str:
     if len(active) != 1 or active[0] in getattr(module, "lora_variant", {}):
         return ""
     name = active[0]
-    dropout = module.lora_dropout[name]
-    if not isinstance(dropout, torch.nn.Identity) and not (getattr(dropout, "p", 1.0) == 0.0):
+    if not isinstance(module.lora_dropout[name], (torch.nn.Identity, torch.nn.Dropout)):
         return ""
     if getattr(module.base_layer.weight, "quant_state", None) is None:
         return ""
     return name
+
+
+def dropout_p(module, name: str) -> float:
+    """The adapter's dropout probability now (0 in eval mode or without dropout)."""
+    dropout = module.lora_dropout[name]
+    return float(dropout.p) if isinstance(dropout, torch.nn.Dropout) and dropout.training else 0.0
 
 
 def fast_forward(self, x: torch.Tensor, *args, **kwargs) -> torch.Tensor:
@@ -133,7 +149,7 @@ def fast_forward(self, x: torch.Tensor, *args, **kwargs) -> torch.Tensor:
     with torch.autocast(x.device.type, enabled=False):
         return _QLoRALinear.apply(x, self.lora_A[name].weight, self.lora_B[name].weight, base.weight,
                                   base.weight.quant_state, base.bias, float(self.scaling[name]), dtype,
-                                  getattr(self, "carlegid_wide_output", False))
+                                  getattr(self, "carlegid_wide_output", False), dropout_p(self, name))
 
 
 def is_qlora_layer(module) -> bool:

@@ -3,7 +3,8 @@ The q / k / v projections of an attention layer as ONE QLoRA GEMM: their 4-bit w
 ([Q + K + V] x H), their adapters one stacked A and one block-diagonal B, the output one [tokens x (Q + K + V)]
 tensor that q, k and v are views of. The backward gets the three gradients back side by side (autograd's split
 backward) and makes dx with one GEMM of K = Q + K + V (fp32 output when x is fp32: the fp32 residual stream),
-where three projections make three GEMMs and two adds. The adapter gradients come out in fp32.
+where three projections make three GEMMs and two adds. The adapter gradients come out in fp32. LoRA dropout:
+each adapter reads x through its own mask, made again from the call's seed in the backward (never stored).
 
 attention_forward replaces the forward of a Llama / Qwen2 / Qwen3 / Mistral attention module whose q / k / v
 are peft LoRA layers around 4-bit Linears; the rest of the forward (q / k norms when the family has them, the
@@ -16,7 +17,8 @@ import sys
 
 import torch
 
-from carlegid_kernels.qlora_linear import FP32, _compute_dtype, _covered, _mm32, is_qlora_layer
+from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _mm32, dropout_p, dropout_seed, dropped,
+                                           is_qlora_layer, through_dropout)
 from carlegid_kernels.qlora_mlp import _side_by_side
 
 NAMES = ("q_proj", "k_proj", "v_proj")
@@ -34,15 +36,19 @@ def _block(bs, scales, dtype):
 
 class _QLoRAGroup(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, a1, b1, a2, b2, a3, b3, weights, states, scales, dtype):
+    def forward(ctx, x, a1, b1, a2, b2, a3, b3, weights, states, scales, dtype, ps=(0.0, 0.0, 0.0)):
         rows = x.reshape(-1, x.shape[-1])
         rows = rows if rows.dtype == dtype else rows.to(dtype)
-        a = torch.cat([a1, a2, a3]).to(dtype)
-        xa = rows @ a.t()
+        seed = dropout_seed(ps)
+        if any(p > 0 for p in ps):                            # each adapter reads x through its own mask
+            xa = torch.cat([dropped(rows, p, seed, i) @ a.to(dtype).t() for i, (a, p) in enumerate(zip((a1, a2, a3), ps))], 1)
+        else:
+            xa = rows @ torch.cat([a1, a2, a3]).to(dtype).t()
         out = xa @ _block((b1, b2, b3), scales, dtype).t()
         out.addmm_(rows, _side_by_side(weights, states, dtype, rows.shape[1]).t())
         ctx.save_for_backward(rows, xa, a1, b1, a2, b2, a3, b3, *weights)
         ctx.states, ctx.scales, ctx.dtype, ctx.x_dtype, ctx.shape = states, scales, dtype, x.dtype, x.shape
+        ctx.ps, ctx.seed = ps, seed
         return out.view(*x.shape[:-1], out.shape[-1])
 
     @staticmethod
@@ -52,23 +58,33 @@ class _QLoRAGroup(torch.autograd.Function):
         dy = grad.reshape(-1, grad.shape[-1])
         dy = dy if dy.dtype == dtype else dy.to(dtype)
         bs, as_ = (b1, b2, b3), (a1, a2, a3)
+        ps, seed = ctx.ps, ctx.seed
+        masked = any(p > 0 for p in ps)
         dyb = dy @ _block(bs, scales, dtype)
-        d_a = _mm32(dyb.t(), rows)
+        d_a = None if masked else _mm32(dyb.t(), rows)
         grads, row, rank = [], 0, 0
-        for a, b, scale in zip(as_, bs, scales):
+        for index, (a, b, scale) in enumerate(zip(as_, bs, scales)):
             d_b = _mm32(dy[:, row:row + b.shape[0]].t(), xa[:, rank:rank + b.shape[1]]) * scale
-            grads += [d_a[rank:rank + b.shape[1]].to(a.dtype), d_b.to(b.dtype)]
+            part = d_a[rank:rank + b.shape[1]] if d_a is not None else \
+                _mm32(dyb[:, rank:rank + b.shape[1]].t(), dropped(rows, ps[index], seed, index))
+            grads += [part.to(a.dtype), d_b.to(b.dtype)]
             row, rank = row + b.shape[0], rank + b.shape[1]
         dx = None
         if ctx.needs_input_grad[0]:
-            a = torch.cat(as_).to(dtype)
             full = _side_by_side(weights, ctx.states, dtype, rows.shape[1])
-            if ctx.x_dtype == FP32:
-                dx = _mm32(dy, full, _mm32(dyb, a))
+            wide = ctx.x_dtype == FP32
+            mm = _mm32 if wide else torch.mm
+            if masked:                                        # each adapter's part back through its own mask
+                part, rank = None, 0
+                for index, a in enumerate(as_):
+                    piece = through_dropout(mm(dyb[:, rank:rank + a.shape[0]], a.to(dtype)), ps[index], seed, index)
+                    part = piece if part is None else part.add_(piece)
+                    rank += a.shape[0]
             else:
-                dx = (dyb @ a).addmm_(dy, full).to(ctx.x_dtype)
+                part = mm(dyb, torch.cat(as_).to(dtype))
+            dx = _mm32(dy, full, part) if wide else part.addmm_(dy, full).to(ctx.x_dtype)
             dx = dx.view(ctx.shape)
-        return (dx, *grads, None, None, None, None)
+        return (dx, *grads, None, None, None, None, None)
 
 
 def _adapters(attention, x):
@@ -82,12 +98,12 @@ def _adapters(attention, x):
             return None
         weight = layer.base_layer.weight
         found.append((layer.lora_A[name].weight, layer.lora_B[name].weight, weight, weight.quant_state,
-                      float(layer.scaling[name])))
+                      float(layer.scaling[name]), dropout_p(layer, name)))
     return found
 
 
 def project(attention, x):
-    """[q | k | v] of x in one step, or None when a projection is not covered (bias, dropout, no adapter)."""
+    """[q | k | v] of x in one step, or None when a projection is not covered (bias, no adapter, ...)."""
     found = _adapters(attention, x)
     if found is None:
         return None
@@ -95,7 +111,7 @@ def project(attention, x):
     flat = [t for a, b, *_ in found for t in (a, b)]
     with torch.autocast(x.device.type, enabled=False):
         return _QLoRAGroup.apply(x, *flat, tuple(f[2] for f in found), tuple(f[3] for f in found),
-                                 tuple(f[4] for f in found), dtype)
+                                 tuple(f[4] for f in found), dtype, tuple(f[5] for f in found))
 
 
 def attention_forward(self, hidden_states, position_embeddings, attention_mask=None, past_key_values=None,

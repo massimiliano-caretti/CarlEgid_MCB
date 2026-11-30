@@ -331,7 +331,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
 
     from lora_loss import causal_lm_loss, supports_chunked_loss
     from lora_packing import boundary_aware, flatten
-    from lora_recompute import selective_recompute
+    from lora_recompute import keep_layers, out_of_memory, retreat
     from lora_search import PRUNED
     chunked, why = supports_chunked_loss(model) if plan.get("chunked_loss") else (False, "")
     kernels: list[str] = []
@@ -375,6 +375,17 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                 trained[0] += int(inputs["answer_mask"].sum()) if "answer_mask" in inputs else 0
             else:                                                    # shifted labels: the tokens learned
                 trained[0] += int((inputs["labels"][..., 1:] != -100).sum())
+            try:
+                return super().training_step(model, inputs, *args, **kwargs)
+            except RuntimeError as error:                            # torch's OutOfMemoryError, Triton's launch
+                if not out_of_memory(error) or distributed or \
+                        not retreat(model, [p for p in model.parameters() if p.requires_grad]):
+                    raise
+            torch.cuda.empty_cache()                                 # outside the except: its frames are freed
+            print(f"Out of GPU memory at step {self.state.global_step + 1} with layers kept: every layer is "
+                  "recomputed from now on (slower, as much memory as planned without them)", flush=True)
+            if main:
+                files.update_json(run_dir / files.PROGRESS, full_layers=0, memory_retreat=self.state.global_step + 1)
             return super().training_step(model, inputs, *args, **kwargs)
 
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
@@ -406,12 +417,32 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                 logs = {**logs, **preference}                        # the rewards beside the loss (charts, logs)
             return super().log(logs, *args, **kwargs)
 
+    from lora_finite import FiniteGuard, all_finite, drop_gradients
+    finite = FiniteGuard() if plan["dtype"] != "fp16" else None     # fp16: the GradScaler skips its own inf steps
+
     class Guard(TrainerCallback):
         decision = GO
 
+        def on_pre_optimizer_step(self, args, state, control, model=None, **_):
+            if finite is None or model is None:
+                return
+            trainable = [p for p in model.parameters() if p.requires_grad]
+            action = finite.record(state.global_step + 1, all_finite([p.grad for p in trainable
+                                                                       if p.grad is not None], torch))
+            if not action:
+                return
+            drop_gradients(trainable)                                # the optimizer leaves every weight as it was
+            print(f"Step {state.global_step + 1} skipped: NaN or infinite gradients", flush=True)
+            if main:
+                files.update_json(run_dir / files.PROGRESS, **finite.summary())
+            if action == "stop":
+                self.decision = Decision(files.STOP, finite.reason())
+                control.should_save = True
+                control.should_training_stop = True
+
         def on_train_begin(self, args, state, control, model=None, **_):
             if plan.get("recompute") == "auto" and model is not None:
-                kept = selective_recompute(model, int(plan.get("full_layers") or 0))
+                kept = keep_layers(model, int(plan.get("full_layers") or 0))
                 if main:
                     files.update_json(run_dir / files.PROGRESS, full_layers=kept)
 

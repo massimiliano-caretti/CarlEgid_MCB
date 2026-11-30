@@ -320,7 +320,7 @@ class MlResearchSettings:
     training_packing: bool = False           # padding-free packed rows, attention kept per example (opt-in)
     training_optimizer: str = "default"      # default | 8bit | paged_8bit (bitsandbytes on NVIDIA; opt-in)
     training_allocator: bool = True          # expandable allocator segments on NVIDIA CUDA only
-    training_recompute: str = "all"          # all | auto (selective recomputation; opt-in until measured)
+    training_recompute: str = "auto"         # auto | all (selective recomputation; measured 2026-11-30, same gradients)
     training_gpus: int = 1                   # FEAT-17: GPUs of a run in data parallel (1 = one; 0 = every usable one)
     # UNS-28: the other kinds of run (engine/domains/science/mlresearch/training/kinds)
     training_voice_python: str = ""          # Python with piper-tts[train] for voice runs; "" = the training Python

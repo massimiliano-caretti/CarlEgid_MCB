@@ -16,7 +16,8 @@ Backends (`--backend`, setting mlresearch.training_backend):
             group and the whole MLP each in one autograd step; padding-free packed steps with variable-length
             attention; the saved activations in pinned CPU memory. Only what the end-to-end measurement KEPT is
             on (carlegid_kernels.registry), each with a PyTorch fallback; QLoRA keeps the norms and embeddings in
-            the compute dtype (no fp32 copy of them) and loads without transformers' allocator warm-up.
+            the compute dtype (no fp32 copy of them) and loads without transformers' allocator warm-up. LoRA
+            dropout runs inside the fused steps (carlegid_kernels/dropout.py, no mask stored).
   auto      the best MEASURED backend on this machine at an equal loss: tuning.json written by
             lora_backend_bench.py (lora_tuning.py: keyed by hardware + versions, stale when they change); without a
             valid measurement that is carlegid.
@@ -24,7 +25,9 @@ A backend whose packages are missing is never substituted silently: the plan can
 
 Memory options (setting conventions: on only when the numerics are unchanged, otherwise opt-in):
   - chunked loss: on (equal loss, tested);
-  - packing, selective recomputation, 8-bit / paged optimizer: opt-in;
+  - selective recomputation: auto (the same gradients; the layers the free VRAM holds are not recomputed, measured
+    +30% tokens/s on Qwen3-1.7B with carlegid_triton, 2026-11-30; an out-of-memory error recomputes all again);
+  - packing, 8-bit / paged optimizer: opt-in;
   - allocator: expandable segments on NVIDIA CUDA only (PYTORCH_ALLOC_CONF from torch 2.9, PYTORCH_CUDA_ALLOC_CONF
     before), never on ROCm / XPU / MPS / CPU; a value the owner already set in the environment is kept.
 """
@@ -54,7 +57,7 @@ class TrainingOptions:
     packing: bool = False
     optimizer: str = "default"
     allocator: bool = True
-    recompute: str = "all"
+    recompute: str = "auto"
     gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 

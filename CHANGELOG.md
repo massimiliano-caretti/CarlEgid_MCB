@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0618 - 2026-11-30
+- Training is much faster with CarlEgid's own engine (carlegid_triton). On this computer (Qwen3-1.7B, default
+  settings) a run trains 1,949 tokens per second against 1,287-1,351 this morning, with the same loss
+  (docs/research/2026-11-30-training-engine-measured.md). Two reasons:
+  - CarlEgid's fast training steps were skipped whenever LoRA dropout was on, and it is on by default (0.05). They now
+    do the dropout themselves.
+  - The layers that fit in the free GPU memory are no longer computed twice. This is the new default
+    (Settings key `mlresearch.training_recompute: auto`; `all` keeps the old way). The run uses more GPU memory (5.2 GB
+    instead of 2.2 GB here), only what was free when it started.
+- If a run runs out of GPU memory because of this, it does not fail: it goes back to the old way from that step on,
+  and its log says so.
+- A training step whose numbers become invalid (NaN or infinite) is now skipped instead of spoiling the whole adapter;
+  three in a row stop the run with the reason and advice. Before, the run went on to the end with a broken adapter.
+- The G:001.0617 comparison had left out CarlEgid's best engine. Measured again: CarlEgid 1,747-1,788 tokens per
+  second against Unsloth's 1,753-1,790, with 76 MB less GPU memory; with the layers kept, CarlEgid 2,002-2,285.
+- How Unsloth trains was studied from its installed code as ideas only, nothing copied
+  (docs/research/2026-11-30-unsloth-clean-room-ideas.md); the ideas still to try are listed in TODO_LIST (TRK-2).
+
 ## G:001.0617 - 2026-11-30
 - The training measurement (scripts/training/lora_backend_bench.py) works again: CarlEgid's own methods stopped at
   once (the engine package not found), and its check "wait while someone chats" never reached a CarlEgid running

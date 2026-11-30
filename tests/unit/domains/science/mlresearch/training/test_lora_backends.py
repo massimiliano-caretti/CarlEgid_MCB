@@ -41,7 +41,7 @@ DATA = trainer.DatasetFacts(train=200, validation=20, p95_tokens=3000, max_token
 def test_auto_is_carlegid_with_the_chunked_loss_and_the_cuda_allocator():
     choice = backends.choose(backends.TrainingOptions(), env(), hardware())
     assert choice.backend == "carlegid" and "no measured comparison" in choice.reason and not choice.refusal
-    assert choice.chunked_loss and not choice.packing and choice.optim == "" and choice.recompute == "all"
+    assert choice.chunked_loss and not choice.packing and choice.optim == "" and choice.recompute == "auto"
     assert choice.alloc_env == {"PYTORCH_ALLOC_CONF": "expandable_segments:True"}
 
 
@@ -98,7 +98,7 @@ def test_options_come_from_the_settings_and_bad_values_fall_back():
                                                           training_optimizer="paged_8bit", training_recompute="x"))
     options = backends.options_of(settings)
     assert (options.backend, options.packing, options.optimizer, options.recompute, options.chunked_loss) == \
-        ("auto", True, "paged_8bit", "all", True)
+        ("auto", True, "paged_8bit", "auto", True)
     from engine.core.settings import MlResearchSettings
     assert backends.options_of(SimpleNamespace(mlresearch=MlResearchSettings())) == backends.TrainingOptions()
 

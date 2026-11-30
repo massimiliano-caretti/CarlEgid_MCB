@@ -16,6 +16,9 @@ What it changes against three separate projections and an activation:
     the recomputation does a quarter less of the layer's GEMM work; only for an MLP that patch.py marks
     carlegid_last_saver: the last op of its decoder layer that keeps tensors for the backward (the stock Llama /
     Qwen / Mistral layer, checkpointed one layer at a time), so nothing recomputed after it reads the output;
+  - LoRA dropout: each adapter's own mask on its own input (gate and up on x, down on the activation), made again
+    from the call's seed in the backward (qlora_linear.dropped), never stored; with dropout the gate and up
+    adapters read x through different masks, so their A products are two small GEMMs instead of one.
 Rounding points are those of the plain path (each projection's output rounded once to the compute dtype, the
 activation in fp32 inside), so the numerics match it; the tests compare both on odd shapes.
 """
@@ -24,7 +27,8 @@ from __future__ import annotations
 
 import torch
 
-from carlegid_kernels.qlora_linear import FP32, _compute_dtype, _covered, _dequantize, _mm32, is_qlora_layer
+from carlegid_kernels.qlora_linear import (FP32, _compute_dtype, _covered, _dequantize, _mm32, dropout_p,
+                                           dropout_seed, dropped, is_qlora_layer, through_dropout)
 from carlegid_kernels.swiglu import halves_backward, halves_forward
 
 
@@ -60,17 +64,23 @@ def recomputing() -> bool:
 
 class _QLoRAMLP(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, a_gate, b_gate, a_up, b_up, a_down, b_down, weights, states, scales, dtype, wide, last):
+    def forward(ctx, x, a_gate, b_gate, a_up, b_up, a_down, b_down, weights, states, scales, dtype, wide, last,
+                ps=(0.0, 0.0, 0.0)):
         rows = x.reshape(-1, x.shape[-1])
         rows = rows if rows.dtype == dtype else rows.to(dtype)
-        a_gu = torch.cat([a_gate, a_up]).to(dtype)
-        xa = rows @ a_gu.t()
+        seed = dropout_seed(ps)
+        if ps[0] > 0 or ps[1] > 0:                            # gate and up read x through their own masks
+            xa = torch.cat([dropped(rows, ps[0], seed, 0) @ a_gate.to(dtype).t(),
+                            dropped(rows, ps[1], seed, 1) @ a_up.to(dtype).t()], 1)
+        else:
+            xa = rows @ torch.cat([a_gate, a_up]).to(dtype).t()
         gu = xa @ _block_b(b_gate, b_up, scales, dtype).t()
         gu.addmm_(rows, _side_by_side(weights[:2], states[:2], dtype, rows.shape[1]).t())
         h = halves_forward(gu)
-        ha = h @ a_down.to(dtype).t()
+        ha = dropped(h, ps[2], seed, 2) @ a_down.to(dtype).t()
         ctx.save_for_backward(rows, xa, gu, ha, a_gate, b_gate, a_up, b_up, a_down, b_down, *weights)
         ctx.states, ctx.scales, ctx.dtype, ctx.x_dtype, ctx.shape = states, scales, dtype, x.dtype, x.shape
+        ctx.ps, ctx.seed = ps, seed
         shape = (*x.shape[:-1], b_down.shape[0])
         if last and recomputing():                            # the output is never read: skip its GEMM
             return torch.empty(shape, dtype=FP32 if wide else dtype, device=x.device)
@@ -84,16 +94,16 @@ class _QLoRAMLP(torch.autograd.Function):
     @staticmethod
     def backward(ctx, grad):
         rows, xa, gu, ha, a_gate, b_gate, a_up, b_up, a_down, b_down, *weights = ctx.saved_tensors
-        dtype, scales, states = ctx.dtype, ctx.scales, ctx.states
+        dtype, scales, states, ps, seed = ctx.dtype, ctx.scales, ctx.states, ctx.ps, ctx.seed
         dy = grad.reshape(-1, grad.shape[-1])
         dy = dy if dy.dtype == dtype else dy.to(dtype)
         # down projection
         dyb = dy @ (b_down * scales[2]).to(dtype)
         h = halves_forward(gu)
-        d_a_down = _mm32(dyb.t(), h).to(a_down.dtype)
+        d_a_down = _mm32(dyb.t(), dropped(h, ps[2], seed, 2)).to(a_down.dtype)
         d_b_down = (_mm32(dy.t(), ha) * scales[2]).to(b_down.dtype)
         del h
-        dh = (dyb @ a_down.to(dtype)).addmm_(dy, _dequantize(weights[2], states[2], dtype))
+        dh = through_dropout(dyb @ a_down.to(dtype), ps[2], seed, 2).addmm_(dy, _dequantize(weights[2], states[2], dtype))
         # the activation, then gate and up together
         dgu = halves_backward(dh, gu)
         del dh
@@ -101,18 +111,26 @@ class _QLoRAMLP(torch.autograd.Function):
         d_b_gate = (_mm32(dgu[:, :width].t(), xa[:, :rank]) * scales[0]).to(b_gate.dtype)
         d_b_up = (_mm32(dgu[:, width:].t(), xa[:, rank:]) * scales[1]).to(b_up.dtype)
         dgu_b = dgu @ _block_b(b_gate, b_up, scales, dtype)
-        d_a = _mm32(dgu_b.t(), rows)
-        d_a_gate, d_a_up = d_a[:rank].to(a_gate.dtype), d_a[rank:].to(a_up.dtype)
+        masked = ps[0] > 0 or ps[1] > 0
+        if masked:
+            d_a_gate = _mm32(dgu_b[:, :rank].t(), dropped(rows, ps[0], seed, 0)).to(a_gate.dtype)
+            d_a_up = _mm32(dgu_b[:, rank:].t(), dropped(rows, ps[1], seed, 1)).to(a_up.dtype)
+        else:
+            d_a = _mm32(dgu_b.t(), rows)
+            d_a_gate, d_a_up = d_a[:rank].to(a_gate.dtype), d_a[rank:].to(a_up.dtype)
         dx = None
         if ctx.needs_input_grad[0]:
-            a_gu = torch.cat([a_gate, a_up]).to(dtype)
             full = _side_by_side(weights[:2], states[:2], dtype, rows.shape[1])
-            if ctx.x_dtype == FP32:
-                dx = _mm32(dgu, full, _mm32(dgu_b, a_gu))
+            wide = ctx.x_dtype == FP32
+            mm = _mm32 if wide else torch.mm
+            if masked:                                        # each adapter's part back through its own mask
+                part = through_dropout(mm(dgu_b[:, :rank], a_gate.to(dtype)), ps[0], seed, 0)
+                part += through_dropout(mm(dgu_b[:, rank:], a_up.to(dtype)), ps[1], seed, 1)
             else:
-                dx = (dgu_b @ a_gu).addmm_(dgu, full).to(ctx.x_dtype)
+                part = mm(dgu_b, torch.cat([a_gate, a_up]).to(dtype))
+            dx = _mm32(dgu, full, part) if wide else part.addmm_(dgu, full).to(ctx.x_dtype)
             dx = dx.view(ctx.shape)
-        return dx, d_a_gate, d_b_gate, d_a_up, d_b_up, d_a_down, d_b_down, None, None, None, None, None, None
+        return dx, d_a_gate, d_b_gate, d_a_up, d_b_up, d_a_down, d_b_down, None, None, None, None, None, None, None
 
 
 PROJECTIONS = ("gate_proj", "up_proj", "down_proj")
@@ -132,7 +150,7 @@ def _adapters(mlp, x):
             return None
         weight = layer.base_layer.weight
         found.append((layer.lora_A[name].weight, layer.lora_B[name].weight, weight, weight.quant_state,
-                      float(layer.scaling[name])))
+                      float(layer.scaling[name]), dropout_p(layer, name)))
     if found[0][0].shape[0] != found[1][0].shape[0]:
         return None
     return found
@@ -143,8 +161,8 @@ def fused_forward(self, x):
     if found is None:
         return self.carlegid_mlp_fallback(x)
     dtype = _compute_dtype(self.gate_proj, x)
-    (ag, bg, wg, sg, cg), (au, bu, wu, su, cu), (ad, bd, wd, sd, cd) = found
+    (ag, bg, wg, sg, cg, pg), (au, bu, wu, su, cu, pu), (ad, bd, wd, sd, cd, pd) = found
     with torch.autocast(x.device.type, enabled=False):
         return _QLoRAMLP.apply(x, ag, bg, au, bu, ad, bd, (wg, wu, wd), (sg, su, sd), (cg, cu, cd), dtype,
                                getattr(self, "carlegid_wide_output", False),
-                               getattr(self, "carlegid_last_saver", False))
+                               getattr(self, "carlegid_last_saver", False), (pg, pu, pd))

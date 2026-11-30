@@ -206,7 +206,7 @@ def optimisation_section(tr: dict, meas: dict) -> list[str]:
         ["padding-free packing", f"training_packing: {_on(defaults.training_packing)}", f"{own}, transformers >= "
          f"{tr['packing_since']}", packing, CODE],
         ["selective recomputation", f"training_recompute: {defaults.training_recompute}", own,
-         "every layer recomputed (`all`) on the other backends", CODE],
+         "every layer recomputed (`all`) on the other backends, and from an out-of-memory error on", MEASURED],
         ["8-bit / paged optimizer", f"training_optimizer: {defaults.training_optimizer}", "all but peft, NVIDIA + "
          "bitsandbytes", optimizer, CODE],
         ["expandable allocator", f"training_allocator: {_on(defaults.training_allocator)}", "all but peft, NVIDIA only",
