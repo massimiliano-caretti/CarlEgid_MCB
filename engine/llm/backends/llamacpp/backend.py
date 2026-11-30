@@ -159,6 +159,10 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         server dropped in the middle of the answer is BackendInterrupted: the agent loop asks the step once more, and
         the dead server is started again by that request (_ensure_server).
         """
+        if not messages:                              # Ollama's "load only" request (warm-up): the server starts
+            yield {"model": model, "message": await self._load_only(model, options), "done": True,
+                   "done_reason": "load"}
+            return
         yielded, served = False, self.served_name(model)
         async with self._ollama.gpu.shared():
             for last_try in (False, True):
@@ -209,6 +213,8 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
                    think: bool | None = None, options: dict | None = None, *,
                    format: dict | str | None = None) -> dict[str, Any]:
         """Same result as OllamaClient.chat (the `message` field); sent once more after an out-of-memory server."""
+        if not messages:                              # Ollama's "load only" request (warm-up): the server starts
+            return await self._load_only(model, options)
         served = self.served_name(model)
         async with self._ollama.gpu.shared():
             for last_try in (False, True):
@@ -246,6 +252,17 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         if choice.get("tool_calls"):
             message["tool_calls"] = _ollama_tool_calls(choice["tool_calls"])
         return message
+
+    async def _load_only(self, model: str, options: dict | None) -> dict[str, Any]:
+        """
+        An empty request loads the model on Ollama (engine/app/warm_up.py). Here it starts the server at that context
+        and sends nothing: a chat template refuses an empty conversation (Qwen3.5: "No messages provided"), and the
+        fallback then loaded a second copy on Ollama, mostly in RAM, beside the server (found live, 2026-11-30).
+        """
+        async with self._ollama.gpu.shared():
+            await self._acquire(model, options)
+            self._release()
+        return {"role": "assistant", "content": ""}
 
     def _reads_images(self, messages: list[dict]) -> bool:
         """The running server loaded a projector and the request carries images (else they are left out, as before)."""

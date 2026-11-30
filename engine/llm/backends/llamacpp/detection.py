@@ -206,7 +206,12 @@ class DetectionMixin:
         result = Detection(model, "not_applicable", "", is_moe=profile.is_moe, size_mb=profile.file_bytes // MB,
                            block_count=profile.block_count, gguf_path=profile.gguf_path)
         if not profile.is_moe:
-            result.reason = msg("Not a Mixture-of-Experts model: Ollama already handles it well.")
+            if model in self._enabled:                # served as a local model (server_lifecycle._dense_opt_in)
+                result.status = "available"
+                result.reason = msg("Dense model switched on: llama-server serves it from Ollama's own file, "
+                                    "faster than Ollama here. Without a GPU it goes back to Ollama.")
+            else:
+                result.reason = msg("Not a Mixture-of-Experts model: Ollama already handles it well.")
             return result
         if not profile.gguf_path or not os.path.isfile(profile.gguf_path) or not os.access(profile.gguf_path, os.R_OK):
             result.reason = msg("The GGUF file of the model in Ollama's store is not readable: {path}",

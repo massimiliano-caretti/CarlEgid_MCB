@@ -1634,6 +1634,7 @@
  "Delivered: it reads it at its next step.",
  "Delivery of the result",
  "Delivery report",
+ "Dense model switched on: llama-server serves it from Ollama's own file, faster than Ollama here. Without a GPU it goes back to Ollama.",
  "Deny",
  "Dependencies",
  "Depth",

@@ -749,3 +749,49 @@ def test_2026_10_29_a_model_that_fits_never_unloads_ollama_s_copy_and_is_not_ret
 
     unloaded, handled = asyncio.run(main())
     assert unloaded == [] and not handled          # Ollama keeps its copy; the verdict holds for the crash window
+
+
+def test_an_opted_in_dense_model_is_served_and_falls_back_without_a_gpu(tmp_path, gguf, fake_binary, fake_ollama_url):
+    """A dense Ollama model the owner opted in runs on llama-server from Ollama's GGUF, planned as a local model is
+    (measured faster than Ollama, docs/research/2026-11-30-serving-speed-measured.md); with no GPU it goes back to
+    Ollama, never to the CPU. Before, the opt-in of a dense model did nothing."""
+    async def main(available: bool):
+        client = OllamaClient(fake_ollama_url)
+        client.show_model = StubOllama({"dense": dense_show(str(gguf))}).show_model
+        backend = make_backend(tmp_path / str(available), client, fake_binary[0], total_mb=4096, free_mb=3500)
+        if not available:
+            async def no_gpu():
+                return GpuMemory(0, 0, 0, False)
+            backend._gpu_probe = no_gpu
+        await backend.set_enabled("dense", True)
+        try:
+            chunks = await collect(client.chat_stream("dense", [{"role": "user", "content": "hi"}]))
+            return "".join((c["message"].get("content") or "") for c in chunks), backend.last_fallback
+        finally:
+            await backend.shutdown()
+
+    FakeOllama.calls.clear()
+    text, fallback = asyncio.run(main(True))
+    assert text == "Hello world" and "dense" not in fallback
+    assert not any(call[1] == "/api/chat" for call in FakeOllama.calls)
+    args = Path(str(fake_binary[1]) + ".args").read_text().splitlines()[-1]
+    assert str(gguf) in args and "-ngl" in args
+    text, fallback = asyncio.run(main(False))
+    assert text == "from ollama" and "no GPU" in fallback["dense"]
+
+
+def test_an_empty_request_only_starts_the_server(tmp_path, gguf, fake_binary, fake_ollama_url):
+    """The warm-up's empty request (engine/app/warm_up.py) starts llama-server at its context and sends it nothing:
+    found live, Qwen3.5's template refused the empty conversation and the fallback loaded a second copy on Ollama."""
+    async def scenario(client, backend):
+        chunks = await collect(client.chat_stream("moe", [], options={"num_ctx": 4096}))
+        message = await client.chat("moe", [], options={"num_ctx": 4096})
+        return chunks, message, backend.last_fallback, backend._server is not None
+
+    FakeOllama.calls.clear()
+    chunks, message, fallback, started = run_with_fake_server(tmp_path, gguf, fake_binary, fake_ollama_url, scenario)
+    assert started and chunks[-1]["done"] and chunks[-1]["done_reason"] == "load" and message["content"] == ""
+    assert "moe" not in fallback and not any(call[1] == "/api/chat" for call in FakeOllama.calls)
+    sent = [json.loads(line) for line in Path(fake_binary[1]).read_text().splitlines()] \
+        if Path(fake_binary[1]).exists() else []
+    assert not [body for body in sent if "messages" in body]                # no chat reached llama-server

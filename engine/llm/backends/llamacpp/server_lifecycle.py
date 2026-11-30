@@ -24,7 +24,7 @@ from engine.llm.backends.llamacpp.process import (
 from engine.llm.backends.llamacpp import process as _process_module   # patched names: read at call time
 from engine.llm.backends.llamacpp.turn_context import speed_context
 from engine.llm.backends.llamacpp.profile import plan_cpu_moe
-from engine.llm.backends.llamacpp.local_models import local_args
+from engine.llm.backends.llamacpp.local_models import LocalModel, local_args
 from engine.llm.speeds.store import machine_key
 
 if TYPE_CHECKING:
@@ -96,13 +96,14 @@ class ServerLifecycleMixin:
         if not binary:
             raise BackendUnavailable("llama-server binary not found")
         profile = await self.profile(model)
-        local = self.local_model(model)                   # llamacpp.local_models: a GGUF without Ollama
-        context = self._context_for(profile, max(requested_context, need) if local else requested_context)
+        own = self.local_model(model)                     # llamacpp.local_models: a GGUF without Ollama
         yarn = self._yarn.get(model)
         if not profile.gguf_path or not os.access(profile.gguf_path, os.R_OK):
             raise BackendUnavailable("model not applicable (GGUF not readable)")
+        local = own or self._dense_opt_in(model, profile, yarn)
         if not profile.is_moe and not yarn and local is None:
             raise BackendUnavailable("model not applicable (not MoE)")
+        context = self._context_for(profile, max(requested_context, need) if local else requested_context)
         features = await self.features(binary)
         pool = self.kv_pool(features)
         if yarn and not features.has("--rope-scaling"):
@@ -112,8 +113,8 @@ class ServerLifecycleMixin:
         # 2026-10-29, measured: unload, fallback, reload at each step); the verdict is kept for CRASH_WINDOW_S
         copy_mb = await self._ollama_vram_mb(model)
         gpu = await self._gpu()
-        if not gpu.available and local is None:       # a local model has no other place to run: on the CPU
-            raise BackendUnavailable("no GPU detected")
+        if not gpu.available and own is None:         # a local model has no other place to run: on the CPU
+            raise BackendUnavailable("no GPU detected")   # (an opted-in Ollama model goes back to Ollama)
         cpu_layers = self._manual_cpu_moe(profile) if profile.is_moe else 0
         others_mb, gpu_layers, fit_run, others = 0, None, None, None
         if local is not None and not profile.is_moe:     # dense: the GPU plan from the free VRAM (local_gpu.py)
@@ -210,6 +211,17 @@ class ServerLifecycleMixin:
                     cpu_layers, profile.block_count, f"{'?' if layers is None else layers} (llama.cpp --fit)" if fitted
                     else "all" if layers is None else layers)
         return server.base_url
+
+    def _dense_opt_in(self, model: str, profile, yarn) -> LocalModel | None:
+        """
+        An Ollama model the owner opted in (llamacpp.models / Settings > Models) that is dense, not MoE: served from
+        Ollama's own GGUF as a local model is (its GPU plan from the free VRAM, its chat template), measured as fast
+        as a plain llama-server and faster than Ollama (docs/research/2026-11-30-serving-speed-measured.md). Before,
+        such an opt-in did nothing. Any failure still falls back to Ollama: it is not in llamacpp.local_models.
+        """
+        if profile.is_moe or yarn or model not in self._enabled:
+            return None
+        return LocalModel(name=model, gguf=profile.gguf_path)
 
     def _chat_template_file(self, model: str, local) -> str:
         """The owner's chat template of this alias, else of its model ("" = the GGUF's own; never breaks a start)."""

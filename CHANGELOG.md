@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0612 - 2026-11-30
+- A dense model can now answer from CarlEgid's own llama-server instead of Ollama. Measured here, it is as fast as a
+  plain llama-server and up to 15% faster than Ollama, and after a tool call it reads only the new part of the
+  conversation. A dense model switched on in Settings > Models (llamacpp.models) is now really served by llama-server,
+  from Ollama's own file: before, switching on a model that is not a Mixture-of-Experts did nothing. Without a GPU, or
+  if llama-server fails, the model goes back to Ollama by itself.
+- The warm-up at start-up no longer loads a second copy of the model on Ollama when the model runs on llama-server.
+- Settings > Models says when a dense model is served by llama-server, in all ten languages.
+- Action: to move the 9B to llama-server on another computer, add `llamacpp: {models: [qwen3.5:9b]}` to
+  config/settings.local.yaml (or switch it on in Settings > Models) and restart CarlEgid; it needs a CUDA build of
+  llama-server (see docs/INSTALL.md).
+
 ## G:001.0611 - 2026-11-30
 - llama.cpp: the release builds unpacked by hand in ~/.local/opt/llama.cpp*/ are now found without any setting. On
   this computer that is the CUDA build b12359, so CarlEgid's own llama-server is available. Among builds of the same
