@@ -18,6 +18,11 @@ llama-quantize lists, lora_imatrix.OFFERED); choosing it by measure is I213 E1. 
 checkpoint (lora_checkpoints.py: a name, latest, best) into <run>/export/<checkpoint>/ (the checkpoint folder itself
 is never written: a resumed run prunes it); `imatrix` adds an importance matrix on the merged route
 (lora_imatrix.py). Without them the plan is exactly the one of before (to_dict leaves the new fields out).
+
+FEAT-10: a vision-language base (lora_vision.is_vision_folder) on the merged route also gets its projector:
+convert_hf_to_gguf.py --mmproj on the merged folder -> export/mmproj-f16.gguf, then `lora_export.py register` writes
+llamacpp.local_models.<name> = {gguf, mmproj} into the local settings (backup first), so CarlEgid's llama-server
+serves the model with its images (llamacpp.vision). The Ollama model built from the text GGUF reads text only.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from typing import Callable
 
 from lora_imatrix import OFFERED, installed_types, plan_step
 from lora_ollama import LlamaCpp, _quote, find_llamacpp, ollama_steps
+from lora_vision import is_vision_folder
 
 ROUTES = ("adapter", "merged")
 QUANTS = dict(OFFERED)                        # rough GGUF size as a share of the f16 file (lora_imatrix.OFFERED)
@@ -43,6 +49,9 @@ EXPORT_DIR, STATE = "export", "export.json"
 MERGE = Path(__file__).resolve().with_name("lora_merge.py")
 MB = 1024 * 1024
 MERGE_RAM_EXTRA_MB = 2048                     # Python, torch and the adapter beside the 16-bit base in RAM
+PROJECTOR, PROJECTOR_SHARE = "mmproj-f16.gguf", 0.25   # FEAT-10: the vision tower + projector, at most ~1/4 of a VLM
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+REGISTER_TAG = "vision-export"                # the settings backup's tag (data/settings_backups)
 
 
 @dataclass
@@ -153,12 +162,17 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
             source, create_quant = f"./{quantized.name}", ""
         elif quantize:
             final_mb = base_mb * QUANTS[quantize]
+        if is_vision_folder(base_model):                  # FEAT-10: the projector beside the model's GGUF
+            disk += _projector_steps(plan, llama, python, merged, folder, base_mb)
     else:
         source = str(merged) if merged_already else "./merged"
         final_mb = base_mb * QUANTS[quantize] if quantize else base_mb
         plan.notes.append("llama.cpp's convert_hf_to_gguf.py was not found: the Modelfile imports the merged "
                           "safetensors folder, which Ollama converts itself only for some architectures (Llama, "
                           "Mistral, Gemma, Qwen2 among them); set LLAMA_CPP_DIR to a llama.cpp clone for GGUF files.")
+        if is_vision_folder(base_model):
+            plan.notes.append("a vision model: its projector (mmproj) needs llama.cpp's convert_hf_to_gguf.py --mmproj, "
+                              "not found; the export reads text only")
     plan.modelfile = f"FROM {source}\n"
     create = ["ollama", "create", plan.name, "-f", str(folder / "Modelfile")]
     plan.commands.append(create + (["--quantize", create_quant[0].lower() + create_quant[1:]] if create_quant else []))
@@ -169,6 +183,68 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     template = f" as {ollama_base}'s (ollama show --modelfile {ollama_base})" if ollama_base else ""
     plan.notes.append("the chat template comes from the base's tokenizer (in the GGUF metadata); if tool calls or "
                       f"turns look wrong, add a TEMPLATE{template} to the Modelfile.")
+
+
+def local_name(name: str) -> str:
+    """The llamacpp.local_models key of an export (the Ollama name without its tag separator and slashes)."""
+    return re.sub(r"[^a-z0-9._-]+", "-", str(name).lower()).strip("-.") or "carlegid-vision"
+
+
+def _projector_steps(plan: ExportPlan, llama: LlamaCpp, python: str, merged: Path, folder: Path, base_mb: float) -> int:
+    """FEAT-10: the projector converted from the merged folder, then registered with the model GGUF (disk MB)."""
+    projector = folder / PROJECTOR
+    plan.commands.append([python, str(llama.convert_hf), str(merged), "--mmproj", "--outfile", str(projector),
+                          "--outtype", "f16"])
+    plan.steps.append("convert the vision projector to GGUF (mmproj)")
+    plan.outputs["mmproj"] = str(projector)
+    gguf = plan.outputs.get("gguf") or plan.outputs["gguf_f16"]
+    name = local_name(plan.name)
+    plan.commands.append([sys.executable, str(Path(__file__).resolve()), "register", name, gguf, str(projector)])
+    plan.steps.append(f"register the local model {name} (model GGUF + projector) in the local settings")
+    plan.outputs["local_model"] = name
+    plan.notes.append(f"a vision model: the projector is written to {projector.name} and llamacpp.local_models.{name} "
+                      "(gguf + mmproj) to the local settings (a backup first), for CarlEgid's llama-server with "
+                      f"llamacpp.vision on; the Ollama model {plan.name} reads text only")
+    return int(base_mb * PROJECTOR_SHARE)
+
+
+def register_local(name: str, gguf: str, mmproj: str, config_path: Path | None = None,
+                   backup_dir: Path | None = None) -> str:
+    """llamacpp.local_models.<name> = {gguf, mmproj} in the local settings; the backup's path ("" = none was needed)."""
+    for path in (gguf, mmproj):
+        if not Path(path).is_file():
+            raise ValueError(f"{path} does not exist: nothing registered")
+    if str(PROJECT_DIR) not in sys.path:
+        sys.path.insert(0, str(PROJECT_DIR))
+    from engine.core.settings.local_edit import write_local_values
+
+    if config_path is None:
+        from engine.app.launch import config_file
+        from engine.core.settings.config_files import local_config_path
+
+        config_path = local_config_path(config_file())
+    if backup_dir is None:
+        from engine.core.settings import get_settings
+
+        backup_dir = Path(get_settings().paths.data_dir) / "settings_backups"
+    backup = write_local_values([(("llamacpp", "local_models", name), {"gguf": str(gguf), "mmproj": str(mmproj)})],
+                                Path(config_path), Path(backup_dir), REGISTER_TAG)
+    return str(backup or "")
+
+
+def main(argv: list[str]) -> int:
+    """`lora_export.py register <name> <model.gguf> <mmproj.gguf>`: the last step of a vision export."""
+    if len(argv) != 4 or argv[0] != "register":
+        print("usage: lora_export.py register <name> <model.gguf> <mmproj.gguf>", file=sys.stderr)
+        return 2
+    try:
+        backup = register_local(*argv[1:])
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(f"llamacpp.local_models.{argv[1]} registered (model + projector)"
+          + (f"; the earlier settings kept in {backup}" if backup else ""))
+    return 0
 
 
 def _imatrix_steps(plan: ExportPlan, imatrix: dict) -> list[str]:
@@ -338,3 +414,7 @@ def export_ollama(adapter_dir: Path, ollama_base: str, name: str | None, run: bo
         print(f"Ollama model created: {plan.name}. Measure it: python scripts/bench/run_coding_bench.py --suite v2 "
               f"--model {plan.name}")
     return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
