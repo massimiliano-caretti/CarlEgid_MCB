@@ -53,3 +53,70 @@ def test_summary_by_arm_label(tmp_path):
     summary = ab.summarize(tmp_path, {"one": "L1", "two": "L2"})
     assert summary["one"] == {"tasks": 2, "passed": 1, "median_s": 200, "total_s": 400, "false_done": 1}
     assert summary["two"]["tasks"] == 1 and summary["two"]["passed"] == 1
+
+
+def _free_port() -> int:
+    import socket
+
+    while True:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        if not 8770 <= port <= 8789:
+            return port
+
+
+def test_staging_engine_starts_and_always_stops(monkeypatch, tmp_path):
+    """The engine's lifecycle with a stub HTTP server in its place (a free scratch port, never CarlEgid's)."""
+    import sys
+
+    port = _free_port()
+    monkeypatch.setattr(ab, "ENGINE_PORT", port)
+    monkeypatch.setattr(ab, "INTERFACE_PORT", _free_port())
+    monkeypatch.setattr(ab, "ENGINE_MODULE", ("-m", "http.server", str(port), "--bind", "127.0.0.1"))
+    monkeypatch.setattr(ab, "engine_python", lambda: sys.executable)
+    arm = ab.PLANS["f111b"].arms[1]
+    settings = ab.PROJECT_DIR / "config" / "settings.yaml"
+    with ab.staging_engine(tmp_path / "stage", settings, arm, lambda _: None) as (url, env):
+        assert url == f"http://127.0.0.1:{port}" and ab._port_taken(port)
+        assert env["CARLEGID_STAGING"] == "1" and env["CARLEGID_CONFIG"].endswith("settings.yaml")
+    assert not ab._port_taken(port)                                     # stopped
+    try:
+        with ab.staging_engine(tmp_path / "stage2", settings, arm, lambda _: None):
+            raise KeyError("an arm failed")
+    except KeyError:
+        pass
+    assert not ab._port_taken(port)                                     # stopped after a failure too
+
+
+def test_run_plan_yields_to_a_chat_and_resumes_after_the_finished_arms(monkeypatch, tmp_path):
+    from contextlib import contextmanager
+
+    ran: list[str] = []
+    chats: list[list] = [[], [], ["c1"]]                     # free, free, then a chat before the third arm
+
+    @contextmanager
+    def engine(stage, base_file, arm, log):
+        yield "http://stub", {}
+
+    def bench(args, url, env, label, results, log_file):
+        ran.append(label.split("-")[1])
+        results.mkdir(parents=True, exist_ok=True)
+        with (results / "results.jsonl").open("a") as out:
+            out.write(json.dumps({"label": label, "passed": True, "seconds": 10}) + "\n")
+        return 0
+
+    monkeypatch.setattr(ab, "staging_engine", engine)
+    monkeypatch.setattr(ab, "_bench", bench)
+    monkeypatch.setattr(ab, "chats_active", lambda: chats.pop(0) if chats else [])
+    settings = ab.PROJECT_DIR / "config" / "settings.yaml"
+    try:
+        ab.run_plan("i217", tmp_path, settings, lambda _: None)
+        raise AssertionError("not yielded")
+    except ab.Yielded:
+        pass
+    assert ran == ["full", "lean"]
+    assert ab.run_plan("i217", tmp_path, settings, lambda _: None) == 0
+    assert ran == ["full", "lean", "core"]                     # resumed after the finished arms
+    summary = json.loads((tmp_path / "i217" / "summary.json").read_text())["summary"]
+    assert {name: row["passed"] for name, row in summary.items()} == {"full": 1, "lean": 1, "core": 1}

@@ -46,6 +46,7 @@ for folder in (PROJECT_DIR, HERE, HERE.parent / "evolve", HERE.parent / "trainin
 
 BENCH_SCRIPT = HERE / "run_coding_bench.py"
 ENGINE_PORT, INTERFACE_PORT = 8783, 8784          # the staging ports the owner approved (never 8770-8782 / 8786-8789)
+ENGINE_MODULE = ("-m", "engine.main")                 # what a staging engine runs (a test swaps in a stub)
 POLL_S = 20.0                                       # how often a running arm checks for a live chat
 MODEL = "qwen3.5:9b"
 BASE_OVERLAY = {
@@ -149,7 +150,7 @@ def staging_engine(stage: Path, base_file: Path, arm: Arm, log: Callable[[str], 
     env = {**os.environ, "CARLEGID_CONFIG": str(config_file),
            "CARLEGID_LOCAL_CONFIG": str(stage / "no-local-overlay.yaml"), STAGING_ENV: "1"}
     with (stage / "engine.out").open("ab") as engine_log:
-        engine = subprocess.Popen([engine_python(), "-m", "engine.main"], cwd=PROJECT_DIR, env=env,
+        engine = subprocess.Popen([engine_python(), *ENGINE_MODULE], cwd=PROJECT_DIR, env=env,
                                   stdout=engine_log, stderr=subprocess.STDOUT)
         try:
             try:
