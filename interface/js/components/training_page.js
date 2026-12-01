@@ -10,7 +10,9 @@
  *   Run                            Start (a confirmation first; queued while the GPU is busy), the queue, the runs
  *                                  newest first with stop / resume / details / their configuration / export
  *                                  (training_export.js: a checkpoint, the quantisation, the importance matrix) /
- *                                  the live charts (training_charts.js, FEAT-1: loss, speed, GPU; loaded on demand)
+ *                                  the live charts (training_charts.js, FEAT-1: loss, speed, GPU; loaded on demand);
+ *                                  "Compare runs" (training_compare.js, CA-7, loaded on demand): the recorded fields
+ *                                  side by side, then "repeat with one change" loads a new configuration in the form
  *
  * Following a run: GET /api/training/state every POLL_MS (at most about once a second), only while a run is active or
  * a queued one waits, and only while the page is visible (paused on document.hidden); no poll at all otherwise.
@@ -140,6 +142,8 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
     logs: (handle) => openLogs(client, handle),
     charts: async (handle, active) => (await import("./training_charts.js")).openCharts(client, handle, active),
   };
+  const compareRuns = async () => (await import("./training_compare.js")).openCompare(client, state?.runs || [], {   // CA-7
+    onRepeat: (args) => form.fill(args) });
   const unqueue = async (id) => { try { await trainingApi.unqueue(client, id); } catch (error) { failed(error); } refresh(); };
 
   // ---------------------------------------------------------------- the page
@@ -151,7 +155,8 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
       el("h1.training-page-title", { text: t("Training") })]),
     form.element,
     section(t("Plan"), el("div.training-buttons", {}, [el("button.button", { type: "button", text: t("Check the plan"), onclick: checkPlan })]), planBox),
-    section(t("Runs"), el("div.training-buttons", {}, [el("button.button.primary", { type: "button", text: t("Start"), onclick: start })]),
+    section(t("Runs"), el("div.training-buttons", {}, [el("button.button.primary", { type: "button", text: t("Start"), onclick: start }),
+      el("button.button", { type: "button", text: t("Compare runs"), onclick: compareRuns })]),
       queueBox, runsBox),
   ]));
   const onClick = (event) => { if (event.target?.closest?.(LEAVING)) page.close(); };

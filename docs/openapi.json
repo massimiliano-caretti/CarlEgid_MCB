@@ -23841,6 +23841,50 @@
     "title": "TrainingCatalog",
     "type": "object"
    },
+   "TrainingComparison": {
+    "additionalProperties": true,
+    "description": "CA-7: runs side by side (each with its recorded fields), the fields in order, those that differ, and those a\n\"repeat with one change\" can edit.",
+    "properties": {
+     "differing": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Differing",
+      "type": "array"
+     },
+     "fields": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "repeatable": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Repeatable",
+      "type": "array"
+     },
+     "runs": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Runs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "runs",
+     "fields",
+     "differing",
+     "repeatable"
+    ],
+    "title": "TrainingComparison",
+    "type": "object"
+   },
    "TrainingConfig": {
     "additionalProperties": true,
     "description": "A configuration's checked arguments (and its YAML text when asked).",
@@ -24068,6 +24112,63 @@
      "removed"
     ],
     "title": "TrainingRemoved",
+    "type": "object"
+   },
+   "TrainingRepeat": {
+    "additionalProperties": true,
+    "description": "CA-7: the new configuration a \"repeat with one change\" wrote (the run's own, one field edited).",
+    "properties": {
+     "args": {
+      "additionalProperties": true,
+      "title": "Args",
+      "type": "object"
+     },
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "path",
+     "source",
+     "field",
+     "args"
+    ],
+    "title": "TrainingRepeat",
+    "type": "object"
+   },
+   "TrainingRepeatBody": {
+    "properties": {
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "field"
+    ],
+    "title": "TrainingRepeatBody",
     "type": "object"
    },
    "TrainingResult": {
@@ -59583,6 +59684,53 @@
     "web"
    ]
   },
+  "/api/training/runs/compare": {
+   "get": {
+    "description": "CA-7: before /runs/{handle}, which would take \"compare\" for a run's name.",
+    "operationId": "compare_runs_api_training_runs_compare_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Ids",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingComparison"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Compare Runs",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/training/runs/{handle}": {
    "get": {
     "operationId": "run_status_api_training_runs__handle__get",
@@ -59869,6 +60017,62 @@
      }
     },
     "summary": "Run Logs",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/runs/{handle}/repeat": {
+   "post": {
+    "description": "CA-7 \"repeat with one change\": a new configuration file only; the owner starts it from the form.",
+    "operationId": "repeat_run_api_training_runs__handle__repeat_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "handle",
+      "required": true,
+      "schema": {
+       "title": "Handle",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrainingRepeatBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingRepeat"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Repeat Run",
     "tags": [
      "training"
     ]
