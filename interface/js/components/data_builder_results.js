@@ -7,7 +7,8 @@
  *   previewView(preview)   the first rows: each block's value, the example made or why the row was dropped, and
  *                          the full run's estimate (rows, model calls, tokens, time, rows kept, overhead per row)
  *   runRows(runs, act)     the runs newest first: status, rows done / kept / dropped, tokens, ETA, the dataset made,
- *                          with stop / resume / "send to Training"
+ *                          with stop / resume / "send to Training", and "Publish…" (FEAT-4) only when act.publish is
+ *                          given (the page gives it once the Hugging Face upload token is on and stored)
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -98,6 +99,8 @@ export function runRows(runs, act) {
       el("div.builder-buttons", {}, [
         ACTIVE.includes(run.status) ? el("button.button.small", { type: "button", text: t("Stop the run"), onclick: () => act.stop(run.id) }) : null,
         RESUMABLE.includes(run.status) ? el("button.button.small", { type: "button", text: t("Resume the run"), onclick: () => act.resume(run.id) }) : null,
-        folder ? el("button.button.small.primary", { type: "button", text: t("Send to Training"), onclick: () => act.train(folder) }) : null])]);
+        folder ? el("button.button.small.primary", { type: "button", text: t("Send to Training"), onclick: () => act.train(folder) }) : null,
+        folder && act.publish ? el("button.button.small", { type: "button", text: t("Publish to Hugging Face…"),
+          title: t("To a Hugging Face dataset repository of yours, private by default"), onclick: () => act.publish(folder) }) : null])]);
   });
 }
