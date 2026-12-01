@@ -544,12 +544,15 @@ def run_waste_report(run_dir: Path, results: list[dict], results_dir: Path) -> d
 
 
 def compare_waste(baseline_rows: list[dict], waste: dict, results_dir: Path, label: str) -> str:
-    """The waste totals of this run against the baseline run's record (informative, never a gate)."""
-    import waste_report
+    """The waste totals of this run against the baseline run's record (informative, never a gate: never raises)."""
+    try:
+        import waste_report
 
-    base_run = baseline_rows[0].get("run") if baseline_rows else None
-    base = waste_report.run_totals(results_dir / "runs" / base_run) if base_run else None
-    return waste_report.compare_totals(base, waste, f"Waste vs {label} ({base_run or '-'})")
+        base_run = baseline_rows[0].get("run") if baseline_rows else None
+        base = waste_report.run_totals(results_dir / "runs" / base_run) if base_run else None
+        return waste_report.compare_totals(base, waste, f"Waste vs {label} ({base_run or '-'})")
+    except Exception as exc:                           # informative only: never changes the run's exit code
+        return f"Waste vs {label}: not compared ({type(exc).__name__}: {exc})"
 
 
 def finish_run(args, results: list[dict], run_dir: Path, results_file: Path, selected: set[str] | None) -> int:

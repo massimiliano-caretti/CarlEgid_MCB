@@ -232,6 +232,7 @@ def test_baseline_waste_comparison(tmp_path):
     older.mkdir()
     (older / "record.json").write_text(json.dumps({"pass_rate": 1.0}), encoding="utf-8")   # before T38
     assert "has no waste numbers" in bench.compare_waste([{"run": older.name}], current, results_dir, "old")
+    assert "not compared (TypeError" in bench.compare_waste([{"run": 5}], current, results_dir, "bad")   # never raises
 
 
 def test_repeated_rows_name_their_turns(tmp_path):
