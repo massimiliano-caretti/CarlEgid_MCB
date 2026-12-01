@@ -93,6 +93,7 @@ class MatrixSection(ChannelSection):
     token_env_var: str = "CARLEGID_MATRIX_TOKEN"
     homeserver: str = ""
     sync_timeout_ms: int = 30000
+    oauth_client_uri: str = ""               # https page about CarlEgid named at the OAuth sign-in (MAS); "" = no sign-in
 
 
 @dataclass

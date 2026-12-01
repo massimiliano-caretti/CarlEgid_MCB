@@ -193,6 +193,7 @@ class FabricationSettings:
     electricity_price_kwh: float = 0.0       # price of 1 kWh; 0 = unknown: the energy cost is left out until given
     machine_timeout_s: float = 10.0          # time limit of one call to a printer on the network
     machine_control: bool = True             # fab_machine_control may send start / pause / cancel (ALWAYS confirmed)
+    prusalink_api_key_fallback: bool = False  # old PrusaLink (MK3) without digest: X-Api-Key on the legacy API, opt-in
     default_post: str = "grbl"               # CAM post-processor when the machine declares none: grbl | fluidnc |
                                              # linuxcnc | mach3 | marlin
     uvtools: str = ""                        # path of UVtoolsCmd (resin files); "" = PATH and the usual folders

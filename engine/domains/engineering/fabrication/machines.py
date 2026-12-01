@@ -14,6 +14,11 @@ address is "fabrication_remote", used only after the user's OK (engine/domains/f
 API keys: CarlEgid's secrets folder (data/secrets/fabrication_<machine>.key, mode 600) or the environment variable
 CARLEGID_FAB_<MACHINE>_KEY; never in settings.yaml, a prompt or a log. PrusaLink's /api/v1 answers HTTP Digest, not an
 API key: its secret is the password of Settings > Network > PrusaLink (user "maker"), or "user:password".
+Old PrusaLink (MK3 firmware without /api/v1, or one that offers no digest login): only with the opt-in
+fabrication.prusalink_api_key_fallback (off by default, CN-8 owner decision 2026-12-01) the secret is then sent as
+X-Api-Key to the legacy OctoPrint-style API (Prusa-Link-Web spec/openapi-legacy.yaml, ApiKeyAuth). The fallback
+happens only when /api/v1/status answers 404 or a 401 that offers no digest login: a refused digest password (a 401
+with a Digest challenge) never makes the password travel in a header, and a "user:password" secret never falls back.
 
 Bambu printers (LAN mode, MQTT over TLS) and GRBL / LinuxCNC controllers are not driven from here: Bambu needs the
 paho-mqtt library, a CNC job is streamed by a G-code sender (UGS, CNCjs, Candle, the LinuxCNC GUI) where the
@@ -100,17 +105,29 @@ def connection_for(machine: dict, data_dir: str | Path) -> Connection:
 class Client:
     """One short session with a machine (async context manager)."""
 
-    def __init__(self, connection: Connection, timeout: float = 10.0, transport: Any = None):
+    def __init__(self, connection: Connection, timeout: float = 10.0, transport: Any = None,
+                 api_key_fallback: bool = False):
         self.connection = connection
         self._timeout = timeout
         self._transport = transport
         self._http = None
+        self._api_key_fallback = api_key_fallback    # fabrication.prusalink_api_key_fallback (off by default)
+        self._legacy: bool | None = None             # PrusaLink only: None = not probed yet
+        self._probed: dict | None = None             # the /api/v1/status answer of the probe, used once
 
-    async def __aenter__(self) -> "Client":
+    def _open_http(self, headers: dict, auth: Any = None) -> None:
         from engine.core.platform.http_client import make_client
 
-        headers = {"X-Api-Key": self.connection.key} if self.connection.key else {}
         kwargs = {"transport": self._transport} if self._transport is not None else {}
+        if auth is not None:
+            kwargs["auth"] = auth
+        self._http = make_client("local" if self.connection.local else "online", base_url=self.connection.url,
+                                 timeout=self._timeout, headers=headers, follow_redirects=False,
+                                 trust_env=not self.connection.local, **kwargs)
+
+    async def __aenter__(self) -> "Client":
+        headers = {"X-Api-Key": self.connection.key} if self.connection.key else {}
+        auth = None
         if self.connection.flavour == "prusalink" and self.connection.key:
             # The /api/v1 endpoints used here are secured by HTTP Digest only (user "maker" by default); X-API-Key
             # belongs to the legacy OctoPrint-style API (CN-8 2026-10-29: https://github.com/prusa3d/Prusa-Link-Web
@@ -121,11 +138,40 @@ class Client:
             user, colon, password = self.connection.key.partition(":")     # a user name holds no colon (RFC 7616)
             if not colon:
                 user, password = "maker", self.connection.key
-            headers, kwargs["auth"] = {}, httpx.DigestAuth(user, password)
-        self._http = make_client("local" if self.connection.local else "online", base_url=self.connection.url,
-                                 timeout=self._timeout, headers=headers, follow_redirects=False,
-                                 trust_env=not self.connection.local, **kwargs)
+            headers, auth = {}, httpx.DigestAuth(user, password)
+        self._open_http(headers, auth)
         return self
+
+    @property
+    def legacy(self) -> bool:
+        """This session talks to an old PrusaLink's legacy API with X-Api-Key (the opt-in fallback)."""
+        return bool(self._legacy)
+
+    async def _flavour(self) -> str:
+        """The API dialect of this session: an old PrusaLink on the fallback speaks the OctoPrint-style legacy API."""
+        if self.connection.flavour == "prusalink" and self._legacy is None:
+            await self._probe_prusalink()
+        return "octoprint" if self._legacy else self.connection.flavour
+
+    async def _probe_prusalink(self) -> None:
+        import httpx
+
+        self._legacy = False
+        key = self.connection.key
+        if not (self._api_key_fallback and key) or ":" in key:     # off, no secret, or a "user:password" login
+            return
+        try:
+            response = await self._http.request("GET", "/api/v1/status")
+        except httpx.HTTPError as exc:
+            raise FabricationError(f"{self.connection.name} did not answer ({type(exc).__name__}): is it on and "
+                                   f"reachable at {self.connection.url}?") from exc
+        offers_digest = "digest" in response.headers.get("www-authenticate", "").lower()
+        if response.status_code == 404 or (response.status_code in (401, 403) and not offers_digest):
+            await self._http.aclose()                             # old firmware: the legacy API with its API key
+            self._open_http({"X-Api-Key": key})
+            self._legacy = True
+        elif response.status_code == 200 and "json" in response.headers.get("content-type", ""):
+            self._probed = response.json()
 
     async def __aexit__(self, *exc) -> None:
         if self._http is not None:
@@ -160,7 +206,7 @@ class Client:
     # ------------------------------------------------------------------ status
 
     async def status(self) -> dict:
-        flavour = self.connection.flavour
+        flavour = await self._flavour()
         if flavour == "octoprint":
             printer = await self._call("GET", "/api/printer")
             job = await self._call("GET", "/api/job")
@@ -188,7 +234,7 @@ class Client:
                     "progress_pct": _round(progress * 100 if progress is not None else None), "elapsed_s": elapsed,
                     "time_left_s": left, "filament_used_mm": stats.get("filament_used"),
                     "message": (status.get("display_status") or {}).get("message")}
-        data = await self._call("GET", "/api/v1/status")
+        data, self._probed = self._probed or await self._call("GET", "/api/v1/status"), None
         printer, job = data.get("printer") or {}, data.get("job") or {}
         return {"state": printer.get("state"),
                 "temperatures": {"nozzle": {"actual": printer.get("temp_nozzle"), "target": printer.get("target_nozzle")},
@@ -201,7 +247,7 @@ class Client:
     async def control(self, action: str, file: Path | None = None) -> dict:
         if action not in ACTIONS:
             raise FabricationError(f"action must be one of {', '.join(ACTIONS)}")
-        flavour = self.connection.flavour
+        flavour = await self._flavour()
         if action == "print_file":
             if file is None or not file.is_file():
                 raise FabricationError("print_file needs an existing G-code file")
@@ -233,9 +279,13 @@ class Client:
         return {"machine": self.connection.name, "action": action, "sent": True}
 
     async def _print_file(self, file: Path) -> dict:
-        flavour = self.connection.flavour
+        flavour = await self._flavour()
         data = file.read_bytes()
-        if flavour == "octoprint":
+        if self.legacy:          # old PrusaLink: the legacy upload has no "print" field, the file is then started
+            await self._call("POST", "/api/files/local", files={"file": (file.name, data, "application/octet-stream")},
+                             data={"path": "", "select": "true"})
+            await self._call("POST", f"/api/files/local/{quote(file.name)}", json={"command": "select", "print": True})
+        elif flavour == "octoprint":
             await self._call("POST", "/api/files/local", files={"file": (file.name, data, "application/octet-stream")},
                              data={"select": "true", "print": "true"})
         elif flavour == "moonraker":

@@ -166,4 +166,6 @@ async def _session(context: ToolContext, name: str, purpose: str):
     refusal = await ensure_online(context, LAN_SERVICE if connection.local else REMOTE_SERVICE, purpose)
     if refusal:
         return None, refusal
-    return Client(connection, float(fabrication_settings(context).machine_timeout_s)), ""
+    settings = fabrication_settings(context)
+    return Client(connection, float(settings.machine_timeout_s),
+                  api_key_fallback=bool(getattr(settings, "prusalink_api_key_fallback", False))), ""
