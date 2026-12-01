@@ -2,7 +2,9 @@
 Cost of the LLM Wiki (engine/assistant/llm_wiki, TODO_LIST LW1) on a synthetic wiki: no model, no network, a
 temporary folder. Measures building N pages (with sources, [[links]] and Facts lines, some contradicting), the cold
 load of the wiki from disk, one more write / one rewrite on the full wiki, searches (median and p95), the full
-check, and the longest event-loop stall while the same work runs the way the tools run it (asyncio.to_thread).
+check, the wiki's own share of a rebuild from the sources (plan + prompt + the new revision, an instant fake model:
+the model's time is not the wiki's), and the longest event-loop stall while the same work runs the way the tools
+run it (asyncio.to_thread).
 
     python scripts/bench/llm_wiki_bench.py [--pages 2000] [--searches 200] [--json]
 """
@@ -23,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engine.assistant.llm_wiki import check  # noqa: E402
+from engine.assistant.llm_wiki import check, rebuild  # noqa: E402
 from engine.assistant.llm_wiki.store import Wiki  # noqa: E402
 
 WORDS = ("river mountain theory species island evolution energy market protein language climate orbit fossil "
@@ -87,6 +89,7 @@ def measure(pages: int, searches: int) -> dict:
         started = time.perf_counter()
         report = check.run(cold)
         checked = time.perf_counter() - started
+        rebuilt, prompt_chars = asyncio.run(_rebuild(cold, "Topic 7"))
         stall = asyncio.run(_stall(cold, searches // 4))
         size = sum(path.stat().st_size for path in root.rglob("*") if path.is_file())
         times.sort()
@@ -94,7 +97,21 @@ def measure(pages: int, searches: int) -> dict:
                 "cold_load_ms": _ms(load), "search_p50_ms": _ms(statistics.median(times)),
                 "search_p95_ms": _ms(times[int(len(times) * 0.95) - 1]), "write_new_ms": _ms(write_new),
                 "rewrite_ms": _ms(rewrite), "check_ms": _ms(checked), "check_counts": report["counts"],
+                "rebuild_wiki_ms": _ms(rebuilt), "rebuild_prompt_chars": prompt_chars,
                 "max_loop_stall_ms": _ms(stall), "disk_mb": round(size / 1e6, 2)}
+
+
+async def _rebuild(wiki: Wiki, slug: str) -> tuple[float, int]:
+    """The wiki's share of one rebuild (an instant fake model) and the size of the prompt it builds."""
+    seen = []
+
+    async def instant(prompt: list[dict]) -> str:
+        seen.append(sum(len(message["content"]) for message in prompt))
+        return "Rebuilt from the source about [[Topic 1]].\n\n## Facts\n- founded: 1800"
+
+    started = time.perf_counter()
+    await rebuild.rebuild(wiki, slug, instant, "bench-model", "bench")
+    return time.perf_counter() - started, seen[0]
 
 
 async def _stall(wiki: Wiki, searches: int) -> float:

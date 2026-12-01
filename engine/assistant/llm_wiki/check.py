@@ -8,7 +8,8 @@ report. What it looks for, each a list of findings:
   stale            pages citing a source that has a newer version, or a page that was revised after they cited it
   altered          pages citing a source whose text no longer has the hash they recorded (a source edited by hand)
   unsourced        pages resting only on other pages, never on a source (an error repeated cannot be traced back)
-  drift            pages rewritten more than `rewrite_limit` times: rebuild them from their sources
+  drift            pages rewritten more than `rewrite_limit` times since they were written or last rebuilt: rebuild
+                   them from their sources (rebuild.py, wiki_add kind "rebuild")
   old              pages not rewritten for `stale_days` days
 """
 
@@ -18,6 +19,7 @@ from datetime import datetime, timedelta
 
 from engine.assistant.llm_wiki import claims as claim_rules
 from engine.assistant.llm_wiki.pages import Record, digest
+from engine.assistant.llm_wiki.rebuild import generation
 from engine.assistant.llm_wiki.store import Wiki, base_of
 
 SECTIONS = ("contradictions", "gaps", "orphans", "stale", "altered", "unsourced", "drift", "old")
@@ -43,9 +45,9 @@ def run(wiki: Wiki, rewrite_limit: int = 8, stale_days: int = 365, sections: tup
             report["unsourced"] = [{"page": slug} for slug, record in pages.items()
                                    if not record.meta.get("sources") and record.meta.get("pages")]
         if "drift" in sections:
-            report["drift"] = [{"page": slug, "revision": int(record.meta.get("revision") or 1)}
-                               for slug, record in pages.items()
-                               if int(record.meta.get("revision") or 1) > rewrite_limit]
+            report["drift"] = [{"page": slug, "revision": int(record.meta.get("revision") or 1),
+                                "rewrites": generation(record.meta)}
+                               for slug, record in pages.items() if generation(record.meta) > rewrite_limit]
         if "old" in sections:
             report["old"] = _old(pages, stale_days)
     counts = {key: len(value) for key, value in report.items()}

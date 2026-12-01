@@ -37,13 +37,15 @@ SEARCH_SCHEMA = {
 ADD_SCHEMA = {
     "type": "object",
     "properties": {
-        "kind": {"type": "string", "enum": ["source", *KINDS],
+        "kind": {"type": "string", "enum": ["source", *KINDS, "rebuild"],
                  "description": "'source' keeps a text as read (never edited later); 'answer' files an answer "
-                                "(title = the question); the others write a page"},
+                                "(title = the question); 'rebuild' rewrites the page named by title from its "
+                                "sources only (a local model writes it; for pages wiki_check flags as drift, "
+                                "altered or stale); the others write a page"},
         "title": {"type": "string", "minLength": 1, "maxLength": 200,
                   "description": "The page's title (its name in [[links]]), the source's name, or the question"},
         "text": {"type": "string", "minLength": 1,
-                 "description": "Markdown: the source as read, the page's body, or the answer"},
+                 "description": "Markdown: the source as read, the page's body, or the answer (not for 'rebuild')"},
         "sources": {**_NAMES, "description": "Source ids the page rests on (returned when each source was added)"},
         "pages": {**_NAMES, "description": "Titles or slugs of the pages it builds on"},
         "summary": {"type": "string", "maxLength": 200, "description": "One line for the index"},
@@ -52,12 +54,16 @@ ADD_SCHEMA = {
                                              "another writer changed it since"},
         "origin": {"type": "string", "enum": list(SOURCE_ORIGINS), "description": "Where a source comes from"},
         "url": {"type": "string", "maxLength": 2000, "description": "Where a source was read, if anywhere"},
+        "latest": {"type": "boolean", "default": False,
+                   "description": "'rebuild' only: read the newest version of each source (a stale page) instead "
+                                  "of the versions the page cited"},
         "model": {"type": "string", "maxLength": 120,
-                  "description": "The model that wrote the text, when the caller is not CarlEgid's own turn"},
+                  "description": "The model that wrote the text, when the caller is not CarlEgid's own turn; for "
+                                 "'rebuild', the local model to write with"},
         "author": {"type": "string", "maxLength": 120,
-                   "description": "Who writes (a synthetic person, an MCP client), recorded with the page"},
+                   "description": "Who writes (an agent, an MCP client), recorded with the page"},
     },
-    "required": ["kind", "title", "text"],
+    "required": ["kind", "title"],
 }
 CHECK_SCHEMA = {
     "type": "object",
