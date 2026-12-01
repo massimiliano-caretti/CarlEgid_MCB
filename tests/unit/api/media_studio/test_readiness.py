@@ -53,3 +53,29 @@ def test_the_stream_sends_the_jobs_then_again_after_a_change():
 
     first, second = asyncio.run(scenario())
     assert first == 'data: {"jobs": []}\n\n' and '"id": "j1"' in second
+
+
+def test_a_configured_model_whose_files_are_absent_is_named(tmp_path, monkeypatch):
+    """Live 2026-12-01: the default ACE-Step v1 checkpoint was not installed and Music was still offered."""
+    monkeypatch.setattr("engine.core.platform.os_support.find_program", lambda name: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(readiness, "tool_for", lambda services, op, context: services.tools.get(op.tool))
+    wan = tmp_path / "wan"
+    (wan / "split_files" / "vae").mkdir(parents=True)
+    (wan / "split_files" / "text_encoders").mkdir(parents=True)
+    for path in (wan / "wan.gguf", wan / "split_files" / "vae" / "wan_vae.safetensors",
+                 wan / "split_files" / "text_encoders" / "umt5.safetensors"):
+        path.write_bytes(b"x")
+    (tmp_path / "extra_model_paths.yaml").write_text(
+        f"wan:\n  base_path: {wan}\n  unet: .\n  text_encoders: split_files/text_encoders\n  vae: split_files/vae\n",
+        encoding="utf-8")
+    services = _services(tools=("generate_music", "generate_video"), comfy=object())
+    services.settings.comfyui = SimpleNamespace(
+        root_dir=tmp_path, music_model={"checkpoint": "ace_step_v1_3.5b.safetensors"},
+        video_model={"unet_gguf": "wan.gguf", "clip": "umt5.safetensors", "vae": "wan_vae.safetensors"})
+    owner = SimpleNamespace(restricted=False, user_id=None)
+    found = readiness.report(services, owner)
+    assert found["video_generate"]["missing"] == []
+    assert "checkpoints/ace_step_v1_3.5b.safetensors" in found["music"]["missing"][0]["text"]
+    (tmp_path / "models" / "checkpoints").mkdir(parents=True)
+    (tmp_path / "models" / "checkpoints" / "ace_step_v1_3.5b.safetensors").write_bytes(b"x")
+    assert readiness.report(services, owner)["music"]["missing"] == []
