@@ -17,6 +17,8 @@ arms) and {stage} (the copy's folder) replaced, run with the copy's environment 
 `staging.py stop` whatever happened. --lock files (flock, e.g. the staging and the GPU lock) are held for the whole
 A/B: one staging instance at a time. The summary (arms, settings checked, exit codes, minutes) is printed and written
 to {results}/<prefix>_ab_<time>.json. Staging folders are never deleted (staging.py never deletes either).
+A SIGTERM or SIGHUP (a queue's timeout, a closed terminal) ends the arm like Ctrl+C: the measuring command is killed
+and the copy is still stopped, so no staging engine is left on the ports.
 Exit code: 0 every arm's command succeeded, 1 a command failed, 2 a copy could not be made or started.
 """
 
@@ -27,6 +29,7 @@ import contextlib
 import fcntl
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -166,6 +169,16 @@ def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[
     return args, command
 
 
+def interrupt_on_termination(signals=(signal.SIGTERM, signal.SIGHUP)) -> None:
+    """SIGTERM / SIGHUP raise KeyboardInterrupt: subprocess.run kills the command and run_arm's `finally` stops the
+    copy (by default a terminated Python runs no `finally`, and the staging engine would stay up)."""
+    def stop(signum, frame):
+        raise KeyboardInterrupt(f"signal {signum}")
+
+    for number in signals:
+        signal.signal(number, stop)
+
+
 def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     args, command = parse_args(argv)
     if not args.staging_tool.is_file():
@@ -197,4 +210,5 @@ def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
 
 
 if __name__ == "__main__":
+    interrupt_on_termination()
     raise SystemExit(main())

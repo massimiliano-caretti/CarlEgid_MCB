@@ -150,3 +150,30 @@ def test_the_live_data_and_settings_are_passed_to_every_new_copy(tmp_path, tool)
         assert call[call.index("--source-data") + 1] == str(live / "data")
         assert call[call.index("--local-config") + 1] == str(live / "settings.local.yaml")
         assert call.index("--local-config") < call.index("--set")
+
+
+def test_an_interrupted_arm_still_stops_its_copy(tmp_path, tool):
+    fake = FakeStaging(tmp_path)
+
+    def runner(argv, **kwargs):
+        if argv[0] == "measure":
+            fake.calls.append(list(argv))
+            raise KeyboardInterrupt("signal 15")           # what interrupt_on_termination turns a SIGTERM into
+        return FakeStaging.__call__(fake, argv, **kwargs)
+
+    with pytest.raises(KeyboardInterrupt):
+        staging_ab.main(arguments(tmp_path, tool), runner=runner)
+    assert [call[2] for call in fake.calls if call[0] != "measure"] == ["start", "env", "stop"]
+
+
+def test_termination_signals_become_an_interrupt():
+    import signal
+
+    previous = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        staging_ab.interrupt_on_termination()
+        with pytest.raises(KeyboardInterrupt):
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
