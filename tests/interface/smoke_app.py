@@ -64,8 +64,9 @@ def set_ports(config: Path, ports: dict[str, int]) -> None:
 
 
 class SmokeApp:
-    def __init__(self, base: Path):
+    def __init__(self, base: Path, ports: dict[str, int] | None = None):
         self.base = base
+        self.fixed_ports = dict(ports or {})      # a staging copy's own ports (8783-8785), else free scratch ones
         self.root = base / "CarlEgid smoke"
         self.home = base / "home"
         self.logs = base / "logs"
@@ -82,7 +83,8 @@ class SmokeApp:
         ollama = self.fake.start()
         config = write_settings(self.root, self.base / "settings", ollama, chat_spaces=False)
         taken: set[int] = set()
-        self.ports = {key: free_port(taken) for key in ("engine_port", "interface_port", "artifacts_port")}
+        self.ports = self.fixed_ports or {key: free_port(taken) for key in ("engine_port", "interface_port",
+                                                                            "artifacts_port")}
         set_ports(config, self.ports)
         environment = {"PATH": f"{Path(sys.executable).parent}{os.pathsep}/usr/bin{os.pathsep}/bin",
                        "HOME": str(self.home), "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
