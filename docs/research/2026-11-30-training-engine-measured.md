@@ -119,6 +119,31 @@ for real (memory capped at 72%): the cache was given back at step 4, the 28 laye
 Note: before 0619 the bench's `--full-layers` left the activation offload on (every kept activation went to RAM and
 back), which the worker never does; the bench now keeps layers as the worker does.
 
+## torch.compile as a backend option (I213 A4, 2026-12-01): built OFF, A/B not run yet
+
+Written from the ideas document (section 6.1) only: `scripts/training/lora_compile.py` compiles each decoder layer
+in place (`nn.Module.compile`, default mode: no max-autotune, no CUDA graphs), so the gradient-checkpointing wrapper
+and the hooks stay outside the region and the layers share one compiled graph per shape. The padded batches are cut
+to multiples of 256 tokens (`bucket_width`: at most seq_len / 256 shapes, the recompile limit raised to match);
+packed rows, unsloth and non-GPU runs stay eager. `TrainingOptions.compile` (setting `mlresearch.training_compile`,
+absent = off) -> `plan.compile` -> the worker. The bench takes `--compile` (implies `--bucket 256`) and `--bucket N`
+alone, so the compiler's gain can be told from the padding's cost; each row records `compile`, `bucket`,
+`warmup_s` (the first-step compile time is in it), `compiled_graphs` and `graph_breaks`.
+
+Checked on the CPU (tiny Qwen2, 2 layers): the compiled layers give the eager loss and gradients (aot_eager in the
+default test run; inductor with `--run-slow`, 85 s on a loaded CPU).
+
+The GPU A/B did not run in this wave: the GPU lock had a queue of 20-27 other runs for over an hour. The minimal
+set, about 15 min inside the lock (three rows: the eager reference, the same with 256-token buckets, compiled):
+
+    SP=<scratchpad>; flock $SP/gpu.lock bash -c 'for extra in "" "--bucket 256" "--compile"; do
+      ~/miniforge3/bin/python scripts/training/lora_backend_bench.py --model $SP/qwen3-1.7b \
+        --backends carlegid_triton --steps 25 --cool-c 60 --work $SP/compile_ab/work \
+        --out $SP/compile_ab/tuning.json --merge $extra; done'
+
+Switch it on only if the compiled row beats the EAGER reference (not only the bucketed one) in tokens/s with an
+equal loss and no extra VRAM; until then it stays off.
+
 ## Next
 
 - Fewer kept layers and a fuller cache on chat data (which one pays more per MB, measured).

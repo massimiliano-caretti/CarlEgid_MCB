@@ -11,8 +11,8 @@ stay eager. Written from scratch (clean room: from the ideas document, section 6
   bucket_width(width, seq_len, bucket)    the padded width of a batch whose longest row has `width` tokens
   shapes(seq_len, bucket)                 how many widths a run can meet (the recompile budget)
 
-Measured on the RTX 3070 Laptop (Qwen3-1.7B, QLoRA, carlegid_triton): see
-docs/research/2026-12-01-training-compile.md; the option stays off unless that measurement shows a gain.
+The A/B on the RTX 3070 Laptop (Qwen3-1.7B, QLoRA, carlegid_triton) and its command:
+docs/research/2026-11-30-training-engine-measured.md (I213 A4); off unless that A/B shows a gain.
 """
 
 from __future__ import annotations

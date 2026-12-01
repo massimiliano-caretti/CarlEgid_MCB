@@ -30,8 +30,8 @@ Memory options (setting conventions: on only when the numerics are unchanged, ot
   - packing, 8-bit / paged optimizer: opt-in;
   - compile (I213 A4, lora_compile.py): OFF, opt-in (mlresearch.training_compile): one torch.compile region per
     decoder layer on a CUDA / ROCm GPU, the padded batches cut to a few fixed widths; never with packed rows (they
-    stay eager) nor with unsloth (its own loader compiles); measured 2026-12-01
-    (docs/research/2026-12-01-training-compile.md);
+    stay eager) nor with unsloth (its own loader compiles); its GPU A/B is still to run
+    (docs/research/2026-11-30-training-engine-measured.md, I213 A4);
   - allocator: expandable segments on NVIDIA CUDA only (PYTORCH_ALLOC_CONF from torch 2.9, PYTORCH_CUDA_ALLOC_CONF
     before), never on ROCm / XPU / MPS / CPU; a value the owner already set in the environment is kept.
 """
@@ -62,7 +62,7 @@ class TrainingOptions:
     optimizer: str = "default"
     allocator: bool = True
     recompute: str = "auto"
-    compile: bool = False                      # I213 A4: torch.compile per decoder layer (off: measured no gain)
+    compile: bool = False                      # I213 A4: torch.compile per decoder layer (off until its A/B)
     gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
