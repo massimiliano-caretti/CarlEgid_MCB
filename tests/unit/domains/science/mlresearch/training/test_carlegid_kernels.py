@@ -170,12 +170,41 @@ def test_the_loss_kernel_stays_exact_past_the_softmax_cliff(dtype):
     target64 = -torch.exp(others - torch.logsumexp(exact, -1)[:, None]).sum(-1)       # p_t - 1
     losses = torch.empty(len(rows), device="cuda")
     work = logits.clone()
-    cross_entropy._rows[(len(rows),)](work, work.stride(0), y, losses, vocab, torch.ones(1, device="cuda"),
-                                      GRAD=True)
+    cross_entropy._rows[(len(rows),)](work, work.stride(0), work, work.stride(0), y, losses, vocab,
+                                      torch.ones(1, device="cuda"), GRAD=True)
     torch.testing.assert_close(losses.double(), loss64, rtol=2e-6, atol=0)
     stored = 4e-3 if dtype == torch.bfloat16 else 2e-6                               # the gradient's own rounding
     torch.testing.assert_close(work.double().gather(1, y[:, None])[:, 0], target64, rtol=stored, atol=0)
     assert bool((losses > 0).all())
+
+
+@needs_gpu
+@pytest.mark.parametrize("bias", [False, True])
+def test_fp32_logits_follow_the_fp32_head_closer_than_the_bf16_ones(bias):
+    """TRK-2: with `wide` (kernel fp32_logits) bf16 inputs give the loss of the fp32 head (the GEMM's accumulator kept),
+    where bf16 logits are off by their rounding; the gradients stay those of the plain path (bf16 after softmax)."""
+    rows, hidden, vocab = 300, 256, 5003
+    generator = torch.Generator(device="cuda").manual_seed(1)
+    h = torch.randn(rows, hidden, device="cuda", generator=generator).bfloat16()
+    w = (torch.randn(vocab, hidden, device="cuda", generator=generator) * 0.3).bfloat16()
+    b = torch.randn(vocab, device="cuda", generator=generator).bfloat16() if bias else None
+    labels = torch.randint(0, vocab, (rows,), device="cuda", generator=generator)
+    labels[::4] = -100
+    truth_inputs = leaves(h.float(), w.float(), *((b.float(),) if bias else ()))
+    truth = _plain_loss(truth_inputs[0], truth_inputs[1], labels, truth_inputs[2] if bias else None)
+    truth.backward()
+    errors = {}
+    for wide in (False, True):
+        ours = leaves(h, w, *((b,) if bias else ()))
+        loss = cross_entropy.linear_cross_entropy(ours[0], ours[1], labels, ours[2] if bias else None, chunk=64,
+                                                  wide=wide)
+        loss.backward()
+        errors[wide] = abs(float(loss) - float(truth))
+        assert loss.dtype == torch.float32
+        for mine, exact in zip(ours, truth_inputs):
+            assert mine.grad.dtype == mine.dtype
+            close(mine.grad, exact.grad, torch.bfloat16)
+    assert errors[True] < 1e-5 < errors[False] and errors[True] < errors[False] / 10
 
 
 @needs_gpu
