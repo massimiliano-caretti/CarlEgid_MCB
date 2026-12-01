@@ -102,7 +102,7 @@ def test_container_labeler_reads_the_setting_at_every_build():
     from engine.app.container import _frame_labeler
 
     services = SimpleNamespace(settings=SimpleNamespace(interface=SimpleNamespace(camera_frame_labels=False)))
-    labeler = _frame_labeler(services)
+    labeler = _frame_labeler(lambda: services.settings)
     history = [user(1, frame("a", "camera_20261201_140210.jpg"))]
     assert labeler(history) == {}
     services.settings.interface.camera_frame_labels = True       # switched on in Settings: no restart needed

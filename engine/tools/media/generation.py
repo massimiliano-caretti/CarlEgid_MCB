@@ -19,7 +19,6 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from engine.integrations.comfyui.comfyui_client import ComfyUIError
 from engine.integrations.comfyui.workflows import (MAX_VIDEO_FRAMES, REFERENCE_UPLOAD_NODES,
                                                    build_reference_image_workflow, build_text_to_image_workflow,
                                                    build_video_workflow, video_length)
@@ -264,6 +263,8 @@ class GenerateVideoTool(Tool):
             config, str(arguments.get("prompt", "")),
             start_image_name="placeholder" if start_image else None, length=frames,
         )
+        # local import: the client needs websockets, absent from a minimal install that still lists this tool
+        from engine.integrations.comfyui.comfyui_client import ComfyUIError
         try:
             files = await run_comfy_workflow(context, workflow, start_image=start_image)
         except ComfyUIError as exc:          # failed, interrupted in ComfyUI or over its time: a clear state, no file
