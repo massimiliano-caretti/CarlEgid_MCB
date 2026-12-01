@@ -6,6 +6,9 @@ then the same call with other line numbers, the same error. In a chat turn a cal
 again with the same arguments (paging apart, PAGING) and nothing has changed since: no other call that may change
 something has succeeded (a `pip install` between two `import`s lets the second run). An error that passes by itself
 (TRANSIENT) may be tried again; a permission denied has its own text. Coding turns keep their own rules (attempts.py).
+FLAKY RETRY (Q9, agent.verified_results_retry_exec, off): a test command run again unchanged may pass the second time
+(a flaky test), so with the switch on an execution tool (EXECUTION) may run ONE identical re-run before the refusal;
+read-only tools keep the rule above.
 
 READ-BACK (live 2026-10-23, chat 00000000, #9730 -> #9777): write_file answered "File created: .../CarlEgid/data/workspace/
 <id> /video_face_tagger.py", a stray space in a folder of the install, not the chat's; the file "did not exist" 20 minutes
@@ -35,6 +38,7 @@ EMPTY = "the tool says it made {path}, but the file is empty."
 STRAY = ("the file was written to {path}, which is not this chat's folder ({folder}): nothing will find it there. "
          "Write it again at the right path, under {folder}.")
 WORK_GROUPS = frozenset({"files", "media"})
+EXECUTION = frozenset({"run_shell", "run_python", "python_session"})   # whose result can differ on the same arguments
 
 
 def _enabled(loop: Any) -> bool:
@@ -52,12 +56,26 @@ def _failed_calls(loop: Any) -> dict[str, str]:
     return loop.__dict__.setdefault("_failed_calls", {})
 
 
+def _retried(loop: Any) -> set[str]:
+    return loop.__dict__.setdefault("_retried_calls", set())
+
+
+def _retry_exec(loop: Any) -> bool:
+    agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+    return getattr(agent, "verified_results_retry_exec", False) is True
+
+
 def repeated(loop: Any, call: dict) -> ToolResult | None:
     """The refusal of a call that already failed the same way, None when it runs."""
     if getattr(getattr(loop, "_config", None), "coding", False) or not _enabled(loop):
         return None
-    error = _failed_calls(loop).get(_signature(call))
+    signature = _signature(call)
+    error = _failed_calls(loop).get(signature)
     if error is None:
+        return None
+    if call.get("name") in EXECUTION and signature not in _retried(loop) and _retry_exec(loop):
+        _retried(loop).add(signature)       # FLAKY RETRY: one identical re-run, the next one is refused
+        loop._trace.event("same_failure", f"{call.get('name')}: run again once (may be flaky)")
         return None
     loop._trace.event("same_failure", f"{call.get('name')}: not run again", problem=True)
     return ToolResult.failure(REFUSED.format(error=error))
@@ -70,6 +88,7 @@ def after_call(loop: Any, call: dict, result: ToolResult, denied: bool) -> None:
         # find_tools enables tools: a call refused as "not available" may run now (the owner's slides, 2026-11-16)
         if tool is None or not getattr(tool, "read_only", False) or call["name"] == "find_tools":
             _failed_calls(loop).clear()
+            _retried(loop).clear()
     elif not denied and not TRANSIENT.search(result.output or "") and not UNAVAILABLE.search(result.output or ""):
         _failed_calls(loop).setdefault(_signature(call), " ".join(str(result.output).split())[:ERROR_CHARS])
 
@@ -114,4 +133,4 @@ def read_back(loop: Any, call: dict, result: ToolResult) -> None:
         result.files = []
 
 
-__all__ = ["REFUSED", "after_call", "problem", "read_back", "repeated"]
+__all__ = ["EXECUTION", "REFUSED", "after_call", "problem", "read_back", "repeated"]
