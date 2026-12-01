@@ -1,0 +1,84 @@
+# T55 (TODO_LIST, I213 B): CarlEgid's own fine-tuning engine against Unsloth, peft and Liger on this machine.
+# WRITTEN 2026-12-01, AFTER the runs of 2026-11-25 and 2026-11-30. Those runs were not made under this plan: their
+# numbers are transcribed, as recorded, in eval/results/t55-finetune/2026-11-30-recorded.json (marked not
+# pre-registered) and the method and raw rows are in docs/research/2026-11-25-finetuning-backends-measured.md and
+# docs/research/2026-11-30-training-engine-measured.md. This plan is the target for every rerun from now on.
+# It supersedes the target written in docs/research/2026-11-25-finetuning-backends-measured.md ("T55: re-measure of
+# G:001.0619", committed 2026-12-01 before any run of it) after ONE run of that re-measure had been seen: a 15-step
+# carlegid_triton run showed a torch peak of 4,400 MB, 2,688 MB of it the cache of dequantised weights, which fills
+# the VRAM the step leaves idle by design (given back first on out-of-memory). A peak taken with the cache on measures
+# the cache, so this plan adds the cache-off arm and scores BOTH arms against the same thresholds; the as-shipped arm
+# is reported as it is, a miss included. That 15-step run does not count (wrong step count, no same-session peft).
+# Harness: scripts/training/lora_backend_bench.py (each backend in a fresh process, the same token batches, the
+# losses compared with the same-session peft run). Unsloth runs only as a black box in its own Python (Unsloth
+# Studio's env through --unsloth-python): never installed into, never modified, its code never read (clean room).
+id: t55-finetune
+item: TODO_LIST T55 (I213 B; ablations of every TRK step in docs/research/2026-11-25-finetuning-backends-measured.md)
+fixed_at: "2026-12-01T16:30:00+01:00"
+hypothesis: >-
+  On one RTX 3070 Laptop (8 GB), QLoRA rank 16 on Qwen3-1.7B at 1,024 x 2 tokens, carlegid_triton with its kept
+  kernels and every layer recomputed trains at least as fast as Unsloth (the better of its two alternate-order runs
+  at or above Unsloth's), with the same loss (largest per-step difference from the same-session peft run within the
+  bench tolerance) and a torch and nvidia-smi peak no higher than Unsloth's in both runs; it is also faster and
+  lighter than peft, Liger and CarlEgid's plain path.
+metrics:
+  - {name: tokens_per_s, direction: higher}           # trained (labelled) tokens / s over the measured steps
+  - {name: tokens_per_s_per_sm_mhz, direction: higher}  # the laptop clock moves about 7% run to run: reported beside
+  - {name: torch_peak_mb, direction: lower}           # torch max allocated
+  - {name: smi_peak_mb, direction: lower}             # the process peak seen by nvidia-smi, CUDA context included
+  - {name: loss_max_diff_vs_peft, direction: lower}   # largest |loss - peft loss| over all steps, same session
+  - {name: median_step_s, direction: lower}
+conditions: [unsloth, carlegid_triton_nocache, carlegid_triton, peft, liger, carlegid]
+baseline: unsloth
+sample:
+  n: 2
+  rationale: >-
+    Two runs per condition, in alternate order (A: carlegid_triton_nocache, unsloth, peft, liger, carlegid,
+    carlegid_triton; B: the reverse), each from the same GPU temperature: the design of the 2026-11-25 and 2026-11-30
+    head-to-heads. A run is 3 warm-up + 25 measured steps over the same 25 batches (24,853 trained tokens), about
+    30-60 s of training plus the cooling wait. On a shared laptop GPU the run-to-run spread (about +-7% from the SM
+    clock) is larger than any power analysis on 2 runs could resolve, so the result is descriptive: the better run
+    is compared, the per-MHz rate is reported beside it, and a margin under 7% is reported as a tie.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds:
+  min_speed_ratio_best_run_vs_unsloth: 1.0      # the own arm's better run / Unsloth's better run
+  max_torch_peak_ratio_vs_unsloth: 1.0          # in both runs
+  max_smi_peak_ratio_vs_unsloth: 1.0            # in both runs
+  max_loss_diff_vs_peft: 0.05                   # the bench tolerance, both runs
+  min_speed_ratio_vs_peft_liger_carlegid: 1.0   # the own arm against each of the three, same session
+  tie_band_speed: 0.07                          # a speed ratio within 1 +- 0.07 is reported as a tie
+  measured_steps: 25
+  warmup_steps: 3
+  start_temperature_c: 68                       # --cool-c: every run starts at or below it
+  max_gpu_session_minutes: 10                   # one GPU-lock session; a run that does not fit goes to the next one
+sets:
+  test: >-
+    the bench's 320 chat examples built offline from docs/**/*.md (scripts/training/lora_bench_data.py), tokenised once
+    with the chat template, loss on the assistant turn only, the first 28 fixed batches of 2 x up to 1,024 tokens,
+    the same token ids for every backend. On this machine: the batches file of the 2026-11-30 runs
+    (batches_1024x2.json in the bench's --work folder, sha256 1a72364767f311fa), reused, never rebuilt; the docs
+    change with every commit, so a rerun elsewhere rebuilds it at its own commit and records its digest
+  tuning: >-
+    the same batches were used to develop and choose the kernels (TRK-1, TRK-2, 2026-11-25 to 2026-11-30): this is a
+    regression benchmark of speed and memory, not an unseen test; the loss comparison is the check that no
+    precision was traded
+frozen:
+  models: ["Qwen3-1.7B (Hugging Face safetensors, local; never downloaded)"]
+  model_digest: ed08c67b2389e5ce      # ledger.digest_named over config.json, both safetensors shards, tokenizer.json
+  method: "QLoRA: NF4, double quantisation, bf16 compute; rank 16, alpha 32, dropout 0, the seven projections"
+  training: "AdamW, constant lr 2e-4, clipping 1.0, bf16 autocast, gradient checkpointing, seed 42"
+  own_arm: >-
+    carlegid_triton = the kept kernels of scripts/training/carlegid_kernels/registry.py at the run's commit,
+    --full-layers 0 (every layer recomputed, as Unsloth does); carlegid_triton_nocache = the same with --kernels
+    naming every kept kernel except dequant_cache
+  unsloth: >-
+    the same session through --unsloth-python (black box); when that run cannot be made, the reference is the best
+    documented figure on this machine (2026-11-30, the same batches, 25 measured steps: 1,790 tokens/s, 1,828 MB torch,
+    2,382 MB nvidia-smi) and the result says so
+  versions: >-
+    recorded per row by the bench (torch, transformers, peft, bitsandbytes, triton, liger_kernel, unsloth,
+    unsloth_zoo); at writing: torch 2.11.0, transformers 5.15.0, peft 0.21.2, bitsandbytes 0.50.2, triton 3.6.0,
+    liger-kernel 0.8.5; Unsloth 2026.11.10 in its own Python
+  guards: >-
+    no chat in progress (CarlEgid's /api/chat-active/all, checked before each backend), the shared GPU lock, at most
+    10 minutes per lock session, no other compute process holding the GPU, the thermal ladder of the training guard
