@@ -417,6 +417,7 @@ def main() -> None:
                          sandbox=args.sandbox,
                          constrained_recovery=None if args.constrained_recovery is None else args.constrained_recovery == "on",
                          harness_profile=args.harness_profile, scenario=args.scenario,
+                         keep_measures=args.keep_measures,
                          blueprints=None if args.blueprints is None else args.blueprints == "on")
     tool_name = args.tool_name or (answers.stem if answers is not None else None)
     harness = harness_version()                       # what produced these rows (compared with the baseline's)

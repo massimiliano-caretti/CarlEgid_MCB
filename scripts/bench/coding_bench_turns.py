@@ -243,7 +243,9 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
     The peak RAM / VRAM of the machine during the turn go to stats["peak_ram_mb"] / ["peak_vram_mb"].
     """
     spec = task.spec
-    conversation = client.post(f"{base}/api/conversations", json={"temporary": True}).json()
+    # a temporary chat writes no measure (engine/core/temporary_scope.keeps_nothing): --keep-measures opens an ordinary
+    # one, deleted after all the same, so a staging engine's tool_call_stats.json and speeds grow (T13)
+    conversation = client.post(f"{base}/api/conversations", json={"temporary": not options.keep_measures}).json()
     conversation_id = conversation["id"]
     client.patch(f"{base}/api/conversations/{conversation_id}", json={"code_folder": str(work_dir)}).raise_for_status()
     hygiene.enable_trace(client, base, conversation_id)          # every bench turn is traced (Ollama durations too)
