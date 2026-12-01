@@ -63,6 +63,7 @@ agent.present_world_rule: {status: waiting for its A/B, item: TODO.md item 40, r
 agent.evidence_ledger: {status: waiting for its A/B, item: "TODO.md I220 P1 f (versioned evidence for coding decisions)", on_when: "L3 paired coding benchmark on tasks needing library knowledge shows fewer wrong API calls at a negligible step cost"}
 agent.task_ledger: {status: waiting for its A/B, item: "TODO.md I220 P1 g (persistent task state)", on_when: "L3 paired coding benchmark on long multi-requirement tasks (compactions included) shows fewer dropped requirements and no lower pass rate, at a negligible step cost"}
 agent.debug_experiment_gate: {status: waiting for its A/B, item: "TODO.md I220 P1 g (debugging as checkable steps)", on_when: "L3 paired benchmark on bug tasks shows fewer edits to the wrong subsystem and no lower pass rate"}
+agent.impasse_rule: {status: waiting for its A/B, item: "TODO_LIST item 158, I212 / R20.13 (owner 2026-12-01: failed commands, red test runs, rejected / undone edits; three identical repeats = impasse)", on_when: "L3 paired coding benchmark shows no lower pass rate and fewer steps (or time) spent on repeated failures"}
 memory.label_meanings: {status: waiting for its live check, item: TODO_PERSONALITY R25.7}
 
 server.light_lane: {status: waiting for its live check, item: TODO.md 3a / LAUNCH PLAN L2.2 (the CPU lane), on_when: L2's whole-request bench shows p90 of a light question with the GPU busy <= 3x its idle time}

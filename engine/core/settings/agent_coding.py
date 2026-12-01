@@ -132,6 +132,12 @@ class CodingReviewSettings:
     # since the previous test run is NOT progress (it counts towards no_progress_limit); the third such re-run of a
     # turn adds one note ("finish or change something"). False = every new successful call is progress, as before
     test_rerun_no_progress: bool = True
+    # impasse_rule (R20.13 / I212, owner 2026-12-01): a work turn records its failed commands, red test runs and
+    # rejected / undone edits; the same attempt failing the same way three times is an impasse: one step note asks for
+    # a different approach or a question to the user (ask_user), and the same attempt failing again after it ends the
+    # turn with a question (engine/agents/strategy/impasse.py, engine/agents/loop/impasse_hooks.py). Acts only on an
+    # impasse: otherwise prompts are byte-identical. False = not even imported, as before
+    impasse_rule: bool = False
     # finish_when_green (2026-10-25, P2-10): the stall warning of a coding turn whose files changed and whose last test
     # run passed asks for the final answer (one note) instead of a strategy reset (finish_rules.done_when_green).
     # False = as before

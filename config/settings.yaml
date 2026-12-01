@@ -983,6 +983,10 @@ agent:
   repetition_guard: true               # the model repeats its own narration (or the same call with the same result)
                                        # across steps: one short step note, then the turn ends with the best answer so
                                        # far. Acts only on a repetition (otherwise prompts unchanged)
+  impasse_rule: false                  # a work turn records failed commands, red test runs and rejected / undone edits:
+                                       # the same attempt failing the same way 3 times is an impasse, one step note asks
+                                       # for another approach or a question to you, a 4th time ends the turn with a
+                                       # question. Acts only on an impasse (otherwise prompts unchanged)
   capability_check: true               # the final answer says "I cannot <open the webcam / change the volume...>"
                                        # while a tool that does it is available (offered or via find_tools): one step
                                        # note names the tool and asks to use it. Acts only on such a denial

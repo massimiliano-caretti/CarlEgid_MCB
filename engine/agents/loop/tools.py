@@ -257,6 +257,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         if self.attempts is not None and not denied:
             self.attempts.observe(call, result)          # attempts log: persistent errors, back-and-forth edits
             self._observe_state()                        # best state of the turn (restored at a strategy reset)
+        if getattr(self, "impasse", None) is not None:   # agent.impasse_rule: three identical failures (off: None)
+            from engine.agents.loop import impasse_hooks
+            impasse_hooks.observe(self, call, result, denied)
         if self.verification is not None:                # edits, test/build/lint runs -> evidence of the turn
             from engine.coding.verification.loop_hooks import observe
             observe(self, call, result)
