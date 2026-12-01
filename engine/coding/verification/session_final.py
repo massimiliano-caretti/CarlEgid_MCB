@@ -23,7 +23,7 @@ from engine.coding.verification.redgreen import (TurnChanges, WorktreeError, bui
                                                  negative_case, python_probe_module, target_matches, wrong_red)
 from engine.core.i18n import msg
 from engine.coding.verification.session_report import (
-    LIGHT, MIN_RUN_S, NEW_TESTS_MUTANTS, NEW_TESTS_MUTATION_S, STANDARD, TEST_DIR_NAMES, THOROUGH,
+    LIGHT, MIN_RUN_S, STANDARD, TEST_DIR_NAMES, THOROUGH,
     VerificationReport, logger
 )
 
@@ -74,7 +74,8 @@ class FinalMixin:
                 await self._final_mutation(report, framework, changes)
             elif self.level == STANDARD and self.mutation_on_new_tests and changes.tests:
                 # the turn added or changed tests: a cheap sample tells the model what they do not catch
-                await self._final_mutation(report, framework, changes, NEW_TESTS_MUTANTS, NEW_TESTS_MUTATION_S)
+                await self._final_mutation(report, framework, changes, self.mutation_standard_mutants,
+                                           self.mutation_standard_max_s)
         finally:
             if copy_holder.get("path") is not None:
                 shutil.rmtree(copy_holder["path"], ignore_errors=True)

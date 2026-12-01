@@ -295,6 +295,9 @@ class RunOptions:
     constrained_recovery: bool | None = None   # X1 A/B: True / False for every turn, None = the engine's setting
     harness_profile: str | None = None         # full | lean for every turn (None = the engine's agent.harness)
     blueprints: bool | None = None             # blueprints A/B: True / False for every turn, None = agent.blueprints
+    tool_extras: str | None = None             # tool-count A/B: full | core for every turn, None = agent.tool_extras
+    best_of_n: int | None = None               # F113b A/B: 0 = off, 2 = two attempts, None = agent.best_of_n
+    best_of_n_budget: str | None = None        # F113b A/B: full | split, None = agent.best_of_n_budget
     scenario: str | None = None                # P2-10: delegation | concurrent | turns30 (coding_bench_scenarios.py)
     keep_measures: bool = False                # ordinary chats, not temporary: the engine keeps its measures (T13)
     transport: str = "httpx"                   # httpx (reference) | sdk: the engine calls through carlegid_sdk

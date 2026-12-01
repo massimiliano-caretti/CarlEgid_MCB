@@ -1292,6 +1292,8 @@ export type ChatBody = {
   artifact_selection?: string | null;
   attachment_ids?: Array<string>;
   autonomous?: boolean;
+  best_of_n?: number | null;
+  best_of_n_budget?: "full" | "split" | null;
   blueprints?: boolean | null;
   cards?: Array<Record<string, any>>;
   client?: string | null;
@@ -1333,6 +1335,7 @@ export type ChatBody = {
   time_budget_s?: number | null;
   tool_dialect?: "carlegid" | "pi" | "opencode" | "auto" | null;
   tool_dialect_standard_only?: boolean | null;
+  tool_extras?: "full" | "core" | null;
   tree_search?: boolean | null;
   turn_kind?: string | null;
   verification?: string | null;

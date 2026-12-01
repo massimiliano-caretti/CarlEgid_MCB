@@ -204,3 +204,186 @@ def test_best_of_n_keeps_a_good_turn_against_a_higher_scored_regression(services
     assert record.auto_pick == 1 and record.validated is True
     assert snapshot(project) == stub.main_before and (project / "calc.py").read_text() == GOOD[0]
     assert_cleaned(services, project)
+
+
+# --------------------------------------------------------------------------- #
+# F113b: N attempts within ONE attempt's budget (agent.best_of_n_budget split; the request's best_of_n)
+# --------------------------------------------------------------------------- #
+
+def test_split_budget_never_exceeds_the_single_attempt():
+    from engine.agents.strategy.strategy_budget import split_budget
+
+    for steps in (0, 1, 2, 3, 7, 50, 75):
+        for seconds in (0.0, 59.0, 300.0, 900.0):
+            for attempts in (0, 1, 2, 3, 4):
+                count, each_steps, each_s = split_budget(steps, seconds, attempts)
+                assert 1 <= count <= max(1, attempts)
+                assert count * each_steps <= steps and count * each_s <= seconds + 1e-9
+                if count == 1:
+                    assert (each_steps, each_s) == (steps, seconds)       # no split: the single attempt as it is
+    assert split_budget(50, 600, 2) == (2, 25, 300.0)
+    assert split_budget(3, 600, 4) == (3, 1, 200.0)                       # fewer attempts than steps allow
+
+
+def test_split_plan_only_when_split_and_best_of_n_wanted():
+    from engine.agents.strategy import best_of_n as bon
+    from engine.core.settings.agent import AgentSettings
+
+    agent = AgentSettings()
+    assert (agent.best_of_n, agent.best_of_n_budget) == ("off", "full")       # the defaults: nothing changes
+    common = dict(effort="normal", coding=True, eligible=True, max_steps=50, time_budget_s=600)
+    assert bon.split_plan(agent, **common) is None                             # full: the turn as before
+    assert bon.split_plan(agent, attempts=2, **common) is None                 # N=2 full: the turn as before
+    assert bon.split_plan(agent, budget="split", **common) is None             # split, best-of-N off
+    plan = bon.split_plan(agent, attempts=2, budget="split", **common)
+    assert (plan.attempts, plan.steps, plan.seconds, plan.total_s, plan.reason) == (2, 25, 300.0, 600.0, "request")
+    assert bon.split_plan(agent, attempts=0, budget="split", **common) is None
+    assert bon.split_plan(agent, attempts=2, budget="split", tree_search=True, **common) is None
+    assert bon.split_plan(agent, attempts=2, budget="split", **{**common, "eligible": False}) is None
+    assert bon.split_plan(agent, attempts=2, budget="split", **{**common, "coding": False}) is None
+    assert bon.split_plan(agent, attempts=2, budget="split", **{**common, "effort": "fast"}) is None
+    no_budget = bon.split_plan(agent, attempts=2, budget="split", **{**common, "time_budget_s": None})
+    assert no_budget.total_s == agent.arena_attempt_timeout_s and no_budget.seconds == agent.arena_attempt_timeout_s / 2
+    agent.best_of_n, agent.best_of_n_budget = "on", "split"                    # the settings alone
+    assert bon.split_plan(agent, **{**common, "effort": "heavy"}).attempts == 3
+
+
+def test_split_plan_extras_share_what_the_turn_left():
+    from engine.agents.strategy.best_of_n import MIN_ATTEMPT_S, SplitPlan
+
+    plan = SplitPlan(attempts=3, steps=16, seconds=200.0, total_s=600.0)
+    assert plan.extras(150) == (3, 200.0)                  # the turn used less than its share: each extra its share
+    count, each = plan.extras(300)
+    assert count == 3 and each == 150.0 and 300 + 2 * each <= plan.total_s
+    count, each = plan.extras(600 - 1.5 * MIN_ATTEMPT_S)  # room for one extra only
+    assert count == 2 and each >= MIN_ATTEMPT_S
+    assert plan.extras(590) == (1, 0.0) and plan.extras(900) == (1, 0.0)
+    for used in range(0, 700, 37):
+        count, each = plan.extras(used)
+        assert each <= plan.seconds and (count == 1 or used + (count - 1) * each <= plan.total_s + 1e-9)
+
+
+def test_request_attempts_override_the_setting_in_the_trigger(tmp_path):
+    from types import SimpleNamespace
+
+    from engine.agents.strategy.best_of_n import requested_attempts, trigger
+    from engine.core.settings.agent import AgentSettings
+
+    agent = AgentSettings()
+    loop = SimpleNamespace(modified_files=[tmp_path / "calc.py"])
+    context = SimpleNamespace(project_root=tmp_path, restricted=False, computer_access=True, plan_mode=False,
+                              agent_label=None)
+    assert trigger(agent, loop, context, "normal") == ""                       # setting off
+    assert trigger(agent, loop, context, "normal", 2) == "request"
+    assert trigger(agent, loop, context, "fast", 2) == ""
+    agent.best_of_n = "on"
+    assert trigger(agent, loop, context, "normal") == "on" and trigger(agent, loop, context, "normal", 0) == ""
+    assert trigger(agent, SimpleNamespace(modified_files=[]), context, "normal", 2) == ""
+    assert [requested_attempts(v) for v in (None, 0, 1, 2, 4, 9, "x", True)] == [None, 0, 0, 2, 4, 4, None, None]
+
+
+def _end_of_turn(monkeypatch, tmp_path, plan=None, attempts=None, setting="off"):
+    """maybe_best_of_n with stubs around it: the run_best_of_n calls it makes ([] = none)."""
+    from types import SimpleNamespace
+
+    from engine.agents.strategy import best_of_n as bon
+    from engine.core.settings.agent import AgentSettings
+
+    calls: list[tuple] = []
+
+    async def fake_run(context, task, count, base, **options):
+        calls.append((count, options.get("max_steps"), options.get("timeout_s")))
+        return SimpleNamespace(attempts=[])
+
+    async def fake_conclude(services, loop, context, record, *args):
+        return record
+
+    async def with_gpu(services):
+        return True
+
+    monkeypatch.setattr(bon, "run_best_of_n", fake_run)
+    monkeypatch.setattr(bon, "_conclude", fake_conclude)
+    monkeypatch.setattr(bon, "gpu_available", with_gpu)
+    monkeypatch.setattr(bon, "turn_changes", lambda services, context: [FileChange("calc.py", "a", "b", text_hash("a"))])
+    agent = AgentSettings()
+    agent.best_of_n = setting
+    services = SimpleNamespace(settings=SimpleNamespace(agent=agent))
+    loop = SimpleNamespace(modified_files=[tmp_path / "calc.py"], best_of_n_plan=plan, steps=5,
+                           _trace=SimpleNamespace(event=lambda *a, **k: None))
+    context = SimpleNamespace(project_root=tmp_path, restricted=False, computer_access=True, plan_mode=False,
+                              agent_label=None)
+    asyncio.run(bon.maybe_best_of_n(services, loop, context, task="fix add", final_text="done", effort="normal",
+                                    model_name="m", emit=None, turn_seconds=200.0, attempts=attempts))
+    return calls
+
+
+def test_end_of_turn_full_and_split_budgets(monkeypatch, tmp_path):
+    from engine.agents.strategy.best_of_n import SplitPlan
+
+    assert _end_of_turn(monkeypatch, tmp_path) == []                                       # off: nothing
+    assert _end_of_turn(monkeypatch, tmp_path, attempts=2) == [(2, None, None)]            # N=2 full: Arena budget
+    assert _end_of_turn(monkeypatch, tmp_path, setting="on") == [(2, None, None)]          # the setting: adaptive N
+    plan = SplitPlan(attempts=2, steps=25, seconds=300.0, total_s=600.0, reason="request")
+    assert _end_of_turn(monkeypatch, tmp_path, plan=plan, attempts=2) == [(2, 25, 300.0)]  # split: the plan's share
+    late = SplitPlan(attempts=2, steps=25, seconds=300.0, total_s=210.0, reason="request")
+    assert _end_of_turn(monkeypatch, tmp_path, plan=late, attempts=2) == []                # nothing left: no extra
+
+
+def test_split_extra_attempt_runs_with_the_plans_steps(services, tmp_path, monkeypatch):
+    import engine.agents.specialists.specialist_runner as runner
+    from engine.agents.strategy.best_of_n import run_best_of_n
+
+    project = make_repo(tmp_path / "repo")
+    base = turn_in_project(project, SWAP)
+    stub = ModelStub(monkeypatch, services, {2: GOOD}, project)
+    seen: list = []
+    inner = runner.run_specialist
+
+    async def spy(agent, task, context, isolation=None):
+        seen.append(isolation.max_steps)
+        return await inner(agent, task, context, isolation)
+
+    monkeypatch.setattr(runner, "run_specialist", spy)
+    record = asyncio.run(run_best_of_n(make_context(services, project), "fix add", 2, base, max_steps=7,
+                                       timeout_s=120.0))
+    assert seen == [7] and stub.agent_runs == [2] and record.auto_pick == 2
+    assert_cleaned(services, project)
+
+
+def test_attempt_deadline_closes_the_loop_at_a_step_boundary():
+    import time
+    from types import SimpleNamespace
+
+    from engine.agents.loop import chat_budget
+
+    events: list[str] = []
+    loop = SimpleNamespace(attempt_deadline=time.monotonic() - 1, steps=4,
+                           _config=SimpleNamespace(coding=True, max_steps=25),
+                           _trace=SimpleNamespace(event=lambda kind, *a, **k: events.append(kind)))
+    assert chat_budget.must_close(loop) and events == ["attempt_time_over"]
+    assert "time share of its best-of-N attempt after 4 of 25 steps" in chat_budget.stop_text(loop)
+    loop = SimpleNamespace(attempt_deadline=time.monotonic() + 60, _config=SimpleNamespace(coding=True), _ctx=None)
+    assert not chat_budget.must_close(loop)
+    assert not chat_budget.must_close(SimpleNamespace(_config=SimpleNamespace(coding=True), _ctx=None))
+    paused = SimpleNamespace(attempt_deadline=100.0, _ctx=None)
+    chat_budget.paused(paused, 30)                     # the user's time in a dialog is not the attempt's
+    assert paused.attempt_deadline == 130.0
+
+
+def test_turn_start_split_only_for_eligible_coding_turns(tmp_path):
+    from types import SimpleNamespace
+
+    from engine.agents.chat.turn_phases.loop_run import _best_of_n_split
+    from engine.core.settings.agent import AgentSettings
+
+    agent = AgentSettings()
+    turn = SimpleNamespace(tool_context=SimpleNamespace(computer_access=True), plan_turn=False, lean=False,
+                           agent_def=None, project_root=tmp_path, coding_task=True, effort_decision=None)
+    request = SimpleNamespace(effort="normal", restricted=False, time_budget_s=600, best_of_n=2,
+                              best_of_n_budget=None, tree_search=None)
+    assert _best_of_n_split(agent, turn, request, 50, False) is None              # budget full: as before
+    request.best_of_n_budget = "split"
+    assert _best_of_n_split(agent, turn, request, 50, False).steps == 25
+    assert _best_of_n_split(agent, turn, request, 50, True) is None               # a quick turn
+    turn.lean = True
+    assert _best_of_n_split(agent, turn, request, 50, False) is None

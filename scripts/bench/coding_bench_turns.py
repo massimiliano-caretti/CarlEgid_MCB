@@ -314,6 +314,10 @@ def engine_for(client: httpx.Client, base: str, transport: str = "httpx"):
     return HttpxEngine(client, base)
 
 
+# RunOptions fields sent as they are in the turn body when set (None = the engine's setting)
+AB_TURN_FIELDS = ("tool_extras", "best_of_n", "best_of_n_budget")
+
+
 def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, artifacts: Path,
                  options: RunOptions, keep_conversation: bool = False) -> tuple[dict, dict, float, float]:
     """
@@ -339,6 +343,9 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
         body["harness"] = options.harness_profile
     if options.blueprints is not None:
         body["blueprints"] = options.blueprints          # blueprints A/B (scripts/bench/blueprints_ab.py)
+    for name in AB_TURN_FIELDS:                       # tool-count (I217 M0 e) and best-of-N budget (F113b) A/B arms
+        if getattr(options, name, None) is not None:
+            body[name] = getattr(options, name)
     if options.language:
         body["language"] = options.language
     budget = options.timeout_s or task.time_budget_s * options.timeout_scale

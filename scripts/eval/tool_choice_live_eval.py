@@ -24,13 +24,15 @@ seed, no thinking unless --think), and scores the model's first reply:
 No engine runs and no chat is sent to CarlEgid: the tool definitions are read in process and the model is called
 directly. The selection's semantic extras need the embedding model through Ollama, placed as the engine places it
 (performance.embedding_device: the copy CarlEgid already holds is used, not reloaded; --no-dense: base and keywords
-only), with the description embeddings copied from --embeddings-cache (read only). The GPU is shared: the run does not start, and stops between cases, while a chat is
+only), with the description embeddings copied from --embeddings-cache (read only). --extras core is the CORE arm of
+the tool-count A/B (I217 M0 e): the base set alone, as a turn with tool_extras "core" gets it (no keyword and no
+semantic extra; a flat case still adds its domain tools); full (default) = the selection as before. The GPU is shared: the run does not start, and stops between cases, while a chat is
 in progress on CarlEgid (GET /api/chat-active/all, as scripts/training/lora_backend_bench.py), stops after
 --max-minutes, and unloads the model afterwards when it was not loaded before. Run it under the GPU lock.
 
     python scripts/eval/tool_choice_live_eval.py --validate
     python scripts/eval/tool_choice_live_eval.py --model qwen3.5:4b [--kind natural,no_tool] [--limit N]
-        [--no-dense] [--think] [--max-minutes 9] [--json out.json]
+        [--no-dense] [--think] [--extras core|full] [--max-minutes 9] [--json out.json]
 """
 
 from __future__ import annotations
@@ -137,10 +139,11 @@ def flat_tool(name: str):
 class Toolset:
     """The registry, the selector and the flat tools, with the settings' variants (tool_variants.py)."""
 
-    def __init__(self, settings, selector, registry):
+    def __init__(self, settings, selector, registry, extras: str = "full"):
         from engine.tools.framework.tool_variants import apply_variants, sync_tool_variants
 
         self.settings, self.selector, self.registry = settings, selector, registry
+        self.extras = extras                        # full | core: the arm of the tool-count A/B (selector.extras_mode)
         sync_tool_variants(SimpleNamespace(settings=settings, tools=registry))
         self.flat = {name: flat_tool(name) for name in FLAT_TOOLS}
         apply_variants(self.flat.values(), settings)
@@ -152,7 +155,8 @@ class Toolset:
         return self.flat.get(name) or self.registry.get(name)
 
     async def offered(self, case: dict) -> list:
-        tools = await self.selector.select(case["request"], computer_access=True)
+        options = {"extras": "core"} if self.extras == "core" else {}       # full: the call exactly as before
+        tools = await self.selector.select(case["request"], computer_access=True, **options)
         names = {tool.name for tool in tools}
         return tools + [self.flat[name] for name in case.get("extra_tools") or [] if name not in names]
 
@@ -319,7 +323,7 @@ async def run(cases: list[dict], toolset, chat: Callable[[dict], dict], model: s
             "summary": summarize(rows), "rows": rows}
 
 
-async def build_toolset(dense: bool, embeddings: Path, folder: Path):
+async def build_toolset(dense: bool, embeddings: Path, folder: Path, extras: str = "full"):
     from engine.agents.tool_choice import tool_search
     from engine.agents.tool_choice.tool_selector import ToolSelector
     from engine.core.settings.loading import get_settings
@@ -340,7 +344,7 @@ async def build_toolset(dense: bool, embeddings: Path, folder: Path):
     else:
         client = SimpleNamespace(embed=_no_embeddings)
     selector = ToolSelector(registry, client, settings.memory.embedding_model, cache_path=cache)
-    toolset = Toolset(settings, selector, registry)
+    toolset = Toolset(settings, selector, registry, extras)
     index = tool_search.LexicalIndex((d.name, d.description) for d in (t.definition() for t in registry.all()))
     return toolset, index, settings
 
@@ -359,6 +363,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-dense", action="store_true")
     parser.add_argument("--embeddings-cache", type=Path, default=EMBEDDINGS)
     parser.add_argument("--think", action="store_true")
+    parser.add_argument("--extras", choices=("full", "core"), default="full",
+                        help="tool extras of every case: full = keyword + semantic extras (as a turn today), core = the "
+                             "base set alone (the CORE arm of the tool-count A/B)")
     parser.add_argument("--max-minutes", type=float, default=9.0)
     parser.add_argument("--keep-loaded", action="store_true", help="do not unload the model afterwards")
     parser.add_argument("--json", type=Path)
@@ -370,7 +377,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit:
         cases = cases[:args.limit]
     with tempfile.TemporaryDirectory() as folder:
-        toolset, index, settings = asyncio.run(build_toolset(not args.no_dense, args.embeddings_cache, Path(folder)))
+        toolset, index, settings = asyncio.run(build_toolset(not args.no_dense, args.embeddings_cache, Path(folder),
+                                                             args.extras))
         problems = validate(cases, toolset.known())
         if problems or args.validate:
             print("\n".join(problems) or f"{len(cases)} cases, valid: {counts(cases)}")
@@ -394,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as exc:
                     print(f"model not unloaded: {exc}")
     result["dense"] = not args.no_dense
+    result["extras"] = args.extras
     print(json.dumps(result["summary"], indent=1))
     if result["stopped"]:
         print(f"stopped: {result['stopped']}")

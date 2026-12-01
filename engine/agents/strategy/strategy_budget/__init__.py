@@ -93,6 +93,7 @@ from engine.agents.strategy.strategy_budget.budget import (
     TurnBudget,
     _CallObserver,
     simple_task,
+    split_budget,
 )
 from engine.agents.strategy.strategy_budget.turn import (
     _gpu_total_mb,

@@ -281,3 +281,43 @@ def test_sbom_success_and_not_applicable(tmp_path):
     result = run(GenerateSbomTool().run({"path": str(root)}, context))
     assert result.ok and json.loads(Path(result.files[0]).read_text())["components"]
     assert os.path.dirname(result.files[0]) == str(tmp_path / "ws" / "outputs")
+
+
+# --------------------------------------------------------------------------- #
+# F111b: size of the standard-level mutation sample (agent.mutation_standard_mutants / mutation_standard_max_s)
+# --------------------------------------------------------------------------- #
+
+def _sample_sizes(tmp_path, monkeypatch, settings) -> list[tuple]:
+    """The (max_mutants, budget_s) the final check of a standard turn that added tests asks the mutation run for."""
+    from engine.coding.verification.loop_hooks import security_options
+    from engine.coding.verification.session import VerificationSession
+    from tests.unit.coding.verification.test_verification_core import (CALC_FIXED, TEST_CALC, edit, make_project,
+                                                                        new_session)
+
+    calls: list[tuple] = []
+
+    async def record(self, report, framework, changes, max_mutants=None, budget_s=None):
+        calls.append((max_mutants, budget_s))
+
+    monkeypatch.setattr(VerificationSession, "_final_mutation", record)
+    root = make_project(tmp_path / "proj")
+    session = new_session(root, tmp_path, security=security_options(settings))
+    edit(session, root, "calc.py", CALC_FIXED)
+    edit(session, root, "tests/test_calc.py", TEST_CALC + "\n\ndef test_more():\n    assert True\n")
+    run(session.finalize())
+    session.cleanup()
+    return calls
+
+
+def test_standard_mutation_sample_defaults_keep_six_mutants_sixty_seconds(tmp_path, monkeypatch):
+    from engine.core.settings.agent import AgentSettings
+
+    agent = AgentSettings()
+    assert (agent.mutation_standard_mutants, agent.mutation_standard_max_s) == (6, 60.0)
+    assert _sample_sizes(tmp_path, monkeypatch, agent) == [(6, 60.0)]
+    assert _sample_sizes(tmp_path / "bare", monkeypatch, SimpleNamespace()) == [(6, 60.0)]   # older settings objects
+
+
+def test_standard_mutation_sample_override_is_honoured(tmp_path, monkeypatch):
+    settings = SimpleNamespace(mutation_standard_mutants=20, mutation_standard_max_s=240)
+    assert _sample_sizes(tmp_path, monkeypatch, settings) == [(20, 240.0)]

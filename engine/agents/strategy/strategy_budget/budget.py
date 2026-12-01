@@ -39,6 +39,21 @@ def simple_task(text: str, score: int | None = None, action: str | None = None) 
     return ""
 
 
+def split_budget(steps: int, seconds: float, attempts: int) -> tuple[int, int, float]:
+    """
+    One attempt's budget shared by `attempts` attempts (best_of_n_budget split, F113b): (attempts, steps each, seconds
+    each), never more in total than the single attempt's steps and seconds. Fewer attempts when the steps do not allow
+    one each; (1, steps, seconds) when no split is possible (the single attempt as it is).
+    """
+    steps, seconds = max(0, int(steps or 0)), max(0.0, float(seconds or 0))
+    count = max(1, int(attempts or 1))
+    if steps:
+        count = min(count, steps)
+    if count < 2:
+        return 1, steps, seconds
+    return count, steps // count, seconds / count
+
+
 # --------------------------------------------------------------------------- #
 # The budget of one turn
 # --------------------------------------------------------------------------- #

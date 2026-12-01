@@ -12,6 +12,12 @@ from coding_bench_results import INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, 
 from coding_bench_tasks import CATEGORIES, EXTERNAL_SUITES, SUITES, SWEBENCH_BUDGET_S
 
 
+def ab_turn_options(args: argparse.Namespace) -> dict:
+    """RunOptions fields of the tool-count (I217 M0 e) and best-of-N budget (F113b) arms; None = the engine's setting."""
+    best = None if args.best_of_n is None else 0 if args.best_of_n == "off" else int(args.best_of_n)
+    return {"tool_extras": args.tool_extras, "best_of_n": best, "best_of_n_budget": args.best_of_n_budget}
+
+
 def build_parser() -> argparse.ArgumentParser:
     # allow_abbrev=False: "--gate" must never be read as an abbreviation of --gate-pass-rate (or the reverse)
     parser = argparse.ArgumentParser(description="CarlEgid coding benchmark", allow_abbrev=False)
@@ -48,6 +54,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--blueprints", choices=("on", "off"),
                         help="blueprints A/B: agent.blueprints on or off in every turn (engine/agents/modes/blueprint_turn.py); "
                              "the paired runs and their report: scripts/bench/blueprints_ab.py (default: the setting)")
+    parser.add_argument("--tool-extras", choices=("full", "core"),
+                        help="tool-count A/B (I217 M0 e): the tool extras of every turn, full = keyword + semantic "
+                             "extras, core = the base set alone (default: the engine's agent.tool_extras)")
+    parser.add_argument("--best-of-n", choices=("off", "2"),
+                        help="F113b A/B: best-of-N in every turn, off or exactly 2 attempts on a turn that changed files "
+                             "(default: the engine's agent.best_of_n)")
+    parser.add_argument("--best-of-n-budget", choices=("full", "split"),
+                        help="F113b A/B, with --best-of-n 2: full = each extra attempt has the Arena's budget, split = "
+                             "the attempts share one attempt's steps and time (default: agent.best_of_n_budget)")
     parser.add_argument("--harness-profile", choices=("full", "lean"),
                         help="harness profile of every turn (engine/agents/harness_profile.py): full = every layer, "
                              "lean = few model calls, context prepared by code (default: the engine's agent.harness)")

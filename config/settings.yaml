@@ -397,6 +397,8 @@ agent:
                                        # deep/heavy only) | on | off; switching asks permission; off until the F113b A/B
                                        # (owner 2026-11-12)
   best_of_n_max_s: 1800                # time budget of the extra attempts (N shrinks to fit the measured turn time)
+  best_of_n_budget: full               # full = each extra attempt has the Arena's budget | split = the N attempts share
+                                       # one attempt's steps and time (steps/N, time/N each, the turn's own included)
   tree_search: "off"                   # coding: tree search over partial trajectories (SWE-Search / LATS) in isolated
                                        # copies for hard tasks, instead of best-of-N: off | on (per turn: tree_search option)
   tree_search_max_nodes: 0             # expansions per search (0 = adaptive to the hardware and the measured turn time)
@@ -493,6 +495,8 @@ agent:
   mutation_max_s: 240                  # ... and seconds at most
   mutation_on_new_tests: true          # standard too: when the turn added or changed tests and they pass, a cheap
                                        # sample (6 mutants, 60 s at most); survivors told once, shown in the card
+  mutation_standard_mutants: 6         # ... that sample's size: mutants at most (wider A/B arm: 20)
+  mutation_standard_max_s: 60          # ... and seconds at most (wider A/B arm: 240)
   test_integrity_guard: true           # pre-existing tests removed, skipped, emptied or asserted less in the turn, backup /
                                        # duplicate test files: the end of the turn blocked once (informational when the
                                        # request asks to change the tests)
@@ -756,6 +760,8 @@ agent:
                                        # identical; off until its A/B
   lean_core_tools: true                # schedule_task / remember / create_document only when the request asks (keywords,
                                        # find_tools, called by name): ~1080 fewer tokens a call; false = always sent
+  tool_extras: full                    # extras beyond the base tool set: full = keyword + semantic extras (as before) |
+                                       # core = the base set alone, the rest through find_tools (A/B arm; per turn too)
   ask_user_previews: false             # ask_user may add a short preview (code / layout snippet) under each option
                                        # button; adds a parameter to its schema (more tokens); off = schema unchanged
   research_review_plan: false          # a deep_research the model chooses stops at its plan card: edit, reorder, remove or

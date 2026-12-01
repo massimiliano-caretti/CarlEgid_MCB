@@ -130,15 +130,13 @@ from coding_bench_grading import (  # noqa: F401
 from coding_bench_turns import (  # noqa: F401
     STOP_GRACE_S, _compact_event, stream_turn, _lines_until_closed, _get_json, collect_run_data, _count_by,
     save_changes_diff, false_done, _engine_turn, _raw_turn, _minimal_turn, shell_command_count, rollback_check, run_task,
-    engine_for)
+    engine_for, AB_TURN_FIELDS)
 from coding_bench_results import (  # noqa: F401
     INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, TIME_MIN_REPEATS, load_results, latest_run_rows, _by_task,
     _skipped_tasks, harness_of, harness_changes, compare_runs, format_comparison, gate_fails, gate_exit_code, _median,
     summarize, write_html_report, format_summary, format_task_list, _print_row,
 )
-from coding_bench_cli import (  # noqa: F401
-    build_parser,
-)
+from coding_bench_cli import ab_turn_options, build_parser  # noqa: F401
 
 RESULTS_DIR = PROJECT_DIR / "data" / "bench"
 
@@ -418,7 +416,7 @@ def main() -> None:
                          harness_profile=args.harness_profile, scenario=args.scenario,
                          keep_measures=args.keep_measures,
                          blueprints=None if args.blueprints is None else args.blueprints == "on",
-                         transport=args.transport)
+                         transport=args.transport, **ab_turn_options(args))
     tool_name = args.tool_name or (answers.stem if answers is not None else None)
     harness = harness_version()                       # what produced these rows (compared with the baseline's)
     hardware = hardware_fingerprint()                 # the machine they were measured on (M1: never compared across)
@@ -480,6 +478,8 @@ def main() -> None:
                     result["harness_profile"] = options.harness_profile             # full / lean A/B arm
                 if options.blueprints is not None:
                     result["blueprints"] = options.blueprints                       # blueprints A/B arm
+                result.update({name: getattr(options, name) for name in AB_TURN_FIELDS     # I217 M0 e / F113b arms
+                               if getattr(options, name) is not None})
                 if options.scenario:
                     result["scenario"] = options.scenario                           # P2-10 (never compared across)
                 if args.plan:                        # a block of a paired comparison (scripts/bench/harness_compare.py)

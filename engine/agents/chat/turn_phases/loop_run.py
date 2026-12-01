@@ -39,6 +39,24 @@ FAST_MAX_STEPS = 8
 DEEP_STEPS_FACTOR = 1.5
 
 
+def _best_of_n_split(settings, turn: TurnState, request, max_steps: int, quick: bool):
+    """The split budget of this turn (engine/agents/strategy/best_of_n.py split_plan); None = the turn as before."""
+    if str(getattr(settings, "best_of_n_budget", "full") or "full").lower() != "split" \
+            and getattr(request, "best_of_n_budget", None) != "split":
+        return None                           # budget full (the default): nothing imported, nothing changed
+    from engine.agents.strategy import best_of_n, tree_search
+
+    context = turn.tool_context
+    eligible = not (quick or turn.plan_turn or turn.lean or request.restricted or turn.agent_def is not None
+                    or not context.computer_access or not turn.project_root)
+    return best_of_n.split_plan(
+        settings, effort=request.effort, coding=bool(turn.coding_task), eligible=eligible, max_steps=max_steps,
+        time_budget_s=getattr(request, "time_budget_s", None),
+        difficulty_score=getattr(turn.effort_decision, "score", None), attempts=getattr(request, "best_of_n", None),
+        budget=getattr(request, "best_of_n_budget", None),
+        tree_search=tree_search.mode_of(settings, getattr(request, "tree_search", None)) == tree_search.MODE_ON)
+
+
 async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, emit, conversation_id = turn.services, turn.request, turn.emit, turn.conversation_id
     agent_settings = services.settings.agent
@@ -66,6 +84,9 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         max_steps = max(1, min(max_steps, turn.agent_def.max_steps))      # a recipe's max_turns only lowers it
     if request.max_steps:
         max_steps = max(1, min(max_steps, int(request.max_steps)))         # carlegid --max-turns only lowers it
+    split = _best_of_n_split(agent_settings, turn, request, max_steps, quick)
+    if split is not None:                     # agent.best_of_n_budget split: this turn is attempt 1 of N
+        max_steps = split.steps
     turn.loop = AgentLoop(
         services,
         AgentConfig(model=turn.model, tools=turn.tools, think=request.think or turn.deep, options=options,
@@ -77,6 +98,11 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.transcript, turn.tool_context, turn.build_prompt,
         on_safe_point=runner._make_safe_point_hook(conversation_id, emit),
     )
+    if split is not None:                     # its time share: the loop stops at the next step boundary after it
+        turn.loop.best_of_n_plan = split
+        turn.loop.attempt_deadline = turn.started_clock + split.seconds
+        turn.loop.trace.event("best_of_n", f"split budget: attempt 1 of {split.attempts}, {split.steps} steps, "
+                                           f"{split.seconds:.0f} s ({split.reason})", problem=False)
     turn.delegation_turn.intent = lambda: turn.loop.intent     # read when a delegation starts (brief, acceptance)
     turn.delegation_turn.main_loop = turn.loop                 # delegate_task(fork=true) extends its last request
     turn.delegation_turn.chat_turn = not (turn.coding_task or turn.plan_turn)    # engine/agents/loop/chat_budget.py

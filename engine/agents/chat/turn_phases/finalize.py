@@ -81,7 +81,7 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
             await maybe_best_of_n(services, loop, tool_context, task=user_text, final_text=turn.final_text,
                                   effort=request.effort, model_name=model.name, emit=emit, transcript=transcript,
                                   difficulty_score=getattr(turn.effort_decision, "score", None),
-                                  turn_seconds=time.monotonic() - turn.started_clock)
+                                  turn_seconds=time.monotonic() - turn.started_clock, attempts=request.best_of_n)
     if request.effort == HEAVY_EFFORT and heavy_applies(loop, turn.final_text, turn.plan_turn, turn.coding_task):
         turn.final_text = await runner._heavy_final_answer(loop, transcript, model.name, turn.final_text, emit)
     if turn.complex_task and loop.tool_log and turn.learn:

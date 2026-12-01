@@ -51,6 +51,9 @@ from engine.agents.tool_choice.tool_selector.keywords import (
 from engine.agents.tool_choice.tool_selector.selector import (
     CODING_TOOLS,
     CORE_TOOLS,
+    EXTRAS_CORE,
+    EXTRAS_FULL,
+    EXTRAS_MODES,
     LEAN_CORE_TOOLS,
     LEAN_OUT,
     MAX_EXTRA_TOOLS,
@@ -62,6 +65,7 @@ from engine.agents.tool_choice.tool_selector.selector import (
     QUERY_CHARS,
     ToolSelector,
     core_tools,
+    extras_mode,
     logger,
 )
 

@@ -60,6 +60,15 @@ async def _coding_switches(services: SettingsView, turn: TurnState) -> dict:
     return switches
 
 
+def _extras_switch(services: SettingsView, request) -> dict:
+    """{"extras": "core"} when the turn (request.tool_extras) or agent.tool_extras asks for the base set alone; {} =
+    the selector's call exactly as before (I217 M0 e, the tool-count A/B)."""
+    from engine.agents.tool_choice.tool_selector import EXTRAS_CORE, extras_mode
+
+    setting = extras_mode(getattr(agent_of(services.settings), "tool_extras", None))
+    return {"extras": EXTRAS_CORE} if extras_mode(getattr(request, "tool_extras", None), setting) == EXTRAS_CORE else {}
+
+
 def _coding_offers_note(services: SettingsView, turn: TurnState) -> str:
     """The offered agents' note; in a coding turn (agent.coding_no_personal_context) not for a mere text similarity,
     the noise of the audit (a teacher agent on a bug fix): a mention, a file or a trigger ("my ESP32 sketch") stays."""
@@ -121,7 +130,7 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
      (turn.project_notes, turn.project_files), (turn.chat_notes, turn.chat_files), turn.code_map) = await asyncio.gather(
         none() if turn.selection_skipped else services.tool_selector.select(
             turn.user_text, turn.tool_context.computer_access, conversation_id=conversation_id, coding=turn.coding_task,
-            **coding_switches,
+            **coding_switches, **_extras_switch(services, request),
             **({"edit_format": turn.edit_format} if turn.edit_format is not None else {}),
             **({"toolbox": turn.project_policy}
                if turn.project_policy is not None and turn.project_policy.filters_tools else {})),
