@@ -9,8 +9,9 @@ Then, every poll_s:
     with the duty rest and the energy so far (the worker checks them at its next step);
   - while the worker runs the GPU power draw is integrated into Wh and the hottest temperatures kept;
   - a worker that exits PAUSED (it checkpointed and freed the VRAM) is started again from its last checkpoint once
-    the state is "run" again and the measured free VRAM holds the plan; DONE = finished; STOPPED (heat at fear, a cap,
-    the disk) = stopped, a resumable record; anything else = failed.
+    the state is "run" again and the measured free VRAM holds the plan (on EACH of its GPUs for a run over several,
+    FEAT-17: plan.devices); DONE = finished; STOPPED (heat at fear, a cap, the disk) = stopped, a resumable record;
+    anything else = failed.
 A stop_request.json (finetune_run stop) is a STOP: the worker checkpoints first, the run is left STOPPED (resumable).
 SIGTERM (CarlEgid stops): the worker is asked to checkpoint, given GRACE_S, and the run is left RESUMABLE.
 """
@@ -44,6 +45,7 @@ class Probes:
     vram_free_mb: Callable[[], float | None]
     clock: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
+    vram_devices: Callable[[], list] | None = None      # every GPU on its own (gpu_memory.GpuDevice); [] = unknown
 
 
 def live_probes(run_dir: Path) -> Probes:
@@ -51,7 +53,7 @@ def live_probes(run_dir: Path) -> Probes:
     import asyncio
 
     from engine.domains.science.mlresearch.training import thermal_guard
-    from engine.llm.residency.gpu_memory import query_gpu_memory
+    from engine.llm.residency.gpu_memory import query_gpu_devices, query_gpu_memory
 
     state = thermal_guard.new_state()
 
@@ -66,7 +68,10 @@ def live_probes(run_dir: Path) -> Probes:
         memory = asyncio.run(query_gpu_memory())
         return float(memory.free_mb) if memory.available else None
 
-    return Probes(heat, vram)
+    def devices() -> list:
+        return asyncio.run(query_gpu_devices())
+
+    return Probes(heat, vram, vram_devices=devices)
 
 
 def worker_launcher(python: str, train_lora: Path, job_file: Path) -> Callable[[Path | None], Any]:
@@ -77,7 +82,8 @@ def worker_launcher(python: str, train_lora: Path, job_file: Path) -> Callable[[
     def launch(checkpoint: Path | None):
         world = ddp_launch.world_of(job_file)
         command = ddp_launch.command(python, train_lora, job_file, world, checkpoint)
-        environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1"}
+        environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1",
+                       **ddp_launch.gpu_environment(ddp_launch.devices_of(job_file), world)}   # the run's GPUs
         if world > 1:
             (Path(job_file).parent / ddp_launch.EXIT_FILE).unlink(missing_ok=True)     # never an older segment's
         process = subprocess.Popen(command, cwd=str(train_lora.parents[2]), env=environment)
@@ -149,10 +155,9 @@ class Supervisor:
         if state != files.GO:
             self._set(files.PAUSED if files.latest_checkpoint(self.run_dir) else files.WAITING, reason, holds_gpu=False)
             return None
-        need = float((self.job.get("plan") or {}).get("estimated_mb") or 0.0)
-        free = self.probes.vram_free_mb() if (self.job.get("plan") or {}).get("device") == "cuda" else None
-        if free is not None and need and free < need:
-            self._set(files.WAITING, f"waiting for {need:.0f} MB of free VRAM ({free:.0f} MB now)", holds_gpu=False)
+        waiting = self._vram_wait()
+        if waiting:
+            self._set(files.WAITING, waiting, holds_gpu=False)
             return None
         files.write_json(self.run_dir / files.CONTROL, {"state": files.GO, "reason": "", "duty_rest": 0.0,
                                                          "energy_wh": round(self.energy.energy_wh, 3)})
@@ -161,6 +166,28 @@ class Supervisor:
         self._set(files.RUNNING, f"resumed from {checkpoint.name}" if checkpoint else "",
                   worker_pid=getattr(self.worker, "pid", None), holds_gpu=True)
         return None
+
+    def _vram_wait(self) -> str:
+        """Why the worker cannot start for lack of VRAM ('' = it can): the plan's memory on EACH of its GPUs for a
+        run with plan.devices (several GPUs, FEAT-17), else in the free VRAM measured (one GPU, or no reading per
+        GPU: the check of before)."""
+        plan = self.job.get("plan") or {}
+        need = float(plan.get("estimated_mb") or 0.0)
+        if plan.get("device") != "cuda" or not need:
+            return ""
+        from engine.domains.science.mlresearch.training import ddp_launch
+
+        run = ddp_launch.physical(ddp_launch.plan_devices(plan))
+        found = self.probes.vram_devices() if run and self.probes.vram_devices is not None else []
+        if found:
+            from engine.llm.residency.gpu_memory import devices_shortfall
+
+            short = devices_shortfall(found, run, need)
+            return f"waiting for free VRAM: {'; '.join(short)}" if short else ""
+        free = self.probes.vram_free_mb()
+        if free is not None and free < need:
+            return f"waiting for {need:.0f} MB of free VRAM ({free:.0f} MB now)"
+        return ""
 
     def _worker_poll(self, state: str, duty: float, reason: str, heat: HeatReading | None) -> int | None:
         self.energy.sample(self.probes.clock(), heat.power_w if heat else None, heat.temperatures if heat else None)

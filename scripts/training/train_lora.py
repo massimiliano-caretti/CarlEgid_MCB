@@ -147,6 +147,8 @@ class Plan:
     base_dtype: str = ""                       # "compute": QLoRA without peft's fp32 copy of norms / embeddings
     install: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    world_size: int = 1                        # FEAT-17: processes in data parallel, one per GPU (lora_ddp.choose)
+    devices: list[int] = field(default_factory=list)   # FEAT-17: the run's GPUs ([] = one GPU on a computer with one)
 
 
 def _site_packages(python: Path) -> list[Path]:
