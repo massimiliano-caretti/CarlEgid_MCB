@@ -18,7 +18,7 @@ from engine.domains.engineering.fabrication import FabricationError
 from engine.domains.engineering.fabrication.machines import Client, Connection
 
 CHALLENGE = 'Digest realm="Printer API", nonce="abc123", qop="auth", algorithm=MD5'
-KEY = "OldMk3ApiKey12"
+KEY = "OldMk3ApiKey12"  # gitleaks:allow (a fake key for the test printer)
 
 
 def _old_printer(seen: list, v1_status: int = 404, v1_headers: dict | None = None):
