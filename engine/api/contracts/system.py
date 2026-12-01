@@ -149,6 +149,40 @@ class McpKey(Contract):
     key_id: str
 
 
+class McpOAuthAnswer(Contract):
+    """MCPP-C4: an answer of the OAuth authorization server of `carlegid mcp-serve --http` (mcp_authorization.py),
+    relayed by the CLI: `status` is the HTTP status the CLI gives its client, `body` the JSON it sends."""
+    status: int
+    body: dict[str, Any] = {}
+    location: str = ""                 # /authorize: where the browser goes (the owner's approval page, or the client)
+
+
+class McpOAuthRequest(Contract):
+    """MCPP-C4: an authorization request waiting for the owner (the interface's approval dialog)."""
+    request_id: str
+    client_name: str
+    redirect_uri: str
+    redirect_host: str
+    local: bool                        # the redirect stays on this computer (a loopback address)
+    scopes_requested: list[str]
+    scopes_allowed: list[str]
+    grant_days: list[int]
+    default_days: int
+
+
+class McpOAuthDecision(Contract):
+    redirect: str                      # where the owner's browser goes now (the client, with a code or an error)
+
+
+class McpOAuthGrants(Contract):
+    enabled: bool                      # integrations.mcp_serve.http_oauth
+    grants: list[dict[str, Any]]       # {id, client_name, scope, resource, created, expires, last_used}
+
+
+class McpOAuthToken(Contract):
+    active: bool                       # introspection for the resource server (the CLI) only
+
+
 class McpResources(Contract):
     resources: list[dict[str, Any]]    # I213 M4: the fine-tuning runs' results (uri, name, title, mimeType, size)
 

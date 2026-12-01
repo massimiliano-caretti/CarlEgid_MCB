@@ -398,6 +398,11 @@ handshake ("Legacy: ... 2025-11-25 and earlier", 2026-07-28 basic/versioning).
 | 2025-11-25 | yes (latest) | input validation errors are `isError` results (server/tools "Error Handling"); elicitation as `oneOf: [{const, title}]`, form mode required |
 | 2026-07-28 | yes, with `integrations.mcp_serve.revision_2026` (default true) | stateless: `server/discover`, per-request `_meta`, `resultType`, `ttlMs`/`cacheScope`, permission dialogs as `input_required` results (below); off: `server/discover` answers -32601 and a dual-era client falls back to `initialize` |
 
+Authorization over HTTP (`--http`): an owner's API key, or with `integrations.mcp_serve.http_oauth` the MCP
+authorization spec served by CarlEgid's own authorization server (protected-resource metadata RFC 9728, RFC 8414,
+dynamic registration RFC 7591, code + PKCE S256, audience-bound tokens RFC 8707, revocation RFC 7009; the owner
+approves each client in the interface): docs/CLIENTS.md "Signing in with OAuth", `engine/integrations/mcp_authorization.py`.
+
 - Prompts (2026-11-28, `engine/integrations/mcp_prompts.py`): the capability `prompts: {listChanged: false}` in every
   revision. `prompts/list` offers the owner's saved prompts (`prompt-<name>`, each `{{variable}}` an argument, required
   unless it has a default) and custom agents (`agent-<name>`, one required argument `task`: the agent's role and

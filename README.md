@@ -507,7 +507,8 @@ carlegid chat                                          # interactive chat
 - Other commands: `carlegid review [--project PATH] [--base REF] [--branch REF] [--pr N] [--focus NAMES]
   [--max-seconds S] [--json]`; `carlegid doctor [--project PATH] [--mcp] [--json] [--bundle FILE]` (`--bundle` saves the
   support bundle, secrets redacted); `carlegid acp`; `carlegid mcp-serve [--folder PATH] [--http [HOST:PORT]]`
-  (stdio, or the Streamable HTTP transport with an API key: docs/CLIENTS.md).
+  (stdio, or the Streamable HTTP transport with an API key, or with an OAuth sign-in the owner approves when
+  `integrations.mcp_serve.http_oauth` is on: docs/CLIENTS.md).
 - Permissions: on a terminal CarlEgid asks `y` (once) / `n` / `a` (always in this chat); without a terminal (or with
   `--json`) requests are denied, unless `--yes` approves them all (a warning is printed).
 - Exit codes: 0 ok, 1 error or interrupted, 2 a permission was denied.

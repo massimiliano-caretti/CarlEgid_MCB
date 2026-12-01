@@ -231,6 +231,10 @@ class McpServeSection:
     http_origins: list[str] | str = field(default_factory=list)
     http_allow_network: bool = False
     http_sessions: int = 8
+    http_oauth: bool = False        # MCPP-C4: also sign clients in with OAuth (engine/integrations/mcp_authorization.py)
+    http_oauth_access_minutes: int = 15
+    http_public_url: str = ""       # the https address of a TLS proxy in front of it ("" = the address asked)
+    http_approve_url: str = ""      # where the owner approves ("" = CarlEgid's interface on this computer)
 
 
 @dataclass

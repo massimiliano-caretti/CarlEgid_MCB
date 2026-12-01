@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**379 settings are off by default**: 2 A/B run, stays off, 106 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
+**380 settings are off by default**: 2 A/B run, stays off, 107 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 227 waiting for its A/B, 7 waiting for its live check.
 
 ## server
 
@@ -546,6 +546,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.mcp_serve.ask_agent` | `false` | true = also offer ask_agent(agent, task): one of your custom agents (assistants, home agent files, plugins; listed first) or a domain agent works on the task and returns its report. Nobody can answer a dialog over MCP: an action that needs a confirmation is refused; no nested delegation | not evaluated yet |  |  |
 | `integrations.mcp_serve.http` | `false` | true = `carlegid mcp-serve --http` may also serve the Streamable HTTP transport (http://127.0.0.1:8789/mcp): every request carries an owner's API key (Settings > Integrations > API keys, scope full or read_only); docs/CLIENTS.md | not evaluated yet |  |  |
 | `integrations.mcp_serve.http_allow_network` | `false` | true = http_host may be a network address (the key still required) | not evaluated yet |  |  |
+| `integrations.mcp_serve.http_oauth` | `false` | true = clients may also sign in with OAuth (MCP authorization: RFC 9728 / 8414 metadata, code + PKCE S256, dynamic registration): you approve each client in CarlEgid's interface, for days you choose; revoke in Settings. API keys keep working. docs/CLIENTS.md "Signing in with OAuth" | not evaluated yet |  |  |
 | `integrations.mcp_bridge.destructive_hint_confirms` | `false` | true = a remote tool whose server declares destructiveHint true also asks the explicit destructive confirmation at every call (17 of the 23 @playwright/mcp tools declare it: click, navigate, fill...). false = CarlEgid's own classification (name, description, arguments) decides; the hint is still recorded and shown in the tool's details | not evaluated yet |  |  |
 | `integrations.avatar_photo.enabled` | `false` | her animated photograph (or 3D head) beside the chat; off = none | not evaluated yet |  |  |
 | `integrations.avatar_photo.visemes_aligned` | `false` | also for the voices that do not tell their timings (the saved voices): the text's phonemes aligned to the audio. Off (2026-11-16, measured): m b p shut 28% -> 57%, jitter 0.093 -> 0.026, f v on the teeth 0% -> 97%, but lips shut on 7.1% of loud vowels (loudness: 6.0%). Re-measured 2026-11-16 (owner: on only if no metric is worse; Kokoro clips as the stand-in): if_sara better on five but p b closures 100% -> 99.5%, im_nicola worse on three (lag -2.5 -> -20 ms, lips shut on loud vowels 6.7% -> 7.7%, p b closures 100% -> 97%): stays off | not evaluated yet |  |  |

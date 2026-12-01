@@ -2270,7 +2270,15 @@ integrations:
                                        # request carrying any Origin is refused (DNS rebinding); programs send none
     http_allow_network: false          # true = http_host may be a network address (the key still required)
     http_sessions: 8                   # MCP sessions open at once at most (an idle one closes after an hour)
-  mcp_bridge:                         # MCP connectors (section mcp_servers below)
+    http_oauth: false                  # true = clients may also sign in with OAuth (MCP authorization: RFC 9728 /
+                                       # 8414 metadata, code + PKCE S256, dynamic registration): you approve each
+                                       # client in CarlEgid's interface, for days you choose; revoke in Settings.
+                                       # API keys keep working. docs/CLIENTS.md "Signing in with OAuth"
+    http_oauth_access_minutes: 15      # how long an access token lives (1-1440); the client refreshes it
+    http_public_url: ""                # with http_allow_network: the https address of a TLS proxy in front of it
+                                       # (OAuth over the network needs it: tokens never travel in clear)
+    http_approve_url: ""               # where you approve a client ("" = CarlEgid's interface on this computer)
+  mcp_bridge:                       # MCP connectors (section mcp_servers below)
     reconnect: true                    # a connected server that stops is started again (after 1, 2, 4... s); its tools
                                        # are removed while it is down. false = they stay removed until a reload
     reconnect_attempts: 6              # starts in a row that end quickly before giving up (the state shows the error)

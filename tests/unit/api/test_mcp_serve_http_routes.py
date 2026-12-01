@@ -20,7 +20,7 @@ def test_the_http_settings_and_the_read_only_listing(isolated_settings):
     with _client() as client:
         answer = _ok(client.get("/api/mcp-serve/tools"))
         assert answer["http"] == {"enabled": False, "host": "127.0.0.1", "port": 8789, "origins": [],
-                                  "allow_network": False, "sessions": 8}
+                                  "allow_network": False, "sessions": 8, "oauth": False, "public_url": ""}
         services = client.app.state.services
         services.settings.integrations["mcp_serve"] = {"tools": ["read_file", "write_file"],
                                                        "allow_modifying": ["write_file"], "http": True,

@@ -3,7 +3,7 @@
  * the backups): webhooks, Home Assistant, home safety, pull request reviews, plugins, news sources, the mail
  * account's sign-in, chat channels, remote access, nightly batch jobs, Artifacts (pages asking CarlEgid / reading
  * connectors: per artifact or never), the Hugging Face token of the Model Hub (UNS-D1, built and off; its module loads
- * when Settings opens, in its place). Each appears only when its feature runs in the profile
+ * when Settings opens, in its place), the MCP clients signed in with OAuth (MCPP-C4, loaded the same way). Each appears only when its feature runs in the profile
  * (state/features.js; I217); the mail sign-in (mail tools of the core) always, and only for an oauth2 account.
  */
 
@@ -36,6 +36,7 @@ const SECTIONS = [
   ["automations", renderBatchJobs],                // nightly batch jobs: "process this folder tonight"
   [null, renderArtifactSettings],                  // Artifacts: pages asking CarlEgid / reading connectors
   [null, renderHubToken],                          // the Model Hub's Hugging Face token (UNS-D1: off by default)
+  ["mcp", renderMcpGrants],                        // MCP clients signed in with OAuth (MCPP-C4: off by default)
 ];
 
 /** Settings > Hugging Face token: hub_token_settings.js loaded now, drawn in this place (nothing at start-up). */
@@ -43,6 +44,13 @@ function renderHubToken(body, client) {
   const place = el("div.hub-token-settings");
   body.append(place);
   import("./hub_token_settings.js").then((m) => m.renderHubTokenSettings(place, client)).catch(() => place.remove());
+}
+
+/** Settings > MCP clients signed in with OAuth: mcp_approval.js loaded the same way, shown only while on or one is left. */
+function renderMcpGrants(body, client) {
+  const place = el("div.mcp-oauth-grants");
+  body.append(place);
+  import("./mcp_approval.js").then((m) => m.renderMcpGrants(place, client)).catch(() => place.remove());
 }
 
 /** Renders the owner's integration sections of the features that run (`on(feature)`). */
