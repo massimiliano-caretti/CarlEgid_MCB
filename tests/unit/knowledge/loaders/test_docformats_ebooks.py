@@ -429,6 +429,31 @@ def test_djvu_page_texts_parses_the_page_expressions():
         assert parse(data) is None, data
 
 
+def test_djvu_pages_without_text_are_never_sent_whole_to_the_ocr_engine(tmp_path):
+    # A scanned DjVu now lists every page without text; the OCR engine cannot open a .djvu (it is not an image and
+    # its pages are not rendered), so nothing is read instead of sending the whole file to Tesseract or the vision model
+    from engine.knowledge import ocr as ocr_module
+
+    calls = []
+
+    class Recording(ocr_module.DocumentOcr):
+        async def engine(self):
+            return ocr_module.OcrEngine(ocr_module.TESSERACT)
+
+        async def _read_image(self, name, image):
+            calls.append(image)
+            return "text that is long enough to be kept"
+
+    path = tmp_path / "scan.djvu"
+    path.write_bytes(b"AT&TFORM")
+    assert not ocr_module.renders_pages(path) and ocr_module.renders_pages(tmp_path / "a.PDF")
+    texts, status = asyncio.run(Recording().read(path, [1, 2, 3]))
+    assert texts == {} and status == ocr_module.OCR_DONE and calls == []
+    image = tmp_path / "photo.png"
+    image.write_bytes(b"png")
+    assert asyncio.run(Recording().read(image, None))[0] == {1: "text that is long enough to be kept"}
+
+
 @pytest.mark.skipif(format_programs.find_program("mupdf") is None, reason="MuPDF (mutool) not installed")
 def test_mutool_pages_fallback(tmp_path):
     epub = make_epub(tmp_path / "source.epub", EPUB3_OPF, EPUB3_FILES)

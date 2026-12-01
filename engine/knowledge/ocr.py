@@ -217,7 +217,8 @@ class DocumentOcr:
         texts: dict[int, str] = {}
         is_pdf = path.suffix.lower() == ".pdf"
         is_comic = path.suffix.lower() in COMIC_EXTENSIONS
-        wanted = pages if is_pdf or is_comic else [1]
+        # Only an image file is read whole: a DjVu or XPS file is not an image an OCR engine can open
+        wanted = pages if renders_pages(path) else [1] if is_image(path) else []
         with tempfile.TemporaryDirectory(prefix="carlegid-index-ocr-") as tmp:
             # Comics (cbz / cbr / cb7 / cbt): the page images, safely extracted once (engine/knowledge/loaders/ebooks.py)
             comic_pages = await asyncio.to_thread(comic_page_images, path, Path(tmp)) if is_comic and wanted else []
@@ -250,6 +251,11 @@ INDEXED_IMAGE_EXTENSIONS = IMAGE_EXTENSIONS - {".gif"}
 
 def is_image(path: Path) -> bool:
     return path.suffix.lower() in INDEXED_IMAGE_EXTENSIONS
+
+
+def renders_pages(path: Path) -> bool:
+    """Whether OCR can read this file's pages one by one: PDF pages (pdftoppm) and comic page images."""
+    return path.suffix.lower() == ".pdf" or path.suffix.lower() in COMIC_EXTENSIONS
 
 
 def missing_programs(pdf_pages_waiting: bool) -> list[tuple[str, str]]:

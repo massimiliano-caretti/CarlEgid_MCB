@@ -86,6 +86,13 @@ in the citations.
 
 Result: `extractor == "djvutxt"`, sections "page 1" and "page 3" with their exact text, and `pages_without_text == [2, 4]`.
 
+Follow-up found in review: a DjVu without any text layer (a common scanned book) now lists all its pages as pages
+without text, and the knowledge index used to hand such a file whole to the OCR engine, which cannot open a .djvu
+(Tesseract fails; the vision model would get the raw file as an "image"). `engine/knowledge/ocr.py` now reads page
+lists only of PDFs and comics (`renders_pages`) and reads only image files whole, and `index_build._load` skips OCR
+for the other formats (DjVu, XPS). Such a file is reported "no text found (djvutxt)", as before. Rendering DjVu
+pages for OCR (`ddjvu`) would be a separate feature.
+
 Two more checks:
 - The real program's output with UTF-8, quotes, backslashes, brackets and tabs was parsed the same way, with and
   without `-escape`.
