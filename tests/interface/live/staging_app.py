@@ -78,6 +78,42 @@ def held(path: str | os.PathLike, what: str, wait_s: float | None = None):
         handle.close()
 
 
+@contextlib.contextmanager
+def held_all(locks: list[tuple[str | os.PathLike, str]], wait_s: float | None = None):
+    """
+    Exclusive flocks on every (path, what) of `locks`, taken together: while one is busy none is kept, so a run
+    waiting for the GPU never sits on the staging copy (and the other way round). TimeoutError after wait_s seconds.
+    """
+    deadline = time.monotonic() + (lock_wait_s() if wait_s is None else wait_s)
+    handles = []
+    for path, _ in locks:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        handles.append(open(path, "a"))                            # noqa: SIM115 - closed below
+    try:
+        while True:
+            taken, busy = [], None
+            for handle, (path, what) in zip(handles, locks):
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    taken.append(handle)
+                except BlockingIOError:
+                    busy = (path, what)
+                    break
+            if busy is None:
+                break
+            for handle in taken:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"the {busy[1]} lock {busy[0]} is still held by another run")
+            time.sleep(5)
+        yield
+    finally:
+        for handle in handles:
+            with contextlib.suppress(OSError):
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            handle.close()
+
+
 def scratch() -> bool:
     return os.environ.get("CARLEGID_STAGING_SCRATCH") == "1"
 

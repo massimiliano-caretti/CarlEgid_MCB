@@ -354,7 +354,6 @@ def test_a_branch_not_checked_out_has_no_fix_and_a_pr_never_runs_tests(services,
 
 
 @needs_git
-@needs_git
 def test_a_chat_on_auto_is_reviewed_with_a_real_model(services, tmp_path, monkeypatch):
     """A chat on Auto ("auto" names no model): the reviewers of /review, /review-branch and /security-review run on
     the chat's real model (here the default one), never on "auto" (2026-12-01: every reviewer failed with "no model
@@ -379,6 +378,7 @@ def test_a_chat_on_auto_is_reviewed_with_a_real_model(services, tmp_path, monkey
     assert seen == [services.settings.ollama.default_model] * 2
 
 
+@needs_git
 def test_nothing_to_review(services, tmp_path):
     from engine.coding.strategies.review_panel import review_panel
 

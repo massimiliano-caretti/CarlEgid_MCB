@@ -23,7 +23,8 @@ Two opt-in test modules in `tests/interface/live/` drive the real web interface 
 
 `test_slash_commands_staging.py` uses the fake Ollama of the fresh-install check (scripted tool calls by marker):
 no model, no GPU. `test_slash_commands_model.py` points the proxy at the real Ollama with `qwen3.5:4b` (installed),
-holds the **GPU lock** for the module, waits while someone chats on the live CarlEgid (`/api/chat-active/all`,
+holds the **GPU lock** for the module (taken together with the staging lock: while one is busy neither is kept, so
+the run never sits on the staging copy waiting for the GPU), waits while someone chats on the live CarlEgid (`/api/chat-active/all`,
 read only), checks again before each step and skips the steps that would start after 25 minutes; at the end it
 unloads `qwen3.5:4b` only if this run loaded it and nobody chats. `CARLEGID_STAGING_MODEL_DRY=1` runs the model
 steps against the fake (proves the commands start and stop cleanly without a GPU).
@@ -35,7 +36,7 @@ Each run writes `results.md` / `results.json` (the pass / fail table) and the sc
     CARLEGID_TESTS_STAGING_MODEL=1 CARLEGID_STAGING_LOCK=<staging.lock> CARLEGID_GPU_LOCK=<gpu.lock> \
         python -m pytest -q tests/interface/live/test_slash_commands_model.py
 
-Both are skipped in the default run.
+Both are skipped in the default run, which writes no results table.
 
 ## What it found (fixed)
 

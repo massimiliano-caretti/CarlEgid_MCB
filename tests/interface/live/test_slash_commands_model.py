@@ -32,7 +32,7 @@ playwright = pytest.importorskip("playwright.sync_api")
 
 from tests.interface.live.conftest import shots_folder  # noqa: E402
 from tests.interface.live.staging_app import (  # noqa: E402
-    CHAT_MODEL, REAL_OLLAMA, StagingApp, gpu_lock, held, live_chats_active, staging_lock, wait_no_live_chat,
+    CHAT_MODEL, REAL_OLLAMA, StagingApp, gpu_lock, held, held_all, live_chats_active, staging_lock, wait_no_live_chat,
 )
 from tests.interface.live.test_slash_commands_staging import (  # noqa: E402
     BOX, TOP, close_dialog, conversation_id, dialog, new_context, open_app, shot, slash, toast,
@@ -77,25 +77,26 @@ def app(tmp_path_factory):
         import shutil
         shutil.rmtree(base)
     base.mkdir(parents=True)
-    with held(staging_lock(), "staging"):
-        if DRY:
+    if DRY:
+        with held(staging_lock(), "staging"):
             staging = StagingApp(base)
             try:
                 yield staging.start()
             finally:
                 staging.stop()
-            return
-        with held(gpu_lock(), "GPU"):
-            if not wait_no_live_chat():
-                pytest.skip("someone is chatting on the live CarlEgid: the GPU is theirs")
-            loaded_before = ollama_loaded()
-            STATE["gpu_since"] = time.monotonic()
-            staging = StagingApp(base, real_model=True)
-            try:
-                yield staging.start()
-            finally:
-                staging.stop()
-                unload_if_ours(loaded_before)
+        return
+    # both locks taken together: never the staging copy held while waiting for the GPU (nor the other way round)
+    with held_all([(staging_lock(), "staging"), (gpu_lock(), "GPU")]):
+        if not wait_no_live_chat():
+            pytest.skip("someone is chatting on the live CarlEgid: the GPU is theirs")
+        loaded_before = ollama_loaded()
+        STATE["gpu_since"] = time.monotonic()
+        staging = StagingApp(base, real_model=True)
+        try:
+            yield staging.start()
+        finally:
+            staging.stop()
+            unload_if_ours(loaded_before)
 
 
 @pytest.fixture(scope="module")

@@ -27,11 +27,16 @@ def shots_folder() -> Path:
     return folder
 
 
+def opted_in() -> bool:
+    """A staging run was asked for: a default run (every check skipped) writes no table."""
+    return "1" in (os.environ.get("CARLEGID_TESTS_STAGING"), os.environ.get("CARLEGID_TESTS_STAGING_MODEL"))
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if "tests/interface/live" not in str(item.fspath).replace(os.sep, "/"):
+    if not opted_in() or "tests/interface/live" not in str(item.fspath).replace(os.sep, "/"):
         return
     if report.when == "call" or (report.when == "setup" and not report.passed):
         what = item.function.__doc__.strip().splitlines()[0] if item.function.__doc__ else item.name
