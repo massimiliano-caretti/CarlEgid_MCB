@@ -367,7 +367,9 @@ def create_app() -> FastAPI:
     from engine.core.platform.network import configure_vpn_access
     configure_vpn_access(getattr(settings.server, "vpn_access", True))     # peers of a private VPN (they still sign in)
     extension_origins = (settings.integrations.get("browser_extension") or {}).get("allowed_origins") or []
-    _add_v1_monitor(app, settings)                 # innermost: it sees the status the error handlers gave
+    from engine.app.warm_up import RoutesWarmGate
+    app.add_middleware(RoutesWarmGate)             # innermost, before the routing: the start-up's route walk awaited
+    _add_v1_monitor(app, settings)                 # next to innermost: it sees the status the error handlers gave
     # First the network gate (Host / Origin / who is asking), then CORS (added last = outermost: refusals have the
     # CORS headers too)
     app.add_middleware(NetworkGateMiddleware, interface_port=port, lan_access=lan_access,
