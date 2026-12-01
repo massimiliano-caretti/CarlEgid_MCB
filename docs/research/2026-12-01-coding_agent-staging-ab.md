@@ -100,8 +100,8 @@ ranking, so they are not measured. The CA-8 set is `02 03 17 19 22 23 24` (node 
 
 ### Dry runs
 
-`staging_ab.py run <arm> --dry-run` does everything but the turns (the bench gets `--list`). It was run for
-`t29-on-4b` (two `--set`, editor named) and `ca8-baseline-ranking` (a replaced file), see "Dry-run log" below.
+`staging_ab.py run <arm> --dry-run` does everything but the turns (the bench gets `--list`). See "Dry-run log" below:
+the full dry run could not get the shared staging lock today, so its parts were checked one by one.
 
 ## The arms (`python scripts/bench/staging_ab.py list`)
 
@@ -155,3 +155,26 @@ in every case.
 None yet: the arms wait for the free GPU. The results go here, with the report table, when they are measured.
 
 ## Dry-run log
+
+2026-12-01, worktree commit 379209fbf:
+
+- `staging_ab.py run t29-on-4b --dry-run` and `run ca8-baseline-ranking --dry-run` were queued on the shared
+  staging lock at 16:17. The lock was held by other staging runs (the T54 matrix on 8783/8785, then a queue of about
+  twenty others), so after 50 minutes the first one was ended by `timeout` (exit 124, killed while waiting: no staging
+  copy started, nothing written to `bench/arms.jsonl`) and the second one was stopped by hand. Its output was only
+  visible at exit, so stdout is now line-buffered (a queue's log shows "waiting for <lock>" and each task live).
+- The parts were then checked without a staging instance:
+  - every arm's task selection: `run_coding_bench.py ... --list` lists the 8 T29 tasks, the 5 x 2 micro
+    localization tasks and the 7 CA-8 tasks (budgets 300-1800 s);
+  - `export_source` for `ca8-baseline-ranking`: the exported ranking.py is byte-identical to `321aae3c7`'s and the
+    staging tool is copied in when the commit has none;
+  - `scripts/dev/staging.py create` (no start: no port, no model) with every arm's `--set` on an empty data folder:
+    `missing_sets` finds all of them in the merged configuration, ports 8783/8785, data_dir inside the staging
+    folder, and the engine's own loader (`get_settings`) reads architect_editor=on, editor_model=qwen3.5:9b,
+    localization_model_picks=False, repro_finish_gate=True, failing_test_prefetch=off, probe_nudge=off, and
+    `architect_editor.mode()` = on;
+  - tests/tooling/test_staging_ab.py (arms, commands, YAML sets, live-data refusal, export with a replaced file,
+    live-chat wait https/http, the bench paused by a live chat, report metrics) and
+    tests/unit/agents/strategy/test_models_architect_editor.py: pass.
+- Still to see on the first queued run: the staging engine start / stop through `staging_ab.py` itself (the queue's
+  first arm is its proof; exit 2 with the staging tool's message if it does not start).

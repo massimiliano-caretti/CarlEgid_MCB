@@ -421,6 +421,8 @@ def main(argv: list[str] | None = None) -> int:
         import staging_ab_report
 
         return staging_ab_report.main(Path(args.root).expanduser().resolve(), args.arms, args.json)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)            # a queue's log file shows the waits and tasks live
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(3))      # `timeout` / the queue: the staging copy is stopped
     try:
         return run_arm(args)
