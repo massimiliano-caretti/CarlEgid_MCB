@@ -117,6 +117,80 @@ def test_convert_graphic_turns_the_real_files_into_png_and_ora(services, tmp_pat
 
 
 # --------------------------------------------------------------------------- #
+# xcf -> kra / ora: GIMP's modes the way Krita draws them (engine/formats/graphics/xcf_krita.py)
+# --------------------------------------------------------------------------- #
+
+# Krita 5.2.11's export of each converted fixture against GIMP 3.2.8's, in levels (the A/B of T44, 2026-12-01):
+# before the change blend_modes 41 (its legacy overlay column 21 / 20), half_float_mask 3, group_offsets 61 / 60;
+# after it the legacy overlay columns are 0, group_offsets.kra is 1 (a linear-light document). What stays is what
+# Krita cannot draw in one document space: GIMP's per-layer spaces in a file that mixes legacy and 2.10+ modes, and
+# every linear-light composite in OpenRaster (no colour space); the conversion names those layers.
+KRITA_AGAINST_GIMP = {("blend_modes", "kra"): 41, ("blend_modes", "ora"): 41, ("half_float_mask", "kra"): 3,
+                      ("half_float_mask", "ora"): 3, ("group_offsets", "kra"): 2, ("group_offsets", "ora"): 60}
+
+
+def convert_for_krita(services, name: str, fmt: str):
+    from engine.tools.framework.base import ToolContext
+    from engine.tools.media.graphics import ConvertGraphicTool
+
+    async def emit(event):
+        return None
+
+    context = ToolContext(conversation_id="realfile-graphics", model_name="m", services=services, emit=emit)
+    result = asyncio.run(ConvertGraphicTool().run({"path": str(FIXTURES / "gimp" / f"{name}.xcf"), "format": fmt},
+                                                  context))
+    assert result.ok, result.output
+    return result.files[0], result.output
+
+
+def legacy_overlay_columns(image) -> np.ndarray:
+    """The column of blend_modes.xcf's OVERLAY-LEGACY layer (the 12th of 16, 8 pixels wide, after NORMAL..ADDITION
+    and NORMAL-LEGACY..SCREEN-LEGACY)."""
+    return pixels(image)[:, 8 * 12:8 * 13]
+
+
+def test_xcf_to_kra_and_ora_keep_gimps_modes_for_krita(services):
+    from engine.formats.graphics.layered import composite_image, read_kra, read_ora
+    from engine.formats.graphics.layered.model import LEGACY_SOFT_LIGHT
+
+    for name in ("blend_modes", "half_float_mask", "group_offsets"):
+        gimp = Image.open(FIXTURES / "gimp" / f"{name}.gimp.png")
+        for fmt in ("kra", "ora"):
+            path, output = convert_for_krita(services, name, fmt)
+            image = (read_kra if fmt == "kra" else read_ora)(path)
+            assert max_difference(image.merged, gimp) <= 2, (name, fmt)       # the file's merged image is GIMP's
+            if name == "blend_modes":
+                legacy = [layer for layer in image.layers if layer.name == "OVERLAY-LEGACY"][0]
+                assert legacy.blend == LEGACY_SOFT_LIGHT
+                assert "Krita draws 8 layer(s) differently from GIMP, up to 41 levels" in output
+                assert "Base" not in output.split("differently from GIMP")[1].split("\n")[0]    # opaque: any space
+            if (name, fmt) == ("group_offsets", "kra"):
+                assert image.info["colour space"] == "RGBA16" and image.info["linear light"]
+                assert "16-bit linear-light document" in output and "differently from GIMP" not in output
+                image.merged = None
+                assert max_difference(composite_image(image)[0], gimp) <= 2      # read back in linear light
+    path, output = convert_for_krita(services, "blend_modes", "ora")
+    assert "krita:soft_light_pegtop_delphi" in output and "other OpenRaster readers draw it as normal" in output
+
+
+@pytest.mark.skipif(shutil.which("krita") is None, reason="Krita is not installed")
+@pytest.mark.parametrize("name,fmt", sorted(KRITA_AGAINST_GIMP))
+def test_krita_draws_the_converted_xcf_like_gimp(services, visible_folder, name, fmt):
+    path, _ = convert_for_krita(services, name, fmt)
+    source = visible_folder / path.name
+    shutil.copy(path, source)
+    rendered = visible_folder / "rendered.png"
+    subprocess.run([shutil.which("krita"), "--nosplash", "--export", "--export-filename", str(rendered), str(source)],
+                   capture_output=True, timeout=300)
+    assert rendered.is_file(), "Krita did not export the file"
+    gimp = Image.open(FIXTURES / "gimp" / f"{name}.gimp.png")
+    assert max_difference(Image.open(rendered), gimp) <= KRITA_AGAINST_GIMP[(name, fmt)]
+    if name == "blend_modes":
+        difference = np.abs(legacy_overlay_columns(Image.open(rendered)) - legacy_overlay_columns(gimp))
+        assert int(difference.max()) <= 1                                   # was 21: GIMP's soft light, not Krita's
+
+
+# --------------------------------------------------------------------------- #
 # Live: Krita and GIMP
 # --------------------------------------------------------------------------- #
 
