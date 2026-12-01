@@ -9,6 +9,9 @@ per-machine tuning.json that `training_backend: auto` reads (lora_tuning.py).
     ~/miniforge3/bin/python scripts/training/lora_backend_bench.py --model <HF folder> \
         --unsloth-python ~/.unsloth/studio/unsloth_studio/bin/python --out data/training/tuning.json
 
+I213 A5 ablation: --optimizer adamw | 8bit | paged_8bit and --alloc expandable | default (rows written to their own
+--out, never into the tuning.json `auto` reads).
+
 The GPU is shared, so before each backend it waits while a chat is in progress (CarlEgid's /api/chat-active/all),
 while another compute process holds the GPU busy (ComfyUI), and while the GPU is hot (the thermal ladder of the
 training guard: pause at 5 °C from the slowdown temperature, stop at 2 °C); it can ask CarlEgid to release its idle
@@ -36,6 +39,8 @@ DEFAULT_OUT = ROOT / "data" / "training" / "tuning.json"
 CarlEgid = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")      # TLS or not, as server.tls set it
 WORRY_HEADROOM_C, FEAR_HEADROOM_C = 5, 2          # engine/assistant/personality/reflexes.py HEAT_HEADROOM_C
 WAIT_S, MAX_WAIT_S = 15, 1800
+OPTIMIZERS = ("adamw", "8bit", "paged_8bit")     # lora_bench_child.py --optimizer
+ALLOCATORS = ("expandable", "default")
 
 
 # --------------------------------------------------------------------------- #
@@ -159,16 +164,33 @@ class PeakSampler(threading.Thread):
 # Runs
 # --------------------------------------------------------------------------- #
 
-def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> dict:
+def child_command(python: str, backend: str, args, data: Path, limit_c: int) -> list[str]:
     command = [python, str(HERE / "lora_bench_child.py"), "--backend", backend, "--model", args.model,
                "--data", str(data), "--method", args.method, "--seq", str(args.seq), "--rank", str(args.rank),
                "--seed", str(args.seed), "--warmup", str(args.warmup), "--steps", str(args.steps),
                "--max-temp", str(limit_c - FEAR_HEADROOM_C), "--full-layers", str(args.full_layers),
-               "--offload-layers", str(args.offload_layers), "--dropout", str(args.dropout)]
+               "--offload-layers", str(args.offload_layers), "--dropout", str(args.dropout),
+               "--optimizer", getattr(args, "optimizer", "adamw")]
     if backend == "carlegid_triton":
         command += ["--kernels", args.kernels or "kept", "--base-dtype", args.base_dtype]
-    env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONNOUSERSITE": "1",
-           "UNSLOTH_DISABLE_STATISTICS": "1", "PYTORCH_ALLOC_CONF": "expandable_segments:True"}
+    return command
+
+
+def child_env(args, environ: dict | None = None) -> dict:
+    """The child's environment: offline, and the allocator of --alloc (expandable segments, what the worker sets on
+    NVIDIA, or PyTorch's default allocator: both variable names removed)."""
+    env = {**(os.environ if environ is None else environ), "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+           "PYTHONNOUSERSITE": "1", "UNSLOTH_DISABLE_STATISTICS": "1"}
+    env.pop("PYTORCH_CUDA_ALLOC_CONF", None)
+    if getattr(args, "alloc", "expandable") == "expandable":
+        env["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
+    else:
+        env.pop("PYTORCH_ALLOC_CONF", None)
+    return env
+
+
+def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> dict:
+    command, env = child_command(python, backend, args, data, limit_c), child_env(args)
     started = time.time()
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
                                cwd=str(args.work))
@@ -188,6 +210,7 @@ def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> di
         row["kernels"] = json.loads(lines[0])["kernels"]
     if backend == "carlegid_triton":
         row["base_dtype"] = args.base_dtype
+    row.update(optimizer=getattr(args, "optimizer", "adamw"), alloc=getattr(args, "alloc", "expandable"))
     row.update(smi_peak_mb=sampler.peak_mb, max_temp_c=sampler.max_temp, sm_clock_mhz=sampler.median_clock(),
                wall_s=round(time.time() - started, 1))
     return row
@@ -195,9 +218,11 @@ def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> di
 
 def variant(row: dict) -> tuple:
     """What tells two rows of one backend apart (carlegid_triton: its kernels and the dtype of norms / embeddings;
-    any backend: how many layers were not recomputed, the LoRA dropout, how many layer inputs waited in RAM)."""
+    any backend: how many layers were not recomputed, the LoRA dropout, how many layer inputs waited in RAM, the
+    optimizer and the allocator)."""
     return (row.get("backend"), tuple(sorted(row.get("kernels") or [])), row.get("base_dtype") or "",
-            int(row.get("full_layers") or 0), float(row.get("dropout") or 0.0), int(row.get("offload_layers") or 0))
+            int(row.get("full_layers") or 0), float(row.get("dropout") or 0.0), int(row.get("offload_layers") or 0),
+            row.get("optimizer") or "adamw", row.get("alloc") or "expandable")
 
 
 def hardware_facts(python: str):
@@ -226,6 +251,12 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
                              "last layer's with none kept, none with layers kept)")
     parser.add_argument("--base-dtype", default="compute", choices=("fp32", "compute"),
                         help="carlegid_triton, QLoRA: norms / embeddings in fp32 (as peft prepares them) or bf16")
+    parser.add_argument("--optimizer", default="adamw", choices=OPTIMIZERS,
+                        help="I213 A5 ablation: torch AdamW (the bench's default), bitsandbytes' 8-bit AdamW (the "
+                             "worker's training_optimizer 8bit) or its paged variant (paged_8bit)")
+    parser.add_argument("--alloc", default="expandable", choices=ALLOCATORS,
+                        help="I213 A5 ablation: expandable segments (what the worker sets on NVIDIA) or PyTorch's "
+                             "default caching allocator")
     parser.add_argument("--cool-c", type=int, default=60, help="wait until the GPU is this cool before each backend "
                         "(0 = no wait): a hot laptop GPU runs at a lower clock and would bias the later backends")
     parser.add_argument("--timeout", type=int, default=900)
@@ -235,6 +266,9 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     parser.add_argument("--rows", default="", help="also write every row (with step times) to this JSON file")
     parser.add_argument("--merge", action="store_true", help="keep the rows of other backends already in --out")
     args = parser.parse_args(argv)
+    if (args.optimizer, args.alloc) != ("adamw", "expandable") and Path(args.out) == DEFAULT_OUT:
+        parser.error("an optimizer / allocator ablation writes its own --out: the tuning.json `auto` reads holds the "
+                     "worker's settings only")
     import lora_tuning
     args.work = Path(args.work or Path(args.out).parent / "bench_work")
     args.work.mkdir(parents=True, exist_ok=True)

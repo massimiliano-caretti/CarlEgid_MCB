@@ -6,7 +6,7 @@ use_liger_kernel does), CarlEgid's chunked loss for carlegid, CarlEgid's kernels
 
 Every backend gets the same: base model, token batches (lora_bench_data.py), rank / alpha, no dropout, the seven
 projections adapted, the LoRA A matrices re-initialised from the same seed per module NAME (so the curves are
-comparable across loaders and peft versions), AdamW at a constant learning rate, bf16 autocast, gradient
+comparable across loaders and peft versions), AdamW (or --optimizer's 8-bit one) at a constant learning rate, bf16 autocast, gradient
 checkpointing (on every layer, or on all but the last --full-layers). Printed result (one JSON line): per-step losses and times, trained tokens/s over the measured
 steps (after the warm-up ones), torch peak allocated / reserved memory.
 """
@@ -83,6 +83,19 @@ def loss_of(args, model, inputs, torch):                  # pragma: no cover - n
     return model(**inputs).loss
 
 
+def make_optimizer(kind: str, params: list, lr: float, torch):
+    """adamw: torch's AdamW; 8bit / paged_8bit: bitsandbytes' 8-bit AdamW (what the HF Trainer builds for the worker's
+    adamw_bnb_8bit / paged_adamw_8bit), the same betas, eps and weight decay as torch's defaults."""
+    if kind == "adamw":
+        return torch.optim.AdamW(params, lr=lr)
+    import bitsandbytes
+    if kind == "8bit":
+        return bitsandbytes.optim.AdamW8bit(params, lr=lr, weight_decay=1e-2)
+    if kind == "paged_8bit":
+        return bitsandbytes.optim.PagedAdamW8bit(params, lr=lr, weight_decay=1e-2)
+    raise ValueError(f"optimizer {kind}: adamw, 8bit or paged_8bit")
+
+
 def tensors(batch: list[dict], pad: int, torch) -> dict:
     width = max(len(item["input_ids"]) for item in batch)
     return {"input_ids": torch.tensor([i["input_ids"] + [pad] * (width - len(i["input_ids"])) for i in batch]),
@@ -103,7 +116,7 @@ def run(args) -> dict:                                     # pragma: no cover - 
     model = load(args, torch)
     adapted = reinit_lora(model, args.seed, torch)
     model.train()
-    optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr)
+    optimizer = make_optimizer(args.optimizer, [p for p in model.parameters() if p.requires_grad], args.lr, torch)
     torch.cuda.synchronize()
     torch.cuda.reset_peak_memory_stats()
     losses, times, tokens = [], [], []
@@ -136,7 +149,7 @@ def run(args) -> dict:                                     # pragma: no cover - 
             "torch_peak_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
             "torch_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20),
             "versions": versions(), "first_step_s": round(times[0], 3), "full_layers": args.full_layers,
-            "offload_layers": args.offload_layers, "dropout": args.dropout}
+            "offload_layers": args.offload_layers, "dropout": args.dropout, "optimizer": args.optimizer}
 
 
 def versions() -> dict:
@@ -176,6 +189,7 @@ def main(argv=None) -> int:                                # pragma: no cover
     parser.add_argument("--base-dtype", default="fp32", choices=("fp32", "compute"),
                         help="QLoRA: the non-quantized weights in fp32 (peft's preparation) or the compute dtype")
     parser.add_argument("--max-temp", type=int, default=0)
+    parser.add_argument("--optimizer", default="adamw", choices=("adamw", "8bit", "paged_8bit"))
     parser.add_argument("--prepare", help="write the token batches to this file and exit")
     parser.add_argument("--batch", type=int, default=2)
     parser.add_argument("--dropout", type=float, default=0.0, help="LoRA dropout (the worker's default is 0.05)")
