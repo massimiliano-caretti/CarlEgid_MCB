@@ -59,3 +59,39 @@ def test_the_verdict_needs_a_resume_after_step_one_and_the_soundtrack():
     silent["steps"]["probes"]["clip_ext2_audio.mp4"]["audio_codec"] = None
     assert run.verdict(silent) is False
     assert run.verdict({}) is False
+
+
+def test_staging_is_stopped_before_the_locks_are_released(tmp_path, monkeypatch):
+    """A failed start still stops staging, and does it while the staging lock is held (never after its release)."""
+    import fcntl
+
+    lock = tmp_path / "s.lock"
+    seen: dict = {}
+
+    class FakeStaging:
+        def __init__(self, stage, settings):
+            (stage / "data").mkdir(parents=True)
+
+        def start(self):
+            raise RuntimeError("the staging engine exited")
+
+        def stop(self):
+            with lock.open("a") as probe:
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    seen["held"] = False
+                except BlockingIOError:
+                    seen["held"] = True
+            return {"ports_free": True}
+
+    monkeypatch.setattr(run, "Staging", FakeStaging)
+    monkeypatch.setattr(run, "chats_active", lambda: [])
+    monkeypatch.setattr(run, "port_open", lambda port: False)
+    monkeypatch.setattr(run, "installed_models", lambda: {name: "x" for name in run.MODEL_FILES})
+    monkeypatch.setattr(run, "staging_settings", lambda stage, args: {})
+    out = tmp_path / "report.json"
+    code = run.main(["--stage", str(tmp_path / "stage"), "--staging-lock", str(lock), "--dry-run", "--out", str(out)])
+    report = json.loads(out.read_text())
+    assert code == 1 and "staging engine exited" in report["failed"]
+    assert seen == {"held": True} and report["stop"] == {"ports_free": True}
+    assert not (tmp_path / "stage" / "data").exists()

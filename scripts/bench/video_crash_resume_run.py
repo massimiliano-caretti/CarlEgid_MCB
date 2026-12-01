@@ -464,6 +464,16 @@ def verdict(report: dict) -> bool:
 # Main
 # --------------------------------------------------------------------------- #
 
+def stop_staging(staging: Staging, stage: Path, args, report: dict) -> None:
+    """Stops the staging engine and its ComfyUI, checks the ports and removes the staging data (--keep-data keeps it)."""
+    try:
+        report["stop"] = staging.stop()
+    except Exception as exc:                          # reported; the caller's own error is never hidden by this one
+        report["stop"] = {"error": f"{type(exc).__name__}: {exc}"}
+    if not args.keep_data:
+        shutil.rmtree(stage / "data", ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--stage", required=True, help="the staging folder (never inside data/)")
@@ -532,9 +542,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise NotStarted(f"{stage / 'data'} exists: a fresh staging data folder is required")
             stage.mkdir(parents=True, exist_ok=True)
             staging = Staging(stage, staging_settings(stage, args))
+            # LIFO: staging (engine, its ComfyUI and their VRAM) stops BEFORE the staging and GPU locks are released,
+            # whatever happens below; the next run in the queue never finds the ports or the GPU still taken
+            locks.callback(stop_staging, staging, stage, args, report)
             report["engine_start_s"] = staging.start()
             log(f"staging engine up on {staging.url} in {report['engine_start_s']} s")
             run = Run(staging, args, stage)
+            report["steps"] = run.report["steps"]          # filled step by step: a failed run still reports how far
             if args.dry_run:
                 report["v1_videos"] = run.client.get("/v1/videos")
                 conversation = run.client.create_conversation()
@@ -562,10 +576,8 @@ def main(argv: list[str] | None = None) -> int:
         report["failed"] = f"{type(exc).__name__}: {exc}"
         code = 1
     finally:
-        if staging is not None:
-            report["stop"] = staging.stop()
-            if not args.keep_data:
-                shutil.rmtree(stage / "data", ignore_errors=True)
+        if staging is not None and "stop" not in report:      # normally stopped already, inside the locks
+            stop_staging(staging, stage, args, report)
         report["minutes"] = round((time.monotonic() - began) / 60, 1)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")

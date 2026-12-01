@@ -79,7 +79,8 @@ are taken, or while less than 7000 MB of VRAM is free. `--release-idle` first as
 **idle** models (`POST /api/system/release`, as `lora_backend_bench.py --release`). A watcher checks for live chats
 every 5 s. When one starts, the script kills the staging ComfyUI, stops staging and exits 3. Whatever happens, the
 staging engine is stopped, a leftover staging ComfyUI is killed, ports 8783-8785 are checked free and the staging data
-folder is removed (`--keep-data` keeps it). Exit 0 = passed, 1 = failed (the report says where), 2 = not started.
+folder is removed (`--keep-data` keeps it), all before the staging and GPU locks are released. Exit 0 = passed,
+1 = failed (the report says how far it got), 2 = not started, 3 = yielded to a live chat, 4 = over the budget.
 The report is `<stage>/report.json`.
 
 Note: the staging engine uses the shared Ollama, like any staging engine. With `comfyui.free_llm_vram_before`

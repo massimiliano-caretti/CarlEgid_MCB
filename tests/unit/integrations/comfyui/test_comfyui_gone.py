@@ -111,3 +111,23 @@ def test_a_short_refusal_followed_by_an_answer_is_not_a_death(monkeypatch):
     client = _mock(monkeypatch, handler)
     still_running = asyncio.run(client.wait_for_outputs("p1", timeout_s=30, ended=lambda: False))
     assert still_running == [{"filename": "a.png"}]
+
+
+def test_a_comfyui_of_someone_else_answering_after_ours_died_is_not_reported_as_ended(tmp_path, monkeypatch):
+    """Ours exited, then another ComfyUI answers on the port: a refused connection gets the grace, not a failure."""
+    settings = ComfyUISettings(base_url="http://127.0.0.1:1", root_dir=tmp_path, python_executable=Path(sys.executable))
+    manager = ComfyUIServerManager(settings, tmp_path / "data" / "comfyui.log")
+
+    class Exited:
+        def poll(self):
+            return -9
+
+    manager._process = Exited()
+    assert manager.ended_here() is True
+
+    async def answers() -> bool:
+        return True
+
+    monkeypatch.setattr(manager, "is_running", answers)
+    asyncio.run(manager.ensure_running())
+    assert manager.ended_here() is False and manager.started_here() is False

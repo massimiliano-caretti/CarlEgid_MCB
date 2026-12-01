@@ -92,6 +92,8 @@ class ComfyUIServerManager:
     async def ensure_running(self, on_status=None) -> None:
         """Makes sure ComfyUI answers; starts it if needed."""
         if await self.is_running():
+            if self.ended_here():       # ours died and another ComfyUI answers on the port: not ours (ended_here False)
+                self._process = None
             return
         async with self._start_lock:
             if await self.is_running():
