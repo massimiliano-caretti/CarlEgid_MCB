@@ -46,14 +46,18 @@ def _preview_size(settings) -> tuple[int, int]:
 
 
 async def _run_program(context: ToolContext, command: list[str], readable: list[Path], writable: list[Path],
-                       timeout_s: float, label: str):
-    """A 3D program (blender, a slicer) in the task sandbox: network off, only the given paths, time limit."""
+                       timeout_s: float, label: str, env: dict[str, str] | None = None):
+    """
+    A 3D program (blender, a slicer) in the task sandbox: network off, only the given paths, time limit; env: extra
+    variables (a slicer's library and definition folders: engine/formats/mesh3d/programs.py slicer_environment).
+    """
     from engine.sandbox.core import PURPOSE_SCRIPT, plan_for, run_sandboxed
 
     program = Path(command[0]).resolve()
     plan = plan_for(context, purpose=PURPOSE_SCRIPT, readable=[*readable, program.parent.parent], writable=writable,
                     cwd=context.workspace, network=False, include_project=False, timeout_s=timeout_s)
-    return await run_sandboxed(plan, command, context.workspace, timeout_s, workspace=context.workspace, label=label)
+    return await run_sandboxed(plan, command, context.workspace, timeout_s, extra_env=env or None,
+                               workspace=context.workspace, label=label)
 
 
 async def inspect_3d(path: Path, context: ToolContext, preview: bool = True) -> ToolResult:
@@ -242,7 +246,8 @@ class Create3DModelTool(Tool):
 
     @staticmethod
     async def _slice(model: Path, target: Path, files: list[Path], context: ToolContext, settings) -> str:
-        from engine.formats.mesh3d.programs import INSTALL_SLICER, find_slicer, slicer_command
+        from engine.formats.mesh3d.programs import (INSTALL_SLICER, find_slicer, finish_gcode, slicer_command,
+                                                    slicer_environment)
 
         found = find_slicer(settings.slicer)
         if not found:
@@ -252,12 +257,14 @@ class Create3DModelTool(Tool):
         if isinstance(command, str):
             return f"No G-code: {command}."
         await context.status(msg("Slicing the model for printing"))
-        readable = [model] + ([Path(settings.slicer_config)] if settings.slicer_config else [])
+        env, folders = slicer_environment(kind, executable, settings.slicer_config)
+        readable = [model] + ([Path(settings.slicer_config)] if settings.slicer_config else []) + folders
         run = await _run_program(context, command, readable, [target.parent], float(settings.slicer_timeout_s),
-                                 f"slice {model.name}")
+                                 f"slice {model.name}", **({"env": env} if env else {}))
         produced = target if target.is_file() else next(iter(sorted(target.parent.glob(f"{model.stem}*.gcode"))), None)
         if run.code == 0 and produced is not None:
             files.append(produced)
             note = "" if settings.slicer_config else " with the slicer's default profile (set model3d.slicer_config for your printer)"
-            return f"G-code {produced.name} sliced by {Path(executable).name}{note}."
+            warning = await asyncio.to_thread(finish_gcode, kind, produced)
+            return f"G-code {produced.name} sliced by {Path(executable).name}{note}." + (f" {warning}" if warning else "")
         return f"The slicer failed: {truncate(run.output.strip(), 800)}"

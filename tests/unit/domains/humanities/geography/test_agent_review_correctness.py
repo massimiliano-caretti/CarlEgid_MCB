@@ -148,7 +148,7 @@ def _slice(services, tmp_path, monkeypatch, kind, profile, arguments):
     monkeypatch.setattr(programs, "find_slicer", lambda configured="": (kind, f"/opt/{kind}/slicer"))
     commands = []
 
-    async def sandboxed(context, command, readable, writable, timeout_s, label):
+    async def sandboxed(context, command, readable, writable, timeout_s, label, env=None):   # env: CuraEngine's paths
         commands.append(list(command))
         if kind == "orca":
             folder = Path(command[command.index("--outputdir") + 1])
