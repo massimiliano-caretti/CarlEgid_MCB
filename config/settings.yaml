@@ -2278,7 +2278,7 @@ integrations:
     http_public_url: ""                # with http_allow_network: the https address of a TLS proxy in front of it
                                        # (OAuth over the network needs it: tokens never travel in clear)
     http_approve_url: ""               # where you approve a client ("" = CarlEgid's interface on this computer)
-  mcp_bridge:                       # MCP connectors (section mcp_servers below)
+  mcp_bridge:                         # MCP connectors (section mcp_servers below)
     reconnect: true                    # a connected server that stops is started again (after 1, 2, 4... s); its tools
                                        # are removed while it is down. false = they stay removed until a reload
     reconnect_attempts: 6              # starts in a row that end quickly before giving up (the state shows the error)

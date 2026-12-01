@@ -198,6 +198,25 @@ def test_no_scope_asked_lets_the_owner_choose(server):
     assert store.view(request_id)["scopes_allowed"] == ["mcp:read", "mcp:full"]
 
 
+def test_the_owner_may_always_grant_less_than_asked(server):
+    store, _ = server
+    client_id = _register(store)
+    request_id = store.begin(_params(client_id, scope="mcp:full"), RESOURCE)
+    view = store.view(request_id)
+    assert view["scopes_requested"] == ["mcp:full"] and view["scopes_allowed"] == ["mcp:read", "mcp:full"]
+    code = _query(store.decide(request_id, True, "mcp:read"))["code"]
+    answer = store.token({"grant_type": "authorization_code", "code": code, "client_id": client_id,
+                          "redirect_uri": REDIRECT, "code_verifier": VERIFIER, "resource": RESOURCE})
+    assert answer["scope"] == "mcp:read" and store.introspect(answer["access_token"])["read_only"] is True
+
+
+def test_the_client_name_loses_control_and_format_characters(server):
+    store, _ = server
+    answer = store.register({"client_name": "Good\u202eliveR\u200b\n", "redirect_uris": [REDIRECT]})
+    assert answer["client_name"] == "GoodliveR"
+    assert store.register({"client_name": "\u202e\u2066", "redirect_uris": [REDIRECT]})["client_name"] == "MCP client"
+
+
 # --------------------------------------------------------------------------- the token endpoint
 
 def test_the_code_flow_gives_audience_bound_tokens(server):

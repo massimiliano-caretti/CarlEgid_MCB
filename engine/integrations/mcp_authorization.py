@@ -42,6 +42,7 @@ import secrets
 import tempfile
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -147,13 +148,21 @@ def with_params(uri: str, params: dict[str, str]) -> str:
 
 
 def _clean_name(value: Any) -> str:
-    text = CONTROL.sub("", str(value or "")).strip()
+    """The client's own name for the owner's dialog: no control or format characters (a right-to-left override could
+    show another name than the one written)."""
+    text = "".join(char for char in CONTROL.sub("", str(value or "")) if unicodedata.category(char) != "Cf").strip()
     return text[:MAX_NAME_CHARS] or "MCP client"
 
 
 def _scopes(text: str) -> list[str]:
     asked = set(str(text or "").split())
     return [scope for scope in SCOPES if scope in asked]
+
+
+def _allowed(asked: list[str]) -> list[str]:
+    """What the owner may grant: never more than asked (nothing asked: either), and always read-only, the narrower
+    one (RFC 6749 3.3: the server may grant less than asked; the client reads the granted scope in the answer)."""
+    return [scope for scope in SCOPES if scope == SCOPE_READ or not asked or scope in asked]
 
 
 class McpAuthorization:
@@ -315,7 +324,7 @@ class McpAuthorization:
             request_id = secrets.token_urlsafe(24)
             self.pending[request_id] = {
                 "client_id": client["client_id"], "redirect_uri": redirect, "redirect_given": given is not None,
-                "state": state, "challenge": challenge, "allowed": asked or list(SCOPES), "asked": asked,
+                "state": state, "challenge": challenge, "allowed": _allowed(asked), "asked": asked,
                 "resource": resource, "expires": now + REQUEST_TTL_S}
         return request_id
 
