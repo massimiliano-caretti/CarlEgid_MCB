@@ -15,22 +15,35 @@ import uuid
 
 CONTEXT = ssl._create_unverified_context()
 CODE_WORD = "PELICAN-4471"
-LIVE_ENGINE = "http://127.0.0.1:8780"               # only asked whether someone chats: the GPU is theirs first
+# Only asked whether someone chats (the GPU is theirs first): over https or plain http, as server.tls set it
+LIVE_ENGINE = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")
 YIELD_POLL_S = 15
 
 
 def yield_to_live_chat() -> None:
     """Waits while a person chats on the live CarlEgid (the shared GPU is theirs); never touches the live engine."""
     while True:
-        try:
-            with urllib.request.urlopen(LIVE_ENGINE + "/api/chat-active/all", timeout=5, context=CONTEXT) as response:
-                active = json.loads(response.read() or b"{}").get("conversation_ids") or []
-        except (urllib.error.URLError, OSError, ValueError):
-            return                                  # the live engine is not running: nobody chats
+        active = live_chats()
         if not active:
             return
         print(f"  waiting: {len(active)} chat(s) in progress on the live CarlEgid", flush=True)
         time.sleep(YIELD_POLL_S)
+
+
+def live_chats() -> list:
+    """The chats in progress on the live CarlEgid; [] when it is not running (scripts/training/lora_backend_bench.py)."""
+    for number, base in enumerate(LIVE_ENGINE):
+        try:
+            with urllib.request.urlopen(base + "/api/chat-active/all", timeout=5, context=CONTEXT) as response:
+                return list(json.loads(response.read() or b"{}").get("conversation_ids") or [])
+        except urllib.error.URLError as exc:
+            # an https call to a plain engine fails at once with an SSL error: then the plain address is asked
+            if number < len(LIVE_ENGINE) - 1 and isinstance(exc.reason, ssl.SSLError):
+                continue
+            return []                               # the live engine is not running: nobody chats
+        except (OSError, ValueError):
+            return []
+    return []
 
 
 # --------------------------------------------------------------------------- #

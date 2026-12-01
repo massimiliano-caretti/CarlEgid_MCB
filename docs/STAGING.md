@@ -47,8 +47,11 @@ every command).
   nothing in the copy points back to the live data.
 - **Off** (features `channels`, `automations`, `desktop`, `cameras`, `home`, `browser`, `backends`, plus ComfyUI
   autostart, MCP servers of the web, the agent bridge, the public-IP location lookup, mcp-serve over HTTP, the
-  avatar, forge watch, webhooks and every chat channel): what would act outside the copy, reach your accounts or
-  devices, or start a second instance of a shared service. `--keep-feature NAME` keeps one of the features.
+  avatar, forge watch, webhooks, every chat channel and your own `agent.notify_command`): what would act outside the
+  copy, reach your accounts or devices, or start a second instance of a shared service. `--keep-feature NAME` keeps
+  one of the features. The copied Web Push subscriptions are removed from the copy's databases
+  (`push_subscriptions_removed` in `STAGING.json`): Web Push runs whatever the features say, and an unattended staging
+  turn that asks a permission would otherwise ring your phone.
 - **Shared GPU**: no model is warmed up at start, models are served by the shared Ollama (no second llama-server),
   and `ollama.keep_alive` is 2 minutes so the copy gives the GPU back soon after its last request. `stop` never
   asks for a release of the models: Ollama is shared, and a release would unload the live instance's idle models too.
@@ -67,6 +70,10 @@ configuration; anything else with the same PID file is left alone.
   `--set agent.permissions.web_search=deny --set agent.permissions.fetch_webpage=deny` at create.
 - **Shared services**: Ollama, an already running ComfyUI, the models folder and the conda environments are the
   same ones the live instance uses (read only by design; models are never pulled by the copy).
+- **A turn running at copy time**: a chat turn the live engine was running while the copy was made is found
+  interrupted by the staging engine, which answers it about 20 s after start when it had not called a tool yet
+  (`engine/agents/runs/auto_resume.py`, permissions denied). It writes only into the copy but uses the shared GPU:
+  make the copy while nobody chats.
 - **The person at the computer**: the copy shares the GPU with the live CarlEgid. Do not run model-heavy tests while
   someone chats there; `scripts/dev/client_matrix.py` waits while the live instance has a chat turn running.
 - **Other testers**: the ports are one slot and the GPU is one card. Scripts that share this computer take
@@ -81,4 +88,5 @@ configuration; anything else with the same PID file is left alone.
 when its engine is not running, and drives the web API, `/v1`, the terminal client, the VS Code-facing endpoints and
 mcp-serve against it. `staging.environment()` gives the variables a subprocess needs to talk to the copy
 (`CARLEGID_CONFIG`, `CARLEGID_LOCAL_CONFIG`, `CARLEGID_ENGINE_URL`, `CARLEGID_CLI_CONFIG`, `CARLEGID_HISTORY`,
-`CARLEGID_STAGING`). Tests: `python -m pytest tests/tooling/test_staging.py`.
+`CARLEGID_STAGING`). The data-folder copy itself is in `scripts/dev/staging_copy.py`. If `start` fails (the engine
+exits or does not answer), what it started is stopped again. Tests: `python -m pytest tests/tooling/test_staging.py`.

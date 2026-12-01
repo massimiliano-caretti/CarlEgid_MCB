@@ -19,7 +19,8 @@ What it guarantees:
     server ports 8783 / 8784 / 8785 (engine / interface / artifacts), no LAN access, data_dir = the copy, and the
     features and services that act outside the copy off (channels, automations, desktop control, cameras, Home
     Assistant, browser extension, llama.cpp backend, ComfyUI autostart, MCP web servers, the agent bridge, the public-IP
-    location lookup, mcp-serve over HTTP);
+    location lookup, mcp-serve over HTTP, the owner's notify command), and the copied Web Push subscriptions are
+    removed from the copy (a staging turn never notifies the owner's devices);
   - the GPU is shared: no model is warmed up at start, and a short Ollama keep_alive gives the copy's models back
     within minutes of its last request. `stop` never asks for a release of the models: Ollama is shared, so a release
     would unload the live instance's idle models too;
@@ -33,17 +34,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import signal
 import socket
-import sqlite3
 import ssl
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
-from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -53,6 +51,10 @@ sys.path.insert(0, str(PROJECT_DIR))
 import yaml  # noqa: E402
 
 from engine.core.settings import load_raw_config, merge_config  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from staging_copy import (StagingError, copy_data, drop_push_subscriptions, rewrite_sqlite,  # noqa: E402
+                          rewrite_text_files)
 
 # A visible folder on purpose: inside a hidden folder (~/.local, ~/.cache...) every file of the copy counts as a
 # sensitive path (engine/tools/files/files.py is_sensitive_path), so reading a chat's own attachment would ask a
@@ -66,15 +68,6 @@ STAGING_ENV = "CARLEGID_STAGING"                    # engine/agents/prompts/prom
 START_TIMEOUT_S = 240
 STOP_TIMEOUT_S = 30
 
-# Never copied: PID files (a stop would find the live processes), logs, KV-cache slot files, SQLite side files
-SKIP_TOP = {"run", "logs", "llamacpp_slots"}
-SKIP_NAMES = {"llamacpp-server.log"}
-SKIP_SUFFIXES = ("-wal", "-shm", "-journal", ".lock", ".pid")
-TEXT_SUFFIXES = {".json", ".jsonl", ".yaml", ".yml", ".sh", ".txt", ".md", ".toml", ".csv", ".ini", ".cfg", ".py"}
-MAX_REWRITE_BYTES = 20 * 1024 * 1024
-SQLITE_HEADER = b"SQLite format 3\x00"
-SNAPSHOT_ATTEMPTS = 10
-
 # Off in the staging copy: what would act outside the copy, talk to the owner's accounts or devices, or start a
 # second instance of a shared service. `--set` and `--keep-feature` change it.
 DISABLED_FEATURES = ["channels", "automations", "desktop", "cameras", "home", "browser", "backends"]
@@ -86,6 +79,7 @@ STAGING_OVERLAY: dict = {
     "residency": {"warm_up_default_model": False},  # nothing is loaded on the shared GPU until a request asks
     "location": {"lookup": "off"},
     "agent_bridge": {"enabled": False},
+    "agent": {"notify_command": ""},                # the owner's own notify command is not run for the copy's chats
     "integrations": {
         "mcp_web": {"enabled": False},
         "mcp_serve": {"http": False},
@@ -97,10 +91,6 @@ STAGING_OVERLAY: dict = {
                                                        "teams", "linear")},
     },
 }
-
-
-class StagingError(RuntimeError):
-    """A refusal or a failure, explained in plain words."""
 
 
 # --------------------------------------------------------------------------- #
@@ -192,124 +182,6 @@ def read_marker(stage: Path) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# The copy of the data folder
-# --------------------------------------------------------------------------- #
-
-def is_sqlite(path: Path) -> bool:
-    try:
-        with path.open("rb") as handle:
-            return handle.read(16) == SQLITE_HEADER
-    except OSError:
-        return False
-
-
-def _stat(*paths: Path) -> tuple:
-    return tuple((p.stat().st_size, p.stat().st_mtime_ns) if p.exists() else None for p in paths)
-
-
-def snapshot_sqlite(source: Path, target: Path) -> None:
-    """
-    A consistent copy of a database the live engine may be writing, made WITHOUT opening it: even a read-only SQLite
-    connection would create -wal / -shm files in the live folder. The database and its -wal file are copied as bytes
-    until no write happened during the copy (same size and time before and after), then the COPY is opened, its WAL
-    folded in and checked.
-    """
-    wal = source.with_name(source.name + "-wal")
-    target_wal = target.with_name(target.name + "-wal")
-    for _ in range(SNAPSHOT_ATTEMPTS):
-        before = _stat(source, wal)
-        shutil.copyfile(source, target)
-        if wal.exists():
-            shutil.copyfile(wal, target_wal)
-        else:
-            target_wal.unlink(missing_ok=True)
-        if _stat(source, wal) == before:
-            break
-        time.sleep(0.2)
-    else:
-        raise StagingError(f"{source.name} changed during every copy attempt: retry when the live engine is quieter")
-    with closing(sqlite3.connect(target)) as copy:
-        check = copy.execute("PRAGMA quick_check").fetchone()[0]
-        copy.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        copy.execute("PRAGMA journal_mode=DELETE")   # the copy stands alone: no WAL file to carry around
-    target.with_name(target.name + "-shm").unlink(missing_ok=True)
-    if check != "ok":
-        raise StagingError(f"the copy of {source.name} is not consistent ({check}): retry")
-
-
-def copy_data(source: Path, target: Path) -> dict:
-    """The live data folder copied into target; what was copied, skipped and how."""
-    report = {"files": 0, "bytes": 0, "sqlite": [], "skipped": [], "symlinks_skipped": []}
-    for folder, dirs, files in os.walk(source, followlinks=False):
-        here = Path(folder)
-        relative = here.relative_to(source)
-        if relative == Path("."):
-            for name in sorted(set(dirs) & SKIP_TOP):
-                report["skipped"].append(name + "/")
-            dirs[:] = [d for d in dirs if d not in SKIP_TOP]
-        for name in list(dirs):
-            if (here / name).is_symlink():
-                report["symlinks_skipped"].append(str(relative / name))
-                dirs.remove(name)
-        (target / relative).mkdir(parents=True, exist_ok=True)
-        for name in files:
-            src = here / name
-            dst = target / relative / name
-            rel = str(relative / name)
-            if name in SKIP_NAMES or name.endswith(SKIP_SUFFIXES):
-                report["skipped"].append(rel)
-                continue
-            if src.is_symlink():
-                report["symlinks_skipped"].append(rel)
-                continue
-            if is_sqlite(src):
-                snapshot_sqlite(src, dst)
-                report["sqlite"].append(rel)
-            else:
-                shutil.copy2(src, dst)
-            report["files"] += 1
-            report["bytes"] += dst.stat().st_size
-    return report
-
-
-def rewrite_text_files(root: Path, old: str, new: str) -> list[str]:
-    changed = []
-    for path in root.rglob("*"):
-        if not path.is_file() or path.is_symlink() or path.suffix.lower() not in TEXT_SUFFIXES:
-            continue
-        if path.stat().st_size > MAX_REWRITE_BYTES:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        if old in text:
-            path.write_text(text.replace(old, new), encoding="utf-8")
-            changed.append(str(path.relative_to(root)))
-    return changed
-
-
-def rewrite_sqlite(path: Path, old: str, new: str) -> int:
-    """The live data path replaced in every text value of the copied database (FTS shadow tables follow by trigger)."""
-    changed = 0
-    with closing(sqlite3.connect(path)) as db:
-        with db:
-            rows = db.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'").fetchall()
-            virtual = [name for name, sql in rows if "VIRTUAL TABLE" in (sql or "").upper()]
-            for name, sql in rows:
-                if name.startswith("sqlite_") or name in virtual or any(name.startswith(v + "_") for v in virtual):
-                    continue
-                quoted = '"' + name.replace('"', '""') + '"'
-                for column in db.execute(f"PRAGMA table_info({quoted})").fetchall():
-                    col = '"' + str(column[1]).replace('"', '""') + '"'
-                    cursor = db.execute(f"UPDATE {quoted} SET {col} = replace({col}, ?, ?) "
-                                        f"WHERE typeof({col}) = 'text' AND instr({col}, ?) > 0", (old, new, old))
-                    changed += max(cursor.rowcount, 0)
-        db.execute("VACUUM")                        # no deleted page keeps the old text either
-    return changed
-
-
-# --------------------------------------------------------------------------- #
 # The staging configuration
 # --------------------------------------------------------------------------- #
 
@@ -372,6 +244,7 @@ def create(args) -> dict:
     report = copy_data(source, data_dir)
     old, new = str(source), str(data_dir)
     report["rewritten_files"] = rewrite_text_files(data_dir, old, new)
+    report["push_subscriptions_removed"] = sum(drop_push_subscriptions(data_dir / rel) for rel in report["sqlite"])
     report["rewritten_values"] = {rel: rewrite_sqlite(data_dir / rel, old, new) for rel in report["sqlite"]}
     config_dir = stage / "config"
     config_dir.mkdir(exist_ok=True)
@@ -477,15 +350,21 @@ def start(args) -> dict:
     engine_url = f"http://127.0.0.1:{ports['engine']}"
     deadline = time.monotonic() + START_TIMEOUT_S
     health = None
-    while time.monotonic() < deadline:
-        health = http(engine_url + "/api/health", timeout=3)
-        if health:
-            break
-        if process_of(marker, "engine") is None:
-            raise StagingError(f"the staging engine exited: see {logs / 'engine.log'}")
-        time.sleep(1)
-    if not health:
-        raise StagingError(f"the staging engine did not answer in {START_TIMEOUT_S} s: see {logs / 'engine.log'}")
+    try:
+        while time.monotonic() < deadline:
+            health = http(engine_url + "/api/health", timeout=3)
+            if health:
+                break
+            if process_of(marker, "engine") is None:
+                raise StagingError(f"the staging engine exited: see {logs / 'engine.log'}")
+            time.sleep(1)
+        if not health:
+            raise StagingError(f"the staging engine did not answer in {START_TIMEOUT_S} s: see {logs / 'engine.log'}")
+    except (StagingError, KeyboardInterrupt) as exc:
+        stopped = stop(args)["stopped"]             # never half a staging copy left running on the shared machine
+        if isinstance(exc, KeyboardInterrupt):
+            raise
+        raise StagingError(f"{exc} (stopped: {stopped})") from None
     report = status_report(stage, marker)
     report["start_seconds"] = round(time.monotonic() - began, 1)
     return report
@@ -521,7 +400,10 @@ def stop(args) -> dict:
                 pass
             time.sleep(0.25)
         if Path(f"/proc/{pid}").exists() and process_of(marker, name) == pid:
-            os.kill(pid, signal.SIGKILL)
+            try:                                    # its own session (start_new_session): only the copy's children
+                os.killpg(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
             stopped[name] = f"killed after {STOP_TIMEOUT_S} s"
         else:
             stopped[name] = "stopped"

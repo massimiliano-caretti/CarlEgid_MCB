@@ -150,3 +150,39 @@ def test_a_copy_inside_a_hidden_folder_is_flagged(tmp_path):
     assert "warning" not in staging.create(_args(tmp_path, live, root=str(tmp_path / "visible")))
     assert staging.hidden_part(staging.DEFAULT_ROOT) is None
     assert staging.hidden_part(tmp_path / "a" / ".." / "b") is None
+
+
+def test_the_copy_never_notifies_the_owners_devices(tmp_path):
+    # Web Push is wired whatever the features say: the copied subscriptions are removed from the COPY only
+    live = _live_data(tmp_path)
+    with closing(sqlite3.connect(live / "chat_history.sqlite3")) as db:
+        db.execute("CREATE TABLE push_subscriptions (endpoint TEXT PRIMARY KEY, user_id TEXT)")
+        db.execute("INSERT INTO push_subscriptions VALUES ('https://push.example/phone', NULL)")
+        db.commit()
+    before = _digest(live)
+    marker = staging.create(_args(tmp_path, live))
+    assert _digest(live) == before
+    assert marker["copy"]["push_subscriptions_removed"] == 1
+    with closing(sqlite3.connect(Path(marker["data_dir"]) / "chat_history.sqlite3")) as db:
+        assert db.execute("SELECT COUNT(*) FROM push_subscriptions").fetchone()[0] == 0
+    config = yaml.safe_load(Path(marker["config"]).read_text())
+    assert config["agent"]["notify_command"] == ""
+
+
+def test_a_failed_start_stops_what_it_started(tmp_path, monkeypatch):
+    # The engine exits at once: nothing of the copy is left running on the shared machine
+    live = _live_data(tmp_path)
+    args = _args(tmp_path, live, no_interface=True, engine_port=18783, interface_port=18784, artifacts_port=18785)
+    staging.create(args)
+    launched = []
+    # Nothing is really started: Popen is a stand-in, and the engine is seen as gone at once
+    monkeypatch.setattr(staging.subprocess, "Popen",
+                        lambda command, **_: launched.append(command) or argparse.Namespace(pid=999999999))
+    monkeypatch.setattr(staging, "process_of", lambda marker, name: None)
+    monkeypatch.setattr(staging, "port_in_use", lambda port: False)
+    monkeypatch.setattr(staging, "http", lambda *_a, **_k: None)
+    stopped = []
+    monkeypatch.setattr(staging, "stop", lambda a: stopped.append(a.name) or {"stopped": {"engine": "not running"}})
+    with pytest.raises(staging.StagingError, match="exited.*stopped"):
+        staging.start(args)
+    assert stopped == ["t"] and len(launched) == 1
