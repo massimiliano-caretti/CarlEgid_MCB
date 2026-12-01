@@ -54,7 +54,10 @@ import yaml  # noqa: E402
 
 from engine.core.settings import load_raw_config, merge_config  # noqa: E402
 
-DEFAULT_ROOT = Path.home() / ".local" / "share" / "carlegid" / "staging"
+# A visible folder on purpose: inside a hidden folder (~/.local, ~/.cache...) every file of the copy counts as a
+# sensitive path (engine/tools/files/files.py is_sensitive_path), so reading a chat's own attachment would ask a
+# permission the live instance never asks, and a test there would not show the live behaviour (T54 S4)
+DEFAULT_ROOT = Path.home() / "CarlEgid_staging"
 DEFAULT_NAME = "default"
 DEFAULT_PORTS = {"engine": 8783, "interface": 8784, "artifacts": 8785}
 FORBIDDEN_PORTS = range(8770, 8780)                 # the source project's ports: never used from here
@@ -160,6 +163,18 @@ def check_ports(ports: dict[str, int], live: set[int]) -> None:
             raise StagingError(f"{role} port {port}: ports 8770-8779 are never used from this project")
         if port in live:
             raise StagingError(f"{role} port {port} is a port of the live instance")
+
+
+def hidden_part(path: Path) -> str | None:
+    """
+    The first hidden folder (".local", ".cache"...) on this path, or None: the rule of the engine's is_sensitive_path,
+    which makes every file below such a folder ask a permission before it is read.
+    """
+    for real in (Path(os.path.abspath(os.path.expanduser(path))), Path(os.path.realpath(os.path.expanduser(path)))):
+        hidden = next((part for part in real.parts if part.startswith(".") and part not in {".", ".."}), None)
+        if hidden:
+            return hidden
+    return None
 
 
 def stage_dir(args) -> Path:
@@ -375,6 +390,11 @@ def create(args) -> dict:
               "copy": {k: v for k, v in report.items() if k != "rewritten_files"} |
                       {"rewritten_files": len(report["rewritten_files"])},
               "copy_seconds": round(time.monotonic() - started, 2)}
+    hidden = hidden_part(stage)
+    if hidden:
+        marker["warning"] = (f"the copy is inside the hidden folder {hidden}: CarlEgid treats every file there as "
+                             "sensitive, so the agent asks a permission even to read a chat's own attachment (the "
+                             "live instance does not). Use a visible --root to see the live behaviour.")
     (stage / MARKER).write_text(json.dumps(marker, indent=2), encoding="utf-8")
     return marker
 

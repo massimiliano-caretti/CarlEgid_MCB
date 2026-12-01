@@ -15,7 +15,10 @@ python scripts/dev/staging.py stop               # stop it; the folder stays
 ```
 
 Run it with CarlEgid's Python (`~/miniforge3/envs/chatbot_llm/bin/python`, or the one in `.carlegid-python`). The copy
-lives in `~/.local/share/carlegid/staging/default/` (`--root` and `--name` choose another place or keep several):
+lives in `~/CarlEgid_staging/default/` (`--root` and `--name` choose another place or keep several). Keep it in a
+visible folder: inside a hidden one (`~/.local`, `~/.cache`, any `.name` on the path) CarlEgid treats every file of
+the copy as sensitive, so the agent asks a permission even to read a chat's own attachment, which the live
+instance never does (T54, S4). `create` writes a `warning` into `STAGING.json` when the folder is hidden.
 
 | Path | What it is |
 |---|---|
@@ -33,7 +36,9 @@ every command).
 - **Ports**: engine 8783, interface 8784, artifacts 8785 (`--engine-port`, `--interface-port`, `--artifacts-port`).
   Ports 8770-8779 and the live instance's own ports (engine, interface, artifacts, avatar, mcp-serve HTTP) are
   refused; a port already used by another program is refused before anything starts. `start --no-interface` runs
-  the engine alone (the web API, `/v1`, the CLI and VS Code only need the engine).
+  the engine alone (the web API, `/v1`, the CLI and VS Code only need the engine); `--artifacts-port 0` at create
+  turns the artifacts origin off. The three ports are ONE slot: only one staging copy runs at a time, so a second
+  user (another agent, a second test) waits until the first one is stopped.
 - **Data**: `paths.data_dir` is the copy. The live folder is only read, never opened by SQLite (even a read-only
   connection would create `-wal` / `-shm` files there): a database and its `-wal` are copied as bytes until no write
   happened during the copy, then the copy's WAL is folded in and `PRAGMA quick_check` must answer `ok`. `run/` (PID
@@ -57,10 +62,18 @@ configuration; anything else with the same PID file is left alone.
 
 - **Code folders**: a copied chat bound to a project folder still points to that real folder. A staging turn that
   writes files there writes the real files: use a new chat, or a scratch folder, for tests that write.
+- **The internet**: web search and web pages stay on (they only read); a turn that searches the web does it for
+  real (T54 saw a 4B model search the web for an attachment it was not allowed to read). For an offline test add
+  `--set agent.permissions.web_search=deny --set agent.permissions.fetch_webpage=deny` at create.
 - **Shared services**: Ollama, an already running ComfyUI, the models folder and the conda environments are the
   same ones the live instance uses (read only by design; models are never pulled by the copy).
 - **The person at the computer**: the copy shares the GPU with the live CarlEgid. Do not run model-heavy tests while
   someone chats there; `scripts/dev/client_matrix.py` waits while the live instance has a chat turn running.
+- **Other testers**: the ports are one slot and the GPU is one card. Scripts that share this computer take
+  `flock staging.lock` and then `flock gpu.lock` (always in that order, so two of them never wait on each other)
+  and stop the copy before giving the locks back. Ollama also lets a model wait while another program's turn
+  runs on it (`engine/llm/residency/external_turns.py`): with other programs busy on Ollama a first turn can
+  wait minutes (T54 measured 5 min waits and a 20 min turn under load).
 
 ## Reusing it from scripts
 

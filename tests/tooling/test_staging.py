@@ -140,3 +140,13 @@ def test_stop_only_knows_processes_started_with_this_staging_configuration(tmp_p
 def test_the_command_line_reports_a_refusal_in_words(tmp_path, capsys):
     code = staging.main(["status", "--root", str(tmp_path), "--name", "none"])
     assert code == 2 and "not a staging copy" in capsys.readouterr().err
+
+
+def test_a_copy_inside_a_hidden_folder_is_flagged(tmp_path):
+    # Inside a .folder every file is a sensitive path: reading a chat's own attachment would ask (T54 S4)
+    live = _live_data(tmp_path)
+    marker = staging.create(_args(tmp_path, live, root=str(tmp_path / ".cache" / "stages")))
+    assert "hidden folder .cache" in marker["warning"]
+    assert "warning" not in staging.create(_args(tmp_path, live, root=str(tmp_path / "visible")))
+    assert staging.hidden_part(staging.DEFAULT_ROOT) is None
+    assert staging.hidden_part(tmp_path / "a" / ".." / "b") is None
