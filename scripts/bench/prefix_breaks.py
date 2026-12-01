@@ -1,7 +1,7 @@
 """
 Why a chat turn re-read its prompt, ranked by the seconds lost, and how many breaks the frozen prompt still leaves.
 
-    python scripts/bench/prefix_breaks.py [--root data/traces] [--since 20261025]
+    python scripts/bench/prefix_breaks.py [--root data/traces] [--since 20261025] [--by-label]
 
 Reads the turn traces (one file per turn, requests rebuilt by replaying their records) and compares the first step
 request of each turn with the LAST request of the previous traced turn of the same chat, agent and model:
@@ -10,6 +10,11 @@ request of each turn with the LAST request of the previous traced turn of the sa
 Seconds lost: the prefill time of the turn minus what reading only its new messages would have taken. A call that
 loaded the model counts apart (load_duration >= 0.25 s): no cache was left to break. Time to the first token beyond
 load and prefill is reported as queue wait (the call stood behind another request on the model).
+
+--by-label (P3-20, delegation re-reads): the same numbers per agent label (the main chat is "main", a fork "fork",
+a delegated run its agent's name), the first step call of every traced turn (cold loads, prefill seconds, the new
+tokens the prefill tracker counted, the prefix_break reasons), and the main chat's turns that follow a delegated run
+of the same chat, by that run's label: what the main chat re-read because the run took the model's one cache slot.
 
 --- after: replays the same pairs with the frozen inputs of engine/agents/prompts/prompt_snapshot.py: memory index,
 summary, available models and the project map stay as they were until a cut, the complex-task section lives in the
@@ -161,18 +166,64 @@ def still_breaks(row: dict, tools_held: bool = False) -> str:
     return ""
 
 
+def label_of(turn: Turn) -> str:
+    return turn.label or "main"
+
+
 def pairs(turns: list[Turn]) -> list[dict]:
-    previous: dict[tuple, Turn] = {}
+    """Each turn against the previous one of its chat, label and model; "after": the other labels that ran between."""
+    previous: dict[tuple, int] = {}
     rows = []
-    for turn in turns:
+    for index, turn in enumerate(turns):
         key = (turn.chat, turn.label, turn.model)
         if key in previous:
-            rows.append(compare(previous[key], turn))
-        previous[key] = turn
+            between = {label_of(other) for other in turns[previous[key] + 1:index]
+                       if other.chat == turn.chat and (other.label, other.model) != (turn.label, turn.model)}
+            rows.append({**compare(turns[previous[key]], turn), "label": label_of(turn), "after": sorted(between)})
+        previous[key] = index
     return rows
 
 
-def table(rows: list[dict], name_of) -> list[str]:
+def first_calls(turns: list[Turn]) -> list[dict]:
+    """The first step call of every traced turn: label, cold load, prefill seconds, tokens, prefix_break reasons."""
+    rows = []
+    for turn in turns:
+        durations = turn.record.get("durations_ns") or {}
+        rows.append({"label": label_of(turn), "name": turn.name, "model": turn.model,
+                     "cold": durations.get("load_duration", 0) / NS >= LOAD_S,
+                     "prefill_s": durations.get("prompt_eval_duration", 0) / NS,
+                     "prompt": turn.record.get("prompt_eval_count") or 0,
+                     "new": turn.record.get("prefill_new_tokens"),
+                     "reasons": (turn.record.get("prefix_break") or {}).get("reasons") or []})
+    return rows
+
+
+def label_report(turns: list[Turn], rows: list[dict]) -> list[str]:
+    """The --by-label tables (module docstring)."""
+    lines = ["--- first step call of every traced turn, per agent label",
+             f"{'label':<16}{'turns':>6}{'cold':>6}{'prefill s':>11}{'prompt tok':>12}{'new tok':>9}  prefix_break reasons"]
+    calls = first_calls(turns)
+    for label in sorted({call["label"] for call in calls}):
+        group = [call for call in calls if call["label"] == label]
+        new = [call["new"] for call in group if call["new"] is not None]
+        reasons = Counter(reason for call in group for reason in call["reasons"])
+        lines.append(f"{label:<16}{len(group):>6}{sum(c['cold'] for c in group):>6}"
+                     f"{sum(c['prefill_s'] for c in group):>11.1f}{sum(c['prompt'] for c in group):>12}"
+                     f"{(str(sum(new)) if new else '-'):>9}  {dict(reasons.most_common())}")
+    lines += ["", "--- pairs (same chat, label and model), per label"]
+    lines += table(rows, lambda row: row["label"], "label")
+    lines += ["", "--- main chat turns after a delegated run of the same chat, by the run's label",
+              f"{'after':<22}{'warm turns':>11}{'lost s':>9}{'cold turns':>12}{'broke':>7}"]
+    follow = [row for row in rows if row["label"] == "main"]
+    for name in sorted({label for row in follow for label in row["after"]}) + ["(none)"]:
+        group = [row for row in follow if name in row["after"] or (name == "(none)" and not row["after"])]
+        warm = [row for row in group if not row["cold"]]
+        lines.append(f"{name:<22}{len(warm):>11}{sum(r['lost_s'] for r in warm):>9.1f}{len(group) - len(warm):>12}"
+                     f"{sum(cause(r) != 'none' for r in group):>7}")
+    return lines
+
+
+def table(rows: list[dict], name_of, heading: str = "cause") -> list[str]:
     totals: dict[str, list] = defaultdict(lambda: [0, 0.0, 0])
     for row in rows:
         entry = totals[name_of(row) or "none"]
@@ -181,7 +232,7 @@ def table(rows: list[dict], name_of) -> list[str]:
         else:
             entry[0] += 1
             entry[1] += row["lost_s"]
-    lines = [f"{'cause':<22}{'warm turns':>11}{'lost s':>9}{'cold turns':>12}"]
+    lines = [f"{heading:<22}{'warm turns':>11}{'lost s':>9}{'cold turns':>12}"]
     for name, (count, lost, cold) in sorted(totals.items(), key=lambda item: -item[1][1]):
         lines.append(f"{name:<22}{count:>11}{lost:>9.0f}{cold:>12}")
     return lines
@@ -191,6 +242,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=ROOT / "data" / "traces")
     parser.add_argument("--since", default="20261025", help="first day, yyyymmdd")
+    parser.add_argument("--by-label", action="store_true", help="also per agent label and after delegated runs")
     args = parser.parse_args()
     turns = read_turns(args.root, args.since)
     rows = pairs(turns)
@@ -214,6 +266,8 @@ def main() -> None:
     held = [row for row in rows if still_breaks(row, tools_held=True)]
     print(f"not built, what the tool list costs: with it held too, {len(held)} turns would break, "
           f"{sum(r['lost_s'] for r in held if not r['cold']):.0f} warm seconds lost")
+    if args.by_label:
+        print("\n" + "\n".join(label_report(turns, rows)))
 
 
 if __name__ == "__main__":
