@@ -37,7 +37,10 @@ OWN_WORDS = {
     "es": {"el", "los", "las", "está", "estoy", "por", "cómo", "qué", "y", "hola", "pero", "muy", "tengo", "tiene",
            "esto", "ya", "para", "usted", "gracias", "puedes", "hoy"},
     "fr": {"les", "est", "des", "pas", "pour", "je", "et", "bonjour", "suis", "vous", "nous", "avec", "dans", "cette",
-           "qui", "mais", "très", "être", "avoir", "merci", "c'est", "j'ai"},
+           "qui", "mais", "très", "être", "avoir", "merci", "c'est", "j'ai",
+           # a short question (F009 corpus 2026-12-01: "Quel temps fera-t-il demain à Londres ? Réponds en deux
+           # phrases." had only the "il" of "fera-t-il", Italian, and its French answer was taken for a wrong one)
+           "quel", "quelle", "quels", "quelles", "où", "pourquoi", "combien", "demain", "aujourd'hui", "réponds", "moi"},
     "de": {"der", "die", "das", "und", "ist", "nicht", "ich", "du", "ein", "eine", "mit", "für", "auf", "wie", "was",
            "auch", "sie", "zu", "danke", "bitte"},
     "pt": {"os", "não", "você", "estou", "muito", "obrigado", "obrigada", "também", "isso", "está", "olá", "tudo"},
