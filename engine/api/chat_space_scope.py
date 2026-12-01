@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import Request
+from starlette.requests import HTTPConnection
 
 from engine.core.ids import is_valid_id
 from engine.storage import space_routing
@@ -48,7 +48,9 @@ def space_of_request(database, path: str, params: dict) -> str | None:
     return None
 
 
-async def enter_request_space(request: Request) -> None:
+async def enter_request_space(request: HTTPConnection) -> None:
+    """HTTPConnection, not Request: an app-wide dependency runs for the WebSocket routes too, and a Request parameter
+    there failed every WebSocket handshake with a 500 (the wake word's /api/speech/wake; T19's first use)."""
     services = getattr(request.app.state, "services", None)
     database = getattr(services, "database", None)
     params = request.path_params

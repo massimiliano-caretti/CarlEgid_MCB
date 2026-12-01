@@ -1,11 +1,17 @@
 """
-Wake word recognition ("Ehi <her name>": speech.wake_words) with Vosk, running locally.
+Wake word recognition ("Ehi CarlEgid": speech.wake_words) with Vosk, running locally.
 
 The browser sends 16-bit mono PCM audio at 16 kHz; the recognizer works with a
 grammar reduced to the wake word alone (plus everything else as
 "[unk]"), so it is light and does not transcribe conversations. To avoid false
 alarms only a final recognition with enough confidence is accepted. A wake word may be a phrase ("ehi <name>"): its
 words must be recognised one after the other, each with enough confidence.
+
+A Vosk grammar can only hold words of the model's vocabulary: a word outside it is dropped with a warning, so a wake
+word with such a word is never heard. The name "CarlEgid" is outside the small Italian model's vocabulary, so it is
+listened for as words of the vocabulary that sound like it (SOUNDS_LIKE; measured 2026-12-01 on Piper speech, Italian
+and English voices: "ehi carlegid" heard 0 times of 6, "ehi carlo egidio" 5 of 6, 2 false wakes of 9 other sentences,
+both near-homophones; docs/research/2026-12-01-ui_web-first-use.md).
 """
 
 from __future__ import annotations
@@ -19,12 +25,19 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000
 MIN_CONFIDENCE = 0.6
+# A word of a wake word -> the vocabulary words Vosk is listening for in its place
+SOUNDS_LIKE = {"carlegid": "carlo egidio"}
+
+
+def spoken_form(phrase: str) -> str:
+    """The wake word as the recognizer hears it: lower case, single spaces, SOUNDS_LIKE words replaced."""
+    return " ".join(SOUNDS_LIKE.get(word, word) for word in phrase.lower().split())
 
 
 class WakeWordDetector:
     def __init__(self, model_path: Path, wake_words: list[str]):
         self._model_path = model_path
-        self._wake_words = [" ".join(w.lower().split()) for w in wake_words if w.strip()]
+        self._wake_words = list(dict.fromkeys(spoken_form(w) for w in wake_words if w.strip()))
         self._model = None
         self._lock = threading.Lock()
 
