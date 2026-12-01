@@ -73,9 +73,11 @@ class TurnContextMixin:
 
     async def _relevant_document_hits(self, user_text: str, user_id: str | None,
                                       conversation: dict | None = None) -> list[SearchHit]:
-        """Hits of the user's documents relevant to the request (only if highly relevant)."""
+        """Hits of the user's documents relevant to the request (only if highly relevant), and the whole small
+        documents of the chat's collection when its switch is on (FEAT-6: in place of their passages)."""
         knowledge = self._services.knowledge
-        if not knowledge or len(user_text.split()) < 3:
+        searched = len(user_text.split()) >= 3
+        if not knowledge or not (searched or (conversation or {}).get("knowledge_collection")):
             return []
         # Chat in a project shared by another user: the documents are the ones of that project (and only those);
         # otherwise the user's documents, limited to the collection selected in the chat
@@ -85,22 +87,50 @@ class TurnContextMixin:
         user_id, only_source, collection_id = chat_search_scope(self._services, conversation, user_id)
         if not knowledge.has_sources(user_id):
             return []
-        query = self._document_query(user_text, conversation)
+        query = self._document_query(user_text, conversation) if searched else user_text
         trace: dict = {}
+        subqueries: list[str] = []
+        hits: list = []
         try:
-            # Before the turn: no model call and no reranker (latency); a multi-part request is split heuristically
-            subqueries = heuristic_subquestions(query) if is_complex_question(query) else []
-            hits = await knowledge.search(query, user_id, top_k=4, min_score=DOCUMENT_RELEVANCE_THRESHOLD,
-                                          only_source_id=only_source, collection_id=collection_id,
-                                          subqueries=subqueries, rerank=False, trace=trace,
-                                          owner_view=user_id == searcher)     # exclusions hide files from members only
+            if searched:
+                # Before the turn: no model call and no reranker (latency); a multi-part request is split heuristically
+                subqueries = heuristic_subquestions(query) if is_complex_question(query) else []
+                hits = list(await knowledge.search(query, user_id, top_k=4, min_score=DOCUMENT_RELEVANCE_THRESHOLD,
+                                                   only_source_id=only_source, collection_id=collection_id,
+                                                   subqueries=subqueries, rerank=False, trace=trace,
+                                                   owner_view=user_id == searcher) or [])   # exclusions: members only
         except Exception as exc:
             logger.warning("Document search failed: %s", exc)
             return []
-        hits = list(hits or [])
+        if collection_id and not only_source:
+            hits = await self._with_whole_documents(hits, collection_id, searcher, owner_view=user_id == searcher)
         if hits and getattr(knowledge, "evidence", None) is not None:
             record_search(knowledge.evidence, (conversation or {}).get("id"), KIND_AUTOMATIC, query, subqueries, hits, trace)
         return hits
+
+    async def _with_whole_documents(self, hits: list, collection_id: str, searcher: str | None,
+                                    owner_view: bool) -> list:
+        """The collection's whole small documents first, then the passages of the other documents (FEAT-6; the hits
+        unchanged when the collection's switch is off). Never raises."""
+        from engine.knowledge import whole_document
+
+        knowledge, options = self._services.knowledge, self._services.settings.knowledge
+        try:
+            collection = knowledge.collection_for_user(collection_id, searcher)
+            if not collection or not collection.get("whole_small_documents"):
+                return hits
+            found: dict[str, float] = {}
+            for hit in hits:
+                found[hit.path] = max(found.get(hit.path, 0.0), float(hit.score))
+            whole = await asyncio.to_thread(
+                whole_document.small_documents, knowledge, collection, owner_view,
+                int(getattr(options, "whole_small_document_chars", 6000) or 0),
+                int(getattr(options, "whole_documents_total_chars", 24000) or 0), found, DOCUMENT_RELEVANCE_THRESHOLD)
+        except Exception as exc:                            # a help: the passages as the search returned them
+            logger.warning("Whole small documents not added: %s", exc)
+            return hits
+        paths = {hit.path for hit in whole}
+        return [*whole, *(hit for hit in hits if hit.path not in paths)]
 
     def _collection_note(self, conversation: dict | None, user_id: str | None, requested: str | None) -> str:
         """The standing instructions of the collection the chat searches (own or shared), for the turn note."""
@@ -179,7 +209,9 @@ class TurnContextMixin:
                                                            skill_code_block(skill), half, 0.55))
         hits_header = [replace(document_hits[0], text="")] if document_hits else []
         for i, hit in enumerate(document_hits):
-            candidates.append(context_budget.Candidate(f"document:{i}", context_budget.DOCUMENT, hit.text[:900],
+            candidates.append(context_budget.Candidate(f"document:{i}", context_budget.DOCUMENT,
+                                                       hit.text if getattr(hit, "whole", False) else
+                                                       hit.text[:900],
                                                        hit.score, DOCUMENT_RELEVANCE_THRESHOLD,
                                                        overhead=estimate_text_tokens(hit.citation()) + 8
                                                        + (estimate_text_tokens(documents_section(hits_header)) if i == 0 else 0)))
@@ -200,8 +232,11 @@ class TurnContextMixin:
                          if plan.keeps(f"memory:{i}")]
         kept_skills = [s for i, s in enumerate(skills) if plan.keeps(f"skill:{i}")]
         code_kept = any(plan.keeps(f"skill_code:{i}") for i, s in enumerate(skills) if s is best_skill)
-        kept_hits = [replace(hit, text=plan.text(f"document:{i}")) for i, hit in enumerate(document_hits)
-                     if plan.keeps(f"document:{i}")]
+        cut_whole = {f"document:{i}" for i, hit in enumerate(document_hits) if getattr(hit, "whole", False)}
+        cut_whole &= set(plan.shortened)
+        kept_hits = [replace(hit, text=plan.text(f"document:{i}"),
+                             location=f"{hit.location}, shortened" if f"document:{i}" in cut_whole else hit.location)
+                     for i, hit in enumerate(document_hits) if plan.keeps(f"document:{i}")]
         return BudgetedContext(kept_memories, kept_skills, best_skill if code_kept and best_skill in kept_skills else None,
                                documents_section(kept_hits), plan.text("repo_map"), plan.text("workflow"))
 

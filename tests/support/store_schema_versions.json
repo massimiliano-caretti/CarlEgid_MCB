@@ -142,8 +142,8 @@
   ]
  },
  "knowledge_index": {
-  "version": 1,
-  "sha256": "29e107776a394b3563594fe1762f23c0415ed61c99ba50f03c069bdf89db86b7",
+  "version": 2,
+  "sha256": "94aed831c9ba50c980b89ed45c40ff6f9e8e73c1ed6f92c4a58a00252877f027",
   "schema": [
    "index idx_knowledge_chunks_file: CREATE INDEX idx_knowledge_chunks_file ON knowledge_chunks(file_id)",
    "index idx_knowledge_chunks_source: CREATE INDEX idx_knowledge_chunks_source ON knowledge_chunks(source_id)",
@@ -156,7 +156,7 @@
    "table knowledge_collection_exclusions: collection_id:TEXT:1:None:1, path:TEXT:1:None:2 | pk:1:collection_id+path",
    "table knowledge_collection_members: added_at:TEXT:1:None:0, collection_id:TEXT:1:None:1, user_id:TEXT:1:None:2 | pk:1:collection_id+user_id",
    "table knowledge_collection_sources: collection_id:TEXT:1:None:1, source_id:TEXT:1:None:2 | pk:1:collection_id+source_id",
-   "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
+   "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, user_id:TEXT:0:None:0, whole_document_limit:INTEGER:0:None:0, whole_small_documents:INTEGER:1:0:0 | pk:1:id",
    "table knowledge_files: author:TEXT:0:None:0, content_hash:TEXT:0:None:0, doc_date:TEXT:0:None:0, extractor:TEXT:0:None:0, id:TEXT:0:None:1, index_version:INTEGER:1:1:0, indexed_at:TEXT:1:None:0, mtime:REAL:1:None:0, ocr_status:TEXT:0:None:0, path:TEXT:1:None:0, quality:TEXT:0:None:0, size:INTEGER:1:None:0, source_id:TEXT:1:None:0, title:TEXT:0:None:0 | pk:1:id",
    "table knowledge_import_reports: detail:TEXT:0:None:0, path:TEXT:1:None:2, source_id:TEXT:1:None:1, status:TEXT:1:None:0, updated_at:TEXT:1:None:0 | pk:1:source_id+path",
    "table knowledge_sources: chunk_count:INTEGER:1:0:0, created_at:TEXT:1:None:0, file_count:INTEGER:1:0:0, id:TEXT:0:None:1, kind:TEXT:0:None:0, last_indexed_at:TEXT:0:None:0, notice:TEXT:0:None:0, path:TEXT:1:None:0, refresh_hours:REAL:0:None:0, remote:TEXT:0:None:0, status:TEXT:1:None:0, sync_enabled:INTEGER:1:1:0, user_id:TEXT:0:None:0 | pk:1:id",

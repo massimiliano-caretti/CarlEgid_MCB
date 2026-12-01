@@ -11,19 +11,37 @@ FEAT-6: one indexed document read whole, beside the passage search (the read_doc
     page(text, start, limit)
                           `limit` characters from `start`, cut at a paragraph or line end when one is near, and the
                           offset to continue from (None at the end)
+    small_documents(knowledge, collection, owner_view, default_limit, total_chars, found, floor)
+                          a collection's whole small documents (its "whole_small_documents" switch, off by default):
+                          the documents of the collection up to its limit in characters, as SearchHits marked `whole`
+                          for the automatic document context of the turn, in place of their passages. The documents
+                          the turn's search found come first (their best score), then the others, shortest first,
+                          while all of them together stay within `total_chars` (the turn's context budget decides
+                          after that); a collection's excluded files never reach its members
 
 One SQL query per call, no embedding, no model: a 300-page document (about 1,000 chunks) is joined in a few
-milliseconds.
+milliseconds. The small documents of a collection are found by one query over its chunks, kept until a file of its
+folders changes (files_signature).
 """
 
 from __future__ import annotations
 
+import threading
+import weakref
+from collections import OrderedDict
 from pathlib import PurePath
 from typing import Any
 
+from engine.knowledge.index_model import SearchHit
 from engine.knowledge.text_chunker import OVERLAP_CHARS
 
 MAX_MATCHES = 20
+MAX_WHOLE_DOCUMENTS = 8           # whole small documents in one turn's context, at most
+CANDIDATES = 64                   # the shortest small documents of a collection kept joined (then the found ones too)
+CACHED_SCOPES = 16
+_caches: "weakref.WeakKeyDictionary[Any, OrderedDict]" = weakref.WeakKeyDictionary()   # per index: scope -> texts
+_cache_lock = threading.Lock()
+WHOLE_LOCATION = "whole document"
 MIN_OVERLAP = 12                  # a shorter common edge is a coincidence, not the chunker's overlap
 OVERLAP_WINDOW = OVERLAP_CHARS + 60
 
@@ -84,4 +102,65 @@ def page(text: str, start: int, limit: int) -> tuple[str, int | None]:
     return text[start:end], end
 
 
-__all__ = ["joined", "matching", "page", "text_of"]
+def _whole_texts(knowledge: Any, rows: list[dict], limit: int) -> list[tuple[str, str]]:
+    """(path, joined text) of the rows whose text is at most `limit` long, in the rows' order."""
+    texts = []
+    for row in rows:
+        text = text_of(knowledge, row["id"]).strip()
+        if text and len(text) <= limit:
+            texts.append((row["path"], text))
+    return texts
+
+
+def _scope_texts(knowledge: Any, sources: set[str], limit: int) -> list[tuple[str, str]]:
+    """The shortest small documents of the folders, joined: computed again only when a file of the folders changed
+    (the query reads every chunk of the scope: ~200 ms for 5,600 chunks, so not at every turn)."""
+    key = (frozenset(sources), limit, knowledge.files_signature(sources))
+    with _cache_lock:
+        cache = _caches.setdefault(knowledge, OrderedDict())
+        if key in cache:
+            cache.move_to_end(key)
+            return cache[key]
+    texts = _whole_texts(knowledge, knowledge.small_files(sources, limit, CANDIDATES), limit)
+    with _cache_lock:
+        cache[key] = texts
+        while len(cache) > CACHED_SCOPES:
+            cache.popitem(last=False)
+    return texts
+
+
+def small_documents(knowledge: Any, collection: dict | None, owner_view: bool, default_limit: int, total_chars: int,
+                    found: dict[str, float] | None = None, floor: float = 0.0) -> list[SearchHit]:
+    """
+    The whole small documents of a collection whose switch is on ([] when off): `found` = {path: best score} of the
+    turn's search (those documents first, with their score), `floor` the score of the others (the search threshold:
+    the least relevant for the context budget).
+    """
+    if not collection or not collection.get("whole_small_documents"):
+        return []
+    limit = int(collection.get("whole_document_limit") or default_limit or 0)
+    sources = knowledge.collection_source_ids(collection["id"], collection.get("user_id"))
+    if limit <= 0 or total_chars <= 0 or not sources:
+        return []
+    hidden = set() if owner_view else knowledge.collection_exclusions(collection["id"])
+    found = found or {}
+    texts = dict(_scope_texts(knowledge, sources, limit))          # shortest first
+    wanted = {path for path in found if path not in texts and path not in hidden}
+    if wanted:                                                      # a found document beyond the shortest candidates
+        texts.update(_whole_texts(knowledge, knowledge.small_files(sources, limit, len(wanted), wanted), limit))
+    order = sorted((path for path in texts if path not in hidden), key=lambda path: -found.get(path, -1.0))
+    hits: list[SearchHit] = []
+    used = 0
+    for path in order:                                              # sorted() is stable: the others stay shortest first
+        text = texts[path]
+        if len(hits) >= MAX_WHOLE_DOCUMENTS:
+            break
+        if used + len(text) > total_chars:
+            continue
+        used += len(text)
+        hits.append(SearchHit(text=text, path=path, location=WHOLE_LOCATION, score=round(found.get(path, floor), 4),
+                              title=PurePath(path).name, whole=True))
+    return hits
+
+
+__all__ = ["MAX_WHOLE_DOCUMENTS", "WHOLE_LOCATION", "joined", "matching", "page", "small_documents", "text_of"]

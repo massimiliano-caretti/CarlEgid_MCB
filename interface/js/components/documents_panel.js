@@ -53,6 +53,10 @@ export class DocumentsPanel {
       el("option", { value: "", text: t("No preferred model") }),
       ...models.map((name) => el("option", { value: name, text: name, selected: name === (collection.model || "") })),
     ]);
+    // FEAT-6: small documents of the collection sent whole to the model (in place of their passages); off by default
+    const whole = el("input", { type: "checkbox", checked: Boolean(collection.whole_small_documents) });
+    const wholeLimit = el("input", { type: "number", min: "500", max: "100000", step: "500", style: "width:9em",
+      value: collection.whole_document_limit || "", placeholder: "6000", "aria-label": t("Up to (characters)") });
     const membersBox = el("div");
     const renderMembers = async () => {
       let members = [];
@@ -85,6 +89,9 @@ export class DocumentsPanel {
       el("label.form-field", {}, [el("span", { text: t("Description") }), description]),
       el("label.form-field", {}, [el("span", { text: t("Instructions") }), instructions]),
       el("label.form-field", {}, [el("span", { text: t("Preferred model of the chats on this collection") }), model]),
+      el("label.checkbox-row", {}, [whole, t("Send small documents whole")]),
+      el("p.muted", { text: t("In the chats on this collection, every document up to this size is given to the model in full, instead of its most relevant passages. It uses more of the context: keep it for a few short documents.") }),
+      el("label.form-field", {}, [el("span", { text: t("Up to (characters)") }), wholeLimit]),
       el("h3", { text: t("Shared with") }),
       el("p.muted", { text: t("A member can search this collection in their chats (read-only); the files stay yours.") }),
       membersBox,
@@ -93,7 +100,8 @@ export class DocumentsPanel {
     footer.append(el("button.button.primary", { text: t("Save"), onclick: async () => {
       try {
         await this.client.updateKnowledgeCollection(collection.id, {
-          description: description.value.trim(), instructions: instructions.value.trim(), model: model.value });
+          description: description.value.trim(), instructions: instructions.value.trim(), model: model.value,
+          whole_small_documents: whole.checked, whole_document_limit: Number(wholeLimit.value) || 0 });
         showToast(t("Collection saved"));
         if (onChanged) await onChanged();
       } catch (error) {
