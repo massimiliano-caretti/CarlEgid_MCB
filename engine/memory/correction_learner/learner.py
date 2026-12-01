@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.core import stream_events
 from engine.core.service_views import SettingsView
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 if TYPE_CHECKING:
     from engine.app.container import EngineServices
@@ -138,7 +139,7 @@ class CorrectionLearner:
             AGENT_TASK_NOTE = "[Scheduled task"
         if user_text.startswith(AGENT_TASK_NOTE[:30]):
             return False                                        # automatic task: nobody corrected anything
-        messages = self.services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self.services, conversation_id)
         implicit = self.implicit_signal(conversation_id, messages)
         if implicit is not None and getattr(implicit, "reverted", None) and project_root is not None:
             await self._propose_incident(conversation_id, user_id, project_root, implicit.reverted, emit)

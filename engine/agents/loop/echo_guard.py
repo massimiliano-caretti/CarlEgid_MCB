@@ -33,6 +33,7 @@ import re
 
 from engine.core.ports import resolve
 from engine.core.service_views import ConversationStorage
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +133,7 @@ def last_visible_answer(services: ConversationStorage, conversation_id: str | No
     if conversations is None or not conversation_id:
         return ""
     try:
-        messages = conversations.list_messages(conversation_id)
+        messages = chat_messages(conversations, conversation_id)
     except Exception as exc:                    # the guard is a help: never a reason to fail the turn
         logger.debug("Echo guard: the chat could not be read: %s", exc)
         return ""

@@ -28,6 +28,7 @@ from engine.knowledge.evidence import KIND_AUTOMATIC, record_search
 from engine.llm.backends import embedding_prompts
 from engine.llm.context.context_builder import estimate_text_tokens, reply_reserve
 from engine.security.guards.injection_guard import DOCUMENTS_SOURCE, fence_external
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 if TYPE_CHECKING:                     # the document index (97 modules) is imported only where it is searched
     from engine.knowledge.knowledge_index import SearchHit
@@ -119,7 +120,7 @@ class TurnContextMixin:
         if not conversation or not is_follow_up(user_text):
             return user_text
         try:
-            messages = self._services.conversations.list_messages(conversation["id"])
+            messages = chat_messages(self._services, conversation["id"])
         except Exception:
             return user_text
         previous = [str(m.get("content") or "") for m in messages if m.get("role") == "user"]

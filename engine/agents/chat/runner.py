@@ -46,6 +46,7 @@ from engine.core.background_tasks import run_to_end
 from engine.core.perf import PHASES
 from engine.core.platform import net_block
 from engine.storage import temporary_chat
+from engine.storage.conversation_store import turn_snapshot
 from engine.tools.framework.tool_variants import sync_tool_variants
 from engine.agents.runs import task_store as runs
 from engine.core.ids import utc_now_iso
@@ -168,6 +169,8 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
                          conversation_id=conversation["id"], residency=getattr(self._services, "residency", None),
                          started_at=utc_now_iso(), started_clock=time.monotonic())
         timed = PHASES.timed                                 # the phases' durations (engine/core/perf; measuring only)
+        # The turn's read-only message snapshot: its readers share one read of the chat (I217 M1 d, turn_snapshot.py)
+        turn.messages, snapshot_token = turn_snapshot.begin(self._services.conversations, turn.conversation_id)
         try:
             with timed("turn.prepare"):
                 if not await prepare.prepare(self, turn):
@@ -189,6 +192,7 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         finally:
             with timed("turn.cleanup"):
                 await run_to_end(cleanup.cleanup(self, turn))     # a Stop now never cuts it (the slot is released)
+            turn_snapshot.end(snapshot_token)
             PHASES.add("turn.total", time.monotonic() - turn.started_clock)
             if turn.telemetry is not None:                   # the turn's OpenTelemetry trace (telemetry.enabled)
                 turn.telemetry.finish(turn.run_status, time.monotonic() - turn.started_clock)

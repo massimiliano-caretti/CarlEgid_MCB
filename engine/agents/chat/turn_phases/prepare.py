@@ -41,6 +41,7 @@ from engine.core.i18n import msg
 from engine.security.permissions import request_rules
 from engine.tools.framework.base import ToolContext
 from engine.agents.chat.turn_phases.state import TurnState
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner
@@ -87,7 +88,7 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
                          request_seq=request.resume_request_seq)
     git_head = await asyncio.to_thread(runner._git_head, conversation_id)   # git off the event loop (review 2026-10-29)
     turn.recorder = runner._begin_run(request, conversation_id, git_head)
-    await emit(stream_events.history(services.conversations.list_messages(conversation_id),
+    await emit(stream_events.history(chat_messages(services, conversation_id),
                                      full=bool(request.edit_message_id or request.regenerate)))
     turn.invocation = await _slash_invocation(runner, turn)   # "/skill-name args", "/frontend:test" (None = neither)
 
@@ -331,7 +332,7 @@ def _program_follow_up(turn: TurnState, need_tools: bool = True) -> str:
             and program_task.follow_up(turn.user_text)):
         return ""
     try:
-        said = [str(m.get("content") or "") for m in turn.services.conversations.list_messages(turn.conversation_id)
+        said = [str(m.get("content") or "") for m in chat_messages(turn.services, turn.conversation_id)
                 if m.get("role") == "user" and not m.get("step_note")]
     except Exception as exc:                            # a help: the turn goes on as an ordinary one
         logger.debug("Program follow-up not read: %s", exc)

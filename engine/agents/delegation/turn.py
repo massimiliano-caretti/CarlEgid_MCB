@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from engine.core.service_views import ConversationStorage
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +147,7 @@ def from_chat(services: ConversationStorage, conversation_id: str, request_text:
               intent: Callable[[], Any] | None = None, recorder: Any = None) -> DelegationTurn:
     """The DelegationTurn of a turn whose user message is already stored (the last user message of the chat)."""
     try:
-        messages = services.conversations.list_messages(conversation_id)
+        messages = chat_messages(services, conversation_id)
     except Exception as exc:
         logger.debug("Chat not read for the delegation context: %s", exc)
         messages = []

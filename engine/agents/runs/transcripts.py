@@ -26,6 +26,8 @@ from engine.llm.context.context_builder import WindowState, estimate_text_tokens
 from engine.agents.virtual_context import decisions, situation
 from engine.llm.catalogue.model_registry import ModelInfo
 from engine.core.service_views import ChatContext
+from engine.storage.conversation_store.turn_snapshot import chat_messages
+from engine.storage.conversation_store.views import thaw
 
 
 logger = logging.getLogger(__name__)
@@ -84,7 +86,7 @@ class PersistentTranscript(Transcript):
 
     def _last_user_id(self) -> str | None:
         try:
-            last_user = next((m for m in reversed(self._services.conversations.list_messages(self._conversation_id))
+            last_user = next((m for m in reversed(chat_messages(self._services, self._conversation_id))
                               if m["role"] == "user"), None)
         except Exception as exc:                    # the note then falls back to the last user message
             logger.debug("Request of the turn not read: %s", exc)
@@ -299,7 +301,10 @@ class PersistentTranscript(Transcript):
             return 0
 
     def _history(self) -> list[dict]:
-        history = self._services.conversations.list_messages(self._conversation_id)
+        # The turn's frozen snapshot; a message with attachments as its own changeable copy: the context builder saves
+        # an image's description on the attachment it converts (read by the summary of the messages left out)
+        history = [thaw(stored) if stored.get("attachments") else stored
+                   for stored in chat_messages(self._services, self._conversation_id)]
         notes = load_turn_notes(self._services.database, self._conversation_id)
         if notes:
             history = [{**stored, "turn_note": notes[stored["id"]]} if stored["role"] == "user" and stored["id"] in notes

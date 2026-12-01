@@ -33,6 +33,7 @@ class TurnState:
     residency: Any                                     # ResidencyPolicy or None
     started_at: str
     started_clock: float                               # reset once the turn slot is taken (the queue is not counted)
+    messages: Any = None                               # the turn's read-only message snapshot (storage turn_snapshot)
 
     # Run record: read by the cleanup whatever phase the turn stopped in
     slot_taken: bool = False
