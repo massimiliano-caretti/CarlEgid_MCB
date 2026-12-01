@@ -12,6 +12,7 @@ own calls follow the script, and an auxiliary call of the same turn, without too
     {"hang": True}                                     the stream sends one chunk and never ends (a turn cut mid-way)
 
 /api/embed answers a deterministic bag-of-words vector (so a document search finds the words it was asked for).
+`chat_installed = False` hides the chat model (an Ollama with only the embedding model: the first-run guide's case).
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ class FakeOllama:
     def __init__(self, chat_model: str, embedding_model: str, scripts: dict[str, list[dict]]):
         self.chat_model, self.embedding_model = chat_model, embedding_model
         self.scripts = scripts
+        self.chat_installed = True                       # False: only the embedding model is installed
         self.requests: list[dict] = []
         self.hung = threading.Event()
         self.release = threading.Event()
@@ -59,7 +61,7 @@ class FakeOllama:
 
     # ------------------------------------------------------------------ answers
     def models(self) -> list[str]:
-        return [self.chat_model, self.embedding_model]
+        return ([self.chat_model] if self.chat_installed else []) + [self.embedding_model]
 
     def step_for(self, payload: dict) -> tuple[str | None, dict | None]:
         messages = payload.get("messages") or []
