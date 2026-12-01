@@ -10,7 +10,7 @@ that prove the commands start and stop cleanly, and one measurement that changes
 `bench/models/conversation_ab.py` still sent the personality-era messages (a feminine self, a dream of its own, "are
 you a woman or a man?") and counted gendered self-references. CarlEgid has no persons: only the Entity. The rewrite:
 
-- **Short chat** (`MESSAGES`, Italian): who the Entity is and what it can do, a week plan for a real errand, a
+- **Short chat** (`MESSAGES`, Italian): who the Entity is and what it can do, a day-by-day plan for a real errand, a
   three-sentence explanation, a goodbye. No message about a self, a gender or a personal life (a unit test checks it).
 - **Long chat**: a real ~32k-token prompt. An Italian request with a pasted English document (`docs/CLIENTS.md`,
   `docs/ARTIFACTS.md`, `docs/TOOL_MODEL.md` joined and cut to 30,000 tokens by the engine's own estimate:
@@ -24,7 +24,9 @@ you a woman or a man?") and counted gendered self-references. CarlEgid has no pe
   (`whole_request_bench.engine_from_environment`, shared by the latency benches): a staging copy is found by its
   settings.
 - **Shared GPU**: before every turn the bench waits while a chat runs on the live CarlEgid
-  (`whole_request_bench.wait_live_idle`, `GET /api/chat-active/all`, https then http). A model is unloaded at its end
+  (`whole_request_bench.wait_live_idle`, `GET /api/chat-active/all`, https then http), for as long as the chat
+  lasts: it never goes on while the owner chats. A turn the engine refuses or that times out is recorded as an error
+  and the run goes on with the next turn and model. A model is unloaded at its end
   only when it was not loaded before its first turn: a model the live CarlEgid holds stays loaded. A model that is
   not installed is reported and skipped; nothing is downloaded.
 - `--dry-run`: engine health, installed models, the document's size, one temporary chat created and deleted; no
@@ -135,8 +137,9 @@ engine only (`--no-interface`), so they do not need it.
 ## Queued long runs
 
 Both run on NEW staging copies (`scripts/eval/staging_ab.py`, engine on 8783, `--no-interface`), never on the live
-CarlEgid. The staging lock and the GPU lock are held for the whole run; every turn or case waits while the owner chats
-on the live CarlEgid. From a checkout with this work (a git worktree has no `data/` and no `settings.local.yaml`, so
+CarlEgid. The staging lock and the GPU lock are held for the whole run by `staging_ab.py` itself (taken in that
+order): do NOT wrap the command in an outer `flock` on the same files, or it waits for itself forever. Every turn or
+case waits while the owner chats on the live CarlEgid. From a checkout with this work (a git worktree has no `data/` and no `settings.local.yaml`, so
 the live ones are named; both are only read):
 
 ```bash

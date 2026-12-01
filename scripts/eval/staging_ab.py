@@ -15,7 +15,8 @@ this checkout has none, e.g. a git worktree: both are only read), a check that t
 value of the arm, the command with {engine} (the copy's URL), {arm}, {results} (DIR/<prefix>_results, shared by the
 arms) and {stage} (the copy's folder) replaced, run with the copy's environment (staging.py env: CARLEGID_CONFIG, CARLEGID_ENGINE_URL, ...), then
 `staging.py stop` whatever happened. --lock files (flock, e.g. the staging and the GPU lock) are held for the whole
-A/B: one staging instance at a time. The summary (arms, settings checked, exit codes, minutes) is printed and written
+A/B: one staging instance at a time (never wrap staging_ab.py in an outer flock on the same files: it would wait
+for itself). The summary (arms, settings checked, exit codes, minutes) is printed and written
 to {results}/<prefix>_ab_<time>.json. Staging folders are never deleted (staging.py never deletes either).
 A SIGTERM or SIGHUP (a queue's timeout, a closed terminal) ends the arm like Ctrl+C: the measuring command is killed
 and the copy is still stopped, so no staging engine is left on the ports.

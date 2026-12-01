@@ -106,6 +106,34 @@ def test_every_turn_waits_while_the_live_app_has_a_chat_running():
     assert whole_request_bench.wait_live_idle((), chats=lambda bases: ["never asked"]) == 0
 
 
+def test_a_bench_never_goes_on_while_the_owner_chats():
+    slept = []
+    try:
+        whole_request_bench.wait_live_idle(("http://live",), poll_s=15, max_wait_s=30, chats=lambda bases: ["c"],
+                                           sleep=slept.append, say=lambda *a, **k: None)
+    except whole_request_bench.LiveChatStillRunning:
+        pass
+    else:
+        raise AssertionError("the bench went on while a live chat was running")
+    assert slept == [15, 15]
+
+
+def test_a_refused_turn_is_recorded_and_the_run_goes_on():
+    engine, ollama = StubEngine(), StubOllama()
+
+    def busy(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/chat":
+            engine.requests.append(request)
+            return httpx.Response(409, json={"detail": "busy"})
+        return engine(request)
+
+    client = httpx.Client(transport=httpx.MockTransport(busy))
+    models = httpx.Client(transport=httpx.MockTransport(ollama))
+    row = ab.run("qwen3.5:9b", client, models, "http://stub", "", yield_to=())
+    assert row["errors"] == len(ab.MESSAGES) and all("409" in a["error"] for a in row["short"])
+    assert engine.deleted == ["c1"] and ollama.unloaded == ["qwen3.5:9b"]
+
+
 def test_dry_run_and_missing_models(capsys):
     engine, ollama = StubEngine(), StubOllama()
     client, models = clients(engine, ollama)

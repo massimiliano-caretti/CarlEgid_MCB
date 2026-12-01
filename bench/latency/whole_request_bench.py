@@ -74,17 +74,22 @@ def live_chats(bases: tuple[str, ...] = LIVE_ENGINES) -> list[str]:
     return []
 
 
-def wait_live_idle(bases: tuple[str, ...] = LIVE_ENGINES, poll_s: float = 15.0, max_wait_s: float = 3600.0,
+class LiveChatStillRunning(RuntimeError):
+    """wait_live_idle's max_wait_s passed with a chat still running on the live CarlEgid: the bench stops."""
+
+
+def wait_live_idle(bases: tuple[str, ...] = LIVE_ENGINES, poll_s: float = 15.0, max_wait_s: float | None = None,
                    chats=live_chats, sleep=time.sleep, say=print) -> float:
     """
-    The GPU is shared with the owner's CarlEgid: waits while someone chats there (polled every poll_s, at most
-    max_wait_s) and returns the seconds waited. Called before every bench turn, so a run yields between turns.
+    The GPU is shared with the owner's CarlEgid: waits while someone chats there (polled every poll_s) and returns
+    the seconds waited. Called before every bench turn, so a run yields between turns. A bench never runs while the
+    owner chats: with no max_wait_s it waits as long as the chat lasts; past max_wait_s it raises
+    LiveChatStillRunning (the run stops) instead of going on.
     """
     waited = 0.0
     while bases and chats(bases):
-        if waited >= max_wait_s:
-            say(f"the live CarlEgid is still chatting after {waited:.0f} s: going on", flush=True)
-            break
+        if max_wait_s is not None and waited >= max_wait_s:
+            raise LiveChatStillRunning(f"the live CarlEgid is still chatting after {waited:.0f} s")
         if not waited:
             say("a chat is running on the live CarlEgid: waiting until it ends", flush=True)
         sleep(poll_s)

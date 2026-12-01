@@ -85,25 +85,28 @@ def turn(client: httpx.Client, engine: str, conversation_id: str, model: str, me
             "computer_access": False, "full_access": False, "freeze_memory": True, "self_note": False,
             "language": LANGUAGE}
     started, first, text, error = time.perf_counter(), None, "", ""
-    with client.stream("POST", f"{engine}/api/chat", json=body, timeout=TURN_TIMEOUT_S) as response:
-        response.raise_for_status()
-        for line in response.iter_lines():
-            if not line.startswith("data:"):
-                continue
-            event = json.loads(line[5:])
-            kind = event.get("type")
-            if kind == "token":
-                if first is None:
-                    first = time.perf_counter() - started
-                text += event.get("text", "")
-            elif kind == "message_start":
-                text = ""                                  # a rewritten answer replaces the withdrawn one
-            elif kind == "error":
-                error = str(event.get("text") or event.get("message") or "error")
-            elif kind == "permission_request":
-                client.post(f"{engine}/api/permissions/{event['request_id']}", json={"decision": "deny"})
-            elif kind == "done":
-                break
+    try:
+        with client.stream("POST", f"{engine}/api/chat", json=body, timeout=TURN_TIMEOUT_S) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                event = json.loads(line[5:])
+                kind = event.get("type")
+                if kind == "token":
+                    if first is None:
+                        first = time.perf_counter() - started
+                    text += event.get("text", "")
+                elif kind == "message_start":
+                    text = ""                              # a rewritten answer replaces the withdrawn one
+                elif kind == "error":
+                    error = str(event.get("text") or event.get("message") or "error")
+                elif kind == "permission_request":
+                    client.post(f"{engine}/api/permissions/{event['request_id']}", json={"decision": "deny"})
+                elif kind == "done":
+                    break
+    except httpx.HTTPError as exc:                         # a refused or timed-out turn is a result, not a crash:
+        error = f"{type(exc).__name__}: {exc}"[:300]       # the other turns and models still run
     wall = time.perf_counter() - started
     return {"answer": text.strip(), "s": round(wall, 1), "ttft_s": round(first if first is not None else wall, 1),
             "error": error}
@@ -143,7 +146,10 @@ def chat(client: httpx.Client, engine: str, model: str, turns: list[tuple[str, s
             rows.append({"asked": asked, **result, **check(request, result["answer"]),
                          **context_of(client, engine, conversation), **({"waited_s": waited} if waited else {})})
     finally:
-        client.delete(f"{engine}/api/conversations/{conversation}")
+        try:
+            client.delete(f"{engine}/api/conversations/{conversation}")
+        except httpx.HTTPError as exc:                     # the engine gone: say so, keep the measured rows
+            print(f"conversation_ab: chat {conversation} not deleted: {exc}", file=sys.stderr)
     return rows
 
 
