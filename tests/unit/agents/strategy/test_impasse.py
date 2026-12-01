@@ -13,6 +13,7 @@ agent.impasse_rule, off by default):
 from __future__ import annotations
 
 import asyncio
+import re
 import sys
 from types import SimpleNamespace
 
@@ -106,9 +107,42 @@ def test_undone_edits_back_and_forth_and_undo_changes():
     undo = I.ImpasseLog()
     back = call("undo_changes", action="undo")
     undo.observe(call("undo_changes"), ToolResult("Restore points: ..."))         # a list is not an undo
-    for _ in range(3):
-        undo.observe(back, ToolResult("Undone: 2 files restored"))
-    assert "undone edit undo latest" in undo.take_note()
+    for _ in range(3):                                                             # rolling back earlier turns: no edit
+        undo.observe(back, ToolResult("Changes undone. Files restored:\n- m.py"))   # of this turn in between
+    assert undo.take_note() == "" and not undo.records
+    edit = call("edit_file", path="m.py", old_text=a, new_text=b)
+    for _ in range(3):                                                             # the same edit made and undone 3x
+        undo.observe(edit, edited("m.py", a, b))
+        undo.observe(back, ToolResult("Changes undone. Files restored:\n- m.py"))
+    assert "undone edit undo_changes of the edits to m.py" in undo.take_note()
+
+
+def test_a_red_run_after_a_new_edit_is_a_new_attempt():
+    log = I.ImpasseLog()
+    tests = call("run_tests", target="tests/test_calc.py")
+    for fix in ("return 0", "return 0.0", "return None"):                         # fix, red, fix, red, fix, red
+        log.observe(call("edit_file", path="calc.py", old_text="return x", new_text=fix),
+                    edited("calc.py", "return x", fix))
+        log.observe(tests, failed(RED))
+    assert log.take_note() == ""                                                   # debugging, not a repeat
+    log.observe(tests, failed(RED))
+    log.observe(tests, failed(RED))                                                # 3 runs with nothing changed
+    assert "red test run run_tests tests/test_calc.py" in log.take_note()
+
+
+def test_no_stop_before_the_note_was_read_and_no_note_lost():
+    log = I.ImpasseLog()
+    shell, py = call("run_shell", command="make"), call("run_python", filename="x.py")
+    for _ in range(4):                                                             # one step: 4 parallel identical calls
+        log.observe(shell, failed("make: *** No targets.  Stop."))
+    for _ in range(3):                                                             # and a second impasse, same step
+        log.observe(py, failed("ModuleNotFoundError: No module named 'numpy'"))
+    assert not log.stop_text                                                       # the model never saw a note
+    assert "run_shell make" in log.take_note() and log.impasses == 1
+    log.observe(py, failed("ModuleNotFoundError: No module named 'numpy'"))       # its own note now, not a stop
+    assert "run_python x.py" in log.take_note() and not log.stop_text and log.impasses == 2
+    log.observe(shell, failed("make: *** No targets.  Stop."))                    # after its note: the stop
+    assert log.stop_text.startswith("I stopped") and "run_shell make" in log.stop_text
 
 
 def test_off_creates_nothing_and_imports_nothing(monkeypatch):
@@ -194,10 +228,29 @@ def test_chat_normal_turn_is_byte_identical_on_and_off(services, tmp_path):
         return [[{**m, "content": _replaced(str(m.get("content")), replace)} for m in messages] for messages in calls]
 
     off, on = normal(False, "off"), normal(True, "on")
-    assert len(on) == len(off) == 5 and on == off                       # every request, byte for byte
+    assert len(on) == len(off) == 5 and on == off, _first_difference(off, on)   # every request, byte for byte
 
 
 def _replaced(text, pairs):
     for old, new in pairs:
         text = text.replace(old, new)
-    return text
+    # The two turns run moments apart: the time stamp of the user message and of the time orientation may cross a
+    # minute (or a part of the day) under load; that is the clock, not the rule
+    return CLOCK.sub("HH:MM", DAY_PART.sub("(PART)", text))
+
+
+CLOCK = re.compile(r"\b\d{1,2}:\d{2}\b")
+DAY_PART = re.compile(r"\((?:morning|lunchtime|afternoon|evening|night)\)")   # time_awareness.part_of_day
+
+
+def _first_difference(off, on):
+    import difflib
+
+    for index, (before, after) in enumerate(zip(off, on)):
+        for position, (left, right) in enumerate(zip(before, after)):
+            if left != right:
+                lines = difflib.unified_diff(str(left).splitlines(), str(right).splitlines(), lineterm="", n=0)
+                return f"request {index}, message {position}:\n" + "\n".join(list(lines)[:40])
+        if len(before) != len(after):
+            return f"request {index}: {len(before)} messages off, {len(after)} on"
+    return f"{len(off)} requests off, {len(on)} on"

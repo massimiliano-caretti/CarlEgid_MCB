@@ -8,14 +8,18 @@ times is an impasse; then the turn changes approach or asks the user. Recorded a
   rejected edit     an edit refused by its tool (old text not found, syntax guard, invalid arguments) or refused by
                     the user / a policy / plan mode (the loop's `denied`)
   undone edit       an edit that puts back what an earlier edit of the same file replaced (the pair A -> B, B -> A is
-                    one attempt, whichever way it goes), or a successful undo_changes
+                    one attempt, whichever way it goes), or a successful undo_changes of edits made in this turn (the
+                    same edits made and undone again are the same attempt; an undo with no edit of the turn since the
+                    previous one, e.g. rolling back several earlier turns, is not an attempt)
 "Identical" = the same tool with the same arguments (an edit undone: the same file and the same two texts) AND the same
 outcome (the normalised error signature: quoted values, paths and numbers do not count; lessons.error_signature, or the
-failing tests). A command or test that then succeeds with the same arguments clears its count: it is not stuck.
+failing tests) AND, for commands, test runs and rejected edits, no successful file change in between: a red run after a
+new fix is a new attempt (persistent errors across edits are the strategy reset's job, attempts.py), never a repeat. A
+command or test that then succeeds with the same arguments clears its count: it is not stuck.
 
 What the turn does (engine/agents/loop/impasse_hooks.py): at the third identical failure one note names the attempt and
-asks for a different approach or a question to the user (ask_user); the same attempt failing again after that note
-ends the turn with a question to the user instead of looping. Nothing is added to any request until an impasse: the
+asks for a different approach or a question to the user (ask_user); the same attempt failing again after the model
+has read that note (not in the same step: parallel calls of one step never saw it) ends the turn with a question to the user instead of looping. Nothing is added to any request until an impasse: the
 prompts of a normal turn are byte-identical with the rule on or off.
 
 SCIENCE: an impasse is the state in which the problem solver's current representation yields no further move, and
@@ -66,7 +70,8 @@ class _Record:
     label: str
     outcome: str
     count: int = 0
-    noted: bool = False
+    noted: bool = False              # its note was queued
+    delivered: bool = False          # ... and handed to the model (take_note): only then can a repeat end the turn
 
 
 @dataclass
@@ -79,6 +84,9 @@ class ImpasseLog:
     stop_text: str = ""              # the turn must end with this question ("" = go on)
     impasses: int = 0                # impasses of the turn (trace, statistics)
     _edit_history: list[tuple[str, str, str]] = field(default_factory=list)   # (path, old hash, new hash)
+    _generation: int = 0             # successful file changes of the turn (edits, undos): part of a failure's identity
+    _since_undo: list[tuple[str, str]] = field(default_factory=list)   # (edit key, path) since the last undo
+    _pending: _Record | None = None  # the record whose note is pending
 
     def observe(self, call: dict, result, denied: bool = False) -> None:
         """One finished tool call of the turn."""
@@ -97,8 +105,13 @@ class ImpasseLog:
             return
         if name == UNDO_TOOL:
             if ok and not denied and str(arguments.get("action") or "") in ("undo", "undo_commands"):
-                label = f"{arguments.get('action')} {arguments.get('checkpoint_id') or 'latest'}"
-                self._fail(UNDONE_EDIT, name, arguments, label, "undone")
+                self._generation += 1
+                if self._since_undo:                      # this turn's edits undone (else: earlier turns rolled back)
+                    paths = ", ".join(sorted({path for _, path in self._since_undo}))
+                    edits = [key for key, _ in self._since_undo]
+                    self._since_undo = []
+                    self._fail(UNDONE_EDIT, name, {"edits": edits}, f"{name} of the edits to {_short(paths)}",
+                               "undone")
             return
         failures = _failures(output) if name == "run_tests" else None
         if not denied and ok and not failures:
@@ -113,6 +126,8 @@ class ImpasseLog:
 
     def _observe_edit(self, name: str, arguments: dict, result) -> None:
         path = str(arguments.get("path") or "") or str((getattr(result, "edit_texts", None) or ("?",))[0])
+        self._generation += 1
+        self._since_undo = (self._since_undo + [(_key(name, arguments), path)])[-MAX_KEYS:]
         for old, new in _edit_pieces(name, arguments, result):
             old_hash, new_hash = _digest(old), _digest(new)
             if old_hash == new_hash:
@@ -124,7 +139,7 @@ class ImpasseLog:
 
     def _fail(self, kind: str, tool: str, arguments: dict, label: str, outcome: str) -> None:
         attempt = _key(tool, arguments)
-        key = f"{kind}|{attempt}|{outcome}"
+        key = f"{kind}|{attempt}|{outcome}" + ("" if kind == UNDONE_EDIT else f"|{self._generation}")
         record = self.records.get(key)
         if record is None:
             if len(self.records) >= MAX_KEYS:
@@ -135,17 +150,23 @@ class ImpasseLog:
         if record.count < self.repeats:
             return
         if not record.noted:
+            if self.pending_note:                         # another impasse's note waits: this one gets its own note
+                return                                    # at its next failure (never a stop without a note)
             record.noted = True
             self.impasses += 1
-            self.pending_note = self.pending_note or IMPASSE_NOTE.format(
-                count=record.count, kind=record.kind, label=record.label, outcome=record.outcome)
-        elif not self.stop_text:
+            self._pending = record
+            self.pending_note = IMPASSE_NOTE.format(count=record.count, kind=record.kind, label=record.label,
+                                                    outcome=record.outcome)
+        elif record.delivered and not self.stop_text:
             self.stop_text = IMPASSE_STOP.format(count=record.count, kind=record.kind, label=record.label,
                                                  outcome=record.outcome)
 
     def take_note(self) -> str:
         """The pending impasse note, once ("" = none)."""
         note, self.pending_note = self.pending_note, ""
+        if note and self._pending is not None:
+            self._pending.delivered = True
+        self._pending = None
         return note
 
 
