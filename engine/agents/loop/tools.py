@@ -501,7 +501,10 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         try:
             # ProcessScope: what a tool starts from its threads is killed, whole trees, when the call stops (processes.py)
             online = online_use.what(tool, call["arguments"], paths.impact if paths else None)   # git, pip, yt-dlp...
-            with self._long_outputs(tool.name), ProcessScope(), net_activity.tool_use(tool, online):   # the WEB icon
+            # the WEB button's sockets: a call outside a turn (MCP client, terminal panel) is its user's work too
+            # (F150 live 2026-12-01: play_media reached itunes.apple.com over MCP with WEB red)
+            with self._long_outputs(tool.name), ProcessScope(), net_activity.tool_use(tool, online), \
+                    net_block.acting_unless_marked(getattr(self._ctx, "user_id", None)):
                 result = checked_result(self, tool, call, await call_ceiling.bounded(self, tool, call))   # L6.1b
             self._mark_external_content(tool, call["arguments"], result, guard)
             note = getattr(self, "_commands_snapshot_note", "")

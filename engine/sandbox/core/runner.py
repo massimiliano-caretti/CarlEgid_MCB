@@ -60,7 +60,9 @@ class SandboxRun:
         # concluded twice that the Internet was blocked and rewrote the detector instead of asking for the network
         if self.code != 0 and not self.plan.network and not self.plan.limited_hosts and NO_NETWORK.search(
                 self.output or ""):
-            parts.append(NETWORK_OFF_NOTE)
+            from engine.sandbox.core.plan import NET_BLOCKED_NOTE, NET_BLOCKED_REASON
+            # the WEB button is red: say so (network=true cannot open it), not the sandbox's own default
+            parts.append(NET_BLOCKED_NOTE if self.plan.network_reason == NET_BLOCKED_REASON else NETWORK_OFF_NOTE)
         if not parts:
             return self.deletion_note
         network = f"network {self.plan.network_label}"
