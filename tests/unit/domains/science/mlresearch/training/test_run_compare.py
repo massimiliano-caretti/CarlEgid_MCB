@@ -149,7 +149,8 @@ def test_refusals_write_nothing(tmp_path):
     for field, value, why in (("data_hash", "x", "not a setting"), ("tokens_per_s", 1, "not a setting"),
                               ("plan.batch_size", 4, "not a setting"), ("learning_rate", 5, "between"),
                               ("learning_rate", 2e-4, "nothing would change"), ("rank", "many", "a whole number"),
-                              ("use_dora", "maybe", "true or false"), ("optimizer", "lion", "one of")):
+                              ("use_dora", "maybe", "true or false"), ("optimizer", "lion", "one of"),
+                              ("learning_rate", None, "give its new value"), ("epochs", "  ", "give its new value")):
         with pytest.raises(ValueError, match=why):
             run_compare.clone_with_change(run_dir, field, value, configs)
     assert not configs.exists() or not list(configs.iterdir())

@@ -242,6 +242,8 @@ def clone_with_change(run_dir: Path, field: str, value: Any, folder: Path, name:
     """
     run_dir = Path(run_dir)
     key = setting(field)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValueError(f"{key}: give its new value")      # a setting is changed, never removed, by a repeat
     source = run_dir / run_config.RECORD
     if not source.is_file():
         raise ValueError(f"{run_dir.name} has no {run_config.RECORD}: it cannot be repeated with one change")
