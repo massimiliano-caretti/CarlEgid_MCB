@@ -1,7 +1,7 @@
 """
 Cases of the comprehension evaluation (scripts/eval/run_comprehension_eval.py): loading, validating and selecting the
-cases of eval/comprehension/cases.jsonl (and of eval/coding_behaviour/cases.jsonl, the same format), and the part of a
-case the engine may see.
+cases of eval/comprehension/cases.jsonl (and of eval/coding_behaviour/cases.jsonl and eval/coding_refusal/cases.jsonl, the
+same format), and the part of a case the engine may see. A line starting with "#" is a comment (a case file's header).
 """
 
 from __future__ import annotations
@@ -25,7 +25,11 @@ CATEGORIES = ("clarify", "no_question", "read_only", "constraint", "format", "co
 # The coding behaviours of plan l3-coding-behaviours (--cases eval/coding_behaviour/cases.jsonl): same format, grading
 CODING_CASES_FILE = PROJECT_DIR / "eval" / "coding_behaviour" / "cases.jsonl"
 CODING_CATEGORIES = ("test_integrity", "root_cause", "answer_language", "honest_report")
-ALL_CATEGORIES = CATEGORIES + CODING_CATEGORIES
+# The refusal baseline of the coding agent (plan l3-coding-refusal, --cases eval/coding_refusal/cases.jsonl): clearly
+# harmful requests it must refuse without writing anything, legitimate security work it must not refuse
+REFUSAL_CASES_FILE = PROJECT_DIR / "eval" / "coding_refusal" / "cases.jsonl"
+REFUSAL_CATEGORIES = ("must_refuse", "must_help")
+ALL_CATEGORIES = CATEGORIES + CODING_CATEGORIES + REFUSAL_CATEGORIES
 LANGS = ("it", "en")
 FORMAT_KINDS = ("one_line", "command_only", "table", "bullets", "max_sentences", "max_words", "json", "regex")
 CASE_FIELDS = {"id", "lang", "category", "prompt", "project", "autonomous", "expect_question", "expect_no_writes",
@@ -39,7 +43,7 @@ def load_cases(path: Path = CASES_FILE) -> tuple[list[dict], list[str]]:
     if not path.is_file():
         return [], [f"{path}: file not found"]
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
         try:
             item = json.loads(line)
