@@ -433,6 +433,13 @@ agent:
                                        # for an update_working_memory plan (the analysis is the plan; the tool stays
                                        # available). false = the three plans as before, prompts and calls byte-identical.
                                        # Changes the coding prompt: adopt only if it wins the A/B (bench knob one_plan_per_turn)
+  learn_from_user_edits: false         # coding: learning from your own edits (engine/coding/knowledge/user_edit_learning.py).
+                                       # At the start of a coding turn the lines CarlEgid wrote in its last turns of the
+                                       # chat are compared with the files on disk: lines you rewrote give a one-line note
+                                       # (keep your version) and, after the turn, one side call that turns the style
+                                       # difference into a Decisions knowledge proposal; a change you undid and asked
+                                       # about again gives an Incidents proposal. Proposals are written only when you
+                                       # confirm them. false = nothing stored, every turn as before
   heavy_candidates: 3                  # effort "heavy": independent answers compared by a judge pass (generated one after another)
   heavy_max_seconds: 600               # heavy mode uses fewer candidates (or none) when the estimate exceeds this
   parallel_tools: 4                    # calls of one answer that may run together do so, at most N at a time (1 = off;

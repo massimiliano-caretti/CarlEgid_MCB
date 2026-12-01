@@ -48,6 +48,11 @@ class CodingReviewSettings:
     # asked, and the PLAN step of the coding method no longer asks for an update_working_memory plan (the analysis is
     # the plan; the tool stays available). False = the three plans as before, every prompt and call byte-identical
     one_plan_per_turn: bool = False
+    # Learning from the user's own edits (engine/coding/knowledge/user_edit_learning.py): at the start of a coding turn
+    # the lines CarlEgid wrote in its last turns are compared with the files on disk; rewritten lines give a one-line
+    # note and, after the turn, one side call that turns the style delta into a Decisions knowledge proposal; an undone
+    # change named again gives an Incidents proposal. Confirm-only. False = nothing stored, every turn as before
+    learn_from_user_edits: bool = False
     # edit_file / multi_edit result (engine/tools/files/edit.py edit_excerpt): unchanged lines shown AFTER each changed
     # region of the numbered excerpt (the lines before are at most 5, never more than this). 8 = the excerpt as always
     edit_result_context_lines: int = 8

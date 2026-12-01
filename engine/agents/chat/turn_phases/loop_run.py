@@ -126,6 +126,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.loop.add_note(ultra_note)
     for line in turn.hook_notes:                         # additionalContext of the chat_start / prompt_submit hooks
         turn.loop.add_note(f"Context from a project hook: {line}")
+    if turn.user_edits is not None:                      # agent.learn_from_user_edits: the user rewrote / undid lines
+        turn.loop.add_note(turn.user_edits.note())
     if turn.tool_context.media_state:
         turn.loop.add_note(state_note(turn.tool_context.media_state))   # what the player next to the chat is playing
     if turn.artifact_context:                            # the artifact open beside the chat: its current version
