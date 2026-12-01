@@ -12,6 +12,8 @@ Code:
 - `engine/api/routes/system/updates.py`: the routes, for the owner only.
 - `interface/js/components/updates_settings.js`: the section of the Settings page.
 - `scripts/ci/check_release_notes.py` and `.githooks/pre-push`: the check that runs before every push.
+- `engine/app/release_signature.py` and `config/allowed_signers`: the release signature (see
+  [Signed releases](#signed-releases)).
 
 ## What the button does
 
@@ -25,6 +27,8 @@ Code:
    - the list of new commits;
    - the requirement files that changed. If the engine's new requirements are not satisfied by this environment, the
      answer names the missing packages;
+   - once `config/allowed_signers` lists a release key, whether the new version is signed with it
+     ([Signed releases](#signed-releases));
    - the reasons the update cannot start yet, if any.
 2. **Update now** appears only when nothing blocks the update. After you confirm:
    - **The check runs again.** If GitHub changed since your check, the update is refused: you read the notes again.
@@ -98,12 +102,128 @@ these is true:
 - the history was rewritten;
 - the version was not raised;
 - `CHANGELOG.md` has no section for the pushed version;
-- the requirements changed and the notes do not say so.
+- the requirements changed and the notes do not say so;
+- GitHub's `config/allowed_signers` lists a release key and the pushed head is not signed with one of them.
 
 The hook must be enabled once per clone: `git config core.hooksPath .githooks`. To skip it for a single push, use
 `git push --no-verify`, and only with the owner's OK. To run the same check by hand:
 
     python scripts/ci/check_release_notes.py            # HEAD against origin/main
+
+## Signed releases
+
+A release can carry the owner's signature: an SSH signature of the newest commit of `main`, made with a key that only
+the owner has. Once the public half of that key is in `config/allowed_signers`, every copy refuses an update that is
+not signed with it. Somebody who could push to GitHub, or change what this computer downloads, still could not make
+the copies take their code.
+
+Until `config/allowed_signers` holds a key, nothing is checked and everything works as before. The repository ships
+with that file holding only comments.
+
+### What is signed
+
+The newest commit of `main`, the one the copies move to. It is a normal git commit signature in OpenSSH's format
+(`git commit -S` with `gpg.format=ssh`; git runs `ssh-keygen -Y sign` with the namespace `git`). Each commit names its
+parent by its hash, so a signed head also covers the history before it. Tags are not used: the copies fetch `main`
+without tags. Only the release commit needs the signature, so the other commits, including Claude's, stay as they are.
+Nobody but the owner ever creates, holds or reads the private key.
+
+### Once: the owner creates the key
+
+On the development computer, in a terminal:
+
+    ssh-keygen -t ed25519 -f ~/.ssh/carlegid_release -C "CarlEgid release signing"
+
+`ssh-keygen` asks for a passphrase: choose it yourself and do not write it in any file of CarlEgid. It writes the
+private key `~/.ssh/carlegid_release` and the public key `~/.ssh/carlegid_release.pub`. The private key never leaves
+your computers and never goes into the repository. Keep a copy of it, for example on an encrypted USB stick, with the
+passphrase kept somewhere else.
+
+Write down its fingerprint, somewhere off this computer:
+
+    ssh-keygen -lf ~/.ssh/carlegid_release.pub
+
+The installer and `carlegid update --check` print the same `SHA256:...` text, so you can compare.
+
+### Once: git in the development copy
+
+In the CarlEgid folder (these settings stay in this copy's `.git/config`, they are not committed):
+
+    git config gpg.format ssh
+    git config user.signingkey "$HOME/.ssh/carlegid_release"
+    git config gpg.ssh.allowedSignersFile config/allowed_signers
+
+Do not set `commit.gpgsign true`: only the release commit is signed.
+
+### Once: the public key in the repository
+
+    printf 'carlegid-release namespaces="git" %s\n' "$(cat ~/.ssh/carlegid_release.pub)" >> config/allowed_signers
+    git add config/allowed_signers
+    git commit -S -m "Release signing key"
+    git verify-commit HEAD
+
+The last command must print `Good "git" signature for carlegid-release with ED25519 key SHA256:...`. Then publish
+this as any other update: raise the version, add its `CHANGELOG.md` section, and push.
+
+Each copy checks against its **own** `config/allowed_signers`, never against the one an update brings. So the update
+that adds the key is still taken without a check, because the copies do not have the key yet. From the next update
+on, they require the signature. A copy installed later with `git clone` has the key from the start.
+
+### Every release
+
+The commit you push as the head of `main` must be signed. After `python scripts/dev/bump_version.py` and the
+`CHANGELOG.md` section:
+
+    git commit -S -m "..."                 # the release commit, signed (the passphrase is asked)
+    git verify-commit HEAD
+    git push
+
+If the release commit is already made but not pushed yet, sign it with `git commit --amend --no-edit -S`. If you do not
+want to change it, add a signed empty commit on top with `git commit --allow-empty -S -m "Release G:001.0620"`. Never
+amend a commit that is already on GitHub.
+
+To type the passphrase once per session instead of at each signature, run `ssh-add ~/.ssh/carlegid_release` first.
+
+The push check refuses a push whose head is not signed with a key that GitHub's `config/allowed_signers` already
+lists, because the installed copies would refuse it.
+
+### What the copies do
+
+- **Settings > Updates** shows `Signed with the release key SHA256:...` under the notes. An update that is unsigned,
+  signed with another key, or whose signature does not verify is blocked, and the page says why. The update helper
+  checks the exact commit again before it moves the copy.
+- **`carlegid update`** does the same check. With `--check`, it prints `Release signature: verified (...)` or
+  `NOT verified (...)`.
+- **The installer** (`install.sh`, `Install CarlEgid.command`, `Install CarlEgid.cmd`) checks the newest commit of the
+  copy before it does anything and shows the key's fingerprint. A copy that does not verify is refused. A copy
+  unpacked from a zip cannot be checked: the installer says so and goes on.
+- What they need: git 2.34 or newer and `ssh-keygen` from OpenSSH 8.2 or newer. Git for Windows includes both. Only a
+  key listed in the file counts (`gpg.minTrustLevel=fully`), whatever the computer's own git settings say.
+
+To check a copy by hand, in its folder:
+
+    git -c gpg.ssh.allowedSignersFile=config/allowed_signers -c gpg.minTrustLevel=fully verify-commit origin/main
+
+### The way out
+
+If a release was pushed without its signature, the fix is to push a signed commit on top:
+`git commit --allow-empty -S -m "Sign release"`, then `git push`. The copies then take both commits normally.
+
+If you trust a version that is not signed and you still want it on a copy, update that copy by hand, in its folder:
+
+    carlegid update --allow-unsigned
+
+The installer takes the same option: `./install.sh --allow-unsigned`, for example on your own development copy,
+whose newest commits are not signed.
+
+### Changing or losing the key
+
+- **A new key, the old one still at hand:** add the new key's line to `config/allowed_signers` in a release signed
+  with the old key. The copies then trust both keys. Remove the old line later, in a release signed with the new one.
+- **The key lost or stolen:** create a new key and put its line in place of the old one. That release cannot be
+  verified by the copies, so on each copy read its commit list and run `carlegid update --allow-unsigned` once. After
+  that, the copies trust only the new key.
+- **Switching the check off:** remove every key line from `config/allowed_signers`, in a signed release.
 
 ## Going back by hand
 

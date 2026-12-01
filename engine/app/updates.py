@@ -27,6 +27,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from engine.app import release_signature
 from engine.core.i18n import msg
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -180,8 +181,32 @@ def _in_progress(root: Path):
     return ""
 
 
-def local_blockers(root: Path, target: str = "") -> list[dict]:
-    """Why this copy cannot be fast-forwarded to target now (the local part: no network)."""
+def signature_problem(verdict: dict):
+    """The blocker of a release signature that does not verify ("" when it verifies or is not required)."""
+    if not verdict.get("required") or verdict.get("verified"):
+        return ""
+    commit, reason = str(verdict.get("commit") or "")[:12], verdict.get("reason")
+    if reason == "unsigned":
+        return msg("The new version on GitHub ({commit}) is not signed with CarlEgid's release key "
+                   "(config/allowed_signers), so it is not installed. Ask for a signed release; if you trust this "
+                   "version, update by hand with: carlegid update --allow-unsigned", commit=commit)
+    if reason == "unknown_key":
+        return msg("The new version on GitHub ({commit}) is signed with a key that is not in config/allowed_signers "
+                   "({fingerprint}), so it is not installed. Ask for a signed release; if you trust this version, "
+                   "update by hand with: carlegid update --allow-unsigned", commit=commit,
+                   fingerprint=verdict.get("fingerprint") or "-")
+    if reason == "error":
+        return msg("The release signature of the new version ({commit}) could not be checked: {detail}. It needs git "
+                   "2.34 or newer and ssh-keygen (OpenSSH 8.2 or newer). If you trust this version, update by hand "
+                   "with: carlegid update --allow-unsigned", commit=commit, detail=verdict.get("detail") or "-")
+    return msg("The release signature of the new version on GitHub ({commit}) does not verify: {detail}. It is not "
+               "installed. If you trust this version, update by hand with: carlegid update --allow-unsigned",
+               commit=commit, detail=verdict.get("detail") or "-")
+
+
+def local_blockers(root: Path, target: str = "", signature: dict | None = None) -> list[dict]:
+    """Why this copy cannot be fast-forwarded to target now (the local part: no network); with a target, its release
+    signature too (signature: an already computed release_signature.verify(root, target))."""
     blockers = []
     branch = _out(root, "symbolic-ref", "--quiet", "--short", "HEAD")
     if not branch:
@@ -205,6 +230,9 @@ def local_blockers(root: Path, target: str = "") -> list[dict]:
         if clash:
             blockers.append(msg("The update adds files that already exist here, not tracked by git: {files}. Move "
                                 "them away first.", files=", ".join(clash[:8])))
+        unsigned = signature_problem(signature or release_signature.verify(root, target))
+        if unsigned:
+            blockers.append(unsigned)
     return [said(text) for text in blockers]
 
 
@@ -220,7 +248,8 @@ def inspect(root: Path | None = None, fetch: bool = True) -> dict:
     answer: dict = {"state": UNAVAILABLE, "error": None, "version": carlegid_version.current(root / "config" / "VERSION"),
                     "remote_version": "", "head": "", "remote_head": "", "branch": "", "behind": 0, "ahead": 0,
                     "commits": [], "notes": [], "requirements": {"changed": [], "missing": []}, "blockers": [],
-                    "can_update": False, "checked_at": time.time(), "repository": ""}
+                    "can_update": False, "checked_at": time.time(), "repository": "",
+                    "signature": {"required": False, "verified": False, "reason": "off"}}
     if not (root / ".git").exists():
         answer["error"] = said(msg("This copy of CarlEgid was not installed with git: install it again with git "
                                    "clone."))
@@ -264,7 +293,8 @@ def inspect(root: Path | None = None, fetch: bool = True) -> dict:
                                        ahead=ahead, behind=behind))]
         return answer
     answer["state"] = AVAILABLE
-    blockers = local_blockers(root, target)
+    answer["signature"] = release_signature.verify(root, target)
+    blockers = local_blockers(root, target, signature=answer["signature"])
     missing = answer["requirements"]["missing"]
     if missing:
         blockers.append(said(msg("The update needs Python packages this environment does not have: {packages}. "
@@ -294,4 +324,4 @@ def last_check(data_dir: Path) -> dict:
 
 
 __all__ = ["AHEAD", "AVAILABLE", "DIVERGED", "UNAVAILABLE", "UP_TO_DATE", "check", "inspect", "last_check",
-           "local_blockers", "notes", "said", "unmet"]
+           "local_blockers", "notes", "said", "signature_problem", "unmet"]

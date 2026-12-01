@@ -17,8 +17,14 @@ Running it again repairs or updates: what is present is left as it is, nothing o
 config/settings.local.yaml keep every value you set: only missing keys are added). Every step is logged in
 data/logs/install.log. --dry-run shows the plan and runs nothing.
 
+Signed releases (SEC-4, docs/UPDATES.md): once config/allowed_signers lists a release key, a git copy whose newest
+commit is not signed by one of those keys is refused before anything is done (--allow-unsigned: the way out, for a
+copy you trust, such as your own development copy); the key's fingerprint is shown to compare with the one you know.
+A copy that is not a git clone cannot be checked: the installer says so and goes on.
+
     python scripts/install/setup_carlegid.py [--yes] [--dry-run] [--model NAME | --no-models] [--no-browser-runtime]
                                              [--no-start] [--profile full|minimal|coding] [--conda PATH]
+                                             [--allow-unsigned]
 
 Standard library only: it runs on Miniforge's own Python before CarlEgid's environments exist.
 """
@@ -26,6 +32,7 @@ Standard library only: it runs on Miniforge's own Python before CarlEgid's envir
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import platform
@@ -429,6 +436,40 @@ def plan(facts: Facts, options: argparse.Namespace) -> list[Step]:
 
 
 # --------------------------------------------------------------------------- #
+# The release signature (SEC-4)
+# --------------------------------------------------------------------------- #
+
+def release_signature(root: Path = ROOT) -> tuple[bool, str]:
+    """(go on, the line to show): the newest commit of this copy checked against its config/allowed_signers by
+    engine/app/release_signature.py (standard library only). Nothing to show while that file lists no key."""
+    module_path = root / "engine" / "app" / "release_signature.py"
+    if not module_path.is_file():
+        return True, ""
+    spec = importlib.util.spec_from_file_location("carlegid_release_signature", module_path)
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    signers = checker.signers_path(root)
+    if not checker.required(root):
+        return True, ""
+    keys = ", ".join(item["fingerprint"] for item in checker.fingerprints(signers.read_text(encoding="utf-8"))) or "-"
+    if not (root / ".git").exists():
+        return True, ("Release signature: not checked (this copy was not installed with git clone). The release keys "
+                      f"are {keys}.")
+    verdict = checker.verify(root, "HEAD")
+    if verdict["verified"]:
+        return True, (f"Release signature: verified, signed by {verdict['principal']} with the key "
+                      f"{verdict['fingerprint']}. Compare it with the fingerprint you know.")
+    why = {"unsigned": "the newest commit of this copy carries no release signature",
+           "unknown_key": f"the newest commit is signed with a key that is not a release key "
+                          f"({verdict['fingerprint'] or '-'})",
+           "error": f"it could not be checked ({verdict['detail']}; git 2.34+ and ssh-keygen from OpenSSH 8.2+ "
+                    "are needed)"}.get(verdict["reason"], f"the signature does not verify ({verdict['detail']})")
+    return False, (f"Release signature: NOT verified: {why}. The release keys are {keys}. Nothing was installed. "
+                   "If you trust this copy (for example your own development copy), run the installer again with "
+                   "--allow-unsigned.")
+
+
+# --------------------------------------------------------------------------- #
 # Talking to the owner
 # --------------------------------------------------------------------------- #
 
@@ -465,6 +506,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-browser-runtime", action="store_true", help="skip Chromium for the web tools")
     parser.add_argument("--no-start", action="store_true", help="do not start CarlEgid at the end")
     parser.add_argument("--profile", choices=("full", "minimal", "coding"), default="full")
+    parser.add_argument("--allow-unsigned", action="store_true",
+                        help="install even when this copy is not signed with a release key (a copy you trust)")
     parser.add_argument("--conda", default=os.environ.get("CONDA_EXE") or shutil.which("conda") or shutil.which("mamba") or "")
     options = parser.parse_args(argv)
     if not options.conda:
@@ -474,8 +517,13 @@ def main(argv: list[str] | None = None) -> int:
     facts = detect(options.conda)
     steps = plan(facts, options)
     print(describe(facts, steps) + "\n")
+    signed, signature_line = release_signature()
+    if signature_line:
+        print(signature_line + "\n")
     if options.dry_run:
         return 0
+    if not signed and not options.allow_unsigned:
+        return 1
     if not options.yes:
         try:
             if input("Go ahead? [Y/n] ").strip().lower() not in ("", "y", "yes", "s", "si", "sì"):

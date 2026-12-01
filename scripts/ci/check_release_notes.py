@@ -7,7 +7,10 @@ check holds a push to the rules that make it a good update:
   3. CHANGELOG.md has a section "## <the pushed version>" with at least one line: what the owner reads before
      updating;
   4. a change of requirements/ is said in the notes of the pushed versions (the word "requirements" or an "Action:"
-     line): the updater never installs a package, the owner must know.
+     line): the updater never installs a package, the owner must know;
+  5. signed releases (SEC-4): once GitHub's config/allowed_signers lists a release key, the pushed head is signed by
+     one of those keys (the installed copies check it against THEIR file, the one GitHub has now, and refuse an
+     update that does not verify).
 
   python scripts/ci/check_release_notes.py [--base origin/main] [--head HEAD]
   python scripts/ci/check_release_notes.py --pre-push <remote name> <remote url>   (.githooks/pre-push, refs on stdin)
@@ -22,11 +25,13 @@ import argparse
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from engine.app import release_signature  # noqa: E402
 from engine.core import version  # noqa: E402
 
 BRANCH_REF = "refs/heads/main"
@@ -86,7 +91,25 @@ def problems(base: str, head: str) -> list[str]:
                                for line in pushed):
             found.append(f"requirements changed ({', '.join(changed)}) but the notes do not say it: add a line "
                          "'- Action: install ...' (the updater never installs packages)")
+    found += signature_problems(base, head)
     return found
+
+
+def signature_problems(base: str, head: str) -> list[str]:
+    """Rule 5: the head signed with a release key of the allowed_signers the installed copies have (base's)."""
+    signers = _show(base or head, release_signature.ALLOWED_SIGNERS)
+    if not release_signature.key_lines(signers):
+        return []
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "allowed_signers"
+        path.write_text(signers, encoding="utf-8")
+        verdict = release_signature.verify(ROOT, head, signers=path)
+    if verdict["verified"]:
+        return []
+    detail = verdict.get("detail") or verdict.get("fingerprint") or ""
+    return [f"the pushed head {head[:12]} is not signed with a release key of config/allowed_signers "
+            f"({verdict['reason']}{f': {detail}' if detail else ''}): the installed copies would refuse it. Sign the "
+            "release commit: git commit --amend --no-edit -S (docs/UPDATES.md, 'Signed releases')"]
 
 
 def _newer(a: str, b: str) -> bool:

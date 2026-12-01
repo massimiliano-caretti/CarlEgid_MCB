@@ -77,6 +77,7 @@ function checkBlock(check, onApply) {
     rows.push(commitsBlock(check.commits));
     const changed = check.requirements?.changed || [];
     if (changed.length) rows.push(el("p.muted", { text: t("Requirement files changed: {files}", { files: changed.join(", ") }) }));
+    if (check.signature?.verified) rows.push(el("p.muted", { text: t("Signed with the release key {fingerprint}.", { fingerprint: check.signature.fingerprint }) }));
     (check.blockers || []).forEach((item) => rows.push(el("p.error-box", { text: said(item) })));
     if (check.state === "available") {
       const button = el("button.button.primary", { text: t("Update now"), onclick: () => onApply(check) });

@@ -2,13 +2,16 @@
 CarlEgid's one installer (scripts/install/setup_carlegid.py; started by install.sh, "Install CarlEgid.command",
 "Install CarlEgid.cmd" -> scripts/install/bootstrap.ps1): the model fits the GPU, the plan lists only what is missing
 on each system with its download size, the owner's settings keep every value they have (only missing keys added), the
-launchers read the installer's Python, one question (no answer = nothing changed), --dry-run runs nothing. Nothing
-here downloads or creates an environment.
+launchers read the installer's Python, one question (no answer = nothing changed), --dry-run runs nothing; once
+config/allowed_signers lists a release key (SEC-4), a git copy whose newest commit is not signed by it is refused
+before anything is done, unless --allow-unsigned (a throwaway key made in a temporary folder). Nothing here downloads
+or creates an environment.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import subprocess
 import sys
 from argparse import Namespace
@@ -21,6 +24,7 @@ SPEC = importlib.util.spec_from_file_location("setup_carlegid", ROOT / "scripts"
 setup = importlib.util.module_from_spec(SPEC)
 sys.modules["setup_carlegid"] = setup                 # its dataclasses look their module up while being built
 SPEC.loader.exec_module(setup)
+REAL_RELEASE_SIGNATURE = setup.release_signature
 
 
 def facts(system="Linux", gpu="nvidia", vram=8.0, ram=32.0, has=(), envs=()):
@@ -39,6 +43,7 @@ def _offline(monkeypatch):
     monkeypatch.setattr(setup, "installed_models", lambda: set())
     monkeypatch.setattr(setup, "conda_envs", lambda conda: set())
     monkeypatch.setattr(setup, "_run_text", lambda command, timeout=10: "/c" if "--base" in command else "")
+    monkeypatch.setattr(setup, "release_signature", lambda root=ROOT: (True, ""))   # its own test below
 
 
 def titles(steps):
@@ -166,3 +171,40 @@ def test_a_browser_runtime_already_there_is_not_downloaded(monkeypatch, tmp_path
     (tmp_path / "chromium-1200").mkdir()
     monkeypatch.setattr(setup, "playwright_folder", lambda system: tmp_path)
     assert not [t for t in titles(setup.plan(facts(), options())) if "browser runtime" in t]
+
+
+@pytest.mark.skipif(not all(shutil.which(name) for name in ("git", "ssh-keygen")), reason="git and ssh-keygen needed")
+def test_the_release_signature_is_checked_before_anything(tmp_path, monkeypatch, capsys):
+    copy = tmp_path / "copy"
+    (copy / "engine" / "app").mkdir(parents=True)
+    shutil.copy(ROOT / "engine" / "app" / "release_signature.py", copy / "engine" / "app")
+    (copy / "config").mkdir()
+    signers = copy / "config" / "allowed_signers"
+    signers.write_text("# no key yet\n")
+    assert REAL_RELEASE_SIGNATURE(copy) == (True, "")                   # OFF: as before, nothing shown
+    key = tmp_path / "keys" / "release"
+    key.parent.mkdir()
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", str(key)], check=True)
+    signers.write_text(f'carlegid-release namespaces="git" {key.with_suffix(".pub").read_text()}')
+    ok, line = REAL_RELEASE_SIGNATURE(copy)
+    assert ok and "not checked" in line and "SHA256:" in line           # not a git clone: said, not refused
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "gpg.format=ssh",
+           "-c", f"user.signingkey={key}", "-c", "commit.gpgsign=false"]
+    subprocess.run([*git, "init", "-q"], cwd=copy, check=True)
+    subprocess.run([*git, "add", "-A"], cwd=copy, check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "unsigned"], cwd=copy, check=True)
+    ok, line = REAL_RELEASE_SIGNATURE(copy)
+    assert not ok and "NOT verified" in line and "--allow-unsigned" in line
+    subprocess.run([*git, "commit", "-q", "-S", "--allow-empty", "-m", "signed"], cwd=copy, check=True)
+    ok, line = REAL_RELEASE_SIGNATURE(copy)
+    assert ok and "verified, signed by carlegid-release" in line
+    # main: an unsigned copy is refused before the question, --allow-unsigned goes on
+    ran = []
+    monkeypatch.setattr(setup, "detect", lambda conda: facts(has=("git", "bwrap", "ollama")))
+    monkeypatch.setattr(setup, "plan", lambda f, o: [setup.Step("one", lambda: ran.append(1), 1.0)])
+    monkeypatch.setattr(setup, "LOG_FILE", Path("/dev/null"))
+    monkeypatch.setattr(setup, "release_signature", lambda root=ROOT: (False, "Release signature: NOT verified"))
+    assert setup.main(["--conda", "/c/bin/conda", "--yes"]) == 1 and not ran
+    assert "NOT verified" in capsys.readouterr().out
+    assert setup.main(["--conda", "/c/bin/conda", "--dry-run"]) == 0 and not ran
+    assert setup.main(["--conda", "/c/bin/conda", "--yes", "--allow-unsigned"]) == 0 and ran == [1]

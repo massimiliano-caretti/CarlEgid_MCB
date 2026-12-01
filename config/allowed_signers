@@ -1,0 +1,8 @@
+# CarlEgid's release keys (SEC-4; docs/UPDATES.md, "Signed releases"), in OpenSSH's allowed_signers format.
+#
+# While this file holds no key, the release signature is not checked (as before). Once it holds one, Settings >
+# Updates, `carlegid update` and the installer accept only a version whose newest commit is signed by a key listed
+# here. Each copy uses ITS OWN copy of this file: an update cannot bring the key that verifies it.
+#
+# One line per key, added by the owner (never a private key; never a key of somebody else):
+#   carlegid-release namespaces="git" ssh-ed25519 AAAA... CarlEgid release signing

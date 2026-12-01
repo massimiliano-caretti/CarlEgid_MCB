@@ -3,8 +3,9 @@ FEAT-2: `carlegid update` (integrations/cli/carlegid_cli/update.py) on real git 
 an origin, the engine folder that follows it, a second clone that publishes new commits. Up to date: nothing to do;
 --check lists the new commits and answers 10; local changes to tracked files or commits of its own refuse (never a
 merge); the update fast-forwards, stops a running engine first and starts it again; changed requirements are named,
-never installed; a signature that does not verify refuses under update.require_signed; not a git checkout: the
-package manager's job.
+never installed; a signature that does not verify refuses under update.require_signed; once the engine folder's
+config/allowed_signers lists a release key (SEC-4), an unsigned head refuses with the way out --allow-unsigned and a
+head signed by that key (a throwaway key made in the test) is taken; not a git checkout: the package manager's job.
 """
 
 from __future__ import annotations
@@ -58,15 +59,15 @@ def _publish(other: Path, name: str, text: str, message: str) -> None:
     _git(other, "push", "-q", "origin", "HEAD:main")
 
 
-def _run(engine, check=False, yes=True, running=True, config=None):
+def _run(engine, check=False, yes=True, running=True, config=None, allow_unsigned=False):
     out, err, calls = io.StringIO(), io.StringIO(), []
 
     def launch(command):
         calls.append(command)
         return 0 if (command != "status" or running) else 1
 
-    code = update.cmd_update(argparse.Namespace(check=check, yes=yes), engine, out, err, launch=launch,
-                             config=config or {})
+    code = update.cmd_update(argparse.Namespace(check=check, yes=yes, allow_unsigned=allow_unsigned), engine, out,
+                             err, launch=launch, config=config or {})
     return code, out.getvalue(), err.getvalue(), calls
 
 
@@ -111,6 +112,38 @@ def test_an_unsigned_head_refuses_when_signatures_are_required(repos):
     _publish(other, "engine/core.py", "x = 2\n", "unsigned")
     code, _, err, _ = _run(engine, config={"update": {"require_signed": True}})
     assert code == 1 and "signature" in err
+
+
+@pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="ssh-keygen is not installed")
+def test_release_keys_in_the_engine_folder_make_the_signature_required(repos, tmp_path):
+    engine, other = repos
+    key = tmp_path / "keys" / "release"
+    key.parent.mkdir()
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", str(key)], check=True)
+    (other / "engine" / "app").mkdir(parents=True)
+    shutil.copy(ROOT / "engine" / "app" / "release_signature.py", other / "engine" / "app")
+    (other / "config").mkdir()
+    (other / "config" / "allowed_signers").write_text(
+        f'carlegid-release namespaces="git" {key.with_suffix(".pub").read_text()}')
+    _publish(other, "engine/app/__init__.py", "", "the release keys")         # unsigned: the engine had no key yet
+    assert _run(engine)[0] == 0 and (engine / "config" / "allowed_signers").is_file()
+    _publish(other, "engine/core.py", "x = 2\n", "unsigned")
+    code, out, err, calls = _run(engine)
+    assert code == 1 and "carries no release signature" in err and "--allow-unsigned" in err and calls == []
+    assert "Release signature: NOT verified (unsigned)" in out
+    (other / "engine" / "core.py").write_text("x = 3\n")
+    _git(other, "add", "-A")
+    _git(other, "-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", "commit", "-q", "-S", "-m", "signed")
+    _git(other, "push", "-q", "origin", "HEAD:main")
+    code, out, err, _ = _run(engine, check=True)
+    assert code == update.EXIT_AVAILABLE and "Release signature: verified (carlegid-release, SHA256:" in out
+    code, out, err, _ = _run(engine)
+    assert code == 0, err
+    assert (engine / "engine" / "core.py").read_text() == "x = 3\n"
+    _publish(other, "engine/core.py", "x = 4\n", "unsigned again")
+    code, _, err, _ = _run(engine, allow_unsigned=True)
+    assert code == 0 and "WITHOUT a verified release signature" in err
+    assert (engine / "engine" / "core.py").read_text() == "x = 4\n"
 
 
 def test_a_folder_that_is_not_a_checkout(tmp_path):
