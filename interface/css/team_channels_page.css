@@ -56,3 +56,14 @@ body.team-channels-page-open .team-channels-page:not([hidden]) {
   .team-channel-list { width: auto; flex-direction: row; flex-wrap: wrap; }
   .team-thread { width: auto; border-left: none; border-top: 1px solid var(--border-soft); padding: 10px 0 0; }
 }
+
+/* FEAT-18: the files of a message and the composer's chosen files */
+.team-message-files { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; }
+.team-message-file { font-size: 0.9em; overflow-wrap: anywhere; }
+.team-message-file-image { display: flex; flex-direction: column; gap: 2px; max-width: 220px; text-decoration: none; }
+.team-message-image { max-width: 220px; max-height: 160px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border-soft); }
+.team-composer { flex-wrap: wrap; }
+.team-composer-files { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.team-composer-files:empty { display: none; }
+.team-composer-file { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 10px; font-size: 0.85em; background: var(--bg-elevated); color: var(--text-soft); max-width: 100%; overflow-wrap: anywhere; }
+.team-composer-file-remove { border: 0; background: none; cursor: pointer; padding: 0 2px; font-size: 1em; color: inherit; }

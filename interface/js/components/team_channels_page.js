@@ -6,7 +6,8 @@
  * module, stylesheet (css/team_channels_page.css) and translations (i18n/pages/team_channels) load when it opens.
  *
  * Updates: the open channel and the open thread are read again every POLL_MS with ?after=<the last message>, only
- * while the page is visible; nothing else runs. The page's composer is its own, never the chat bar.
+ * while the page is visible; nothing else runs. The page's composer is its own, never the chat bar: it attaches up
+ * to MAX_FILES files (MAX_FILE_MB each) to a message, shown under it for the channel's members (images as a preview).
  */
 
 import { t } from "../i18n/index.js";
@@ -21,6 +22,8 @@ export const PAGE_HASH = /^#\/channels\/?$/;
 const STYLE_ID = "team-channels-page-style";
 const API = "/api/team-channels";
 const POLL_MS = 4000;
+const MAX_FILES = 5;                      // engine/assistant/team_channels.py MAX_FILES / MAX_FILE_BYTES
+const MAX_FILE_MB = 25;
 const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-api-monitor";
 
 let active = null;
@@ -43,15 +46,32 @@ function container() {
 
 const timeOf = (iso) => { try { return new Date(iso).toLocaleString(); } catch { return iso || ""; } };
 
+/** @param {number} bytes */
+const sizeOf = (bytes) => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** The files of a message: a link each (the session's token in the address), an image also as a small preview. */
+function fileList(client, files) {
+  return el("div.team-message-files", {}, files.map((file) => {
+    const href = client.withToken(client.url(file.url));
+    const link = el("a.team-message-file", { href, download: file.name, target: "_blank", rel: "noopener",
+      text: `${file.name} (${sizeOf(file.size)})` });
+    if (file.kind !== "image") return link;
+    const preview = el("img.team-message-image", { src: client.withToken(client.url(`${file.url}?inline=1`)), alt: file.name, loading: "lazy" });
+    return el("div.team-message-file-image", {}, [el("a", { href, target: "_blank", rel: "noopener" }, [preview]), link]);
+  }));
+}
+
 /**
- * One message: its author, time, text; in the channel, its replies and "Reply in thread".
- * @param {any} message @param {{onThread?: (message: any) => void}} [options]
+ * One message: its author, time, text and files; in the channel, its replies and "Reply in thread".
+ * @param {any} message @param {{onThread?: (message: any) => void, client?: any}} [options]
  */
-function messageRow(message, { onThread } = {}) {
+function messageRow(message, { onThread, client } = {}) {
   const head = el("div.team-message-head", {}, [
     el("strong", { text: message.author, className: message.assistant ? "team-message-entity" : "" }),
     el("span.team-message-time", { text: timeOf(message.created_at) })]);
-  const parts = [head, el("div.team-message-text", { text: message.text })];
+  const parts = [head];
+  if (message.text) parts.push(el("div.team-message-text", { text: message.text }));
+  if (client && message.files?.length) parts.push(fileList(client, message.files));
   if (onThread) {
     parts.push(el("button.button.small.team-message-thread", { type: "button", onclick: () => onThread(message),
       text: message.replies ? t("{count} replies", { count: message.replies }) : t("Reply in thread") }));
@@ -60,21 +80,59 @@ function messageRow(message, { onThread } = {}) {
   return el("article.team-message", { "data-id": message.id }, parts);
 }
 
-/** A composer of the page (never the chat bar): Enter sends, Shift+Enter is a new line. */
+/**
+ * A composer of the page (never the chat bar): Enter sends, Shift+Enter is a new line; "Attach" adds files, shown
+ * as chips (× removes one) and sent with the message.
+ * @param {string} placeholder @param {(text: string, files: File[]) => Promise<void>} send
+ */
 function composer(placeholder, send) {
   const box = el("textarea.team-composer-input", { rows: 2, maxlength: 8000, placeholder });
+  /** @type {File[]} */
+  let chosen = [];
+  const chips = el("div.team-composer-files");
+  const drawChips = () => chips.replaceChildren(...chosen.map((file, index) => el("span.team-composer-file", {}, [
+    `${file.name} (${sizeOf(file.size)})`,
+    el("button.team-composer-file-remove", { type: "button", text: "×", title: t("Remove"), "aria-label": t("Remove"),
+      onclick: () => { chosen = chosen.filter((_, at) => at !== index); drawChips(); } })])));
+  const picker = /** @type {HTMLInputElement} */ (el("input", { type: "file", multiple: true, hidden: true, onchange: () => {
+    const added = [...(picker.files || [])];
+    picker.value = "";
+    const tooBig = added.find((file) => file.size > MAX_FILE_MB * 1048576);
+    if (tooBig) showToast(t("{name} is larger than {size} MB", { name: tooBig.name, size: MAX_FILE_MB }), { error: true });
+    chosen = [...chosen, ...added.filter((file) => file.size <= MAX_FILE_MB * 1048576)];
+    if (chosen.length > MAX_FILES) {
+      showToast(t("At most {count} files in a message", { count: MAX_FILES }), { error: true });
+      chosen = chosen.slice(0, MAX_FILES);
+    }
+    drawChips();
+  } }));
   const go = async () => {
     const text = box.value.trim();
-    if (!text) return;
+    if (!text && !chosen.length) return;
     box.disabled = true;
-    try { await send(text); box.value = ""; } catch (error) { showToast(error.message, { error: true }); }
+    try { await send(text, chosen); box.value = ""; chosen = []; drawChips(); } catch (error) { showToast(error.message, { error: true }); }
     box.disabled = false;
     box.focus();
   };
   box.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); go(); }
   });
-  return el("div.team-composer", {}, [box, el("button.button.primary", { type: "button", text: t("Send"), onclick: go })]);
+  return el("div.team-composer", {}, [chips, box, picker,
+    el("button.button.team-composer-attach", { type: "button", text: t("Attach"), title: t("Attach files"), onclick: () => picker.click() }),
+    el("button.button.primary", { type: "button", text: t("Send"), onclick: go })]);
+}
+
+/** A message (or a reply) with its files: JSON without files, multipart with them. */
+async function sendMessage(client, channelId, text, files, thread = "") {
+  if (!files.length) {
+    await client.request(`${API}/${channelId}/messages`, { method: "POST", body: thread ? { text, thread } : { text } });
+    return;
+  }
+  const form = new FormData();
+  form.append("text", text);
+  if (thread) form.append("thread", thread);
+  for (const file of files) form.append("files", file, file.name);
+  await client.request(`${API}/${channelId}/messages/files`, { method: "POST", body: form });
 }
 
 /** The owner's dialog: a new channel's name and members, or a channel's members. */
@@ -141,12 +199,12 @@ export async function openTeamChannelsPage(client, { onClose } = {}) {
     if (!view.channel || document.hidden || active !== page) return;
     try {
       const fresh = await client.request(`${API}/${view.channel.id}/messages${view.last ? `?after=${view.last}` : ""}`);
-      for (const message of fresh.messages) { feed.append(messageRow(message, { onThread: openThread })); view.last = message.id; }
+      for (const message of fresh.messages) { feed.append(messageRow(message, { onThread: openThread, client })); view.last = message.id; }
       if (fresh.messages.length) feed.scrollTop = feed.scrollHeight;
       if (view.thread) {
         const query = `?thread=${view.thread.id}${view.threadLast ? `&after=${view.threadLast}` : ""}`;
         const replies = await client.request(`${API}/${view.channel.id}/messages${query}`);
-        for (const message of replies.messages) { threadFeed.append(messageRow(message)); view.threadLast = message.id; }
+        for (const message of replies.messages) { threadFeed.append(messageRow(message, { client })); view.threadLast = message.id; }
         if (replies.messages.length) threadFeed.scrollTop = threadFeed.scrollHeight;
       }
     } catch { /* the next poll tries again */ }
@@ -159,8 +217,8 @@ export async function openTeamChannelsPage(client, { onClose } = {}) {
     threadPane.hidden = false;
     threadPane.replaceChildren(el("header.team-thread-head", {}, [el("h3", { text: t("Thread") }),
       el("button.button.small", { type: "button", text: t("Close"), onclick: () => { view.thread = null; threadPane.hidden = true; } })]),
-    threadFeed, composer(t("Reply… (@CarlEgid to ask CarlEgid)"), async (text) => {
-      await client.request(`${API}/${view.channel.id}/messages`, { method: "POST", body: { text, thread: message.id } });
+    threadFeed, composer(t("Reply… (@CarlEgid to ask CarlEgid)"), async (text, files) => {
+      await sendMessage(client, view.channel.id, text, files, message.id);
       await poll();
     }));
     poll();
@@ -176,8 +234,8 @@ export async function openTeamChannelsPage(client, { onClose } = {}) {
     const actions = listing.owner ? [el("button.button.small", { type: "button", text: t("Members"),
       onclick: () => editChannel(client, listing, channel, async () => reload()) })] : [];
     main.replaceChildren(el("header.team-channel-head", {}, [title, ...actions]), feed,
-      composer(t("Message #{name} (@CarlEgid to ask CarlEgid)", { name: channel.name }), async (text) => {
-        await client.request(`${API}/${channel.id}/messages`, { method: "POST", body: { text } });
+      composer(t("Message #{name} (@CarlEgid to ask CarlEgid)", { name: channel.name }), async (text, files) => {
+        await sendMessage(client, channel.id, text, files);
         await poll();
       }));
     renderList();

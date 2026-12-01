@@ -176,7 +176,7 @@ STORES: tuple[Store, ...] = (
     Store("TEMPORARY_CHAT", EXCLUDE, "the temporary chats' own folders: never kept, removed when each chat ends "
           "(engine/storage/temporary_chat); safe to empty by hand"),
     *_stores(EXCLUDE, "large user files and media, kept where they are (copy the folder itself)", "files",
-             "workspace", "recordings", "trash"),
+             "workspace", "recordings", "trash", "team_channels"),
     *_stores(EXCLUDE, "downloaded models and reference data (downloaded again)", "models", "history", "steering",
              "secaudit", "biology", "knowledge_mail"),
 )

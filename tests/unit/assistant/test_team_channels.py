@@ -94,3 +94,70 @@ def test_the_answer_uses_the_mentioning_accounts_model(monkeypatch):
     assert team_channels.model_for(services, "anna") == "small:1b"
     assert team_channels.model_for(services, None) == "big:70b"
     assert team_channels.MENTION.search("thanks @CarlEgid!") and not team_channels.MENTION.search("mail@carlegid.org")
+
+
+def test_files_in_a_channel_for_its_members_only(isolated_settings, monkeypatch):
+    """A member attaches files to a message (or a reply); members read them, anyone else gets 403 before a byte is
+    read or written; an archived channel takes no file but its files stay readable; too many or too large files are
+    refused and nothing stays on disk; deleting the channel removes its files."""
+    from pathlib import Path
+
+    from engine.main import create_app
+
+    asked = []
+
+    async def chat(model, messages, *args, **kwargs):
+        asked.append(messages)
+        return {"content": "Seen."}
+
+    with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
+        services = client.app.state.services
+        monkeypatch.setattr(services.ollama, "chat", chat)
+        owner, anna, marco = _accounts(client)
+        channel = client.post("/api/team-channels", json={"name": "files", "members": [anna["id"]]},
+                              headers=_headers(owner)).json()
+        base = f"/api/team-channels/{channel['id']}"
+        folder = Path(services.settings.paths.data_dir) / team_channels.FOLDER / channel["id"]
+        sent = client.post(f"{base}/messages/files", data={"text": "the plan @CarlEgid"}, headers=_headers(anna),
+                           files=[("files", ("plan v1.txt", b"step one", "text/plain")),
+                                  ("files", ("shot.png", b"\x89PNG fake", "image/png"))])
+        assert sent.status_code == 200, sent.text
+        message = sent.json()
+        assert [(f["name"], f["kind"], f["size"]) for f in message["files"]] == [("plan v1.txt", "text", 8),
+                                                                                  ("shot.png", "image", 9)]
+        only_files = client.post(f"{base}/messages/files", data={"thread": message["id"]}, headers=_headers(owner),
+                                 files=[("files", ("../../evil.sh", b"echo", "text/x-sh"))]).json()
+        assert only_files["parent_id"] == message["id"] and only_files["text"] == ""
+        assert only_files["files"][0]["name"] == "evil.sh"                                 # a safe name, in its folder
+        assert sorted(path.name for path in folder.iterdir()) == ["evil.sh", "plan v1.txt", "shot.png"]
+        listed = client.get(f"{base}/messages", headers=_headers(anna)).json()["messages"]
+        assert [f["name"] for f in listed[0]["files"]] == ["plan v1.txt", "shot.png"]
+        thread = client.get(f"{base}/messages?thread={message['id']}", headers=_headers(anna)).json()["messages"]
+        assert [f["name"] for m in thread for f in m["files"]] == ["plan v1.txt", "shot.png", "evil.sh"]
+        url = message["files"][0]["url"]
+        got = client.get(url, headers=_headers(anna))
+        assert got.status_code == 200 and got.content == b"step one" and "attachment" in got.headers["content-disposition"]
+        assert "inline" in client.get(f"{message['files'][1]['url']}?inline=1", headers=_headers(owner)).headers[
+            "content-disposition"]
+        assert client.get(url, headers=_headers(marco)).status_code == 403                    # not a member
+        assert client.get(f"{base}/files/nothing", headers=_headers(anna)).status_code == 404
+        refused = client.post(f"{base}/messages/files", data={"text": "x"}, headers=_headers(marco),
+                              files=[("files", ("a.txt", b"a", "text/plain"))])
+        assert refused.status_code == 403
+        too_many = client.post(f"{base}/messages/files", headers=_headers(anna),
+                               files=[("files", (f"{n}.txt", b"a", "text/plain")) for n in range(6)])
+        assert too_many.status_code == 400
+        monkeypatch.setattr(team_channels, "MAX_FILE_BYTES", 4)
+        assert client.post(f"{base}/messages/files", headers=_headers(anna),
+                           files=[("files", ("big.txt", b"12345", "text/plain"))]).status_code == 413
+        assert client.post(f"{base}/messages/files", data={"thread": "nothing"}, headers=_headers(anna),
+                           files=[("files", ("ok.txt", b"1", "text/plain"))]).status_code == 404   # no such thread
+        assert len(list(folder.iterdir())) == 3                                                    # nothing left behind
+        client.portal.call(team_channels.settled)
+        assert "[attached: plan v1.txt, shot.png]" in asked[0][-1]["content"]                     # CarlEgid sees names
+        client.put(base, json={"archived": True}, headers=_headers(owner))
+        assert client.post(f"{base}/messages/files", headers=_headers(anna),
+                           files=[("files", ("late.txt", b"1", "text/plain"))]).status_code == 400
+        assert client.get(url, headers=_headers(anna)).status_code == 200                      # still readable
+        assert client.delete(base, headers=_headers(owner)).json() == {"removed": True}
+        assert not folder.exists()

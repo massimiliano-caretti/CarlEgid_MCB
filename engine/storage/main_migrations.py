@@ -475,6 +475,17 @@ def team_channels(connection: sqlite3.Connection) -> None:
     connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_messages_parent ON team_channel_messages(parent_id)")
 
 
+def team_channel_files(connection: sqlite3.Connection) -> None:
+    """Version 34 (FEAT-18): team_channel_files, the files attached to a team channel's messages (engine/assistant/
+    team_channels.py; the files themselves in <data>/team_channels/<channel id>/). A new table only: a previous
+    version reads its channels as before, without the files."""
+    connection.execute("CREATE TABLE IF NOT EXISTS team_channel_files (id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, "
+                       "message_id TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL, mime TEXT, kind TEXT, "
+                       "size INTEGER NOT NULL, created_at TEXT NOT NULL)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_files_message ON team_channel_files(message_id)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_team_channel_files_channel ON team_channel_files(channel_id)")
+
+
 def agent_run_stats(connection: sqlite3.Connection) -> None:
     """Version 33 (MCP plan block D): agent_run_stats, one row per delegated run (engine/maintenance/usage_stats.py
     record_agent_run): the sub-agents' telemetry. A new table only."""
@@ -584,4 +595,5 @@ MAIN_STEPS = (
     Step(31, "team_channels + members + messages: the shared team channels with threads (FEAT-18)", team_channels),
     Step(32, "users.disabled + scim_links: SCIM provisioning by the identity provider (FEAT-20)", scim_provisioning),
     Step(33, "agent_run_stats: one row per delegated run, the sub-agents' telemetry (MCP plan block D)", agent_run_stats),
+    Step(34, "team_channel_files: the files attached to the team channels' messages (FEAT-18)", team_channel_files),
 )

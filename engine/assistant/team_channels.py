@@ -10,18 +10,26 @@ Entity answer there. Not the messaging channels (Telegram, Matrix...: engine/int
                                of @CarlEgid queues the Entity's answer in that thread (one at a time per channel, at
                                most MAX_PENDING waiting: a flood of mentions gets no more answers meanwhile)
   messages(...)                a channel's first messages with their reply counts, or one thread; `after` (an id)
-                               returns only what came later (the page polls it)
+                               returns only what came later (the page polls it); each with its files
+  save_files(...)              a member's files for a message, written before the message (off the event loop):
+                               at most MAX_FILES of MAX_FILE_BYTES each, into <data>/team_channels/<channel id>/
+                               (the file store's safe names), never registered as chat files; post(..., files=)
+                               attaches them, discard_files() removes them when the message is refused
+  file_of(...)                 one attached file for a member of its channel (anyone else 403, like the messages)
   answer(...)                  the Entity's answer: the thread (or the channel's last messages) as the context, the
                                model of the person who mentioned it (their groups' limit applies), no tools
 
-Main migration step 31: team_channels, team_channel_members, team_channel_messages.
+Main migration step 31: team_channels, team_channel_members, team_channel_messages; step 34: team_channel_files.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import mimetypes
 import re
+import shutil
+from pathlib import Path
 from typing import Any
 
 from engine.core.ids import new_id, utc_now_iso
@@ -40,6 +48,9 @@ MAX_MEMBERS = 500
 PAGE = 200
 CONTEXT_MESSAGES = 30
 MAX_PENDING = 3                         # answers queued per channel: more mentions meanwhile get none (no flood)
+MAX_FILES = 5                           # files per message
+MAX_FILE_BYTES = 25 * 1024 * 1024       # per file
+FOLDER = "team_channels"                # <data>/team_channels/<channel id>/: the attached files
 ENTITY = "CarlEgid"
 SYSTEM = ("You are CarlEgid, answering in the team channel #{name} of this CarlEgid installation. Several people "
           "write here; each message starts with its author's name. Answer the last message that mentions you, "
@@ -125,9 +136,12 @@ def update(services: ConversationStorage, channel_id: str, name: str | None = No
 
 def remove(services: ConversationStorage, channel_id: str) -> bool:
     with services.database.transaction() as conn:
+        conn.execute("DELETE FROM team_channel_files WHERE channel_id = ?", (channel_id,))
         conn.execute("DELETE FROM team_channel_messages WHERE channel_id = ?", (channel_id,))
         conn.execute("DELETE FROM team_channel_members WHERE channel_id = ?", (channel_id,))
         gone = conn.execute("DELETE FROM team_channels WHERE id = ?", (channel_id,)).rowcount
+    if gone:
+        shutil.rmtree(_folder(services, channel_id), ignore_errors=True)    # only the channel's own files
     return bool(gone)
 
 
@@ -182,13 +196,17 @@ def _message(services: ConversationStorage, row: Any) -> dict:
 
 
 def post(services: ChannelServices, channel_id: str, user_id: str | None, owner: bool, text: str,
-         parent_id: str | None = None) -> dict:
+         parent_id: str | None = None, files: list[dict] | None = None) -> dict:
+    """A message (files: what save_files wrote for it; the caller discards them when this refuses)."""
     row = _readable(services, channel_id, user_id, owner)
     if row["archived"]:
         raise ChannelProblem("this channel is archived")
     text = str(text or "").strip()
-    if not text or len(text) > MAX_TEXT:
+    files = list(files or [])
+    if len(text) > MAX_TEXT or not (text or files):
         raise ChannelProblem(f"a message of 1 to {MAX_TEXT} characters")
+    if len(files) > MAX_FILES:
+        raise ChannelProblem(f"at most {MAX_FILES} files in a message")
     db = services.database
     if parent_id:
         parent = db.query("SELECT id, parent_id FROM team_channel_messages WHERE id = ? AND channel_id = ?",
@@ -201,7 +219,12 @@ def post(services: ChannelServices, channel_id: str, user_id: str | None, owner:
         conn.execute("INSERT INTO team_channel_messages (id, channel_id, parent_id, user_id, assistant, text, model, "
                      "created_at) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)",
                      (message_id, channel_id, parent_id, user_id, text, utc_now_iso()))
+        conn.executemany("INSERT INTO team_channel_files (id, channel_id, message_id, name, path, mime, kind, size, "
+                         "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                         [(new_id(), channel_id, message_id, item["name"], item["path"], item["mime"], item["kind"],
+                           item["size"], utc_now_iso()) for item in files])
     message = _message(services, db.query("SELECT * FROM team_channel_messages WHERE id = ?", (message_id,))[0])
+    message["files"] = _files_of(services, [message_id]).get(message_id, [])
     named = {name.lower() for name in PEOPLE.findall(text)} - {ENTITY.lower()}
     if named:
         _notify_people(services, row, message, named)
@@ -213,6 +236,77 @@ def post(services: ChannelServices, channel_id: str, user_id: str | None, owner:
         task.add_done_callback(_tasks.discard)
         task.add_done_callback(lambda _task: _pending.__setitem__(channel_id, max(0, _pending.get(channel_id, 1) - 1)))
     return message
+
+
+# ------------------------------------------------------------------------------------------------- files
+
+def _folder(services: ConversationStorage, channel_id: str) -> Path:
+    from engine.core.ids import safe_child
+
+    return safe_child(Path(services.settings.paths.data_dir) / FOLDER, channel_id)
+
+
+def writable(services: ConversationStorage, channel_id: str, user_id: str | None, owner: bool) -> dict:
+    """The channel when this account may write in it now (a member, and the channel not archived)."""
+    row = _readable(services, channel_id, user_id, owner)
+    if row["archived"]:
+        raise ChannelProblem("this channel is archived")
+    return row
+
+
+def save_files(services: ConversationStorage, channel_id: str, user_id: str | None, owner: bool,
+               uploads: list[tuple[str, bytes]]) -> list[dict]:
+    """A member's files for a message of an open channel, written to the channel's folder (blocking: a thread)."""
+    writable(services, channel_id, user_id, owner)
+    if len(uploads) > MAX_FILES:
+        raise ChannelProblem(f"at most {MAX_FILES} files in a message")
+    if any(len(data) > MAX_FILE_BYTES for _name, data in uploads):
+        raise ChannelProblem(f"a file of at most {MAX_FILE_BYTES // (1024 * 1024)} MB")
+    from engine.storage.file_store import guess_kind
+
+    saved: list[dict] = []
+    try:
+        for name, data in uploads:
+            path = services.files.save_unregistered(_folder(services, channel_id), name or "file", data)
+            mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            saved.append({"name": path.name, "path": str(path), "mime": mime, "kind": guess_kind(mime),
+                          "size": len(data)})
+    except BaseException:
+        discard_files(saved)
+        raise
+    return saved
+
+
+def discard_files(saved: list[dict]) -> None:
+    """The files save_files wrote for a message that was refused."""
+    for item in saved:
+        Path(item["path"]).unlink(missing_ok=True)
+
+
+def _files_of(services: ConversationStorage, message_ids: list[str]) -> dict[str, list[dict]]:
+    if not message_ids:
+        return {}
+    found: dict[str, list[dict]] = {}
+    for start in range(0, len(message_ids), 500):
+        part = message_ids[start:start + 500]
+        rows = services.database.query(
+            f"SELECT id, channel_id, message_id, name, mime, kind, size FROM team_channel_files WHERE message_id IN "
+            f"({','.join('?' * len(part))}) ORDER BY rowid", tuple(part))
+        for item in rows:
+            found.setdefault(item["message_id"], []).append({
+                "id": item["id"], "name": item["name"], "mime": item["mime"], "kind": item["kind"],
+                "size": int(item["size"]), "url": f"/api/team-channels/{item['channel_id']}/files/{item['id']}"})
+    return found
+
+
+def file_of(services: ConversationStorage, channel_id: str, file_id: str, user_id: str | None, owner: bool) -> dict:
+    """An attached file for a member of its channel (an archived channel's files stay readable)."""
+    _readable(services, channel_id, user_id, owner)
+    rows = services.database.query("SELECT * FROM team_channel_files WHERE id = ? AND channel_id = ?",
+                                   (file_id, channel_id))
+    if not rows or not Path(rows[0]["path"]).is_file():
+        raise ChannelProblem("no such file in this channel")
+    return dict(rows[0])
 
 
 def _tasks_of(services: ChannelServices):
@@ -242,12 +336,16 @@ def messages(services: ConversationStorage, channel_id: str, user_id: str | None
     if thread:
         rows = db.query("SELECT * FROM team_channel_messages WHERE channel_id = ? AND (id = ? OR parent_id = ?) "
                         "AND rowid > ? ORDER BY rowid LIMIT ?", (channel_id, thread, thread, since, PAGE))
-        return [_message(services, row) for row in rows]
-    rows = db.query(
-        "SELECT m.*, (SELECT COUNT(*) FROM team_channel_messages r WHERE r.parent_id = m.id) AS replies "
-        "FROM team_channel_messages m WHERE m.channel_id = ? AND m.parent_id IS NULL AND m.rowid > ? "
-        "ORDER BY m.rowid DESC LIMIT ?", (channel_id, since, PAGE))
-    return [_message(services, row) for row in reversed(rows)]
+    else:
+        rows = list(reversed(db.query(
+            "SELECT m.*, (SELECT COUNT(*) FROM team_channel_messages r WHERE r.parent_id = m.id) AS replies "
+            "FROM team_channel_messages m WHERE m.channel_id = ? AND m.parent_id IS NULL AND m.rowid > ? "
+            "ORDER BY m.rowid DESC LIMIT ?", (channel_id, since, PAGE))))
+    found = [_message(services, row) for row in rows]
+    files = _files_of(services, [item["id"] for item in found])
+    for item in found:
+        item["files"] = files.get(item["id"], [])
+    return found
 
 
 def _context(services: ConversationStorage, channel: dict, message: dict) -> list[dict]:
@@ -259,11 +357,16 @@ def _context(services: ConversationStorage, channel: dict, message: dict) -> lis
         rows = list(reversed(db.query("SELECT * FROM team_channel_messages WHERE channel_id = ? AND parent_id IS NULL "
                                       "ORDER BY rowid DESC LIMIT ?", (channel["id"], CONTEXT_MESSAGES))))
     turns = [{"role": "system", "content": SYSTEM.format(name=channel["name"])}]
-    for row in rows[-CONTEXT_MESSAGES:]:
+    rows = rows[-CONTEXT_MESSAGES:]
+    files = _files_of(services, [row["id"] for row in rows])
+    for row in rows:
         if row["assistant"]:
             turns.append({"role": "assistant", "content": row["text"]})
         else:
-            turns.append({"role": "user", "content": f"{_author_name(services, row['user_id'], False)}: {row['text']}"})
+            attached = files.get(row["id"])
+            names = f" [attached: {', '.join(item['name'] for item in attached)}]" if attached else ""
+            turns.append({"role": "user",
+                          "content": f"{_author_name(services, row['user_id'], False)}: {row['text']}{names}"})
     return turns
 
 
@@ -305,5 +408,5 @@ async def settled() -> None:
         await asyncio.gather(*list(_tasks), return_exceptions=True)
 
 
-__all__ = ["ChannelProblem", "answer", "create", "describe", "messages", "post", "remove", "settled", "update",
-           "visible"]
+__all__ = ["ChannelProblem", "answer", "create", "describe", "discard_files", "file_of", "messages", "post", "remove",
+           "save_files", "settled", "update", "visible", "writable"]
