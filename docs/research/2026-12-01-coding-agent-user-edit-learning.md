@@ -16,6 +16,12 @@ TODO I209, coding review 2026-10-12 B5. Module: `engine/coding/knowledge/user_ed
   rewrite into a Decisions proposal that is written only after the user confirms it. A change the user undid
   (`reverts.json`) and that the new request names again gives an Incidents proposal, with no model call.
 
+- CarlEgid's own changes are never taken for the user's. A remembered file that CarlEgid changed again in a turn that
+  did not remember it (a stopped or failed turn, or the setting off then) is recorded in that turn's restore point, so
+  at the next start its differences are followed, not reported. A remembered file changed during a turn without the
+  edit tools (a formatter or `sed` run as a command) is followed at the end of that turn. A file CarlEgid edits again
+  keeps its earlier lines next to the new ones.
+
 ## Method
 
 These are micro-benchmarks of the deterministic part in Python 3.12.14 (chatbot_llm env) on the i7-12700H, with a
@@ -36,6 +42,10 @@ not kept.
 | `observe`, 5,500 lines, every other line rewritten | 2,276 ms | 3 ms (one block) |
 | `observe`, 600 lines, every other line rewritten (at the bound) | - | 18 ms |
 | Store size, 20 files x 621 lines | 724 KiB | 724 KiB |
+
+After the own-change guard (same machine, median of 5): `follow_own_changes` at the end of a turn, 20 unchanged files,
+4.3 ms; `observe` with 20 unchanged files and 30 restore points, 5.7 ms; `remember_written` of 20 files CarlEgid had
+already written (their earlier lines carried over), 27.2 ms. All of it runs in a worker thread, only with the setting on.
 
 The every-other-line case showed that `difflib.SequenceMatcher` is quadratic on long changed regions. The diff now
 sets aside the common start and end of the two texts. Only a changed middle of at most `MAX_DIFF_LINES` (600) lines

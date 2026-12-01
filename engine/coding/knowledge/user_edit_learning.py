@@ -13,7 +13,12 @@ point). At the start of the next coding turn of the chat in the same project:
   - a remembered file whose restore point was undone (undo_changes or the Undo button: reverts.json) and that the new
     request names again gives an Incidents proposal (no model call) and a note;
   - a file back to its exact original text (git checkout, an undo elsewhere) teaches nothing; lines the user only
-    added next to CarlEgid's are not a rewrite (the remembered ranges follow them).
+    added next to CarlEgid's are not a rewrite (the remembered ranges follow them);
+  - changes CarlEgid made itself are never taken for the user's: a remembered file it changed again in a later turn
+    that did not remember it (a stopped or failed turn, the setting off then) is recorded in that turn's restore
+    point, and a file it changed in a turn without the edit tools (a formatter or sed run as a command) is followed
+    at the end of that turn; in both cases the remembered ranges follow the text and nothing is reported. A file
+    CarlEgid edits again keeps its earlier lines next to the new ones.
 
 The style delta goes to Decisions, not Conventions: Conventions is a generated section, regenerated from the code, so
 an entry appended there would be lost at the next generation (proposals.propose_entry accepts appended sections only).
@@ -189,7 +194,7 @@ def remember_written(folder: Path, project_root: Path, files: list[tuple[Path, b
     remembered = 0
     for path, original in files:
         key = str(Path(path).resolve())
-        known.pop(key, None)
+        before = known.pop(key, None)
         current = _read(Path(key))
         text = _text(current)
         if text is None:
@@ -198,6 +203,11 @@ def remember_written(folder: Path, project_root: Path, files: list[tuple[Path, b
         if original is not None and original_text is None:
             continue                                    # the original was not text: nothing to compare later
         ranges = written_ranges(original_text, text)
+        if isinstance(before, dict) and original is not None and before.get("sha") == _sha(original):
+            # CarlEgid edited a file it had already written: its earlier lines still there stay its own
+            lines = {line for start, end in ranges for line in range(start, end)}
+            lines.update(line for start, end in _compare(before, text)[2] for line in range(start, end))
+            ranges = _ranges_of(sorted(lines))
         if not ranges:
             continue
         known[key] = {"root": str(Path(project_root).resolve()), "checkpoint": checkpoint, "at": now,
@@ -275,10 +285,63 @@ def _ranges_of(lines: list[int]) -> list[list[int]]:
     return ranges
 
 
-def observe(folder: Path, project_root: Path, reverts: list[dict], user_text: str) -> Observation:
+def _changed_later(entry: dict, key: str, points: list[dict]) -> bool:
+    """The file is recorded in a restore point newer than the entry's: CarlEgid changed it again in a turn that did
+    not remember it (stopped, failed, the setting off then). Point numbers above the entry's are all newer: an undo
+    that frees a number also undoes the entry's own point."""
+    number = entry.get("checkpoint")
+    if number is None:
+        return False
+    return any(isinstance(point, dict) and isinstance(point.get("id"), int) and point["id"] > number
+               and key in (point.get("files") or ()) for point in points)
+
+
+def _follow(known: dict, key: str, entry: dict, current: bytes | None) -> None:
+    """The file changed, not by the user (or not only): CarlEgid's lines still there are followed, nothing reported;
+    the entry goes when none is left, the file is gone or back to its original, or it is no longer text."""
+    text = _text(current)
+    if text is None or _sha(current) == entry.get("original_sha"):
+        known.pop(key, None)
+        return
+    mapped = _compare(entry, text)[2]
+    if mapped:
+        entry.update(text=text, sha=_sha(current), ranges=mapped)
+    else:
+        known.pop(key, None)
+
+
+def follow_own_changes(folder: Path, project_root: Path, edited: set[str]) -> int:
+    """
+    End of a coding turn, before remember_written: remembered files of the project that changed during the turn
+    without the edit tools (a formatter or a sed run as a command, other tools) are followed, so that the next turn
+    does not take CarlEgid's own change for the user's. `edited`: resolved paths of the files the edit tools changed
+    (remember_written handles them). Returns how many entries were followed or dropped.
+    """
+    root = Path(project_root).resolve()
+    data = _load(folder)
+    known: dict = data["files"]
+    followed = 0
+    for key in list(known):
+        entry = known[key]
+        if key in edited or not isinstance(entry, dict) or not _inside(key, root):
+            continue
+        current = _read(Path(key))
+        if current is not None and _sha(current) == entry.get("sha"):
+            continue
+        _follow(known, key, entry, current)
+        followed += 1
+    if followed:
+        _save(folder, data)
+    return followed
+
+
+def observe(folder: Path, project_root: Path, reverts: list[dict], user_text: str,
+            points: list[dict] | None = None) -> Observation:
     """
     Start of a coding turn: what the user did to the lines CarlEgid wrote in this project since its last turns.
     Each rewrite and undo is reported once (the entry is dropped); an unchanged file stays remembered.
+    points: the chat's restore points (CheckpointStore.list); a file recorded in a point newer than its entry was
+    changed by CarlEgid again, so its differences are followed, never reported.
     """
     root = Path(project_root).resolve()
     data = _load(folder)
@@ -302,6 +365,10 @@ def observe(folder: Path, project_root: Path, reverts: list[dict], user_text: st
             changed = True
             continue
         if _sha(current) == entry.get("sha"):           # untouched: stays remembered
+            continue
+        if _changed_later(entry, key, points or []):    # CarlEgid's own later change: followed, not reported
+            _follow(known, key, entry, current)
+            changed = True
             continue
         text = _text(current)
         if text is None or _sha(current) == entry.get("original_sha"):
@@ -411,7 +478,7 @@ def at_turn_start(services: PermissionsSandbox, conversation_id: str, project_ro
     checkpoints = services.checkpoints
     try:
         observation = observe(checkpoints.chat_folder(conversation_id), project_root,
-                              checkpoints.reverts(conversation_id), user_text)
+                              checkpoints.reverts(conversation_id), user_text, checkpoints.list(conversation_id))
     except Exception as exc:                                # a help: never breaks the turn
         logger.warning("User edits not observed: %s", exc)
         return None
@@ -422,14 +489,17 @@ def remember_turn(services: PermissionsSandbox, conversation_id: str, project_ro
     """Remembers what CarlEgid wrote in this turn (the files changed by the edit tools, with their restore point)."""
     checkpoints = services.checkpoints
     try:
+        folder = checkpoints.chat_folder(conversation_id)
         files = []
         for path in dict.fromkeys(Path(p) for p in modified_files or []):
             known, original = checkpoints.turn_original(conversation_id, path)
             if known:
                 files.append((path, original))
+        # every other remembered file changed in this turn was changed by CarlEgid too (commands, other tools)
+        follow_own_changes(folder, project_root, {str(path.resolve()) for path, _original in files})
         if not files:
             return 0
-        return remember_written(checkpoints.chat_folder(conversation_id), project_root, files,
+        return remember_written(folder, project_root, files,
                                 checkpoints.turn_number(conversation_id), user_text)
     except Exception as exc:                                # a help: never breaks the turn
         logger.warning("Lines written by CarlEgid not remembered: %s", exc)

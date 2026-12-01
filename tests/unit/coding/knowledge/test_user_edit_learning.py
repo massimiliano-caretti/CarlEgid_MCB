@@ -169,6 +169,43 @@ def test_other_projects_binary_and_large_files_are_left_alone(setup, tmp_path):
     assert uel.remember_written(folder, project, [(blob, None), (big, None)], 2, "x") == 0
 
 
+def test_a_later_restore_point_of_the_file_is_carlegids_own_change(setup):
+    project, folder, path = setup
+    path.write_text(USER, encoding="utf-8")         # e.g. a stopped turn of CarlEgid's rewrote it (point 2)
+    points = [{"id": 2, "files": [str(path.resolve())]}, {"id": 1, "files": [str(path.resolve())]}]
+    assert not uel.observe(folder, project, REVERTS, "x", points)
+    entry = stored(folder)[str(path.resolve())]                           # followed: the lines it still has
+    assert entry["text"] == USER and entry["ranges"] == [[2, 3]] and entry["checkpoint"] == 1    # return None
+    other = [{"id": 2, "files": [str((project / "other.py").resolve())]}]
+    path.write_text(USER.replace("return None", "return ''"), encoding="utf-8")
+    assert [item.lines for item in uel.observe(folder, project, REVERTS, "x", other).rewrites] == [1]
+
+
+def test_changes_made_by_commands_in_a_turn_are_followed_not_reported(setup):
+    project, folder, path = setup
+    formatted = WRITTEN.replace("    except OSError:\n", "    except (OSError):\n")   # a formatter run as a command
+    path.write_text(formatted, encoding="utf-8")
+    assert uel.follow_own_changes(folder, project, set()) == 1
+    entry = stored(folder)[str(path.resolve())]
+    assert entry["text"] == formatted and entry["ranges"] == [[1, 3], [4, 5]]
+    assert not uel.observe(folder, project, REVERTS, "x")
+    path.write_text("x = 1\n", encoding="utf-8")                         # the edit tools' file: left to remember
+    assert uel.follow_own_changes(folder, project, {str(path.resolve())}) == 0
+    assert stored(folder)[str(path.resolve())]["text"] == formatted
+    path.write_text(ORIGINAL, encoding="utf-8")                          # back to the original: forgotten
+    assert uel.follow_own_changes(folder, project, set()) == 1 and stored(folder) == {}
+
+
+def test_a_file_edited_again_keeps_carlegids_earlier_lines(setup):
+    project, folder, path = setup
+    again = WRITTEN + "\n\ndef save(path, text):\n    open(path, 'w').write(text)\n"
+    remember(folder, project, path, WRITTEN, again, checkpoint=2, now="2026-12-01T10:10:00")
+    entry = stored(folder)[str(path.resolve())]
+    assert entry["checkpoint"] == 2 and entry["ranges"] == [[1, 9]]            # turn 1 lines 1-4, turn 2 lines 5-8
+    path.write_text(again.replace(WRITTEN, USER), encoding="utf-8")       # the user rewrites the first turn's lines
+    assert [item.lines for item in uel.observe(folder, project, REVERTS, "x").rewrites] == [3]
+
+
 def test_names_file():
     assert uel.names_file("fix src/app/loader.py please", "src/app/loader.py")
     assert uel.names_file("in Loader.py the bug is back", "src/loader.py")
