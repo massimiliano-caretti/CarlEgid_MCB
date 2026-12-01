@@ -408,6 +408,7 @@ def main() -> None:
         Path(tempfile.gettempdir()) / "carlegid-bench" / run_dir.name
     options = RunOptions(model=args.model, effort=args.effort, verification=args.verification, language=args.language,
                          timeout_scale=args.timeout_scale, timeout_s=args.timeout, freeze_memory=args.freeze_memory,
+                         stop_margin_s=max(0.0, float(args.stop_margin_s or 0)),
                          raw=args.raw, minimal=args.minimal, ollama_url=ollama_url, raw_max_chars=args.raw_max_chars,
                          allow_network=args.allow_network, swebench_repos=args.swebench_repos,
                          swebench_python=args.swebench_python, swebench_test_cmd=args.swebench_test_cmd,
@@ -480,6 +481,8 @@ def main() -> None:
                     result["blueprints"] = options.blueprints                       # blueprints A/B arm
                 result.update({name: getattr(options, name) for name in AB_TURN_FIELDS     # I217 M0 e / F113b arms
                                if getattr(options, name) is not None})
+                if options.stop_margin_s:
+                    result["stop_margin_s"] = options.stop_margin_s               # F113b: the client's later stop
                 if options.scenario:
                     result["scenario"] = options.scenario                           # P2-10 (never compared across)
                 if args.plan:                        # a block of a paired comparison (scripts/bench/harness_compare.py)

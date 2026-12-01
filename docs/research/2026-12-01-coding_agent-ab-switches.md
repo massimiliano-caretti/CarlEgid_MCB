@@ -19,18 +19,20 @@ rule still applies. With `full`, the default, the call is exactly the old one (`
 
 **Best-of-N budget (F113b).** `split` is decided when the turn starts (`best_of_n.split_plan`, called from
 `turn_phases/loop_run.py`), and only for a coding turn where best-of-N is wanted (the request's `best_of_n`, or the
-setting) and allowed. It is not used for fast, lean, plan, restricted or no-project turns, or when tree search is on.
-The single attempt's budget is the turn's steps (after the effort) and its time (the request's `time_budget_s`, else
-`arena_attempt_timeout_s`). `strategy_budget.split_budget` divides it by N, and the result never adds up to more
-than the single budget (unit test over a grid). The turn itself is attempt 1: it runs with steps/N and stops at
-the next step boundary after time/N (`chat_budget.must_close`; the time a user spends in a dialog is added back,
-as for the turn's own clock). The extra attempts get steps/N and at most time/N each, out of what the turn left of
-the whole time. Fewer attempts run when less than 30 s each is left. With `full`, the default, the end-of-turn
-path is the old one. A request `best_of_n: 2` runs exactly two attempts, with no adaptive N and no estimate,
-because an A/B arm needs a fixed N. Limits of split, which the A/B has to show: a turn that changes no file still ran
-with steps/N, and no extra attempt follows it. Scoring the attempts is not part of their budget, so on the bench it
-uses the client's grace time after the task budget. Without a GPU, split does not cap N at 2 the way the full path
-does: the attempts share one budget, so a larger N adds no cost.
+setting) and allowed. It is not used for fast, lean, plan, restricted or no-project turns, or when tree search is
+on. The single attempt's budget is the turn's steps (after the effort) and its time (the request's `time_budget_s`,
+else `arena_attempt_timeout_s`). `strategy_budget.split_budget` divides it by N, and the result never adds up to
+more than the single budget (unit test over a grid). The turn itself is attempt 1: it runs with steps/N and stops at
+the next step boundary after time/N (`chat_budget.must_close`; the time a user spends in a dialog is added back, as
+for the turn's own clock). The extra attempts get steps/N and at most time/N each, out of what the turn left of the
+whole time. Fewer attempts run when less than 30 s each is left. With `full`, the default, the end-of-turn path is
+the old one. A request `best_of_n: 2` runs exactly two attempts, with no adaptive N and no estimate, because an A/B
+arm needs a fixed N. Limits of split, which the A/B has to show: a turn that changes no file still ran with steps/N,
+and no extra attempt follows it. Scoring the attempts is not part of their budget. On the bench, the client's stop
+at the task budget cancels the whole turn, best-of-N included (the grace after it only lets the stream close), so
+the best-of-N arms use `--stop-margin-s`: the client stops later, and the engine's `time_budget_s` is unchanged.
+Without a GPU, split does not cap N at 2 the way the full path does: the attempts share one budget, so a larger N
+adds no cost.
 
 **Standard mutation sample (F111b).** The cheap mutation sample at verification level `standard` (when the turn
 added tests and they pass) used to be hard-wired to 6 mutants and 60 s (`NEW_TESTS_MUTANTS`,
@@ -73,7 +75,7 @@ and stops one staging engine.
 | Plan | Item | Minimal set | Arms | Estimate |
 |---|---|---|---|---|
 | `i217` | I217 M0 e | micro suite, 8 tasks, qwen3.5:9b, 1 seed | full (extras full, harness full) / lean (harness lean) / core (extras core, harness full) | ~90 min |
-| `f113b` | F113b | v2 02, 03, 11, 12, 19, 24, 28, 30 (bugfix_multi / failing_test), qwen3.5:9b, 1 seed | one (best-of-N off) / n2full (2 attempts, Arena budget per extra, client budget x2 so the extra can finish) / n2split (2 attempts sharing one attempt's budget) | ~150 min |
+| `f113b` | F113b | v2 02, 03, 11, 12, 19, 24, 28, 30 (bugfix_multi / failing_test), qwen3.5:9b, 1 seed | one (best-of-N off) / n2full (2 attempts, Arena budget per extra, the client's stop 1200 s later so the extra and the pick can finish) / n2split (2 attempts sharing one attempt's budget, the client's stop 300 s later for the scoring) | ~150 min |
 | `f111b` | F111b | micro m08 + v2 13, 01, 04, verification standard, qwen3.5:9b, 1 seed | A (6 / 60 s) / B (20 mutants / 240 s, overlay) | ~70 min |
 
     flock <staging.lock> flock <gpu.lock> ~/miniforge3/envs/chatbot_llm/bin/python -u scripts/bench/staging_ab.py \
@@ -82,8 +84,8 @@ and stops one staging engine.
 What to read in each result:
 - i217: pass rate, median time and tokens for core against full and lean. Core should lower prompt tokens per call.
   Watch for find_tools calls and wrong-tool steps in the traces.
-- f113b: solve rate against total wall time. n2split must stay within the single attempt's wall time; n2full costs
-  about twice that.
+- f113b: solve rate against total wall time. n2split must stay within the single attempt's wall time plus the
+  scoring; n2full costs about twice that.
 - f111b: the pass rate on tests the turn wrote (`13`, `m08`) and the extra wall time of the wider sample. Switch the
   wider sample on only if B gains with no regression.
 

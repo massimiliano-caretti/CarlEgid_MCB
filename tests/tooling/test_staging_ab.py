@@ -21,6 +21,11 @@ def test_plans_arms_differ_only_in_the_measured_switch():
     assert "core" in i217["core"] and "lean" in i217["lean"]
     f113b = {arm.name: arm.runs[0] for arm in ab.PLANS["f113b"].arms}
     assert f113b["one"][-1] == "off" and "split" in f113b["n2split"] and "--timeout-scale" not in f113b["n2split"]
+    # the engine's time_budget_s is the same in every arm; only the best-of-N arms' client stops later
+    assert not any("--timeout-scale" in args or "--timeout" in args for args in f113b.values())
+    assert "--stop-margin-s" not in f113b["one"]
+    for name in ("n2full", "n2split"):
+        assert float(f113b[name][f113b[name].index("--stop-margin-s") + 1]) > 0
     a, b = ab.PLANS["f111b"].arms
     assert a.runs == b.runs and not a.overlay
     assert b.overlay == {"agent": {"mutation_standard_mutants": 20, "mutation_standard_max_s": 240}}

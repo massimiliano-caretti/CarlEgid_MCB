@@ -31,6 +31,7 @@ class _Engine:
 
     def stream_turn(self, body, **options):
         self.bodies.append(dict(body))
+        self.stops = getattr(self, "stops", []) + [options.get("budget_s")]
         return {"errors": []}
 
     def collect_run_data(self, conversation_id, artifacts, **measured):
@@ -48,8 +49,8 @@ class _Sampler:
         return 0, 0
 
 
-def _body(tmp_path, monkeypatch, **options) -> dict:
-    engine = _Engine()
+def _body(tmp_path, monkeypatch, engine=None, **options) -> dict:
+    engine = engine or _Engine()
     monkeypatch.setattr(turns, "engine_for", lambda client, base, transport="httpx": engine)
     monkeypatch.setattr(turns, "ResourceSampler", _Sampler)
     task = bench.load_tasks("v2", ["01"])[0]
@@ -74,3 +75,15 @@ def test_the_arms_reach_the_turn_body_and_nothing_else_changes(tmp_path, monkeyp
     assert (armed["tool_extras"], armed["best_of_n"], armed["best_of_n_budget"]) == ("core", 2, "split")
     assert {k: v for k, v in armed.items() if k not in turns.AB_TURN_FIELDS} == plain
     assert _body(tmp_path, monkeypatch, best_of_n=0)["best_of_n"] == 0            # off is sent, not dropped
+
+
+def test_stop_margin_delays_the_clients_stop_only(tmp_path, monkeypatch):
+    """F113b: --stop-margin-s moves the client's stop (which cancels the turn) past the task budget; the engine's
+    time_budget_s and the rest of the body are unchanged."""
+    assert cli.build_parser().parse_args([]).stop_margin_s == 0.0
+    assert cli.build_parser().parse_args(["--stop-margin-s", "300"]).stop_margin_s == 300.0
+    plain_engine, late_engine = _Engine(), _Engine()
+    plain = _body(tmp_path, monkeypatch, engine=plain_engine)
+    late = _body(tmp_path, monkeypatch, engine=late_engine, stop_margin_s=300.0)
+    assert late == plain
+    assert plain_engine.stops == [plain["time_budget_s"]] and late_engine.stops == [plain["time_budget_s"] + 300.0]

@@ -9,8 +9,10 @@ Plans (the minimal case sets of the TODO items; arms differ only in the flags or
   i217   I217 M0 e: micro suite (8 tasks), qwen3.5:9b; arms full (tool extras full, harness full), lean (harness lean),
          core (tool extras core, harness full)                                                          ~90 min
   f113b  F113b: 8 hard v2 tasks (bugfix_multi / failing_test), qwen3.5:9b; arms one (best-of-N off), n2full
-         (2 attempts, each extra with the Arena's budget; client budget x2 so the extra attempt can finish), n2split
-         (2 attempts sharing one attempt's steps and time)                                              ~150 min
+         (2 attempts, each extra with the Arena's budget), n2split (2 attempts sharing one attempt's steps and time).
+         The engine gets the same time_budget_s in every arm; the best-of-N arms' client stops later (--stop-margin-s:
+         n2full the Arena attempt and its scoring, n2split the scoring after the shared budget), because the client's
+         stop cancels the turn and would discard the attempts before their pick                          ~150 min
   f111b  F111b: micro m08 + v2 13 / 01 / 04, verification standard, qwen3.5:9b; arms A (6 mutants / 60 s, the
          defaults) and B (agent.mutation_standard_mutants 20 / mutation_standard_max_s 240 as the overlay)  ~70 min
 
@@ -78,6 +80,10 @@ HARD_V2 = ("--suite", "v2", "--model", MODEL, "--task", "v2/02", "--task", "v2/0
 MUTATION_RUNS = (("--suite", "micro", "--model", MODEL, "--task", "micro/m08", "--verification-level", "standard"),
                  ("--suite", "v2", "--model", MODEL, "--task", "v2/13", "--task", "v2/01", "--task", "v2/04",
                   "--verification-level", "standard"))
+# F113b: how long past the task budget the client waits before its stop (which cancels the turn, best-of-N included);
+# the time_budget_s sent to the engine stays the task's in every arm. n2full: one Arena attempt (arena_attempt_timeout_s
+# 900 s) and the scoring; n2split: the scoring of the attempts after the shared budget
+N2FULL_MARGIN_S, N2SPLIT_MARGIN_S = "1200", "300"
 WIDE_MUTATION = {"agent": {"mutation_standard_mutants": 20, "mutation_standard_max_s": 240}}
 
 PLANS: dict[str, Plan] = {
@@ -88,8 +94,10 @@ PLANS: dict[str, Plan] = {
     )),
     "f113b": Plan("F113b", 150, (
         Arm("one", (HARD_V2 + ("--best-of-n", "off"),)),
-        Arm("n2full", (HARD_V2 + ("--best-of-n", "2", "--best-of-n-budget", "full", "--timeout-scale", "2"),)),
-        Arm("n2split", (HARD_V2 + ("--best-of-n", "2", "--best-of-n-budget", "split"),)),
+        Arm("n2full", (HARD_V2 + ("--best-of-n", "2", "--best-of-n-budget", "full",
+                                  "--stop-margin-s", N2FULL_MARGIN_S),)),
+        Arm("n2split", (HARD_V2 + ("--best-of-n", "2", "--best-of-n-budget", "split",
+                                   "--stop-margin-s", N2SPLIT_MARGIN_S),)),
     )),
     "f111b": Plan("F111b", 70, (
         Arm("A", MUTATION_RUNS),

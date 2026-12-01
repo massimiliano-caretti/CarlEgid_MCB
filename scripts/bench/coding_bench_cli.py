@@ -38,6 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--language", help="interface language sent with the turn (status texts), e.g. en")
     parser.add_argument("--timeout-scale", type=float, default=1.0, help="multiplies the time budget of every v2 task")
     parser.add_argument("--timeout", type=float, help="time budget in seconds for every v2 task (overrides the task's)")
+    parser.add_argument("--stop-margin-s", type=float, default=0.0,
+                        help="seconds the client waits past the task budget before it stops the turn; the budget sent "
+                             "to the engine (time_budget_s) is unchanged (best-of-N arms: the scoring after the "
+                             "attempts; a stop cancels the turn)")
     parser.add_argument("--engine", help="engine URL (default: from config/settings.yaml or $CARLEGID_CONFIG)")
     parser.add_argument("--work-root", help="folder for the v2 working copies (default: a temporary folder)")
     parser.add_argument("--results-dir", help="folder of results.jsonl and runs/ (default: data/bench; e.g. a staging run)")
