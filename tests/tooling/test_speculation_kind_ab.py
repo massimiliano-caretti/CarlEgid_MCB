@@ -117,3 +117,27 @@ def test_a_dry_run_prints_the_plan_and_starts_nothing(monkeypatch, capsys):
     assert "--spec-type draft-mtp" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         ab.parse(["run", "--gguf", "/m.gguf", "--cap-minutes", "200"])          # above the owner's 2 h ceiling
+
+
+def test_only_what_holds_the_gpu_blocks_the_start(tmp_path):
+    import speculation_kind_live as live
+
+    def process(pid, comm, program):
+        folder = tmp_path / str(pid)
+        folder.mkdir()
+        (folder / "comm").write_text(comm + "\n")
+        (folder / "cmdline").write_bytes(program.encode() + b"\0-m\0model.gguf\0")
+
+    process(11, "llama-server", "/home/u/.local/opt/llama.cpp-b1/llama-server")        # CarlEgid's: refuses
+    process(12, "llama-server", "/snap/ollama/144/lib/ollama/llama-server")             # Ollama's runner: ollama_loaded
+    process(13, "python", "/usr/bin/python")
+    (tmp_path / "self").mkdir()
+    assert live.other_servers(tmp_path) == [11]
+
+    class Client:
+        def get(self, url, timeout):
+            models = [{"name": "bge-m3:latest", "size_vram": 0}, {"name": "qwen3.5:4b", "size_vram": 3436466666},
+                      {"name": "old-ollama"}]                                               # no size_vram: counted
+            return type("Answer", (), {"json": lambda self: {"models": models}})()
+
+    assert live.ollama_loaded(Client()) == ["qwen3.5:4b", "old-ollama"]

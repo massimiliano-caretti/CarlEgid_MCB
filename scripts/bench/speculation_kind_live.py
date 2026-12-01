@@ -53,14 +53,18 @@ def find_binary() -> str:
 # Guards
 # --------------------------------------------------------------------------- #
 
-def other_servers() -> list[int]:
-    """PIDs of running llama-server processes (CarlEgid's own included: it must be stopped first)."""
+def other_servers(proc: Path = Path("/proc")) -> list[int]:
+    """PIDs of running llama-server processes (CarlEgid's own included: it must be stopped first). Ollama's own runner
+    (its program under an ollama folder) is left to ollama_loaded: on the GPU it refuses, CPU-only it does not."""
     pids = []
-    for entry in Path("/proc").iterdir() if Path("/proc").is_dir() else []:
+    for entry in proc.iterdir() if proc.is_dir() else []:
         if entry.name.isdigit():
             try:
-                if (entry / "comm").read_text().strip().startswith("llama-server"):
-                    pids.append(int(entry.name))
+                if not (entry / "comm").read_text().strip().startswith("llama-server"):
+                    continue
+                if b"/ollama/" in (entry / "cmdline").read_bytes().split(b"\0")[0]:
+                    continue
+                pids.append(int(entry.name))
             except OSError:
                 continue
     return pids
@@ -85,9 +89,11 @@ def wait_cool(say=print) -> float:
 
 
 def ollama_loaded(client) -> list[str]:
+    """The models Ollama holds on the GPU. One held on the CPU only (size_vram 0: an embedding model another app keeps
+    warm) shares no VRAM with the A/B, so it neither refuses the start nor is unloaded."""
     try:
         return [str(m.get("name") or m.get("model")) for m in client.get(f"{OLLAMA}/api/ps", timeout=10).json()
-                .get("models") or []]
+                .get("models") or [] if m.get("size_vram") is None or int(m.get("size_vram") or 0) > 0]
     except Exception:
         return []
 

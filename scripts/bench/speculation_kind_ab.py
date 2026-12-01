@@ -23,8 +23,8 @@ tool prompts with TOOLS offered) at temperature 0, the server stopped.
 Each request's own llama-server timings are kept: predicted_per_second, draft_n, draft_n_accepted.
 
 GUARDS (the owner's GPU rules): CarlEgid idle (no chat turn, nobody asleep: GET /api/chat-active/all and /sleeping),
-no other llama-server running, nothing loaded on Ollama (--unload-ollama unloads it), the CPU below PAUSE_CPU_C and
-the GPU below PAUSE_GPU_C (it waits for RESUME_*). A chat that starts stops the server at once and the block runs
+no other llama-server running, nothing Ollama holds on the GPU (--unload-ollama unloads it; a model it holds on the
+CPU only, such as an embedding model kept warm, is left alone), the CPU below PAUSE_CPU_C and the GPU below PAUSE_GPU_C (it waits for RESUME_*). A chat that starts stops the server at once and the block runs
 again once every chat is idle. A hard cap (default 90 min, at most 2 h) ends the run with the blocks finished so far.
 
 DECISION (eval/off_status.yaml llamacpp.speculation_per_turn): on when the median generation tokens/s of the edit AND
