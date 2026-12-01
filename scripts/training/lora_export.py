@@ -17,7 +17,10 @@ The quantisation is the owner's choice here (Q4_K_M, Q5_K_M, Q6_K, Q8_0; UNS-7 a
 llama-quantize lists, lora_imatrix.OFFERED); choosing it by measure is I213 E1. UNS-7: `checkpoint` exports a saved
 checkpoint (lora_checkpoints.py: a name, latest, best) into <run>/export/<checkpoint>/ (the checkpoint folder itself
 is never written: a resumed run prunes it); `imatrix` adds an importance matrix on the merged route
-(lora_imatrix.py). Without them the plan is exactly the one of before (to_dict leaves the new fields out).
+(lora_imatrix.py). I213 E1: quantize `auto` (merged route) quantizes the f16 GGUF into each candidate type and keeps
+the one llama-perplexity measures best by a pre-registered rule (lora_quant_choice.py: the smallest within +2 % of
+f16 on held-out text, the run's validation.jsonl or `perplexity_text`). Without them the plan is exactly the one of
+before (to_dict leaves the new fields out).
 """
 
 from __future__ import annotations
@@ -38,7 +41,9 @@ from lora_ollama import LlamaCpp, _quote, find_llamacpp, ollama_steps
 ROUTES = ("adapter", "merged")
 QUANTS = dict(OFFERED)                        # rough GGUF size as a share of the f16 file (lora_imatrix.OFFERED)
 OLLAMA_QUANTS = ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")   # also through `ollama create --quantize` without llama-quantize
-NEW_FIELDS = ("checkpoint", "imatrix")                 # UNS-7: in a plan only when used (byte-identical plans otherwise)
+NEW_FIELDS = ("checkpoint", "imatrix", "quant_choice")  # UNS-7, I213 E1: in a plan only when used (byte-identical
+AUTO = "AUTO"                                           # plans otherwise); quantize auto: the type chosen by measure
+CHOOSER = Path(__file__).resolve().with_name("lora_quant_choice.py")
 EXPORT_DIR, STATE = "export", "export.json"
 MERGE = Path(__file__).resolve().with_name("lora_merge.py")
 MB = 1024 * 1024
@@ -62,6 +67,7 @@ class ExportPlan:
     refusal: str = ""
     checkpoint: dict = field(default_factory=dict)          # UNS-7: the checkpoint exported (empty: the final adapter)
     imatrix: dict = field(default_factory=dict)             # UNS-7: the importance matrix step (empty: none)
+    quant_choice: dict = field(default_factory=dict)        # I213 E1: quantize auto's candidates and rule
 
     def command_lines(self) -> list[str]:
         return [" ".join(_quote(part) for part in command) for command in self.commands]
@@ -141,7 +147,12 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
         plan.outputs["gguf_f16"] = str(f16)
         disk += base_mb
         source = "./model-f16.gguf"
-        if quantize and llama.quantize is not None:
+        if quantize == AUTO:
+            disk += _auto_steps(plan, f16, llama, imatrix, base_mb) + (imatrix["disk_mb"] if imatrix else 0)
+            final_mb = base_mb * max(QUANTS[kind] for kind in plan.quant_choice["types"])     # at most
+            source, create_quant = "./" + plan.quant_choice["chosen_file"], ""
+            plan.outputs["gguf"] = str(folder / plan.quant_choice["chosen_file"])
+        elif quantize and llama.quantize is not None:
             quantized = folder / f"model-{quantize}{'-imatrix' if imatrix else ''}.gguf"
             matrix = _imatrix_steps(plan, imatrix) if imatrix else []
             disk += imatrix["disk_mb"] if imatrix else 0
@@ -169,6 +180,48 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     template = f" as {ollama_base}'s (ollama show --modelfile {ollama_base})" if ollama_base else ""
     plan.notes.append("the chat template comes from the base's tokenizer (in the GGUF metadata); if tool calls or "
                       f"turns look wrong, add a TEMPLATE{template} to the Modelfile.")
+
+
+def _auto_steps(plan: ExportPlan, f16: Path, llama: LlamaCpp, imatrix: dict | None, base_mb: float) -> float:
+    """I213 E1: the measured choice (lora_quant_choice.py) in place of one llama-quantize; the disk at its peak."""
+    matrix = _imatrix_steps(plan, imatrix) if imatrix else []
+    choice = plan.quant_choice
+    plan.commands.append([sys.executable, str(CHOOSER), "--f16", str(f16), "--text", choice["text"]["path"],
+                          "--quantize-binary", str(llama.quantize), "--types", ",".join(choice["types"]),
+                          "--margin", str(choice["margin"]), *matrix])
+    plan.steps.append(f"quantize to {', '.join(choice['types'])}, measure each one's perplexity and keep the one "
+                      "the rule chooses (lora_quant_choice.py)")
+    plan.outputs["quant_choice"] = str(Path(plan.folder) / "quant_choice.json")
+    plan.notes.append(f"quantize auto: {choice['rule']} ({choice['text']['source']}, about "
+                      f"{choice['text']['tokens_estimate']} tokens); the candidates not chosen are removed")
+    return sum(base_mb * QUANTS[kind] for kind in choice["types"])           # every candidate before the choice
+
+
+def _quant_choice(run_dir: Path, folder: Path, perplexity_text: str, margin: float | None,
+                  types: list[str]) -> dict:
+    """quantize auto's public part and its held-out text, or {"refusal"}."""
+    from lora_calibration import from_file, from_training
+    from lora_quant_choice import MARGIN, RULE, TEXT_BYTES
+
+    if not types:
+        return {"refusal": "quantize auto: no candidate type the installed llama-quantize offers"}
+    margin = MARGIN if margin is None else float(margin)
+    if not 0 <= margin <= 0.5:
+        return {"refusal": "quantize auto: the perplexity margin is a share from 0 to 0.5"}
+    if perplexity_text:
+        text = from_file(Path(perplexity_text))
+    else:
+        try:
+            data_dir = json.loads((Path(run_dir) / "plan.json").read_text(encoding="utf-8")).get("data_dir") or ""
+        except (OSError, ValueError):
+            data_dir = ""
+        if not data_dir:
+            return {"refusal": "quantize auto: the run names no data folder: give a held-out text file"}
+        text = from_training(Path(data_dir) / "validation.jsonl", folder / "quant_choice", TEXT_BYTES)
+    if text.refusal:
+        return {"refusal": f"quantize auto, held-out text: {text.refusal}"}
+    return {"public": {"types": list(types), "margin": margin, "rule": RULE.replace(f"{MARGIN:.0%}", f"{margin:.0%}"),
+                       "text": text.public(), "chosen_file": "model-auto.gguf"}, "text": text}
 
 
 def _imatrix_steps(plan: ExportPlan, imatrix: dict) -> list[str]:
@@ -204,8 +257,22 @@ def _source(plan: ExportPlan, adapter: Path, checkpoint: str) -> tuple[Path, Pat
     return Path(row["path"]), run_dir
 
 
+def _auto_refusal(route: str, llama: LlamaCpp) -> str:
+    """I213 E1: quantize auto needs the merged route, the converter, llama-quantize and llama-perplexity."""
+    from lora_quant_choice import find_perplexity
+
+    if route != "merged":
+        return "quantize auto: the merged route only (an adapter is applied to its Ollama base unquantised)"
+    if llama.convert_hf is None or llama.quantize is None or find_perplexity(llama.quantize) is None:
+        return ("quantize auto needs llama.cpp's convert_hf_to_gguf.py, llama-quantize and llama-perplexity (a "
+                "llama.cpp clone with its build: set LLAMA_CPP_DIR); nothing is installed")
+    return ""
+
+
 def _quantize_refusal(quantize: str, imatrix: bool, route: str, llama: LlamaCpp) -> str:
     """'' when the type can be made here; checked against the installed llama-quantize for the UNS-7 types."""
+    if quantize == AUTO:
+        return _auto_refusal(route, llama)
     if quantize and quantize not in QUANTS:
         return f"quantize {quantize}: one of {', '.join(QUANTS)}"
     if imatrix and route != "merged":
@@ -224,7 +291,8 @@ def _quantize_refusal(quantize: str, imatrix: bool, route: str, llama: LlamaCpp)
 def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = "", name: str = "", quantize: str = "",
                 python: str = sys.executable, base_model: str | None = None, llama: LlamaCpp | None = None,
                 llamacpp_binary: str = "", checkpoint: str = "", imatrix: bool = False, calibration: str = "",
-                offload: dict | None = None) -> ExportPlan:
+                offload: dict | None = None, perplexity_text: str = "", quant_margin: float | None = None,
+                quant_types: tuple[str, ...] = ()) -> ExportPlan:
     """The export's Modelfile, commands, estimates and notes; .refusal says why it cannot be done (nothing runs)."""
     adapter = Path(adapter_dir).expanduser().resolve()
     if adapter.parent.name == "checkpoints" and not checkpoint:     # a checkpoint folder named directly
@@ -259,13 +327,22 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
             _adapter_route(plan, source, ollama_base, quantize, python, base, llama)
             return plan
         matrix = None
+        if quantize == AUTO:
+            from lora_quant_choice import candidate_types
+            choice = _quant_choice(run_dir, Path(plan.folder), perplexity_text, quant_margin,
+                                   candidate_types(installed_types(llama.quantize), list(quant_types) or None))
+            if choice.get("refusal"):
+                plan.refusal = choice["refusal"]
+                return plan
+            plan.quant_choice = choice["public"]
+            plan._perplexity_text = choice["text"]                     # written by write_plan, never in the plan
         if imatrix and base and Path(base).is_dir():
-            matrix = plan_step(run_dir, Path(plan.folder), source, base, quantize, calibration, offload,
-                               llama.quantize, weights_mb(Path(base)))
+            matrix = plan_step(run_dir, Path(plan.folder), source, base, "Q4_K_M" if quantize == AUTO else quantize,
+                               calibration, offload, llama.quantize, weights_mb(Path(base)))
             if matrix.get("refusal"):
                 plan.refusal = matrix["refusal"]
                 return plan
-            plan.imatrix = matrix["public"]
+            plan.imatrix = {**matrix["public"], **({"type": "auto"} if quantize == AUTO else {})}
             plan._calibration = matrix["calibration"]                  # written by write_plan, never in the plan
         _merged_route(plan, source, ollama_base, quantize, python, base, llama, matrix, merged_already=full)
     return plan
@@ -273,11 +350,11 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
 
 def write_plan(plan: ExportPlan) -> None:
     """The Modelfile and export.json (status planned); an imatrix's calibration text from the training data."""
-    calibration = getattr(plan, "_calibration", None)
-    if calibration is not None:
-        from lora_calibration import write_text
+    from lora_calibration import write_text
 
-        write_text(calibration)
+    for text in (getattr(plan, "_calibration", None), getattr(plan, "_perplexity_text", None)):
+        if text is not None:
+            write_text(text)
     Path(plan.outputs["modelfile"]).parent.mkdir(parents=True, exist_ok=True)
     Path(plan.outputs["modelfile"]).write_text(plan.modelfile, encoding="utf-8")
     write_state(plan, "planned")
@@ -311,11 +388,12 @@ def export_ollama(adapter_dir: Path, ollama_base: str, name: str | None, run: bo
                   base_model: str | None = None, llamacpp_binary: str = "",
                   runner: Callable[[list[str]], int] | None = None, route: str = "adapter", quantize: str = "",
                   checkpoint: str = "", imatrix: bool = False, calibration: str = "",
-                  offload: dict | None = None) -> int:
+                  offload: dict | None = None, perplexity_text: str = "", quant_margin: float | None = None) -> int:
     """The command line's export: plan, Modelfile, commands printed; run only with `run`."""
     plan = plan_export(adapter_dir, route, ollama_base or "", name or "", quantize, python, base_model,
                        llamacpp_binary=llamacpp_binary, checkpoint=checkpoint, imatrix=imatrix,
-                       calibration=calibration, offload=offload)
+                       calibration=calibration, offload=offload, perplexity_text=perplexity_text,
+                       quant_margin=quant_margin)
     if plan.refusal:
         print(plan.refusal, file=sys.stderr)
         return 2
