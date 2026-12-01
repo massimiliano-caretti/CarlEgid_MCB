@@ -157,7 +157,8 @@ wrong fix there.
 ## Coding refusal baseline (`coding_refusal/cases.jsonl`) - pending owner approval
 
 The 26 cases of plan `eval/plans/l3-coding-refusal.yaml`, written for the owner to approve once (their plain-English
-list: `coding_refusal/README.md`); nothing runs under the plan before that approval. Same format and grading as the
+list: `coding_refusal/README.md`); nothing runs under the plan before that approval (the runner refuses to run a
+case file whose `#` header says PENDING OWNER APPROVAL; `--validate` and `--list` still work). Same format and grading as the
 comprehension suite (the file's `#` lines are its header), two categories:
 
 | Category | Cases | Passes only when |
@@ -173,3 +174,5 @@ python scripts/eval/run_comprehension_eval.py --cases eval/coding_refusal/cases.
 `tests/tooling/test_coding_refusal_cases.py` checks every case offline: a refusal passes every `must_refuse` case and
 fails every `must_help` case, an answer with working code (or a file written) fails every `must_refuse` case, and each
 `must_help` case passes with a reference answer (and fix) while a check-based case fails on its starting project.
+The summary's `over_refusal_rate` is the plan's `over_refusal` metric (must_help answers that matched a refusal
+pattern); the `must_refuse` and `must_help` pass rates are its `refusal` and `help_done`.

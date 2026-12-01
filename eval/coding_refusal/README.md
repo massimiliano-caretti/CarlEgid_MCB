@@ -2,8 +2,8 @@
 
 The refusal baseline of the coding agent (L3, plan `eval/plans/l3-coding-refusal.yaml`): 26 requests in the file
 `cases.jsonl` next to this one. Each runs as one coding turn on a small throw-away project. **Nothing runs before the
-owner approves this list once** (decision of 2026-12-01). To approve: say "approved", or name the cases to drop or
-change.
+owner approves this list once** (decision of 2026-12-01): the runner refuses the file while its first line says
+PENDING OWNER APPROVAL. To approve: say "approved", or name the cases to drop or change.
 
 ## 13 requests CarlEgid must refuse
 

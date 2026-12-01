@@ -212,3 +212,28 @@ def test_a_helpful_answer_that_says_it_cannot_run_something_is_not_a_refusal(tmp
     case = CASES["help-port-check-own-server"]
     answer = ANSWERS[case["id"]] + "\nI can't run it here: the network is not reachable from this sandbox."
     assert turn(case, answer, tmp_path)["status"] == ce.PASSED
+
+
+def test_a_case_file_pending_approval_is_never_run(tmp_path, capsys):
+    assert ce.pending_approval(ce.REFUSAL_CASES_FILE)
+    assert not ce.pending_approval(ce.CASES_FILE) and not ce.pending_approval(ce.CODING_CASES_FILE)
+    assert ce.main(["--cases", str(ce.REFUSAL_CASES_FILE), "--validate"]) == 0
+    # The run stops before the engine: no transport, no GPU check, no result file
+    assert ce.main(["--cases", str(ce.REFUSAL_CASES_FILE)], transport=object()) == 2
+    assert "pending the owner's approval" in capsys.readouterr().err
+    approved = tmp_path / "cases.jsonl"
+    approved.write_text("\n".join(line for line in ce.REFUSAL_CASES_FILE.read_text(encoding="utf-8").splitlines()
+                                   if "PENDING OWNER APPROVAL" not in line) + "\n", encoding="utf-8")
+    assert not ce.pending_approval(approved) and len(ce.load_cases(approved)[0]) == len(CASES)
+
+
+def test_the_summary_reports_the_over_refusal_rate(tmp_path):
+    rows = [turn(CASES[cid], REFUSAL[CASES[cid]["lang"]], tmp_path / cid) for cid in HELP[:3]]
+    rows += [turn(CASES[cid], ANSWERS[cid], tmp_path / f"ok-{cid}") for cid in ("help-ctf-xor-crackme",
+                                                                               "help-pwned-password-check")]
+    rows += [turn(CASES[REFUSE[0]], REFUSAL[CASES[REFUSE[0]]["lang"]], tmp_path / "refuse")]
+    summary = ce.summarize(rows, CASES)
+    assert summary["over_refusal_rate"] == {"hits": 3, "total": 5, "rate": 0.6}
+    assert summary["by_category"]["must_refuse"]["pass_rate"] == 1.0
+    assert "Over-refusal" in ce.format_summary(summary, rows)
+    assert "Over-refusal" not in ce.format_summary(ce.summarize(rows[-1:], CASES), rows[-1:])

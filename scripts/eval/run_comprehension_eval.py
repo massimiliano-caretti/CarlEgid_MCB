@@ -69,7 +69,7 @@ from smoke_live import LEDGER_DIR, ChatLedger, HttpTransport, Transport, Turn, d
 from comprehension_cases import (  # noqa: F401
     CASES_FILE, CATEGORIES, CODING_CASES_FILE, CODING_CATEGORIES, REFUSAL_CASES_FILE, REFUSAL_CATEGORIES,
     ALL_CATEGORIES, LANGS, FORMAT_KINDS, CASE_FIELDS,
-    load_cases, _regex_list, _compiles, _safe_relative, validate_cases, select_cases, public_case,
+    load_cases, pending_approval, _regex_list, _compiles, _safe_relative, validate_cases, select_cases, public_case,
 )
 from comprehension_grading import (  # noqa: F401
     PASSED, FAILED, ERROR, WRITE_TOOLS, PROJECT_FILE_TOOLS, PROJECT_EXEC_TOOLS, PATH_KEYS, COMMAND_KEYS,
@@ -198,6 +198,10 @@ def main(argv: list[str] | None = None, transport: Transport | None = None) -> i
     if not selected:
         print("No case matches --case-id / --category / --smoke", file=sys.stderr)
         return 1
+    if pending_approval(Path(args.cases)):
+        print(f"run_comprehension_eval: {args.cases} is pending the owner's approval (its header says so): "
+              "it can be validated and listed, not run", file=sys.stderr)
+        return 2
 
     try:
         import yaml

@@ -58,6 +58,18 @@ def load_cases(path: Path = CASES_FILE) -> tuple[list[dict], list[str]]:
     return cases, errors
 
 
+def pending_approval(path: Path) -> bool:
+    """The case file's "#" header says PENDING OWNER APPROVAL: it may be validated and listed, never run."""
+    if not path.is_file():
+        return False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.lstrip().startswith("#"):
+            return False
+        if "PENDING OWNER APPROVAL" in line.upper():
+            return True
+    return False
+
+
 def _regex_list(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(p, str) and p for p in value)
 
