@@ -214,7 +214,8 @@ def save_trace(artifacts: Path, name: str, content: bytes) -> None:
 
 def switch_activity(state: dict, decisions: list[dict]) -> dict:
     """What the I220 switches did in the turn, from the Run page: task-ledger entries (agent.task_ledger), debugging
-    experiments and gate notes (agent.debug_experiment_gate), evidence claims (agent.evidence_ledger); {} = nothing."""
+    experiments and gate notes (agent.debug_experiment_gate), evidence claims (agent.evidence_ledger: at most 10, the
+    Run page's decision keeps the first ten); {} = nothing."""
     activity: dict = {}
     ledger = state.get("ledger") if isinstance(state.get("ledger"), dict) else {}
     if ledger.get("entries"):

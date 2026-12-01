@@ -26,9 +26,9 @@ sample:
   rationale: >-
     Stage 1 (this run, a screen): bench/suite_micro, all 8 tasks x 2 seeds = 16 paired units per arm, 64 runs, about
     180 minutes on qwen3.5:9b. harness_compare.py power (3 comparisons with the control, alpha 0.05, Holm, power
-    0.8, seed noise 0.10) shows that 8 tasks can never give a significant pass-rate verdict (7 of the 8 tasks would
-    have to be discordant all one way) and only rule out differences beyond about 39 points; so stage 1 decides no
-    ON. It screens: whether each switch acts at all, its cost, any large loss, and it measures the seed noise
+    0.8, seed noise 0.10) shows that with 8 tasks no possible gain reaches power 0.8 (a significant verdict needs 7
+    of the 8 tasks discordant all one way) and the run only rules out differences beyond about 39 points; so stage 1
+    decides no ON. It screens: whether each switch acts at all, its cost, any large loss, and it measures the seed noise
     (report: "Seed noise") that sets stage 2's power. Stage 2 (a later plan with its own id, written after stage 1
     and before its run): bench/suite_v2, 32 tasks x 3 seeds = 96 units per arm, the control and the switches that
     pass the screen; at seed noise 0.10 and Holm over up to 3 comparisons it rules out differences beyond 15.9

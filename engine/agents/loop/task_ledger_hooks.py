@@ -41,11 +41,6 @@ FAILED = re.compile(r"Traceback \(most recent call last\)|\bFAILED\b|AssertionEr
 PLAN_TOOLS = {"update_todos", "update_working_memory"}
 
 
-def enabled(settings) -> bool:
-    agent = getattr(settings, "agent", None)
-    return bool(getattr(agent, "task_ledger", False)) if agent is not None else False
-
-
 def create(loop) -> TaskLedger | None:
     config, context = loop._config, loop._ctx
     try:
