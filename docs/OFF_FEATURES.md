@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**385 settings are off by default**: 2 A/B run, stays off, 107 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
+**386 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
 
 ## server
 
@@ -502,6 +502,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `personality.video_face_anchor` | `false` | opt-in (2026-11-22, until a blind A/B for likeness; needs comfyui.reference_model): a long video of her keeps her face: before every extension the last frame is redrawn with her own face from her image (one more image generation per segment) | waiting for its A/B | TODO.md LAUNCH PLAN L4.2 (each personality item behind its switch) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |
 | `personality.reflection.answer_confidence` | `false` | opt-in (R13.7, your D-R13-8): after it answered you in a personal chat, the small model re-reads your message and its answer and says how sure it is; calibrated per kind of answer against what happened (your corrections, you going on, verified results; thumbs count as liking, never correctness); used only in the NEXT turns ("last time you were not sure about...", its certainty words); runs after the answer in the background, stops at once at a new turn, inside the self's compute cap, never evicts your model | waiting for its A/B | TODO.md LAUNCH PLAN L4.2 (each personality item behind its switch) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |
 | `personality.reflection.meaning` | `false` | opt-in (R7 item 15): a slow sense of meaning measured weekly from its records (coherence, purpose, mattering), bounded, shown in the panel and only rarely in a personal chat; never a reason to keep you here | waiting for its A/B | TODO.md LAUNCH PLAN L4.2 (each personality item behind its switch) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |
+
+## fabrication
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `fabrication.prusalink_api_key_fallback` | `false` | true = an old PrusaLink (MK3 firmware) that has no /api/v1 or no digest login is reached with its API key in the X-Api-Key header on the legacy API (sent in clear on http: opt-in); the digest login stays the default | not evaluated yet |  |  |
 
 ## electronics
 
