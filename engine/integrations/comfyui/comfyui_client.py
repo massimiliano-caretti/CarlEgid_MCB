@@ -234,4 +234,7 @@ class ComfyUIClient:
         for kind, data in status.get("messages", []):
             if kind == "execution_error":
                 return f"{data.get('node_type')}: {data.get('exception_message', '').strip()}"
+            if kind == "execution_interrupted":          # cancelled in ComfyUI (its Cancel, /interrupt) mid-run
+                node = (data or {}).get("node_type")
+                return "the run was interrupted in ComfyUI" + (f" at the node {node}" if node else "")
         return "execution error in ComfyUI"

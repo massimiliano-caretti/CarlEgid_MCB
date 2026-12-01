@@ -3234,6 +3234,8 @@ interface:
   screen_frame_max_px: 1920            # screen sharing: longest side of the screen frames (small text needs ~1600-2048)
   camera_highlight_boxes: false        # "which one / where" questions on a camera/screen frame: the vision model draws
                                        # boxes over the frozen frame (one more vision call; per-user switch in Settings)
+  camera_frame_labels: false           # a line per camera/screen frame in the history: the latest message's frame is
+                                       # "of now" (its time), earlier ones "earlier" (time, thumbnail); false = no line
   first_run_wizard: true               # model guide opens by itself for the owner only while NO chat model is installed
                                        # (proposes models + `ollama pull` commands to copy; never downloads anything)
   memory_clock: true                   # chat bar: minutes the model stays loaded + chat warm/cold (read-only, never loads)

@@ -15,12 +15,18 @@ Storage policy (setting interface.camera_keep_frames, overridable per message):
   - keep = no  (default) -> origin "camera": at the end of the turn the frame is
                             replaced by a small thumbnail (origin "camera_thumb")
   - keep = yes           -> origin "camera_kept": the full frame stays in the history
+
+Frame labels (setting interface.camera_frame_labels, off until its A/B): one line per frame in the model's history,
+the frame of the latest user message named as the one of now (with its time), every earlier one as earlier (its time,
+thumbnail or kept). An earlier frame's line never changes once written (absolute times, no "N minutes ago"), so the
+backend's prefix cache keeps the history: only the newest message carries the gap to the frame before it.
 """
 
 from __future__ import annotations
 
 import io
 import logging
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +34,7 @@ from typing import Any
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from engine.core.awareness.time_awareness import humanize_delta
 from engine.core.service_views import ConversationStorage
 from engine.storage.database import Database
 from engine.storage.file_store import FileStore
@@ -131,6 +138,66 @@ def compact_after_turn(services: ConversationStorage, conversation_id: str) -> N
         compact_camera_frames(services.database, conversation_id, services.settings.interface.camera_thumbnail_px)
     except Exception as exc:          # the end of the turn must never fail because of the camera
         logger.warning("Camera frames of %s not compacted: %s", conversation_id, exc)
+
+
+# ---------------------------------------------------------------------------
+# Frame labels: which frame is now, which ones are earlier (off: interface.camera_frame_labels)
+# ---------------------------------------------------------------------------
+
+FRAME_ORIGINS = (CAMERA_ORIGIN, CAMERA_KEPT_ORIGIN, CAMERA_THUMB_ORIGIN)
+# frame_filename's names, with the FileStore's "__N" for a second frame in the same second
+_FRAME_NAME = re.compile(r"^(camera|screen)_(\d{8}_\d{6})(?:__\d+)?\.jpg$")
+_SOURCE_NOUN = {"camera": ("Camera", "the camera"), "screen": ("Screen", "the shared screen")}
+
+
+def frame_identity(attachment: dict) -> tuple[str, datetime] | None:
+    """(source "camera" / "screen", local time it was taken) of a camera-mode frame attachment; None for any other."""
+    if attachment.get("kind") != "image" or attachment.get("origin") not in FRAME_ORIGINS:
+        return None
+    match = _FRAME_NAME.match(str(attachment.get("name") or ""))
+    if not match:
+        return None
+    stamp = match.group(2)               # digits only (the pattern): sliced, 10x faster than strptime at every build
+    try:
+        return match.group(1), datetime(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:8]), int(stamp[9:11]),
+                                        int(stamp[11:13]), int(stamp[13:15]))
+    except ValueError:
+        return None
+
+
+def _current_line(source: str, taken: datetime, previous: datetime | None) -> str:
+    title, noun = _SOURCE_NOUN[source]
+    before = ""
+    if previous is not None and previous <= taken:
+        before = (f"; the frames in earlier messages are older (the latest of them taken "
+                  f"{humanize_delta(taken - previous)} before this one)")
+    return f"[{title} frame of now, taken at {taken:%H:%M:%S}: this is what {noun} shows now{before}.]"
+
+
+def _earlier_line(source: str, taken: datetime, kept: bool) -> str:
+    title, noun = _SOURCE_NOUN[source]
+    state = "kept at full size" if kept else "reduced to a thumbnail"
+    return f"[Earlier {title.lower()} frame, taken at {taken:%H:%M:%S}, {state}: not what {noun} shows now.]"
+
+
+def frame_labels(history: list[dict]) -> dict[str, str]:
+    """
+    attachment id -> its label line, for every camera / screen frame of the history's user messages. The frames of
+    the latest user message are the ones of now; a later message without a frame (camera off) leaves none "of now".
+    """
+    users = [stored for stored in history if stored.get("role") == "user"]
+    if not users:
+        return {}
+    latest = users[-1]
+    frames = [(stored is latest, att, identity) for stored in users for att in stored.get("attachments") or []
+              if att.get("id") and (identity := frame_identity(att))]
+    earlier_times = [identity[1] for now, _, identity in frames if not now]
+    previous = max(earlier_times) if earlier_times else None
+    labels = {}
+    for now, att, (source, taken) in frames:
+        labels[att["id"]] = (_current_line(source, taken, previous) if now
+                             else _earlier_line(source, taken, att.get("origin") == CAMERA_KEPT_ORIGIN))
+    return labels
 
 
 # ---------------------------------------------------------------------------
