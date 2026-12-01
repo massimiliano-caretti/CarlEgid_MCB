@@ -146,6 +146,7 @@ class ConversionJobs:
     # ------------------------------------------------------------------ the run
     async def _run(self, job: ConversionJob) -> None:
         plan, started = job.plan, time.monotonic()
+        step_seconds: list[float] = []
         self._update(job, state=RUNNING, status=msg("Starting"))
         partial = ""
         try:
@@ -155,6 +156,7 @@ class ConversionJobs:
             for index, command in enumerate(plan["commands"]):
                 output = plan["outputs"][index] if index < len(plan["outputs"]) else ""
                 partial = f"{output}.partial" if output else ""
+                step_began = time.monotonic()
                 self._update(job, step=index + 1, percent=0, status=msg("Step {step} of {steps}", step=index + 1,
                                                                         steps=job.steps))
                 await self._command(job, command, partial, self._expected(plan, output))
@@ -162,7 +164,8 @@ class ConversionJobs:
                     os.replace(partial, output)
                     job.outputs.append(output)
                 partial = ""
-            self._record_speed(job, time.monotonic() - started)
+                step_seconds.append(time.monotonic() - step_began)
+            self._record_speed(job, time.monotonic() - started, step_seconds)
             self._update(job, state=DONE, percent=100, status=msg("Done"), ended=time.time())
             if self._on_done is not None:
                 await _maybe_await(self._on_done())
@@ -226,16 +229,26 @@ class ConversionJobs:
         if not kept:
             job.left_partial = partial
 
-    def _record_speed(self, job: ConversionJob, seconds: float) -> None:
+    def _record_speed(self, job: ConversionJob, seconds: float, step_seconds: list[float] | None = None) -> None:
+        """MB/s read + written, learnt for the plan's estimate (plan.make_plan): the whole job under its route, or,
+        for a GGUF route of two steps (f16, then llama-quantize), the converter's step under the route and
+        llama-quantize's under "quantize", so a slow quantize never makes the next plain conversion look slow."""
         plan = job.plan
-        moved = plan["source_bytes"] + sum(os.path.getsize(path) for path in job.outputs if os.path.exists(path))
-        if seconds <= 1 or moved <= 0:
+        size = [os.path.getsize(path) if os.path.exists(path) else 0 for path in job.outputs]
+        if job.route != OLLAMA and step_seconds and len(step_seconds) >= 2 and len(size) >= 2:
+            measures = {job.route: (plan["source_bytes"] + size[0], step_seconds[0]),
+                        "quantize": (size[0] + size[1], step_seconds[1])}
+        else:
+            measures = {job.route: (plan["source_bytes"] + sum(size), seconds)}
+        measures = {key: (moved, took) for key, (moved, took) in measures.items() if took > 1 and moved > 0}
+        if not measures:
             return
         try:
             data = json.loads(self.speeds_file.read_text(encoding="utf-8")) if self.speeds_file.is_file() else {}
         except (OSError, ValueError):
             data = {}
-        data[job.route] = round(moved / seconds / 1024 ** 2, 1)            # MB/s read + written, the whole job
+        for key, (moved, took) in measures.items():
+            data[key] = round(moved / took / 1024 ** 2, 1)
         try:
             self.speeds_file.parent.mkdir(parents=True, exist_ok=True)
             self.speeds_file.write_text(json.dumps(data, indent=1), encoding="utf-8")

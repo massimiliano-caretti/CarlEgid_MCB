@@ -10,8 +10,9 @@ Routes:
              for q8_0 / q4_K_M), when there is no converter. The Modelfile goes in the -GGUF folder, never the source
 
 Sizes come from the exact parameter count of the safetensors headers (hf_folder.py) times the bytes per weight of
-the type; the time from the disk throughput of the previous conversions on this computer (speeds.json, learnt per
-route), else a cautious default. The source folder is never written: everything new goes in its -GGUF sibling.
+the type; the time from the throughput of the previous conversions on this computer (speeds.json, learnt per
+route and for llama-quantize apart), else a cautious default. The source folder is never written: its -GGUF sibling
+holds everything new.
 `token` binds the consent to this exact plan: a convert request must carry it.
 """
 

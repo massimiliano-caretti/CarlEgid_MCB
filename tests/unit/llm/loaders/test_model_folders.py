@@ -234,6 +234,11 @@ def _run_plan(tmp_path, kind="Q4_K_M", mode="", stop_after=None):
         job = jobs.start(plan)
         if stop_after is not None:
             await asyncio.sleep(stop_after)
+            partial = Path(f"{plan['outputs'][0]}.partial")
+            for _ in range(1500):                                   # the slow tool has begun its file (a loaded machine)
+                if partial.exists():
+                    break
+                await asyncio.sleep(0.02)
             assert jobs.stop(job.id)
         for _ in range(1500):                                       # 30 s: a loaded machine starts Pythons slowly
             if job.state not in ("waiting", "running"):
@@ -261,6 +266,23 @@ def test_a_run_renames_its_outputs_only_when_complete(tmp_path, monkeypatch):
     assert sorted(p.name for p in (tmp_path / "Tiny-Llama").iterdir()) == [
         "config.json", "model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors", "tokenizer.json",
         "tokenizer_config.json"]                                       # the source is never written
+
+
+def test_a_two_step_run_learns_the_converter_and_quantize_speeds_apart(tmp_path, monkeypatch):
+    import engine.llm.loaders.jobs as jobs_module
+
+    monkeypatch.setattr(jobs_module, "time", SimpleNamespace(monotonic=lambda: 0.0, time=jobs_module.time.time))
+    job, jobs, plan, *_ = _run_plan(tmp_path)                       # Q4_K_M: f16 by the converter, then quantize
+    mb = 1024 ** 2                                                  # sizes of a real 1.7B: 4 GB in, 4 GB f16, 1.2 GB out
+    sizes = dict(zip(job.outputs, (4000 * mb, 1200 * mb)))
+    monkeypatch.setattr(jobs_module.os.path, "getsize", lambda path: sizes[path])
+    plan["source_bytes"] = 4000 * mb
+    jobs._record_speed(job, 30.0, [20.0, 10.0])
+    speeds = json.loads((tmp_path / "data" / "speeds.json").read_text())
+    assert speeds == {"gguf": 400.0, "quantize": 520.0}
+    assert plans.read_speeds(tmp_path / "data" / "speeds.json") == speeds   # what the next plan's estimate reads
+    jobs._record_speed(job, 30.0, [20.0, 0.5])                      # a step too short to measure is not kept
+    assert json.loads((tmp_path / "data" / "speeds.json").read_text())["quantize"] == speeds["quantize"]
 
 
 def test_a_failed_or_stopped_run_keeps_nothing_half_made(tmp_path):
