@@ -100,7 +100,8 @@ def fold_stochastic(peft_model, seed: int = 0):
     return peft_model.unload()
 
 
-def merge(base: Path, adapter: Path, out: Path, rounding: str = DEFAULT_ROUNDING, seed: int = 0) -> dict:
+def merge(base: Path, adapter: Path, out: Path, rounding: str = DEFAULT_ROUNDING, seed: int = 0,
+          trust_remote_code: bool = False) -> dict:
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
     import torch
@@ -123,13 +124,15 @@ def merge(base: Path, adapter: Path, out: Path, rounding: str = DEFAULT_ROUNDING
         except ImportError:
             from transformers import AutoModelForVision2Seq as AutoModelForCausalLM  # noqa: N814
         from transformers import AutoProcessor as AutoTokenizer  # noqa: N814
+    trust = {"trust_remote_code": True} if trust_remote_code else {}      # UNS-23: the owner's approval only
     model = AutoModelForCausalLM.from_pretrained(str(base), local_files_only=True, low_cpu_mem_usage=True,
-                                                 **{dtype_argument(transformers.__version__): getattr(torch, dtype)})
+                                                 **{dtype_argument(transformers.__version__): getattr(torch, dtype)},
+                                                 **trust)
     peft_model = PeftModel.from_pretrained(model, str(adapter), is_trainable=False)
     merged = fold_stochastic(peft_model, seed) if rounding == "stochastic" else peft_model.merge_and_unload()
     out.mkdir(parents=True, exist_ok=True)
     merged.save_pretrained(str(out), safe_serialization=True, max_shard_size="5GB")
-    AutoTokenizer.from_pretrained(str(base), local_files_only=True).save_pretrained(str(out))
+    AutoTokenizer.from_pretrained(str(base), local_files_only=True, **trust).save_pretrained(str(out))
     return {"out": str(out), "dtype": dtype, "rounding": rounding, "notes": notes,
             "parameters": sum(p.numel() for p in merged.parameters())}
 
@@ -142,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rounding", choices=ROUNDINGS, default=DEFAULT_ROUNDING,
                         help=f"how the merged weights are written (default {DEFAULT_ROUNDING})")
     parser.add_argument("--seed", type=int, default=0, help="the seed of the stochastic rounding")
+    parser.add_argument("--trust-remote-code", action="store_true", help="UNS-23: run the base model's own code "
+                        "(lora_export.py passes it only for a run trained with the owner's approval still active)")
     args = parser.parse_args(argv)
     base, adapter, out = (Path(value).expanduser().resolve() for value in (args.base, args.adapter, args.out))
     for folder, marker in ((base, "config.json"), (adapter, "adapter_config.json")):
@@ -149,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{folder}: {marker} missing", file=sys.stderr)
             return 2
     try:
-        done = merge(base, adapter, out, args.rounding, args.seed)
+        done = merge(base, adapter, out, args.rounding, args.seed, args.trust_remote_code)
     except ImportError as exc:
         print(f"the merge needs torch + transformers + peft in this Python ({sys.executable}): {exc}", file=sys.stderr)
         return 2

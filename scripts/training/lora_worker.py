@@ -180,6 +180,12 @@ def unsloth_options(plan: dict, hyper: dict, seed: int) -> dict:
 # The worker
 # --------------------------------------------------------------------------- #
 
+def remote_code_kwargs(job: dict) -> dict:
+    """UNS-23: {"trust_remote_code": True} only when train_lora.py wrote it into the job (the owner approved this base
+    model's exact repository + commit); otherwise nothing, and transformers keeps its own default (off)."""
+    return {"trust_remote_code": True} if job.get("trust_remote_code") is True else {}
+
+
 def _from_pretrained(auto: Any, path: str, kwargs: dict, lean: bool) -> Any:   # pragma: no cover - a model
     """The model; lean: without transformers' allocator warm-up, which reserves about the model's bf16 size at
     load time (a 4-bit model never needs that much) and keeps that VRAM reserved for the whole run."""
@@ -208,14 +214,14 @@ def _load(job: dict, plan: dict, torch: Any, fresh: bool = True) -> tuple[Any, A
         from unsloth import FastLanguageModel
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=job["base_model"], max_seq_length=plan["seq_len"], dtype=dtype,
-            load_in_4bit=plan["method"] == "qlora", local_files_only=True)
+            load_in_4bit=plan["method"] == "qlora", local_files_only=True, **remote_code_kwargs(job))
         model = FastLanguageModel.get_peft_model(model, **unsloth_options(plan, hyper, int(job.get("seed", 0))))
         return model, tokenizer
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(job["base_model"], local_files_only=True)
-    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
+    tokenizer = AutoTokenizer.from_pretrained(job["base_model"], local_files_only=True, **remote_code_kwargs(job))
+    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True, **remote_code_kwargs(job)}
     if plan["method"] == "qlora":
         from transformers import BitsAndBytesConfig
         kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",

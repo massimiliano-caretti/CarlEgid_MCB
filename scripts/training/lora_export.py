@@ -119,7 +119,7 @@ def _adapter_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: 
 
 def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: str, python: str,
                   base_model: str | None, llama: LlamaCpp, imatrix: dict | None = None,
-                  merged_already: bool = False) -> None:
+                  merged_already: bool = False, trusted: bool = False) -> None:
     if not base_model or not Path(base_model).expanduser().is_dir():
         plan.refusal = ("the merged route needs the base model's local folder (base_model, or the adapter's "
                         "base_model_name_or_path): it is never downloaded")
@@ -131,7 +131,7 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
         merged = Path(base_model)
     else:
         plan.commands.append([python, str(MERGE), "--base", str(base_model), "--adapter", str(adapter), "--out",
-                              str(merged)])
+                              str(merged), *(["--trust-remote-code"] if trusted else [])])
         plan.steps.append("merge the adapter into a 16-bit copy of the base (CPU)")
     plan.outputs["merged"] = str(merged)
     disk, final_mb, create_quant = (0 if merged_already else base_mb), base_mb, quantize
@@ -204,6 +204,22 @@ def _source(plan: ExportPlan, adapter: Path, checkpoint: str) -> tuple[Path, Pat
     return Path(row["path"]), run_dir
 
 
+def merge_trusted(run_dir: Path, base: str | None) -> bool:
+    """UNS-23: the merge runs the base model's own code only for a run trained with it (plan.json) while the owner's
+    approval of that exact repository + commit is still active; anything unreadable or missing: no."""
+    try:
+        job = json.loads((Path(run_dir) / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(job, dict) or job.get("trust_remote_code") is not True or not base:
+        return False
+    try:
+        from engine.security.model_scan import remote_code_trusted
+    except ImportError:                                                # not the engine's Python: never trusted
+        return False
+    return remote_code_trusted(base, job.get("remote_code_approvals"))
+
+
 def _quantize_refusal(quantize: str, imatrix: bool, route: str, llama: LlamaCpp) -> str:
     """'' when the type can be made here; checked against the installed llama-quantize for the UNS-7 types."""
     if quantize and quantize not in QUANTS:
@@ -267,7 +283,8 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
                 return plan
             plan.imatrix = matrix["public"]
             plan._calibration = matrix["calibration"]                  # written by write_plan, never in the plan
-        _merged_route(plan, source, ollama_base, quantize, python, base, llama, matrix, merged_already=full)
+        _merged_route(plan, source, ollama_base, quantize, python, base, llama, matrix, merged_already=full,
+                      trusted=merge_trusted(run_dir, base))
     return plan
 
 
