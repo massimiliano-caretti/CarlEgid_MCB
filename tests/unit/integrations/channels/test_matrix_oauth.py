@@ -31,8 +31,9 @@ class Clock:
 class FakeMas:
     """The homeserver (whoami, sync) and its authorization server (metadata, registration, device grant, tokens)."""
 
-    def __init__(self, stable: bool = True, lifetime: int = 300, device: bool = True):
-        self.stable, self.lifetime, self.device = stable, lifetime, device
+    def __init__(self, stable: bool = True, lifetime: int = 300, device: bool = True, auth: str = AUTH):
+        self.stable, self.lifetime, self.device, self.auth = stable, lifetime, device, auth
+        self.busy = 0                               # device polls answered 503 before the normal answers
         self.valid = {"mat_1"}                      # the access tokens the homeserver accepts now
         self.refresh_valid = {"mar_1"}
         self.pending = 1                            # device polls answered authorization_pending before the tokens
@@ -72,6 +73,9 @@ class FakeMas:
         if url == f"{AUTH}/token":
             self.token_requests.append(form)
             if form.get("grant_type") == "urn:ietf:params:oauth:grant-type:device_code":
+                if self.busy:
+                    self.busy -= 1
+                    return httpx.Response(503, text="busy")
                 if self.deny:
                     return httpx.Response(400, json={"error": self.deny})
                 if self.pending:
@@ -98,7 +102,8 @@ class FakeMas:
         return httpx.Response(404, json={"errcode": "M_NOT_FOUND"})
 
     def metadata(self) -> dict:
-        data = {"issuer": f"{AUTH}/", "authorization_endpoint": f"{AUTH}/authorize", "token_endpoint": f"{AUTH}/token",
+        data = {"issuer": f"{AUTH}/", "authorization_endpoint": f"{AUTH}/authorize",
+                "token_endpoint": f"{self.auth}/token",
                 "registration_endpoint": f"{AUTH}/register", "revocation_endpoint": f"{AUTH}/revoke",
                 "grant_types_supported": ["authorization_code", "refresh_token"]}
         if self.device:
@@ -316,3 +321,21 @@ def test_the_sign_in_needs_an_https_client_uri(services, uri):
     with pytest.raises(ValueError, match="oauth_client_uri"):
         asyncio.run(channel.configure(None, {"homeserver": HOMESERVER, "login": "oauth"}))
     assert not fake.registrations
+
+
+def test_a_token_endpoint_on_plain_http_is_refused_before_any_registration(services):
+    fake, clock = FakeMas(auth="http://auth.example.org"), Clock()
+    channel = _channel(services, fake, clock)
+    with pytest.raises(ValueError, match="not https"):
+        asyncio.run(channel.configure(None, {"homeserver": HOMESERVER, "login": "oauth"}))
+    assert not fake.registrations and not fake.device_requests
+
+
+def test_a_busy_token_endpoint_does_not_end_the_device_sign_in(services):
+    fake, clock = FakeMas(), Clock()
+    fake.busy = 2
+    channel = _channel(services, fake, clock)
+    asyncio.run(_signed_in(channel))
+    status = channel.status()
+    assert status["configured"] and not status["login_error"]
+    assert channel.refresh_tokens.stored() == "mar_2"

@@ -102,7 +102,7 @@ class MatrixApi:
     def set_token(self, token: str) -> None:
         if token and token != self._token:
             self._token = token
-            self._used.append(token)
+            self._used = [*self._used[-7:], token]      # the last few, hidden from error texts (no growth over days)
             self._client.headers["Authorization"] = f"Bearer {token}"
 
     def _hide(self, text: str) -> str:
@@ -262,6 +262,7 @@ class MatrixChannel(ChannelAdapter):
         state.account_name, state.last_error, state.cursor = str(me.get("user_id") or ""), "", ""
         state.paired_at, state.enabled = "", False
         self.save_state(state)
+        self._login_error = ""
         return self.status()
 
     async def forget(self) -> None:
@@ -340,10 +341,10 @@ class MatrixChannel(ChannelAdapter):
                     if exc.code == "slow_down":
                         interval += SLOW_DOWN_S
                         continue
-                    if exc.refused or exc.status_code:
+                    if exc.refused or (exc.status_code and exc.status_code < 500 and exc.status_code != 429):
                         self._end_login(exc.code or exc.description)
                         return
-                    continue                                  # the network: tried again until the code expires
+                    continue                    # the network, 429 or a 5xx: tried again until the code expires
                 await self._finish_login(homeserver, session, tokens)
                 self._end_login("")
                 return

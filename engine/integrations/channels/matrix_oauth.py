@@ -51,6 +51,7 @@ METADATA_PATHS = (("/_matrix/client/v1/auth_metadata", True),
                   ("/_matrix/client/unstable/org.matrix.msc2965/auth_metadata", False))
 SCOPE_PREFIX = {True: "urn:matrix:client:", False: "urn:matrix:org.matrix.msc2967.client:"}
 REFUSED = frozenset({"invalid_grant", "invalid_client", "unauthorized_client", "access_denied", "expired_token"})
+ENDPOINT_KEYS = ("token_endpoint", "registration_endpoint", "device_authorization_endpoint", "revocation_endpoint")
 
 
 class MatrixAuthError(RuntimeError):
@@ -103,6 +104,21 @@ def expiry(tokens: dict, now: float) -> float:
     except (TypeError, ValueError):
         lifetime = 0.0
     return now + lifetime if lifetime > 0 else 0.0
+
+
+def check_endpoints(metadata: dict, homeserver: str) -> bool:
+    """The endpoints that receive a refresh token or a device code are https (RFC 8414 2: the issuer is https), so a
+    token never travels in clear. Plain http only for a homeserver that is itself on http (a local test server)."""
+    from urllib.parse import urlsplit
+
+    allowed = ("https", "http") if urlsplit(homeserver).scheme == "http" else ("https",)
+    for key in ENDPOINT_KEYS:
+        value = str(metadata.get(key) or "")
+        if value:
+            parts = urlsplit(value)
+            if parts.scheme not in allowed or not parts.hostname or parts.username or parts.password:
+                return False
+    return True
 
 
 def check_client_uri(uri: str) -> str:
@@ -158,6 +174,8 @@ class OAuthClient:
             if response.status_code == 200:
                 body = self._json(response)
                 if body.get("token_endpoint"):
+                    if not check_endpoints(body, homeserver):
+                        raise MatrixAuthError("the authorization server's endpoints are not https")
                     return body, stable
             elif response.status_code not in (400, 401, 404, 405):
                 raise self._error(response)
