@@ -1510,6 +1510,11 @@ backup:                                # daily copy of data/ (database, memories
                                        # config, skills, domain records; credentials only when encrypted); false = chats,
                                        # memories and the four JSON files as before
 
+updates:                               # Settings > Updates (docs/UPDATES.md): updates from CarlEgid's GitHub repository
+  notify: false                        # true = the engine asks GitHub at most once a day (in the background) and the
+                                       # interface shows a small notice when a new version is out; false = GitHub is
+                                       # asked only when you press "Check for updates"
+
 storage:                               # where the chats are kept (engine/storage/chat_spaces.py)
   chat_spaces: false                   # keep false: CarlEgid has no persons, its chats live in the main file
                                        # (data/chat_history.sqlite3), and the chat spaces only route when the default

@@ -554,6 +554,9 @@ async function main() {
     }
     showUserInTitle(appState.get("user"));                    // the tab with his name
     showAiDisclosure(appState.get("config")); showVersion(appState.get("config"));   // GR11 (network users); the version, stale page warned
+    // FEAT-2: "a new version is available" (updates.notify on): its module only when the engine's saved check says so
+    const updateNotice = (config) => { if (config?.update_notice) import("./components/update_notice.js").then((m) => m.showUpdateNotice(config.update_notice)).catch(() => {}); };
+    updateNotice(appState.get("config")); appState.on("config", updateNotice);
     appState.set({ profiles: await client.profiles() });
     client.outputStyles().then((items) => appState.set({ outputStyles: items })).catch(() => {});
     if (featureOn(appState.get("config"), "knowledge")) {

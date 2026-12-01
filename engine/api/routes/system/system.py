@@ -146,7 +146,19 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         "presence_diary": bool(settings.presence.diary),         # /diary says it is off without spending a turn
         # the chat permission mode "auto" (Claude Code's Auto) is offered: agent.auto_mode, off by default
         "auto_mode": access.owner and getattr(settings.agent, "auto_mode", False) is True,
+        # FEAT-2: "a new version is available" (updates.notify on, the owner only), read from the engine's daily check
+        # (engine/app/updates.py), never a request to GitHub of its own; null when off or nothing new
+        "update_notice": _update_notice(settings) if access.owner else None,
     }
+
+
+def _update_notice(settings) -> dict | None:
+    from engine.app import updates
+    from engine.core import version as carlegid_version
+
+    if not updates.notify_on(settings):
+        return None
+    return updates.notice(settings.paths.data_dir, carlegid_version.current())
 
 
 @router.get("/system/resources", dependencies=[Depends(require_owner)], **typed(Resources))

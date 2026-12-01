@@ -2641,6 +2641,7 @@ export type InterfaceConfig = {
   person: Record<string, any> | null;
   presence_diary: boolean;
   router: Record<string, any> | null;
+  update_notice?: Record<string, any> | null;
   version: string;
   voices: Array<any>;
   wake_word: boolean;
@@ -3441,6 +3442,11 @@ export type Notification = {
   id: string;
   read: boolean;
   title: string;
+  [key: string]: any;
+};
+
+export type NotifyBody = {
+  on: boolean;
   [key: string]: any;
 };
 
@@ -5799,6 +5805,7 @@ export type UpdateRequest = {
 export type UpdateStatus = {
   apply: Record<string, any>;
   check: Record<string, any>;
+  notify?: boolean;
   version: string;
   [key: string]: any;
 };

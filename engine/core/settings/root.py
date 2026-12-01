@@ -121,6 +121,15 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 @dataclass
+class UpdatesSettings:
+    """Settings > Updates (engine/app/updates.py, docs/UPDATES.md)."""
+    # FEAT-2: tell the owner when GitHub has a new version. Off by default because it contacts GitHub: when on, the
+    # engine runs the same check as the button at most once a day, in the background, and the interface shows a small
+    # notice from the saved result (GET /api/config: no request of its own)
+    notify: bool = False
+
+
+@dataclass
 class ServerSettings:
     engine_host: str = "127.0.0.1"
     engine_port: int = 8780
@@ -391,6 +400,7 @@ class Settings:
     sysadmin: SysadminSettings = field(default_factory=SysadminSettings)
     mlresearch: MlResearchSettings = field(default_factory=MlResearchSettings)
     llm_wiki: LlmWikiSettings = field(default_factory=LlmWikiSettings)
+    updates: UpdatesSettings = field(default_factory=UpdatesSettings)
 
     def ensure_directories(self) -> None:
         """Creates the data folder. The chats' files and working folders are made on demand in the media folder of

@@ -17,8 +17,8 @@ Code:
 
 1. **Check for updates.** CarlEgid runs `git fetch origin main`. It always uses the remote `origin`, and only when
    that remote points to a repository named `CarlEgid_MCB`. Git never asks for a password here, so a missing
-   sign-in is reported as an error instead of hanging. GitHub is contacted only when you press the button: never at
-   start-up and never in the background. The answer shows:
+   sign-in is reported as an error instead of hanging. GitHub is contacted only when you press the button (or once
+   a day when you turn on the notice, below): never at start-up. The answer shows:
    - this version and the version on GitHub;
    - the CHANGELOG notes of every newer version, with the `Action:` lines (the steps you must do by hand) shown
      apart;
@@ -41,6 +41,22 @@ Code:
 
 The state of the last check is kept in `data/run/update_check.json`, the state of the update in
 `data/run/update_apply.json`, and the helper's log in `data/logs/update_apply.log`.
+
+### The update notice (optional)
+
+**Tell me when a new version is out** (Settings > Updates, `updates.notify` in the settings, written into
+`config/settings.local.yaml`) is off by default, because it contacts GitHub. When it is on:
+
+- the engine makes the same check as the button **at most once a day**, in the background (a system job looks every
+  15 minutes, the first look 15 minutes after start-up; the git command runs in a worker thread, never on the event
+  loop). A check you made with the button counts as that day's check. A failed check also waits a day. Nothing is
+  checked while the WEB button blocks the Internet;
+- the interface shows a small notice, "A new version of CarlEgid is available: open Settings > Updates", which you
+  can close. It reads only the saved check (the `update_notice` field of `GET /api/config`, owner only). The page
+  never asks GitHub, and it loads nothing for the notice when the setting is off or there is nothing new. Closing the
+  notice hides it for that version in this browser. A newer version shows it again.
+
+The notice never updates anything: the update is still the **Update now** button.
 
 ### What it never does
 

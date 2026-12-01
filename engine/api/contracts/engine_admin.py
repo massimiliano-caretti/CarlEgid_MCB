@@ -40,6 +40,7 @@ class InterfaceConfig(Contract):
     features: list[str]
     presence_diary: bool
     auto_mode: bool = False                  # the chat permission mode "auto" is offered (agent.auto_mode)
+    update_notice: dict[str, Any] | None = None   # FEAT-2: {version, head, behind} of a new version (updates.notify)
 
 
 class OllamaTuning(Contract):
