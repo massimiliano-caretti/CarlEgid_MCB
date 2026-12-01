@@ -146,7 +146,15 @@ def cura_search_path(executable: str, config: str = "") -> list[Path]:
     roots: list[Path] = []
     if config:
         folder = Path(config).expanduser().parent
-        roots += [folder, folder.parent / "extruders"]
+        try:
+            home = Path.home().resolve()
+            broad = home == folder.resolve() or folder.resolve() in home.parents
+        except (OSError, RuntimeError):
+            broad = True
+        # these folders are also bound read-only in the task sandbox: never HOME or a folder above it (a definition
+        # saved in HOME would make the whole HOME, which the sandbox hides, readable again)
+        if not broad:
+            roots += [folder, folder.parent / "extruders"]
     program = Path(executable).resolve()
     for resources in (program.parent.parent / "share" / "cura" / "resources", program.parent / "resources",
                       program.parent / "share" / "cura" / "resources", *map(Path, CURA_RESOURCE_DIRS)):

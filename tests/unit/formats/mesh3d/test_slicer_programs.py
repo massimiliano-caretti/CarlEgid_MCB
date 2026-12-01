@@ -175,3 +175,16 @@ def test_cura_header_placeholders_are_removed_only_for_cura(tmp_path):
     other.write_text(";TIME:6667\n" + "G1 X1\n" * 50 + ";TIME:6666\n")
     assert programs.drop_cura_header_placeholders(other) == 0
     assert programs.drop_cura_header_placeholders(tmp_path / "missing.gcode") == 0
+
+
+def test_a_definition_saved_in_home_never_binds_home(tmp_path, monkeypatch):
+    """The search path is also bound read-only in the task sandbox, which hides HOME: never HOME or a folder above it."""
+    monkeypatch.setattr(programs, "CURA_RESOURCE_DIRS", ())
+    home = tmp_path / "home" / "u"
+    (home / "printers").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    program = _program(tmp_path / "opt" / "bin", "CuraEngine")
+    for definition in (home / "my.def.json", tmp_path / "home" / "other.def.json", Path("/") / "my.def.json"):
+        assert programs.cura_search_path(str(program), str(definition)) == []
+    inside = home / "printers" / "my.def.json"
+    assert programs.cura_search_path(str(program), str(inside)) == [(home / "printers").resolve()]

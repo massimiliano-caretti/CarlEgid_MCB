@@ -38,7 +38,9 @@ a printable G-code with it?
   (`/snap/cura-slicer/<revision>/usr/bin/CuraEngine`), and `slicer_environment()` gives its library folders
   (`LD_LIBRARY_PATH`, only the snap's own, never the host's value with its empty "working folder" entry) and
   CuraEngine's `CURA_ENGINE_SEARCH_PATH` (the definition's folder, its sibling `extruders`, Cura's resources next to
-  the program and in the usual places; a value the user set stays after these). Both callers
+  the program and in the usual places; a value the user set stays after these; the definition's folder is left
+  out when it is HOME or a folder above it, since these folders are also bound read-only in the sandbox, which hides
+  HOME). Both callers
   (`engine/tools/media/model3d.py`, `engine/domains/engineering/fabrication/tools/slice.py`) pass the variables to
   the sandbox and bind those folders read-only. The program then runs inside CarlEgid's task sandbox, network off,
   like any other program, and it is not limited by the snap's confinement (which cannot read `~/.claude_tmp`, other
