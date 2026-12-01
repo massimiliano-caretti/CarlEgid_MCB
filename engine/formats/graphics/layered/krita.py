@@ -8,7 +8,9 @@ from xml.sax.saxutils import quoteattr
 
 from engine.formats.graphics import GraphicsError, check_pixels, guarded, limits
 
-from engine.formats.graphics.layered.model import BLEND_NAMES, KRA_MIME, KRA_OPS, Layer, LayeredImage, PixelBudget, TILE
+from engine.formats.graphics.layered.model import (
+    BLEND_NAMES, KRA_LINEAR_PROFILE, KRA_LINEAR_SPACE, KRA_MIME, KRA_OPS, Layer, LayeredImage, PixelBudget, TILE,
+)
 from engine.formats.graphics.layered.compositing import composite, flatten_groups
 from engine.formats.graphics.layered.openraster import (
     _int, _open_zip, _png, _png_bytes, _thumbnail, _write_zip, prepare_layers, read_ora,
@@ -60,10 +62,21 @@ def lzf_decompress(data: bytes, expected: int) -> bytes:
     return bytes(out)
 
 
-def _tile_pixels(data: bytes, pixel_size: int, pixel_format: str, planar: bool = True):
+def _display(values, linear: bool, peak: float):
+    """Integer channel values -> 8-bit display values (linear: gamma-encoded to sRGB first)."""
+    import numpy as np
+
+    from engine.formats.graphics.layered.compositing import _to_srgb
+
+    scaled = values.astype(np.float64) / peak
+    return (np.clip(_to_srgb(scaled) if linear else scaled, 0, 1) * 255 + 0.5).astype(np.uint8)
+
+
+def _tile_pixels(data: bytes, pixel_size: int, pixel_format: str, planar: bool = True, linear: bool = False):
     """
     A 64 x 64 RGBA numpy tile from Krita's tile bytes: channel-planar once LZF-decompressed (Krita linearises the
     bytes before compressing them), interleaved pixel by pixel in a raw tile (flag 0, copied as it is in memory).
+    linear: integer channels in linear light (a linear profile), converted to sRGB display values.
     """
     import numpy as np
 
@@ -72,15 +85,19 @@ def _tile_pixels(data: bytes, pixel_size: int, pixel_format: str, planar: bool =
     interleaved = values.reshape(pixel_size, count).T.copy() if planar else values
     raw = interleaved.reshape(TILE, TILE, pixel_size)
     if pixel_format == "bgra8":
-        return raw[..., [2, 1, 0, 3]]
+        rgba = raw[..., [2, 1, 0, 3]]
+        return np.dstack([_display(rgba[..., :3], True, 255), rgba[..., 3]]) if linear else rgba
     if pixel_format == "graya8":
-        return np.dstack([raw[..., 0], raw[..., 0], raw[..., 0], raw[..., 1]])
+        gray = _display(raw[..., 0], True, 255) if linear else raw[..., 0]
+        return np.dstack([gray, gray, gray, raw[..., 1]])
     if pixel_format == "bgra16":
-        values = raw.view("<u2").reshape(TILE, TILE, 4)
-        return (values[..., [2, 1, 0, 3]] >> 8).astype(np.uint8)
+        values = raw.view("<u2").reshape(TILE, TILE, 4)[..., [2, 1, 0, 3]]
+        if linear:
+            return np.dstack([_display(values[..., :3], True, 65535), (values[..., 3] >> 8).astype(np.uint8)])
+        return (values >> 8).astype(np.uint8)
     if pixel_format == "graya16":
         values = raw.view("<u2").reshape(TILE, TILE, 2)
-        gray = (values[..., 0] >> 8).astype(np.uint8)
+        gray = _display(values[..., 0], True, 65535) if linear else (values[..., 0] >> 8).astype(np.uint8)
         return np.dstack([gray, gray, gray, (values[..., 1] >> 8).astype(np.uint8)])
     dtype = "<f2" if pixel_format == "rgbaf16" else "<f4"
     values = raw.view(dtype).reshape(TILE, TILE, 4).astype(np.float32)
@@ -88,8 +105,15 @@ def _tile_pixels(data: bytes, pixel_size: int, pixel_format: str, planar: bool =
     return (np.dstack([rgb, np.clip(values[..., 3:4], 0, 1)]) * 255 + 0.5).astype(np.uint8)
 
 
-def decode_kra_tiles(data: bytes, colorspace: str, budget: PixelBudget | None = None):
-    """(RGBA image, x offset, y offset) of a Krita tile file: the layer's pixels within their bounding box."""
+def linear_profile(name: str) -> bool:
+    """A Krita profile name of linear light (sRGB-elle-V2-g10.icc, the g100 built-in, a 'linear' one)."""
+    lowered = (name or "").lower()
+    return "-g10." in lowered or "g100" in lowered or "linear" in lowered
+
+
+def decode_kra_tiles(data: bytes, colorspace: str, budget: PixelBudget | None = None, linear: bool = False):
+    """(RGBA image, x offset, y offset) of a Krita tile file: the layer's pixels within their bounding box (linear:
+    integer channels in linear light, shown gamma-encoded)."""
     import numpy as np
     from PIL import Image
 
@@ -140,7 +164,7 @@ def decode_kra_tiles(data: bytes, colorspace: str, budget: PixelBudget | None = 
     canvas = np.zeros((bottom - top, right - left, 4), dtype=np.uint8)
     for x, y, pixels, compressed in tiles:
         canvas[y - top:y - top + TILE, x - left:x - left + TILE] = _tile_pixels(pixels, pixel_size, pixel_format,
-                                                                                planar=compressed)
+                                                                                planar=compressed, linear=linear)
     picture = Image.fromarray(canvas, "RGBA")
     box = picture.getchannel("A").getbbox()            # tiles are 64-pixel aligned: keep the painted area
     if box is None:
@@ -166,6 +190,7 @@ def read_kra(path: Path, load_pixels: bool = True) -> LayeredImage:
                       "profile": main.get("profile") or "", "resolution": main.get("x-res") or "",
                       "syntax": root.get("syntaxVersion") or "", "editor": root.get("editor") or "",
                       "krita version": root.get("kritaVersion") or ""}
+        image.info["linear light"] = linear_profile(image.info["profile"])     # Krita composites in that space
         folder = (main.get("name") or "") + "/layers/"
         animated = False
         budget = PixelBudget()
@@ -196,7 +221,7 @@ def read_kra(path: Path, load_pixels: bool = True) -> LayeredImage:
                 elif layer.kind == "paint" and load_pixels and layer.source in container:
                     try:
                         picture, dx, dy = decode_kra_tiles(container.read(layer.source), layer.extra["colorspace"],
-                                                           budget)
+                                                           budget, linear_profile(image.info["profile"]))
                         if picture is not None:
                             layer.image = picture
                             layer.x, layer.y = layer.x + dx, layer.y + dy
@@ -219,53 +244,69 @@ def read_kra(path: Path, load_pixels: bool = True) -> LayeredImage:
     return image
 
 
-def encode_kra_tiles(picture) -> bytes:
+def encode_kra_tiles(picture, linear: bool = False) -> bytes:
     """
     Krita's tile file of an RGBA image (8-bit, tiles stored raw: flag 0, BGRA interleaved pixel by pixel, which is
-    what Krita reads from a raw tile; planar bytes are only for LZF-compressed tiles).
+    what Krita reads from a raw tile; planar bytes are only for LZF-compressed tiles). linear: 16-bit integer
+    channels in linear light (KRA_LINEAR_SPACE), the sRGB values converted.
     """
     import numpy as np
 
-    pixels = np.asarray(picture.convert("RGBA"), dtype=np.uint8)[..., [2, 1, 0, 3]]
+    if linear:
+        from engine.formats.graphics.layered.compositing import _to_linear
+
+        values = np.asarray(picture.convert("RGBA"), dtype=np.float64) / 255.0
+        values[..., :3] = _to_linear(values[..., :3])
+        pixels = np.round(values * 65535).astype("<u2")[..., [2, 1, 0, 3]]
+    else:
+        pixels = np.asarray(picture.convert("RGBA"), dtype=np.uint8)[..., [2, 1, 0, 3]]
     height, width = pixels.shape[:2]
     chunks = []
     for y in range(0, height, TILE):
         for x in range(0, width, TILE):
-            tile = np.zeros((TILE, TILE, 4), dtype=np.uint8)
+            tile = np.zeros((TILE, TILE, 4), dtype=pixels.dtype)
             piece = pixels[y:y + TILE, x:x + TILE]
             tile[:piece.shape[0], :piece.shape[1]] = piece
             if not tile[..., 3].any():
                 continue                                      # empty tiles are the default pixel: not stored
             data = tile.tobytes()
             chunks.append(f"{x},{y},LZF,{len(data) + 1}\n".encode("ascii") + b"\x00" + data)
-    header = f"VERSION 2\nTILEWIDTH {TILE}\nTILEHEIGHT {TILE}\nPIXELSIZE 4\nDATA {len(chunks)}\n".encode("ascii")
+    header = (f"VERSION 2\nTILEWIDTH {TILE}\nTILEHEIGHT {TILE}\nPIXELSIZE {pixels.dtype.itemsize * 4}\n"
+              f"DATA {len(chunks)}\n").encode("ascii")
     return header + b"".join(chunks)
 
 
 def write_kra(target: Path, layers: list[Layer], width: int | None = None, height: int | None = None,
-              name: str = "Image") -> Path:
-    """A Krita document from layers (top first; flat): 8-bit sRGB paint layers, merged image and preview."""
+              name: str = "Image", linear: bool = False, merged=None, description: str = "") -> Path:
+    """
+    A Krita document from layers (top first; flat): 8-bit sRGB paint layers (linear: a 16-bit linear-light document,
+    where Krita composites like GIMP's 2.10+ modes), merged image (given, else CarlEgid's composite) and preview;
+    description: the document's description (Krita: Image > Properties).
+    """
     width, height = prepare_layers(layers, width, height)
     for layer in layers:
         layer.image = layer.image.convert("RGBA")
-    merged, _notes = composite(LayeredImage("Krita", width, height, layers))
+    if merged is None:
+        merged, _notes = composite(LayeredImage("Krita", width, height, layers))
+    space, profile = (KRA_LINEAR_SPACE, KRA_LINEAR_PROFILE) if linear else ("RGBA", "sRGB-elle-V2-srgbtrc.icc")
     name = re.sub(r"[^\w .-]+", "_", name).strip() or "Image"
     entries, members = [], []
     for number, layer in enumerate(layers):
         filename = f"layer{number + 1}"
-        members.append((f"{name}/layers/{filename}", encode_kra_tiles(layer.image)))
-        members.append((f"{name}/layers/{filename}.defaultpixel", b"\x00\x00\x00\x00"))
+        members.append((f"{name}/layers/{filename}", encode_kra_tiles(layer.image, linear)))
+        members.append((f"{name}/layers/{filename}.defaultpixel", b"\x00" * (8 if linear else 4)))
         entries.append(f'   <layer name={quoteattr(layer.name or f"Layer {number + 1}")} filename="{filename}" '
                        f'nodetype="paintlayer" x="{layer.x}" y="{layer.y}" '
                        f'opacity="{round(max(0.0, min(1.0, layer.opacity)) * 255)}" visible="{1 if layer.visible else 0}" '
                        f'locked="0" collapsed="0" intimeline="0" colorlabel="0" channelflags="" '
-                       f'compositeop="{KRA_OPS.get(layer.blend, "normal")}" colorspacename="RGBA" '
+                       f'compositeop="{KRA_OPS.get(layer.blend, "normal")}" colorspacename="{space}" '
                        f'uuid="{{{_uuid()}}}"/>')
     maindoc = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE DOC PUBLIC \'-//KDE//DTD krita 2.0//EN\' '
                '\'http://www.calligra.org/DTD/krita-2.0.dtd\'>\n'
                '<DOC xmlns="http://www.calligra.org/DTD/krita" syntaxVersion="2.0" editor="Krita" kritaVersion="5.2.0">\n'
                f' <IMAGE name={quoteattr(name)} mime="application/x-kra" width="{width}" height="{height}" '
-               'colorspacename="RGBA" profile="sRGB-elle-V2-srgbtrc.icc" x-res="300" y-res="300" description="">\n'
+               f'colorspacename="{space}" profile="{profile}" x-res="300" y-res="300" '
+               f'description={quoteattr(description)}>\n'
                '  <layers>\n' + "\n".join(entries) + '\n  </layers>\n </IMAGE>\n</DOC>\n')
     info = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE document-info PUBLIC "-//KDE//DTD document-info 1.1//EN" '
             '"http://www.calligra.org/DTD/document-info-1.1.dtd">\n<document-info xmlns="http://www.calligra.org/DTD/'

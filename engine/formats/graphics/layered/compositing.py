@@ -148,6 +148,6 @@ def composite_image(image: LayeredImage):
         return image.merged.convert("RGBA"), f"the merged image stored in the {image.format} file"
     if not any(layer.image is not None for layer in image.pixel_layers):
         raise GraphicsError("no merged image and no layer pixels could be decoded")
-    result, notes = composite(image)
+    result, notes = composite(image, linear=bool(image.info.get("linear light")))    # a linear Krita document
     note = "composited by CarlEgid from the visible layers"
     return result, note + (f" ({'; '.join(notes)})" if notes else "")

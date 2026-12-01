@@ -156,12 +156,15 @@ def prepare_layers(layers: list[Layer], width: int | None, height: int | None) -
     return int(width), int(height)
 
 
-def write_ora(target: Path, layers: list[Layer], width: int | None = None, height: int | None = None) -> Path:
-    """An OpenRaster file from layers (top first; flat, no groups) with its merged image and thumbnail."""
+def write_ora(target: Path, layers: list[Layer], width: int | None = None, height: int | None = None,
+              merged=None) -> Path:
+    """An OpenRaster file from layers (top first; flat, no groups) with its merged image (given, else CarlEgid's
+    composite) and thumbnail."""
     width, height = prepare_layers(layers, width, height)
     for layer in layers:
         layer.image = layer.image.convert("RGBA")
-    merged, _notes = composite(LayeredImage("OpenRaster", width, height, layers))
+    if merged is None:
+        merged, _notes = composite(LayeredImage("OpenRaster", width, height, layers))
     stack = []
     members: list[tuple[str, bytes]] = []
     for number, layer in enumerate(layers):

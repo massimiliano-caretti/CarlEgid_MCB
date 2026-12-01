@@ -5,9 +5,9 @@ tool model. Measured on branch `tm6-final` (from main 83b701a1, where every migr
 TM-9, TM-2, AR-3/4/5/23/24/33a). Reference documentation: [TOOL_MODEL.md](TOOL_MODEL.md). Inventories:
 [inventory/tools/](inventory/tools/) and [inventory/AGENT_DESCRIPTORS.md](inventory/AGENT_DESCRIPTORS.md).
 
-**Not measured:** the quality of a live model's tool choice with the new descriptions and schemas (TM-7: natural
-requests, ambiguity, cases where no tool should be used). Everything below is schema conformance, protocol
-interoperability and execution correctness, measured offline with no model.
+Sections 1-7 are schema conformance, protocol interoperability and execution correctness, measured offline with no
+model. The quality of a live model's tool choice (TM-7: natural requests, ambiguity, cases where no tool should be
+used) was measured afterwards, on 2026-12-01: section 8.
 
 ## 1. Architecture decisions
 
@@ -186,10 +186,25 @@ The 3 failures are the known environmental ones, failing on main too, each inves
 
 ## 8. Limits and unverified items
 
-- **TM-7 not done**: the choice of tools by a live model with the new descriptions, catalogues and typed brief
-  properties was not measured (needs Ollama and the owner's OK for the GPU). In particular the five flat tools whose
-  model-facing schema shows only argument names (business_calc, business_crm, fin_rates, legal_source,
-  legal_employment) and the catalogue-on-demand flow (find_tools "<tool> <operation>") are verified only offline.
+- **TM-7, measured 2026-12-01** (`scripts/eval/tool_choice_live_eval.py`, the 80 cases of
+  `eval/tool_choice/cases.jsonl` written before the run; qwen3.5:4b, the default model, through Ollama's /api/chat
+  with the tool list a chat turn starts with: ToolSelector.select with the semantic extras, the settings' variants,
+  provider_tools; temperature 0, no thinking, one request per case, no engine and no chat sent to CarlEgid; under the
+  GPU lock, 280 s of requests). First reply scored:
+
+  | Kind | Cases | Right tool | Arguments valid (strict, per operation) | Other |
+  |---|---:|---:|---:|---|
+  | natural | 40 | 37 (92.5 %) | 37 / 37 | 1 answered without a tool (n08 "remember": not offered, lean core set); n25 read_file instead of file_outline; n34 git_status before git_push |
+  | ambiguous (either of 2) | 15 | 14 (93.3 %) | 14 / 14 | 7 of the 14 took the second tool; a08 used explore (a reasonable third choice) |
+  | no tool needed | 15 | 14 answered directly | - | 1 false call (q11: canvas_document for a one-line rewrite) |
+  | flat domain tools | 5 | 4 (80 %) | 4 / 4 | f02 took contacts_save instead of business_crm (both offered) |
+  | catalogue tools | 5 | 4 (80 %) | 4 / 4 | c02: sql_database not offered, query_sqlite chosen (does the job) |
+
+  No made-up tool name, no malformed arguments; find_tools was never called (every request had a fitting tool in
+  its list: 97.5 % of the natural requests had their tool offered), so the "<tool> <operation>" detail flow is still
+  exercised only by the stub-model tests. Median 2.2 s per request, p90 7.8 s, 4,433 prompt tokens on average (the
+  definitions). The five flat tools' name-only schemas produced valid calls in all four hits (break-even, rates,
+  Normattiva source, TFR). Repeat: `python scripts/eval/tool_choice_live_eval.py --model <m> --json out.json`.
 - AR-9's wider point is open: example calls written inside descriptions and operation summaries ("e.g. ...") are not
   each executed by a test; the four executable examples cover the model, not every tool's prose.
 - No registered tool fills `structured` yet: the structured-output path is exercised by the examples, the MCP bridge

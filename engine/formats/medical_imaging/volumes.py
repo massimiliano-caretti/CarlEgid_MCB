@@ -81,6 +81,11 @@ def read_nibabel(path: Path, budget: int) -> tuple[Volume, list[str]]:
     except Exception as exc:
         raise MedImagingError(f"{path.name} could not be read by nibabel: {exc}") from exc
     header = image.header
+    if type(image).__name__.startswith("Cifti") or not hasattr(header, "get_data_dtype"):
+        # a .dconn / .dtseries .nii (HCP): a matrix over brain surfaces and parcels, with no voxel grid (T43: it
+        # failed with an AttributeError)
+        raise MedImagingError(f"{path.name} is CIFTI-2 (a matrix over brain surfaces / parcels, not a voxel volume): "
+                              "not shown as an image")
     shape = tuple(int(s) for s in image.shape)
     if len(shape) < 2:
         raise MedImagingError("fewer than two dimensions: not an image")

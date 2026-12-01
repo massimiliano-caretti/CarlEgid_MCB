@@ -35,6 +35,15 @@ the whole pipeline with fake models in seconds; the plan, the calibration formul
 script modules' docstrings. Results go to `results/harness_ab/<date>/`.
 
 
+`tool_choice/cases.jsonl` (80 cases, TM-7) is the set of `scripts/eval/tool_choice_live_eval.py`: does a live model
+pick the right tool from CarlEgid's real definitions? 40 natural requests (one tool), 15 ambiguous ones (either of
+two tools is right), 15 that need no tool, the five flat domain tools (business_calc, business_crm, fin_rates,
+legal_source, legal_employment, offered together) and 5 catalogue cases (a tool with an operation catalogue, reached
+directly or through find_tools "<tool> <operation>"). Each case is one request to Ollama with the tool list a chat
+turn would start with (ToolSelector.select); the format and the scores (hit, alternative, found, false call, argument
+validity, latency) are in the script's docstring. `--validate` checks the file with no model; the live run needs
+the GPU lock and stops while a chat is in progress on CarlEgid.
+
 ## Sources and licence
 
 All cases were written for CarlEgid (`"source": "original"`); no question is copied from a published benchmark.

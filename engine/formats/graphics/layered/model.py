@@ -10,6 +10,9 @@ from engine.formats.graphics import GraphicsError, limits
 TILE = 64
 ORA_MIME = b"image/openraster"
 KRA_MIME = b"application/x-krita"
+# GIMP's legacy soft light, also what its legacy "overlay" (GIMP 2.8 and earlier) really draws: the Pegtop soft light
+# (b^2 (1 - 2t) + 2bt), which Krita draws as soft_light_pegtop_delphi (T44: equal to GIMP's export)
+LEGACY_SOFT_LIGHT = "GIMP legacy soft light"
 BLEND_NAMES = {   # OpenRaster composite-op / Krita compositeop / GIMP mode -> CarlEgid's name
     "svg:src-over": "normal", "normal": "normal", "svg:multiply": "multiply", "multiply": "multiply",
     "svg:screen": "screen", "screen": "screen", "svg:plus": "addition", "add": "addition", "addition": "addition",
@@ -20,18 +23,23 @@ BLEND_NAMES = {   # OpenRaster composite-op / Krita compositeop / GIMP mode -> C
     "soft_light": "soft light", "svg:hue": "hue", "hue": "hue", "svg:saturation": "saturation", "saturation": "saturation",
     "svg:color": "color", "color": "color", "svg:luminosity": "luminosity", "luminize": "luminosity",
     "svg:exclusion": "exclusion", "exclusion": "exclusion", "erase": "erase", "svg:dst-out": "erase",
+    "soft_light_pegtop_delphi": LEGACY_SOFT_LIGHT, "krita:soft_light_pegtop_delphi": LEGACY_SOFT_LIGHT,
 }
 ORA_OPS = {"normal": "svg:src-over", "multiply": "svg:multiply", "screen": "svg:screen", "addition": "svg:plus",
            "darken": "svg:darken", "lighten": "svg:lighten", "difference": "svg:difference", "overlay": "svg:overlay",
            "color dodge": "svg:color-dodge", "color burn": "svg:color-burn", "hard light": "svg:hard-light",
            "soft light": "svg:soft-light", "hue": "svg:hue", "saturation": "svg:saturation", "color": "svg:color",
-           "luminosity": "svg:luminosity", "exclusion": "svg:exclusion"}
+           "luminosity": "svg:luminosity", "exclusion": "svg:exclusion",
+           # Krita reads its own ops in OpenRaster ("krita:<id>"); other readers draw an unknown op as normal
+           LEGACY_SOFT_LIGHT: "krita:soft_light_pegtop_delphi"}
 KRA_OPS = {"normal": "normal", "multiply": "multiply", "screen": "screen", "addition": "add", "darken": "darken",
            "lighten": "lighten", "difference": "diff", "overlay": "overlay", "color dodge": "dodge",
            "color burn": "burn", "hard light": "hard_light", "soft light": "soft_light", "hue": "hue",
-           "saturation": "saturation", "color": "color", "luminosity": "luminize", "exclusion": "exclusion"}
-# GIMP's legacy soft light, also what its legacy "overlay" (GIMP 2.8 and earlier) really draws
-LEGACY_SOFT_LIGHT = "GIMP legacy soft light"
+           "saturation": "saturation", "color": "color", "luminosity": "luminize", "exclusion": "exclusion",
+           LEGACY_SOFT_LIGHT: "soft_light_pegtop_delphi"}
+# A Krita document in linear light (16-bit integer, the linear sRGB profile Krita ships): GIMP 2.10+ layer modes
+# composite in linear light, and Krita composites in its document's colour space
+KRA_LINEAR_SPACE, KRA_LINEAR_PROFILE = "RGBA16", "sRGB-elle-V2-g10.icc"
 COMPOSITED_BLENDS = {"normal", "multiply", "screen", "addition", "darken", "lighten", "difference", "overlay",
                      LEGACY_SOFT_LIGHT}
 LAYER_PIXEL_BUDGET = 4      # pixels the layers of one file decode together, in multiples of graphics.max_megapixels

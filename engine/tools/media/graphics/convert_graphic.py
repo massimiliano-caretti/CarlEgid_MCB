@@ -169,16 +169,24 @@ class _Job:
                           + " ".join(hex_of(s.rgb) for s in palette.swatches[:16])
                           + (" ..." if len(palette.swatches) > 16 else "") + ").")
 
-    async def save_layered(self, layers: list, width: int, height: int, note: str) -> None:
+    async def save_layered(self, layers: list, width: int, height: int, note: str, plan=None) -> None:
+        """plan: an XCF's KritaPlan (engine/formats/graphics/xcf_krita.py): document space, GIMP's merged image."""
         from engine.formats.graphics.layered import write_kra, write_ora
 
         target = self.target(SUFFIXES[self.fmt])
+        merged = plan.merged if plan is not None else None
         if self.fmt == "ora":
-            await asyncio.to_thread(write_ora, target, layers, width, height)
+            await asyncio.to_thread(write_ora, target, layers, width, height, merged)
         else:
-            await asyncio.to_thread(write_kra, target, layers, width, height, self.stem)
+            linear = bool(plan is not None and plan.linear)
+            description = "; ".join(plan.notes) if plan is not None else ""
+            await asyncio.to_thread(write_kra, target, layers, width, height, self.stem, linear, merged, description)
+            if linear:
+                note += "; a 16-bit linear-light document, where Krita composites like GIMP's 2.10+ modes"
         self.lines.append(f"Saved {target} ({'OpenRaster' if self.fmt == 'ora' else 'Krita'}, {width}x{height}, "
                           f"{len(layers)} layers, merged image included; {note}).")
+        if plan is not None:
+            self.lines += plan.notes
 
     async def save_icon(self, image) -> None:
         from engine.formats.graphics.icons import write_icon
@@ -343,8 +351,14 @@ class _Job:
                 for layer in layers:
                     layer.visible = layer.visible and not layer.hidden_by_group
                     layer.opacity *= layer.group_opacity
+                    layer.hidden_by_group, layer.group_opacity = False, 1.0      # folded in: not counted twice
+                plan = None
+                if path.suffix.lower() == ".xcf":           # GIMP's modes the way Krita draws them (T44)
+                    from engine.formats.graphics.xcf_krita import plan_for_krita
+
+                    plan = await asyncio.to_thread(plan_for_krita, image.width, image.height, layers, self.fmt)
                 await self.save_layered(layers, image.width, image.height,
-                                        f"from {image.format}; groups flattened into their layers")
+                                        f"from {image.format}; groups flattened into their layers", plan)
             else:
                 await self.save_frames([layer.image for layer in layers],
                                        [f"layer{n:02d}_{layer.name}" for n, layer in enumerate(layers, 1)], "layers")
