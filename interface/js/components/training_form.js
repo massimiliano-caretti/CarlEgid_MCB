@@ -39,6 +39,9 @@ const HYPER = {
   use_dora: [mark("DoRA (more memory, slower steps)"), mark("off")],
   use_rslora: [mark("Rank-stabilised LoRA"), mark("off")],
   loftq: [mark("LoftQ initialisation (QLoRA only)"), mark("off")],
+  quantization: [mark("Quantised base (QLoRA): 4-bit NF4 / FP4 or 8-bit"), mark("16-bit if it fits, else NF4 + double quantisation"),
+    { nf4_dq: mark("NF4 + double quantisation (4-bit)"), nf4: mark("NF4 (4-bit)"),
+      fp4_dq: mark("FP4 + double quantisation (4-bit)"), fp4: mark("FP4 (4-bit)"), int8: mark("8-bit (int8)") }],
   lr_scheduler: [mark("Learning-rate schedule"), "cosine"],
   optimizer: [mark("Optimizer"), mark("the plan's")],
   warmup_ratio: [mark("Warm-up share of the steps"), "0.05"],
@@ -108,8 +111,9 @@ export function trainingForm(client, catalog, onChange) {
     ...RUN_FIELDS.map((field) => ({ ...field, run: true, placeholder: field.placeholder ?? catalog.defaults?.[field.name] ?? "",
       hint: field.hint ? t(field.hint) : "" })),
     ...(catalog.fields || []).map((field) => {
-      const [label, plan] = HYPER[field.name] || [field.summary, field.default];
-      return { ...field, label, placeholder: field.kind === "modules" || field.kind === "layers" ? undefined : plan,
+      const [label, plan, choiceLabels] = HYPER[field.name] || [field.summary, field.default];
+      return { ...field, label, labels: choiceLabels || field.labels,
+        placeholder: field.kind === "modules" || field.kind === "layers" ? undefined : plan,
         hint: t("Plan: {value}", { value: t(plan) }) };
     })];
   const inputs = new Map();

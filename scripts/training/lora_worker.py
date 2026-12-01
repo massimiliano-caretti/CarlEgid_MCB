@@ -164,6 +164,17 @@ def lora_options(plan: dict, hyper: dict) -> dict:
     return options
 
 
+def quantization_options(hyper: dict, dtype: Any) -> dict:
+    """BitsAndBytesConfig keywords of a QLoRA base: NF4 with double quantisation (the plan's own), or FEAT-16's
+    hyper "quantization": nf4 / fp4 (4-bit, without double quantisation), fp4_dq, int8 (LLM.int8, 8-bit)."""
+    variant = hyper.get("quantization") or "nf4_dq"
+    if variant == "int8":
+        return {"load_in_8bit": True}
+    quant_type, _, nested = variant.partition("_")
+    return {"load_in_4bit": True, "bnb_4bit_quant_type": quant_type, "bnb_4bit_use_double_quant": nested == "dq",
+            "bnb_4bit_compute_dtype": dtype}
+
+
 def unsloth_options(plan: dict, hyper: dict, seed: int) -> dict:
     """Unsloth get_peft_model keywords: no dropout on the 7 projections (its fast path), the overrides on top."""
     options = {"r": plan["lora_rank"], "lora_alpha": plan["lora_alpha"], "lora_dropout": hyper.get("lora_dropout", 0),
@@ -218,8 +229,7 @@ def _load(job: dict, plan: dict, torch: Any, fresh: bool = True) -> tuple[Any, A
     kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
     if plan["method"] == "qlora":
         from transformers import BitsAndBytesConfig
-        kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
-                                                           bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
+        kwargs["quantization_config"] = BitsAndBytesConfig(**quantization_options(hyper, dtype))
     if plan["device"] in ("cuda", "xpu"):
         from lora_ddp import device_index                          # FEAT-17: this process's GPU under DDP
         kwargs["device_map"] = {"": device_index() if plan["device"] == "cuda" else "xpu:0"}

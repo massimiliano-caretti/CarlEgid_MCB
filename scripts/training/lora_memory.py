@@ -30,6 +30,11 @@ OFFLOAD_BY_BUDGET = False
 OFFLOAD_SHARE = 0.8                 # the share of a moved input the peak really loses (measured 0.8)
 OUTER_MODULES = ("lm_head", "embed_tokens")   # adapted once (vocab x hidden), not per decoder layer
 DORA_WIDTH = 5.5                    # DoRA: the widest adapted matrix ~ hidden x (this x hidden), bf16, x2 (W + BA)
+# Bytes per base parameter: "none" 16-bit, "4bit" the plan's own QLoRA (NF4 + double quantisation), and the FEAT-16
+# variants (hyperparams.QUANTIZATIONS): 4-bit scales in fp32 without double quantisation add 32 bits per block of 64
+# (0.5 bit a weight against 0.127), int8 is one byte a weight plus a scale per row; the parts left in 16 bits
+# (embeddings, norms, head) are inside the margin
+BASE_BYTES = {"none": 2.0, "4bit": 0.55, "nf4_dq": 0.55, "fp4_dq": 0.55, "nf4": 0.6, "fp4": 0.6, "int8": 1.1}
 
 
 def chunk_tokens(tokens: int, hidden: int, vocab: int) -> int:
@@ -86,7 +91,7 @@ def estimate_mb(model, quant: str, seq_len: int, batch: int, rank: int, chunked:
     layers whose input is in RAM (carlegid_triton); targets / dora: UNS-4.
     """
     params = model.params_b * 1e9
-    weights = params * (0.55 if quant == "4bit" else 2.0)
+    weights = params * BASE_BYTES.get(quant, 2.0)
     adapter = lora_params(model, rank, targets)
     adapter_state = adapter * 16                                      # weights, grads, Adam moments (fp32)
     tokens = seq_len * batch

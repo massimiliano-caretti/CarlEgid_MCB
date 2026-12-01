@@ -276,6 +276,9 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
             plan.reason = ("no GPU detected (CUDA, ROCm, XPU or MPS): LoRA training on the CPU takes days for any "
                            f"useful model (--allow-cpu permits models up to {CPU_MAX_PARAMS_B}B parameters)")
             return plan
+        if hyper.get("quantization"):                 # FEAT-16: bitsandbytes' quantised layers train on a GPU
+            plan.reason = f"quantization {hyper['quantization']}: a quantised base trains on a GPU, not on the CPU"
+            return plan
         if model.params_b > CPU_MAX_PARAMS_B:
             plan.reason = f"the model has {model.params_b:.1f}B parameters: too big for CPU training (max {CPU_MAX_PARAMS_B}B)"
             return plan
@@ -302,7 +305,11 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
     covering = min(covering, max(model.context_length, MIN_SEQ))
     windows = sorted({min(s, covering) for s in SEQ_CANDIDATES if s <= covering} | {covering}, reverse=True)
     choice = None
-    for quant in ("none", "4bit") if bitsandbytes_4bit(hardware) else ("none",):
+    asked = hyper.get("quantization")                   # FEAT-16: a quantised base asked for, in that variant only
+    if asked and not bitsandbytes_4bit(hardware):
+        plan.reason = f"quantization {asked}: bitsandbytes has no quantised layers for {gpu.name} here"
+        return plan
+    for quant in (asked,) if asked else ("none", "4bit") if bitsandbytes_4bit(hardware) else ("none",):
         for seq in windows:
             if quant == "none" and seq < min(1024, wanted):
                 break                                   # full-precision weights with a tiny window: prefer 4 bits
@@ -316,14 +323,16 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
         if choice:
             break
     if choice is None:
-        smallest = estimate_mb(model, "4bit", MIN_SEQ, 1, rank, chunked, 0, targets, dora)
-        plan.reason = (f"not enough VRAM: even 4-bit QLoRA with {MIN_SEQ} tokens needs about {smallest} MB, "
-                       f"{budget} MB usable on {gpu.name}; use a smaller base model")
+        smallest = estimate_mb(model, asked or "4bit", MIN_SEQ, 1, rank, chunked, 0, targets, dora)
+        plan.reason = (f"not enough VRAM: even {f'QLoRA {asked}' if asked else '4-bit QLoRA'} with {MIN_SEQ} tokens "
+                       f"needs about {smallest} MB, {budget} MB usable on {gpu.name}; use a smaller base model")
         return plan
     quant, seq, batch, need = choice
-    plan.method = "qlora" if quant == "4bit" else "lora"
-    plan.install = install_commands(env, hardware, quant == "4bit")
-    missing = env.missing + (["bitsandbytes"] if quant == "4bit" and not env.has("bitsandbytes") else [])
+    plan.method = "lora" if quant == "none" else "qlora"
+    plan.install = install_commands(env, hardware, quant != "none")
+    missing = env.missing + (["bitsandbytes"] if quant != "none" and not env.has("bitsandbytes") else [])
+    if asked:
+        plan.notes.append(f"QLoRA base asked for: {asked} (the plan's own is nf4_dq, or 16-bit when it fits)")
     if env.python is None:
         plan.reason = "no Python environment with PyTorch + transformers found"
         return plan
