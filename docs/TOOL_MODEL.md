@@ -461,6 +461,16 @@ handshake ("Legacy: ... 2025-11-25 and earlier", 2026-07-28 basic/versioning).
   most, model weights never (a text with their path), `resources/templates/list` empty.
 - Progress notifications are not sent: no call stays open (the job runs in the background) and the 2026-07-28 task's
   status is the progress.
+- `ask_agent` is the second job tool (2026-12-01, `engine/integrations/mcp_agents.py`): `background: true` starts the
+  agent in the background of the MCP session's chat (the chat's background tasks and agents map, the GPU slots, the
+  chat model first; a finished run never wakes the chat) and answers at once with an opaque handle (`aaj_`, 24 hours,
+  kept in the engine process: a restart forgets it). Two companions offered with it take `{handle}`:
+  `ask_agent_status` (the agent's own result once it ended, and `task_state` = working / completed / failed /
+  cancelled, a field of its own, so the agent's `status` COMPLETE / PARTIAL / ... is never overloaded) and
+  `ask_agent_stop` (cooperative). Its `mcp_job` names no operation and a `background` argument: for a 2026-07-28
+  request that declares the tasks extension the CLI sets `background` itself (unless the client set it), so the call
+  answers a task; tasks/get reads `task_state` (failed = completed with an isError result), tasks/cancel is
+  `ask_agent_stop`. Without the extension, or with `background: false`, ask_agent answers its result as before.
 
 **The 2026-07-28 era** (`integrations/cli/carlegid_cli/mcp_modern.py`; checked on 2026-10-15 against
 modelcontextprotocol.io/specification/2026-07-28/ basic, basic/versioning, basic/patterns/mrtr,

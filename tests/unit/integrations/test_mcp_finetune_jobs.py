@@ -147,7 +147,12 @@ def test_resources_read_only_the_results(services, machine, tmp_path):
 @pytest.mark.parametrize("row, status", [
     ({"status": "running"}, "working"), ({"status": "waiting"}, "working"), ({"status": "finished"}, "completed"),
     ({"status": "stopped", "stop_requested": True}, "cancelled"), ({"status": "stopped"}, "completed"),
-    ({"status": "resumable"}, "completed"), ({"status": "failed"}, "completed")])
+    ({"status": "resumable"}, "completed"), ({"status": "failed"}, "completed"),
+    # a row with its own task_state (ask_agent): the job's `status` is the agent's and is not read
+    ({"status": "running", "task_state": "cancelled"}, "cancelled"), ({"status": "COMPLETE", "task_state": "working"},
+                                                                     "working"),
+    ({"status": "waiting", "task_state": "completed"}, "completed"), ({"status": "x", "task_state": "failed"},
+                                                                      "completed")])
 def test_the_task_status_of_a_run(row, status):
     assert mcp_tasks.task_status(row) == status
 

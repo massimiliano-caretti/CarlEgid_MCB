@@ -41,7 +41,8 @@ Nothing here runs unless the user starts `carlegid mcp-serve`: the engine only a
 
   ask_agent       off by default (integrations.mcp_serve.ask_agent): one custom or domain agent works on a task, read-only
                    unless allowed, without nested delegation, and with every dialog refused (engine/integrations/
-                   mcp_agents.py).
+                   mcp_agents.py); background=true answers a job handle that ask_agent_status and ask_agent_stop,
+                   offered with it, take (its mcp_job: a 2026-07-28 task).
 
 The calls of one MCP session run in one CarlEgid chat (created by the CLI, its code folder = the folder the client
 started `carlegid mcp-serve` in): relative paths, the workspace and the "always allow in this chat" grants are that
@@ -151,8 +152,9 @@ def exposed_tools(services: McpTools, read_only: bool = False) -> dict[str, Tool
         offered[name] = tool
     from engine.integrations import mcp_agents
     ask_agent = mcp_agents.tool_for(services, options)       # off by default (integrations.mcp_serve.ask_agent)
-    if ask_agent is not None:
+    if ask_agent is not None and not (read_only and not ask_agent.read_only):
         offered[ask_agent.name] = ask_agent
+        offered.update(mcp_agents.companions())               # its background runs: status and stop
     if getattr(getattr(services.settings, "llm_wiki", None), "enabled", False) is True:
         from engine.assistant.llm_wiki.register import mcp_tools     # the LLM Wiki's tools (LW1), off = untouched
         # the same rule as every other tool: one that changes something (wiki_add) only when allow_modifying names it
@@ -176,8 +178,11 @@ def describe(tools: dict[str, Tool]) -> list[dict[str, Any]]:
 
 def jobs(tools: dict[str, Tool]) -> dict[str, dict[str, Any]]:
     """
-    tool name -> {"operations", "prefix", "status": {"tool", "operation"}, "cancel": {...}} for every offered tool
-    whose `mcp_job` names offered status and cancel tools (a job nobody could follow or stop is not a task).
+    tool name -> {"operations", "prefix", "status": {"tool", "operation"}, "cancel": {...}[, "background"]} for every
+    offered tool whose `mcp_job` names offered status and cancel tools (a job nobody could follow or stop is not a
+    task). Empty operations: every call of the tool that answers a job handle is one (ask_agent background=true);
+    an empty status / cancel operation: that tool takes {"handle"} alone; "background": the boolean argument the CLI
+    sets for a client that declares the tasks extension (the tool answers at once with a job instead of its result).
     """
     found: dict[str, dict[str, Any]] = {}
     for name, tool in tools.items():
@@ -189,6 +194,8 @@ def jobs(tools: dict[str, Tool]) -> dict[str, dict[str, Any]]:
             found[name] = {"operations": list(job.get("operations") or ()), "prefix": str(job.get("prefix") or ""),
                            "status": {"tool": status[0], "operation": status[1]},
                            "cancel": {"tool": cancel[0], "operation": cancel[1]}}
+            if job.get("background"):
+                found[name]["background"] = str(job["background"])
     return found
 
 
@@ -304,12 +311,13 @@ async def _run_call(services: McpTools, conversation: dict, name: str, arguments
     # The loop's own preparation, once (strict for MCP): the ONE normalised dict (AR-3) and the tool's
     # expand_arguments (AR-5), so the dialog, the audit and the tool see what a model's call would carry
     prepare_arguments(runner, [call])
-    if name == mcp_agents.TOOL_NAME:
-        # The owner turned ask_agent on: the call itself asks nothing, the agent's own actions follow mcp_agents.py.
-        # It skips _run_tool_safely, so the loop's checks are applied here (the same functions, once)
+    if name in mcp_agents.TOOL_NAMES:
+        # The owner turned ask_agent on: the call itself asks nothing (nor do its status and stop), the agent's own
+        # actions follow mcp_agents.py. It skips _run_tool_safely, so the loop's checks are applied here (the same
+        # functions, once)
         result = argument_refusal(runner, tools[name], call) or checked_result(
-            runner, tools[name], call, await mcp_agents.ask(services, conversation, context, tools[name],
-                                                            call["arguments"], computer_access))
+            runner, tools[name], call, await mcp_agents.call(services, conversation, context, tools[name],
+                                                             call["arguments"], computer_access))
         denied = False
     else:
         result, denied = await runner._run_tool_safely(call)     # the arguments and the result checked inside

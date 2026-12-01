@@ -129,7 +129,7 @@ def test_agent_list_comes_from_the_registry(services, agents):
     assert "tmcp" in names and "- tmcp: tmcp test agent [read-only]" in tool.description
     described = {t["name"]: t for t in mcp_server.describe(mcp_server.exposed_tools(services))}["ask_agent"]
     assert described["annotations"]["readOnlyHint"] is True and described["inputSchema"]["required"] == ["agent"]
-    assert set(described["inputSchema"]["properties"]) == {"agent", "task", "describe"}
+    assert set(described["inputSchema"]["properties"]) == {"agent", "task", "describe", "background"}
 
     services.settings.agent.domain_agents_disabled = ["tmcp"]
     assert "tmcp" not in mcp_server.exposed_tools(services)["ask_agent"].input_schema["properties"]["agent"]["enum"]
@@ -326,3 +326,205 @@ def test_custom_agents_are_offered_first_described_and_run_read_only(services, a
     services.settings.agent.custom_agents = False
     _options(services, ask_agent=True, agents=["tmcptriage"])
     assert "ask_agent" not in mcp_server.exposed_tools(services)
+
+
+# --------------------------------------------------------------------------- #
+# Background runs: the job handle, ask_agent_status, ask_agent_stop (the 2026-07-28 task, 2026-12-01)
+# --------------------------------------------------------------------------- #
+
+@pytest.fixture()
+def jobs():
+    mcp_agents._JOBS.clear()
+    yield mcp_agents._JOBS
+    mcp_agents._JOBS.clear()
+
+
+def _valid(schema, value):
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.validate(value, schema)
+    return True
+
+
+def test_companions_and_the_job_table_come_with_ask_agent(services, agents):
+    assert not set(mcp_agents.COMPANIONS) & set(mcp_server.exposed_tools(services))      # off: none of them
+    _options(services, ask_agent=True)
+    offered = mcp_server.exposed_tools(services)
+    assert set(mcp_agents.TOOL_NAMES) <= set(offered)
+    assert mcp_server.jobs(offered)["ask_agent"] == {
+        "operations": [], "prefix": mcp_agents.JOB_PREFIX, "background": "background",
+        "status": {"tool": "ask_agent_status", "operation": ""}, "cancel": {"tool": "ask_agent_stop", "operation": ""}}
+    described = {t["name"]: t for t in mcp_server.describe(offered)}
+    assert described["ask_agent_status"]["annotations"]["readOnlyHint"] is True
+    assert described["ask_agent_stop"]["annotations"] == {"readOnlyHint": False, "destructiveHint": False,
+                                                          "idempotentHint": True, "openWorldHint": False}
+    assert described["ask_agent_status"]["outputSchema"] == mcp_agents.STATUS_SCHEMA
+    assert set(mcp_agents.TOOL_NAMES) <= set(mcp_server.exposed_tools(services, read_only=True))   # a read-only key
+    _options(services, ask_agent=True, agents_modifying=["tmcp"])        # ask_agent may change files: not read-only
+    assert not set(mcp_agents.TOOL_NAMES) & set(mcp_server.exposed_tools(services, read_only=True))
+
+
+def test_background_run_answers_a_job_then_the_agents_own_result(services, agents, jobs, tmp_path, monkeypatch):
+    project, runner, fake, seen = setup(services, tmp_path, monkeypatch)
+    conversation = _chat(services, project)
+    _options(services, ask_agent=True)
+    services.permissions.set_policy("tmcp_read", "auto")
+    fake.scripts = [call("tmcp_read"), {"message": {"content": "The value is 42."}, "done": True}]
+    recorder = Recorder()
+
+    async def scenario():
+        started = await mcp_server.run_call(services, conversation, None, "ask_agent",
+                                            {"agent": "tmcp", "task": "read the value", "background": True}, recorder)
+        handle = started.structured["job"]
+        for _ in range(500):
+            status = await mcp_server.run_call(services, conversation, None, "ask_agent_status", {"handle": handle},
+                                               recorder)
+            if status.structured["task_state"] != "working":
+                return started, status
+            await asyncio.sleep(0.01)
+        raise AssertionError("the background run never ended")
+
+    started, status = asyncio.run(scenario())
+    assert started.ok and started.structured["status"] == "started" and started.structured["task_state"] == "working"
+    assert started.structured["job"].startswith(mcp_agents.JOB_PREFIX) and len(started.structured["job"]) > 30
+    event = mcp_server.result_event("ask_agent", started)
+    assert event["job"]["job"] == started.structured["job"] and event["job"]["ttl_s"] == mcp_agents.JOB_TTL_S
+    row = status.structured
+    # the agent's own status stays its own; where the run is lives in task_state
+    assert row["task_state"] == "completed" and row["status"] == "COMPLETE" and row["report"] == "The value is 42."
+    assert row["handle"] == started.structured["job"] and row["refused"] == [] and RAN == ["tmcp_read"]
+    assert _valid(mcp_agents.STATUS_SCHEMA, row) and _valid(mcp_agents.OUTPUT_SCHEMA, row)
+    assert status.output.startswith("[Tmcp] status: COMPLETE") and "The value is 42." in status.output
+    (entry,) = services.background_tasks.tasks(conversation["id"])
+    assert entry.kind == "agent" and entry.label.startswith("MCP tmcp: read the value")
+    assert entry.notify_on_exit is False                 # read through the handle, never a wake of the chat's model
+    assert recorder.requests() == []
+    assert {e["tool"] for e in services.audit.list(None)} >= {"ask_agent", "ask_agent_status"}
+
+
+def test_stop_unknown_expired_and_failed_runs(services, agents, jobs, tmp_path, monkeypatch):
+    from engine.agents.delegation.outcome import ERROR, STATUS_TEXT, SpecialistOutcome
+    from engine.agents.specialists import specialist_runner
+
+    project, *_ = setup(services, tmp_path, monkeypatch)
+    conversation = _chat(services, project)
+    _options(services, ask_agent=True)
+    behaviour = {"mode": "block"}
+
+    async def fake_run(agent, task, context, *args, **kwargs):
+        if behaviour["mode"] == "block":
+            await asyncio.Event().wait()
+        if behaviour["mode"] == "raise":
+            raise RuntimeError("the model went away")
+        return SpecialistOutcome(agent, "ERROR: no model answered", status=ERROR)
+
+    monkeypatch.setattr(specialist_runner, "run_specialist_outcome", fake_run)
+    monkeypatch.setattr(mcp_agents, "MAX_WORKING", 1)
+
+    async def run(name, **arguments):
+        return await mcp_server.run_call(services, conversation, None, name, arguments, Recorder())
+
+    async def until_ended(handle):
+        for _ in range(300):
+            status = await run("ask_agent_status", handle=handle)
+            if status.structured["task_state"] != "working":
+                return status
+            await asyncio.sleep(0.01)
+        raise AssertionError("never ended")
+
+    async def scenario():
+        out = {}
+        started = await run("ask_agent", agent="tmcp", task="wait", background=True)
+        handle = started.structured["job"]
+        await asyncio.sleep(0.05)
+        out["working"] = await run("ask_agent_status", handle=handle)
+        out["second"] = await run("ask_agent", agent="tmcp", task="again", background=True)   # MAX_WORKING
+        out["stopped"] = await run("ask_agent_stop", handle=handle)
+        out["after"] = await run("ask_agent_status", handle=handle)
+        out["stopped_again"] = await run("ask_agent_stop", handle=handle)                   # cooperative
+        out["unknown"] = await run("ask_agent_status", handle="aaj_nothing")
+        behaviour["mode"] = "raise"
+        out["raised"] = await until_ended((await run("ask_agent", agent="tmcp", task="x", background=True))
+                                          .structured["job"])
+        behaviour["mode"] = "error"
+        out["error"] = await until_ended((await run("ask_agent", agent="tmcp", task="y", background=True))
+                                         .structured["job"])
+        mcp_agents._JOBS[handle].expires = 0
+        out["expired"] = await run("ask_agent_status", handle=handle)
+        return out
+
+    out = asyncio.run(scenario())
+    assert out["working"].structured["task_state"] == "working" and out["working"].structured["status"] == "running"
+    assert not out["second"].ok and "background runs working already: 1" in out["second"].output
+    assert out["stopped"].ok and out["stopped"].structured["task_state"] == "cancelled"
+    assert out["stopped"].structured["status"] == "stopped"
+    assert out["after"].structured["task_state"] == "cancelled" == out["stopped_again"].structured["task_state"]
+    entry = next(t for t in services.background_tasks.tasks(conversation["id"]) if t.label.startswith("MCP tmcp: wait"))
+    assert entry.status == "stopped"
+    assert not out["unknown"].ok and "unknown job handle" in out["unknown"].output
+    assert out["raised"].structured["task_state"] == "failed" and "the model went away" in out["raised"].output
+    error = out["error"].structured                       # a run that ended in ERROR: the agent's status kept
+    assert error["task_state"] == "failed" and error["status"] == STATUS_TEXT[ERROR]
+    assert _valid(mcp_agents.STATUS_SCHEMA, error)
+    assert not out["expired"].ok and "expired" in out["expired"].output
+
+
+def test_ask_agent_task_end_to_end_through_the_real_cli_server(services, agents, jobs, tmp_path, monkeypatch):
+    """The real McpServer (2026-07-28, tasks extension declared) in front of the real engine in process."""
+    import sys
+    import threading
+    import time
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "integrations" / "cli"))
+    from carlegid_cli import mcp_serve
+    from carlegid_cli.mcp_modern import META_CAPABILITIES, META_VERSION, MODERN_VERSION
+    from carlegid_cli.mcp_tasks import TASKS_EXTENSION
+    from tests.support.mcp_finetune_double import EngineSide
+
+    project, runner, fake, seen = setup(services, tmp_path, monkeypatch)
+    _options(services, ask_agent=True, agents=["tmcp"])
+    services.permissions.set_policy("tmcp_read", "auto")
+    services.settings.ollama.default_model = MODEL            # the session's chat has no model of its own
+    gate = threading.Event()
+    original = ReadTool.run
+
+    async def slow_read(self, arguments, context):          # the run stays working until the test lets it go
+        while not gate.is_set():
+            await asyncio.sleep(0.01)
+        return await original(self, arguments, context)
+
+    monkeypatch.setattr(ReadTool, "run", slow_read)
+    fake.scripts = [call("tmcp_read"), {"message": {"content": "The value is 42."}, "done": True}]
+    engine = EngineSide(services, plan_mode=False)
+    lines: list[dict] = []
+    server = mcp_serve.McpServer(lambda: engine, str(project), write=lambda line: lines.append(json.loads(line)),
+                                 err=__import__("io").StringIO(), permission_timeout=5)
+    meta = {META_VERSION: MODERN_VERSION, META_CAPABILITIES: {"extensions": {TASKS_EXTENSION: {}}}}
+
+    def rpc(request_id, method, params):
+        server.handle_line(json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method,
+                                       "params": {**params, "_meta": meta}}))
+        server.join()
+        return next(m for m in lines if m.get("id") == request_id)
+
+    created = rpc(1, "tools/call", {"name": "ask_agent", "arguments": {"agent": "tmcp", "task": "read the value"}})
+    assert created["result"]["resultType"] == "task", created
+    task_id = created["result"]["taskId"]
+    assert task_id.startswith(mcp_agents.JOB_PREFIX) and created["result"]["status"] == "working"
+    working = rpc(2, "tasks/get", {"taskId": task_id})["result"]
+    assert working["status"] == "working" and "working" in working["statusMessage"], working
+    gate.set()
+    deadline, request_id = time.monotonic() + 30, 3
+    while True:
+        task = rpc(request_id, "tasks/get", {"taskId": task_id})["result"]
+        if task["status"] != "working" or time.monotonic() > deadline:
+            break
+        request_id += 1
+        time.sleep(0.05)
+    assert task["status"] == "completed" and task["result"]["isError"] is False
+    content = task["result"]["structuredContent"]
+    assert content["status"] == "COMPLETE" and content["task_state"] == "completed"
+    assert content["report"] == "The value is 42." and RAN == ["tmcp_read"]
+    unknown = rpc(99, "tasks/get", {"taskId": mcp_agents.JOB_PREFIX + "nothing"})
+    assert unknown["error"]["code"] == -32602
+    engine.loop.call_soon_threadsafe(engine.loop.stop)
