@@ -133,36 +133,8 @@ def warm_routes(app) -> int:
     return walked
 
 
-ROUTES_WAIT_S = 10.0                    # a request never waits longer for the route walk (it then builds its own)
-
-
-class RoutesWarmGate:
-    """
-    PERF1: a request that arrives while warm_routes walks the routes in its thread waits for the walk on the loop
-    (awaiting, the loop free), instead of walking them itself on the loop's thread: there it built every router before
-    its own and blocked on the lock of the one the thread was building (FastAPI's threading lock, held by the thread).
-    The walk's end is an asyncio.Event on the app's state, made by background_startup (no event: nothing waits).
-    """
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope["type"] in ("http", "websocket"):
-            ready = getattr(getattr(scope.get("app"), "state", None), "routes_warm", None)
-            if ready is not None and not ready.is_set():
-                try:
-                    await asyncio.wait_for(ready.wait(), ROUTES_WAIT_S)
-                except asyncio.TimeoutError:
-                    logger.warning("A request went on before the route walk ended (%.0f s)", ROUTES_WAIT_S)
-        await self.app(scope, receive, send)
-
-
 async def background_startup(services: "EngineServices", app=None) -> None:
     """Everything the engine prepares after it is already accepting requests."""
-    routes_warm = asyncio.Event() if app is not None else None
-    if app is not None:                     # before the first await: set before the server accepts a request
-        app.state.routes_warm = routes_warm
     async def start_mcp() -> None:
         await services.mcp.start(services.tools, services.permissions)
         await services.tool_selector.warm_up()             # only the new MCP tools are embedded
@@ -203,12 +175,8 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         return ""
 
     async def _routes(application) -> str:
-        try:
-            if application is not None:
-                await asyncio.to_thread(warm_routes, application)     # the first request never builds them on the loop
-        finally:
-            if routes_warm is not None:
-                routes_warm.set()                                     # RoutesWarmGate: the waiting requests go on
+        if application is not None:
+            await asyncio.to_thread(warm_routes, application)     # the first request never builds them on the loop
         return ""
 
     async def agent_triggers() -> str:

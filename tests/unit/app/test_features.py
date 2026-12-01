@@ -218,35 +218,3 @@ def test_every_route_is_warmed_at_start_up(isolated_settings):
 
     app = create_app()
     assert warm_routes(app) == len(app.router.routes) > 50
-
-
-def test_a_request_during_the_route_walk_awaits_it_off_the_loop():
-    """PERF1: a request arriving while the thread walks the routes awaits the walk's end (the loop stays free) instead
-    of building the routes itself on the loop; with no walk (no event) or after it, nothing waits."""
-    import asyncio
-    from types import SimpleNamespace
-
-    from engine.app.warm_up import RoutesWarmGate
-
-    async def scenario():
-        reached = []
-
-        async def inner(scope, receive, send):
-            reached.append(scope["path"])
-
-        app = SimpleNamespace(state=SimpleNamespace(routes_warm=asyncio.Event()))
-        gate = RoutesWarmGate(inner)
-        waiting = asyncio.create_task(gate({"type": "http", "path": "/a", "app": app}, None, None))
-        beats = 0
-        for _ in range(5):                                    # the loop runs while the request waits
-            await asyncio.sleep(0)
-            beats += 1
-        before = list(reached)
-        app.state.routes_warm.set()
-        await waiting
-        await gate({"type": "http", "path": "/b", "app": app}, None, None)
-        await gate({"type": "lifespan", "path": "", "app": SimpleNamespace(state=SimpleNamespace())}, None, None)
-        return before, reached, beats
-
-    before, reached, beats = asyncio.run(scenario())
-    assert before == [] and reached == ["/a", "/b", ""] and beats == 5
