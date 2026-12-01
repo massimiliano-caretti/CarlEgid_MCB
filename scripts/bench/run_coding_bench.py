@@ -113,16 +113,14 @@ from bench_run_record import (
 from coding_bench_env import (  # noqa: F401
     PROJECT_DIR, EXPECTED_GPU_PROCESSES, BUSY_GPU_MIN_MB, _settings_file, engine_url, _nvidia_smi_query, _int_or_none,
     _process_command, gpu_snapshot, other_gpu_processes, _ollama_loaded, environment_facts, _digest_files,
-    harness_version, ollama_facts, learning_counts, busy_gpu_warning, check_gpu_free, _ollama_url, ResourceSampler,
-)
+    harness_version, ollama_facts, learning_counts, busy_gpu_warning, check_gpu_free, _ollama_url, ResourceSampler)
 from coding_bench_tasks import (  # noqa: F401
     TASKS_DIR, SUITE_V2_DIR, SUITE_MICRO_DIR, AGENT_PYTHON, DEFAULT_TIME_BUDGET_S, SUITES, ALL_SUITES, V2_FORMAT,
     EXTERNAL_SUITES, SWEBENCH_BUDGET_S, CATEGORIES, CHECK_KINDS, TOOLCHAINS, IGNORED_PARTS, IGNORED_SUFFIXES,
     IGNORED_NAMES, GIT_IDENTITY, HISTORY_START, DEFAULT_GITIGNORE, Task, suite_dirs, load_tasks, validate_spec,
     missing_toolchains, check_python, _git, _copy_tree, _is_test_path, _is_doc_path, build_history, _ignored,
     snapshot_files, changed_files, _matches, check_constraints, external_tasks, task_missing_toolchains,
-    prepare_workdir,
-)
+    prepare_workdir)
 from coding_bench_grading import (  # noqa: F401
     CHECK_TIMEOUT_S, HIDDEN_TIMED_OUT, TIMED_OUT_MARK, run_hidden_checks, count_failures, _check_env, _run,
     _timed_out, _placeholders, _test_command, install_hidden, grade_mutation, run_suite_check, grade_task, RunOptions,
@@ -134,11 +132,9 @@ from coding_bench_turns import (  # noqa: F401
 from coding_bench_results import (  # noqa: F401
     INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, TIME_MIN_REPEATS, load_results, latest_run_rows, _by_task,
     _skipped_tasks, harness_of, harness_changes, compare_runs, format_comparison, gate_fails, gate_exit_code, _median,
-    summarize, write_html_report, format_summary, format_task_list, _print_row,
-)
-from coding_bench_cli import (  # noqa: F401
-    build_parser,
-)
+    summarize, write_html_report, format_summary, format_task_list, _print_row)
+from coding_bench_cli import build_parser  # noqa: F401
+from live_chat_guard import bench_guard, rerun_yielded
 
 RESULTS_DIR = PROJECT_DIR / "data" / "bench"
 
@@ -429,11 +425,13 @@ def main() -> None:
         print(f"Start: {start}{' (model unloaded first)' if args.cold else ''}", flush=True)
     ollama_cache: dict = {}
     results = []
+    guard = bench_guard(base, off=answers is not None)     # the live CarlEgid's chats come first (no-op when off)
     with httpx.Client(timeout=httpx.Timeout(3600, connect=10), verify=False) as client:
         for task in tasks:
-            for attempt in range(1, args.repeat + 1):
-                suffix = f"__r{attempt}" if args.repeat > 1 else ""
+            for attempt, rerun in rerun_yielded(range(1, args.repeat + 1), results):   # a yielded task runs again
+                suffix = (f"__r{attempt}" if args.repeat > 1 else "") + (f"__y{rerun}" if rerun else "")
                 print(f"--> {task.key}{f' (attempt {attempt}/{args.repeat})' if args.repeat > 1 else ''} ...", flush=True)
+                pause = guard.task_started()                     # waits while someone chats on the live CarlEgid
                 quiet = hygiene.quiet(client, base, True, f"coding bench {run_dir.name}") \
                     if base and not args.no_quiet else None                # B1: her background work waits
                 # grading another tool's answers uses no model: the machine state is not relevant
@@ -473,6 +471,7 @@ def main() -> None:
                 if args.repeat > 1:
                     result["repeat"] = attempt
                 result["env"], result["gpu_busy"] = facts, facts["gpu_busy"]
+                result.update(guard.row_fields(pause))           # a yielded task is skipped (and rerun), never failed
                 result["quiet"] = bool(quiet and quiet.get("on"))
                 if options.constrained_recovery is not None:
                     result["constrained_recovery"] = options.constrained_recovery   # X1 A/B arm
@@ -498,6 +497,7 @@ def main() -> None:
                 with results_file.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps(result, ensure_ascii=False) + "\n")
                 _print_row(result)
+        guard.close()
         if base and not args.no_quiet:                  # off again; what waited is recorded with the run
             ended = hygiene.quiet(client, base, False)
             (run_dir / "quiet.json").write_text(json.dumps(ended, indent=1) + "\n", encoding="utf-8")

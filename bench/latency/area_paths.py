@@ -13,7 +13,13 @@ A failure is one of: no tool called / the expected tool not called / a tool erro
 path's check is deterministic: the answer's numbers, the file it wrote (its header parsed), the task the engine holds,
 never the model's words about itself. What a path creates outside its own folder (a scheduled task) is removed after.
 
-    python bench/latency/area_paths.py --model qwen3.5:4b --runs 20 [--areas computation,documents] [--plan v1]
+It writes chats, files and scheduled tasks, so it runs on a STAGING engine (it refuses the live one unless
+--allow-live), waits while someone chats on the live CarlEgid and reruns a path a live chat overlapped, never counting
+it (scripts/bench/live_chat_guard.py). Ctrl+C / SIGTERM records the runs done so far as <run>-partial; --dry-run reads
+the profile and the doctor and lists the paths, sending nothing.
+
+    CARLEGID_ENGINE=https://127.0.0.1:8783 CARLEGID_AUTHORITY=<staging>/data/tls/authority/authority.pem \
+        python bench/latency/area_paths.py --model qwen3.5:4b --runs 20 [--areas computation,documents] [--plan v1]
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from bench.latency.whole_request_bench import ENGINE, VERIFY, _chat, messages, model_digest  # noqa: E402
+from live_chat_guard import LiveChatGuard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402  (scripts/bench)
 
 PLANS = {"v1": "l5-area-paths", "v2": "l5-area-paths-v2"}
 NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
@@ -231,31 +238,55 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--plan", choices=tuple(PLANS), default="v2")
     parser.add_argument("--areas", default="")
     parser.add_argument("--run", default="")
+    parser.add_argument("--dry-run", action="store_true", help="read the profile and the doctor, list the paths; "
+                                                               "send nothing")
+    parser.add_argument("--allow-live", action="store_true", help="run on the live engine (writes into its data)")
     args = parser.parse_args(argv)
+    if (problem := live_engine_problem(ENGINE)) and not args.allow_live:
+        print(problem, file=sys.stderr)
+        return 2
     plan = plans.load(PLANS[args.plan])
     runs = args.runs or int(plan["sample"]["n"])
     names = args.areas.split(",") if args.areas else list(V1 if args.plan == "v1" else AREAS)
     rows: dict[str, list[dict]] = {}
+    stop_on_sigterm()
+    guard, partial = LiveChatGuard(staging=ENGINE), ""
     with tempfile.TemporaryDirectory() as folder, httpx.Client(verify=VERIFY, timeout=900) as client:
         features = client.get(f"{ENGINE}/api/features").json()
         skipped = gate(features, client.get(f"{ENGINE}/api/system/doctor", timeout=300).json(), names)
         for name, why in skipped.items():
             print(name, why, flush=True)
-        for _ in range(runs):
-            for name in (n for n in names if n not in skipped):
-                rows.setdefault(name, []).append(run_path(client, name, args.model, Path(folder)))
-                print(name, rows[name][-1], flush=True)
+        ran = [n for n in names if n not in skipped]
+        if args.dry_run:
+            print(json.dumps({"engine": ENGINE, "profile": features.get("profile"), "paths": ran, "runs": runs,
+                              "requests": len(ran) * runs, "model_digest": model_digest(args.model) or "NOT INSTALLED",
+                              "live_chats_now": len(live_chats())}, indent=1))
+            return 0
+        guard.start()
+        try:
+            for _ in range(runs):
+                for name in ran:                       # a path a live chat overlapped is discarded and run again
+                    row = guard.measure(lambda: run_path(client, name, args.model, Path(folder)), httpx.HTTPError)
+                    rows.setdefault(name, []).append(row)
+                    print(name, row, flush=True)
+        except KeyboardInterrupt:
+            partial = "-partial"
+            print("stopped: recording the runs done so far", flush=True)
+        finally:
+            guard.close()
     summary = {name: {"n": len(found), "success": sum(row["ok"] for row in found) / len(found),
                       "interval": wilson(sum(row["ok"] for row in found), len(found)),
                       "failures": {kind: sum(1 for row in found if row["kind"] == kind)
                                    for kind in {row["kind"] for row in found} if kind != "ok"}}
                for name, found in rows.items()}
-    summary["_profile"] = {"profile": features.get("profile"), "not_run": skipped}
-    ledger.record(PLANS[args.plan], args.run or f"{features.get('profile')}-{args.model.replace(':', '-')}-"
-                  f"{time.strftime('%Y%m%d-%H%M')}", {"rows": rows, "summary": summary}, summary,
-                  {args.model: model_digest(args.model)})
+    summary["_profile"] = {"profile": features.get("profile"), "not_run": skipped,
+                           "live": guard.summary(), "stopped_early": bool(partial)}
+    if rows:
+        ledger.record(PLANS[args.plan], (args.run or f"{features.get('profile')}-{args.model.replace(':', '-')}-"
+                      f"{time.strftime('%Y%m%d-%H%M')}") + partial, {"rows": rows, "summary": summary}, summary,
+                      {args.model: model_digest(args.model)})
     print(json.dumps(summary, indent=1))
-    return 0
+    return 130 if partial else 0
 
 
 if __name__ == "__main__":

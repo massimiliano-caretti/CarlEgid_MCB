@@ -57,6 +57,7 @@ from run_coding_bench import (PROJECT_DIR, ResourceSampler, check_gpu_free, engi
                               environment_facts, harness_version, learning_counts)  # noqa: F401
 from bench_gate import Limits, compare_metric, format_rows, gate_code  # noqa: E402
 from bench_identity import fingerprint_problem, hardware_fingerprint, model_digests  # noqa: E402
+from live_chat_guard import bench_guard  # noqa: E402
 # The parts moved to sibling modules stay importable from here (other scripts and the tests import them)
 from eval_grading import (  # noqa: F401
     EVAL_DIR, KINDS, DIFFICULTIES, PASSED, FAILED, INCOMPLETE, ERROR, NO_ANSWER, load_cases, validate_cases,
@@ -242,6 +243,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--retry-incomplete", action="store_true", help="rerun INCOMPLETE cases once, doubled budget")
     parser.add_argument("--trace", metavar="FILE", help="trace file (default: next to the results JSON)")
     parser.add_argument("--label", default="")
+    parser.add_argument("--engine", help="engine URL (default: from config/settings.yaml or $CARLEGID_CONFIG; a staging one)")
     parser.add_argument("--baseline", metavar="LABEL", help="compare with the latest result of this label (M1)")
     parser.add_argument("--gate", action="store_true", help="with --baseline: exit code 1 on a regression")
     parser.add_argument("--tolerance", type=float, default=0.0, help="--baseline: pass-rate drop still accepted")
@@ -378,7 +380,8 @@ def main(argv: list[str] | None = None) -> int:
         harness = harness_version()
         trace.write(json.dumps({"type": "header", "started": started.isoformat(timespec="seconds"), "mode": mode,
                                 "args": vars(args), "env": facts, "harness": harness}, ensure_ascii=False) + "\n")
-        base = None if args.raw else engine_url()
+        base = None if args.raw else (args.engine or engine_url()).rstrip("/")
+        guard = bench_guard(base or "")              # the live CarlEgid's chats come first: a case they overlap reruns
         for model in models:
             for profile in profiles:
                 if args.raw:
@@ -395,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"{len(selected)} case(s)", flush=True)
                 group: list[dict] = []
                 for case in selected:
-                    result, record = run_case(runner, case, args, labels)
+                    result, record = guard.measure(lambda: run_case(runner, case, args, labels), httpx.HTTPError)
                     trace.write(json.dumps(record, ensure_ascii=False) + "\n")
                     trace.flush()
                     group.append(result)
@@ -407,19 +410,21 @@ def main(argv: list[str] | None = None) -> int:
                         if result["status"] != INCOMPLETE:
                             continue
                         case = next(c for c in selected if c["id"] == result["id"])
-                        retried, record = run_case(runner, case, args, labels, retry=True)
+                        retried, record = guard.measure(lambda: run_case(runner, case, args, labels, retry=True),
+                                                     httpx.HTTPError)
                         trace.write(json.dumps(record, ensure_ascii=False) + "\n")
                         trace.flush()
                         group[index] = retried
                         print(f"   retry {retried['status']:<10} {case['id']}", flush=True)
                 results.extend(group)
+        guard.close()
     rows = summarize(results)
     peak_ram, peak_vram = sampler.stop()
     record = {
         "started": started.isoformat(timespec="seconds"), "finished": datetime.now().isoformat(timespec="seconds"),
         "mode": mode, "label": args.label, "args": vars(args), "env": facts, "harness": harness, "trace": str(trace_path),
         "hardware": hardware, "models": digests, "peak_ram_mb": peak_ram, "peak_vram_mb": peak_vram,
-        "summary": rows, "results": results}
+        "summary": rows, "results": results, "live": guard.summary()}
     results_path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
     print("\n" + format_summary(rows))
     print(f"\nResults: {results_path}\nTrace:   {trace_path}")
