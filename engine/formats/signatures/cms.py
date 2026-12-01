@@ -3,8 +3,9 @@ CMS / PKCS#7 SignedData (RFC 5652) and CAdES (ETSI EN 319 122): the .p7m (attach
 .p7s (detached: the signed file is next to it) and the signatures inside PDFs and time-stamp tokens.
 
 parse_signed_data():  ContentInfo -> SignedData: content type, content (None when detached), certificates, signers.
-                      BER (indefinite lengths, constructed OCTET STRINGs) is accepted; a base64 or PEM .p7m is decoded
-                      first (decode_container).
+                      BER (indefinite lengths, constructed OCTET STRINGs) is accepted; a base64, PEM or S/MIME
+                      (MIME headers + base64, as `openssl cms -outform SMIME` and mail clients save it) .p7m is
+                      decoded first (decode_container).
 verify_signer():      one SignerInfo checked byte by byte:
                         - signed attributes: the digest of the content == messageDigest; contentType matches; the
                           signature value verified over the DER SET of the signed attributes (as RFC 5652 5.4 says);
@@ -21,6 +22,8 @@ read_cms():           a whole .p7m / .p7s: the levels of a nested .p7m.p7m (each
 from __future__ import annotations
 
 import base64
+import email
+import email.policy
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -99,11 +102,32 @@ class SignedData:
     digest_oids: list[str] = field(default_factory=list)
 
 
+SMIME_TYPES = ("application/pkcs7-mime", "application/x-pkcs7-mime", "application/pkcs7-signature",
+               "application/x-pkcs7-signature")
+
+
+def smime_payload(data: bytes) -> bytes | None:
+    """The DER inside a single-part S/MIME message (MIME headers, then the base64 signature): None when data is not
+    one. A multipart message (PEC, clear-signed mail, .m7m) is never unwrapped here."""
+    head = data[:4096].lstrip()[:2048].lower()
+    if not (head.startswith(b"mime-version:") or head.startswith(b"content-")) or b"pkcs7-" not in head:
+        return None
+    message = email.message_from_bytes(data, policy=email.policy.compat32)
+    if message.is_multipart() or message.get_content_type() not in SMIME_TYPES:
+        return None
+    payload = message.get_payload(decode=True)
+    return payload if isinstance(payload, bytes) and payload[:1] == b"\x30" else None
+
+
 def decode_container(data: bytes) -> bytes:
-    """DER bytes of a .p7m / .p7s / .tsr that may be base64 or PEM text."""
+    """DER bytes of a .p7m / .p7s / .tsr that may be base64, PEM or S/MIME text."""
     stripped = data.strip()
     if stripped[:1] == b"\x30":
         return data
+    if stripped[:1] in (b"M", b"m", b"C", b"c"):
+        unwrapped = smime_payload(stripped)
+        if unwrapped is not None:
+            return unwrapped
     if stripped.startswith(b"-----BEGIN"):
         body = re.sub(rb"-----(BEGIN|END)[^-]*-----", b"", stripped)
         return base64.b64decode(b"".join(body.split()), validate=False)
@@ -129,7 +153,7 @@ def content_info(data: bytes) -> tuple[str, asn1.Node]:
 
 
 def is_signed_data(data: bytes | None) -> bool:
-    if not data or data.lstrip()[:1] not in (b"\x30", b"M", b"-"):
+    if not data or data.lstrip()[:1] not in (b"\x30", b"M", b"-", b"m", b"C", b"c"):
         return False
     try:
         return content_info(decode_container(data))[0] == SIGNED_DATA
@@ -204,6 +228,19 @@ def find_certificate(signer: SignerInfo, certificates: list[x509.Certificate]) -
         same = [c for c in certificates if c.serial_number == signer.serial]
         if len(same) == 1:
             return same[0]
+    return None
+
+
+def find_trusted_certificate(signer: SignerInfo, trust: TrustList | None) -> x509.Certificate | None:
+    """The signer's certificate from the local trust list, matched exactly (issuer + serial, or key identifier; never
+    the serial alone: a list holds many CAs): a TSA token sent without its certificate (the default of an RFC 3161
+    request without certReq) can still be verified when the trusted list names that TSA."""
+    for cert, _ in (trust.certs if trust else []):
+        if signer.serial is not None and cert.serial_number == signer.serial and \
+                cert.issuer.public_bytes() == signer.issuer:
+            return cert
+        if signer.key_id and subject_key_identifier(cert) == signer.key_id:
+            return cert
     return None
 
 
