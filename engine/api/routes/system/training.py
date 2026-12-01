@@ -13,6 +13,7 @@ imported at the first call (_Later), never at the engine's start.
                                                active run, the queue (polled by the page only while a run is active)
   POST   /api/training/plan       {args}       finetune_read plan
   POST   /api/training/start      {args, confirm}       now, or queued when the GPU is busy
+  GET    /api/training/runs/compare?ids=a,b    CA-7: the runs' recorded fields side by side and those that differ
   GET    /api/training/runs/{handle}           finetune_read status (with the result links)
   GET    /api/training/runs/{handle}/checkpoints   finetune_read checkpoints (UNS-7: export sources, GGUF types)
   POST   /api/training/runs/{handle}/stop      finetune_run stop (a checkpoint first)
@@ -21,6 +22,8 @@ imported at the first call (_Later), never at the engine's start.
                                                calibration, run, confirm}
   GET    /api/training/runs/{handle}/config    the run's own run_config.yaml
   GET    /api/training/runs/{handle}/logs      UNS-10: its training-log folders and the tensorboard command
+  POST   /api/training/runs/{handle}/repeat    {field, value, name}   CA-7: a NEW saved configuration, the run's own
+                                               with one field changed (nothing starts: the page loads it in the form)
   DELETE /api/training/queue/{entry_id}        out of the queue (never a run)
   POST   /api/training/config/parse  {text}    a YAML text (an uploaded file) checked like the arguments
   POST   /api/training/config/dump   {args}    the YAML text of a configuration (download)
@@ -38,8 +41,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.training import (TrainingCatalog, TrainingConfig, TrainingConfigSaved, TrainingHistory,
-                                           TrainingLogs, TrainingRemoved, TrainingResult, TrainingStart, TrainingState)
+from engine.api.contracts.training import (TrainingCatalog, TrainingComparison, TrainingConfig, TrainingConfigSaved,
+                                           TrainingHistory, TrainingLogs, TrainingRemoved, TrainingRepeat,
+                                           TrainingResult, TrainingStart, TrainingState)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.service_views import SettingsView, ToolTurn
 from engine.security.auth.access_policy import Access
@@ -80,6 +84,12 @@ class TrainingSaveBody(BaseModel):
     overwrite: bool = False
 
 
+class TrainingRepeatBody(BaseModel):
+    field: str
+    value: Any = None
+    name: str = ""
+
+
 # --------------------------------------------------------------------------- #
 # Calling the tools
 # --------------------------------------------------------------------------- #
@@ -99,6 +109,7 @@ class _Later:
 bridge, page_catalog, run_config = _Later("page_bridge"), _Later("page_catalog"), _Later("run_config")
 run_queue, run_record, hyperparams = _Later("run_queue"), _Later("run_record"), _Later("hyperparams")
 run_logging, kind_catalog = _Later("run_logging"), _Later("kinds.kind_catalog")
+run_compare = _Later("run_compare")
 
 
 def _clean(args: dict) -> dict:
@@ -183,6 +194,21 @@ async def start(body: TrainingArgsBody, access: Access = Depends(require_owner),
     return {"started": await _operation(services, access, "finetune_run", "start", args, True)}
 
 
+@router.get("/runs/compare", **typed(TrainingComparison))
+async def compare_runs(ids: str = "", services: SettingsView = Depends(get_services)):
+    """CA-7: before /runs/{handle}, which would take "compare" for a run's name."""
+    handles = list(dict.fromkeys(part.strip() for part in ids.split(",") if part.strip()))
+    if not handles or len(handles) > run_compare.MAX_RUNS:
+        raise HTTPException(status_code=400, detail=f"name 1 to {run_compare.MAX_RUNS} runs (ids=a,b)")
+    folders = []
+    for handle in handles:
+        run_dir, refusal = await asyncio.to_thread(_run_dir, services, handle)
+        if run_dir is None:
+            raise HTTPException(status_code=404, detail=refusal)
+        folders.append(run_dir)
+    return await asyncio.to_thread(_checked, run_compare.compare, folders)
+
+
 @router.get("/runs/{handle}", **typed(TrainingResult))
 async def run_status(handle: str, access: Access = Depends(require_owner), services: ToolTurn = Depends(get_services)):
     return await _operation(services, access, "finetune_read", "status", {"handle": handle})
@@ -232,6 +258,20 @@ async def run_logs(handle: str, services: SettingsView = Depends(get_services)):
     if run_dir is None:
         raise HTTPException(status_code=404, detail=refusal)
     return await asyncio.to_thread(run_logging.view, run_dir)
+
+
+@router.post("/runs/{handle}/repeat", **typed(TrainingRepeat))
+async def repeat_run(handle: str, body: TrainingRepeatBody, services: SettingsView = Depends(get_services)):
+    """CA-7 "repeat with one change": a new configuration file only; the owner starts it from the form."""
+    run_dir, refusal = await asyncio.to_thread(_run_dir, services, handle)
+    if run_dir is None:
+        raise HTTPException(status_code=404, detail=refusal)
+    folder = page_catalog.configs_folder(services.settings)
+    try:
+        return await asyncio.to_thread(_checked, run_compare.clone_with_change, run_dir, body.field, body.value,
+                                       folder, body.name)
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
 
 
 @router.get("/runs/{handle}/history", **typed(TrainingHistory))

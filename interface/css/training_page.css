@@ -80,3 +80,18 @@ body.training-page-open .training-page:not([hidden]) {
 .training-retrieval { border-collapse: collapse; margin: 6px 0 12px; font-size: 13px; }
 .training-retrieval th, .training-retrieval td { padding: 4px 12px 4px 0; text-align: left; font-variant-numeric: tabular-nums; }
 .training-retrieval th { color: var(--text-soft); font-weight: 500; }
+
+/* ---------------------------------------------------------------- compare runs (CA-7) */
+.training-compare-picks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+.training-compare-pick, .training-compare-all { display: inline-flex; align-items: center; gap: 6px; font: 13px var(--font-mono); }
+.training-compare-all { font-family: inherit; color: var(--text-soft); margin-bottom: 10px; }
+.training-compare-scroll { overflow-x: auto; max-width: 100%; }
+.training-compare-table { border-collapse: collapse; font-size: 13px; }
+.training-compare-table th, .training-compare-table td { padding: 4px 14px 4px 0; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; max-width: 280px; }
+.training-compare-table thead th { color: var(--text-soft); font: 600 12px var(--font-mono); border-bottom: 1px solid var(--border-soft); }
+.training-compare-table tbody th { font: 12px var(--font-mono); color: var(--text-muted); }
+.training-compare-table tr.differs td { color: var(--text); font-weight: 600; }
+.training-compare-repeat { margin-top: 14px; }
+.training-compare-title { font-size: 14px; margin: 0 0 8px; }
+.training-compare-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.training-compare-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }

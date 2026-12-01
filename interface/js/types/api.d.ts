@@ -5626,6 +5626,15 @@ export type TrainingCatalog = {
   [key: string]: any;
 };
 
+/** CA-7: runs side by side (each with its recorded fields), the fields in order, those that differ, and those a "repeat with one change" can edit. */
+export type TrainingComparison = {
+  differing: Array<string>;
+  fields: Array<Record<string, any>>;
+  repeatable: Array<string>;
+  runs: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 /** A configuration's checked arguments (and its YAML text when asked). */
 export type TrainingConfig = {
   args: Record<string, any>;
@@ -5677,6 +5686,23 @@ export type TrainingLogs = {
 export type TrainingRemoved = {
   id?: any;
   removed: boolean;
+  [key: string]: any;
+};
+
+/** CA-7: the new configuration a "repeat with one change" wrote (the run's own, one field edited). */
+export type TrainingRepeat = {
+  args: Record<string, any>;
+  field: string;
+  name: string;
+  path: string;
+  source: string;
+  [key: string]: any;
+};
+
+export type TrainingRepeatBody = {
+  field: string;
+  name?: string;
+  value?: any;
   [key: string]: any;
 };
 

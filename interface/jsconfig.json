@@ -88,6 +88,7 @@
     "js/i18n/page_catalog.js",
     "js/components/training_api.js",
     "js/components/training_form.js",
+    "js/components/training_compare.js",
     "js/components/training_logs.js",
     "js/components/training_charts.js",
     "js/components/training_runs.js",

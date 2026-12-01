@@ -71,3 +71,23 @@ class TrainingLogs(Contract):
     tensorboard: str
     wandb: str
     commands: list[str]
+
+
+class TrainingComparison(Contract):
+    """CA-7: runs side by side (each with its recorded fields), the fields in order, those that differ, and those a
+    "repeat with one change" can edit."""
+
+    runs: list[dict[str, Any]]
+    fields: list[dict[str, Any]]
+    differing: list[str]
+    repeatable: list[str]
+
+
+class TrainingRepeat(Contract):
+    """CA-7: the new configuration a "repeat with one change" wrote (the run's own, one field edited)."""
+
+    name: str
+    path: str
+    source: str
+    field: str
+    args: dict
