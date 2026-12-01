@@ -24,6 +24,8 @@ Per run (run_record over the rows of one run):
 
 Percentiles interpolate linearly between the closest ranks (p of n sorted values: index p/100 x (n - 1)).
 An older record without these fields loads as "unknown" everywhere and compares without failing.
+record.json of a coding-bench run may also carry "waste" (T38: scripts/bench/waste_report.py waste_totals): printed by
+format_record, compared with the baseline run's by run_coding_bench, never judged by the gate.
 """
 
 from __future__ import annotations
@@ -199,7 +201,21 @@ def format_record(record: dict) -> str:
         f"{cell('cached_tokens')}, split unknown in {cell('prefill_unknown_calls')} call(s))",
         f"  tokens/s             prefill {cell('prefill_tps')}, generation {cell('generation_tps')}",
         f"  fingerprint          {(record.get('fingerprint') or {}).get('id') or 'unknown'}",
+        *_waste_lines(record.get("waste")),
     ])
+
+
+def _waste_lines(waste: dict | None) -> list[str]:
+    """The waste totals of a record (run_coding_bench writes them, scripts/bench/waste_report.py); none: no line."""
+    if not isinstance(waste, dict):
+        return []
+
+    def pct(name: str) -> str:
+        value = waste.get(name)
+        return "unknown" if value is None else f"{100 * value:.0f}%"
+    return [f"  waste                avoidable generation {pct('avoidable_share')} at most, harness overhead "
+            f"{pct('harness_share')}, {waste.get('gen_s_per_turn')} s / {waste.get('tokens_per_turn')} tokens "
+            f"generated per turn"]
 
 
 # --------------------------------------------------------------------------- #

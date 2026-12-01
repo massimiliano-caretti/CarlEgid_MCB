@@ -70,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--allow-busy-gpu", action="store_true", help="run even if other GPU compute processes exist")
     parser.add_argument("--no-quiet", action="store_true",
                         help="leave CarlEgid's background work running (default: quiet benchmark mode during the run)")
+    parser.add_argument("--no-waste-report", action="store_true",
+                        help="do not write waste.json / waste.md (scripts/bench/waste_report.py) for this run")
     parser.add_argument("--cold", action="store_true",
                         help="unload the model from Ollama before the run (keep_alive 0): a cold run, compared only "
                              "with cold runs (without it the run is labelled warm when the model is resident)")

@@ -44,7 +44,9 @@ Usage (with CarlEgid running):
     python scripts/bench/run_coding_bench.py --suite v2 --compare-tool ~/cline-runs --tool-name cline   # grade another tool
 Results: data/bench/results.jsonl (one line per task and repetition) and a summary on screen; v2 runs also write
 data/bench/runs/<run>/summary.md and, per task, data/bench/runs/<run>/v2/<id>/ (events.jsonl, run.json, traces/,
-changes.diff, check.txt).
+changes.diff, check.txt). When the run saved turn traces, data/bench/runs/<run>/waste.json and waste.md
+(scripts/bench/waste_report.py over the run's own folder: where the generated tokens went, avoidable steps, with the
+run's pass rate) are written too and the totals go to record.json under "waste" (--no-waste-report: not written).
 
 Gate (--baseline LABEL): every task of this run is compared with the latest run recorded under LABEL (pass/fail,
 seconds, steps). Repeated tasks (--repeat) pass only when EVERY repeat passed (pass^k); repeats that disagree give
@@ -524,10 +526,37 @@ def main() -> None:
     sys.exit(finish_run(args, results, run_dir, results_file, selected))
 
 
+def run_waste_report(run_dir: Path, results: list[dict], results_dir: Path) -> dict | None:
+    """
+    T38: scripts/bench/waste_report.py over the traces of this run's own folder -> waste.json (with the pass rate)
+    and waste.md; returns the totals for record.json. Silent when the run has no traces; a failure only prints a note
+    (the report is tooling: it never changes the run's exit code).
+    """
+    try:
+        import waste_report
+        totals = waste_report.write_run_report(run_dir, results, results_dir)
+    except Exception as exc:                           # informative report only: never fails the run
+        print(f"Waste report not written: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return None
+    if totals:
+        print(waste_report.format_totals_line(totals))
+    return totals
+
+
+def compare_waste(baseline_rows: list[dict], waste: dict, results_dir: Path, label: str) -> str:
+    """The waste totals of this run against the baseline run's record (informative, never a gate)."""
+    import waste_report
+
+    base_run = baseline_rows[0].get("run") if baseline_rows else None
+    base = waste_report.run_totals(results_dir / "runs" / base_run) if base_run else None
+    return waste_report.compare_totals(base, waste, f"Waste vs {label} ({base_run or '-'})")
+
+
 def finish_run(args, results: list[dict], run_dir: Path, results_file: Path, selected: set[str] | None) -> int:
     """
-    Pass-rate gate, summary.md, baseline comparison; returns the exit code. A missed --gate-pass-rate still writes
-    the summary and prints the comparison (they are what explains the failure) and then exits 1.
+    Pass-rate gate, summary.md, waste report (waste.json / waste.md, unless --no-waste-report), record.json,
+    baseline comparison; returns the exit code. A missed --gate-pass-rate still writes the summary and prints the
+    comparison (they are what explains the failure) and then exits 1.
     """
     ran = [r for r in results if not r.get("skipped")]
     passed = sum(bool(r["passed"]) for r in ran)
@@ -543,6 +572,9 @@ def finish_run(args, results: list[dict], run_dir: Path, results_file: Path, sel
     if any(r.get("gpu_busy") for r in results):
         print("NOTE: other GPU jobs were running during this run: timings are not comparable.")
     record = run_record(results)                       # live record (AR-33 b): latency, tokens, speeds, fingerprint
+    waste = None if getattr(args, "no_waste_report", False) else run_waste_report(run_dir, results, results_file.parent)
+    if waste:
+        record["waste"] = waste                        # T38: the waste totals next to the pass rate
     (run_dir / "record.json").write_text(json.dumps(record, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("\n" + format_record(record))
     code = None
@@ -552,6 +584,8 @@ def finish_run(args, results: list[dict], run_dir: Path, results_file: Path, sel
         code = report_comparison(baseline_rows, results, args, selected)
         if baseline_rows:                              # informative: the per-task gate above decides the exit code
             print("\n" + report_records(baseline_rows, results, f"Live record vs {args.baseline}")[1])
+            if waste:
+                print("\n" + compare_waste(baseline_rows, waste, results_file.parent, args.baseline))
     if rate_missed:
         return 1
     if args.gate and code is not None:
