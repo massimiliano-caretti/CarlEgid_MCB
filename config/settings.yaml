@@ -3077,6 +3077,7 @@ fabrication:                           # Digital Fabrication agent (engine/domai
   electricity_price_kwh: 0.0           # price of 1 kWh; 0 = unknown: the energy cost is left out until you give it
   machine_timeout_s: 10                # time limit of one call to a printer on the network (OctoPrint, Moonraker, PrusaLink)
   machine_control: true                # start / pause / cancel a printer: EVERY command is confirmed by you; false = never
+  prusalink_api_key_fallback: false    # true = an old PrusaLink (MK3 firmware) that has no /api/v1 or no digest login is reached with its API key in the X-Api-Key header on the legacy API (sent in clear on http: opt-in); the digest login stays the default
   default_post: grbl                   # CAM G-code dialect when the machine declares none: grbl | fluidnc | linuxcnc | mach3 | marlin
   uvtools: ""                          # path of UVtoolsCmd (resin .ctb / .goo / .photon files); "" = found on the PATH
   process_timeout_s: 600               # time limit of one UVtools run
