@@ -60000,7 +60000,10 @@
     "tags": [
      "traces"
     ]
-   }
+   },
+   "x-clients": [
+    "python-client"
+   ]
   },
   "/api/traces/{conversation_id}/{name}": {
    "get": {

@@ -114,6 +114,29 @@ export function askConfirm(message, { title = t("Confirm"), label = t("Continue"
   return confirmDialog(title, message, label, danger);
 }
 
+/**
+ * A short text asked in the app's own dialog, in place of the browser's window.prompt (same look, keys and focus as
+ * the other dialogs); with secret the field is a password field, so a key or token is never shown in clear.
+ * Resolves to the text typed, or null when cancelled or left empty.
+ * @param {string} title @param {string} message @param {{label?: string, secret?: boolean}} [options]
+ */
+export function askText(title, message, { label = t("Continue"), secret = false } = {}) {
+  return new Promise((resolve) => {
+    let answered = false;
+    const { close, body, footer, dialog } = openDialog({ title, onClose: () => { if (!answered) resolve(null); } });
+    dialog.classList.add("text-dialog");
+    const input = el("input", { type: secret ? "password" : "text", autocomplete: secret ? "off" : "on",
+      "aria-label": message, spellcheck: "false" });
+    const done = () => { const value = input.value.trim(); answered = true; close(); resolve(value || null); };
+    input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); done(); } });
+    body.append(el("p", { text: message }), input);
+    footer.append(
+      el("button.button", { text: t("Cancel"), onclick: () => close() }),
+      el("button.button.primary", { text: label, onclick: done }),
+    );
+  });
+}
+
 /** Simple confirmation (Yes/No) that returns a boolean promise. */
 export function confirmDialog(title, message, confirmLabel = t("Confirm"), danger = false) {
   return new Promise((resolve) => {

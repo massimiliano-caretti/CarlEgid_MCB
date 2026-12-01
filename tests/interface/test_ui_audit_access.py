@@ -195,12 +195,18 @@ def test_a_field_error_is_shown_at_the_field():
         assert "fieldError(" in (JS / "components" / name).read_text(encoding="utf-8"), name
 
 
-def test_no_browser_confirm_outside_the_chat_bar():
-    chat_bar = {"model_selector.js", "remote_control.js"}            # the chat bar stays as it is (owner, 27/11)
-    for path in (JS / "components").glob("*.js"):
-        if path.name not in chat_bar:
-            assert "window.confirm(" not in path.read_text(encoding="utf-8"), path.name
-    assert "export function askConfirm(message" in (JS / "components" / "dialog.js").read_text(encoding="utf-8")
+def test_no_browser_dialog_outside_the_chat_bar():
+    """window.confirm / prompt / alert only in the chat bar, which stays as it is (owner, 27/11); elsewhere the app's own
+    dialogs (askConfirm, askText: a secret asked with askText is a password field, never shown in clear)."""
+    chat_bar = {"model_selector.js", "remote_control.js"}
+    for path in JS.rglob("*.js"):
+        if path.name not in chat_bar and "vendor" not in path.parts:
+            text = path.read_text(encoding="utf-8")
+            for call in ("window.confirm(", "window.prompt(", "window.alert("):
+                assert call not in text, f"{path.name}: {call}"
+    dialog = (JS / "components" / "dialog.js").read_text(encoding="utf-8")
+    assert "export function askConfirm(message" in dialog and "export function askText(title" in dialog
+    assert "{ secret: true }" in (JS / "components" / "mcp_web_dialog.js").read_text(encoding="utf-8")
 
 
 def test_the_owners_step3_choices():

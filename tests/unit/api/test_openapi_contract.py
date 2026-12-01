@@ -52,6 +52,7 @@ UNTYPED_EXTERNAL = {
     "GET /api/conversations/{conversation_id}/export": "a file (Markdown, JSON, HTML, JSONL or PDF download)",
     "GET /api/system/doctor/bundle": "a file (the support bundle download)",
     "GET /api/traces/{conversation_id}/{name}": "a file (the JSONL turn trace download; its JSON view is .../timeline)",
+    "GET /api/traces/{conversation_id}": "the list of a chat's turn traces, read by the SDK's TurnResult (carlegid_sdk)",
     "POST /api/chat/{conversation_id}/structured-output": "JSON following the schema the caller sends",
 }
 

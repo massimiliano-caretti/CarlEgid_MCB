@@ -1,5 +1,6 @@
 /**
- * "CANC" in the top bar, a word without an icon (the owner, 2026-11-24 and 27/11): visible only while the open chat is temporary, one
+ * "CANC" in the sidebar, beside the Temporary chat row under New chat, a word without an icon (the owner, 2026-11-24 and
+ * 27/11): visible only while the open chat is temporary, one
  * click deletes it at once, with no confirmation (the engine's remove_temporary: its folder, every row of it and its
  * runs, the files it made), then a fresh empty temporary chat opens (the temporary mode stays on). When the engine's
  * check finds something that still names the chat, the toast lists it instead of claiming success.

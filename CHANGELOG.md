@@ -38,6 +38,8 @@ updating (a package to install, a setting to write) is a line `- Action: ...`: t
   - writes a waste report with the pass rate after every run.
   A reproducible evaluation package can be built (scripts/release/eval_package.py).
 - The model list no longer shows models that can only make embeddings.
+- Adding an MCP server from the web catalogue now asks for its key in CarlEgid's own dialog, and the key stays hidden
+  while you type it. Before, the browser's own prompt asked for it and showed it in clear.
 - Polish, Swedish, Greek, Romanian, Czech, Hungarian and Ukrainian are ready in the engine (PDFs, web search regions).
   The interface in those languages is still to come.
 - Two settings, both off: learning from the user's own edits (agent.learn_from_user_edits) and finding the right files

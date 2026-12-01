@@ -11,7 +11,7 @@
 
 import { t } from "../i18n/index.js";
 import { clear, el } from "../utils/dom.js";
-import { confirmDialog, openDialog } from "./dialog.js";
+import { askText, confirmDialog, openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 import { fieldError } from "../utils/field_error.js";
 
@@ -78,7 +78,8 @@ export function openMcpWeb(client, refresh) {
     } catch (error) { showToast(error.message, { error: true }); return; }
     const values = {};
     for (const secret of plan.secrets || []) {
-      const value = window.prompt(t("{name} needs {field} (stored only on this computer):", { name: server.title || server.name, field: secret }));
+      const value = await askText(server.title || server.name,
+        t("{name} needs {field} (stored only on this computer):", { name: server.title || server.name, field: secret }), { secret: true });
       if (!value) return;
       values[secret] = value;
     }

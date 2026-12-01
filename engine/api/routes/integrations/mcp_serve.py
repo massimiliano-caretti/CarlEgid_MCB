@@ -251,13 +251,13 @@ async def call_tool(body: CallBody, access: Access = Depends(require_owner),
 
 # -- the OAuth authorization server (MCPP-C4) ---------------------------------------------------------------------
 
-def _authorization(services):
+def _authorization(services: service_views.SettingsView):
     from engine.integrations import mcp_authorization
 
     return mcp_authorization.authorization_for(services.settings.paths.data_dir)
 
 
-def _oauth_on(services) -> bool:
+def _oauth_on(services: service_views.SettingsView) -> bool:
     return bool(mcp_server.http_options(services.settings).get("oauth"))
 
 

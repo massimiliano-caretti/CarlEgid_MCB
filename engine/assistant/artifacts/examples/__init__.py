@@ -66,6 +66,8 @@ EXAMPLES: tuple[Example, ...] = (
             mark("An editable sheet: quantities, prices, totals and the cost per guest with formulas.")),
     Example("project_board", "whiteboard", mark("Garden plan board"),
             mark("A whiteboard with notes, steps and arrows, laid out from a simple list.")),
+    Example("kitchen_renovation", "tracker", mark("Kitchen renovation"),
+            mark("A numbered list of twelve jobs in three phases, with statuses you can filter and search.")),
     Example("lighthouse_story", "voice", mark("The lighthouse keeper"),
             mark("A short Italian story read aloud by Sara, a Kokoro voice: pick another voice and generate it again.")),
 )

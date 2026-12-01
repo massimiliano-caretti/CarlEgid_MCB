@@ -147,6 +147,8 @@ STORES: tuple[Store, ...] = (
     Store("ssh", CREDENTIALS, "the remote workspace's known_hosts: the host keys the owner accepted"),
     Store("mcp_servers.json", CREDENTIALS, "MCP server configuration: may hold tokens in env / client_secret"),
     Store("mcp_oauth_tokens.json", CREDENTIALS, "OAuth tokens of the connectors (sealed with a key in secrets/)"),
+    Store("mcp_authorization.json", CREDENTIALS, "the OAuth grants of mcp-serve --http: clients, refresh and access "
+          "tokens issued by CarlEgid (engine/integrations/mcp_authorization.py)"),
     Store("MCP_W", EXCLUDE, "MCP servers installed from the Internet (npm / PyPI packages, re-installed from the registry; "
           "their connector entries are in mcp_servers.json)"),
     Store("push", CREDENTIALS, "the VAPID private key of the push notifications"),
