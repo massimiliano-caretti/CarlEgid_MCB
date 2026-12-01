@@ -78,6 +78,23 @@ def _backend(services: ModelAccess):
     return services.steering
 
 
+def free_plain_name(name: str, taken: set[str]) -> str:
+    """A plain model's name (no direction, FEAT-3) that no other source lists: '<name>', else '<name>-hf', '-hf2'...
+
+    Ollama lists its models with their tag, so '<name>' is taken by '<name>' or '<name>:latest' of another source.
+    """
+    def used(candidate: str) -> bool:
+        return candidate in taken or f"{candidate}:latest" in taken
+
+    if not used(name):
+        return name
+    for number in range(1, 100):
+        candidate = f"{name}-hf" if number == 1 else f"{name}-hf{number}"
+        if not used(candidate):
+            return candidate
+    return f"{name}-hf{len(taken)}"
+
+
 def _describe(backend, item) -> dict:
     data = {**item.to_dict(), "scales": backend.scales(item.name), "error": None, "folder": None}
     try:
@@ -109,6 +126,13 @@ async def probe_environment(services: ModelAccess = Depends(get_services)):
 async def save_model(body: SteeredModelRequest, services: ModelAccess = Depends(get_services)):
     backend = _backend(services)
     data = body.model_dump(exclude={"previous_name"})
+    if not body.direction.strip():
+        # Listed under its plain name (no ':steered' without a direction): never the name of a model another source
+        # lists, so a chat that names an Ollama / llama.cpp model is never routed to this folder
+        from engine.llm.activation_steering.backend import model_name
+        known = services.models.known_names() or set()
+        data["name"] = free_plain_name(model_name(body.name or Path(body.path).name),
+                                       known - {item.name for item in backend.models()})
     # The folder's files are read before the worker ever loads it (security review gap #4): a pickle that would run
     # code is refused here; the worker never passes trust_remote_code, so a repository's own code never runs
     from engine.security.model_scan import before_load
