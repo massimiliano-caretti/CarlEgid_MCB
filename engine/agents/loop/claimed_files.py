@@ -6,7 +6,8 @@ no such file was ever written, and the next two answers told the person to open 
   missing(loop, text)  the file names of the answer (name.ext without spaces, in a sentence that says it is made: created, ready, saved..., of a document, image, sound, archive...) that are nowhere:
                        not produced in this turn, not in the chat's working folder (outputs/, scripts/...), not in the
                        open project, not among the chat's attachments (data/files/<chat>/)
-  correction(...)      the one line the code adds, in the person's language
+  correction(...)      the one line the code adds, in the person's language; it is logged as a "final_rewrite"
+                       trace event (REASON), counted with the other rewrites (scripts/bench/profile_runs.py --rewrites)
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ MADE = re.compile(r"\b(?:creat[oaie]|pront[oaie]|salvat[oaie]|generat[oaie]|ho (
 MAX_SCANNED = 5000                                   # files walked at most per folder (a big project stops early)
 CORRECTION = mark("Correction: {names} was not created in this turn (the step that should have made it failed), "
                   "so there is nothing to open yet.")
+REASON = "Closing answer names a file that was never made: correction added"
 
 
 def _names_under(root: Path | None) -> set[str]:
@@ -69,8 +71,11 @@ def missing(loop: Any, text: str) -> list[str]:
 
 
 def correction(loop: Any, names: list[str]) -> str:
+    trace = getattr(loop, "_trace", None)
+    if trace is not None:                            # counted with the other rewrites of real use
+        trace.event("final_rewrite", REASON, problem=True)
     language = getattr(getattr(loop, "_ctx", None), "language", "") or ""
     return localized(msg(CORRECTION, names=", ".join(names[:3])), language)
 
 
-__all__ = ["CORRECTION", "correction", "missing"]
+__all__ = ["CORRECTION", "REASON", "correction", "missing"]
