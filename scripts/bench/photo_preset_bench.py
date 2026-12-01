@@ -221,11 +221,11 @@ class Watch(threading.Thread):
         self.pid, self.on_chat = pid, on_chat
         self.comfy_peak = self.gpu_peak = 0
         self.chat = False
-        self._stop = threading.Event()
+        self._halt = threading.Event()          # not _stop: threading.Thread.join calls its own _stop()
 
     def run(self) -> None:
         last_chat = 0.0
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             state = gpu_state()
             self.gpu_peak = max(self.gpu_peak, state["used_mb"])
             self.comfy_peak = max([self.comfy_peak] + [a["mb"] for a in state["apps"] if a["pid"] == self.pid])
@@ -234,10 +234,10 @@ class Watch(threading.Thread):
                 if chats_active() and not self.chat:
                     self.chat = True
                     self.on_chat()
-            self._stop.wait(0.5)
+            self._halt.wait(0.5)
 
     def stop(self) -> None:
-        self._stop.set()
+        self._halt.set()
         self.join(timeout=5)
 
 

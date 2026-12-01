@@ -92,3 +92,20 @@ def test_the_dry_run_finds_what_comfyui_would_refuse():
     del info["ReferenceLatent"]
     problems = pb.graph_problems(graph, info)
     assert any("not offered" in p for p in problems) and any("ReferenceLatent unknown" in p for p in problems)
+
+
+def test_the_watch_records_the_peaks_interrupts_on_a_chat_and_stops(monkeypatch):
+    states = iter([{"used_mb": 3000, "apps": [{"pid": 7, "mb": 2500}, {"pid": 8, "mb": 400}]}] * 2
+                  + [{"used_mb": 6100, "apps": [{"pid": 7, "mb": 5600}]}] * 1000)
+    monkeypatch.setattr(pb, "gpu_state", lambda: next(states))
+    monkeypatch.setattr(pb, "chats_active", lambda: ["c1"])
+    calls = []
+    watch = pb.Watch(7, lambda: calls.append("interrupt"))
+    watch.start()
+    for _ in range(100):
+        if watch.gpu_peak == 6100:
+            break
+        watch._halt.wait(0.05)
+    watch.stop()                                                       # join() must not trip on Thread internals
+    assert not watch.is_alive()
+    assert (watch.gpu_peak, watch.comfy_peak, watch.chat, calls) == (6100, 5600, True, ["interrupt"])
