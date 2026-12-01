@@ -10,6 +10,7 @@ The asynchronous session (CarlEgidClient, also AsyncCarlEgid) and the one-shot q
             ...
         await client.set_permission_mode("plan")              # from the next turn
         await client.interrupt()                              # POST /api/chat/{id}/stop (from another task)
+        result = await client.measure("Fix the test")         # one turn and its TurnResult (turn_result.py)
 
 Every call goes through the engine's HTTP API (a Transport: carlegid_client.CarlEgidClient by default, any object
 with request(method, path, body) and stream(path, body) in tests), so permissions, sandbox and network gate stay the
@@ -31,6 +32,7 @@ from carlegid_sdk.messages import Message, ResultCollector, parse_event
 from carlegid_sdk.options import PERMISSION_MODES, CarlEgidOptions
 from carlegid_sdk.permissions import DENY, decide
 from carlegid_sdk.tools import SdkMcpServer
+from carlegid_sdk.turn_result import TurnResult, turn_result
 
 _END = object()
 
@@ -64,6 +66,7 @@ class CarlEgidClient:
         self._interrupted = False
         self._connected = False
         self._own_servers: list[SdkMcpServer] = []
+        self.last_events: list[dict] = []                  # the raw events of the last turn (measure(), TurnResult)
 
     # -- life ---------------------------------------------------------------
 
@@ -139,6 +142,13 @@ class CarlEgidClient:
             result = message
         return result
 
+    async def measure(self, prompt: str, peak_vram_mb: int | None = None) -> TurnResult:
+        """One turn, then what it did: files changed, diff, tests run, resources (turn_result.py)."""
+        result = await self.ask(prompt)
+        wall_s = result.duration_s if result is not None else None
+        return await turn_result(self.transport, self.conversation_id or "", self.last_events, wall_s=wall_s,
+                                 peak_vram_mb=peak_vram_mb)
+
     def _mcp_configs(self) -> dict[str, dict]:
         return {name: server.config() if isinstance(server, SdkMcpServer) else dict(server)
                 for name, server in self.options.mcp_servers.items()}
@@ -163,10 +173,12 @@ class CarlEgidClient:
         body = options.body(prompt, self.conversation_id, self._mcp_configs())
         collector = ResultCollector(self.conversation_id)
         self._interrupted = False
+        self.last_events = []
         async for event in _events(self.transport, body):
             if event.get("type") == "permission_request":
                 await self._answer(event)                # the decision is in the event before it is counted
             collector.add(event)
+            self.last_events.append(event)
             if event.get("type") == "conversation":
                 self.conversation_id = collector.conversation_id
             message = parse_event(event, options.include_partial_messages)

@@ -296,6 +296,7 @@ class RunOptions:
     harness_profile: str | None = None         # full | lean for every turn (None = the engine's agent.harness)
     blueprints: bool | None = None             # blueprints A/B: True / False for every turn, None = agent.blueprints
     scenario: str | None = None                # P2-10: delegation | concurrent | turns30 (coding_bench_scenarios.py)
+    transport: str = "httpx"                   # httpx (reference) | sdk: the engine calls through carlegid_sdk
 
 
 def quality_extras(task: Task, work_dir: Path, diff_path: Path, python: Path | None, env: dict | None = None) -> dict:

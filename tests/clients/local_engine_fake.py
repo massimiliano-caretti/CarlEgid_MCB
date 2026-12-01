@@ -1,5 +1,6 @@
 """A fake CarlEgid engine for the client tests: HTTPS with a throwaway local authority (openssl), the routes the
-clients use to find it, trust it and sign in (health, the authority's certificate, login with an optional code)."""
+clients use to find it, trust it and sign in (health, the authority's certificate, login with an optional code).
+BenchEngine: plain HTTP, the routes of one scripted coding turn (the bench transports, the SDK's TurnResult)."""
 
 from __future__ import annotations
 
@@ -82,5 +83,108 @@ class Engine:
         self.url = f"https://127.0.0.1:{self.server.server_address[1]}"
 
     def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class BenchEngine:
+    """
+    A plain-HTTP fake engine with the routes a scripted coding turn uses (the coding bench's two transports, the SDK's
+    TurnResult): one chat "c1", its turn streamed from `script` (with hold=True the stream then waits for
+    POST /api/chat/c1/stop, or for close()), its Run page `view` (run "r1", source "store"), its trace files and
+    restore points. Every request is kept in `requests` as (method, path, body).
+    """
+
+    def __init__(self, script: list[dict], view: dict | None = None, traces: dict[str, bytes] | None = None,
+                 checkpoints: list[dict] | None = None, messages: list[dict] | None = None, hold: bool = False):
+        self.script, self.view, self.traces, self.hold = script, view, traces, hold
+        self.checkpoints = checkpoints or []
+        self.messages = messages or []
+        self.requests: list[tuple[str, str, object]] = []
+        self.released = threading.Event()
+        owner = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def _send(self, status: int, body, kind="application/json"):
+                data = body if isinstance(body, bytes) else json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def _body(self):
+                size = int(self.headers.get("Content-Length") or 0)
+                return json.loads(self.rfile.read(size)) if size else None
+
+            def _route(self, method: str):
+                body = self._body() if method in ("POST", "PATCH", "PUT") else None
+                path = self.path
+                owner.requests.append((method, path, body))
+                if path == "/api/chat" and method == "POST":
+                    return self._stream()
+                if path == "/api/version":
+                    return self._send(200, {"version": "G:001.0619"})
+                if path == "/api/chat/c1/stop":
+                    owner.released.set()
+                    return self._send(200, {"stopped": True})
+                if path == "/api/conversations" and method == "POST":
+                    return self._send(200, {"id": "c1"})
+                if path == "/api/conversations/c1" and method == "GET":
+                    return self._send(200, {"id": "c1", "messages": owner.messages})
+                if path == "/api/conversations/c1/checkpoints":
+                    return self._send(200, owner.checkpoints)
+                if path == "/api/runs/c1" and method == "GET":
+                    return self._send(200, {"runs": [{"id": "r1", "source": "store"}] if owner.view else []})
+                if path == "/api/runs/c1/run/r1":
+                    return self._send(200, owner.view) if owner.view else self._send(404, {"detail": "no run"})
+                if path == "/api/traces/c1":
+                    if owner.traces is None:
+                        return self._send(404, {"detail": "trace off"})
+                    return self._send(200, [{"name": name} for name in owner.traces])
+                if path.startswith("/api/traces/c1/") and owner.traces is not None:
+                    name = path.rsplit("/", 1)[1]
+                    if name in owner.traces:
+                        return self._send(200, owner.traces[name], "application/x-ndjson")
+                    return self._send(404, {"detail": "no such trace"})
+                return self._send(200, {"ok": True})
+
+            def _stream(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                self.close_connection = True
+                for event in owner.script:
+                    self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+                    self.wfile.flush()
+                if owner.hold:
+                    owner.released.wait(30)
+                    self.wfile.write(f"data: {json.dumps({'type': 'done'})}\n\n".encode())
+
+            def do_GET(self):                                   # noqa: N802
+                self._route("GET")
+
+            def do_POST(self):                                  # noqa: N802
+                self._route("POST")
+
+            def do_PATCH(self):                                 # noqa: N802
+                self._route("PATCH")
+
+            def do_PUT(self):                                   # noqa: N802
+                self._route("PUT")
+
+            def do_DELETE(self):                                # noqa: N802
+                self._route("DELETE")
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def close(self):
+        self.released.set()
         self.server.shutdown()
         self.server.server_close()

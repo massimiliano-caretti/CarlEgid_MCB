@@ -122,6 +122,11 @@ class CarlEgidClient:
             raw = response.read()
         return json.loads(raw) if raw else None
 
+    def download(self, path: str) -> bytes:
+        """GET a file route (a trace file, an export) and return its bytes as they are."""
+        with self._open("GET", path, None, timeout=self.timeout) as response:
+            return response.read()
+
     def stream(self, path: str, body: dict) -> Iterator[dict]:
         """POST to a streaming route and yield its Server-Sent Events as dicts."""
         with self._open("POST", path, body, timeout=None) as response:

@@ -58,6 +58,11 @@ def answers(client: httpx.Client, base: str, conversation_id: str, limit: int = 
         messages = client.get(f"{base}/api/conversations/{conversation_id}").json().get("messages") or []
     except (httpx.HTTPError, ValueError):
         return []
+    return answers_of(messages, limit)
+
+
+def answers_of(messages: list[dict], limit: int = 400) -> list[dict]:
+    """answers() from the chat's messages (any transport)."""
     found: list[dict] = []
     for message in messages:
         if message.get("role") == "user":

@@ -54,6 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--scenario", choices=("delegation", "concurrent", "turns30"),
                         help="P2-10 (scripts/bench/coding_bench_scenarios.py): the task delegated to a sub-agent, a "
                              "second client asking meanwhile, or 29 follow-up turns in the same chat (v2 / external)")
+    parser.add_argument("--transport", choices=("httpx", "sdk"), default="httpx",
+                        help="how the bench talks to the engine: httpx (default, the reference) or sdk (carlegid_sdk; "
+                             "the same rows, plus turn.json with the SDK's TurnResult in each task's artifacts)")
     parser.add_argument("--html", type=Path, metavar="FILE", help="write a small HTML report of this run (summaries + tasks)")
     parser.add_argument("--compare-only", action="store_true",
                         help="with --baseline: compare the latest run of --label (default: the latest run) without running")
