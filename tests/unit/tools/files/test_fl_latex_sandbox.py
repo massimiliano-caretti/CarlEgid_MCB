@@ -9,7 +9,7 @@ Wave 2, F-L (engine/tools/files/documents.py): model-written TeX reached LuaLaTe
   create_document   the PDF step (pandoc + lualatex) runs in the same sandbox; a font name with TeX special
                     characters (it reaches the LaTeX template raw through -V mainfont) is never used
   first compile     T20: a real Markdown -> PDF in an empty chat workspace with a system font builds the font cache
-                    there; the first and second compiles are timed and bounded
+                    there; the first and second compiles are timed and bounded (marked slow: --run-slow)
 """
 
 from __future__ import annotations
@@ -199,6 +199,9 @@ def pdf_fonts(pdf: Path) -> str:
     return subprocess.run([pdffonts, str(pdf)], capture_output=True, text=True, timeout=60).stdout
 
 
+# slow: two full pandoc + lualatex runs (about 20 s) with timing bounds, so the default run neither grows by them nor
+# fails on a busy machine; run with --run-slow
+@pytest.mark.slow
 @pytest.mark.skipif(not (HAS_LUALATEX and CAN_SANDBOX and PANDOC), reason="needs lualatex, pandoc and a working "
                     "bubblewrap")
 def test_markdown_to_pdf_with_a_system_font_first_compile_in_an_empty_workspace(services, monkeypatch):

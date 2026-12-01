@@ -17,6 +17,7 @@ folder, in `.texmf-var`, so each new chat builds it on its first PDF. This note 
   - it asserts that `.texmf-var` does not exist before the compile and is filled after it;
   - it asserts a PDF over 1 KB, and that pdffonts sees LiberationSerif embedded;
   - it then times a second compile in the same chat.
+  - it is marked `slow` (about 20 s, with timing bounds): the default run skips it; run it with `--run-slow`.
 
 ## Numbers
 
