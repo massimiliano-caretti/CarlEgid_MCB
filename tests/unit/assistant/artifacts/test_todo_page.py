@@ -110,3 +110,14 @@ def test_a_missing_list_is_said(service, tmp_path):
     with pytest.raises(todo_page.TodoMissing):
         todo_page.refresh(service, OWNER, tmp_path, path=tmp_path / "nothing.md")
     assert not (tmp_path / todo_page.STATE_FILE).exists()
+
+
+def test_two_refreshes_at_once_make_one_artifact(service, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    todo = tmp_path / "TODO_LIST.md"
+    todo.write_text(SAMPLE, encoding="utf-8")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        done = list(pool.map(lambda _: todo_page.refresh(service, OWNER, tmp_path, path=todo), range(4)))
+    assert len({result["artifact"]["id"] for result in done}) == 1
+    assert sum(result["created"] for result in done) == 1

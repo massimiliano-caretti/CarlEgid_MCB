@@ -35,9 +35,9 @@ def test_the_owner_refreshes_his_one_list(isolated_settings, tmp_path, monkeypat
         assert page.status_code == 200 and "Second <code>code</code>" in page.text
 
         services = app.state.services
-        bob = services.users.register("bob", "correct-horse-2", "Bob")
+        member = services.users.register("member1", "correct-horse-2", "Member")
         network = TestClient(app, client=LAN)
-        network.headers["Authorization"] = f"Bearer {services.users.create_session(bob['id'])}"
+        network.headers["Authorization"] = f"Bearer {services.users.create_session(member['id'])}"
         assert network.post("/api/artifact-todo", json={}).status_code == 403
 
         monkeypatch.setattr(todo_page, "TODO_FILE", tmp_path / "missing.md")

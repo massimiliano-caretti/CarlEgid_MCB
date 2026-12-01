@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ KIND = "tracker"
 ICON = "list"
 LABEL = "TODO_LIST.md"
 _PART = re.compile(r"^## \d+\.")
+_LOCK = threading.Lock()                # two refreshes at once (a double click) make one artifact, not two
 
 
 class TodoMissing(Exception):
@@ -99,6 +101,11 @@ def _current_body(service: Any, record: dict) -> str | None:
 def refresh(service: Any, user: Any, data_dir: Path, language: str = "", path: Path | None = None) -> dict[str, Any]:
     """Publishes (or makes) the owner's "What is left" artifact from TODO_LIST.md: {artifact (the owner's view),
     changed (a new version was published), created, items (how many)}. TodoMissing when the file cannot be read."""
+    with _LOCK:
+        return _refresh(service, user, data_dir, language, path)
+
+
+def _refresh(service: Any, user: Any, data_dir: Path, language: str, path: Path | None) -> dict[str, Any]:
     try:
         text = Path(path or TODO_FILE).read_text(encoding="utf-8")
     except OSError as error:
