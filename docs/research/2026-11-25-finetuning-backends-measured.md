@@ -265,3 +265,9 @@ The own backend passes when all four hold:
 3. **Loss:** the largest per-step difference from the same-session peft run is within the bench tolerance (0.05)
    in both runs.
 4. **Against the others in the same session:** faster than peft, liger and carlegid, with a lower torch peak.
+
+Method correction, made after the first own run and before any other (the target above is unchanged): the
+2026-11-30 Unsloth figure was measured with **25** measured steps (24,853 trained tokens), not 15. The first 15
+batches are longer than the 25-batch average (18,488 tokens in 15 steps), so a 15-step run is not the same work.
+Every run below uses 3 + 25 steps, as on 2026-11-30. The one 15-step run is reported apart. Each run starts from
+68 °C (the card did not cool to 60 °C between the other jobs sharing it); the SM clock is reported beside it.
