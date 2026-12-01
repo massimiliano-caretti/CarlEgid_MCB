@@ -147,7 +147,7 @@ class EditImageTool(Tool):
                 except (ValueError, TypeError, OSError) as exc:
                     return ToolResult.failure(str(exc))
                 mask_name = "placeholder"
-            # comfyui.edit_keep_unmasked (off by default): outside the area, the picture's own pixels
+            # comfyui.edit_keep_unmasked (on by default since F066's GPU runs): outside the area, the picture's own pixels
             keep = {"keep_unmasked": True} if mask_name and keep_unmasked else {}
             for number in range(variants):
                 if variants > 1:
