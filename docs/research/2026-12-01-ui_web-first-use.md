@@ -99,7 +99,17 @@ Staging run with `qwen3.5:4b`: see "Staging run" below.
 
 ## Staging run
 
-STAGING_RESULTS
+Not run yet. The staging lock was held by other agents' long staging runs (about fifteen runs queued on it) for
+the whole session; this run waited about 70 minutes and was then stopped, so it is queued for the free GPU:
+
+    CARLEGID_SCRATCH=<scratchpad> ~/miniforge3/envs/chatbot_llm/bin/python \
+        tests/interface/first_use_browser.py --out <scratchpad>/staging_t19 --lock-wait 9000
+
+It needs the staging lock (one copy on 8783-8785) and, for the scenarios, the GPU lock; about 15 minutes (the copy
+up in about 30 s, eight `qwen3.5:4b` turns, faster-whisper small and Vosk on the CPU), capped at 30. What it adds to
+the harness check is the model's part: a real plan from plan mode, a proposal distilled from a real chat, the model
+choosing `play_media` for a folder and a link, a description of the fake camera's frame, "Parigi" for the spoken
+question, a summary that speaks of the seal and the shed. Its results go here and in `<out>/first_use.json`.
 
 ## For the item-55 guided page: the owner's real camera and voice
 
