@@ -2100,6 +2100,7 @@ integrations:
     model: auto
     max_messages_per_minute: 6
     sync_timeout_ms: 30000
+    oauth_client_uri: ""                 # https page about CarlEgid, shown by the homeserver at "Sign in with the homeserver" (OAuth 2.0 / MAS; its access token is then renewed by itself); "" = only a pasted access token
   signal:                              # Signal through signal-cli (detected on PATH or cli_path; never installed)
     enabled: true
     cli_path: ""

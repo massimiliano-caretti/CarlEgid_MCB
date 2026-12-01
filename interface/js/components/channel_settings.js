@@ -35,6 +35,8 @@ const CHANNELS = {
     setup: mark("1. Create a Matrix account for CarlEgid (e.g. on matrix.org) and copy its access token (Element: Settings > Help & About). 2. Write the homeserver and paste the token (or set the environment variable {name}). 3. Start a direct chat WITHOUT encryption with that account."),
     secret: mark("Access token of CarlEgid's Matrix account"),
     options: [{ name: "homeserver", label: mark("Homeserver"), placeholder: "https://matrix.org" }],
+    // CN-8 2026-12-01: OAuth 2.0 device sign-in (MAS); the access token is then renewed with a refresh token
+    signIn: mark("Homeservers with the Matrix Authentication Service (e.g. matrix.org) can sign in instead of pasting a token: their access tokens expire and CarlEgid renews them by itself."),
   },
   signal: {
     setup: mark("CarlEgid uses signal-cli with a number of its own: register it (signal-cli -a +NUMBER register, then verify) or link it to an account (signal-cli link -n CarlEgid), then write the number here."),
@@ -131,8 +133,28 @@ function renderChannel(status, client, codes, refresh) {
       if (done) { showToast(t("Saved")); refresh(); }
     } });
     box.append(el("div.form-row", {}, [secret, save]));
+    if (info.signIn) {
+      const signIn = el("button.button.small", { text: t("Sign in with the homeserver"), onclick: async () => {
+        signIn.disabled = true;
+        const options = Object.fromEntries(fields.map(([option, input]) => [option.name, input.value.trim()]));
+        const done = await call(() => client.configureChannel(status.name, null, { ...options, login: "oauth" }));
+        signIn.disabled = false;
+        if (done) refresh();
+      } });
+      box.append(el("p.muted", { text: t(info.signIn) }), el("div.form-row", {}, [signIn]));
+    }
     return box;
   };
+  if (status.login) {             // a homeserver sign-in waiting for the owner's approval in the browser
+    const url = status.login.verification_uri_complete || status.login.verification_uri;
+    card.append(el("p", { text: t("Open {url} and approve the sign-in with the code {code}. This page updates by itself.", { url, code: status.login.user_code }) }),
+      el("div.form-row", {}, [
+        el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: url }),
+        el("code", { text: status.login.user_code, style: "font-size:1.4em;letter-spacing:2px" }),
+      ]));
+    setTimeout(() => { if (card.isConnected) refresh(); }, 5000);
+  }
+  if (status.login_error) card.append(el("p.error-box", { text: status.login_error }));
   if (!status.configured) {
     card.append(form());
     return card;
