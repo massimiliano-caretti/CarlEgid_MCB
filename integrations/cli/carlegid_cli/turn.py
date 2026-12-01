@@ -488,21 +488,34 @@ def run_turn(client: EngineClient, body: dict, options: TurnOptions,
     return result
 
 
-def tty_prompter() -> Prompter | None:
-    """Reads the answers from the controlling terminal (works even when stdin is a pipe)."""
+def tty_prompter(device: str = "/dev/tty") -> Prompter | None:
+    """
+    Reads the answers from the controlling terminal (works even when stdin is a pipe). The terminal is opened twice,
+    once to read and once to write: a terminal cannot seek, so Python refuses to open it "r+" in text mode
+    (io.UnsupportedOperation, an OSError), and every question was silently treated as "no terminal" (2026-12-01).
+    """
     try:
-        tty = open("/dev/tty", "r+", encoding="utf-8")       # noqa: SIM115 - kept open for the whole run
+        reader = open(device, encoding="utf-8")                # noqa: SIM115 - kept open for the whole run
     except OSError:
+        return None
+    try:
+        writer = open(device, "w", encoding="utf-8")           # noqa: SIM115 - kept open for the whole run
+    except OSError:
+        reader.close()
         return None
 
     def prompt(question: str) -> str | None:
         try:
-            tty.write(question)
-            tty.flush()
-            line = tty.readline()
+            writer.write(question)
+            writer.flush()
+            line = reader.readline()
             return line if line else None
         except KeyboardInterrupt:
-            tty.write("\n")
+            try:
+                writer.write("\n")
+                writer.flush()
+            except OSError:
+                pass
             return None
         except OSError:
             return None
