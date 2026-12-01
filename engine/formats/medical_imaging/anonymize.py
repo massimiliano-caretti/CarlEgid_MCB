@@ -460,8 +460,8 @@ MIN_BINARY_NEEDLE = 4                     # shorter values match unparsed bytes 
 
 
 def _tokens(text: str) -> set[str]:
-    """A text value and its words (split on anything but letters, digits, _ . -: "Smith's" -> Smith, "Doe^John" ->
-    Doe, John; "TOSHIBA_MEC" stays one word)."""
+    """A text value and its words (split on anything but letters, digits, _ . -: "Family^Given" -> Family, Given,
+    "Family's" -> Family; "TOSHIBA_MEC" stays one word)."""
     import re
 
     return {text, *(word for word in re.split(r"[^\w.\-]+", text) if word)}

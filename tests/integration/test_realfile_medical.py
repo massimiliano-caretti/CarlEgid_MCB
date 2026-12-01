@@ -319,11 +319,11 @@ def test_verify_finds_planted_identifiers_and_ignores_coincidences(tmp_path):
 
     report = anonymized([SAMPLES / "CT_small.dcm"], tmp_path / "out")
     clean = report.written[0]
-    assert verify([clean], {"Smithson", "1.2.3.4.5.6", "TOSHIBA"}) == []
+    assert verify([clean], {"Qwertyzx", "1.2.3.4.5.6", "TOSHIBA"}) == []
     planted = {
-        "kept text": lambda ds: setattr(ds, "Manufacturer", "Smithson's scanner"),
+        "kept text": lambda ds: setattr(ds, "Manufacturer", "Qwertyzx's scanner"),
         "a UID": lambda ds: setattr(ds, "FrameOfReferenceUID", "1.2.3.4.5.6"),
-        "unknown bytes": lambda ds: ds.add_new(0x00209999, "UN", b"xxSmithsonxx"),
+        "unknown bytes": lambda ds: ds.add_new(0x00209999, "UN", b"xxQwertyzxxx"),
         "file meta": lambda ds: setattr(ds.file_meta, "ImplementationClassUID", "1.2.3.4.5.6"),
     }
     for number, (what, plant) in enumerate(planted.items()):
@@ -331,7 +331,7 @@ def test_verify_finds_planted_identifiers_and_ignores_coincidences(tmp_path):
         plant(copy)
         target = tmp_path / f"planted{number}.dcm"
         copy.save_as(target)
-        assert verify([target], {"Smithson", "1.2.3.4.5.6"}), what
+        assert verify([target], {"Qwertyzx", "1.2.3.4.5.6"}), what
     copy = read(clean)
     copy.Manufacturer = "TOSHIBA_MEC"
     copy.PatientName = "Anonymous^1"
