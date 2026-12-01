@@ -151,21 +151,15 @@ class Plan:
 
 
 def _site_packages(python: Path) -> list[Path]:
-    """The interpreter's site-packages. A virtual environment (pyvenv.cfg beside its bin/) has its own, even though
-    its bin/python is a symlink to the base interpreter (uv / venv): resolving the link first would read the base's
-    packages instead (the case of Unsloth Studio's environment); the base's are added only when the venv includes
-    them. A conda environment linked as a whole (the carlegid_* ones) is resolved as before."""
-    def found(prefix: Path) -> list[Path]:
-        return [Path(p) for p in glob.glob(str(prefix / "lib" / "python3*" / "site-packages"))]
-    venv = Path(os.path.abspath(python)).parent.parent
-    config = venv / "pyvenv.cfg"
-    if config.is_file():
-        text = config.read_text(encoding="utf-8", errors="replace").lower()
-        system = re.search(r"include-system-site-packages\s*=\s*true", text) is not None
-        base = python.resolve().parent.parent if python.exists() and system else None
-        return found(venv) + (found(base) if base is not None and base != venv else [])
-    prefix = python.resolve().parent.parent if python.exists() else python.parent.parent
-    return found(prefix)
+    """A venv's own site-packages (its bin/python links to the base interpreter: Unsloth Studio's env), the base's
+    too when the venv includes them; else the resolved environment's (conda environments linked as a whole)."""
+    venv, prefixes = Path(os.path.abspath(python)).parent.parent, []
+    if (venv / "pyvenv.cfg").is_file():
+        text = (venv / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace").lower()
+        prefixes = [venv] + ([python.resolve().parent.parent] if python.exists() and
+                             re.search(r"include-system-site-packages\s*=\s*true", text) else [])
+    prefixes = prefixes or [python.resolve().parent.parent if python.exists() else python.parent.parent]
+    return [Path(p) for prefix in dict.fromkeys(prefixes) for p in glob.glob(str(prefix / "lib" / "python3*" / "site-packages"))]
 
 
 def package_versions(python: str, names: tuple[str, ...] = (*REQUIRED, "bitsandbytes", *OPTIONAL_PACKAGES)
