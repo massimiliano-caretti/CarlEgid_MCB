@@ -16,6 +16,14 @@ from engine.core.ids import new_id, utc_now_iso
 class CollectionsMixin:
     """Collections: named groups of sources, shared with members, with excluded files."""
 
+    # (user id, collection row) -> may this account use this collection another account shared with it: the limit of
+    # its groups (FEAT-19, engine/security/auth/user_groups.collection_gate, wired by services). None: no limit.
+    collection_gate = None
+
+    def _usable(self, user_id: str | None, row: dict) -> bool:
+        gate = self.collection_gate
+        return gate is None or row.get("user_id") == user_id or bool(gate(user_id, row))
+
     # ------------------------------------------------------------------ #
     # Collections ("Home", "Work", "Papers"...): named groups of sources a chat can select
     # ------------------------------------------------------------------ #
@@ -38,10 +46,17 @@ class CollectionsMixin:
         shared = [dict(row) for row in self._db.query(
             """SELECT c.* FROM knowledge_collections c JOIN knowledge_collection_members m ON m.collection_id = c.id
                WHERE m.user_id = ? ORDER BY c.name COLLATE NOCASE""", (user_id,))] if user_id else []
+        shared = [row for row in shared if self._usable(user_id, row)]          # the account's groups' limit
         sources = self._collection_rows([c["id"] for c in own + shared])
         result = [{**row, "source_ids": sources.get(row["id"], []), "members": self.collection_members(row["id"])} for row in own]
         result += [{**row, "source_ids": sources.get(row["id"], []), "shared_by": row["user_id"]} for row in shared]
         return result
+
+    def shared_collections(self) -> list[dict[str, Any]]:
+        """Every collection shared with at least one other account (id, name, user_id): what a group can limit."""
+        return [dict(row) for row in self._db.query(
+            """SELECT DISTINCT c.id, c.name, c.user_id FROM knowledge_collections c
+               JOIN knowledge_collection_members m ON m.collection_id = c.id ORDER BY c.name COLLATE NOCASE""")]
 
     def get_collection(self, collection_id: str | None, user_id: str | None) -> dict[str, Any] | None:
         if not collection_id:
@@ -50,14 +65,15 @@ class CollectionsMixin:
         return dict(rows[0]) if rows else None
 
     def collection_for_user(self, collection_id: str | None, user_id: str | None) -> dict[str, Any] | None:
-        """A collection the user may search: their own, or one shared with them (its user_id is the owner)."""
+        """A collection the user may search: their own, or one shared with them (its user_id is the owner) that the
+        groups of the user do not leave out (collection_gate)."""
         own = self.get_collection(collection_id, user_id)
         if own or not collection_id or user_id is None:
             return own
         rows = self._db.query(
             """SELECT c.* FROM knowledge_collections c JOIN knowledge_collection_members m ON m.collection_id = c.id
                WHERE c.id = ? AND m.user_id = ?""", (collection_id, user_id))
-        return dict(rows[0]) if rows else None
+        return dict(rows[0]) if rows and self._usable(user_id, dict(rows[0])) else None
 
     def update_collection(self, collection_id: str, user_id: str | None, **fields: Any) -> dict[str, Any] | None:
         """Description, standing instructions (added to the turns of the chats that select it) and preferred model."""

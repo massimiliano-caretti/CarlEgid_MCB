@@ -73,6 +73,95 @@ def test_groups_limit_only_what_they_list(isolated_settings):
         assert client.delete(f"/api/groups/{group['id']}").json() == {"removed": True}
 
 
+def test_groups_limit_the_shared_collections_at_listing_and_at_search(isolated_settings):
+    """Two groups and collections the owner shares: a limited account lists and searches only the shared collections
+    its groups allow (the union), never another account's collection it was not shared; its own collections are never
+    limited; an account whose groups list no collection keeps every share; the owner is never limited."""
+    from engine.main import create_app
+    from engine.knowledge.knowledge_index import chat_search_scope
+
+    with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
+        services = client.app.state.services
+        knowledge = services.knowledge
+        assert knowledge is not None and knowledge.collection_gate is not None              # wired by services
+        boss = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()["user"]
+        anna = client.post("/api/auth/register", json={"username": "anna", "password": "password123"}).json()["user"]
+        marco = client.post("/api/auth/register", json={"username": "marco", "password": "password123"}).json()["user"]
+        first = knowledge.create_collection("Handbook", boss["id"])
+        second = knowledge.create_collection("Budget", boss["id"])
+        private = knowledge.create_collection("Private", boss["id"])
+        own = knowledge.create_collection("Anna notes", anna["id"])
+        for collection in (first, second):
+            for member in (anna, marco):
+                knowledge.add_collection_member(collection["id"], member["id"], boss["id"])
+
+        def names(user):
+            return sorted(c["name"] for c in knowledge.list_collections(user["id"]))
+
+        assert names(anna) == ["Anna notes", "Budget", "Handbook"]                           # no group: every share
+        readers = client.post("/api/groups", json={"name": "Readers"}).json()
+        everyone = client.post("/api/groups", json={"name": "Everyone"}).json()
+        client.put(f"/api/groups/{readers['id']}", json={"members": [anna["id"]],
+                                                         "grants": {"collection": [first["id"]]}})
+        client.put(f"/api/groups/{everyone['id']}", json={"members": [anna["id"], marco["id"]],
+                                                          "grants": {"model": ["small:1b"]}})
+        assert names(anna) == ["Anna notes", "Handbook"]                                     # her own is never limited
+        assert names(marco) == ["Budget", "Handbook"]                                        # lists no collection
+        assert knowledge.collection_for_user(second["id"], anna["id"]) is None
+        assert knowledge.collection_source_ids(second["id"], anna["id"]) is None            # searches her own, not it
+        assert knowledge.collection_for_user(first["id"], anna["id"])["name"] == "Handbook"
+        assert knowledge.collection_for_user(own["id"], anna["id"])["name"] == "Anna notes"
+        assert chat_search_scope(services, {"knowledge_collection": second["id"]}, anna["id"]) == \
+            (anna["id"], None, second["id"])                                                 # not the owner's documents
+        assert chat_search_scope(services, {"knowledge_collection": first["id"]}, anna["id"]) == \
+            (boss["id"], None, first["id"])
+        assert knowledge.collection_for_user(private["id"], anna["id"]) is None              # never shared with her
+        client.put(f"/api/groups/{everyone['id']}", json={"grants": {"collection": [second["id"]]}})
+        assert names(anna) == ["Anna notes", "Budget", "Handbook"]                           # the union of her groups
+        assert names(marco) == ["Budget"]
+        assert names(boss) == ["Budget", "Handbook", "Private"]                              # the owner: never limited
+        listing = client.get("/api/groups").json()
+        assert [(c["name"], c["owner"]) for c in listing["collections"]] == [("Budget", "boss"), ("Handbook", "boss")]
+        assert sorted(next(g for g in listing["groups"] if g["name"] == "Readers")["grants"]["collection"]) == \
+            [first["id"]]
+
+
+def test_a_shared_owners_other_collections_are_not_reachable_by_name(monkeypatch):
+    """search_documents in a chat that searches a collection someone shared: a name of another collection of theirs,
+    never shared, is refused like a missing one (and the error lists only what this account may use)."""
+    import asyncio
+
+    from engine.tools.framework.base import ToolContext
+    from engine.tools.personal import knowledge as knowledge_tool
+
+    class Knowledge:
+        def has_sources(self, user_id):
+            return True
+
+        def find_collection(self, name, user_id):
+            return {"id": "c-private", "user_id": user_id, "name": name} if user_id == "boss" else None
+
+        def collection_for_user(self, collection_id, user_id):
+            return {"id": collection_id, "user_id": "boss"} if collection_id == "c-shared" else None
+
+        def list_collections(self, user_id):
+            return [{"name": "Shared one"}] if user_id == "anna" else [{"name": "Private"}, {"name": "Shared one"}]
+
+    monkeypatch.setattr(knowledge_tool, "chat_search_scope", lambda services, conversation, user_id:
+                        ("boss", None, "c-shared"))
+    services = SimpleNamespace(knowledge=Knowledge(), conversations=SimpleNamespace(get_conversation=lambda _id: {}))
+
+    async def emit(event):
+        pass
+
+    context = ToolContext(conversation_id="c1", model_name="m", services=services, emit=emit, user_id="anna",
+                          restricted=False)
+    tool = knowledge_tool.SearchDocumentsTool()
+    result = asyncio.run(tool.run({"query": "salaries", "collection": "Private"}, context))
+    assert not result.ok and "no collection named 'Private'" in result.output
+    assert "(collections: Shared one)" in result.output
+
+
 def test_the_model_menu_shows_a_group_only_its_models():
     from engine.api.routes.system.models import _for
     from engine.security.auth.access_policy import Access

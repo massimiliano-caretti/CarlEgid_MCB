@@ -176,8 +176,10 @@ class SearchDocumentsTool(Tool):
         requested = str(arguments.get("collection") or "").strip()
         if requested and not only_source:
             found = knowledge.find_collection(requested, owner)
+            if found and owner != context.user_id and not knowledge.collection_for_user(found["id"], context.user_id):
+                found = None                                 # another account's collection not shared with this one
             if not found:
-                names = ", ".join(c["name"] for c in knowledge.list_collections(owner)) or "none"
+                names = ", ".join(c["name"] for c in knowledge.list_collections(context.user_id)) or "none"
                 return ToolResult.failure(f"no collection named '{requested}' (collections: {names})")
             collection_id = found["id"]
         query = str(arguments.get("query", "")).strip()
