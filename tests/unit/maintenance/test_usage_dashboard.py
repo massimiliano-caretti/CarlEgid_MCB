@@ -40,7 +40,7 @@ def test_tokens_per_model_and_user_with_prices(tmp_path):
     assert models["qwen3.5:9b"]["prompt_tokens"] == 8000 and summary["totals"]["cost"] == 4.5
     users = {row["user_id"]: row for row in summary["per_user"]}
     assert users["u1"] == {"user_id": "u1", "name": "Anna B.", "turns": 2, "chats": 1, "prompt_tokens": 1_005_000,
-                           "output_tokens": 100_700, "cost": 4.5}
+                           "output_tokens": 100_700, "cost": 4.5, "groups": []}
     assert users[None]["cost"] is None and users[None]["turns"] == 1
     mine = stats.summary("u1", 30)
     assert mine["per_user"] == [] and mine["totals"]["cost"] is None              # no price set: no cost
@@ -132,3 +132,58 @@ def test_the_sub_agents_telemetry_per_agent(tmp_path):
     assert reviewer["prompt_tokens"] == 200 and reviewer["output_tokens"] == 40
     everyone = stats.summary(None, all_users=True)["per_agent"]
     assert [row["agent"] for row in everyone] == ["reviewer", "researcher"]
+
+
+def test_usage_per_group_and_the_group_filter(tmp_path):
+    """FEAT-21 by group: one row per group (a member of two groups counts in both, marked), the groups of each
+    account, a group filter that keeps that group's members in every figure, a group with no turns kept."""
+    database, stats = _stats(tmp_path)
+    with database.transaction() as conn:
+        conn.executemany("INSERT INTO users (id, username, display_name, password_hash, created_at) VALUES "
+                         "(?, ?, ?, 'x', '2026-01-01')", [("u2", "acct2", "Account 2"), ("u3", "acct3", "Account 3")])
+        conn.executemany("INSERT INTO user_groups (id, name, created_at) VALUES (?, ?, '2026-01-01')",
+                         [("g1", "lab"), ("g2", "office"), ("g3", "empty")])
+        conn.executemany("INSERT INTO user_group_members (group_id, user_id) VALUES (?, ?)",
+                         [("g1", "u1"), ("g1", "u2"), ("g2", "u2"), ("g2", "u3")])
+    _turn(stats, "c1", "u1", "claude-sonnet", 1_000_000, 0)          # 3.0 USD
+    _turn(stats, "c2", "u2", "qwen3.5:9b", 100, 10)
+    _turn(stats, "c2", "u2", "claude-sonnet", 0, 100_000)            # 1.5 USD, same chat
+    _turn(stats, "c3", "u3", "qwen3.5:9b", 50, 5)
+    _turn(stats, "c4", None, "qwen3.5:9b", 7, 1)                    # this computer: in no group
+    summary = stats.summary(None, 30, all_users=True, prices=PRICES)
+    assert [group["name"] for group in summary["groups"]] == ["empty", "lab", "office"]
+    groups = {row["name"]: row for row in summary["per_group"]}
+    assert groups["lab"] == {"group_id": "g1", "name": "lab", "members": 2, "shared_members": 1, "active_accounts": 2,
+                             "chats": 2, "turns": 3, "prompt_tokens": 1_000_100, "output_tokens": 100_010, "cost": 4.5}
+    assert groups["office"]["turns"] == 3 and groups["office"]["chats"] == 2 and groups["office"]["cost"] == 1.5
+    assert groups["office"]["shared_members"] == 1 and groups["office"]["prompt_tokens"] == 150
+    assert groups["empty"]["members"] == 0 and groups["empty"]["turns"] == 0 and groups["empty"]["cost"] is None
+    users = {row["user_id"]: row for row in summary["per_user"]}
+    assert users["u2"]["groups"] == ["lab", "office"] and users["u1"]["groups"] == ["lab"] and users[None]["groups"] == []
+    assert summary["totals"]["turns"] == 5 and summary["group"] is None
+
+    office = stats.summary(None, 30, all_users=True, prices=PRICES, group_id="g2")
+    assert office["group"] == "g2" and office["totals"]["turns"] == 3 and office["totals"]["cost"] == 1.5
+    assert {row["user_id"] for row in office["per_user"]} == {"u2", "u3"}
+    assert [row["name"] for row in office["per_group"]] == ["office"] and len(office["groups"]) == 3
+    assert sum(day["turns"] for day in office["per_day"]) == 3
+    assert stats.summary(None, 30, all_users=True, group_id="nope")["totals"]["turns"] == 0
+    mine = stats.summary("u1", 30, group_id="g2")                     # not the owner's view: the filter is ignored
+    assert mine["group"] is None and mine["totals"]["turns"] == 1 and mine["per_group"] == [] and mine["groups"] == []
+
+
+def test_the_route_filters_by_group_for_the_owner_only(isolated_settings):
+    from fastapi.testclient import TestClient
+
+    from engine.main import create_app
+
+    with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
+        services = client.app.state.services
+        with services.database.transaction() as conn:
+            conn.execute("INSERT INTO user_groups (id, name, created_at) VALUES ('g1', 'lab', '2026-01-01')")
+        _turn(services.usage, "c1", None, "qwen3.5:9b", 10, 1)
+        everything = client.get("/api/stats?days=7&scope=all").json()
+        assert everything["groups"] == [{"id": "g1", "name": "lab"}] and everything["per_group"][0]["members"] == 0
+        lab = client.get("/api/stats?days=7&scope=all&group=g1").json()
+        assert lab["group"] == "g1" and lab["totals"]["turns"] == 0 and everything["totals"]["turns"] == 1
+        assert client.get("/api/stats?days=7&group=g1").json()["group"] is None

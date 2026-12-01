@@ -530,7 +530,10 @@ export class EngineClient {
     return this.request("/api/packages/inspect", { method: "POST", body: form });
   }
   installPackage(reviewId, items) { return this.request("/api/packages/install", { method: "POST", body: { review_id: reviewId, items } }); }
-  stats(days = 30, scope = "mine") { return this.request(`/api/stats?days=${days}&scope=${scope}`); }
+  stats(days = 30, scope = "mine", group = "") {
+    const filter = group ? `&group=${encodeURIComponent(group)}` : "";
+    return this.request(`/api/stats?days=${days}&scope=${scope}${filter}`);
+  }
 
   // --------------------------------------------------------------- web push
   pushKey() { return this.request("/api/push/key"); }

@@ -5807,8 +5807,11 @@ export type UpdateStatus = {
 export type UsageStatistics = {
   benchmark: Array<Record<string, any>>;
   days: number;
+  group?: string | null;
+  groups?: Array<Record<string, any>>;
   per_agent?: Array<Record<string, any>>;
   per_day: Array<Record<string, any>>;
+  per_group?: Array<Record<string, any>>;
   per_model: Array<Record<string, any>>;
   per_user?: Array<Record<string, any>>;
   tools: Array<Record<string, any>>;

@@ -216,9 +216,10 @@ async def language_servers(services: ConversationStorage = Depends(get_services)
 
 
 @router.get("/stats", **typed(UsageStatistics))
-async def usage_statistics(days: int = 30, scope: str = "mine", access: Access = Depends(get_access),
+async def usage_statistics(days: int = 30, scope: str = "mine", group: str = "", access: Access = Depends(get_access),
                            services: ChatActivity = Depends(get_services)):
-    """Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history."""
+    """Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history and the
+    groups of accounts; `group` (scope=all) keeps the members of one group."""
     import asyncio
 
     from engine.core.settings import integration_options
@@ -226,7 +227,7 @@ async def usage_statistics(days: int = 30, scope: str = "mine", access: Access =
     everyone = scope == "all" and access.owner
     prices = integration_options(services.settings, "usage_prices").get("models") or {}
     return await asyncio.to_thread(services.usage.summary, access.user_id, days, everyone,
-                                   prices if isinstance(prices, dict) else {})
+                                   prices if isinstance(prices, dict) else {}, group[:64] or None)
 
 
 # --------------------------------------------------------------------------- #

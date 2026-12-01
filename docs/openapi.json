@@ -24544,6 +24544,26 @@
       "title": "Days",
       "type": "integer"
      },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "groups": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
      "per_agent": {
       "default": [],
       "items": {
@@ -24559,6 +24579,15 @@
        "type": "object"
       },
       "title": "Per Day",
+      "type": "array"
+     },
+     "per_group": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Per Group",
       "type": "array"
      },
      "per_model": {
@@ -57094,7 +57123,7 @@
   },
   "/api/stats": {
    "get": {
-    "description": "Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history.",
+    "description": "Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history and the\ngroups of accounts; `group` (scope=all) keeps the members of one group.",
     "operationId": "usage_statistics_api_stats_get",
     "parameters": [
      {
@@ -57114,6 +57143,16 @@
       "schema": {
        "default": "mine",
        "title": "Scope",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "group",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Group",
        "type": "string"
       }
      }
