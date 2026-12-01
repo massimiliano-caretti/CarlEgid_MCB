@@ -130,6 +130,20 @@ def test_an_edit_strength_of_zero_is_the_lightest_change_not_the_default(sent, t
     assert sampler["denoise"] == denoise
 
 
+@pytest.mark.parametrize(("keep", "region", "composited"), [(False, [10, 10, 50, 50], False), (True, None, False),
+                                                            (True, [10, 10, 50, 50], True)])
+def test_edit_keep_unmasked_composites_only_an_area_edit_when_switched_on(sent, tmp_path, keep, region, composited):
+    picture = tmp_path / "in.png"
+    from PIL import Image
+    Image.new("RGB", (64, 64), "white").save(picture)
+    context = _context("rendi il cielo rosso", tmp_path)
+    context.services.settings.comfyui.edit_keep_unmasked = keep
+    arguments = {"path": str(picture), "prompt": "red sky", **({"region": region} if region else {})}
+    asyncio.run(EditImageTool().run(arguments, context))
+    classes = [node["class_type"] for node in sent["workflows"][0].values()]
+    assert ("ImageCompositeMasked" in classes) is composited
+
+
 def test_the_api_revises_a_photo_prompt_only(monkeypatch):
     monkeypatch.setitem(photo_style._VRAM, "total", 8192)
     services = SimpleNamespace(settings=SimpleNamespace(comfyui=SimpleNamespace(image_model=dict(FLUX3),

@@ -122,6 +122,7 @@ class EditImageTool(Tool):
             return ToolResult.failure("strength must be a number from 0.05 to 1 and variants a whole number")
         services: SettingsView = context.services
         config = services.settings.comfyui.image_model
+        keep_unmasked = bool(getattr(services.settings.comfyui, "edit_keep_unmasked", False))
         # A photo edit (photo_style.py): photo words in the prompt, the photo preset's steps and pixels; else as before
         photo = await photo_style.plan_for(context, prompt, config, edit=True)
         megapixels = {}
@@ -146,11 +147,13 @@ class EditImageTool(Tool):
                 except (ValueError, TypeError, OSError) as exc:
                     return ToolResult.failure(str(exc))
                 mask_name = "placeholder"
+            # comfyui.edit_keep_unmasked (off by default): outside the area, the picture's own pixels
+            keep = {"keep_unmasked": True} if mask_name and keep_unmasked else {}
             for number in range(variants):
                 if variants > 1:
                     await context.status(msg("Image editing: version {number}/{total}", number=number + 1, total=variants))
                 workflow = build_image_edit_workflow(config, prompt, "placeholder", strength, mask_name,
-                                                     seed=random_seed(), **megapixels)
+                                                     seed=random_seed(), **megapixels, **keep)
                 produced += await run_comfy_workflow(context, workflow, uploads=uploads)
         if not produced:
             return ToolResult.failure("ComfyUI produced no images")
