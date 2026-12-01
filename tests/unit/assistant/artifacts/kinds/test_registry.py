@@ -13,7 +13,7 @@ from engine.assistant.artifacts.kinds.base import ASSETS, Kind
 
 def test_registry_lists_the_kinds():
     assert set(kinds.KINDS) == {"document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code",
-                                 "spreadsheet", "whiteboard", "voice"}
+                                 "spreadsheet", "whiteboard", "voice", "tracker"}
     for name, kind in kinds.KINDS.items():
         assert isinstance(kind, Kind) and kind.name == name and kind.entry and kind.exports
         assert "html" in kind.exports

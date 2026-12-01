@@ -598,6 +598,15 @@ export type ArtifactSource = {
   [key: string]: any;
 };
 
+/** The owner's "What is left" page refreshed from TODO_LIST.md (engine/assistant/artifacts/todo_page.py). */
+export type ArtifactTodo = {
+  artifact: Artifact;
+  changed: boolean;
+  created: boolean;
+  items: number;
+  [key: string]: any;
+};
+
 export type ArtifactVersion = {
   author: string;
   author_id?: any;
@@ -5545,6 +5554,11 @@ export type TestBody = {
   headers?: Record<string, any>;
   transport?: string;
   url: string;
+  [key: string]: any;
+};
+
+export type TodoBody = {
+  language?: string;
   [key: string]: any;
 };
 

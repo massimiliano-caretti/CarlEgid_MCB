@@ -6,7 +6,7 @@ file types an artifact may hold. store.py imports them from here (and they stay 
 from __future__ import annotations
 
 KINDS = ("page", "document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code", "spreadsheet",
-         "whiteboard", "voice")
+         "whiteboard", "voice", "tracker")
 DEFAULT_KIND = "page"
 PRIVATE, SHARED = "private", "shared"
 VISIBILITIES = (PRIVATE, SHARED)

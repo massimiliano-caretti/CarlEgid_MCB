@@ -3212,6 +3212,8 @@ interface:
                                        # (proposes models + `ollama pull` commands to copy; never downloads anything)
   memory_clock: true                   # chat bar: minutes the model stays loaded + chat warm/cold (read-only, never loads)
   html_preview_network: false          # HTML previews (canvas, generated .html/.svg) without network access; true = allowed (the canvas also has a per-preview switch)
+  artifact_list_guess: false           # an artifact asked for as a list (lista, elenco, checklist...) with no other kind
+                                       # named is made as a tracker (a filterable list page); false = no kind guessed, as before
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds

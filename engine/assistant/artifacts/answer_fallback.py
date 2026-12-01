@@ -11,7 +11,9 @@ After the loop of a turn with an artifact intent (turn_intent.py) that ended wit
                              the words (pick()): markdown -> document / slides (a Markdown table also a sheet), csv /
                              tsv -> spreadsheet / dashboard, mermaid, jsx / tsx (or js with export default) -> react,
                              svg (or xml with <svg) -> svg, html -> page, 'note: / box: / arrow:' lines -> whiteboard,
-                             any code -> code; no fence: one Markdown table for a sheet, such lines for a board
+                             a list of 3 items or more (markdown or no language) -> tracker when a list was asked for,
+                             any code -> code; no fence: one Markdown table for a sheet, such lines for a board, the
+                             list's lines (with their headings) for a tracker
 
 It is published with author "assistant" and the label "From the answer"; the answer gets the same chat card as
 artifact_publish (common.card) and one short line ("I made the artifact ..."), both saved on the answer. A turn whose
@@ -37,13 +39,16 @@ _MD_TABLE = re.compile(r"(?:^[ \t]*\|.*\|[ \t]*\n){2,}", re.M)
 _MD_RULE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$", re.M)
 _BOARD_LINE = re.compile(r"^\s*(?:title|note(?: \w+)?|box|circle|text|arrow|line)\s*:.+$", re.I | re.M)
 _HEADING = re.compile(r"^\s*#{1,3}\s+(.+?)\s*#*\s*$", re.M)
+_LIST_ITEM = re.compile(r"^\s{0,3}(?:\d{1,6}[.)]|[-*+])\s+\S", re.M)
+_LIST_HEADING = re.compile(r"^\s{0,3}#{1,4}\s+\S")
 MIN_BOARD_LINES = 3
+MIN_LIST_ITEMS = 3
 MAX_TITLE = 80
 PUBLISH = "artifact_publish"
 
 PATHS = {"spreadsheet": "sheet.csv", "dashboard": "data.csv", "document": "index.md", "slides": "slides.md",
          "mermaid": "diagram.mmd", "react": "App.jsx", "svg": "image.svg", "page": "index.html",
-         "whiteboard": "board.txt"}
+         "whiteboard": "board.txt", "tracker": "tracker.md"}
 CODE_EXTENSIONS = {"python": "py", "py": "py", "javascript": "js", "js": "js", "typescript": "ts", "ts": "ts",
                    "bash": "sh", "sh": "sh", "shell": "sh", "c++": "cpp", "cpp": "cpp", "c": "c", "java": "java",
                    "go": "go", "rust": "rs", "rs": "rs", "ruby": "rb", "php": "php", "sql": "sql", "r": "r",
@@ -57,8 +62,9 @@ def _fits(language: str, body: str) -> list[str]:
     table = bool(_MD_RULE.search(body))
     if len(_BOARD_LINE.findall(body)) >= MIN_BOARD_LINES:
         return ["whiteboard"]
+    listed = len(_LIST_ITEM.findall(body)) >= MIN_LIST_ITEMS
     if lang in ("markdown", "md"):
-        return ["document", "slides", *(["spreadsheet", "dashboard"] if table else [])]
+        return ["document", "slides", *(["tracker"] if listed else []), *(["spreadsheet", "dashboard"] if table else [])]
     if lang in ("csv", "tsv"):
         return ["spreadsheet", "dashboard"]
     if lang == "mermaid":
@@ -71,7 +77,7 @@ def _fits(language: str, body: str) -> list[str]:
         return ["page", "code"]
     if not lang and table:
         return ["spreadsheet", "dashboard", "document"]
-    return ["code"]
+    return ["code", "tracker"] if not lang and listed else ["code"]
 
 
 def _code_path(language: str) -> str:
@@ -116,6 +122,10 @@ def pick(answer: str, kind: str | None) -> tuple[str, dict[str, str]] | None:
     if kind == "whiteboard":
         lines = [found.group(0).strip() for found in _BOARD_LINE.finditer(text)]
         return (kind, {"path": PATHS[kind], "content": "\n".join(lines)}) if len(lines) >= MIN_BOARD_LINES else None
+    if kind == "tracker":
+        lines = [line for line in text.splitlines() if _LIST_ITEM.match(line) or _LIST_HEADING.match(line)]
+        items = sum(1 for line in lines if _LIST_ITEM.match(line))
+        return (kind, {"path": PATHS[kind], "content": "\n".join(lines)}) if items >= MIN_LIST_ITEMS else None
     return None
 
 
@@ -127,11 +137,11 @@ _SUBJECT = re.compile(r"^\W*(?:(?:con|di|del|della|dei|delle|sul|sulla|su|per|wi
 
 def _subject(user_text: str, kind: str | None) -> str:
     """The request's subject: the words after the kind's word, up to the first ':' or '.' ("la spesa settimanale")."""
-    from engine.assistant.artifacts.turn_intent import KIND_WORDS
+    from engine.assistant.artifacts.turn_intent import KIND_WORDS, LIST_WORDS
 
     text = " ".join(str(user_text or "").split())
-    found = next((words.search(text.lower()) for name, words in KIND_WORDS if name == kind and words.search(
-        text.lower())), None)
+    found = next((words.search(text.lower()) for name, words in (*KIND_WORDS, ("tracker", LIST_WORDS))
+                  if name == kind and words.search(text.lower())), None)
     rest = re.sub(r"^\w*", "", text[found.end():]) if found else text.split(":", 1)[-1]   # the rest of the word
     rest = _SUBJECT.sub("", re.split(r"[:.;!?\n]", rest, maxsplit=1)[0]).strip(" ,-")
     if len(rest) > MAX_TITLE:

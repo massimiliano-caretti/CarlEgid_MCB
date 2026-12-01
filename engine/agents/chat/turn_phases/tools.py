@@ -179,7 +179,8 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
         # an artifact asked for by name (no artifact open): artifact_publish offered, the code tools left out
         turn.artifact_intent = None if turn.artifact_context else artifact_intent.for_turn(
             turn.user_text, turn.coding_task or turn.plan_turn, len(request.attachment_ids or []),
-            kind_hint=getattr(request, "artifact_kind", None), plan=turn.plan_turn)
+            kind_hint=getattr(request, "artifact_kind", None), plan=turn.plan_turn,
+            lists=bool(getattr(getattr(services.settings, "interface", None), "artifact_list_guess", False)))
         turn.tools = artifact_intent.with_tools(services, turn.tools, turn.artifact_intent)
         if turn.artifact_intent:              # the panel shows it being written at once (before the model loads)
             await turn.emit(stream_events.artifact_writing(turn.artifact_intent.get("kind"),

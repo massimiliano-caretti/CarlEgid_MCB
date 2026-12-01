@@ -96,6 +96,8 @@ STORES: tuple[Store, ...] = (
           "and the key that signs the owners' page addresses (engine/assistant/artifacts/store.py)"),
     Store("artifact_policy.json", INCLUDE, "the owner's Settings > Artifacts choices (pages asking CarlEgid, pages "
           "reading connectors: ask per artifact or never; engine/assistant/artifacts/runtime/policy.py)"),
+    Store("artifact_todo.json", INCLUDE, "which artifact is each account's \"What is left\" page (engine/assistant/"
+          "artifacts/todo_page.py), so a refresh updates it instead of making another"),
     Store("agents_block.json", INCLUDE, "the accounts that blocked sub-agents with the red Agents button "
           "(engine/core/platform/agents_block.py)"),
     Store("mcp_pins.json", INCLUDE, "the fingerprints of the MCP tools the owner approved (engine/integrations/"

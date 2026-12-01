@@ -65,9 +65,9 @@ LIST_SCHEMA = {
     "type": "object",
     "properties": {
         "scope": {"type": "string", "enum": ["mine", "shared", "all"], "default": "mine",
-                  "description": "mine / all = every artifact of the user; shared = those shared by link"},
+                  "description": "mine / all = all the user's artifacts; shared = shared by link"},
         "kind": {"type": "string", "enum": list(KINDS), "description": "Only this kind"},
-        "query": {"type": "string", "description": "Words to find in the title or description"},
+        "query": {"type": "string", "description": "Words in the title or description"},
     },
     "required": [],
 }

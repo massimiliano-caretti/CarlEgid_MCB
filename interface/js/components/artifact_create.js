@@ -5,7 +5,7 @@
  *   CREATE_TILES        the coloured tiles under "Create something new": Documents, Presentations, Spreadsheet,
  *                       Design, Data, Whiteboard, Voice (a text-to-speech studio) (a kind the engine does not store yet is a dim tile saying so: GET
  *                       /api/artifacts/kinds), then a "+" tile with the other kinds
- *   NEW_KINDS           the "+" menu's longer list (the tiles, then Page, React, Diagram, Code)
+ *   NEW_KINDS           the "+" menu's longer list (the tiles, then Page, React, Diagram, Code, List)
  *   createBlank(kind)   POST /api/artifacts {kind, title, language} with no files: the engine's blank of the kind (its
  *                       sample words in the interface language) where it has
  *                       one; refused (an engine without blanks), the same call with this module's minimal source
@@ -38,6 +38,7 @@ export const NEW_KINDS = [
   ["react", mark("React"), LUCIDE.atom],
   ["mermaid", mark("Diagram"), LUCIDE.workflow],
   ["code", mark("Code"), LUCIDE.fileCode],
+  ["tracker", mark("List"), LUCIDE.listTodo],
 ];
 
 export const IMPORT_ACCEPT = ".md,.markdown,.txt,.csv,.tsv,.html,.htm,.svg,.mmd,.json,.js,.ts,.py,.css,.docx,.xlsx,.xls,.pptx,.odt,.ods,.odp,.pdf";
@@ -47,7 +48,7 @@ export const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
 
 /**
  * The minimal source of a blank artifact of `kind` (title in the user's language), or null for a kind this module
- * has none for (spreadsheet, whiteboard and voice: the engine's own blank only).
+ * has none for (spreadsheet, whiteboard, voice and list: the engine's own blank only).
  * @param {string} kind
  * @param {string} title
  * @returns {{path: string, content: string}[] | null}

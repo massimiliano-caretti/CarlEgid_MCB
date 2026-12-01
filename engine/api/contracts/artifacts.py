@@ -168,3 +168,11 @@ class ArtifactExample(Contract):
 
 class ArtifactExampleList(Contract):
     examples: list[ArtifactExample]
+
+
+class ArtifactTodo(Contract):
+    """The owner's "What is left" page refreshed from TODO_LIST.md (engine/assistant/artifacts/todo_page.py)."""
+    artifact: Artifact
+    changed: bool                # a new version was published (False: the list is as the current version shows it)
+    created: bool
+    items: int

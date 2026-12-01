@@ -28,7 +28,8 @@ KIND_SYNONYMS = {
     "data": "dashboard", "lavagna": "whiteboard", "board": "whiteboard", "diagramma": "mermaid", "diagram": "mermaid",
     "flowchart": "mermaid", "image": "svg", "immagine": "svg", "logo": "svg", "codice": "code", "snippet": "code",
     "pagina": "page", "html": "page", "web": "page", "jsx": "react", "app": "react", "component": "react",
-    "componente": "react",
+    "componente": "react", "lista": "tracker", "list": "tracker", "elenco": "tracker", "checklist": "tracker",
+    "todo": "tracker", "to-do": "tracker", "to do": "tracker",
 }
 MAX_EDITS = 50
 
@@ -43,7 +44,7 @@ def kind_of(value: Any) -> str | None:
     if text in KIND_SYNONYMS:
         return KIND_SYNONYMS[text]
     from engine.assistant.artifacts.turn_intent import guess_kind
-    return guess_kind(text)
+    return guess_kind(text, lists=True)              # a kind the model wrote: "lista di controllo" is a tracker
 
 
 def files_of(value: Any) -> list[dict]:

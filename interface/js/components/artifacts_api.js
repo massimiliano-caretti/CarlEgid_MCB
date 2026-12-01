@@ -52,6 +52,7 @@ export const KINDS = {
   spreadsheet: { label: mark("Spreadsheet"), icon: LUCIDE.sheet },
   whiteboard: { label: mark("Whiteboard"), icon: LUCIDE.shapes },
   voice: { label: mark("Voice"), icon: LUCIDE.audioLines },
+  tracker: { label: mark("List"), icon: LUCIDE.listTodo },
 };
 
 /** The kind of a record ("page" when missing or unknown). */
@@ -215,6 +216,8 @@ export const artifactsApi = {
   copy: (client, id, title, key = "") => client.request(`/api/artifacts/${enc(id)}/copy`, { method: "POST", body: key ? { title, key } : { title } }),
   publishCapabilities: (client, id, capabilities, label = "") => client.request(`/api/artifacts/${enc(id)}`,
     { method: "PUT", body: { files: [], capabilities, label } }),
+  /** The owner's "What is left" page: TODO_LIST.md published again -> {artifact, changed, created, items}. */
+  refreshTodo: (client, language = "") => client.request("/api/artifact-todo", { method: "POST", body: { language } }),
 };
 
 /** The bytes of an export answer ({ok, base64, media_type}) as a Blob. */

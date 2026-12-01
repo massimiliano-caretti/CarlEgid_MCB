@@ -2,7 +2,7 @@
 The kinds / templates of artifacts (docs/ARTIFACTS.md §5): pure renderers the artifact core calls.
 
   KINDS            {name: Kind}: document, slides, dashboard, design, react, mermaid, svg, code, spreadsheet,
-                   whiteboard, voice ("page", the default, is plain HTML that the core serves as given and has no
+                   whiteboard, voice, tracker ("page", the default, is plain HTML that the core serves as given and has no
                    entry here)
   kind(name)       the Kind, or None
   render(name, source, title="")   the files of a version ({path: bytes}, index.html plus the sources)
@@ -18,11 +18,11 @@ Kind, Export, ExportResult and Source are defined in base.py; the libraries reac
 from __future__ import annotations
 
 from engine.assistant.artifacts.kinds import (code, dashboard, design, document, mermaid, react, slides, spreadsheet, svg,
-                                             voice, whiteboard)
+                                             tracker, voice, whiteboard)
 from engine.assistant.artifacts.kinds.base import Export, ExportResult, Files, Kind, Source
 from engine.assistant.artifacts.kinds.lenient import short
 
-_MODULES = (document, slides, dashboard, design, react, mermaid, svg, code, spreadsheet, whiteboard, voice)
+_MODULES = (document, slides, dashboard, design, react, mermaid, svg, code, spreadsheet, whiteboard, voice, tracker)
 KINDS: dict[str, Kind] = {module.KIND.name: module.KIND for module in _MODULES}
 
 
