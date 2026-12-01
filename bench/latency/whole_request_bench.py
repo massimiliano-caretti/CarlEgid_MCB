@@ -13,6 +13,8 @@ through CarlEgid's real chat API on the running engine.
            (engine/maintenance/evaluation/ledger.py) with the model digests (`ollama show`).
 
 Runs only on a free machine with the engine started (a GPU job: many minutes). Every temporary chat is deleted.
+The engine: CARLEGID_ENGINE, CARLEGID_ENGINE_URL or the settings file CARLEGID_CONFIG names (a staging copy,
+scripts/dev/staging.py), else the live one on https (engine_from_environment).
 
     python bench/latency/whole_request_bench.py --runs 30 --model qwen3.5:4b [--classes one_line,coding_task]
 """
@@ -36,8 +38,62 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+DEFAULT_ENGINE = "https://127.0.0.1:8780"
+# The live CarlEgid the benches share the GPU with: TLS or not, as server.https / lan_access set it
+LIVE_ENGINES = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")
+
+
+def engine_from_environment(environ: dict | None = None) -> str:
+    """
+    The engine the bench talks to: CARLEGID_ENGINE, else CARLEGID_ENGINE_URL (what scripts/dev/staging.py's `env`
+    exports), else the engine of the settings file CARLEGID_CONFIG names (a staging copy: its port and scheme), else
+    the live engine on https.
+    """
+    environ = os.environ if environ is None else environ
+    explicit = environ.get("CARLEGID_ENGINE") or environ.get("CARLEGID_ENGINE_URL")
+    if explicit:
+        return explicit.rstrip("/")
+    config = environ.get("CARLEGID_CONFIG")
+    if config:
+        sys.path.insert(0, str(ROOT / "integrations" / "cli"))
+        from carlegid_cli.client import engine_url_from_settings
+
+        return engine_url_from_settings(Path(config)).rstrip("/")
+    return DEFAULT_ENGINE
+
+
+def live_chats(bases: tuple[str, ...] = LIVE_ENGINES) -> list[str]:
+    """Chats with a turn in progress on the live CarlEgid (GET /api/chat-active/all); [] when it does not answer."""
+    for base in bases:                      # an https call to a plain-http engine fails at once, before it runs
+        try:
+            response = httpx.get(f"{base.rstrip('/')}/api/chat-active/all", verify=False, timeout=10)
+        except httpx.HTTPError:
+            continue
+        if response.status_code == 200:
+            return list((response.json() or {}).get("conversation_ids") or [])
+    return []
+
+
+def wait_live_idle(bases: tuple[str, ...] = LIVE_ENGINES, poll_s: float = 15.0, max_wait_s: float = 3600.0,
+                   chats=live_chats, sleep=time.sleep, say=print) -> float:
+    """
+    The GPU is shared with the owner's CarlEgid: waits while someone chats there (polled every poll_s, at most
+    max_wait_s) and returns the seconds waited. Called before every bench turn, so a run yields between turns.
+    """
+    waited = 0.0
+    while bases and chats(bases):
+        if waited >= max_wait_s:
+            say(f"the live CarlEgid is still chatting after {waited:.0f} s: going on", flush=True)
+            break
+        if not waited:
+            say("a chat is running on the live CarlEgid: waiting until it ends", flush=True)
+        sleep(poll_s)
+        waited += poll_s
+    return waited
+
+
 # The engine answers on https with CarlEgid's own local authority (engine/core/platform/tls.py): verified with it
-ENGINE = os.environ.get("CARLEGID_ENGINE", "https://127.0.0.1:8780")
+ENGINE = engine_from_environment()
 AUTHORITY = Path(os.environ.get("CARLEGID_AUTHORITY") or ROOT / "data" / "tls" / "authority" / "authority.pem")
 VERIFY: str | bool = str(AUTHORITY) if AUTHORITY.is_file() else True
 PLAN = "l2-whole-request"
