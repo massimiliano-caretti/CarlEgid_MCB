@@ -111,18 +111,22 @@ def converter_architectures(converter: str | None) -> list[str] | None:
         return None
 
 
-def find_tools(settings: Any, lora: Any = None, *, which=shutil.which) -> ConversionTools:
+def find_tools(settings: Any, lora: Any = None, *, which=shutil.which,
+               server_binary: str | None = None) -> ConversionTools:
     """
     Everything above, looked up now (the panel opens it on demand; nothing at start-up). lora: the training scripts
     as a module (engine/domains/science/mlresearch.load_train_lora, given by the caller): its find_llamacpp and
-    installed_types; None = only model_folders.converter and the PATH.
+    installed_types; None = only model_folders.converter and the PATH. server_binary: the llama-server CarlEgid
+    itself runs when llamacpp.binary is "" (a release found under ~/.local/opt is on no PATH), so the llama-quantize
+    shipped beside it is found too.
     """
     config = getattr(settings, "model_folders", None)
     configured = os.path.expanduser(str(getattr(config, "converter", "") or ""))
     llamacpp = None
     if lora is not None:
+        binary = str(getattr(getattr(settings, "llamacpp", None), "binary", "") or "") or str(server_binary or "")
         try:
-            llamacpp = lora.find_llamacpp(str(getattr(getattr(settings, "llamacpp", None), "binary", "") or ""))
+            llamacpp = lora.find_llamacpp(binary)
         except Exception:                               # a broken search: the converter is not known
             llamacpp = None
     converter = configured if configured and os.path.isfile(configured) else (

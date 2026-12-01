@@ -154,6 +154,8 @@ def edited_text(text: str, changes: Sequence[Change]) -> str:
     """`text` with every change applied (ValueError when the result would not be exactly those changes)."""
     try:
         old = yaml.safe_load(text) if text.strip() else {}
+        if old is None:                              # only comments (a staging copy's, a fresh install's): empty
+            old = {}
     except yaml.YAMLError:
         old = None
     if not isinstance(old, dict):

@@ -73,7 +73,8 @@ def _seconds(moved: int, speed_mb_s: float) -> int:
 def types_for(route: str, tools: ConversionTools) -> list[str]:
     if route == OLLAMA:
         return list(OLLAMA_TYPES)
-    return list(DIRECT_TYPES) + [kind for kind in tools.quantize_types if kind not in DIRECT_TYPES]
+    direct = {kind.lower() for kind in DIRECT_TYPES}             # llama-quantize's Q8_0 is the converter's q8_0
+    return list(DIRECT_TYPES) + [kind for kind in tools.quantize_types if kind.lower() not in direct]
 
 
 def _problems(folder: HfFolder, tools: ConversionTools, route: str, kind: str) -> list[str]:

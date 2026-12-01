@@ -164,6 +164,35 @@ def test_the_converter_and_its_python_are_found_by_looking(tmp_path):
     assert find_python(None, current=current) is None                  # no gguf anywhere and no gguf-py beside it
 
 
+def test_llama_quantize_is_found_beside_the_server_carlegid_runs(tmp_path):
+    """llamacpp.binary "" + a release under ~/.local/opt (on no PATH): the search starts from the server in use."""
+    from engine.llm.loaders.tools import find_tools
+
+    release = tmp_path / "opt" / "llama-b1"
+    release.mkdir(parents=True)
+    (release / "llama-server").write_text("")
+    (release / "llama-quantize").write_text("")
+    seen = []
+
+    def find_llamacpp(binary):
+        seen.append(binary)
+        root = Path(binary).parent if binary else None
+        quantize = root / "llama-quantize" if root and (root / "llama-quantize").is_file() else None
+        return SimpleNamespace(convert_hf=None, quantize=quantize)
+
+    lora = SimpleNamespace(find_llamacpp=find_llamacpp, installed_types=lambda path: ["Q4_K_M", "Q8_0"])
+    settings = SimpleNamespace(model_folders=SimpleNamespace(converter="", converter_python=""),
+                               llamacpp=SimpleNamespace(binary=""))
+    none = lambda name: None                                                            # noqa: E731
+    assert find_tools(settings, lora, which=none).quantize is None                      # as before: not found
+    found = find_tools(settings, lora, which=none, server_binary=str(release / "llama-server"))
+    assert found.quantize == str(release / "llama-quantize") and found.quantize_types == ["Q4_K_M", "Q8_0"]
+    assert plans.types_for(plans.GGUF, found) == ["f16", "bf16", "q8_0", "Q4_K_M"]      # Q8_0 = q8_0, once
+    settings.llamacpp.binary = "/configured/llama-server"                               # the setting still wins
+    find_tools(settings, lora, which=none, server_binary=str(release / "llama-server"))
+    assert seen[-1] == "/configured/llama-server"
+
+
 FAKE_TOOL = """
 import os, sys, time
 args = sys.argv[1:]
