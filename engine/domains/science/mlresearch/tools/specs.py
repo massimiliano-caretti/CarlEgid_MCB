@@ -292,8 +292,10 @@ TRAIN_SPECS = {
                                "asked)")})),
     "status": OperationSpec("Process state, metrics, early-stop reason, checkpoints, log tail, loss chart (PNG)",
                             obj(JOB)),
-    "stop": OperationSpec("Stops a job (graceful: asks the tracker to stop at its next check)", obj({
-        **JOB, "graceful": flag("Request a stop through the tracker instead of killing the process", False)})),
+    "stop": OperationSpec("Stops a job (graceful: asks the tracker to stop at its next check; a LoRA run always "
+                          "saves a checkpoint, then stops)", obj({
+        **JOB, "graceful": flag("Request a stop through the tracker instead of killing the process", False),
+        "force": flag("Kill the process now (a LoRA run loses the steps since its last checkpoint)", False)})),
     "list": OperationSpec("The training jobs of this chat", obj({})),
 }
 

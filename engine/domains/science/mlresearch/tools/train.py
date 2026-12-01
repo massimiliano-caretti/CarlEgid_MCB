@@ -105,6 +105,9 @@ def _set_status(run_dir: Path, status: str) -> None:
 # The parts of the description that name the fine-tuning tools (engine/core/features.py "finetuning"): with the
 # feature off they are left out (set_finetuning, tool_variants.py), on = the description as before, byte-identical
 RESUMABLE_TEXT = " and the resumable fine-tuning runs"
+# ml_train stop on a LoRA run asks its supervisor to checkpoint and stop; a stop asked this long ago and not yet
+# honoured (a hung worker) is a kill at the next stop (I213 F3)
+LORA_KILL_AFTER_S = 600
 FINETUNE_TEXT = " LoRA / QLoRA fine-tuning: finetune_read / finetune_run."
 
 
@@ -319,8 +322,36 @@ class MlTrainTool(DomainTool):
             (run_dir / "STOP_REQUESTED").write_text("requested by the user\n", encoding="utf-8")
             return ToolResult(f"Graceful stop requested: {name} ends at its next tracker.should_stop() check (it can "
                               "save a checkpoint first). ml_train stop without graceful kills it.")
+        if job.get("kind") == "lora" and not args.get("force"):
+            asked = await self._stop_lora(run_dir, context)
+            if asked is not None:
+                return asked
         services: PermissionsSandbox = context.services
         stopped = await services.shells.stop_background(context.conversation_id, name)
         if job.get("kind") == "script":
             await asyncio.to_thread(_set_status, run_dir, "KILLED")
         return ToolResult(f"Job {name} stopped." if stopped else f"Job {name} was not running.", ok=True)
+
+    @staticmethod
+    async def _stop_lora(run_dir: Path, context: ToolContext) -> ToolResult | None:
+        """
+        A LoRA run stops through its supervisor (I213 F3): stop_request.json, the worker saves a checkpoint, the
+        supervisor stops and frees the GPU, the run stays resumable. Killing the shell would lose the steps since the
+        last checkpoint and leave the run "running" in run.json. None = kill the shell instead: the run is no longer
+        active (nothing to save), or a stop asked LORA_KILL_AFTER_S ago was not honoured (a hung worker).
+        """
+        from engine.domains.science.mlresearch.tools.lora import stop as lora_stop
+        from engine.domains.science.mlresearch.training import run_files as files
+
+        status = files.read_json(run_dir / files.RUN).get("status") or files.WAITING
+        if status not in files.ACTIVE:
+            return None
+        asked_at = float(files.read_json(run_dir / files.STOP_REQUEST).get("at") or 0)
+        if asked_at and time.time() - asked_at > LORA_KILL_AFTER_S:
+            return None
+        if asked_at:
+            return ToolResult(f"Stop already asked for {run_dir.name} {time.time() - asked_at:.0f} s ago: it stops at "
+                              "its next step after saving a checkpoint. ml_train stop force: true kills it now (the "
+                              f"steps since its last checkpoint are lost); after {LORA_KILL_AFTER_S // 60} min a "
+                              "second stop kills it too.")
+        return await lora_stop(run_dir.name, context)

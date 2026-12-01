@@ -186,3 +186,41 @@ def test_an_interrupted_run_resumes_only_on_request_from_its_checkpoint(services
     assert result.structured == {"operation": "resume", "handle": "toy-20261021_120000", **job,
                                  "from_checkpoint": "checkpoint-50", "when": result.structured["when"]}
     assert f"--resume {run_dir}" in started[0]["command"] and kept == [(run_dir, True)]
+
+
+# --------------------------------------------------------------------------- #
+# ml_train stop on a LoRA run (I213 F3)
+# --------------------------------------------------------------------------- #
+
+def test_ml_train_stop_on_a_lora_run_asks_its_supervisor_and_never_kills(services, lora, shells, tmp_path,
+                                                                          monkeypatch):
+    from engine.domains.science.mlresearch.tools import train
+
+    killed = []
+
+    async def stop_background(conversation, name):
+        killed.append(name)
+        return True
+
+    monkeypatch.setattr(services.shells, "stop_background", stop_background)
+    root = run_record.runs_root(services.settings)
+    run_dir = root / "toy-20261201_050000"
+    files.write_json(run_dir / files.RUN, {"status": files.RUNNING})
+    context, _ = _context(services, project_root=tmp_path)
+    train._save_jobs(context, {train.JOB_PREFIX + "toy": {"run_dir": str(run_dir), "what": "LoRA run",
+                                                          "started": 0.0, "kind": "lora"}})
+    result = run({"action": "stop", "name": "toy"}, context)
+    assert result.ok and "saves a checkpoint" in result.output and killed == []
+    asked = files.read_json(run_dir / files.STOP_REQUEST)
+    assert asked["reason"] == "stopped by the owner" and asked["at"] > 0
+    again = run({"action": "stop", "name": "toy"}, context)          # asked again soon: still no kill
+    assert again.ok and "already asked" in again.output and killed == []
+    files.write_json(run_dir / files.STOP_REQUEST, {"at": asked["at"] - train.LORA_KILL_AFTER_S - 1})
+    late = run({"action": "stop", "name": "toy"}, context)           # a hung worker: the second stop kills
+    assert late.ok and killed == [train.JOB_PREFIX + "toy"]
+    (run_dir / files.STOP_REQUEST).unlink()
+    forced = run({"action": "stop", "name": "toy", "args": {"force": True}}, context)
+    assert forced.ok and killed == [train.JOB_PREFIX + "toy"] * 2 and not (run_dir / files.STOP_REQUEST).exists()
+    files.write_json(run_dir / files.RUN, {"status": files.FINISHED})   # ended: only the shell is cleared
+    ended = run({"action": "stop", "name": "toy"}, context)
+    assert ended.ok and len(killed) == 3 and not (run_dir / files.STOP_REQUEST).exists()
