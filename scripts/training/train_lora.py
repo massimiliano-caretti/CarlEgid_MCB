@@ -41,6 +41,8 @@ Three steps, each one explicit:
    Then ollama create <name> -f <Modelfile>. Compare the new model with the base on the coding bench before using it.
    UNS-7: --checkpoint NAME|latest|best exports a saved checkpoint (--list-checkpoints RUN_DIR lists them: step,
    train / eval loss, size, time); --imatrix [--calibration FILE] adds an importance matrix (lora_imatrix.py).
+   I213 E1: --quantize auto [--perplexity-text FILE] [--quant-margin 0.02] quantizes into each candidate type and
+   keeps the smallest whose perplexity on held-out text is within the margin of f16 (lora_quant_choice.py).
 """
 
 from __future__ import annotations
@@ -418,7 +420,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--run", action="store_true", help="--export-ollama: also run the conversion and ollama create")
     parser.add_argument("--route", choices=ROUTES, default="adapter", help="--export-ollama: the adapter on its Ollama "
                         "base, or merged into the base and converted to GGUF")
-    parser.add_argument("--quantize", choices=tuple(QUANTS), help="--export-ollama --route merged: the GGUF quantisation")
+    parser.add_argument("--quantize", choices=(*QUANTS, "auto"), help="--export-ollama --route merged: the GGUF "
+                        "quantisation, or auto: chosen by measured perplexity (lora_quant_choice.py)")
+    parser.add_argument("--perplexity-text", default="", help="--quantize auto: a held-out text file (default: the "
+                        "run's validation.jsonl)")
+    parser.add_argument("--quant-margin", type=float, default=None, help="--quantize auto: the perplexity margin "
+                        "over f16 (default 0.02)")
     parser.add_argument("--checkpoint", default="", help="--export-ollama: final (default), latest, best or a name")
     parser.add_argument("--imatrix", action="store_true", help="--export-ollama --route merged: importance matrix")
     parser.add_argument("--calibration", default="", help="--imatrix: a local text file (default: the run's train.jsonl)")
@@ -493,7 +500,9 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
                              environment.python or sys.executable, args.base_model, _llamacpp_binary(),
                              route=args.route, quantize=args.quantize or "", checkpoint=args.checkpoint,
                              imatrix=args.imatrix, calibration=args.calibration,
-                             offload={"ngl": args.imatrix_ngl, "threads": args.threads, "lease": args.gpu_lease})
+                             offload={"ngl": args.imatrix_ngl, "threads": args.threads, "lease": args.gpu_lease},
+                             **({"perplexity_text": args.perplexity_text, "quant_margin": args.quant_margin}
+                                if args.quantize == "auto" else {}))
     if args.sample_read:
         try:
             print(f"Sample confirmed as read: sha256 {confirm_sample(Path(args.data))[:16]}")
