@@ -99,6 +99,42 @@ def test_auto_needs_a_measured_reason(services):
     assert plan is not None and plan.reason == "both models can stay loaded together"
 
 
+def test_installed_pair_of_this_machine(services, caplog):
+    """
+    T29 (2026-12-01): the installed chat models are qwen3.5:9b and qwen3.5:4b, no coder name among them. auto never
+    engages (no edit history, and the pair cannot stay loaded together in 8 GB) and "on" does nothing until
+    agent.editor_model names the editor, with a warning once; named, both directions give the pair.
+    """
+    models = {name: ModelInfo(name=name, capabilities=["tools", "completion"], context_length=32768,
+                              parameter_size=size) for name, size in (("qwen3.5:9b", "9.7B"), ("qwen3.5:4b", "4.7B"))}
+
+    async def get(name):
+        return models.get(name)
+
+    async def list_models():
+        return list(models.values())
+
+    async def cannot(names):
+        return False
+
+    services.models.get, services.models.list_models = get, list_models
+    services.residency.can_coexist = cannot
+    nine, four = models["qwen3.5:9b"], models["qwen3.5:4b"]
+    services.settings.agent.architect_editor = "auto"
+    services.settings.agent.editor_model = "qwen3.5:4b"
+    assert asyncio.run(ae.decide(services, nine, coding=True)) is None
+    services.settings.agent.architect_editor = "on"
+    services.settings.agent.editor_model = ""
+    with caplog.at_level("WARNING", logger=ae.__name__):
+        assert asyncio.run(ae.decide(services, nine, coding=True)) is None
+        assert asyncio.run(ae.decide(services, nine, coding=True)) is None
+    assert sum("no coder model is installed" in r.getMessage() for r in caplog.records) == 1
+    for architect, editor in ((nine, four), (four, nine)):
+        services.settings.agent.editor_model = editor.name
+        plan = asyncio.run(ae.decide(services, architect, coding=True))
+        assert (plan.architect.name, plan.editor.name) == (architect.name, editor.name)
+
+
 # --------------------------------------------------------------------------- #
 # Through the ChatRunner
 # --------------------------------------------------------------------------- #
