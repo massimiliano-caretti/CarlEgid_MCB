@@ -23,6 +23,10 @@ What it computes, per turn and in total (traces needed: the benchmark records th
   - steps before the first change (how long the turn explored before acting)
 A step is counted once per pattern; seconds of a call with several tool calls are split evenly among them.
 
+The coding benchmark (scripts/bench/run_coding_bench.py, unless --no-waste-report) writes this report for every run
+it finishes: data/bench/runs/<run>/waste.json (these numbers plus the run's pass rate and passed / ran) and waste.md,
+and the run's totals (waste_totals) go to record.json under "waste", compared with the baseline run's when there is one.
+
 Usage:
     python scripts/bench/waste_report.py --label full-v2-20261007
     python scripts/bench/waste_report.py --dir data/bench/runs/20261007_031741 --json waste.json
@@ -45,7 +49,9 @@ if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 from engine.coding.strategies.probe_scripts import SCRIPT_TOOLS, is_debug_script  # noqa: E402,F401  (same rule as the nudge)
-from scripts.bench.profile_runs import RESULTS_DIR, Turn, load_chat, load_dir, load_label  # noqa: E402
+from scripts.bench.profile_runs import (  # noqa: E402
+    RESULTS_DIR, Turn, _is_task_dir, load_chat, load_dir, load_label, load_task_dir,
+)
 
 PATTERNS = ("debug_script", "reread", "test_rerun", "shell_for_tool", "rewrite", "failed_call")
 PATTERN_TITLES = {
@@ -327,6 +333,118 @@ def report_json(profiles: list[WasteProfile]) -> dict:
                 "patterns": profile.patterns, "steps_before_change": profile.steps_before_change,
                 "harness_s": round(harness_seconds(profile), 1), "avoidable_s": round(avoidable_seconds(profile), 1)}
     return {"total": numbers(merge(profiles)), "turns": [numbers(p) for p in profiles]}
+
+
+# --------------------------------------------------------------------------- #
+# One benchmark run: waste.json / waste.md next to its pass rate (run_coding_bench.finish_run)
+# --------------------------------------------------------------------------- #
+
+def _share(part: float, whole: float) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def waste_totals(profiles: list[WasteProfile]) -> dict:
+    """The few run numbers kept in record.json and compared with the baseline run (shares are of the generation)."""
+    total = merge(profiles)
+    turns = len(profiles)
+    harness, avoidable = harness_seconds(total), avoidable_seconds(total)
+    return {"turns": turns, "calls": total.calls, "steps": total.steps, "gen_s": round(total.gen_s, 1),
+            "tokens": total.tokens, "gen_s_per_turn": round(total.gen_s / turns, 1) if turns else None,
+            "tokens_per_turn": round(total.tokens / turns, 1) if turns else None,
+            "harness_s": round(harness, 1), "harness_share": _share(harness, total.gen_s),
+            "avoidable_s": round(avoidable, 1), "avoidable_share": _share(avoidable, total.gen_s),
+            "patterns": {key: total.patterns.get(key, {}).get("count", 0) for key in PATTERNS}}
+
+
+def load_run_turns(run_dir: Path, rows: list[dict] | tuple = (), results_dir: Path | None = None) -> list[Turn]:
+    """
+    The traced turns of a benchmark run folder (profile_runs.load_dir), each named and described by the result row
+    whose "artifacts" is its folder (relative to results_dir, as run_coding_bench writes it), when there is one.
+    """
+    by_folder: dict[Path, dict] = {}
+    for row in rows:
+        artifacts = row.get("artifacts") if isinstance(row, dict) else None
+        if not artifacts:
+            continue
+        path = Path(artifacts)
+        if not path.is_absolute() and results_dir is not None:
+            path = Path(results_dir) / path
+        by_folder[path.resolve()] = row
+    run_dir = Path(run_dir)                # the folders profile_runs.load_dir walks
+    folders = [run_dir] if _is_task_dir(run_dir) else \
+        [p for p in sorted(run_dir.rglob("*")) if p.is_dir() and _is_task_dir(p)]
+    turns = []
+    for folder in folders:
+        row = by_folder.get(folder.resolve())
+        turn = load_task_dir(folder, row)
+        if row and row.get("repeat"):
+            turn.name = f"{turn.name}#{row['repeat']}"
+        if turn.traces:
+            turns.append(turn)
+    return turns
+
+
+def write_run_report(run_dir: Path, rows: list[dict], results_dir: Path | None = None) -> dict | None:
+    """
+    Writes run_dir/waste.json (report_json, the run's pass rate and waste_totals) and run_dir/waste.md; returns the
+    totals, None when no task folder of the run has traces (nothing written). Reads only the run's own folder.
+    """
+    run_dir = Path(run_dir)
+    turns = load_run_turns(run_dir, rows, results_dir)
+    if not turns:
+        return None
+    profiles = [profile_turn(t) for t in turns]
+    ran = [r for r in rows if not r.get("skipped")]
+    passed = sum(bool(r.get("passed")) for r in ran)
+    totals = waste_totals(profiles)
+    label = next((r.get("label") for r in rows if r.get("label")), None)
+    data = {"run": run_dir.name, "label": label, "pass_rate": round(passed / len(ran), 4) if ran else None,
+            "passed": passed, "ran": len(ran), "summary": totals, **report_json(profiles)}
+    (run_dir / "waste.json").write_text(json.dumps(data, indent=2, default=str) + "\n", encoding="utf-8")
+    title = f"Waste report: run {run_dir.name} ({label or '-'}), {passed}/{len(ran)} passed"
+    (run_dir / "waste.md").write_text(format_report(profiles, title), encoding="utf-8")
+    return totals
+
+
+def format_totals_line(totals: dict) -> str:
+    """One line for the end of a benchmark run."""
+    def pct(name: str) -> str:
+        value = totals.get(name)
+        return "-" if value is None else f"{100 * value:.0f}%"
+    return (f"WASTE: avoidable generation {pct('avoidable_share')} at most ({totals.get('avoidable_s')} of "
+            f"{totals.get('gen_s')} s), harness overhead {pct('harness_share')}, {totals.get('turns')} traced turn(s) "
+            f"(waste.md / waste.json)")
+
+
+WASTE_COMPARED = ("avoidable_share", "harness_share", "gen_s_per_turn", "tokens_per_turn")
+
+
+def compare_totals(base: dict | None, current: dict, title: str) -> str:
+    """The waste totals of the baseline run and of this one side by side (informative: never a gate)."""
+    if not base:
+        return f"{title}: the baseline run has no waste numbers (recorded before waste.json existed, or no traces)"
+    lines = [title, "| Metric | Baseline | Current | Change |", "|---|---:|---:|---:|"]
+    for name in WASTE_COMPARED + tuple(f"patterns.{key}" for key in PATTERNS):
+        if name.startswith("patterns."):
+            key = name.split(".", 1)[1]
+            old, new = (base.get("patterns") or {}).get(key), (current.get("patterns") or {}).get(key)
+        else:
+            old, new = base.get(name), current.get(name)
+        change = f"{new - old:+.4g}" if isinstance(old, (int, float)) and isinstance(new, (int, float)) else "-"
+        lines.append(f"| {name} | {'-' if old is None else old} | {'-' if new is None else new} | {change} |")
+    return "\n".join(lines)
+
+
+def run_totals(run_dir: Path) -> dict | None:
+    """The waste totals a run recorded (record.json "waste", else waste.json "summary"); None when it has none."""
+    for name, key in (("record.json", "waste"), ("waste.json", "summary")):
+        try:
+            value = json.loads((Path(run_dir) / name).read_text(encoding="utf-8")).get(key)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
