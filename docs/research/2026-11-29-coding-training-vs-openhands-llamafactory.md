@@ -314,6 +314,11 @@ takes:
 
 `ImportOptions.tags` stays out of the cache key when empty, so every earlier import keeps its key.
 
+## 3c. Added 2026-12-01: A4 offline harness
+
+The seeded-defect harness for A4 is built and checked with scripted reviewers. Method and numbers are in
+`2026-12-01-eval-judges-review-seeded-defects.md`. The run with the real model is still a GPU step.
+
 ## 4. What the owner is asked
 
 1. **The OK for A0:**

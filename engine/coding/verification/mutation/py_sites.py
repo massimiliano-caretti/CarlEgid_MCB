@@ -173,3 +173,69 @@ def python_mutants(relative: str, text: str, lines: set[int] | list[int]) -> lis
             continue
         mutants.append(Mutant(relative, line, operator, description, source))
     return mutants
+
+
+def _span_node(original: ast.AST, operator: str, variant: str) -> ast.AST:
+    """The node of the original tree whose source text a mutant replaces (the smallest one that holds the change)."""
+    if operator == "return":
+        return original.value
+    if operator == "condition" and variant != "drop-not":
+        return original.test
+    return original
+
+
+def _replacement(mutated: ast.AST, operator: str, variant: str) -> str:
+    if operator == "statement":
+        return "pass"
+    if operator == "return":
+        return ast.unparse(mutated.value)
+    if operator == "condition" and variant == "drop-not":
+        return ast.unparse(mutated.operand)
+    if operator == "condition":
+        return ast.unparse(mutated.test)
+    return ast.unparse(mutated)
+
+
+def python_mutants_in_place(relative: str, text: str, lines: set[int] | list[int]) -> list[Mutant]:
+    """
+    The mutants of python_mutants as minimal edits of the original text: only the source span of the mutated node is
+    replaced, so formatting and comments stay and a diff against the original shows one small hunk (the seeded
+    review benchmark, scripts/bench/review_seeded.py). A splice that does not parse to the same program as the
+    unparsed mutant (python_mutants' source) is left out. The mutant's `source` is the spliced text.
+    """
+    lines = set(lines)
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    originals = list(ast.walk(tree))
+    data = text.encode("utf-8")                          # ast offsets are UTF-8 byte columns
+    starts = [0]
+    for raw in data.splitlines(keepends=True):
+        starts.append(starts[-1] + len(raw))
+    mutants = []
+    for ordinal, operator, line, variant in _sites(tree, lines, text):
+        fresh = copy.deepcopy(tree)
+        mutated = list(ast.walk(fresh))[ordinal]
+        try:
+            description = _apply(fresh, ordinal, operator, variant, text)
+            if description is None:
+                continue
+            ast.fix_missing_locations(fresh)
+            expected = ast.unparse(fresh)
+            span = _span_node(originals[ordinal], operator, variant)
+            begin = starts[span.lineno - 1] + span.col_offset
+            end = starts[span.end_lineno - 1] + span.end_col_offset
+            replacement = _replacement(mutated, operator, variant)
+        except Exception:
+            continue
+        for candidate in (replacement, f"({replacement})"):
+            spliced = (data[:begin] + candidate.encode("utf-8") + data[end:]).decode("utf-8")
+            try:
+                same = ast.unparse(ast.parse(spliced)) == expected
+            except (SyntaxError, ValueError, RecursionError, UnicodeDecodeError):
+                same = False
+            if same:
+                mutants.append(Mutant(relative, line, operator, description, spliced))
+                break
+    return mutants
