@@ -184,7 +184,8 @@ def test_first_run_guide_with_no_chat_model(browser, app, shots):
         with page.expect_response(lambda answer: answer.url.endswith("/api/models/refresh")) as refreshed:
             page.click(f"{DIALOG} button:text-is('Refresh')")
         assert refreshed.value.ok
-        page.wait_for_selector(f"{DIALOG} :text-is('installed')")
+        # bge-m3 was "installed" before the Refresh too: the chat model's own card must say it now
+        page.wait_for_selector(f"{DIALOG} div:has(> div > strong:text-is('Fast chat')) span:text-is('installed')")
         page.click(f"{DIALOG} .dialog-header button[aria-label='Close']")
         # the first start's next step once the guide is closed: the look of the app
         page.wait_for_selector(f"{DIALOG} h2:text-is('Make CarlEgid yours')", timeout=15000)
@@ -430,7 +431,7 @@ def test_library_agents_and_at_name(context, app, shots):
     _toast(page, "Assistant created: smoke-helper")
     row = page.locator(f"{DIALOG} .memory-item:has(.memory-item-name:text-is('@smoke-helper'))")
     row.wait_for()
-    assert "Tools: Read" in row.inner_text() or "Tools:" in row.inner_text()
+    assert "Tools: read_file" in row.inner_text()                  # the file's "Read" mapped to CarlEgid's tool
     with page.expect_download() as download:
         row.locator("button[title='Export as an agent file']").click()
     assert Path(download.value.path()).read_text(encoding="utf-8").startswith("---\nname: smoke-helper\n")
