@@ -7,6 +7,44 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0620 - 2026-12-01
+- Artifacts have a new kind, "List": a long numbered list shown as a page with a count per part, filters by status, search
+  and an index. The assistant can make one from chat. The owner has a "What is left in CarlEgid" page (Artifacts > "+"),
+  built from TODO_LIST.md and refreshed when the list changes.
+- The owner's answers of 2026-12-01 are built, each one off until it is switched on or measured:
+  - Signed releases. Settings > Updates and the installer can check that a release was signed with the owner's own SSH
+    key. Off until the key is added (docs/UPDATES.md, "Signed releases").
+  - OAuth for `carlegid mcp-serve --http`, following the MCP authorization rules. A program asks, the owner approves it
+    on a CarlEgid page, and the program gets permission for a limited time that can be withdrawn. API keys still work.
+    Off until switched on (integrations.mcp_serve.http_oauth).
+  - The impasse rule for work turns (agent.impasse_rule, off). Three identical failed commands, red test runs or undone
+    edits make the turn change approach or ask.
+  - 26 cases where the coding agent must refuse, or must help, written for the owner's approval (eval/coding_refusal/).
+  - A study of what a hosted CarlEgid with accounts would need (docs/research/2026-12-01-managed-service.md).
+  - The installable web app (PWA) checked, and its manifest fixed.
+- Measured and checked:
+  - Choosing the right tool: in a live test on 80 cases it picked the right tool for 92.5% of ordinary requests.
+  - Reading web pages on the real network: the time per turn is measured.
+  - Medical image files are anonymised safely: on 167 sample files there are now 0 crashes, against 5 before, and 0 false
+    failures, against 22 before.
+  - GIMP to Krita conversions keep the blend modes exactly.
+  - Stopping or crashing under load and resuming repeats no action, checked with two chats at once.
+  - Patch control is checked end to end: edit, the user's own edit, accept a hunk, restart, undo.
+- Training runs can be compared side by side (data, seed, settings, memory, speed, time, energy), and "repeat with one
+  change" makes a new run from an old one.
+- The coding benchmark:
+  - can run through the Python SDK (--transport sdk);
+  - can keep measures on a test engine (--keep-measures);
+  - writes a waste report with the pass rate after every run.
+  A reproducible evaluation package can be built (scripts/release/eval_package.py).
+- The model list no longer shows models that can only make embeddings.
+- Polish, Swedish, Greek, Romanian, Czech, Hungarian and Ukrainian are ready in the engine (PDFs, web search regions).
+  The interface in those languages is still to come.
+- Two settings, both off: learning from the user's own edits (agent.learn_from_user_edits) and finding the right files
+  for renames and splits (agent.localization_refactor).
+- Optional: if GNU Octave is installed (with its signal, control and statistics packages), the octave_run tool uses it.
+  The tool is tested with the real Octave.
+
 ## G:001.0619 - 2026-11-30
 - Training with CarlEgid's own engine is about 8% faster again. On this computer (Qwen3-1.7B, default settings) a run
   trains 2,141-2,170 tokens per second against 1,981-2,017 with G:001.0618, with the same loss. Every idea left from
