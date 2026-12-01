@@ -10,7 +10,7 @@ energy. Standard library only. Every number says where it comes from ("basis"):
                at an ASSUMED effective throughput per accelerator; energy not estimated (no power reading to start
                from): the supervisor measures it during the run
 The caps (mlresearch.training_max_hours / _max_energy_wh) are compared with the estimate: a run over them stops at
-the cap with a resumable checkpoint.
+the cap with a resumable checkpoint. I213 E4: keep_gate_lines prints a finished run's keep gate (keep_gate.py).
 """
 
 from __future__ import annotations
@@ -146,3 +146,14 @@ def format_report(report: dict) -> list[str]:
              f"Disk: {(disk.get('run_mb') or 0) / 1024:.1f} GB [{disk['basis']}]",
              f"Energy: {str(energy['wh']) + ' Wh' if energy.get('wh') else 'unknown'} [{energy['basis']}]"]
     return lines + [f"WARNING: {text}" for text in report["warnings"]]
+
+
+def keep_gate_lines(run_dir: Path) -> list[str]:
+    """I213 E4: a run's advisory keep verdict (<run>/keep_gate.json, keep_gate.py); [] when there is none."""
+    gate = _read(Path(run_dir) / "keep_gate.json")
+    if not gate.get("verdict"):
+        return []
+    lines = [f"Keep gate: {gate['verdict'].upper()} - {gate.get('why', '')} (advisory: nothing is deleted)"]
+    for name, leg in (gate.get("legs") or {}).items():
+        lines.append(f"  {name}: {leg.get('status')}" + (f" - {leg['reason']}" if leg.get("reason") else ""))
+    return lines
