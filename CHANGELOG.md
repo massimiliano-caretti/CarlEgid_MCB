@@ -7,6 +7,19 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0621 - 2026-12-01
+- Matrix channel: sign-in with OAuth 2.0 on servers that use the new Matrix authentication service, and the access token
+  renews by itself. Before, an expiring token had to be entered again by hand.
+- PrusaLink: old MK3 printer firmware that only accepts an API key can use it. This is an option, off by default; digest
+  sign-in stays the default.
+- Merged export can choose its quantisation by measure (opt-in). Each candidate GGUF type is measured by perplexity, and
+  the smallest one within 2% of f16 is kept. On Qwen3-1.7B that is Q5_K_M (+0.35%), while Q4_K_M is 6.2% worse.
+- SimPO and DPO compared on Qwen3-1.7B with the same preference pairs:
+  - SimPO ranked more held-out pairs right (0.80 against 0.70) with 9% less GPU memory, in 40% less time.
+  - It was one run, so the default does not change yet.
+- A tuned model can be checked against its base on the frozen evaluation set before it is kept. The result is shown as
+  advice.
+
 ## G:001.0620 - 2026-12-01
 - Artifacts have a new kind, "List": a long numbered list shown as a page with a count per part, filters by status, search
   and an index. The assistant can make one from chat. The owner has a "What is left in CarlEgid" page (Artifacts > "+"),
