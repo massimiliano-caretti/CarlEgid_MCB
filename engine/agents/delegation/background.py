@@ -110,9 +110,9 @@ def second_slot(residency: Any) -> bool | None:
 
 async def wait_for_model(services: ModelAccess, model_name: str, run_id: str = "") -> float:
     """
-    Waits until the run may use its model; the seconds it waited. A wait between two steps is logged with the second
-    slot's state (P3-20: what a background run pays for one Ollama slot); the wait before the first step is logged by
-    the run itself (run_id given), once.
+    Waits until the run may use its model; the seconds it waited. A wait before a later step (or before a workflow's
+    sub-agent call) is logged with the second slot's state (P3-20: what a background run pays for one Ollama slot);
+    the wait before a run's first step is logged by the run itself (run_id given), once.
     """
     started = time.monotonic()
     residency = getattr(services, "residency", None)
@@ -120,7 +120,7 @@ async def wait_for_model(services: ModelAccess, model_name: str, run_id: str = "
         await asyncio.sleep(POLL_S)
     waited = time.monotonic() - started
     if waited >= POLL_S and not run_id:
-        logger.info("Background run on %s waited %.0f s between two steps for the chat's turn (second Ollama slot: %s)",
+        logger.info("Background run on %s waited %.0f s before a step for the chat's turn (second Ollama slot: %s)",
                     model_name, waited, second_slot(residency))
     return waited
 

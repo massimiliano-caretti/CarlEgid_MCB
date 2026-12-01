@@ -257,7 +257,7 @@ def test_a_run_waits_while_a_chat_turn_holds_its_model(tmp_path, monkeypatch, ca
     assert task.status == "exited" and task.summary == REPORT
     logged = [record.getMessage() for record in caplog.records]   # P3-20: the waits name the second slot's state
     assert any(f"Background run {run_id} starts on" in line and "second Ollama slot: False" in line for line in logged)
-    assert any("waited" in line and "between two steps" in line and "second Ollama slot: False" in line
+    assert any("waited" in line and "before a step" in line and "second Ollama slot: False" in line
                for line in logged)
 
 
