@@ -127,3 +127,12 @@ safety.seal_secrets:
   status: opt-in by design
   item: "owner, 2026-11-28: a switch, off by default (Settings > Backups; security review gap #8)"
   on_when: the owner switches it on; the key in ~/.config/carlegid/secrets.key must then be kept with the backups
+agent.localization_refactor:
+  status: waiting for its A/B
+  item: "TODO_LIST CA-10: refactor-only coding turns localized, deterministic only (no model question)"
+  result: "docs/research/2026-12-01-coding_agent-refactor-localization-flaky-retry.md: v2 localization_bench, the 5 untriggered prompts placed hit@1 5/5 (scan) and 4/5 (index; 5/5 in the top 3), <= 11 ms, no model call"
+  on_when: "a v2 pass-rate / time A/B (the same long run as CA-8 / CA-0) shows no lower pass rate and no slower turns"
+agent.verified_results_retry_exec:
+  status: waiting for its live check
+  item: "TODO_LIST Q9: one identical re-run of a failed run_shell / run_python / python_session (a flaky test) before the refusal"
+  on_when: "real chats show the same-failure refusal stopping a legitimate retry of a flaky test"

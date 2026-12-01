@@ -572,6 +572,8 @@ agent:
   localization_model_picks: true       # side questions to the resident model: suspicious symbols, then line ranges
   localization_spectrum: true          # failing pytest tests known: their files run once (sandbox) with per-test line
   localization_spectrum_max_s: 40      # coverage -> Ochiai suspiciousness merged into the ranking (skipped if too slow)
+  localization_refactor: false         # refactor turns (renames, splits, migrations, speed-ups) localized too, deterministic
+                                       # only (no model question); off until the v2 A/B (CA-10)
   spec_inference: true                 # bug fixes: the intended behaviour of the localized functions (docstrings, tests,
   spec_inference_max_s: 30             # issue, callers) as a note and the reviewer's yardstick; skipped when trivial / too costly
   reproduction_tests: true             # bug turns: a reproduction test first (fails before the fix, passes after)
@@ -829,6 +831,8 @@ agent:
                                        # searched: CarlEgid itself opens the 2-3 best result pages (fetch_webpage's own
                                        # guards and permission) and says what they show and what is missing
   verified_results: true               # results read back: same failure refused, files checked, failures named, web values found in what was read
+  verified_results_retry_exec: false   # true = a failed run_shell / run_python / python_session call may run once more
+                                       # unchanged before the refusal (a flaky test); read-only tools still refused
   chat_search_limit: 3                 # web searches of a chat turn: a query missing a place of the route is corrected,
                                        # a near-identical one comes from the turn's cache, the next ones are refused.
                                        # 0 = off

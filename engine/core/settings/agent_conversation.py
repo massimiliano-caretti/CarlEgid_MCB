@@ -193,3 +193,7 @@ class ConversationContinuitySettings:
     # files a tool says it made read back, a failed tool named in the answer, the values of an answer that read the
     # web found in what was read (loop/result_checks.py, failure_report.py, value_check.py). false = as before
     verified_results: bool = True
+    # verified_results_retry_exec: with verified_results, an execution tool (run_shell, run_python, python_session)
+    # whose same call failed may run ONE identical re-run before the refusal: a flaky test may pass the second time
+    # (Q9). Read-only tools keep the refusal. false = as before (off until real chats show the false refusals)
+    verified_results_retry_exec: bool = False

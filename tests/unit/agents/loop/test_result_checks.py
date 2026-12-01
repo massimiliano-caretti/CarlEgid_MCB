@@ -60,6 +60,53 @@ def test_a_timeout_a_denial_and_a_coding_turn_may_try_again():
     assert rc.repeated(coding, _read(1, 9)) is None
 
 
+PYTEST = {"id": "t", "name": "run_shell", "arguments": {"command": "pytest tests/x.py"}}
+FLAKY = "ERROR: exit code 1\nE   AssertionError: assert 0.49 == 0.5\n1 failed in 0.12s"
+
+
+def _flaky_loop(retry_exec=None):
+    loop = _loop({"run_shell": SimpleNamespace(read_only=False), "read_file": SimpleNamespace(read_only=True)})
+    if retry_exec is not None:
+        loop._services.settings.agent.verified_results_retry_exec = retry_exec
+    return loop
+
+
+def test_q9_a_flaky_test_run_again_unchanged_is_refused_today():
+    for loop in (_flaky_loop(), _flaky_loop(False)):        # setting missing or off: today's behaviour
+        rc.after_call(loop, PYTEST, ToolResult(FLAKY, ok=False), False)
+        refused = rc.repeated(loop, PYTEST)
+        assert refused is not None and not refused.ok and "AssertionError" in refused.output
+
+
+def test_q9_with_the_switch_one_identical_rerun_of_an_execution_tool_runs():
+    loop = _flaky_loop(True)
+    rc.after_call(loop, PYTEST, ToolResult(FLAKY, ok=False), False)
+    assert rc.repeated(loop, PYTEST) is None                 # the one re-run
+    rc.after_call(loop, PYTEST, ToolResult(FLAKY, ok=False), False)
+    refused = rc.repeated(loop, PYTEST)                      # failed again: the next one is refused
+    assert refused is not None and "AssertionError" in refused.output
+    assert rc.repeated(loop, PYTEST) is not None
+
+
+def test_q9_a_rerun_that_passes_forgets_the_failures():
+    loop = _flaky_loop(True)
+    rc.after_call(loop, PYTEST, ToolResult(FLAKY, ok=False), False)
+    assert rc.repeated(loop, PYTEST) is None
+    rc.after_call(loop, PYTEST, ToolResult("1 passed in 0.10s"), False)
+    rc.after_call(loop, PYTEST, ToolResult(FLAKY, ok=False), False)
+    assert rc.repeated(loop, PYTEST) is None                 # a new failure after a success gets its own re-run
+
+
+def test_q9_read_only_tools_keep_the_refusal_with_the_switch_on():
+    loop = _flaky_loop(True)
+    rc.after_call(loop, _read(1, 9), ToolResult(BINARY, ok=False), False)
+    assert rc.repeated(loop, _read(1, 9)) is not None
+    for name in ("run_python", "python_session"):
+        call = {"name": name, "arguments": {"code": "assert f() == 1"}}
+        rc.after_call(loop, call, ToolResult("AssertionError", ok=False), False)
+        assert rc.repeated(loop, call) is None and rc.repeated(loop, call) is not None
+
+
 def _write(tmp_path, *parts):
     path = tmp_path.joinpath(*parts)
     path.parent.mkdir(parents=True, exist_ok=True)

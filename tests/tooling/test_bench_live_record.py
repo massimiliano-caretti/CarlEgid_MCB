@@ -309,6 +309,14 @@ def test_coding_bench_cli_has_cold():
     assert build_parser().parse_args(["--cold"]).cold is True and build_parser().parse_args([]).cold is False
 
 
+def test_coding_bench_keeps_temporary_chats_unless_keep_measures():
+    from coding_bench_cli import build_parser
+    from coding_bench_grading import RunOptions
+
+    assert build_parser().parse_args([]).keep_measures is False and RunOptions().keep_measures is False
+    assert build_parser().parse_args(["--keep-measures"]).keep_measures is True
+
+
 def gate_with(tmp_path, *groups, extra=()):
     (tmp_path / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for rows in groups for r in rows))
     seen = []

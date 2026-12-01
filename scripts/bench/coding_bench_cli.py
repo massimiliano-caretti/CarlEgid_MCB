@@ -54,6 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--scenario", choices=("delegation", "concurrent", "turns30"),
                         help="P2-10 (scripts/bench/coding_bench_scenarios.py): the task delegated to a sub-agent, a "
                              "second client asking meanwhile, or 29 follow-up turns in the same chat (v2 / external)")
+    parser.add_argument("--keep-measures", action="store_true",
+                        help="v2 / micro: ordinary chats instead of temporary ones, so the engine keeps its measures "
+                             "(tool_call_stats.json, speeds); for a staging engine (deleted after all the same)")
     parser.add_argument("--html", type=Path, metavar="FILE", help="write a small HTML report of this run (summaries + tasks)")
     parser.add_argument("--compare-only", action="store_true",
                         help="with --baseline: compare the latest run of --label (default: the latest run) without running")

@@ -85,6 +85,11 @@ class CodingReviewSettings:
     # Changed files the request does not name, the localization did not pick and the changed code does not call
     # (engine/coding/assist/scope_check.py): one information note at turn end and a row of the verification card
     unrelated_hunks_note: bool = True
+    # Refactor coding turns the bug / feature test misses (renames, module splits, migrations, speed-ups: REFACTOR_REQUEST
+    # in engine/coding/verification/acceptance.py) get the localization too, deterministic only: no model side question,
+    # no spec inference (engine/coding/analysis/localization/turn.py; CA-10). False = those turns as before (off until
+    # the v2 pass-rate / time A/B)
+    localization_refactor: bool = False
     # ... and when less than this share of the turn's time budget is left (engine/agents/strategy/strategy_budget/:
     # the request's time_budget_s, else adaptive_strategies_budget_s); 0 = the time left never skips it
     review_min_budget_share: float = 0.25
