@@ -137,6 +137,7 @@ CHECKED_IDENTIFIERS = ("PatientName", "PatientID", "PatientBirthDate", "OtherPat
                        "LocalNamespaceEntityID", "UniversalEntityID")
 KEPT_UID_SUFFIXES = ("ClassUID", "SyntaxUID", "CodingSchemeUID", "MappingResourceUID")
 REGISTERED_UID_ROOT = "1.2.840.10008."
+DICOMDIR_CLASS_UID = "1.2.840.10008.1.3.10"     # Media Storage Directory Storage
 
 
 @dataclass
@@ -166,6 +167,7 @@ class Anonymizer:
         self.uid_map: dict[str, str] = {}
         self.patients: dict[str, int] = {}
         self.originals: set[str] = set()          # identifier values and UIDs to search for in the copies
+        self.dummies: set[str] = set()            # the dummy values written (an original "Anonymous" is not a residue)
 
     # ------------------------------------------------------------------ values
     def new_uid(self, value: str) -> str:
@@ -275,6 +277,12 @@ class Anonymizer:
         return removed, remapped
 
     def _dummy(self, keyword: str, vr: str, number: int):
+        value = self._dummy_value(keyword, vr, number)
+        self.dummies.add(value)
+        return value
+
+    @staticmethod
+    def _dummy_value(keyword: str, vr: str, number: int) -> str:
         if keyword == "PatientName":
             return f"Anonymous^{number or 1}"
         if keyword == "PatientID":
@@ -339,14 +347,22 @@ class Anonymizer:
         from engine.formats.medical_imaging.dicom import burned_in_warning, read_dataset
 
         ds = read_dataset(source, max_bytes, pixels=True)
-        warning = burned_in_warning(ds)
+        ds.ensure_file_meta()                     # a file written without meta (pydicom's no_meta.dcm) gets one
         meta = ds.file_meta
+        if str(meta.get("MediaStorageSOPClassUID", "")) == DICOMDIR_CLASS_UID or "DirectoryRecordSequence" in ds:
+            # its records copy the identifiers and its file IDs often name the patient's folder (real CDs): the
+            # images it lists are anonymized and get a new DICOMDIR instead
+            raise MedImagingError(f"{Path(source).name} is a DICOMDIR (the index of a CD): anonymize its folder")
+        if not str(ds.get("SOPClassUID", "") or meta.get("MediaStorageSOPClassUID", "") or "").strip():
+            raise MedImagingError(f"{Path(source).name} has no SOP Class UID: not a stored DICOM instance")
+        warning = burned_in_warning(ds)
         self.clean(ds)
         for keyword in ("MediaStorageSOPInstanceUID",):
             if keyword in meta and meta.get(keyword):
                 setattr(meta, keyword, self.new_uid(meta.get(keyword)))
         if "SOPInstanceUID" in ds:
             meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
+        complete_file_meta(ds)
         for keyword in ("SourceApplicationEntityTitle", "SendingApplicationEntityTitle", "ReceivingApplicationEntityTitle",
                         "PrivateInformationCreatorUID", "PrivateInformation"):
             if keyword in meta:
@@ -356,6 +372,31 @@ class Anonymizer:
             warning = ""
         ds.preamble = b"\0" * 128
         return ds, warning
+
+
+def complete_file_meta(ds) -> None:
+    """
+    The file meta a written copy needs, filled from the dataset where a real file left it out (no meta at all, no
+    transfer syntax, no media storage UIDs: pydicom's sample files from real devices); the implementation that writes
+    the copy is named (pydicom), never the original software, whose class UID can equal a remapped creator UID.
+    """
+    from pydicom.uid import (PYDICOM_IMPLEMENTATION_UID, ExplicitVRBigEndian, ExplicitVRLittleEndian,
+                             ImplicitVRLittleEndian, generate_uid)
+
+    meta = ds.file_meta
+    if not str(meta.get("MediaStorageSOPClassUID", "") or "").strip() and ds.get("SOPClassUID"):
+        meta.MediaStorageSOPClassUID = ds.SOPClassUID
+    if not str(meta.get("MediaStorageSOPInstanceUID", "") or "").strip():
+        if not str(ds.get("SOPInstanceUID", "") or "").strip():
+            ds.SOPInstanceUID = generate_uid(prefix=None)
+        meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
+    if not str(meta.get("TransferSyntaxUID", "") or "").strip():
+        implicit, little = getattr(ds, "original_encoding", (False, True))
+        meta.TransferSyntaxUID = (ImplicitVRLittleEndian if implicit else
+                                  ExplicitVRLittleEndian if little in (True, None) else ExplicitVRBigEndian)
+    meta.ImplementationClassUID = PYDICOM_IMPLEMENTATION_UID
+    if "ImplementationVersionName" in meta:
+        del meta["ImplementationVersionName"]
 
 
 def anonymize(sources: list[Path], target: Path, max_bytes: int, options: Options | None = None,
@@ -401,35 +442,69 @@ def anonymize(sources: list[Path], target: Path, max_bytes: int, options: Option
                 series_folders[key] = target / f"S{len(series_folders) + 1:03d}"
                 series_folders[key].mkdir()
             path = series_folders[key] / f"IMG{number:05d}.dcm"
-            ds.save_as(path, enforce_file_format=True)
+            try:
+                ds.save_as(path, enforce_file_format=True)
+            except (ValueError, AttributeError, TypeError, KeyError, OSError) as exc:
+                path.unlink(missing_ok=True)      # a half-written copy is never left behind
+                report.failed.append(f"file {number}: not written ({exc})")
+                continue
             report.written.append(path)
-    report.residues = verify(report.written + ([report.dicomdir] if report.dicomdir else []), anonymizer.originals)
+    report.residues = verify(report.written + ([report.dicomdir] if report.dicomdir else []), anonymizer.originals,
+                             anonymizer.dummies)
     return report
 
 
-def verify(paths: list[Path], originals: set[str]) -> list[str]:
-    """The written files whose bytes still contain an original identifier or UID (the values are not repeated)."""
-    import io
+BINARY_VRS = ("OB", "OD", "OF", "OL", "OV", "OW", "UN")
+PIXEL_KEYWORDS = ("PixelData", "FloatPixelData", "DoubleFloatPixelData")
+MIN_BINARY_NEEDLE = 4                     # shorter values match unparsed bytes by chance
 
+
+def _tokens(text: str) -> set[str]:
+    """A text value and its words (split on anything but letters, digits, _ . -: "Smith's" -> Smith, "Doe^John" ->
+    Doe, John; "TOSHIBA_MEC" stays one word)."""
+    import re
+
+    return {text, *(word for word in re.split(r"[^\w.\-]+", text) if word)}
+
+
+def verify(paths: list[Path], originals: set[str], ignore: set[str] | frozenset = frozenset()) -> list[str]:
+    """
+    The written files that still contain an original identifier or UID (the values are not repeated), or a private
+    tag. Checked element by element on every level, the file meta included: a UID by its whole value, a text value
+    by its words, a binary or unknown (UN) value by its bytes. Values the anonymizer wrote itself (`ignore`: the
+    dummies) are skipped. Before T43 the whole file's bytes were searched: on pydicom's real-device samples a short
+    patient ID matched inside new random UIDs, a dummy matched an original name that was already "Anonymous", and the
+    writing software's ImplementationClassUID (equal to a remapped creator UID) failed the check.
+    """
     import pydicom
+    from pydicom.multival import MultiValue
 
     residues = []
-    needles = [value.encode("utf-8", "replace") for value in originals if value]
+    texts = {value for value in originals if value}
+    needles = [value.encode("utf-8", "replace") for value in texts if len(value) >= MIN_BINARY_NEEDLE]
     for path in paths:
         try:
             ds = pydicom.dcmread(path)
-            private = any(element.tag.is_private for element in ds.iterall())
-            for keyword in ("PixelData", "FloatPixelData", "DoubleFloatPixelData"):
-                if keyword in ds:
-                    del ds[keyword]               # pixel bytes could match a short value by chance
-            buffer = io.BytesIO()
-            ds.save_as(buffer)
-            data = buffer.getvalue()
+            elements = [*ds.file_meta, *ds.iterall()]
         except Exception as exc:
             residues.append(f"{path.name}: not readable back ({exc})")
             continue
-        found = [needle for needle in needles if needle in data]
+        private = any(element.tag.is_private for element in elements)
+        found = 0
+        for element in elements:
+            if element.VR == "SQ" or element.keyword in PIXEL_KEYWORDS or element.value is None:
+                continue
+            value = element.value
+            if element.VR in BINARY_VRS or isinstance(value, (bytes, bytearray)):
+                data = bytes(value) if isinstance(value, (bytes, bytearray)) else str(value).encode("utf-8", "replace")
+                found += sum(1 for needle in needles if needle in data)
+                continue
+            for item in (list(value) if isinstance(value, (list, tuple, MultiValue)) else [value]):
+                text = str(item).strip()
+                if not text or text in ignore:
+                    continue
+                found += (text in texts) if element.VR == "UI" else len(_tokens(text) & texts)
         if found or private:
-            what = ([f"{len(found)} original identifier / UID values"] if found else []) + (["private tags"] if private else [])
+            what = ([f"{found} original identifier / UID values"] if found else []) + (["private tags"] if private else [])
             residues.append(f"{path.name}: {', '.join(what)} still present")
     return residues
