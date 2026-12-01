@@ -41,6 +41,7 @@ import fcntl
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -100,15 +101,19 @@ flat screwdriver.</p></article></body></html>"""
 def held(path: Path, what: str, timeout_s: float):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a+") as handle:
-        deadline = time.monotonic() + timeout_s
-        while True:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() > deadline:
-                    raise RuntimeError(f"the {what} lock ({path}) is held by another run") from None
-                time.sleep(5)
+        # A blocking wait, like flock(1): the kernel hands the lock over in turn (polling would lose every turn to the
+        # runs that block); SIGALRM ends the wait after timeout_s
+        def expired(signum, frame):
+            raise TimeoutError
+        previous = signal.signal(signal.SIGALRM, expired)
+        signal.alarm(max(1, int(timeout_s)))
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        except TimeoutError:
+            raise RuntimeError(f"the {what} lock ({path}) is held by another run") from None
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, previous)
         try:
             yield
         finally:
