@@ -9,8 +9,9 @@ owner-approved staging ports 8783-8785, with the shared Ollama (qwen3.5:4b, read
 seen through links from the new HOME (never written). Two locks are held, as the owner asked (2026-12-01): the
 staging lock while the copy runs (one copy at a time) and the GPU lock while models answer; before every scenario
 the run waits while someone chats on the live CarlEgid (/api/chat-active/all) and gives up the scenario after
-LIVE_CHAT_WAIT_S. The live app, its data and the owner's browser are never touched: Chromium is Playwright's own,
-headless, with its own throwaway profile.
+LIVE_CHAT_WAIT_S; once the GPU lock has been held RUN_CAP_S (30 minutes), the scenarios left are skipped. The
+live app, its data and the owner's browser are never touched: Chromium is Playwright's own, headless, with its own
+throwaway profile.
 
 One scenario per feature, each recorded as pass / fail / skip with what it saw (<out>/first_use.json) and a
 screenshot (always for the extension, on failure for the others):
@@ -76,6 +77,7 @@ PREFERENCES_KEY = "carlegid.preferences"
 SEEN = {"appearanceWelcomed": True, "modelGuideShown": True, "genderAsked": True}
 YOUTUBE = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
 LIVE_CHAT_WAIT_S = 600
+RUN_CAP_S = 1800                              # the GPU held at most 30 minutes: the scenarios left are skipped
 TURN_TIMEOUT_S = 300
 OVERLAY = {                                   # the staging copy gives the shared GPU back soon and loads nothing first
     "ollama": {"keep_alive": "2m"},
@@ -707,9 +709,13 @@ def main() -> int:
                     context.close()
                 else:
                     with contextlib.nullcontext() if args.fake else held(GPU_LOCK, "GPU", args.lock_wait):
+                        cap = time.monotonic() + RUN_CAP_S
                         for name in wanted:
                             record = Feature(name, shots)
-                            if not args.fake and not wait_for_quiet_gpu(log):
+                            if time.monotonic() > cap:
+                                record.status = "skip"
+                                record.notes.append(f"the run's {RUN_CAP_S // 60}-minute cap was reached")
+                            elif not args.fake and not wait_for_quiet_gpu(log):
                                 record.status = "skip"
                                 record.notes.append("someone chatted on the live CarlEgid for too long: yielded")
                             else:
