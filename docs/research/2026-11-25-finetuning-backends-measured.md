@@ -244,3 +244,24 @@ models, and the 67 °C start (peak 89 °C).
   checkpointing policy that keeps the gate / up output on the CPU to skip that recomputation, at about 1.2 GB a step
   over PCIe.
 - GeGLU.
+
+## T55: re-measure of G:001.0619 (2026-12-01)
+
+Details, raw numbers and the method: 2026-12-01-training-t55-backends-remeasured.md.
+
+### Pre-registered target (written and committed before the runs)
+
+Setup: the TRK-0 settings above (Qwen3-1.7B, QLoRA rank 16, 1,024 x 2 tokens, seed 42, the same tokenised batches
+file as the 2026-11-30 runs, 3 warm-up + 15 measured steps, dropout 0). Own backend = `carlegid_triton` as
+shipped (the kept kernels), every layer recomputed (`--full-layers 0`), as Unsloth does. Unsloth is not run again
+(it lives in Unsloth Studio's Python, which is not touched; clean room): its row is the best figure documented on
+this machine, 2026-11-30, same batches: **1,790 tokens/s, 1,828 MB torch peak, 2,382 MB nvidia-smi**.
+
+The own backend passes when all four hold:
+1. **Speed:** the better of its two runs (alternate order, each from the same GPU temperature) is >= 1,790
+   tokens/s, i.e. >= 1.0x Unsloth. Tokens per MHz of SM clock is reported beside it, because the laptop clock moves
+   by about 7% from run to run.
+2. **Memory:** torch peak <= 1,828 MB and nvidia-smi peak <= 2,382 MB in both runs.
+3. **Loss:** the largest per-step difference from the same-session peft run is within the bench tolerance (0.05)
+   in both runs.
+4. **Against the others in the same session:** faster than peft, liger and carlegid, with a lower torch peak.
