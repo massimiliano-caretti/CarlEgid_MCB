@@ -2296,6 +2296,13 @@ integrations:
     parallel_reads: true               # a tool its server marks readOnlyHint (and not destructive) runs beside the other
                                        # reads of one answer: scheduling only, never a permission (its policy and every
                                        # dialog stay). Per server: parallel_reads: false for a server not trusted
+    builtin_duplicates: both           # an MCP tool doing the job of a built-in tool (same name, or a known alias:
+                                       # fetch -> fetch_webpage, brave_web_search -> web_search...): both = both offered
+                                       # (as before) | builtin = only the built-in | mcp = only the MCP tool, while its
+                                       # connector is not failing. Per server: builtin_duplicates in its entry
+    duplicate_ranking: latency         # connectors offering the same job (a web search, a page fetch, or the same
+                                       # `duplicate_group` in their entries): only the best measured is offered, the
+                                       # lower median latency (mcp_stats) first, one that fails often last. off = all
   mcp_web:                             # MCP-W: the MCP servers of the Internet (the MCP-W chip in the top bar)
     enabled: true                      # false = none is used: web_search uses only the ddgs engines, no registry search,
                                        # no install; the chip shows it off (the owner switches it in the interface too)

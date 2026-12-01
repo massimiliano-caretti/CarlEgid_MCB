@@ -34,15 +34,18 @@ class ToolRegistry:
         self._tools = {tool.name: tool for tool in (default_tools() if tools is None else tools)}
         for tool in self._tools.values():
             _freeze_declaration(tool)
+        self.version = 0            # +1 at every register / unregister: who caches a view of the tools compares it
 
     def register(self, tool: Tool) -> None:
         """Adds a tool at runtime (e.g. tools of the MCP servers)."""
         _freeze_declaration(tool)
         self._tools[tool.name] = tool
+        self.version += 1
 
     def unregister(self, name: str) -> None:
         """Removes a tool added at runtime (e.g. when an MCP connector is removed)."""
-        self._tools.pop(name, None)
+        if self._tools.pop(name, None) is not None:
+            self.version += 1
 
     def get(self, name: str) -> Tool | None:
         return self._tools.get(name)

@@ -4,8 +4,11 @@ calls, so the owner sees in Settings > Connectors which servers answer well (and
 one from a good one).
 
   record(server, seconds, ok, timeout=False)   after every tools/call (engine/integrations/mcp_remote_tool.py)
-  summary(server) -> {calls, failures, timeouts, failure_rate, median_ms, p95_ms, last_error_at} | None
-Kept in memory (the last RECENT durations per server) and written to <data_dir>/mcp/stats.json at most every
+  summary(server) -> {calls, failures, timeouts, failure_rate, median_ms, p95_ms, last_error_at, recent_calls,
+                      recent_failure_rate} | None
+Kept in memory (the last RECENT durations and outcomes per server: recent_failure_rate says how a connector answers
+NOW, failure_rate since it was first measured; a file written before the outcomes were kept has none, so its
+recent_failure_rate starts from the next call) and written to <data_dir>/mcp/stats.json at most every
 SAVE_EVERY_S (atomic, never on the call's path: a failure to write is ignored); loaded once at the first use.
 """
 
@@ -44,15 +47,18 @@ def _load() -> None:
             _stats.setdefault(server, {"calls": int(item.get("calls") or 0), "failures": int(item.get("failures") or 0),
                                        "timeouts": int(item.get("timeouts") or 0),
                                        "durations": [float(d) for d in item.get("durations") or []][-RECENT:],
+                                       "outcomes": [1 if o else 0 for o in item.get("outcomes") or []][-RECENT:],
                                        "last_error_at": item.get("last_error_at")})
 
 
 def record(server: str, seconds: float, ok: bool, timeout: bool = False) -> None:
     with _lock:
         _load()
-        item = _stats.setdefault(server, {"calls": 0, "failures": 0, "timeouts": 0, "durations": [], "last_error_at": None})
+        item = _stats.setdefault(server, {"calls": 0, "failures": 0, "timeouts": 0, "durations": [], "outcomes": [],
+                                          "last_error_at": None})
         item["calls"] += 1
         item["durations"] = (item["durations"] + [round(float(seconds), 4)])[-RECENT:]
+        item["outcomes"] = (item.get("outcomes", []) + [1 if ok else 0])[-RECENT:]
         if not ok:
             item["failures"] += 1
             item["last_error_at"] = time.time()
@@ -86,10 +92,12 @@ def summary(server: str) -> dict[str, Any] | None:
         if not item or not item["calls"]:
             return None
         durations = sorted(item["durations"])
+        outcomes = list(item.get("outcomes", []))
     pick = lambda share: round(1000 * durations[min(len(durations) - 1, int(share * (len(durations) - 1)))]) if durations else None  # noqa: E731
     return {"calls": item["calls"], "failures": item["failures"], "timeouts": item["timeouts"],
             "failure_rate": round(item["failures"] / item["calls"], 3), "median_ms": pick(0.5), "p95_ms": pick(0.95),
-            "last_error_at": item["last_error_at"]}
+            "last_error_at": item["last_error_at"], "recent_calls": len(outcomes),
+            "recent_failure_rate": round(outcomes.count(0) / len(outcomes), 3) if outcomes else None}
 
 
 def forget() -> None:
