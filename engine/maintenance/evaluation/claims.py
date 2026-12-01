@@ -51,7 +51,9 @@ def problems(path: Path = CLAIMS, folder: Path = plans.PLANS) -> list[str]:
             except (ValueError, KeyError, plans.PlanError) as exc:
                 found.append(f"line {number}: {link} is not a recorded result of a valid plan ({exc})")
                 continue
-            if not ledger.current(entry, plan):
+            if entry["provenance"].get("pre_registered") is False:   # transcribed runs made before the plan
+                found.append(f"line {number}: {link} was not run under its plan (pre_registered: false)")
+            elif not ledger.current(entry, plan):
                 found.append(f"line {number}: {link} was recorded under an earlier version of its plan")
     return found
 
