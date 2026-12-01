@@ -4,6 +4,8 @@ The fixed prompts of the speculation-per-turn-kind A/B (scripts/bench/speculatio
     edit    a generated Python module and a change to make: the whole file back (most of it copied)
     quote   an original passage and a rewrite that keeps it: typos corrected, key sentences quoted, a formal register
     chat    free questions: new text, little of the prompt repeated
+    tool    an agent step with three tools offered (TOOLS): the answer is one tool call's JSON, the structured output
+            where a model's own MTP draft was measured to pay (Unsloth Studio, 2026-11-30: about 77% accepted)
 
 Deterministic (no randomness, no file read): the same prompts on every machine and every run.
 """
@@ -12,10 +14,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-EDIT, QUOTE, CHAT = "edit", "quote", "chat"
-KINDS = (EDIT, QUOTE, CHAT)
-MAX_TOKENS = {EDIT: 1400, QUOTE: 600, CHAT: 400}     # room for the whole file / passage; a chat answer's usual size
-FILL = {EDIT: 0.8, QUOTE: 0.5, CHAT: 1.0}             # share of max_tokens an answer is expected to write (estimate)
+EDIT, QUOTE, CHAT, TOOL = "edit", "quote", "chat", "tool"
+KINDS = (EDIT, QUOTE, CHAT, TOOL)
+MAX_TOKENS = {EDIT: 1400, QUOTE: 600, CHAT: 400, TOOL: 160}  # the whole file / passage; a chat answer; one call
+FILL = {EDIT: 0.8, QUOTE: 0.5, CHAT: 1.0, TOOL: 0.4}  # share of max_tokens an answer is expected to write (estimate)
 
 
 @dataclass(frozen=True)
@@ -116,11 +118,41 @@ CHAT_TASKS = (
 )
 
 
+# --------------------------------------------------------------------------- #
+# tool: one tool call, its arguments taken from the request (TOOLS go with the request, ask() in the live module)
+# --------------------------------------------------------------------------- #
+
+def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
+        "type": "object", "properties": properties, "required": required}}}
+
+
+TOOLS = (
+    _tool("read_file", "Read a text file of the project.", {
+        "path": {"type": "string", "description": "path relative to the project root"},
+        "start_line": {"type": "integer"}, "end_line": {"type": "integer"}}, ["path"]),
+    _tool("run_command", "Run a shell command in the project folder and return its output.", {
+        "command": {"type": "string"}, "timeout_s": {"type": "integer"},
+        "working_directory": {"type": "string"}}, ["command"]),
+    _tool("search_code", "Search the project's files for a regular expression.", {
+        "pattern": {"type": "string"}, "glob": {"type": "string", "description": "file filter, e.g. **/*.py"},
+        "case_sensitive": {"type": "boolean"}}, ["pattern"]),
+)
+
+TOOL_TASKS = (
+    ("read", "Open lines 40 to 120 of engine/llm/backends/llamacpp/server_args.py so we can look at the parser."),
+    ("run", "Run the unit tests in tests/unit/llm with pytest, quietly, stopping at the first failure, with a "
+            "timeout of 600 seconds."),
+    ("search", "Find every Python file under engine/ that calls check_weight, case sensitive."),
+)
+
+
 def prompts() -> list[Prompt]:
-    """The nine prompts in their fixed order (kinds interleaved, so heat drift falls on every kind alike)."""
+    """The twelve prompts in their fixed order (kinds interleaved, so heat drift falls on every kind alike)."""
     source = module_source()
     edit = [Prompt(EDIT, name, f"{task}\n\n```python\n{source}\n```") for name, task in EDIT_TASKS]
     quote = [Prompt(QUOTE, name, task + (passage_with_typos() if name == "typos" else PASSAGE))
              for name, task in QUOTE_TASKS]
     chat = [Prompt(CHAT, name, task) for name, task in CHAT_TASKS]
-    return [kind[i] for i in range(3) for kind in (edit, quote, chat)]
+    tool = [Prompt(TOOL, name, task) for name, task in TOOL_TASKS]
+    return [kind[i] for i in range(3) for kind in (edit, quote, chat, tool)]
