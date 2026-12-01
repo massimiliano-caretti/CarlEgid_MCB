@@ -58,7 +58,8 @@ TRANSCRIPTION_FORM = {"requestBody": {"required": True, "content": {"multipart/f
 # ---------------------------------------------------------------------------
 
 def speech_voice(tts, requested) -> str | None:
-    """An installed voice named by the client, else None (the default voice reads)."""
+    """An installed voice named by the client, else None (the default voice reads). Blocking (the first listing asks
+    the voice environment whether Kokoro is installed, a subprocess): call it in a thread."""
     try:
         installed = tts.available_voices()
     except Exception:                         # the voices folder unreadable: the default voice
@@ -89,7 +90,7 @@ async def audio_speech(request: Request, services: CompatMedia = Depends(get_ser
         return unavailable("Speech synthesis is off on this CarlEgid")
     access = caller_access(request)
     check_tts_text(services.settings, access, text)
-    voice = speech_voice(tts, body.get("voice"))
+    voice = await asyncio.to_thread(speech_voice, tts, body.get("voice"))
     try:
         async with speech_slot(services, access, recognition=False):
             wav = await answer_unless_disconnected(request, asyncio.to_thread(tts.synthesize, text, voice, float(speed)))
@@ -171,12 +172,13 @@ async def audio_transcriptions(request: Request, services: CompatMedia = Depends
         await form.close()
     if not data:
         return invalid("file is empty", "file")
-    if not stt.fast_model_on_disk():
+    on_disk = await asyncio.to_thread(stt.fast_model_on_disk)      # imports faster-whisper the first time
+    if not on_disk:
         return unavailable(f"The speech recognition model {stt.model_name()} is not on this computer yet: the owner "
                            "allows its one-time download from CarlEgid's microphone button")
     language = str(form.get("language") or "").strip() or None
     words = "word" in _granularities(form) and response_format == "verbose_json"
-    quality = _quality(stt, str(form.get("model") or ""))
+    quality = await asyncio.to_thread(_quality, stt, str(form.get("model") or ""))
     async with speech_slot(services, access, recognition=True):
         result = await answer_unless_disconnected(request, asyncio.to_thread(
             _transcribe, stt, data, language, quality, response_format, words))

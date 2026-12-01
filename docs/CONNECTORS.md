@@ -172,6 +172,24 @@ or changes a connector). Each connector's dialog sets:
 
 Below the list: the archived entries of the MCP catalogue with the one to use instead (`replaced_by`).
 
+## Imported from an OpenAPI specification (FEAT-5)
+
+Settings > Native connectors > **Import from OpenAPI…** (`engine/integrations/connectors/openapi_import.py`,
+`POST /api/connectors/openapi/preview`, `POST /api/connectors/openapi`, `DELETE /api/connectors/openapi/{name}`): the
+address of an OpenAPI 3.0 / 3.1 or Swagger 2.0 spec (JSON or YAML), or its text pasted. The chosen operations (at
+most 64) become the connector `api_<name>` (group "imported", off, its address saved), set like the catalogue's
+(secret, writes asked one by one, trusted reads) and removable; the record is `data/openapi_connectors.json`
+(mode 600). The spec's address follows the owner-typed rule of the SSRF guard: a private address is accepted, never
+a link-local / metadata address or CarlEgid's own ports, and no redirect is followed.
+
+Checked live on a staging copy on 2026-12-01 (`docs/research/2026-12-01-tools_formats-live-checks.md`): a real
+FastAPI service on 127.0.0.1 with an API key in a header, imported by address (preview 15 ms), switched on with its
+key, called through `carlegid mcp-serve` with the official MCP SDK client: reads answered with the saved key, a
+write refused while writes are off (it is not even offered), asked at every call once writes are on (declined:
+nothing reached the service; allowed once: one POST), trusted reads without a dialog; then removed with its secret.
+CarlEgid's own `/openapi.json` (708 KB, 493 operations) is refused by address (the guard) and parsed in 48 ms when
+pasted.
+
 ## Catalogue
 
 | Group | Native (written, tested offline) | Planned |

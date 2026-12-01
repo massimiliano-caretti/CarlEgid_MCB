@@ -331,6 +331,44 @@ def test_transcriptions_never_download_the_model(app_client, monkeypatch):
     assert answer.status_code == 503 and "download" in answer.json()["error"]["message"]
 
 
+def _off_the_event_loop() -> bool:
+    import asyncio
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return True
+    return False
+
+
+def test_the_blocking_voice_and_model_lookups_run_off_the_event_loop(app_client, monkeypatch):
+    """Staging check 2026-12-01: the first voice listing ran `python -c "import kokoro"` on the event loop (the
+    engine stalled for the whole first /v1/audio/speech call); the model lookup imported faster-whisper there."""
+    seen = []
+
+    class Tts(FakeTts):
+        def available_voices(self):
+            seen.append(("voices", _off_the_event_loop()))
+            return super().available_voices()
+
+    class Stt(FakeStt):
+        def fast_model_on_disk(self):
+            seen.append(("on_disk", _off_the_event_loop()))
+            return True
+
+        def model_name(self, quality="fast"):
+            seen.append(("quality", _off_the_event_loop()))
+            return super().model_name(quality)
+
+    monkeypatch.setattr(app_client.app_ref.state.services, "tts", Tts())
+    monkeypatch.setattr(app_client.app_ref.state.services, "stt", Stt())
+    spoken = app_client.post("/v1/audio/speech", json={"model": "tts-1", "input": "Hi", "voice": "nicola",
+                                                      "response_format": "wav"})
+    assert spoken.status_code == 200 and spoken.headers["x-voice"] == "nicola"
+    assert transcribe(app_client).json() == {"text": "hello there"}
+    assert {name for name, _ in seen} == {"voices", "on_disk", "quality"} and all(off for _, off in seen)
+
+
 def test_transcriptions_refuse_web_pages_and_missing_files(app_client, monkeypatch):
     monkeypatch.setattr(app_client.app_ref.state.services, "stt", FakeStt())
     assert transcribe(app_client, headers={"Origin": "https://example.org"}).status_code == 403
