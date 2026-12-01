@@ -33,6 +33,15 @@ FEATURE_REQUEST = re.compile(
     r"\b(add|adds|adding|implement\w*|support|create|new feature|feature|extend|allow|enable|introduce|"
     r"aggiungi|implementa\w*|crea|supporta|nuova funzionalit\w*|estendi|ajoute[rz]?|implémente[rz]?|añad\w*|"
     r"agrega\w*|hinzuf\w*|implementier\w*|adicion\w*)\b", re.IGNORECASE)
+# Multilingual user-input data: words of refactor requests a coding turn does not take for a bug or a feature: renames,
+# module splits and moves, migrations, speed-ups (CA-10; keep the languages when editing). Read only by the localization
+# with agent.localization_refactor on (engine/coding/analysis/localization/turn.py)
+REFACTOR_REQUEST = re.compile(
+    r"\b(renam\w*|refactor\w*|split|splitting|move|moving|migrat\w*|speed (it |them )?up|too slow|faster|"
+    r"make (it|them) fast|optimi[sz]\w*|rinomin\w*|sposta\w*|dividi|separa|rifattorizz\w*|migra\w*|"
+    r"troppo lent\w*|ci mette troppo|rend\w* (più )?veloc\w*|ottimizz\w*|renomm\w*|déplace[rz]?|migre[rz]?|"
+    r"trop lent\w*|renombr\w*|mueve|divide|demasiado lent\w*|umbenenn\w*|verschieb\w*|migrier\w*|optimier\w*|"
+    r"zu langsam|renome\w*|mova|otimiz\w*)\b", re.IGNORECASE)
 # Multilingual user-input data: an expected output that is "nothing" (a negative example; keep the languages)
 NEGATIVE_OUTPUT = re.compile(
     r"^\s*[`\"']?(\[\]|\{\}|\(\)|\"\"|''|none|null|nil|nothing|empty|false|0|no\b.*|not\b.*|unchanged|same as "
@@ -175,5 +184,5 @@ def acceptance_first(loop, request_text: str) -> bool:
     return True
 
 
-__all__ = ["ACCEPTANCE_NOTE", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "acceptance_first", "acceptance_note",
-           "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]
+__all__ = ["ACCEPTANCE_NOTE", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST", "acceptance_first",
+           "acceptance_note", "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]

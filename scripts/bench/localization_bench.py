@@ -10,6 +10,8 @@ conditions:
   named     the prompt as written (most prompts name the file: the easy case)
   blind     the prompt with every file path removed ("in the code"): the search must come from the words
   trigger   whether a coding turn would localize at all (the turn's own bug / feature request test)
+  trigger_refactor  whether it would localize only with agent.localization_refactor (CA-10: a refactor-only request,
+                    deterministic only); "refactor" in the summary = those tasks' hit@1 with the index, no model call
 
 and in two project states: "scan" (no repository index yet, the first turn on a new project) and "index" (the index
 built, the later turns). Reported: hit@1, hit@3, all gold files in the top 5, MRR, the localization's seconds.
@@ -68,10 +70,16 @@ def blind(prompt: str) -> str:
 
 
 def triggers(prompt: str) -> bool:
-    from engine.agents.modes.debug_mode.detection import is_bug_task
-    from engine.coding.verification.loop_hooks import BUG_REQUEST, FEATURE_REQUEST
+    from engine.coding.analysis.localization.turn import bug_or_feature
 
-    return bool(is_bug_task(prompt) or BUG_REQUEST.search(prompt) or FEATURE_REQUEST.search(prompt))
+    return bool(bug_or_feature(prompt))
+
+
+def triggers_refactor(prompt: str) -> bool:
+    """Localized only with agent.localization_refactor on (a refactor-only request: renames, splits, migrations)."""
+    from engine.coding.analysis.localization.turn import refactor_only
+
+    return bool(refactor_only(prompt))
 
 
 def score(ranked: list[str], gold: list[str]) -> dict:
@@ -180,20 +188,27 @@ def main() -> int:
                                        str(task.spec.get("prompt") or ""), gold))
         for task_id, category, language, work, prompt, gold in work_items:
             row = {"task": task_id, "category": category, "language": language, "gold": gold,
-                   "trigger": triggers(prompt), "trigger_blind": triggers(blind(prompt))}
+                   "trigger": triggers(prompt), "trigger_blind": triggers(blind(prompt)),
+                   "trigger_refactor": triggers_refactor(prompt)}
             for prefix, ranking in rankings:
                 for state in ("scan", "index"):
                     for variant, text in (("named", prompt), ("blind", blind(prompt))):
                         ranked, seconds = asyncio.run(one(work, text, state, ranking))
                         row[f"{prefix}{state}_{variant}"] = {**score(ranked, gold), "seconds": round(seconds, 3)}
             rows.append(row)
+    refactor = [row for row in rows if row["trigger_refactor"]]
     report = {"tasks": len(rows), "trigger": round(sum(r["trigger"] for r in rows) / max(1, len(rows)), 3),
               "trigger_blind": round(sum(r["trigger_blind"] for r in rows) / max(1, len(rows)), 3),
+              "trigger_refactor": round(len(refactor) / max(1, len(rows)), 3),
+              "untriggered": [row["task"] for row in rows if not row["trigger"]],
+              "refactor": {"tasks": [row["task"] for row in refactor],
+                           **{key: summary(refactor, key) for key in ("scan_named", "index_named")}},
               **{key: summary(rows, key) for key in keys}}
     print(json.dumps(report, indent=1))
     for row in rows:
         marks = " ".join(f"{key}={'#' if row[key]['hit1'] else ('+' if row[key]['hit3'] else '-')}" for key in keys)
-        print(f"{row['task']:32} trig={'y' if row['trigger'] else 'n'} {marks}  gold={row['gold']}"
+        trig = "y" if row["trigger"] else ("r" if row["trigger_refactor"] else "n")
+        print(f"{row['task']:32} trig={trig} {marks}  gold={row['gold']}"
               f"  blind-index-top={row['index_blind']['ranked'][:3]}")
     if args.json:
         Path(args.json).write_text(json.dumps({"summary": report, "rows": rows}, indent=1), encoding="utf-8")

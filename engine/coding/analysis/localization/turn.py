@@ -47,17 +47,36 @@ def remember(services: SettingsView, conversation_id: str, result: Localization)
             registry.popitem(last=False)
 
 
+def bug_or_feature(request_text: str) -> bool:
+    """The request is a bug fix or a feature (the turn's own test, also used by the localization bench)."""
+    from engine.agents.modes.debug_mode import is_bug_task
+    from engine.coding.verification.loop_hooks import BUG_REQUEST, FEATURE_REQUEST
+    text = request_text or ""
+    return is_bug_task(text) or bool(BUG_REQUEST.search(text) or FEATURE_REQUEST.search(text))
+
+
+def refactor_only(request_text: str) -> bool:
+    """A refactor request (rename, split, move, migrate, speed up) that is neither a bug nor a feature (CA-10)."""
+    from engine.coding.verification.loop_hooks import REFACTOR_REQUEST
+    return not bug_or_feature(request_text) and bool(REFACTOR_REQUEST.search(request_text or ""))
+
+
+def _refactor_turn(loop, request_text: str) -> bool:
+    """agent.localization_refactor (off) and a refactor-only request: the deterministic localization alone."""
+    return _setting(loop._services, "localization_refactor", False) is True and refactor_only(request_text)
+
+
 def wanted(loop, request_text: str) -> bool:
-    """Bug / feature coding turn of the main agent on an open project (the caller already skips trivial requests)."""
+    """
+    Bug / feature coding turn of the main agent on an open project (the caller already skips trivial requests); with
+    agent.localization_refactor, a refactor-only one too.
+    """
     config, context = loop._config, loop._ctx
     if not (config.coding and config.stream_to_user) or getattr(context, "plan_mode", False):
         return False
     if not getattr(context, "project_root", None) or getattr(context, "effort", "normal") == "fast":
         return False
-    from engine.agents.modes.debug_mode import is_bug_task
-    from engine.coding.verification.loop_hooks import BUG_REQUEST, FEATURE_REQUEST
-    text = request_text or ""
-    return is_bug_task(text) or bool(BUG_REQUEST.search(text) or FEATURE_REQUEST.search(text))
+    return bug_or_feature(request_text) or _refactor_turn(loop, request_text)
 
 
 def _recent_texts(loop, limit: int = 8, max_chars: int = 6000) -> list[str]:
@@ -92,12 +111,15 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
     the reproduction-test-first note (engine/coding/analysis/reproduction.py). Never raises.
     model_picks: None = agent.localization_model_picks, False = deterministic only (lean harness); spec: the spec
     inference side question after it; extra_texts: more texts with stack frames (the failing-test pre-fetch output).
+    A refactor-only turn (agent.localization_refactor) is deterministic only: no model picks, no spec inference.
     """
     if getattr(loop, "localization", None) is not None:
         return loop.localization
     try:
         if not wanted(loop, request_text):
             return None
+        if not bug_or_feature(request_text):           # wanted as a refactor turn (CA-10): ask=None, no side question
+            model_picks, spec = False, False
         from engine.coding.analysis import reproduction
         if not _setting(loop._services, "localization", True):
             reproduction.request_first(loop, request_text, None)     # localization off: the reproduction note only

@@ -34,6 +34,7 @@ from engine.agents.runs import turn_cost
 # Acceptance-tests-first note and its helpers live in acceptance.py; re-exported here for their callers
 from engine.coding.verification.acceptance import ACCEPTANCE_NOTE, BUG_REQUEST, EXAMPLES_TITLE  # noqa: F401
 from engine.coding.verification.acceptance import FEATURE_REQUEST, acceptance_first, example_lines  # noqa: F401
+from engine.coding.verification.acceptance import REFACTOR_REQUEST  # noqa: F401 (localization of refactor turns)
 from engine.coding.verification.acceptance import negative_example_inputs
 from engine.coding.verification.app_check import sandboxed_launcher
 from engine.coding.verification.evidence import RunRecord
