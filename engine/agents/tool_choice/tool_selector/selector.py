@@ -241,12 +241,12 @@ class ToolSelector:
         return selected if toolbox is None else toolbox.filter(selected)
 
     def _duplicates(self, names: list[str], computer_access: bool, rank: bool, permits=None,
-                    replaced: dict | None = None) -> list[str]:
+                    replaced: dict | None = None, present=()) -> list[str]:
         """names with the built-in vs MCP and connector-vs-connector switches applied (as given when none applies)."""
         try:
             from engine.integrations.mcp_duplicates import resolve
             return resolve(names, self._registry, computer_access=computer_access, rank=rank, permits=permits,
-                           replaced=replaced)
+                           present=present, replaced=replaced)
         except Exception as exc:                       # a guard: the list as it was, never a failed turn
             logger.warning("MCP duplicate choice skipped: %s", exc)
             return names
@@ -377,5 +377,8 @@ class ToolSelector:
         except Exception:                               # the embedding model is not there: the lexical rankings alone
             similarity = {}
         names = tool_search.search(self._lexical[1], query, allowed, keyword_tool_names(query.lower()), similarity)
-        names = self._duplicates(names, computer_access, True, lambda tool: tool.name in allowed)
+        # the active tools (exclude) count as offered: a job one connector already does in this turn is not offered
+        # again through another connector's copy (the slower one, ranked among the results alone)
+        names = self._duplicates(names, computer_access, True, lambda tool: tool.name in allowed or tool.name in exclude,
+                                 present=exclude)
         return [allowed[name] for name in names if name in allowed]

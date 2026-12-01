@@ -210,6 +210,21 @@ def test_the_selector_replaces_ranks_and_keeps_a_chat_stable(monkeypatch):
     assert not {"mcp__fast__fetch", "mcp__slow__fetch"} <= {tool.name for tool in found}
 
 
+def test_find_tools_never_adds_a_second_copy_of_an_active_job():
+    """The fast connector's fetch is already offered in the turn: find_tools must not add the slow one's copy (found by
+    the dense eval of 2026-12-01: ranked among find_tools' results alone, the slow copy came first)."""
+    fast, slow = connection("fast"), connection("slow")
+    tools = registry((fast, ["fetch"]), (slow, ["fetch"]))
+    selector = ToolSelector(tools, _NoEmbeddings(), "embed")
+    for _ in range(3):
+        mcp_stats.record("fast", 0.01, True)
+        mcp_stats.record("slow", 0.50, True)
+    found = {tool.name for tool in asyncio.run(selector.search("fetch a page", True, {"mcp__fast__fetch"}))}
+    assert "mcp__slow__fetch" not in found and "mcp__fast__fetch" not in found
+    found = {tool.name for tool in asyncio.run(selector.search("fetch a page", True, set()))}
+    assert "mcp__fast__fetch" in found and "mcp__slow__fetch" not in found
+
+
 def test_live_test_connector_two_copies_the_slower_left_out():
     pytest.importorskip("mcp.types")
     from engine.integrations.mcp_bridge import STATUS_CONNECTED, McpBridge
