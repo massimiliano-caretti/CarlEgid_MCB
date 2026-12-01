@@ -69,6 +69,20 @@ def test_the_script_guesses(guess):
         assert guess(text) != "el", text
 
 
+def test_ukrainian_and_russian_are_never_foreign_to_each_other():
+    """A Ukrainian message without і ї є ґ reads as ru: in a Ukrainian chat it is no "foreign" message (as before)."""
+    def situation(languages):
+        return stray_message.Situation(earlier=True, chat_languages=languages, interface_language="en",
+                                       recent_text="we talked about the weather")
+    unmarked = "зроби тест для цього модуля"
+    assert stray_message.language_of(unmarked) == "ru"
+    assert stray_message.foreign_language(unmarked, situation(["uk"] * 4)) is None
+    assert stray_message.foreign_language(GUESSES["uk"][0], situation(["ru"] * 4)) is None
+    assert stray_message.foreign_language(unmarked, situation(["uk", "ru", "uk", "uk"])) is None
+    found = stray_message.foreign_language(GUESSES["el"][0], situation(["uk", "ru", "uk", "uk"]))
+    assert found == {"language": LANGUAGE_NAMES["el"], "chat_language": LANGUAGE_NAMES["uk"]}
+
+
 def test_the_new_latin_languages_by_their_function_words():
     for code, text in LATIN.items():
         assert stray_message.language_of(text) == code, text

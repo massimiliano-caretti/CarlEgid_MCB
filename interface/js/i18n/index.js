@@ -116,7 +116,7 @@ export async function detectKeyboardLanguage() {
     return null;
   }
   const key = (code) => (layout.get(code) || "").toLowerCase();
-  // A layout that names a language the interface does not list yet says nothing (the rules below then apply)
+  // A layout of a language the interface does not list yet says what it said before (Ukrainian: ru, Greek: null)
   const listed = (code) => (isSupported(code) ? code : null);
   if (key("KeyS") === "і" || key("Quote") === "є") return listed("uk") || "ru";  // Ukrainian (Russian: ы, э)
   if (/[Ѐ-ӿ]/.test(key("KeyQ"))) return "ru";               // Cyrillic letters

@@ -46,6 +46,9 @@ PASTE_MAX_PROSE_WORDS = 3
 # Greek: letters in words of 3+ Greek letters only (a lone σ, μ, ΔT of a formula is no Greek message)
 GREEK_WORD = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]{3,}")
 GREEK_MIN_LETTERS = 4
+# A Ukrainian message without і ї є ґ (nor its own words) reads as ru: the two are one language to foreign_language,
+# as they were before uk was told apart (a Ukrainian chat never gets "you wrote in Russian")
+SAME_LANGUAGE = {"uk": "ru"}
 
 
 @dataclass
@@ -277,20 +280,24 @@ def _on_topic(text: str, recent: str) -> bool:
     return any(w.lower()[:5] in stems for w in _CONTENT_WORD.findall(text or ""))
 
 
+def _same(code: str) -> str:
+    return SAME_LANGUAGE.get(code, code)
+
+
 def foreign_language(text: str, situation: Situation) -> dict | None:
     """A message in a language the chat never used (nor the interface's), off the chat's topic."""
     if len(text.split()) > LANGUAGE_MAX_WORDS or len(situation.chat_languages) < CHAT_LANGUAGE_MESSAGES \
             or "\n" in text.strip() or _code_like(text):
         return None                                   # a pasted line is no language of the person
-    chat = set(situation.chat_languages)
+    chat = {_same(language) for language in situation.chat_languages}
     if len(chat) != 1:
         return None
     own = language_of(text)
-    if own is None or own in chat or own == (situation.interface_language or "")[:2]:
+    if own is None or _same(own) in chat or _same(own) == _same((situation.interface_language or "")[:2]):
         return None
     if _on_topic(text, situation.recent_text):
         return None
-    chat_language = next(iter(chat))
+    chat_language = max(situation.chat_languages, key=situation.chat_languages.count)
     return {"language": W.LANGUAGE_NAMES.get(own, own), "chat_language": W.LANGUAGE_NAMES.get(chat_language,
                                                                                               chat_language)}
 

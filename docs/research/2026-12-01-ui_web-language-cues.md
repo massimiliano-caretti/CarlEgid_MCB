@@ -26,6 +26,11 @@ change.
   most, nem, este, eu...). The register's Latin-script guess still reads its words from the catalogs, so it gets the
   new Latin-script languages only when their catalogs exist.
 
+- **Foreign-language check** (`stray_message.foreign_language`, on): uk and ru count as one language there. A
+  Ukrainian message without і ї є ґ or the six words still reads as ru (likely in short messages, e.g. "зроби тест для цього модуля"), so without
+  this a Ukrainian chat would get "you wrote in Russian" where before it got nothing. With it the check behaves as
+  before for every Cyrillic chat; the language it names is now Ukrainian when the message or chat is Ukrainian.
+
 ## Measurements
 
 Method: `stray_message.language_of` over every string of the existing catalogs, 6 709 to 6 815 per language, with
