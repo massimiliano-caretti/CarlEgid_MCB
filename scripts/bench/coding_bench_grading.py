@@ -284,7 +284,7 @@ class RunOptions:
     timeout_s: float | None = None
     # seconds the client waits past the task budget before it stops the turn; the time_budget_s sent is unchanged.
     # Best-of-N arms (F113b): a stop cancels the turn, so the attempts' scoring after the budget would be lost
-    stop_margin_s: float = 0.0
+    stop_margin_s: float | None = None
     freeze_memory: bool = True         # no learned lessons/skills/rules used and nothing learned (repeatable runs)
     raw: bool = False                  # bare model through Ollama, no CarlEgid harness (baseline)
     minimal: bool = False              # L3.2 (b): the same model through the minimal agent loop (minimal_loop.py)
