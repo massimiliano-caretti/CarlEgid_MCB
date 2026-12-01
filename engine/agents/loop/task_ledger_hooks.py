@@ -25,6 +25,7 @@ import re
 from engine.coding.turn.task_ledger import (ASSUMPTION, DECISION, EVIDENCE, INVARIANT, REQUIREMENT, SECTION_NAME,
                                             WORK, TaskLedger, split_ledger, with_ledger)
 from engine.core.service_views import MemoryKnowledge
+from engine.core.settings.agent_coding import turn_setting
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ def enabled(settings) -> bool:
 def create(loop) -> TaskLedger | None:
     config, context = loop._config, loop._ctx
     try:
-        if not enabled(getattr(loop._services, "settings", None)) or not config.coding or config.lean \
+        if not turn_setting(loop, "task_ledger", False) or not config.coding or config.lean \
                 or not config.stream_to_user or getattr(context, "plan_mode", False):
             return None
         memory = loop._services.working_memory.get(context.conversation_id) or ""

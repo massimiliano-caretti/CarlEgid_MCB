@@ -5314,6 +5314,21 @@
       ],
       "title": "Conversation Id"
      },
+     "debug_experiment_gate": {
+      "anyOf": [
+       {
+        "enum": [
+         "off",
+         "note"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Debug Experiment Gate"
+     },
      "documents_only": {
       "default": false,
       "title": "Documents Only",
@@ -5334,6 +5349,17 @@
       "default": "normal",
       "title": "Effort",
       "type": "string"
+     },
+     "evidence_ledger": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Ledger"
      },
      "freeze_memory": {
       "default": false,
@@ -5581,6 +5607,17 @@
        }
       ],
       "title": "System Prompt Append"
+     },
+     "task_ledger": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Ledger"
      },
      "temporary": {
       "default": false,

@@ -26,6 +26,7 @@ from engine.agents.delegation import waiting as waiting_delegation
 from engine.coding.turn import work_question
 from engine.core import stream_events, telemetry
 from engine.core.ids import new_id
+from engine.core.settings.agent_coding import TURN_SWITCHES
 from engine.agents.chat.turn_phases.state import TurnState
 from engine.security.permissions.rule_sources import without_denied_tools
 from engine.core.service_views import Scheduling, ToolCatalogue, ToolTurn
@@ -37,6 +38,11 @@ if TYPE_CHECKING:
 # Effort of the answer: "fast" limits the steps, "deep" grants more (besides reasoning and verification)
 FAST_MAX_STEPS = 8
 DEEP_STEPS_FACTOR = 1.5
+
+
+def turn_switches(request) -> dict:
+    """The agent switches the request sets for this turn only (the coding bench's arms): {} without any."""
+    return {name: getattr(request, name) for name in TURN_SWITCHES if getattr(request, name, None) is not None}
 
 
 async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
@@ -72,6 +78,7 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
                     max_steps=max_steps, coding=turn.coding_task, lean=turn.lean,
                     program=turn.program_request and not turn.coding_task,
                     fixed_tools=turn.narrowed or request.fixed_tools is not None,
+                    agent_overrides=turn_switches(request),
                     initial_analysis=not quick and not turn.plan_turn and not turn.lean and analysis_worthwhile(
                         turn.user_text, getattr(agent_settings, "initial_analysis_min_words", 0))),
         turn.transcript, turn.tool_context, turn.build_prompt,

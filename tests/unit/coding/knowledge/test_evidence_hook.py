@@ -195,3 +195,17 @@ def test_the_async_hook_keeps_the_ledgers_file_work_off_the_event_loop(tmp_path,
     _edit(sync_off, root)
     assert off.notes == sync_off.notes and len(off.notes) == 1
     assert evidence_hook.STATE_ATTRIBUTE not in off.__dict__
+
+
+def test_the_turns_own_value_wins_over_the_setting(tmp_path):
+    """The coding bench's paired arms set the ledger per request (engine/core/settings/agent_coding.turn_setting)."""
+    root = _project(tmp_path)
+    loop = FakeLoop(root, tmp_path / "data", on=False)
+    loop._config.agent_overrides = {"evidence_ledger": True}
+    _edit(loop, root)
+    assert loop.notes[0].startswith(NOTE_TITLE) and evidence_hook.STATE_ATTRIBUTE in loop.__dict__
+    loop = FakeLoop(root, tmp_path / "data2", on=True)
+    loop._config.agent_overrides = {"evidence_ledger": False}
+    _edit(loop, root)
+    assert loop.notes[0].startswith("[Check the API before relying on it]")
+    assert evidence_hook.STATE_ATTRIBUTE not in loop.__dict__

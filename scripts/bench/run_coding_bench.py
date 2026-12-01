@@ -137,7 +137,7 @@ from coding_bench_results import (  # noqa: F401
     summarize, write_html_report, format_summary, format_task_list, _print_row,
 )
 from coding_bench_cli import (  # noqa: F401
-    build_parser,
+    build_parser, turn_switches,
 )
 
 RESULTS_DIR = PROJECT_DIR / "data" / "bench"
@@ -412,12 +412,11 @@ def main() -> None:
                          timeout_scale=args.timeout_scale, timeout_s=args.timeout, freeze_memory=args.freeze_memory,
                          raw=args.raw, minimal=args.minimal, ollama_url=ollama_url, raw_max_chars=args.raw_max_chars,
                          allow_network=args.allow_network, swebench_repos=args.swebench_repos,
-                         swebench_python=args.swebench_python, swebench_test_cmd=args.swebench_test_cmd,
-                         sandbox=args.sandbox,
+                         swebench_python=args.swebench_python, swebench_test_cmd=args.swebench_test_cmd, sandbox=args.sandbox,
                          constrained_recovery=None if args.constrained_recovery is None else args.constrained_recovery == "on",
-                         harness_profile=args.harness_profile, scenario=args.scenario,
-                         keep_measures=args.keep_measures,
+                         harness_profile=args.harness_profile, scenario=args.scenario, keep_measures=args.keep_measures,
                          blueprints=None if args.blueprints is None else args.blueprints == "on",
+                         switches=turn_switches(args),
                          transport=args.transport)
     tool_name = args.tool_name or (answers.stem if answers is not None else None)
     harness = harness_version()                       # what produced these rows (compared with the baseline's)
@@ -480,6 +479,7 @@ def main() -> None:
                     result["harness_profile"] = options.harness_profile             # full / lean A/B arm
                 if options.blueprints is not None:
                     result["blueprints"] = options.blueprints                       # blueprints A/B arm
+                result.update({"switches": options.switches} if options.switches else {})   # I220 A/B arm
                 if options.scenario:
                     result["scenario"] = options.scenario                           # P2-10 (never compared across)
                 if args.plan:                        # a block of a paired comparison (scripts/bench/harness_compare.py)

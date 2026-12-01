@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -295,6 +295,8 @@ class RunOptions:
     constrained_recovery: bool | None = None   # X1 A/B: True / False for every turn, None = the engine's setting
     harness_profile: str | None = None         # full | lean for every turn (None = the engine's agent.harness)
     blueprints: bool | None = None             # blueprints A/B: True / False for every turn, None = agent.blueprints
+    # I220 A/B: agent.evidence_ledger / task_ledger / debug_experiment_gate of every turn ({} = the settings)
+    switches: dict = field(default_factory=dict)
     scenario: str | None = None                # P2-10: delegation | concurrent | turns30 (coding_bench_scenarios.py)
     keep_measures: bool = False                # ordinary chats, not temporary: the engine keeps its measures (T13)
     transport: str = "httpx"                   # httpx (reference) | sdk: the engine calls through carlegid_sdk

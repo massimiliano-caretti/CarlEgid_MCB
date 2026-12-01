@@ -71,6 +71,11 @@ class ChatTurnRequest:
                                              # extra coding strategies must fit it (agents/strategy_budget.py)
     constrained_recovery: bool | None = None # A/B of the coding bench (None = agent.constrained_recovery_models)
     blueprints: bool | None = None           # A/B of the coding bench (None = agent.blueprints; blueprint_turn.py)
+    # A/B of the coding bench (scripts/bench/harness_compare.py): agent.evidence_ledger / task_ledger /
+    # debug_experiment_gate for this turn only (None = the setting; engine/core/settings/agent_coding.turn_setting)
+    evidence_ledger: bool | None = None
+    task_ledger: bool | None = None
+    debug_experiment_gate: str | None = None
     harness: str | None = None               # coding: full | lean for this turn (None = agent.harness; harness_profile.py)
     # coding: the tool dialect of this turn only, over agent.tool_dialect / tool_dialect_standard_only (None = the
     # setting; engine/agents/loop/dialect_hooks.py). Set by the owner's local requests only (the chat route checks)

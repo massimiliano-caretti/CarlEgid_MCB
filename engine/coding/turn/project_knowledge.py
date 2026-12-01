@@ -80,6 +80,7 @@ from engine.coding.knowledge.generation import (  # noqa: F401
 from engine.coding.knowledge.proposals import (  # noqa: F401
     KnowledgeError, _hash, _label, _location, _store_and_show, apply_knowledge_proposal, build_generation,
     propose_entry, propose_from_turn, propose_generation, with_entry)
+from engine.core.settings.agent_coding import turn_setting
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ def _external_code(loop, context, path: Path) -> bool:
 
 def _evidence_enabled(loop) -> bool:
     try:
-        return bool(getattr(loop._services.settings.agent, "evidence_ledger", False))
+        return bool(turn_setting(loop, "evidence_ledger", False))
     except Exception:
         return False
 

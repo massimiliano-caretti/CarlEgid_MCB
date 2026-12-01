@@ -1,0 +1,72 @@
+# Do the three coding switches that are off (agent.evidence_ledger, agent.task_ledger, agent.debug_experiment_gate)
+# earn being switched on? Written before any run with a real model (TODO_LIST item 297, I220, 2026-12-01). Every arm
+# runs on ONE engine with ONE settings file: the switch is set by each turn's request (the chat request's fields
+# evidence_ledger / task_ledger / debug_experiment_gate, engine/core/settings/agent_coding.turn_setting), so the
+# settings hash and the frozen manifest are the same for every arm. Plan, runs and report:
+# scripts/bench/harness_compare.py (plan / freeze / run / report); the sizes below come from its `power` command
+# (scripts/bench/paired_stats.py: exact McNemar at the task level, Holm). Method and numbers:
+# docs/research/2026-12-01-bench_infra-i220-switch-arms.md.
+id: i220
+item: I220
+fixed_at: "2026-12-01T16:30:00+01:00"
+hypothesis: >-
+  On the same local model and tasks, turning on one of evidence_ledger, task_ledger or debug_experiment_gate (note)
+  does not lower the hidden-test pass rate by more than 16 points against all three off, acts on a real share of
+  the turns, and costs at most 1.3x the median wall time and 1.5x the tokens per accepted solution.
+metrics:
+  - {name: hidden_pass, direction: higher}       # primary: every hidden test of the task passes
+  - {name: seconds, direction: lower}            # wall time of the attempt, failures and timeouts included
+  - {name: tokens_per_accepted, direction: lower}
+  - {name: false_done, direction: lower}         # the final report claims done while the hidden tests fail
+  - {name: switch_acted, direction: higher}      # units where the arm's switch did something (switch_activity)
+conditions: [ledger_off, evidence_ledger, task_ledger, debug_gate]
+baseline: ledger_off
+sample:
+  n: 16
+  rationale: >-
+    Stage 1 (this run, a screen): bench/suite_micro, all 8 tasks x 2 seeds = 16 paired units per arm, 64 runs, about
+    180 minutes on qwen3.5:9b. harness_compare.py power (3 comparisons with the control, alpha 0.05, Holm, power
+    0.8, seed noise 0.10) shows that 8 tasks can never give a significant pass-rate verdict (7 of the 8 tasks would
+    have to be discordant all one way) and only rule out differences beyond about 39 points; so stage 1 decides no
+    ON. It screens: whether each switch acts at all, its cost, any large loss, and it measures the seed noise
+    (report: "Seed noise") that sets stage 2's power. Stage 2 (a later plan with its own id, written after stage 1
+    and before its run): bench/suite_v2, 32 tasks x 3 seeds = 96 units per arm, the control and the switches that
+    pass the screen; at seed noise 0.10 and Holm over up to 3 comparisons it rules out differences beyond 15.9
+    points with power 0.8 (hence the 16-point margin) and detects a gain of about 35 points (control at 50 %).
+    With seed noise 0.20 the same size only rules out 21 points: stage 2's plan re-runs `power` with the measured
+    noise before fixing its size.
+analysis: {test: mcnemar, confidence: 0.95, correction: holm}
+thresholds:
+  alpha: 0.05                       # exact McNemar at the task level, Holm over the 3 pairs with the control
+  stage1_tasks: 8
+  stage1_seeds: 2
+  screen_min_switch_acted: 0.25     # the switch acted on at least 25 % of its graded units, else it stays off
+  screen_max_net_task_loss: 2       # (control-only minus switch-only discordant tasks) at most 2 of 8
+  time_ceiling_ratio: 1.3           # median seconds, switch / control
+  token_ceiling_ratio: 1.5          # tokens per accepted solution, switch / control
+  stage2_tasks: 32
+  stage2_seeds: 3
+  noninferiority_margin: -0.16      # stage 2: the low end of the pass difference (Bonferroni interval) above it
+  seed_noise_assumed: 0.10          # the power model's flip; stage 2 uses the noise stage 1 measured
+sets:
+  test: "stage 1: bench/suite_micro (8 tasks, hidden tests); stage 2: bench/suite_v2 (32 tasks, hidden tests)"
+  tuning: none                      # the switches were built and tested on fakes only; nothing tuned on these suites
+frozen:
+  arms: >-
+    the full harness profile in every arm (the ledgers and the gate do nothing in a lean turn); ledger_off sends
+    evidence_ledger false, task_ledger false, debug_experiment_gate off; each other arm turns exactly one of them on
+    (debug_gate: note). The same engine, commit, settings and model for every arm
+  models: [qwen3.5:9b]
+  order: >-
+    harness_compare.py plan --heldout-share 1 --control ledger_off --seeds 2 --split-seed 0: every seed runs every
+    arm on the same tasks, the arms of a seed in a seeded random order; `run` sends one task per bench process,
+    resumable, one run at a time
+  environment: >-
+    a staging copy of CarlEgid (ports 8783-8785, its own data folder), frozen with the same CARLEGID_CONFIG the
+    blocks use; the owner's CarlEgid only read (chat-active) and never disturbed: a live chat pauses the run and
+    stops the task in flight (it runs again later); GPU and staging locks held for the whole run
+  decision: >-
+    stage 1 turns nothing on. A switch goes to stage 2 only when it acted on >= 25 % of its units, lost at most 2
+    tasks net and stayed within both cost ceilings; otherwise it stays off with the failed clause named. Stage 2:
+    ON only when non-inferior (pass difference low end > -0.16), within both cost ceilings AND better on at least
+    one of pass rate (significant, Holm) or false "done" claims; otherwise OFF

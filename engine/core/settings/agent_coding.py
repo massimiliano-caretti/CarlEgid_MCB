@@ -189,6 +189,7 @@ class CodingReviewSettings:
     # decision (engine/agents/modes/debug_experiments.py): note = a fix that edits a second subsystem while two
     # hypotheses are still open and no experiment told them apart gets one note (never a block). off = as before
     debug_experiment_gate: str = "off"
+    # (these three can also be set by a single coding turn, the chat request's own fields: TURN_SWITCHES below)
     # investigation: /investigate <goal> opens a per-chat notebook (engine/agents/modes/investigation.py): nothing
     # happens until the owner types it, and a chat without one is byte-identical. Not measured yet; false = no tool,
     # no note, the command is plain text.
@@ -270,3 +271,19 @@ class CodingReviewSettings:
     # (memory.claude_instructions_file) joins the instructions next to CarlEgid.md. False = not read
     project_mcp: bool = True
     read_claude_home: bool = True
+
+
+# The switches a single turn may set for itself: the chat request's fields of the same names (the coding bench's
+# paired arms, scripts/bench/harness_compare.py --arms ledger_off,evidence_ledger,task_ledger,debug_gate). A request
+# without them leaves the turn on the settings, exactly as before
+TURN_SWITCHES = ("evidence_ledger", "task_ledger", "debug_experiment_gate")
+
+
+def turn_setting(loop, name: str, default=None):
+    """agent.<name> for this agent loop: the turn's own value (AgentConfig.agent_overrides, set from the request's
+    TURN_SWITCHES fields) when it has one, else the setting (duck-typed: any object with _config / _services)."""
+    overrides = getattr(getattr(loop, "_config", None), "agent_overrides", None) or {}
+    if name in overrides:
+        return overrides[name]
+    agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+    return getattr(agent, name, default) if agent is not None else default

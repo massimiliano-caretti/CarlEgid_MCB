@@ -95,3 +95,14 @@ def test_observe_cost_per_tool_call_is_small(services):
         hooks.observe(loop, call, result)
     per_call_ms = (time.perf_counter() - started) / 200 * 1000
     assert per_call_ms < 2.0, per_call_ms
+
+
+def test_the_turns_own_value_wins_over_the_setting(services):
+    """The coding bench's paired arms set the ledger per request (engine/core/settings/agent_coding.turn_setting)."""
+    conversation = services.conversations.create_conversation()["id"]
+    loop = _loop(services, conversation)
+    loop._config.agent_overrides = {"task_ledger": True}
+    assert services.settings.agent.task_ledger is False and hooks.create(loop) is not None
+    services.settings.agent.task_ledger = True
+    loop._config.agent_overrides = {"task_ledger": False}
+    assert hooks.create(loop) is None
