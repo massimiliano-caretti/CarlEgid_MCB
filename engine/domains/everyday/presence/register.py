@@ -10,8 +10,8 @@ SCIENCE: Communication Accommodation Theory (Giles, Coupland & Coupland 1991): p
 the person they talk to, and a moderate convergence is liked while over-accommodation reads as patronising;
 Linguistic Style Matching (Ireland & Pennebaker 2010): the match is in function words and style, not in content.
 WHAT IS OURS: the cue lists of the address (marked English lists, each catalog's own forms, presence/cue_words.py),
-the script-first language guess (Cyrillic -> ru, kana -> ja, Han -> zh, else the most common-word hits among the
-Latin languages), the thresholds of the self's line.
+the script-first language guess (Cyrillic -> ru, or uk by its own letters and words, Greek -> el, kana -> ja,
+Hangul -> ko, Han -> zh, else the most common-word hits among the Latin languages), the thresholds of the self's line.
 """
 
 from __future__ import annotations
@@ -33,6 +33,12 @@ WORD = re.compile(r"\w+(?:['’]\w+)?")
 CJK_CHAR = re.compile(r"[⺀-鿿]")
 KANA = re.compile(r"[぀-ヿ]")
 CYRILLIC = re.compile(r"[Ѐ-ӿ]")
+# Ukrainian, told from Russian by its own letters (і ї є ґ) or its commonest words without them
+UKRAINIAN_LETTERS = re.compile(r"[іїєґІЇЄҐ]")
+UKRAINIAN_WORDS = frozenset("що це або дякую чи щоб".split())
+# Greek: letters in words of 3+ Greek letters (a lone σ, μ, ΔT of a formula is no Greek message)
+GREEK_WORD = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]{3,}")
+GREEK_MIN_LETTERS = 4
 HANGUL = re.compile(r"[가-힯ᄀ-ᇿ]")
 EMOJI = re.compile(r"[\U0001F300-\U0001FAFF☀-➿]")
 CJK_CHARS_PER_WORD = 2                  # a rough word count for scripts without spaces
@@ -48,7 +54,11 @@ def language_of(text: str) -> str:
     if CJK_CHAR.search(text):
         return "zh"
     if len(CYRILLIC.findall(text)) >= 2:
+        if UKRAINIAN_LETTERS.search(text) or UKRAINIAN_WORDS.intersection(WORD.findall(text.lower())):
+            return "uk"
         return "ru"
+    if sum(map(len, GREEK_WORD.findall(text))) >= GREEK_MIN_LETTERS:
+        return "el"
     tokens = [token.lower().replace("’", "'") for token in WORD.findall(text)]
     lists = cue_words.by_language(COMMON_WORDS)
     scores = {code: sum(token in set(lists.get(code, ())) for token in tokens) for code in LATIN}

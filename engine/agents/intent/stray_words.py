@@ -10,6 +10,7 @@ interface languages (en, it, fr, es, de, pt, ru, zh, ja), matched on lower-cased
   REQUEST_VERBS     requests to act that the Intent detectors (detectors.action_of) do not cover
   QUESTION_START    a question without its question mark
   STOPWORDS         a few frequent words per Latin-script language (the language of a message)
+  UKRAINIAN_*       the letters and words that tell Ukrainian from Russian
   CHAT_COMMANDS     the chat's own "/" commands a bare word may be (typed without the slash, or misspelt)
 """
 
@@ -117,7 +118,7 @@ QUESTION_START = re.compile(
     re.IGNORECASE)
 
 # --------------------------------------------------------------------------- #
-# Language of a message: frequent function words per Latin-script language (scripts tell ru / zh / ja)
+# Language of a message: frequent function words per Latin-script language (scripts tell ru / uk / el / zh / ja / ko)
 # --------------------------------------------------------------------------- #
 
 STOPWORDS = {
@@ -127,7 +128,27 @@ STOPWORDS = {
     "es": frozenset("el los las es y una del para con que no por pero yo tú usted esta este muy".split()),
     "de": frozenset("der die das und ist nicht ein eine ich du wir mit für auf den dem zu auch aber".split()),
     "pt": frozenset("o os as é e uma do da para com que não por mas eu você este esta muito".split()),
+    # LANG-1: none of these is a word of another list nor an everyday word of the languages above, checked against
+    # every string of the en / it / fr / es / de / pt / nl catalogs (dropped: nl "je" fr, "of" en, "als" de, "dit"
+    # fr, "van" hu; sv "den" / "du" de, "till" / "men" en, "vi" it, "som" pt, "kan" nl; pl "nie" / "sie" de; pl / cs
+    # "to", "na", "ale", "co", "jak", "tak", "se", "je", "ze"; ro "nu", "este" es, "eu" pt, "la", "ce", "mai", "dar",
+    # "ai", "si", "in"; hu "a", "is", "mi", "de", "most" en, "nem" pt). Lower bound, written without a native reader.
+    "nl": frozenset("het een niet ik jij wij hebt heeft wordt deze wat hoe waarom maar ook nog geen mijn zijn kun moet "
+                    "zou graag bedankt".split()),
+    "sv": frozenset("och att är för med jag inte på har ett av vad hur också detta eller skulle bara mycket "
+                    "kanske det tack".split()),
+    "pl": frozenset("się że jest czy mnie jestem być mam dla może tylko bardzo proszę dlaczego który która jeszcze już "
+                    "teraz gdzie też jeśli".split()),
+    "cs": frozenset("že jsem jsi není také který která proč ještě už bych byl mám můžete prosím děkuji velmi teď kde "
+                    "nebo jsou jen taky když tady tohle tahle".split()),
+    "ro": frozenset("și şi că cu în din sunt pentru acest această foarte poți poţi vă rog mulțumesc mulţumesc unde cum "
+                    "să îmi aici acum doar fost".split()),
+    "hu": frozenset("az és hogy egy meg már csak még ez kérem köszönöm nagyon vagy nincs lesz akkor miért hol itt ezt "
+                    "kell vagyok tudsz".split()),
 }
+# Cyrillic messages: Ukrainian by its own letters (і ї є ґ, none of them Russian) or its commonest words without them
+UKRAINIAN_LETTERS = re.compile(r"[іїєґІЇЄҐ]")
+UKRAINIAN_WORDS = frozenset("що це або дякую чи щоб".split())
 
 # --------------------------------------------------------------------------- #
 # The chat's own "/" commands a bare word may be (a subset of slash_invocation.BUILTIN_COMMANDS: the ones whose bare

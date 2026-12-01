@@ -116,7 +116,11 @@ export async function detectKeyboardLanguage() {
     return null;
   }
   const key = (code) => (layout.get(code) || "").toLowerCase();
+  // A layout of a language the interface does not list yet says what it said before (Ukrainian: ru, Greek: null)
+  const listed = (code) => (isSupported(code) ? code : null);
+  if (key("KeyS") === "і" || key("Quote") === "є") return listed("uk") || "ru";  // Ukrainian (Russian: ы, э)
   if (/[Ѐ-ӿ]/.test(key("KeyQ"))) return "ru";               // Cyrillic letters
+  if (/[Ͱ-Ͽ]/.test(key("KeyE"))) return listed("el");       // Greek letters (KeyQ is ";" there)
   if (key("KeyQ") === "a" && key("KeyW") === "z") return "fr";         // AZERTY
   if (key("KeyY") === "z" && key("KeyZ") === "y") return "de";         // QWERTZ
   if (key("Semicolon") === "ñ") return "es";

@@ -18,7 +18,8 @@ from functools import lru_cache
 
 # pandoc's babel names of the interface languages (the classic .ldf file of each)
 BABEL_NAMES = {"it": "italian", "en": "english", "de": "ngerman", "es": "spanish", "fr": "french", "pt": "portuguese",
-               "ru": "russian", "ja": "japanese", "zh": "chinese", "nl": "dutch", "ko": "korean"}
+               "ru": "russian", "ja": "japanese", "zh": "chinese", "nl": "dutch", "ko": "korean", "pl": "polish",
+               "sv": "swedish", "el": "greek", "ro": "romanian", "cs": "czech", "hu": "magyar", "uk": "ukrainian"}
 CODE = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?")
 
 
