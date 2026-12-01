@@ -9,8 +9,10 @@ alias of one (ALIASES: the names the common public servers use), else its own re
 Two switches (integrations.mcp_bridge; builtin_duplicates also per connector in its mcp_servers.json entry):
 
   builtin_duplicates   both (default: as before, the built-in and its MCP duplicate are both offered)
-                       | builtin (an MCP tool that duplicates a registered built-in is not offered: the built-in does it)
-                       | mcp (the built-in is replaced by its MCP duplicate, while that connector is not failing)
+                       | builtin (an MCP tool that duplicates a registered built-in is not offered: the built-in does it,
+                         offered in its place)
+                       | mcp (the built-in is replaced by its MCP duplicate, while that connector is not failing; once
+                         it fails, the built-in comes back in its place)
   duplicate_ranking    latency (default) | off
                        Of the connectors offering the same job only ONE is offered: the best measured (mcp_stats.py):
                          1. a connector that fails often comes last: its circuit is open (mcp_breaker.py), or at least
@@ -27,7 +29,8 @@ Two switches (integrations.mcp_bridge; builtin_duplicates also per connector in 
 
 Stability: the turn's tool definitions are the cached prompt prefix. The selector ranks the list it builds for a
 request (rank=True), then keeps the chat's sticky list and resolves it with rank=False: a duplicate already in the
-list stays (the first one present wins), so a change of the measured latencies never reshuffles a chat's tools.
+list stays (the first one present wins), so a change of the measured latencies never reshuffles a chat's tools; only
+a duplicate whose connector fails (open circuit, or too many failed calls) is replaced there by the best one.
 """
 
 from __future__ import annotations
@@ -199,12 +202,19 @@ def resolve(names: list[str], registry: Any, computer_access: bool = True, rank:
             if item is None:
                 result.append(name)                            # no healthy MCP duplicate: the built-in stays
                 continue
-        if item.mode == "builtin":
-            continue                                           # the built-in does this job
+        if item.mode == "builtin" or (item.mode == "mcp" and measure(item.server)[0] >= 2):
+            # the built-in does this job (mcp: while this connector fails): offered in the MCP tool's place, so a
+            # request whose list picked only the MCP copy still has a tool for the job
+            builtin = registry.get(item.job)
+            if builtin is not None and (permits is None or permits(builtin)):
+                if replaced is not None:
+                    replaced.setdefault(item.job, name)
+                result.append(item.job)
+            continue
         if item.group is not None:
             if item.group in covered:
                 continue                                       # its job is already offered by another connector
-            if rank:
+            if rank or measure(item.server)[0] >= 2:           # a sticky list keeps its duplicate unless it fails
                 item = best(members[item.group]) or item
             covered.add(item.group)
         if replaced is not None and item.name != name:

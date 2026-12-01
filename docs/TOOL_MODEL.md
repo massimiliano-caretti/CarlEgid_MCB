@@ -392,14 +392,15 @@ handshake ("Legacy: ... 2025-11-25 and earlier", 2026-07-28 basic/versioning).
   `brave_web_search` -> `web_search`...), else its own name. The selector applies two switches to a turn's list and to
   `find_tools`' results:
   - `integrations.mcp_bridge.builtin_duplicates` (also per connector): `both` (default, as before) | `builtin` (the
-    MCP duplicate is not offered) | `mcp` (the built-in is replaced by its MCP duplicate while that connector is not
-    failing).
+    MCP duplicate is not offered, the built-in in its place) | `mcp` (the built-in is replaced by its MCP duplicate
+    while that connector is not failing).
   - `integrations.mcp_bridge.duplicate_ranking`: `latency` (default) | `off`. Of the connectors offering the same job
     only the best is offered: a failing one last (open circuit, or at least half of its last calls failed), then the
     lower measured median latency (`mcp_stats`, at least 3 calls), then the name. Only for jobs whose answer depends on
     the arguments alone (web search, page fetch) or connectors sharing a `duplicate_group` in their entries: two
     filesystem servers on different folders are not the same tool. The chat's sticky list keeps the duplicate it
-    already offers, so a change of the measurements never reshuffles the cached prompt prefix.
+    already offers, so a change of the measurements never reshuffles the cached prompt prefix; only a duplicate whose
+    connector fails is replaced there.
   - Measured with CarlEgid's own test connector (`tests/support/duplicate_tools_mcp_server.py`, stdio, offline):
     `python scripts/eval/tool_selector_eval.py --mcp [--no-dense]`.
 

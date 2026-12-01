@@ -95,7 +95,12 @@ def test_builtin_mode_hides_the_mcp_duplicates_only():
     conn.options["builtin_duplicates"] = "builtin"
     tools = registry((conn, ["fetch", "read_file", "word_count"]))
     names = ["read_file", "mcp__a__read_file", "mcp__a__fetch", "mcp__a__word_count"]
-    assert resolve(names, tools) == ["read_file", "mcp__a__word_count"]
+    assert resolve(names, tools) == ["read_file", "fetch_webpage", "mcp__a__word_count"]
+    # the list picked only the MCP copy: the built-in takes its place (the job stays offered), unless refused
+    replaced: dict = {}
+    assert resolve(["mcp__a__fetch"], tools, replaced=replaced) == ["fetch_webpage"]
+    assert replaced == {"fetch_webpage": "mcp__a__fetch"}
+    assert resolve(["mcp__a__fetch"], tools, permits=lambda tool: tool.name != "fetch_webpage") == []
 
 
 def test_mcp_mode_replaces_the_builtin_while_its_connector_is_healthy():
@@ -107,6 +112,9 @@ def test_mcp_mode_replaces_the_builtin_while_its_connector_is_healthy():
     assert replaced == {"mcp__a__read_file": "read_file", "mcp__a__fetch": "fetch_webpage"}
     failing = measured({"a": (2, 0.0)})
     assert resolve(["read_file", "fetch_webpage"], tools, measured=failing) == ["read_file", "fetch_webpage"]
+    # a list already holding the MCP copy (a chat's sticky list) gets the built-in back while the connector fails
+    assert resolve(["mcp__a__read_file"], tools, rank=False, measured=failing) == ["read_file"]
+    assert resolve(["mcp__a__read_file"], tools, rank=False) == ["mcp__a__read_file"]
     conn.config["builtin_duplicates"] = "both"                       # the entry wins over integrations.mcp_bridge
     conn.options["builtin_duplicates"] = "mcp"
     assert resolve(["read_file"], tools) == ["read_file"]
@@ -147,6 +155,10 @@ def test_a_sticky_list_keeps_its_first_duplicate():
     assert resolve(names, tools, measured=b_faster) == ["mcp__b__fetch"]
     assert resolve(names, tools, rank=False, measured=b_faster) == ["mcp__a__fetch"]
     assert resolve(["mcp__a__fetch"], tools, present={"mcp__b__fetch"}, measured=b_faster) == []
+    # ...unless that duplicate's connector fails now: then the best one takes its place
+    a_failing = measured({"a": (2, 0.0), "b": (0, 10.0)})
+    assert resolve(names, tools, rank=False, measured=a_failing) == ["mcp__b__fetch"]
+    assert resolve(["mcp__a__fetch"], tools, rank=False, measured=a_failing) == ["mcp__b__fetch"]
 
 
 def test_quality_reads_mcp_stats_and_the_breaker():
