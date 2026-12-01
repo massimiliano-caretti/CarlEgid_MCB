@@ -89,12 +89,26 @@ def test_the_outcome_says_done_but_not_accepted():
 def test_only_failed_calls_on_a_task_that_needs_tools(report):
     """Staging 2026-12-01: a denied read of a missing file, then these reports, were accepted as COMPLETE."""
     task = "Read the file /nonexistent/report.txt and summarise it."
-    outcome = SpecialistOutcome("researcher", report, tool_calls=1, failed_calls=1)
+    outcome = SpecialistOutcome("researcher", report, tool_calls=1, failed_calls=1, failed_reads=1)
     problems = deterministic_problems(outcome, task=task)
     assert problems == ["all its 1 tool call(s) failed on a task that needs its tools: nothing here was searched, "
                         "read or confirmed"]
-    assert no_work_problems(report, 2, task, failed_calls=1) == []          # one call worked: judged as before
-    assert no_work_problems(report, 1, "Explain what a summary is", failed_calls=1) == []   # reasoning: no tool needed
+    assert no_work_problems(report, 2, task, failed_reads=1) == []          # one call worked: judged as before
+    assert no_work_problems(report, 1, "Explain what a summary is", failed_reads=1) == []   # reasoning: no tool needed
+
+
+def test_a_failed_test_or_command_run_is_a_result():
+    """A failing run_tests / run_shell (ok False) is what the task asked to find out: never "nothing was read"."""
+    from types import SimpleNamespace
+
+    from engine.agents.delegation.outcome import from_loop
+
+    loop = SimpleNamespace(tool_log=[("run_tests", False)], stop_reason="finished", steps=2)
+    outcome = from_loop("coder", loop, "Two tests fail: test_parse (KeyError on line 40) and test_trim.", [])
+    assert (outcome.failed_calls, outcome.failed_reads) == (1, 0)
+    assert deterministic_problems(outcome, task="Run the test suite of the project and tell me which tests fail.") == []
+    denied = SimpleNamespace(tool_log=[("read_file", False)], stop_reason="finished", steps=2)
+    assert from_loop("researcher", denied, "Summary: quarterly results.", []).failed_reads == 1
 
 
 def test_a_real_question_to_the_user_is_not_judged():

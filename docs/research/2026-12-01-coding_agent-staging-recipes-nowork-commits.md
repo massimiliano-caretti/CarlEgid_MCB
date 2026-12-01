@@ -14,7 +14,9 @@ now fixed with unit tests. The live part is described under "Live runs".
 - Guards. The script does not start while a chat is in progress on the live CarlEgid (`/api/chat-active/all`, the
   check of `lora_backend_bench.py`). It asks nothing more once a chat starts. If another program holds a model in the
   shared Ollama, it waits (`--wait-foreign-s`) instead of evicting that model. It refuses a `data/` folder. Each turn
-  is capped at 420 s and stopped the way the Stop button stops it. Permission dialogs are allowed once when they act
+  is capped at 420 s and stopped the way the Stop button stops it; a turn or a recipe run is also stopped (Stop
+  button, Ctrl+C for the CLI) within 10 s when a chat starts on the live CarlEgid. The result JSON is written also
+  when the run is cut short (`timeout`, an error), with `"complete": false` and what was measured until then. Permission dialogs are allowed once when they act
   inside the scratch project. They are denied when they name a path outside it, `sudo`, a recursive delete,
   `git push` or `gh pr`.
 - Scratch project (a copy of real code, no download). The project holds `carlegid_cli/inputs.py` of this repository
@@ -39,8 +41,8 @@ now fixed with unit tests. The live part is described under "Live runs".
    each report line as a status line at the start of the run, after "Recipe: <title>". The CLI prints these lines as
    `· ...`, and sub-recipes pass their lines on as well.
    Test: `test_a_recipe_run_says_what_the_file_asked_and_is_not_used`.
-2. **T34: a wrong note about `settings.goose_model`.** When the run's chosen model was the same as `goose_model`, the
-   run said "goose_model X not used: the model chosen for this run is X". That model does run the recipe, so there is
+2. **T34: a wrong note about `settings.goose_model`.** (A defect of this branch's own first commit, which added the
+   note, fixed before the merge.) When the run's chosen model was the same as `goose_model`, the run said "goose_model X not used: the model chosen for this run is X". That model does run the recipe, so there is
    now no note. Test: `test_a_goose_model_that_does_not_run_the_recipe_is_said`.
 3. **Q8: a delegated run where every tool call failed was accepted as COMPLETE.** The reports were probed through the
    real `deterministic_problems` with the case-A task, one tool call and that call failed:
@@ -57,10 +59,15 @@ now fixed with unit tests. The live part is described under "Live runs".
    The refusal words cover "I cannot" and "I am unable" but not "could not be read" or "I couldn't". The no-tool rule
    applied only to runs with zero tool calls. Widening the refusal words would also hit long, good reports that say
    "I could not reach one page". The new rule is narrower. It applies when the task needs tools (`needs_tools`: read a
-   named file, search, fetch, the attached pictures) and every tool call of the run failed. Nothing was then read,
-   searched or confirmed, whatever the report says. With one successful call, or on a reasoning task, the run is judged
-   as before. `no_work_problems` takes `failed_calls`, and `acceptance.deterministic_problems` passes
-   `outcome.failed_calls`. Test: `test_only_failed_calls_on_a_task_that_needs_tools`. The existing delegation,
+   named file, search, fetch, the attached pictures) and every tool call of the run was a read of a source
+   (`outcome.SOURCE_TOOLS`: read_file, web_search, fetch_webpage, ...) that failed. Nothing was then read, searched or
+   confirmed, whatever the report says. With one successful call, or on a reasoning task, the run is judged as before.
+   A failed `run_tests` or `run_shell` does not count: failing tests or an error message are the result such a task
+   asks for (the review found that counting every failed call refused a correct "Two tests fail: ..." report on "Run
+   the test suite and tell me which tests fail", and "the script exits with ModuleNotFoundError" on "Run the script
+   and tell me what error it gives"). `SpecialistOutcome.failed_reads` counts those failures, `no_work_problems`
+   takes `failed_reads`. Tests: `test_only_failed_calls_on_a_task_that_needs_tools`,
+   `test_a_failed_test_or_command_run_is_a_result`. The existing delegation,
    specialist and review tests pass (322 tests).
 
 ## F115b: what the code says before the live arms

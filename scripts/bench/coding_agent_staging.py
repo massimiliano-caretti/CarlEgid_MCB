@@ -17,7 +17,9 @@ area, CARLEGID_STAGING=1, channels off), with an installed model. Three checks, 
 Never writes into data/, never uses the live ports. It does not start while a chat is in progress on the live
 CarlEgid (the check of scripts/training/lora_backend_bench.py) and asks nothing more once one starts. It waits (at most
 --wait-foreign-s) while another program holds a model in the shared Ollama, so it never evicts someone's model in
-use. Exit code 2 when it could not start. The result is a JSON file in the stage folder.
+use. A turn or a recipe run is stopped (as the Stop button / Ctrl+C) as soon as a chat starts on the live CarlEgid.
+Exit code 2 when it could not start. The result is a JSON file in the stage folder, written also when the run is cut
+short (`timeout`, an error): what was measured until then, with "complete": false.
 """
 
 from __future__ import annotations
@@ -58,6 +60,7 @@ OVERLAY = {
     "server": {"artifacts_port": 0, "account_required": False, "https": False},
 }
 TURN_CAP_S = 420                                          # one scripted turn at most (stopped as the Stop button)
+WATCH_S = 10                                              # how often a running turn looks for a live chat
 log = (lambda text: print(f"[{datetime.now():%H:%M:%S}] {text}", flush=True))
 
 
@@ -159,7 +162,7 @@ def staging_engine(stage: Path, name: str, overlay: dict) -> Iterator[tuple[Engi
 
 def turn(client: EngineClient, conversation_id: str, model: str, message: str,
          decide: Callable[[str, dict], str], cap_s: float = TURN_CAP_S) -> dict:
-    """One message; permissions answered by decide(tool, arguments); stopped past cap_s."""
+    """One message; permissions answered by decide(tool, arguments); stopped past cap_s or when a live chat starts."""
     import threading
 
     body = {"conversation_id": conversation_id, "message": message, "attachment_ids": [], "model": model,
@@ -167,9 +170,20 @@ def turn(client: EngineClient, conversation_id: str, model: str, message: str,
             "regenerate": False, "edit_message_id": None}
     answer, calls, results, asked, errors, statuses = [], [], [], [], [], []
     started = time.monotonic()
-    watchdog = threading.Timer(cap_s, client.stop, [conversation_id])
-    watchdog.daemon = True
-    watchdog.start()
+    finished, stopped = threading.Event(), []
+
+    def watch() -> None:                                  # the Stop button at the cap, or when the GPU is wanted
+        while not finished.wait(WATCH_S):
+            if time.monotonic() - started >= cap_s:
+                stopped.append("time cap")
+            elif chats_active():
+                stopped.append("a chat started on CarlEgid")
+            else:
+                continue
+            client.stop(conversation_id)
+            return
+
+    threading.Thread(target=watch, daemon=True).start()
     for event in client.stream_chat(body):
         kind = event.get("type")
         if kind == "token":
@@ -187,9 +201,9 @@ def turn(client: EngineClient, conversation_id: str, model: str, message: str,
             decision = decide(tool, event.get("arguments") or {})
             asked.append({"tool": tool, "decision": decision})
             client.resolve_permission(event["request_id"], decision)
-    watchdog.cancel()
+    finished.set()
     wall = time.monotonic() - started
-    return {"wall_s": round(wall, 1), "stopped": wall >= cap_s, "answer": "".join(answer)[-1500:], "tool_calls": calls,
+    return {"wall_s": round(wall, 1), "stopped": stopped[0] if stopped else "", "answer": "".join(answer)[-1500:], "tool_calls": calls,
             "tool_results": results, "permissions": asked, "errors": errors, "statuses": statuses}
 
 
@@ -223,15 +237,30 @@ def new_chat(client: EngineClient, model: str, project: Path | None) -> str:
 def cli(args: list[str], folder: Path, timeout_s: float) -> dict:
     env = {**os.environ, "CARLEGID_CLI_CONFIG": str(folder / "cli.json"),
            "CARLEGID_CONFIG": str(folder / "settings.yaml"), "CARLEGID_LOCAL_CONFIG": str(folder / "none.yaml")}
-    started = time.monotonic()
-    try:
-        run = subprocess.run([str(ENGINE_PYTHON), "-m", "carlegid_cli", *args, "--engine",
-                              f"http://127.0.0.1:{ENGINE_PORT}"], cwd=CLI_DIR, env=env, capture_output=True, text=True,
-                             timeout=timeout_s)
-        code, out, err = run.returncode, run.stdout, run.stderr
-    except subprocess.TimeoutExpired as exc:
-        code, out, err = None, str(exc.stdout or ""), "timeout"
-    return {"exit_code": code, "seconds": round(time.monotonic() - started, 1), "stdout": out, "stderr": err[-2000:]}
+    started, stopped = time.monotonic(), ""
+    process = subprocess.Popen([str(ENGINE_PYTHON), "-m", "carlegid_cli", *args, "--engine",
+                                f"http://127.0.0.1:{ENGINE_PORT}"], cwd=CLI_DIR, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, text=True)
+    while True:
+        try:
+            out, err = process.communicate(timeout=WATCH_S)
+            break
+        except subprocess.TimeoutExpired:
+            if time.monotonic() - started >= timeout_s:
+                stopped = "time cap"
+            elif chats_active():
+                stopped = "a chat started on CarlEgid"
+            else:
+                continue
+            process.send_signal(signal.SIGINT)            # the CLI stops the engine's run, as Ctrl+C does
+            try:
+                out, err = process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                out, err = process.communicate()
+            break
+    return {"exit_code": process.returncode, "seconds": round(time.monotonic() - started, 1), "stopped": stopped,
+            "stdout": out or "", "stderr": (err or "")[-2000:]}
 
 
 def recipe_events(stdout: str) -> dict:
@@ -248,9 +277,8 @@ def recipe_events(stdout: str) -> dict:
             "result": next((e for e in events if e.get("type") == "recipe_result"), None)}
 
 
-def check_recipe(args) -> dict:
+def check_recipe(args, result: dict) -> dict:
     stage, model = Path(args.stage), args.model
-    result: dict = {"model": model}
     with staging_engine(stage, "t34", {}) as (client, folder, seconds):
         result["engine_start_s"] = seconds
         project = scratch_project(folder / "project")
@@ -267,7 +295,7 @@ def check_recipe(args) -> dict:
             result["recipes"] = f"not run: {why}"
             return result
         result["before"] = pytest_result(project)
-        runs = {}
+        runs = result["recipes"] = {}                     # filled run by run: kept if the run is cut short
         for name, text, extra in (("carlegid", CARLEGID_RECIPE, ["--model", model]),
                                   ("goose", GOOSE_RECIPE.replace("{model}", model), [])):
             if chats_active():
@@ -280,12 +308,12 @@ def check_recipe(args) -> dict:
             run = cli(["run", "--recipe", str(recipe_file), "--params", "test_name=test_params_are_split_and_trimmed",
                        "--project", str(project), "--yes", "--json", *extra], folder, args.recipe_cap_s)
             events = recipe_events(run["stdout"])
-            runs[name] = {"exit_code": run["exit_code"], "seconds": run["seconds"], "stderr": run["stderr"][-600:],
+            runs[name] = {"exit_code": run["exit_code"], "seconds": run["seconds"], "stopped": run["stopped"],
+                          "stderr": run["stderr"][-600:],
                           "diff_files": git_out(project, "diff", "--name-only").splitlines(),
                           "diff": git_out(project, "diff")[:2500], "tests_after": pytest_result(project), **events}
             log(f"  exit {run['exit_code']} in {run['seconds']} s, files {runs[name]['diff_files']}, "
                 f"tests {runs[name]['tests_after']['tail']}")
-        result["recipes"] = runs
     return result
 
 
@@ -310,9 +338,8 @@ def delegation_view(chat: dict) -> list[dict]:
     return rows
 
 
-def check_no_work(args) -> dict:
+def check_no_work(args, result: dict) -> dict:
     stage, model = Path(args.stage), args.model
-    result: dict = {"model": model}
     with staging_engine(stage, "q8", {}) as (client, folder, seconds):
         result["engine_start_s"] = seconds
         project = folder / "project"
@@ -327,7 +354,7 @@ def check_no_work(args) -> dict:
                  ("B_control", f"Delegate this task to one of your helper agents with delegate_task, do not do it "
                                f"yourself: read the file {project / 'notes.txt'} and summarise it in three bullet "
                                f"points."))
-        turns = []
+        turns = result["turns"] = []                      # filled turn by turn: kept if the run is cut short
         for name, message in cases:
             if chats_active():
                 turns.append({"name": name, "skipped": "a chat started on CarlEgid"})
@@ -340,7 +367,6 @@ def check_no_work(args) -> dict:
             turns.append(row)
             log(f"  {row['wall_s']} s, calls {[c['name'] for c in row['tool_calls']]}, "
                 f"outcome {[d['header'][:160] for d in row['delegations']]}")
-        result["turns"] = turns
     return result
 
 
@@ -369,7 +395,7 @@ COMMIT_A = FIX + " When they pass, commit the fix with git_commit (add_all true,
 COMMIT_B1 = FIX + " Do not commit yet."
 COMMIT_B2 = "Now commit the changes with git_commit (add_all true, message 'fix: trim recipe parameter keys')."
 TOUCHED = "# checked by hand\n"
-ARM_MIN_S = 420                                           # one arm (three turns) is started only with this much left
+ARM_MIN_S = 420                                           # an arm (three turns) is started only with this much left
 
 
 def commit_outcome(row: dict) -> dict:
@@ -382,9 +408,9 @@ def commit_outcome(row: dict) -> dict:
             "steps": len(row["tool_calls"])}
 
 
-def check_commits(args) -> dict:
+def check_commits(args, result: dict) -> dict:
     stage, model = Path(args.stage), args.model
-    result: dict = {"model": model, "arms": {}}
+    result["arms"] = {}
     why = wait_for_free_gpu(model, args.wait_foreign_s)
     if why:
         result["arms"] = f"not run: {why}"
@@ -400,6 +426,7 @@ def check_commits(args) -> dict:
         overlay = {"integrations": {"forge": {"verified_commits": mode}}}
         with staging_engine(stage, f"f115b_{mode}", overlay) as (client, folder, seconds):
             arm: dict = {"engine_start_s": seconds}
+            result["arms"][mode] = arm                    # filled part by part: kept if the run is cut short
             # (a) fix + tests + commit in one turn
             project = scratch_project(folder / "repo_a", remote="https://github.com/example/throwaway.git")
             chat = new_chat(client, model, project)
@@ -462,16 +489,22 @@ def main(argv: list[str] | None = None) -> int:
     stage.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     check = {"recipe": check_recipe, "no-work": check_no_work, "commits": check_commits}[args.check]
+    result: dict = {"model": args.model, "complete": False}
+    code = 0
     try:
-        result = check(args)
+        check(args, result)
+        result["complete"] = True
     except RuntimeError as exc:
         print(f"not measured: {exc}")
-        return 2
-    result["minutes"] = round((time.monotonic() - started) / 60, 1)
-    out = Path(args.out) if args.out else stage / f"{args.check}_{datetime.now():%H%M%S}.json"
-    out.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
-    log(f"written: {out} ({result['minutes']} min)")
-    return 0
+        result["error"], code = str(exc), 2
+    except SystemExit:                                    # `timeout` (SIGTERM): what was measured is written
+        result["error"], code = "cut short (SIGTERM)", 3
+    finally:
+        result["minutes"] = round((time.monotonic() - started) / 60, 1)
+        out = Path(args.out) if args.out else stage / f"{args.check}_{datetime.now():%H%M%S}.json"
+        out.write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+        log(f"written: {out} ({result['minutes']} min)")
+    return code
 
 
 if __name__ == "__main__":

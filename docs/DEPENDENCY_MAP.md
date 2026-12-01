@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 340 | core 326, coding 178, llm 108, tools 98, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 9, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
+| agents | 0 | 340 | core 326, coding 178, llm 109, tools 98, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 9, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
 | api | 0 | 228 | core 307, security 109, assistant 80, integrations 78, agents 71, formats 51, llm 44, storage 35, tools 32, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
 | app | 0 | 16 | core 41, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 167, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
@@ -53,7 +53,7 @@ imports.
 | loop | core 86, coding 47, tools 47, assistant 27, llm 26, security 17, domains 10, memory 8, storage 4, formats 2, maintenance 2 |
 | modes | coding 17, core 10, tools 2, memory 1, storage 1 |
 | prompts | core 6, llm 2, memory 2, storage 2, coding 1 |
-| recipes | core 4, coding 1, tools 1 |
+| recipes | core 4, coding 1, llm 1, tools 1 |
 | review | coding 14, core 14, assistant 1, llm 1, memory 1, tools 1 |
 | runs | core 32, llm 8, coding 7, storage 5, tools 2, security 1 |
 | specialists | core 27, coding 22, tools 15, llm 6, domains 4, security 2, integrations 1, knowledge 1, sandbox 1, storage 1 |
