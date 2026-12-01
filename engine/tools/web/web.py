@@ -50,7 +50,8 @@ SEARCH_BACKENDS = "auto"                                   # ddgs picks the back
 SEARCH_REGION = "wt-wt"                                    # no region bias (fallback)
 # ddgs region of each interface language: "wt-wt" alone made the auto backends query nonexistent hosts (wt.wikipedia.org)
 REGION_BY_LANGUAGE = {"en": "us-en", "it": "it-it", "fr": "fr-fr", "es": "es-es", "de": "de-de", "pt": "pt-pt",
-                      "ru": "ru-ru", "zh": "cn-zh", "ja": "jp-jp", "nl": "nl-nl", "ko": "kr-kr"}
+                      "ru": "ru-ru", "zh": "cn-zh", "ja": "jp-jp", "nl": "nl-nl", "ko": "kr-kr", "pl": "pl-pl",
+                      "sv": "se-sv", "el": "gr-el", "ro": "ro-ro", "cs": "cz-cs", "hu": "hu-hu", "uk": "ua-uk"}
 
 
 def search_region(language: str | None) -> str:

@@ -43,6 +43,9 @@ LANGUAGE_MAX_WORDS = 25
 CHAT_LANGUAGE_MESSAGES = 3          # earlier user messages that must all be in the chat's language
 PASTE_MIN_LINES = 3
 PASTE_MAX_PROSE_WORDS = 3
+# Greek: letters in words of 3+ Greek letters only (a lone σ, μ, ΔT of a formula is no Greek message)
+GREEK_WORD = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]{3,}")
+GREEK_MIN_LETTERS = 4
 
 
 @dataclass
@@ -251,7 +254,11 @@ def token_shape(text: str) -> str:
 def language_of(text: str) -> str | None:
     """The language of a message when it is clear (a script, or two more function words than any other), else None."""
     if len(re.findall(r"[Ѐ-ӿ]", text)) >= 3:
+        if W.UKRAINIAN_LETTERS.search(text) or W.UKRAINIAN_WORDS.intersection(re.findall(r"\w+", text.lower())):
+            return "uk"
         return "ru"
+    if sum(map(len, GREEK_WORD.findall(text))) >= GREEK_MIN_LETTERS:
+        return "el"
     if re.search(r"[぀-ヿ]", text):
         return "ja"
     if len(re.findall(r"[가-힯]", text)) >= 2:
