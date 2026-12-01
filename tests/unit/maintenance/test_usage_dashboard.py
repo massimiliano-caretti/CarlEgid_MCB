@@ -187,3 +187,60 @@ def test_the_route_filters_by_group_for_the_owner_only(isolated_settings):
         lab = client.get("/api/stats?days=7&scope=all&group=g1").json()
         assert lab["group"] == "g1" and lab["totals"]["turns"] == 0 and everything["totals"]["turns"] == 1
         assert client.get("/api/stats?days=7&group=g1").json()["group"] is None
+
+
+def test_the_prices_are_checked():
+    from engine.maintenance.usage_stats import checked_prices, valid_prices
+
+    assert checked_prices({" claude-* ": [3, 15], "gpt-5*": [1.25, 10.0]}) == {"claude-*": [3.0, 15.0],
+                                                                              "gpt-5*": [1.25, 10.0]}
+    for wrong in ({"": [1, 2]}, {"x" * 121: [1, 2]}, {"a\nb": [1, 2]}, {"m": [1]}, {"m": [-1, 2]}, {"m": [1, 1e6]},
+                  {"m": [True, 2]}, {"m": "3,15"}, {f"m{i}": [1, 1] for i in range(101)}):
+        try:
+            checked_prices(wrong)
+        except ValueError:
+            continue
+        raise AssertionError(wrong)
+    assert valid_prices({"claude-*": [3, 15], "*": "not a price", "x": [1, -2]}) == {"claude-*": [3.0, 15.0]}
+    assert valid_prices(None) == {} and valid_prices(["a"]) == {}
+
+
+def test_the_owner_sets_the_prices_and_the_figures_follow(isolated_settings):
+    """PUT /api/stats/prices: saved into settings.local.yaml (the old file backed up, its other lines kept), the next
+    statistics priced with them at once; a wrong entry refused with nothing written; another account refused."""
+    import yaml
+    from fastapi.testclient import TestClient
+
+    from engine.app.launch import config_file
+    from engine.core.settings.config_files import local_config_path
+    from engine.main import create_app
+
+    local = local_config_path(config_file())
+    assert str(local).startswith(str(isolated_settings.paths.data_dir.parent))     # the test's own folder only
+    local.write_text("# notes\nserver:\n  lan_access: false  # kept\n", encoding="utf-8")
+    with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
+        services = client.app.state.services
+        _turn(services.usage, "c1", None, "claude-sonnet", 1_000_000, 100_000)
+        assert client.get("/api/stats/prices").json() == {"models": {}}
+        assert client.get("/api/stats?days=7&scope=all").json()["totals"]["cost"] is None
+        saved = client.put("/api/stats/prices", json={"models": {"claude-*": [3, 15]}})
+        assert saved.status_code == 200 and saved.json() == {"models": {"claude-*": [3.0, 15.0]}}
+        assert client.get("/api/stats?days=7&scope=all").json()["totals"]["cost"] == 4.5
+        assert client.get("/api/stats/prices").json() == {"models": {"claude-*": [3.0, 15.0]}}
+        text = local.read_text(encoding="utf-8")
+        assert text.startswith("# notes\nserver:\n  lan_access: false  # kept\n")
+        assert yaml.safe_load(text)["integrations"]["usage_prices"]["models"] == {"claude-*": [3.0, 15.0]}
+        assert list((services.settings.paths.data_dir / "settings_backups").glob("settings.local.yaml.*usage-prices"))
+
+        refused = client.put("/api/stats/prices", json={"models": {"claude-*": [3, -1]}})
+        assert refused.status_code == 400 and "claude-*" in refused.json()["detail"]
+        assert local.read_text(encoding="utf-8") == text
+        assert client.put("/api/stats/prices", json={"models": {}}).json() == {"models": {}}
+        assert client.get("/api/stats?days=7&scope=all").json()["totals"]["cost"] is None
+
+        client.post("/api/auth/register", json={"username": "admin1", "password": "password123"})  # the first: admin
+        response = client.post("/api/auth/register", json={"username": "bruno", "password": "password123"})
+        network = TestClient(client.app, client=("192.168.1.30", 50000))
+        headers = {"Authorization": f"Bearer {response.json()['token']}"}
+        assert network.get("/api/stats/prices", headers=headers).status_code == 403
+        assert network.put("/api/stats/prices", json={"models": {"x": [1, 1]}}, headers=headers).status_code == 403

@@ -10,7 +10,9 @@ FEAT-21, the usage dashboard: input and output tokens per model and (owner, all 
 cost where the owner set a price (integrations.usage_prices.models: {"model pattern": [USD per million input tokens,
 USD per million output tokens]}, fnmatch patterns, the first match wins). No price is built in: the providers change
 them, a wrong number is worse than none, and a local model costs no provider money (cost null = no price set).
-Every figure is one aggregate SQL query over the period (no row is read into Python).
+Every figure is one aggregate SQL query over the period (no row is read into Python). The owner edits the prices in
+More > Statistics (GET / PUT /api/stats/prices: checked_prices refuses a wrong entry, the text editor of
+engine/core/settings/local_edit.py writes them into settings.local.yaml, applied at once).
 
 FEAT-21 by group (the owner's groups, engine/security/auth/user_groups.py): per_group gives each group its members,
 active accounts, chats, answers, tokens and cost. It costs no further pass over turn_stats: the per-account rows of
@@ -66,6 +68,44 @@ def priced(rows: list[dict[str, Any]], prices: dict[str, Any] | None) -> float |
         total += row["cost"]
         any_price = True
     return round(total, 4) if any_price else None
+
+
+MAX_PRICES = 100
+MAX_PRICE = 100_000.0                             # USD per million tokens: far above any provider's price
+
+
+def _price_pair(pair: Any) -> list[float] | None:
+    if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+        return None
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= MAX_PRICE for v in pair):
+        return None
+    return [float(pair[0]), float(pair[1])]
+
+
+def valid_prices(prices: Any) -> dict[str, list[float]]:
+    """The entries of integrations.usage_prices.models that price_of uses, in their order (a wrong one left out)."""
+    if not isinstance(prices, dict):
+        return {}
+    return {str(pattern): pair for pattern, raw in prices.items() if (pair := _price_pair(raw)) is not None}
+
+
+def checked_prices(prices: dict[str, Any]) -> dict[str, list[float]]:
+    """The owner's prices as Settings saves them: ValueError (a msg()) for a wrong entry, nothing dropped silently."""
+    from engine.core.i18n import msg
+
+    if len(prices) > MAX_PRICES:
+        raise ValueError(msg("At most {n} model prices", n=MAX_PRICES))
+    checked: dict[str, list[float]] = {}
+    for raw, pair in prices.items():
+        pattern = str(raw).strip()
+        if not pattern or len(pattern) > 120 or any(ord(c) < 32 for c in pattern):
+            raise ValueError(msg("A model name or pattern is empty or too long"))
+        price = _price_pair(pair)
+        if price is None:
+            raise ValueError(msg("The prices of {model} must be two numbers from 0 to {max} (USD per million tokens)",
+                                 model=pattern, max=int(MAX_PRICE)))
+        checked[pattern] = price
+    return checked
 
 
 def group_rows(groups: list[dict[str, Any]], members: list[tuple[str, Any]],

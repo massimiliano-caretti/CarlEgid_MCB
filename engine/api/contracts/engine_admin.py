@@ -76,6 +76,12 @@ class UsageStatistics(Contract):
     benchmark: list[dict[str, Any]]
 
 
+class UsagePrices(Contract):
+    """GET / PUT /api/stats/prices: the owner's prices, {model pattern: [USD per million input, per million output]}."""
+
+    models: dict[str, list[float]]
+
+
 class McpCatalogEntry(Contract):
     """A connector of the catalog (engine/integrations/mcp_catalog.py catalog)."""
 

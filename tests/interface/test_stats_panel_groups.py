@@ -56,3 +56,41 @@ def test_the_group_filter_and_the_groups_table():
     assert [head[:5] for head in out["tables"]] == ["Model", "Group", "Accou"]   # models, groups, accounts
     assert out["marked"] and out["note"] and out["accountGroups"]
     assert out["groupRows"] == 1                   # the filter keeps the chosen group only
+
+
+PRICES = r"""
+const { pricesSection } = await import("__JS__/components/stats_panel.js");
+const asked = []; let reloads = 0;
+const client = { usagePrices: async () => { asked.push(["get"]); return { models: { "claude-*": [3, 15] } }; },
+  saveUsagePrices: async (models) => { asked.push(["put", models]);
+    if (models.bad) throw new Error("The prices of bad must be two numbers");
+    return { models }; } };
+const section = pricesSection(client, () => { reloads += 1; });
+const rows = () => walk(section).filter((n) => n.tagName === "div" && n.children.length === 4 && n.children[0].tagName === "input");
+const before = rows().length;
+section.open = true; await section.dispatch("toggle"); await tick();
+await section.dispatch("toggle"); await tick();              // opened again: not asked again
+const loaded = rows().map((r) => r.children.slice(0, 3).map((i) => i.value));
+await buttonsNamed(section, "Add a model")[0].click();
+const [name, input, output] = rows()[1].children;
+name.value = " gpt-5* "; input.value = "1.25"; output.value = "10";
+await buttonsNamed(section, "Add a model")[0].click();        // an empty line: left out
+await buttonsNamed(section, "Save prices")[0].click(); await tick();
+const status = walk(section).find((n) => n.attrs.role === "status").textContent;
+await buttonsNamed(rows()[0], "Remove")[0].click();
+rows()[0].children[0].value = "bad";
+await buttonsNamed(section, "Save prices")[0].click(); await tick();
+const error = walk(section).find((n) => n.attrs.role === "status").textContent;
+console.log(JSON.stringify({ before, asked, loaded, status, error, reloads }));
+"""
+
+
+@needs_node
+def test_the_owner_edits_the_prices_of_remote_models():
+    out = run_node(PRICES)
+    assert out["before"] == 0                       # nothing asked before the section is opened
+    assert out["loaded"] == [["claude-*", "3", "15"]]
+    assert [a[0] for a in out["asked"]] == ["get", "put", "put"]
+    assert out["asked"][1][1] == {"claude-*": [3, 15], "gpt-5*": [1.25, 10]}
+    assert out["status"] == "Prices saved" and out["reloads"] == 1
+    assert out["asked"][2][1] == {"bad": [1.25, 10]} and "two numbers" in out["error"]

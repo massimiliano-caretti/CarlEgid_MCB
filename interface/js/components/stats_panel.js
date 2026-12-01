@@ -5,6 +5,8 @@
  * models and accounts (raw numbers). A cost shows only where the owner set a price (integrations.usage_prices).
  * By group (owner, all users): one row per group of accounts (an account in several groups counts in each, marked),
  * the groups of each account, a filter that keeps one group's members in every figure, and both in the CSV.
+ * Prices of remote models (owner): the integrations.usage_prices lines edited here (GET / PUT /api/stats/prices,
+ * saved into config/settings.local.yaml), the figures priced again once saved.
  */
 
 import { t } from "../i18n/index.js";
@@ -51,6 +53,65 @@ function table(headers, rows) {
     el("thead", {}, [el("tr", {}, headers.map((header) => el("th", { text: header })))]),
     el("tbody", {}, rows.map((row) => el("tr", {}, row.map((cell) => el("td", { text: String(cell ?? "") }))))),
   ]);
+}
+
+/**
+ * The owner's prices of remote models: one line per model name or pattern (claude-* covers every Claude model, the
+ * first matching line wins), USD per million tokens read and written; loaded when the section first opens.
+ */
+export function pricesSection(client, onSaved) {
+  const lines = el("div.stat-prices");
+  const status = el("p.muted", { role: "status" });
+  const line = (pattern = "", pair = ["", ""]) => {
+    const row = el("div.form-row", {}, [
+      el("input", { type: "text", value: pattern, maxlength: "120", placeholder: "claude-*", "aria-label": t("Model or pattern") }),
+      el("input", { type: "number", min: "0", step: "any", value: String(pair[0]), style: "width:8em", "aria-label": t("USD per million tokens read") }),
+      el("input", { type: "number", min: "0", step: "any", value: String(pair[1]), style: "width:8em", "aria-label": t("USD per million tokens written") }),
+    ]);
+    row.append(el("button.button.small", { type: "button", text: t("Remove"), onclick: () => row.remove() }));
+    lines.append(row);
+  };
+  /** {pattern: [input, output]} of the filled lines (a line without a name is left out). */
+  const collected = () => {
+    const models = {};
+    for (const row of lines.children) {
+      const [name, input, output] = row.children;
+      const pattern = String(name.value || "").trim();
+      if (pattern) models[pattern] = [Number(input.value || 0), Number(output.value || 0)];
+    }
+    return models;
+  };
+  const save = async () => {
+    status.textContent = t("Saving…");
+    try {
+      const saved = await client.saveUsagePrices(collected());
+      lines.replaceChildren();
+      Object.entries(saved.models || {}).forEach(([pattern, pair]) => line(pattern, pair));
+      status.textContent = t("Prices saved");
+      onSaved?.();
+    } catch (error) { status.textContent = error.message; }
+  };
+  let loaded = false;
+  const section = el("details.stat-prices-box", {}, [
+    el("summary", { text: t("Prices of remote models") }),
+    el("p.muted", { text: t("USD per million tokens read and written, from your provider's price list. A name can end with * (claude-* covers every Claude model); the first matching line wins. A local model needs no price.") }),
+    lines,
+    el("div.form-row", {}, [
+      el("button.button.small", { type: "button", text: t("Add a model"), onclick: () => line() }),
+      el("button.button.small.primary", { type: "button", text: t("Save prices"), onclick: save }),
+    ]),
+    status,
+  ]);
+  section.addEventListener("toggle", async () => {
+    if (loaded || !section.open) return;
+    loaded = true;
+    try {
+      const prices = await client.usagePrices();
+      Object.entries(prices.models || {}).forEach(([pattern, pair]) => line(pattern, pair));
+    } catch (error) { status.textContent = error.message; }
+    if (!lines.children.length) line();
+  });
+  return section;
 }
 
 export function openStatsPanel(client) {
@@ -175,6 +236,7 @@ export function openStatsPanel(client) {
           stats.benchmark.map((run) => [run.run, run.label, `${run.passed}/${run.tasks}`, duration(run.seconds)])));
     }
   };
+  if (owner && client.usagePrices) body.append(pricesSection(client, load));
   period.addEventListener("change", load);
   scope.addEventListener("change", load);
   group.addEventListener("change", load);

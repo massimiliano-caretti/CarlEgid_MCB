@@ -534,6 +534,8 @@ export class EngineClient {
     const filter = group ? `&group=${encodeURIComponent(group)}` : "";
     return this.request(`/api/stats?days=${days}&scope=${scope}${filter}`);
   }
+  usagePrices() { return this.request("/api/stats/prices"); }
+  saveUsagePrices(models) { return this.request("/api/stats/prices", { method: "PUT", body: { models } }); }
 
   // --------------------------------------------------------------- web push
   pushKey() { return this.request("/api/push/key"); }

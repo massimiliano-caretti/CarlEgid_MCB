@@ -16,8 +16,8 @@ engine/api/openapi_contract.py EXTERNAL_CLIENTS); wave 2 the first routes only t
 memory, to-do items, activity, folder rules); wave 3 the engine's settings, accounts, the per-chat tools, the
 library, run records, canvas, automations, channels, record mode and the model menu; wave 4 the chat state, media
 jobs, project knowledge, the integrations, the owner's maintenance pages, packages and devices. The web-only
-operations still untyped (files, streams, /api/personality) are listed in tests/support/untyped_web_operations.json,
-a list that only shrinks.
+operations left untyped are files and streams only, each listed with its reason in
+tests/support/untyped_web_operations.json, a list that only shrinks.
 """
 
 from __future__ import annotations

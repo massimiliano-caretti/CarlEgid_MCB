@@ -24528,6 +24528,43 @@
     "title": "UpdateStatus",
     "type": "object"
    },
+   "UsagePrices": {
+    "additionalProperties": true,
+    "description": "GET / PUT /api/stats/prices: the owner's prices, {model pattern: [USD per million input, per million output]}.",
+    "properties": {
+     "models": {
+      "additionalProperties": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "title": "Models",
+      "type": "object"
+     }
+    },
+    "required": [
+     "models"
+    ],
+    "title": "UsagePrices",
+    "type": "object"
+   },
+   "UsagePricesBody": {
+    "properties": {
+     "models": {
+      "additionalProperties": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "title": "Models",
+      "type": "object"
+     }
+    },
+    "title": "UsagePricesBody",
+    "type": "object"
+   },
    "UsageStatistics": {
     "additionalProperties": true,
     "description": "GET /api/stats (engine/maintenance/usage_stats.py summary).",
@@ -57180,6 +57217,81 @@
      }
     },
     "summary": "Usage Statistics",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/stats/prices": {
+   "get": {
+    "description": "The owner's prices of remote models (integrations.usage_prices.models), the valid entries in their order.",
+    "operationId": "usage_prices_api_stats_prices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsagePrices"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Usage Prices",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "description": "Saves the owner's prices into config/settings.local.yaml (the old file kept in data/settings_backups); they\napply at once: the next statistics are priced with them. An empty map removes every price.",
+    "operationId": "set_usage_prices_api_stats_prices_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UsagePricesBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsagePrices"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Usage Prices",
     "tags": [
      "system"
     ]

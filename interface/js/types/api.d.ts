@@ -5803,6 +5803,17 @@ export type UpdateStatus = {
   [key: string]: any;
 };
 
+/** GET / PUT /api/stats/prices: the owner's prices, {model pattern: [USD per million input, per million output]}. */
+export type UsagePrices = {
+  models: Record<string, any>;
+  [key: string]: any;
+};
+
+export type UsagePricesBody = {
+  models?: Record<string, any>;
+  [key: string]: any;
+};
+
 /** GET /api/stats (engine/maintenance/usage_stats.py summary). */
 export type UsageStatistics = {
   benchmark: Array<Record<string, any>>;
