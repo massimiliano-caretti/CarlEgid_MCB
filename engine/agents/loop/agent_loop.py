@@ -168,6 +168,9 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
         # attempts log behind the strategy reset (engine/agents/strategy/attempts.py): coding mode only
         self.requirements = None
         self.attempts = AttemptsLog() if config.coding else None
+        # The impasse rule of a work turn (engine/agents/loop/impasse_hooks.py, agent.impasse_rule): None while off
+        from engine.agents.loop import impasse_hooks
+        self.impasse = impasse_hooks.create(self)
         # Best state observed in the turn (engine/coding/workspace/checkpoints.py): a strategy reset branches from it
         self.best_states = BestStateTracker() if config.coding and getattr(
             services.settings.agent, "reset_restore_best", True) else None
@@ -484,6 +487,12 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
             if await self._strategy_check():
                 self.stop_reason = "strategy_stop"
                 return await self._finish_with(self.attempts.stop_report())   # resets did not help: report, no loop
+            if getattr(self, "impasse", None) is not None:   # agent.impasse_rule: note, or a question to the user
+                from engine.agents.loop import impasse_hooks
+                impasse_stop = await impasse_hooks.after_step(self)
+                if impasse_stop:
+                    self.stop_reason = "strategy_stop"
+                    return await self._finish_with(impasse_stop)
 
         self.stop_reason = "step_limit"
         self._trace.event("step_limit", chat_budget.stop_text(self))  # the trace is written: steps, or the turn's time
