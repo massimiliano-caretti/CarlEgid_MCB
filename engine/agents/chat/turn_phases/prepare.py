@@ -284,6 +284,12 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
         await emit(stream_events.error(stopped_by_hook))
         turn.run_status, turn.run_detail = runs.ERROR, "stopped by a prompt_submit hook"
         return False
+    if turn.coding_task and not turn.plan_turn and turn.project_root is not None and turn.learn \
+            and getattr(services.settings.agent, "learn_from_user_edits", False) and services.checkpoints:
+        # agent.learn_from_user_edits (off: nothing runs): the lines CarlEgid wrote that the user rewrote or undid
+        from engine.coding.knowledge import user_edit_learning
+        turn.user_edits = await _timed(turn, "user_edits", asyncio.to_thread(
+            user_edit_learning.at_turn_start, services, conversation_id, turn.project_root, turn.user_text))
     # The request is embedded ONCE (one batched call); tools, memories, skills and documents reuse the vector
     await _timed(turn, "embed", runner._embed_turn_text(turn.user_text))
     _report(turn)

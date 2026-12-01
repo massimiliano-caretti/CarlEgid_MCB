@@ -107,6 +107,15 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
     if turn.coding_task and not turn.plan_turn and tool_context.project_root is not None and turn.learn:
         # decisions / incidents proposals
         await runner._knowledge_from_turn(loop, tool_context, user_text, emit)
+    if turn.coding_task and not turn.plan_turn and tool_context.project_root is not None and turn.learn \
+            and getattr(services.settings.agent, "learn_from_user_edits", False) and services.checkpoints:
+        # agent.learn_from_user_edits (off: nothing runs): proposals from what the user did to CarlEgid's lines, then
+        # the lines this turn wrote are remembered for the next one
+        from engine.coding.knowledge import user_edit_learning
+        await user_edit_learning.after_turn(services, conversation_id, tool_context.project_root, turn.user_edits,
+                                            loop.modified_files, user_text, request.user_id,
+                                            user_edit_learning.aux_ask(services, model.name), emit,
+                                            spawn=runner._spawn_background)
     if turn.coding_task and not turn.plan_turn and tool_context.project_root is not None:
         # agent.auto_carlegid_md: the project's CarlEgid.md written (and completed) by CarlEgid, as /init would draft it
         from engine.coding.knowledge.auto_init import write_after_turn

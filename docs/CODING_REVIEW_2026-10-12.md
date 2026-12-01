@@ -83,6 +83,8 @@ the synthesis the owner asked for ("better code, then faster").
 20. Cheap mutation sample (≤ 6 mutants, ≤ 60 s) at standard when the turn added tests. (R1 B6.) Decision 13.
 21. Formatter on the turn's hunks right after each write (also in lean). (R1 B7.)
 22. Learn from the user's own edits of CarlEgid's lines (confirm-only knowledge proposals). (R1 B5.) Off until measured.
+    Built 2026-12-01 behind `agent.learn_from_user_edits: false` (engine/coding/knowledge/user_edit_learning.py);
+    the style delta is a Decisions proposal (Conventions is a generated section, regenerated from the code).
 23. Apply model: allow a general small model as the apply model (`agent.apply_model_general`). (R3 B6.) Decision 14.
 
 ### Tier 3 — speed: settings and A/Bs (the campaign must be idle; `scripts/evolve_harness.py` knobs)
