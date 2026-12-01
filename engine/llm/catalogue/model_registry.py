@@ -93,6 +93,12 @@ class ModelInfo:
     def has_thinking(self) -> bool:
         return "thinking" in self.capabilities
 
+    @property
+    def embedding_only(self) -> bool:
+        """It only makes embeddings (bge-m3, nomic-embed-text): it serves the memory, nobody chats with it. Ollama's
+        capabilities say so; without them (an older Ollama) only an "embed" in the name does."""
+        return "embed" in self.name or ("embedding" in self.capabilities and "completion" not in self.capabilities)
+
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data.update(vision=self.has_vision, tools=self.has_tools, thinking=self.has_thinking)
