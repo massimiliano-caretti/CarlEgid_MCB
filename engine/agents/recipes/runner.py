@@ -114,6 +114,27 @@ def retry_message(results: list[dict], attempt: int, attempts: int) -> str:
     return "\n".join(lines)
 
 
+async def model_note(services, definition, model: str | None) -> str:
+    """
+    Why the recipe's settings.goose_model does not run it ("" = it does, or the recipe names none). Without this line
+    a goose recipe's cloud model (gpt-4o, claude-...) was dropped with a log line only: the user saw the run start on
+    another model with no word about it (T34, 2026-12-01).
+    """
+    if not definition.model:
+        return ""
+    from engine.llm.catalogue.model_router import AUTO_MODEL
+
+    if model and model != AUTO_MODEL:
+        return msg("settings.goose_model {name} not used: the model chosen for this run is {model}",
+                   name=definition.model, model=model)
+    from engine.agents.custom.turn import agent_model
+
+    if await agent_model(services, definition) is None:
+        return msg("settings.goose_model {name} is not installed here or does not fit this computer: the chat's "
+                   "model runs the recipe", name=definition.model)
+    return ""
+
+
 def _status_line(item: dict) -> str:
     if item["status"] == PASSED:
         return msg("Recipe check passed: {command}", command=item["command"][:120])
@@ -233,6 +254,9 @@ async def run_recipe(chat_runner, services, rendered: RenderedRecipe, *, user_id
         on_conversation(conversation["id"])
     yield stream_events.status(msg("Recipe: {title}", title=recipe.title)).to_sse()
     for note in definition.ignored:
+        yield stream_events.status(note).to_sse()
+    note = await model_note(services, definition, model)
+    if note:
         yield stream_events.status(note).to_sse()
 
     message, cache, state = rendered.message, None, {"steps": [], "failure": None}

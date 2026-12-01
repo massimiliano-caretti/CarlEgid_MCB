@@ -136,6 +136,35 @@ def test_extensions_map_only_to_tools_the_engine_has():
     assert rr.agent_definition(rr.render(only_instructions, {}), []).instructions == ""   # they are the message
 
 
+def test_a_goose_model_that_does_not_run_the_recipe_is_said():
+    """T34: settings.goose_model of a goose recipe (a cloud model here) is named in the run, never dropped silently."""
+    definition = rr.agent_definition(rr.render(rr.parse_recipe(GOOSE), {"audience": "managers"}), [])
+
+    async def missing(name):
+        return None
+
+    async def installed(name):
+        return SimpleNamespace(name=name, source="ollama")
+
+    async def fits(services, model):
+        return True, ""
+
+    services = SimpleNamespace(models=SimpleNamespace(get=missing))
+    assert "not installed here" in asyncio.run(rn.model_note(services, definition, None))
+    assert "not installed here" in asyncio.run(rn.model_note(services, definition, "auto"))
+    chosen = asyncio.run(rn.model_note(services, definition, "qwen3.5:4b"))
+    assert "m-small not used" in chosen and "qwen3.5:4b" in chosen
+    services.models.get = installed
+    import engine.agents.custom.model_fit as model_fit
+    original, model_fit.model_fits = model_fit.model_fits, fits
+    try:
+        assert asyncio.run(rn.model_note(services, definition, None)) == ""        # it runs the recipe: nothing to say
+    finally:
+        model_fit.model_fits = original
+    plain = rr.agent_definition(rr.render(rr.parse_recipe("title: t\nprompt: p"), {}), [])
+    assert asyncio.run(rn.model_note(services, plain, None)) == ""
+
+
 # --------------------------------------------------------------------------- #
 # The run through the real ChatRunner
 # --------------------------------------------------------------------------- #

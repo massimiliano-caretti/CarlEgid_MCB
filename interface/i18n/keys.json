@@ -7611,6 +7611,8 @@
  "sent back to the agent to fix",
  "sent to the agent once",
  "set in the environment",
+ "settings.goose_model {name} is not installed here or does not fit this computer: the chat's model runs the recipe",
+ "settings.goose_model {name} not used: the model chosen for this run is {model}",
  "settings.goose_provider ignored: CarlEgid runs on the local models",
  "setup not run yet",
  "shared with you",
