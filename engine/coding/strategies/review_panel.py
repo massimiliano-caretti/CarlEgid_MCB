@@ -281,7 +281,9 @@ async def review_panel(services, conversation_id: str | None, path: str | None, 
             if conversation is None:
                 conversation = services.conversations.create_conversation(user_id=user_id, temporary=True)
                 conversation_id = conversation["id"]
-            model_name = str(conversation.get("model") or services.settings.ollama.default_model)
+            # the chat's model: on Auto ("auto" is no model) the one that wrote its last answer, else the default one
+            from engine.agents.chat.compaction import main_model
+            model_name = await main_model(services, conversation, services.conversations.list_messages(conversation_id))
 
             async def emit(event) -> None:
                 pass
