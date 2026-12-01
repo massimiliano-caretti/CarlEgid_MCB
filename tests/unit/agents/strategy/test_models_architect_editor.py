@@ -125,6 +125,7 @@ def test_installed_pair_of_this_machine(services, caplog):
     assert asyncio.run(ae.decide(services, nine, coding=True)) is None
     services.settings.agent.architect_editor = "on"
     services.settings.agent.editor_model = ""
+    ae._warned.discard(("qwen3.5:9b", ""))                      # once per process: another test may have warned
     with caplog.at_level("WARNING", logger=ae.__name__):
         assert asyncio.run(ae.decide(services, nine, coding=True)) is None
         assert asyncio.run(ae.decide(services, nine, coding=True)) is None

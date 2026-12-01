@@ -13,7 +13,8 @@ from each task's turn trace and Run page (run.json):
   probes / nudges   print-only debug scripts written (engine/coding/strategies/probe_scripts.py's rule on the step
                     calls' tool calls) and probe_nudge / probe_cap events
   architect         turns handed from the architect to the editor (trace event "architect_editor")
-  proofs            red/green verdicts of the final verification: effective / unproven / ineffective tests;
+  proofs            red/green verdicts of the Run page's proof block (red_green: proven = effective / unproven /
+                    ineffective tests);
                     no_red_notes = turns where the finish gate asked for red then green (reproduction "end_no_red")
 Then each arm against its baseline arm on the SAME (task, repeat) pairs: pass both / only this arm / only the
 baseline, and the median of the per-task time differences. A row whose turn overlapped a chat on the live CarlEgid
@@ -101,12 +102,13 @@ def turn_metrics(artifacts: Path) -> dict:
         view = json.loads((artifacts / "run.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         view = {}
-    proofs = {"effective": 0, "unproven": 0, "ineffective": 0}
-    for items in _walk(view, "proofs"):
-        for proof in items if isinstance(items, list) else []:
-            for kind in proofs:
-                proofs[kind] += len((proof or {}).get(kind) or []) if isinstance(proof, dict) else 0
-    metrics["proofs"] = proofs
+    # The Run page's proof block (engine/coding/verification/proof.py, CA-3): red_green = proven / ineffective /
+    # unproven tests. It is stored three times (view "proof", state "proof", state "report" "proof"): read one only
+    state = view.get("state") if isinstance(view.get("state"), dict) else {}
+    proof = view.get("proof") or state.get("proof") or (state.get("report") or {}).get("proof") or {}
+    red_green = proof.get("red_green") if isinstance(proof, dict) and isinstance(proof.get("red_green"), dict) else {}
+    metrics["proofs"] = {kind: len(red_green.get(key) or []) for kind, key in
+                         (("effective", "proven"), ("unproven", "unproven"), ("ineffective", "ineffective"))}
     metrics["no_red_note"] = any("end_no_red" in (notes or []) for notes in _walk(view, "notes_given"))
     return metrics
 

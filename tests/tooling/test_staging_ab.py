@@ -164,8 +164,10 @@ def test_report_metrics_and_comparison(tmp_path):
     for arm, label, passed, seconds, picks in (("shared-a", "shared-a-1", True, 200.0, True),
                                                ("f114b-no-picks", "f114b-no-picks-1", False, 150.0, False)):
         folder = bench / "runs" / label / "micro" / "m01"
-        view = {"state": {"verification": {"proofs": [{"effective": ["t1"], "unproven": ["t2"], "ineffective": []}]},
-                          "reproduction": {"notes_given": ["end_no_red"] if not picks else []}}}
+        proof = {"red_green": {"proven": ["t1"], "unproven": ["t2"], "ineffective": []}}   # proof.py build()
+        view = {"proof": proof,                       # run_view: the same block also in state "proof" / "report"
+                "state": {"proof": proof, "report": {"proof": proof},
+                          "debug": {"reproduction_test": {"notes_given": ["end_no_red"] if not picks else []}}}}
         _artifacts(folder, begun, step_start=begun + 12, calls=[probe, shell, {"name": "read_file"}],
                    localization=f"3 files, 1 ranges in 2.5 s (ranking, {'model' if picks else 'grep'})",
                    events=("probe_nudge", "failing_test_prefetch") if picks else ("architect_editor",), view=view)
