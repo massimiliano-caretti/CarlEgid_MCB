@@ -319,7 +319,8 @@ details: docs/TOOL_MODEL.md "MCP import and export".
 ### Over local HTTP (Streamable HTTP)
 
 The same server also speaks the MCP Streamable HTTP transport, for clients that connect to a URL instead of starting a
-program. It is off until the owner turns it on, and every request needs one of the owner's API keys:
+program. It is off until the owner turns it on, and every request needs one of the owner's API keys (or, with
+`http_oauth` on, an OAuth sign-in the owner approved: "Signing in with OAuth" below):
 
 1. In settings.yaml (or settings.local.yaml): `integrations: {mcp_serve: {http: true}}`. The address is
    `http_host: 127.0.0.1`, `http_port: 8789`; a network address is refused unless `http_allow_network: true`.
@@ -340,6 +341,53 @@ a session (`Mcp-Session-Id`, at most `http_sessions`, an idle one closes after a
 answers as an event stream that carries its permission questions (elicitation) before the result; the stateless
 revision 2026-07-28 needs no session. GET has no standalone stream (405). Code: integrations/cli/carlegid_cli/
 mcp_http.py, mcp_http_session.py.
+
+#### Signing in with OAuth (instead of copying a key)
+
+A client that supports the MCP authorization spec (2025-06-18 onward; the same rules in 2025-11-25 and 2026-07-28)
+can sign in without a key: it asks, you approve it once in CarlEgid, and it gets short-lived tokens that you can
+revoke. Off by default; API keys keep working beside it.
+
+1. In settings.local.yaml: `integrations: {mcp_serve: {http: true, http_oauth: true}}`, then start
+   `carlegid mcp-serve --http` as above (it says "OAuth sign-in on").
+2. In the client, add only the address, with no header: `http://127.0.0.1:8789/mcp` (Claude Code: `claude mcp add
+   --transport http carlegid http://127.0.0.1:8789/mcp`).
+3. The client opens your browser: CarlEgid's interface shows "An MCP client asks to use CarlEgid" with the name the
+   client gives itself (not verified), the address the browser returns to (a warning when it is not this computer),
+   the tools (read only, or full when the client asked for it) and how long the permission lasts (one day to a year,
+   30 days proposed). Approve or Deny; closing the dialog denies. You must be signed in as the owner.
+4. Settings > Integrations > "MCP clients signed in with OAuth" lists the approved clients; Revoke signs one out
+   within 15 seconds.
+
+How it works (CarlEgid is its own small authorization server, on the same address as /mcp):
+
+- A request without a token gets `401` with `WWW-Authenticate: Bearer resource_metadata="http://127.0.0.1:8789/
+  .well-known/oauth-protected-resource/mcp", scope="mcp:read mcp:full"`. That document (RFC 9728, also at the root
+  well-known path) names this server's `/mcp` as the resource and this origin as the authorization server, whose
+  metadata (RFC 8414, `/.well-known/oauth-authorization-server`) gives `/authorize`, `/token`, `/register` (dynamic
+  client registration, RFC 7591) and `/revoke` (RFC 7009).
+- Clients are public (no secret): authorization code with PKCE, S256 only (plain or no method is refused). A redirect
+  address must be https, http on a loopback address (any port, RFC 8252) or an app's own scheme (`com.example.app:/`).
+  A wrong client or redirect address gets an error page, never a redirect; other errors go back to the client.
+- Scopes: `mcp:read` (the tools that change nothing, as a read_only key) and `mcp:full` (the offered tools; every
+  confirmation is still asked through the client). You never grant more than the client asked.
+- Tokens are bound to this server (`resource`, RFC 8707): `/mcp` accepts an access token only when it was issued for
+  one of its own addresses, so a token for another server is refused. Access tokens live 15 minutes
+  (`http_oauth_access_minutes`) and never beyond the grant; refresh tokens rotate at every use, and a used one
+  presented again revokes the whole grant. An authorization code lives one minute and is single-use (a second use
+  revokes its grant). A token is checked by the engine and remembered at most 15 s, like a key.
+- Only sha256 digests are stored, in `data/mcp_authorization.json` (mode 600); an engine restart signs nobody out.
+- The approval is never relayed by the HTTP server: it happens in the interface, where you are signed in. Its address
+  is `http://127.0.0.1:8781/?mcp_approve=...`; `http_approve_url` changes it (e.g. the interface's network address).
+- Over the network: OAuth refuses to start on a network address unless `http_public_url` is an https address (a TLS
+  proxy in front of the server): tokens never travel in clear. The public address is then the only accepted audience.
+- Not supported: client ID metadata documents (the server would have to fetch addresses chosen by the client), client
+  secrets, the RFC 9207 `iss` parameter (the server and its authorization server are one origin), OpenID Connect.
+
+Code: engine/integrations/mcp_authorization.py (the rules and the store), integrations/cli/carlegid_cli/
+mcp_oauth_server.py (the public endpoints), interface/js/components/mcp_approval.js (approval and Settings list).
+Tests: tests/unit/integrations/test_mcp_authorization.py, tests/unit/api/test_mcp_serve_oauth_routes.py,
+tests/clients/test_clients_mcp_oauth.py (the official SDK client signing in end to end, and the refusals).
 
 ### Example: fine-tuning from Claude Code (or any MCP client)
 

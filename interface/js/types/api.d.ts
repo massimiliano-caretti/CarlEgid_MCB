@@ -3098,6 +3098,44 @@ export type McpKey = {
   [key: string]: any;
 };
 
+/** MCPP-C4: an answer of the OAuth authorization server of `carlegid mcp-serve --http` (mcp_authorization.py), relayed by the CLI: `status` is the HTTP status the CLI gives its client, `body` the JSON it sends. */
+export type McpOAuthAnswer = {
+  body?: Record<string, any>;
+  location?: string;
+  status: number;
+  [key: string]: any;
+};
+
+export type McpOAuthDecision = {
+  redirect: string;
+  [key: string]: any;
+};
+
+export type McpOAuthGrants = {
+  enabled: boolean;
+  grants: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** MCPP-C4: an authorization request waiting for the owner (the interface's approval dialog). */
+export type McpOAuthRequest = {
+  client_name: string;
+  default_days: number;
+  grant_days: Array<number>;
+  local: boolean;
+  redirect_host: string;
+  redirect_uri: string;
+  request_id: string;
+  scopes_allowed: Array<string>;
+  scopes_requested: Array<string>;
+  [key: string]: any;
+};
+
+export type McpOAuthToken = {
+  active: boolean;
+  [key: string]: any;
+};
+
 export type McpPrompt = {
   description?: string;
   messages: Array<Record<string, any>>;
@@ -3453,6 +3491,12 @@ export type Notification = {
   [key: string]: any;
 };
 
+export type OAuthAuthorizeBody = {
+  params?: Record<string, any>;
+  resource?: string;
+  [key: string]: any;
+};
+
 export type OAuthCompleteBody = {
   code?: string;
   error?: string;
@@ -3466,6 +3510,29 @@ export type OAuthCompleted = {
   [key: string]: any;
 };
 
+export type OAuthDecisionBody = {
+  approve: boolean;
+  days?: number;
+  scope?: string;
+  [key: string]: any;
+};
+
+export type OAuthIntrospectBody = {
+  token: string;
+  [key: string]: any;
+};
+
+export type OAuthRegisterBody = {
+  metadata?: Record<string, any>;
+  [key: string]: any;
+};
+
+export type OAuthRevokeBody = {
+  client_id?: string;
+  token?: string;
+  [key: string]: any;
+};
+
 export type OAuthStartBody = {
   origin: string;
   [key: string]: any;
@@ -3473,6 +3540,11 @@ export type OAuthStartBody = {
 
 export type OAuthStarted = {
   authorization_url: string;
+  [key: string]: any;
+};
+
+export type OAuthTokenBody = {
+  form?: Record<string, any>;
   [key: string]: any;
 };
 

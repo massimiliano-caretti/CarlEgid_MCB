@@ -18,6 +18,19 @@ CarlEgid's tools on this computer's files, which network users can never reach.
   POST /api/mcp-serve/resource {uri}   resources/read of one of them; 404 for anything else (the CLI: -32602)
   GET  /api/mcp-serve/prompts          prompts/list: the owner's saved prompts and custom agents (mcp_prompts.py)
   POST /api/mcp-serve/prompt {name, arguments}   prompts/get; 404 unknown name, 400 a required argument missing
+
+The OAuth authorization server of the HTTP transport (MCPP-C4, engine/integrations/mcp_authorization.py; only while
+integrations.mcp_serve.http_oauth is on, otherwise 404 / 409). The CLI relays its public endpoints (/register,
+/authorize, /token, /revoke on the same origin as /mcp) here and gives its client {status, body, location}:
+  POST /api/mcp-serve/oauth/register   {metadata}           dynamic client registration (RFC 7591)
+  POST /api/mcp-serve/oauth/authorize  {params, resource}   a request for the owner: 302 to the approval page
+  POST /api/mcp-serve/oauth/token      {form}               authorization_code / refresh_token
+  POST /api/mcp-serve/oauth/revoke     {token, client_id}   RFC 7009
+  POST /api/mcp-serve/oauth/introspect {token}              {active, grant_id, scope, read_only, resource, exp}
+The owner, in CarlEgid's interface (never relayed by the CLI):
+  GET    /api/mcp-serve/oauth/requests/{id}   what a client asks (the approval dialog); 404 unknown or expired
+  POST   /api/mcp-serve/oauth/requests/{id}   {approve, scope, days}: {redirect} the browser follows
+  GET    /api/mcp-serve/oauth/grants          {enabled, grants}; DELETE .../grants/{id} revokes one
 """
 
 from __future__ import annotations
@@ -36,8 +49,8 @@ from engine.core import stream_events
 from engine.integrations import mcp_server
 from engine.app.container import EngineServices
 from engine.tools.framework.base import ToolResult
-from engine.api.contracts.system import Cancelled, McpKey, McpPrompt, McpPrompts, McpResourceContents, McpResources, \
-    McpTools
+from engine.api.contracts.system import Cancelled, McpKey, McpOAuthAnswer, McpOAuthDecision, McpOAuthGrants, \
+    McpOAuthRequest, McpOAuthToken, McpPrompt, McpPrompts, McpResourceContents, McpResources, McpTools
 from engine.api.contracts import typed
 from engine.core import service_views
 
@@ -57,6 +70,34 @@ class CallBody(BaseModel):
 
 class KeyBody(BaseModel):
     key: str = Field(max_length=200)
+
+
+class OAuthRegisterBody(BaseModel):
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class OAuthAuthorizeBody(BaseModel):
+    params: dict[str, str] = Field(default_factory=dict)
+    resource: str = Field(default="", max_length=2000)
+
+
+class OAuthTokenBody(BaseModel):
+    form: dict[str, str] = Field(default_factory=dict)
+
+
+class OAuthRevokeBody(BaseModel):
+    token: str = Field(default="", max_length=2000)
+    client_id: str = Field(default="", max_length=200)
+
+
+class OAuthIntrospectBody(BaseModel):
+    token: str = Field(max_length=2000)
+
+
+class OAuthDecisionBody(BaseModel):
+    approve: bool
+    scope: str = Field(default="mcp:read", max_length=40)
+    days: int = 30
 
 
 class CancelBody(BaseModel):
@@ -206,3 +247,127 @@ async def call_tool(body: CallBody, access: Access = Depends(require_owner),
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# -- the OAuth authorization server (MCPP-C4) ---------------------------------------------------------------------
+
+def _authorization(services):
+    from engine.integrations import mcp_authorization
+
+    return mcp_authorization.authorization_for(services.settings.paths.data_dir)
+
+
+def _oauth_on(services) -> bool:
+    return bool(mcp_server.http_options(services.settings).get("oauth"))
+
+
+OAUTH_OFF = {"status": 404, "body": {"error": "invalid_request", "error_description": "OAuth is off on this server "
+                                     "(integrations.mcp_serve.http_oauth)"}}
+
+
+@router.post("/oauth/register", **typed(McpOAuthAnswer))
+async def oauth_register(body: OAuthRegisterBody, access: Access = Depends(require_owner),
+                         services: service_views.SettingsView = Depends(get_services)):
+    from engine.integrations.mcp_authorization import OAuthProblem
+
+    if not _oauth_on(services):
+        return OAUTH_OFF
+    try:
+        return {"status": 201, "body": await asyncio.to_thread(_authorization(services).register, body.metadata)}
+    except OAuthProblem as problem:
+        return {"status": problem.status, "body": problem.body()}
+
+
+@router.post("/oauth/authorize", **typed(McpOAuthAnswer))
+async def oauth_authorize(body: OAuthAuthorizeBody, access: Access = Depends(require_owner),
+                          services: service_views.SettingsView = Depends(get_services)):
+    from engine.integrations.mcp_authorization import OAuthProblem
+
+    if not _oauth_on(services):
+        return OAUTH_OFF
+    try:
+        request_id = await asyncio.to_thread(_authorization(services).begin, body.params, body.resource)
+    except OAuthProblem as problem:
+        if problem.redirect:
+            return {"status": 302, "location": problem.redirect}
+        return {"status": problem.status, "body": problem.body()}
+    return {"status": 302, "location": mcp_server.oauth_approve_url(services.settings, request_id)}
+
+
+@router.post("/oauth/token", **typed(McpOAuthAnswer))
+async def oauth_token(body: OAuthTokenBody, access: Access = Depends(require_owner),
+                      services: service_views.SettingsView = Depends(get_services)):
+    from engine.integrations.mcp_authorization import OAuthProblem
+
+    if not _oauth_on(services):
+        return OAUTH_OFF
+    try:
+        answer = await asyncio.to_thread(_authorization(services).token, body.form,
+                                         mcp_server.oauth_access_ttl_s(services.settings))
+    except OAuthProblem as problem:
+        return {"status": problem.status, "body": problem.body()}
+    return {"status": 200, "body": answer}
+
+
+@router.post("/oauth/revoke", **typed(McpOAuthAnswer))
+async def oauth_revoke(body: OAuthRevokeBody, access: Access = Depends(require_owner),
+                       services: service_views.SettingsView = Depends(get_services)):
+    if not _oauth_on(services):
+        return OAUTH_OFF
+    await asyncio.to_thread(_authorization(services).revoke, body.token, body.client_id)
+    return {"status": 200, "body": {}}
+
+
+@router.post("/oauth/introspect", **typed(McpOAuthToken))
+async def oauth_introspect(body: OAuthIntrospectBody, access: Access = Depends(require_owner),
+                           services: service_views.SettingsView = Depends(get_services)):
+    if not _oauth_on(services):
+        return {"active": False}
+    return await asyncio.to_thread(_authorization(services).introspect, body.token)
+
+
+@router.get("/oauth/requests/{request_id}", **typed(McpOAuthRequest))
+async def oauth_request(request_id: str, access: Access = Depends(require_owner),
+                        services: service_views.SettingsView = Depends(get_services)):
+    from fastapi import HTTPException
+
+    found = _authorization(services).view(request_id) if _oauth_on(services) else None
+    if found is None:
+        raise HTTPException(status_code=404, detail="Unknown or expired authorization request")
+    return found
+
+
+@router.post("/oauth/requests/{request_id}", **typed(McpOAuthDecision))
+async def oauth_decide(request_id: str, body: OAuthDecisionBody, access: Access = Depends(require_owner),
+                       services: service_views.SettingsView = Depends(get_services)):
+    """The owner's answer, from CarlEgid's interface only: the CLI never relays this route."""
+    from fastapi import HTTPException
+
+    if not _oauth_on(services):
+        raise HTTPException(status_code=409, detail="OAuth is off (integrations.mcp_serve.http_oauth)")
+    try:
+        redirect = await asyncio.to_thread(_authorization(services).decide, request_id, body.approve, body.scope,
+                                           body.days)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Unknown or expired authorization request") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return {"redirect": redirect}
+
+
+@router.get("/oauth/grants", **typed(McpOAuthGrants))
+async def oauth_grants(access: Access = Depends(require_owner),
+                       services: service_views.SettingsView = Depends(get_services)):
+    return {"enabled": _oauth_on(services), "grants": await asyncio.to_thread(_authorization(services).listed)}
+
+
+@router.delete("/oauth/grants/{grant_id}", **typed(McpOAuthGrants))
+async def oauth_revoke_grant(grant_id: str, access: Access = Depends(require_owner),
+                             services: service_views.SettingsView = Depends(get_services)):
+    """The owner revokes a client's grant (works with OAuth off too: nothing is left behind)."""
+    from fastapi import HTTPException
+
+    store = _authorization(services)
+    if not await asyncio.to_thread(store.revoke_grant, grant_id):
+        raise HTTPException(status_code=404, detail="Unknown grant")
+    return {"enabled": _oauth_on(services), "grants": await asyncio.to_thread(store.listed)}

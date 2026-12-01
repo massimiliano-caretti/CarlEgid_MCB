@@ -135,6 +135,7 @@
     "js/components/browser_pane.js",
     "js/components/agents_map_view.js",
     "js/components/agents_map_detail.js",
-    "js/components/agents_map.js"
+    "js/components/agents_map.js",
+    "js/components/mcp_approval.js"
   ]
 }

@@ -13131,6 +13131,147 @@
     "title": "McpKey",
     "type": "object"
    },
+   "McpOAuthAnswer": {
+    "additionalProperties": true,
+    "description": "MCPP-C4: an answer of the OAuth authorization server of `carlegid mcp-serve --http` (mcp_authorization.py),\nrelayed by the CLI: `status` is the HTTP status the CLI gives its client, `body` the JSON it sends.",
+    "properties": {
+     "body": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Body",
+      "type": "object"
+     },
+     "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "McpOAuthAnswer",
+    "type": "object"
+   },
+   "McpOAuthDecision": {
+    "additionalProperties": true,
+    "properties": {
+     "redirect": {
+      "title": "Redirect",
+      "type": "string"
+     }
+    },
+    "required": [
+     "redirect"
+    ],
+    "title": "McpOAuthDecision",
+    "type": "object"
+   },
+   "McpOAuthGrants": {
+    "additionalProperties": true,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "grants": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Grants",
+      "type": "array"
+     }
+    },
+    "required": [
+     "enabled",
+     "grants"
+    ],
+    "title": "McpOAuthGrants",
+    "type": "object"
+   },
+   "McpOAuthRequest": {
+    "additionalProperties": true,
+    "description": "MCPP-C4: an authorization request waiting for the owner (the interface's approval dialog).",
+    "properties": {
+     "client_name": {
+      "title": "Client Name",
+      "type": "string"
+     },
+     "default_days": {
+      "title": "Default Days",
+      "type": "integer"
+     },
+     "grant_days": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Grant Days",
+      "type": "array"
+     },
+     "local": {
+      "title": "Local",
+      "type": "boolean"
+     },
+     "redirect_host": {
+      "title": "Redirect Host",
+      "type": "string"
+     },
+     "redirect_uri": {
+      "title": "Redirect Uri",
+      "type": "string"
+     },
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     },
+     "scopes_allowed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes Allowed",
+      "type": "array"
+     },
+     "scopes_requested": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes Requested",
+      "type": "array"
+     }
+    },
+    "required": [
+     "request_id",
+     "client_name",
+     "redirect_uri",
+     "redirect_host",
+     "local",
+     "scopes_requested",
+     "scopes_allowed",
+     "grant_days",
+     "default_days"
+    ],
+    "title": "McpOAuthRequest",
+    "type": "object"
+   },
+   "McpOAuthToken": {
+    "additionalProperties": true,
+    "properties": {
+     "active": {
+      "title": "Active",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "active"
+    ],
+    "title": "McpOAuthToken",
+    "type": "object"
+   },
    "McpPrompt": {
     "additionalProperties": true,
     "properties": {
@@ -14651,6 +14792,25 @@
     "title": "Notification",
     "type": "object"
    },
+   "OAuthAuthorizeBody": {
+    "properties": {
+     "params": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Params",
+      "type": "object"
+     },
+     "resource": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Resource",
+      "type": "string"
+     }
+    },
+    "title": "OAuthAuthorizeBody",
+    "type": "object"
+   },
    "OAuthCompleteBody": {
     "properties": {
      "code": {
@@ -14696,6 +14856,73 @@
     "title": "OAuthCompleted",
     "type": "object"
    },
+   "OAuthDecisionBody": {
+    "properties": {
+     "approve": {
+      "title": "Approve",
+      "type": "boolean"
+     },
+     "days": {
+      "default": 30,
+      "title": "Days",
+      "type": "integer"
+     },
+     "scope": {
+      "default": "mcp:read",
+      "maxLength": 40,
+      "title": "Scope",
+      "type": "string"
+     }
+    },
+    "required": [
+     "approve"
+    ],
+    "title": "OAuthDecisionBody",
+    "type": "object"
+   },
+   "OAuthIntrospectBody": {
+    "properties": {
+     "token": {
+      "maxLength": 2000,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "OAuthIntrospectBody",
+    "type": "object"
+   },
+   "OAuthRegisterBody": {
+    "properties": {
+     "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+     }
+    },
+    "title": "OAuthRegisterBody",
+    "type": "object"
+   },
+   "OAuthRevokeBody": {
+    "properties": {
+     "client_id": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Client Id",
+      "type": "string"
+     },
+     "token": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "title": "OAuthRevokeBody",
+    "type": "object"
+   },
    "OAuthStartBody": {
     "properties": {
      "origin": {
@@ -14721,6 +14948,19 @@
      "authorization_url"
     ],
     "title": "OAuthStarted",
+    "type": "object"
+   },
+   "OAuthTokenBody": {
+    "properties": {
+     "form": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Form",
+      "type": "object"
+     }
+    },
+    "title": "OAuthTokenBody",
     "type": "object"
    },
    "OidcStart": {
@@ -46289,6 +46529,402 @@
      }
     },
     "summary": "Checked Key",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/mcp-serve/oauth/authorize": {
+   "post": {
+    "operationId": "oauth_authorize_api_mcp_serve_oauth_authorize_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OAuthAuthorizeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Authorize",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/mcp-serve/oauth/grants": {
+   "get": {
+    "operationId": "oauth_grants_api_mcp_serve_oauth_grants_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthGrants"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Grants",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/mcp-serve/oauth/grants/{grant_id}": {
+   "delete": {
+    "description": "The owner revokes a client's grant (works with OAuth off too: nothing is left behind).",
+    "operationId": "oauth_revoke_grant_api_mcp_serve_oauth_grants__grant_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "grant_id",
+      "required": true,
+      "schema": {
+       "title": "Grant Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthGrants"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Revoke Grant",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/mcp-serve/oauth/introspect": {
+   "post": {
+    "operationId": "oauth_introspect_api_mcp_serve_oauth_introspect_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OAuthIntrospectBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthToken"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Introspect",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/mcp-serve/oauth/register": {
+   "post": {
+    "operationId": "oauth_register_api_mcp_serve_oauth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OAuthRegisterBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Register",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/mcp-serve/oauth/requests/{request_id}": {
+   "get": {
+    "operationId": "oauth_request_api_mcp_serve_oauth_requests__request_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthRequest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Request",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "post": {
+    "description": "The owner's answer, from CarlEgid's interface only: the CLI never relays this route.",
+    "operationId": "oauth_decide_api_mcp_serve_oauth_requests__request_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OAuthDecisionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthDecision"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Decide",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/mcp-serve/oauth/revoke": {
+   "post": {
+    "operationId": "oauth_revoke_api_mcp_serve_oauth_revoke_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OAuthRevokeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Revoke",
+    "tags": [
+     "mcp-serve"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/mcp-serve/oauth/token": {
+   "post": {
+    "operationId": "oauth_token_api_mcp_serve_oauth_token_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OAuthTokenBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/McpOAuthAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Oauth Token",
     "tags": [
      "mcp-serve"
     ]

@@ -130,7 +130,30 @@ def http_options(settings) -> dict[str, Any]:
     return {"enabled": options.get("http") is True, "host": str(options.get("http_host") or "127.0.0.1"),
             "port": int(options.get("http_port") or 8789), "origins": _names(options.get("http_origins")),
             "allow_network": options.get("http_allow_network") is True,
-            "sessions": max(1, int(options.get("http_sessions") or 8))}
+            "sessions": max(1, int(options.get("http_sessions") or 8)),
+            "oauth": options.get("http_oauth") is True,                   # MCPP-C4 (mcp_authorization.py)
+            "public_url": str(options.get("http_public_url") or "").strip().rstrip("/")}
+
+
+def oauth_access_ttl_s(settings) -> float:
+    """How long an OAuth access token of `carlegid mcp-serve --http` lives (1 minute to a day; 15 minutes)."""
+    try:
+        minutes = int(serve_options(settings).get("http_oauth_access_minutes") or 15)
+    except (TypeError, ValueError):
+        minutes = 15
+    return float(min(max(minutes, 1), 1440) * 60)
+
+
+def oauth_approve_url(settings, request_id: str) -> str:
+    """The page where the owner answers an authorization request: CarlEgid's interface (?mcp_approve=<id>)."""
+    from urllib.parse import quote
+
+    base = str(serve_options(settings).get("http_approve_url") or "").strip().rstrip("/")
+    if not base:
+        server = settings.server
+        https = bool(getattr(server, "lan_access", False)) and bool(getattr(server, "https", True))
+        base = f"{'https' if https else 'http'}://127.0.0.1:{int(getattr(server, 'interface_port', 8781))}"
+    return f"{base}/?mcp_approve={quote(request_id, safe='')}"
 
 
 def exposed_tools(services: McpTools, read_only: bool = False) -> dict[str, Tool]:

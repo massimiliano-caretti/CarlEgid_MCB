@@ -14,7 +14,11 @@ Every request passes, in this order (any failure ends it, nothing reaches the se
   key        "Authorization: Bearer gk_..." of an API key (Settings > Integrations > API keys) that the engine
              accepts for the owner, scope full or read_only (POST /api/mcp-serve/key, remembered KEY_TTL_S: a revoked
              key stops within that time) -> 401 (with WWW-Authenticate) / 403. A read_only key's session is offered
-             and runs only the tools that change nothing (mcp_http_session.ScopedClient: enforced by the engine)
+             and runs only the tools that change nothing (mcp_http_session.ScopedClient: enforced by the engine).
+             With integrations.mcp_serve.http_oauth on, also "Bearer gat_..." of an OAuth access token issued for
+             THIS server (audience), scope mcp:read (read-only, as above) or mcp:full; the 401 then names the
+             protected-resource metadata (RFC 9728) and the OAuth endpoints answer beside /mcp
+             (carlegid_cli/mcp_oauth_server.py: metadata, /authorize, /register, /token, /revoke)
 
   POST /mcp  one JSON-RPC message (or, with 2025-03-26 negotiated, a batch), Content-Type application/json, at most
              MAX_BODY_BYTES:
@@ -48,12 +52,15 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, TextIO
 
 from carlegid_cli.client import EngineClient, EngineError
 from carlegid_cli.mcp_http_session import HttpSession, Outlet, ScopedClient
 from carlegid_cli.mcp_modern import claims
+from carlegid_cli.mcp_oauth_server import ACCESS_PREFIX, GET_PATHS, MAX_FORM_BYTES, POST_PATHS, Answer, \
+    OAuthEndpoints, OAuthRefused
 from carlegid_cli.mcp_serve import BATCH_VERSION, SUPPORTED_VERSIONS
 
 ENDPOINT = "/mcp"
@@ -107,15 +114,16 @@ class Transport:
 
     def __init__(self, client_factory: Callable[[], Any], folder: str, check_key: Callable[[str], KeyInfo], *,
                  host: str = "127.0.0.1", port: int = 8789, origins: list[str] | tuple = (), max_sessions: int = 8,
-                 err: TextIO | None = None, **session_options: Any):
+                 err: TextIO | None = None, oauth: OAuthEndpoints | None = None, **session_options: Any):
         self.client_factory, self.folder, self.check_key = client_factory, folder, check_key
+        self.oauth = oauth                       # MCPP-C4: None while integrations.mcp_serve.http_oauth is off
         self.origins = {origin.strip().rstrip("/").lower() for origin in origins if origin.strip()}
         self.max_sessions = max(1, int(max_sessions))
         self.err = err or sys.stderr
         self.session_options = session_options
         self.sessions: dict[str, HttpSession] = {}
         self.stateless: dict[str, HttpSession] = {}
-        self._keys: dict[str, tuple[float, KeyInfo]] = {}
+        self._keys: dict[str, tuple[float, KeyInfo]] = {}      # digest -> (monotonic deadline, what it opens)
         self._lock = threading.Lock()
         self.set_address(host, port)
 
@@ -124,6 +132,20 @@ class Transport:
         self.hosts = {f"{name}:{port}" for name in (*LOOPBACK_NAMES, shown.lower())}
         if port == 80:
             self.hosts |= {name for name in (*LOOPBACK_NAMES, shown.lower())}
+        public = urlsplit(self.oauth.public_url) if self.oauth is not None and self.oauth.public_url else None
+        if public is not None and public.netloc:            # the TLS proxy in front of it forwards its own Host
+            self.hosts.add(public.netloc.lower())
+
+    def resources(self) -> set[str]:
+        """Every address of this server's /mcp: the audience an OAuth access token must name."""
+        if self.oauth is not None and self.oauth.public_url:
+            return {self.oauth.public_url + ENDPOINT}
+        return {f"http://{host}{ENDPOINT}" for host in self.hosts}
+
+    def challenge(self, host: str, error: str = "") -> str:
+        if self.oauth is not None:
+            return self.oauth.challenge(host, error)
+        return 'Bearer realm="carlegid-mcp"' + (f', error="{error}"' if error else "")
 
     def log(self, text: str) -> None:
         try:
@@ -143,32 +165,55 @@ class Transport:
             raise HttpError(403, "Requests from this origin are not accepted")
         return origin
 
-    def guard(self, headers: Any) -> KeyInfo:
-        if str(headers.get("Host") or "").strip().lower() not in self.hosts:
+    def own_host(self, headers: Any) -> str:
+        """The request's Host when it is one of this server's names (and its Origin allowed); HttpError 403."""
+        host = str(headers.get("Host") or "").strip().lower()
+        if host not in self.hosts:
             raise HttpError(403, "Unknown Host: this server answers only to its own addresses")
         self.allowed_origin(headers)
+        return host
+
+    def guard(self, headers: Any) -> KeyInfo:
+        host = self.own_host(headers)
         given = str(headers.get("Authorization") or "")
         if given[:7].lower() != "bearer " or not given[7:].strip():
-            raise HttpError(401, "An API key is required: Authorization: Bearer gk_...",
-                            {"WWW-Authenticate": 'Bearer realm="carlegid-mcp"'})
-        return self.key(given[7:].strip())
+            needed = "an API key or an OAuth access token" if self.oauth is not None else "an API key"
+            raise HttpError(401, f"Sign-in required: {needed} (Authorization: Bearer ...)",
+                            {"WWW-Authenticate": self.challenge(host)})
+        return self.key(given[7:].strip(), host)
 
-    def key(self, key: str) -> KeyInfo:
+    def key(self, key: str, host: str = "") -> KeyInfo:
         digest = hashlib.sha256(key.encode("utf-8", "surrogateescape")).hexdigest()
         now = time.monotonic()
         with self._lock:
             known = self._keys.get(digest)
-        if known is not None and now - known[0] < KEY_TTL_S:
+        if known is not None and now < known[0]:
             return known[1]
         try:
-            info = self.check_key(key)
+            info, lasts = self._checked_token(key)
         except HttpError as exc:
             if exc.status == 401:
-                exc.headers.setdefault("WWW-Authenticate", 'Bearer realm="carlegid-mcp", error="invalid_token"')
+                exc.headers.setdefault("WWW-Authenticate", self.challenge(host, "invalid_token"))
             raise
         with self._lock:
-            self._keys[digest] = (now, info)
+            if len(self._keys) > 1024:                     # never a cache that grows with every token tried
+                self._keys = {k: v for k, v in self._keys.items() if v[0] > now}
+            self._keys[digest] = (now + lasts, info)
         return info
+
+    def _checked_token(self, key: str) -> tuple[KeyInfo, float]:
+        """What a bearer value opens and how long that may be remembered (KEY_TTL_S, never past a token's expiry)."""
+        if self.oauth is None or not key.startswith(ACCESS_PREFIX):
+            return self.check_key(key), KEY_TTL_S
+        try:
+            found = self.oauth.check(key, self.resources())
+        except OAuthRefused as exc:
+            raise HttpError(401, str(exc)) from None
+        except EngineError as exc:
+            raise HttpError(502, exc.detail or "CarlEgid's engine did not answer") from None
+        lasts = max(0.0, min(KEY_TTL_S, found.expires - time.time()))
+        # a session belongs to one grant AND one scope: a narrowed token never continues a full session
+        return KeyInfo(f"oauth:{found.grant_id}:{'read' if found.read_only else 'full'}", found.read_only), lasts
 
     # -- sessions ----------------------------------------------------------------------------
 
@@ -292,6 +337,45 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- methods -----------------------------------------------------------------------------
 
+    def _oauth_route(self, method: str) -> bool:
+        """Serves an OAuth endpoint (mcp_oauth_server.py) when the path is one and OAuth is on; False otherwise."""
+        oauth = self.transport.oauth
+        path, _, query = self.path.partition("?")
+        if oauth is None or path not in (GET_PATHS if method == "GET" else POST_PATHS):
+            return False
+        try:
+            host = self.transport.own_host(self.headers)
+            if method == "GET":
+                answer = oauth.get(path, query, host, self.transport.resources())
+            else:
+                kind = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                try:
+                    length = int(self.headers.get("Content-Length") or "")
+                except ValueError:
+                    raise HttpError(411, "Content-Length is required") from None
+                if length < 0 or length > MAX_FORM_BYTES:
+                    raise HttpError(413, f"An OAuth request may take at most {MAX_FORM_BYTES} bytes")
+                answer = oauth.post(path, kind, self.rfile.read(length), self.headers, self.transport.resources())
+        except HttpError as exc:
+            self._error(exc)
+            return True
+        self._send(answer)
+        return True
+
+    def _send(self, answer: Answer) -> None:
+        page = isinstance(answer.body, str)
+        data = b"" if answer.body is None else (answer.body.encode("utf-8") if page else
+                                                 json.dumps(answer.body, ensure_ascii=False).encode("utf-8"))
+        self.send_response(answer.status)
+        for name, value in {**self._cors(), **answer.headers}.items():
+            self.send_header(name, value)
+        if data:
+            self.send_header("Content-Type", "text/html; charset=utf-8" if page else "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if data:
+            self.wfile.write(data)
+
     def _checked(self) -> KeyInfo | None:
         if self.path.split("?", 1)[0] != ENDPOINT:
             self._error(HttpError(404, f"Not found: the MCP endpoint is {ENDPOINT}"))
@@ -303,6 +387,8 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def do_GET(self) -> None:                                   # noqa: N802 - http.server's names
+        if self._oauth_route("GET"):
+            return
         if self._checked() is not None:
             self._answer(405, {"error": "No standalone stream: send requests with POST"}, {"Allow": "POST, DELETE"})
 
@@ -324,11 +410,13 @@ class Handler(BaseHTTPRequestHandler):
             self._error(exc)
             return
         self._answer(204 if origin else 403, None, {
-            "Access-Control-Allow-Methods": "POST, DELETE",
+            "Access-Control-Allow-Methods": "GET, POST, DELETE",
             "Access-Control-Allow-Headers": f"Authorization, Content-Type, Accept, {SESSION_HEADER}, {VERSION_HEADER}",
             "Access-Control-Max-Age": "600"} if origin else {})
 
     def do_POST(self) -> None:                                  # noqa: N802
+        if self._oauth_route("POST"):
+            return
         key = self._checked()
         if key is None:
             return
@@ -418,16 +506,25 @@ def run_http(engine_url: str, token: str | None, folder: str, listen: str = "", 
         err.write(f"carlegid mcp-serve --http: {host} is not a loopback address; integrations.mcp_serve."
                   "http_allow_network: true allows it\n")
         return 2
+    oauth = None
+    if options.get("oauth") is True:
+        public = str(options.get("public_url") or "")
+        if not is_loopback(host) and not public.lower().startswith("https://"):
+            err.write("carlegid mcp-serve --http: OAuth on a network address needs integrations.mcp_serve."
+                      "http_public_url: https://... (a TLS proxy in front of it): tokens never travel in clear\n")
+            return 2
+        oauth = OAuthEndpoints(client, public)
     transport = Transport(lambda: EngineClient(engine_url, token=token), folder, engine_key_check(client), host=host,
                           port=port_number, origins=options.get("origins") or [],
-                          max_sessions=int(options.get("sessions") or 8), err=err)
+                          max_sessions=int(options.get("sessions") or 8), err=err, oauth=oauth)
     try:
         server = make_server(transport, host, port_number)
     except OSError as exc:
         err.write(f"carlegid mcp-serve --http: cannot listen on {host}:{port_number}: {exc}\n")
         return 1
     shown = f"[{host.strip('[]')}]" if ":" in host else host
-    transport.log(f"listening on http://{shown}:{server.server_address[1]}{ENDPOINT} (Ctrl+C stops it)")
+    transport.log(f"listening on http://{shown}:{server.server_address[1]}{ENDPOINT} (Ctrl+C stops it)"
+                  + ("; OAuth sign-in on (the owner approves each client in CarlEgid)" if oauth else ""))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

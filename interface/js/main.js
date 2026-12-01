@@ -336,6 +336,9 @@ async function main() {
     return;
   }
   completeMcpSignIn(client); completeOidcSignIn(client);   // FEAT-20: back from the identity provider
+  if (new URLSearchParams(location.search).has("mcp_approve")) {   // MCPP-C4: an MCP client asks the owner (OAuth)
+    import("./components/mcp_approval.js").then((m) => m.showMcpApproval(client)).catch(() => {});
+  }
 
   // --- components -------------------------------------------------------
   const canvas = new CodeCanvas(client, openLightbox);
