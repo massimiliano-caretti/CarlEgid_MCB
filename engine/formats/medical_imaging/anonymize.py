@@ -28,6 +28,7 @@ date, accession number, institution, physicians) and the original UIDs: anything
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -462,8 +463,6 @@ MIN_BINARY_NEEDLE = 4                     # shorter values match unparsed bytes 
 def _tokens(text: str) -> set[str]:
     """A text value and its words (split on anything but letters, digits, _ . -: "Family^Given" -> Family, Given,
     "Family's" -> Family; "TOSHIBA_MEC" stays one word)."""
-    import re
-
     return {text, *(word for word in re.split(r"[^\w.\-]+", text) if word)}
 
 
@@ -471,8 +470,8 @@ def verify(paths: list[Path], originals: set[str], ignore: set[str] | frozenset 
     """
     The written files that still contain an original identifier or UID (the values are not repeated), or a private
     tag. Checked element by element on every level, the file meta included: a UID by its whole value, a text value
-    by its words, a binary or unknown (UN) value by its bytes. Values the anonymizer wrote itself (`ignore`: the
-    dummies) are skipped. Before T43 the whole file's bytes were searched: on pydicom's real-device samples a short
+    by its words (an original of several words, such as an institution's name, wherever it stands as whole words), a
+    binary or unknown (UN) value by its bytes. Values the anonymizer wrote itself (`ignore`: the dummies) are skipped. Before T43 the whole file's bytes were searched: on pydicom's real-device samples a short
     patient ID matched inside new random UIDs, a dummy matched an original name that was already "Anonymous", and the
     writing software's ImplementationClassUID (equal to a remapped creator UID) failed the check.
     """
@@ -481,6 +480,9 @@ def verify(paths: list[Path], originals: set[str], ignore: set[str] | frozenset 
 
     residues = []
     texts = {value for value in originals if value}
+    # an original of several words is not one of _tokens()'s words: searched as whole words inside a longer text
+    phrases = {value: re.compile(rf"(?<![\w.\-]){re.escape(value)}(?![\w.\-])") for value in texts
+               if re.search(r"[^\w.\-]", value)}
     needles = [value.encode("utf-8", "replace") for value in texts if len(value) >= MIN_BINARY_NEEDLE]
     for path in paths:
         try:
@@ -503,7 +505,12 @@ def verify(paths: list[Path], originals: set[str], ignore: set[str] | frozenset 
                 text = str(item).strip()
                 if not text or text in ignore:
                     continue
-                found += (text in texts) if element.VR == "UI" else len(_tokens(text) & texts)
+                if element.VR == "UI":
+                    found += text in texts
+                else:
+                    words = _tokens(text) & texts
+                    found += len(words) + sum(1 for value, phrase in phrases.items()
+                                              if value not in words and value in text and phrase.search(text))
         if found or private:
             what = ([f"{found} original identifier / UID values"] if found else []) + (["private tags"] if private else [])
             residues.append(f"{path.name}: {', '.join(what)} still present")

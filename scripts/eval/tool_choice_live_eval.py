@@ -70,7 +70,7 @@ SYSTEM = ("You are CarlEgid, a local assistant on the user's computer. You have 
           "directly when your own knowledge is enough. If a capability you need is not among your tools, use "
           "find_tools. Answer in the user's language.")
 OPTIONS = {"temperature": 0, "seed": 7, "num_ctx": 16384, "num_predict": 512}
-CHECK_CHATS_EVERY = 5
+CHECK_CHATS_EVERY = 1        # cases between two checks of the chats in progress (a local GET: every case)
 
 
 # --------------------------------------------------------------------------- #

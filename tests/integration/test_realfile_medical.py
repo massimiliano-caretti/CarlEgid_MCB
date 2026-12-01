@@ -333,6 +333,14 @@ def test_verify_finds_planted_identifiers_and_ignores_coincidences(tmp_path):
         copy.save_as(target)
         assert verify([target], {"Qwertyzx", "1.2.3.4.5.6"}), what
     copy = read(clean)
+    copy.Manufacturer = "Radiology of Qwerty Zxcv Clinic, 2nd floor"      # an original of several words, inside
+    copy.save_as(tmp_path / "phrase.dcm")
+    assert verify([tmp_path / "phrase.dcm"], {"Qwerty Zxcv Clinic"})
+    assert verify([tmp_path / "phrase.dcm"], {"Qwerty Zxcv Clinic"}, {copy.Manufacturer}) == []
+    copy.Manufacturer = "Qwerty Zxcv Clinical Systems"                     # not the same words
+    copy.save_as(tmp_path / "phrase.dcm")
+    assert verify([tmp_path / "phrase.dcm"], {"Qwerty Zxcv Clinic"}) == []
+    copy = read(clean)
     copy.Manufacturer = "TOSHIBA_MEC"
     copy.PatientName = "Anonymous^1"
     copy.save_as(tmp_path / "coincidence.dcm")
