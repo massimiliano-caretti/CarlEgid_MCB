@@ -11,7 +11,8 @@ file. CPU only by default (-ngl 0 with no CUDA device visible): the chat keeps t
 
 The pre-registered rule (choose()): the SMALLEST file whose perplexity is within MARGIN (+2 %) of the f16 file's;
 when none is, the one with the lowest perplexity. The chosen file is renamed model-auto.gguf (what the Modelfile
-names); the other candidates (files this step wrote) are removed unless --keep-candidates. Every number goes to
+names); the other candidates (model-candidate-<type>.gguf: files this step wrote, never an earlier fixed-type
+export's model-<type>.gguf) are removed unless --keep-candidates. Every number goes to
 <export>/quant_choice.json.
 
     python scripts/training/lora_quant_choice.py --f16 <export>/model-f16.gguf --text held-out.txt
@@ -39,6 +40,9 @@ MARGIN = 0.02                                          # perplexity at most 2 % 
 CONTEXT, MAX_CHUNKS = 512, 40                          # ~20k tokens: a few minutes per type on the CPU (1.7B)
 TEXT_BYTES = CONTEXT * MAX_CHUNKS * 4 + 4096           # the validation text kept for it (~4 bytes per token)
 CHOICE_FILE, CHOSEN_NAME = "quant_choice.json", "model-auto.gguf"
+CANDIDATE_PREFIX = "model-candidate-"                  # never a fixed-type export's model-<type>.gguf: an
+                                                       # earlier export's file is never removed
+MIN_TOKENS = 2 * CONTEXT                               # llama-perplexity needs at least two contexts
 FINAL = re.compile(r"Final estimate:\s*PPL\s*=\s*([0-9]+(?:\.[0-9]+)?)(?:\s*\+/-\s*([0-9]+(?:\.[0-9]+)?))?")
 RULE = (f"the smallest file whose perplexity is within {MARGIN:.0%} of the f16 file's on the same held-out text; "
         "when none is, the lowest perplexity")
@@ -131,7 +135,7 @@ def measure(f16: Path, text: Path, quantize: Path, perplexity: Path, types: list
         result.update(choice={"type": None, "why": f"the f16 file's perplexity failed: {problem}"}, finished=time.time())
         return _write(folder, result)
     for kind in types:
-        output = folder / f"model-{kind}{'-imatrix' if imatrix and kind in IMATRIX_TYPES else ''}.gguf"
+        output = folder / f"{CANDIDATE_PREFIX}{kind}{'-imatrix' if imatrix and kind in IMATRIX_TYPES else ''}.gguf"
         started = time.time()
         code, text_out = runner(quantize_command(quantize, Path(f16), output, kind, imatrix), env)
         row = {"type": kind, "file": str(output), "quantize_seconds": round(time.time() - started, 1)}
@@ -201,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:                 # pragma: no cov
     return 0 if result["choice"].get("type") else 1
 
 
-__all__ = ["CANDIDATES", "CHOICE_FILE", "CHOSEN_NAME", "MARGIN", "candidate_types", "choose", "find_perplexity",
+__all__ = ["CANDIDATES", "CANDIDATE_PREFIX", "CHOICE_FILE", "CHOSEN_NAME", "MARGIN", "MIN_TOKENS", "candidate_types", "choose", "find_perplexity",
            "measure", "parse_perplexity", "perplexity_command", "quantize_command"]
 
 

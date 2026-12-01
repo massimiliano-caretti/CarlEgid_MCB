@@ -73,7 +73,7 @@ class Fake:
             Path(command[-2]).write_bytes(b"0" * {"Q4_K_M": 30, "Q5_K_M": 36, "Q6_K": 41, "Q8_0": 53}[kind])
             return 0, ""
         model = Path(command[command.index("-m") + 1]).name
-        kind = "F16" if model.endswith("f16.gguf") else model.split("-")[1].split(".")[0]
+        kind = "F16" if model.endswith("f16.gguf") else model[len(choice.CANDIDATE_PREFIX):].split("-")[0].split(".")[0]
         if kind in self.fail:
             return 1, "out of memory"
         return 0, f"Final estimate: PPL = {self.table[kind]} +/- 0.1\n"
@@ -117,10 +117,21 @@ def test_candidates_can_be_kept_and_failures_are_recorded(tmp_path):
                             ["Q4_K_M", "Q6_K", "Q8_0"], imatrix=Path("/m.gguf"), ngl=99, keep_candidates=True,
                             runner=fake, log=quiet)
     assert result["choice"]["type"] == "Q6_K" and "llama-quantize failed" in result["rows"][0]["error"]
-    assert (f16.parent / "model-Q8_0.gguf").is_file() and (f16.parent / "model-auto.gguf").is_file()
+    assert (f16.parent / "model-candidate-Q8_0.gguf").is_file() and (f16.parent / "model-auto.gguf").is_file()
     quantized = [c for c, _ in fake.calls if Path(c[0]).name == "llama-quantize"]
     assert quantized[1][1:3] == ["--imatrix", "/m.gguf"] and "--imatrix" not in quantized[2]    # not for Q8_0
     assert all("CUDA_VISIBLE_DEVICES" not in env or env["CUDA_VISIBLE_DEVICES"] != "" for _, env in fake.calls)
+
+
+def test_an_earlier_fixed_type_export_file_is_never_removed(tmp_path):
+    f16, text = setup(tmp_path)
+    earlier = f16.parent / "model-Q4_K_M.gguf"                     # a --quantize Q4_K_M export of before
+    earlier.write_bytes(b"earlier")
+    fake = Fake({"F16": 10.0, "Q4_K_M": 10.6, "Q8_0": 10.01})
+    result = choice.measure(f16, text, Path("/b/llama-quantize"), Path("/b/llama-perplexity"), ["Q4_K_M", "Q8_0"],
+                            runner=fake, log=quiet)
+    assert result["choice"]["type"] == "Q8_0" and earlier.read_bytes() == b"earlier"
+    assert not (f16.parent / "model-candidate-Q4_K_M.gguf").exists()
 
 
 def test_no_f16_perplexity_means_no_choice(tmp_path):
@@ -185,6 +196,9 @@ def test_auto_refusals_say_what_is_missing(tmp_path):
     assert "margin" in refusal(quant_margin=0.9)
     assert "does not exist" in refusal(perplexity_text=str(tmp_path / "none.txt"))
     assert "no candidate type" in refusal(quant_types=("IQ2_XXS",))
+    short = tmp_path / "short.txt"
+    short.write_text("too short " * 50)                             # ~125 tokens: llama-perplexity would fail
+    assert "at least" in refusal(perplexity_text=str(short))
     (Path(json.loads((run / "plan.json").read_text())["data_dir"]) / "validation.jsonl").unlink()
     assert "held-out text" in refusal() and "missing" in refusal()
     (root / "llama-perplexity").unlink()

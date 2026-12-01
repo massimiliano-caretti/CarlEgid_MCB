@@ -10,7 +10,9 @@
   no CUDA device visible.
 - Pre-registered rule (`choose()`): take the smallest file whose perplexity is within +2% of the f16 file's. If no
   file is within the margin, take the one with the lowest perplexity. The chosen file becomes `model-auto.gguf`, and
-  the candidates not chosen are removed, unless `--keep-candidates` is given. Everything measured is written to
+  the candidates not chosen (written as `model-candidate-<type>.gguf`, so an earlier fixed-type export's
+  `model-<type>.gguf` is never touched) are removed, unless `--keep-candidates` is given. A held-out text under two
+  contexts (1024 tokens, estimated) is refused when the export is planned. Everything measured is written to
   `<export>/quant_choice.json`.
 - Wiring, opt-in only: `quantize: auto` in `lora_export.plan_export`, which `train_lora.py --export-ollama --route
   merged --quantize auto [--perplexity-text FILE] [--quant-margin 0.02]` passes through. The held-out text is the

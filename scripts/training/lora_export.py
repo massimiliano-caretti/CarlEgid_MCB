@@ -201,7 +201,7 @@ def _quant_choice(run_dir: Path, folder: Path, perplexity_text: str, margin: flo
                   types: list[str]) -> dict:
     """quantize auto's public part and its held-out text, or {"refusal"}."""
     from lora_calibration import from_file, from_training
-    from lora_quant_choice import MARGIN, RULE, TEXT_BYTES
+    from lora_quant_choice import MARGIN, MIN_TOKENS, RULE, TEXT_BYTES
 
     if not types:
         return {"refusal": "quantize auto: no candidate type the installed llama-quantize offers"}
@@ -220,6 +220,9 @@ def _quant_choice(run_dir: Path, folder: Path, perplexity_text: str, margin: flo
         text = from_training(Path(data_dir) / "validation.jsonl", folder / "quant_choice", TEXT_BYTES)
     if text.refusal:
         return {"refusal": f"quantize auto, held-out text: {text.refusal}"}
+    if text.tokens() < MIN_TOKENS:                   # refused now, not after the merge and the conversion
+        return {"refusal": f"quantize auto, held-out text: about {text.tokens()} tokens, llama-perplexity needs at "
+                           f"least {MIN_TOKENS}: give a longer held-out text file"}
     return {"public": {"types": list(types), "margin": margin, "rule": RULE.replace(f"{MARGIN:.0%}", f"{margin:.0%}"),
                        "text": text.public(), "chosen_file": "model-auto.gguf"}, "text": text}
 
