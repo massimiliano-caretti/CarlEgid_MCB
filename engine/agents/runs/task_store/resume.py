@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 
-from engine.agents.runs.task_store.common import MAX_SIDE_EFFECTS, logger
+from engine.agents.runs.task_store.common import MAX_SIDE_EFFECTS, keys_of, logger
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -130,8 +130,10 @@ def restore_into_loop(loop, saved: dict | None, recorder: TaskRecorder | None = 
         done = {e["signature"]: e for e in state.get("side_effects") or [] if isinstance(e, dict) and e.get("signature")}
         loop.completed_actions = done
         # Calls running at the crash: their outcome is unknown, an identical call asks again (agent_loop)
+        done_keys = keys_of(done)                 # spelled differently, done all the same (action_key)
         loop.unknown_outcome_actions = {e["signature"]: e for e in state.get("pending_side_effects") or []
-                                        if isinstance(e, dict) and e.get("signature") and e["signature"] not in done}
+                                        if isinstance(e, dict) and e.get("signature") and e["signature"] not in done
+                                        and not (e.get("key") and e["key"] in done_keys)}
         if recorder is not None:
             recorder.completed_actions = done
             # Carried into THIS run's durable state: a second crash must still know what the first run did

@@ -357,6 +357,14 @@ class RunShellTool(Tool):
             return server_launch.refusal("this command", command)    # a foreground server: shell_session start
         return await install_check.shell_preflight(command, context)
 
+    def idempotency_arguments(self, arguments: dict, context: ToolContext) -> dict:
+        """
+        The same command whatever the spelling (task_store action_key): its line, network and GPU; the folder is the
+        resolved one (target_paths) and the time limit changes nothing it does.
+        """
+        return {"command": str(arguments.get("command", "")).strip(), "network": bool(arguments.get("network")),
+                "gpu": bool(arguments.get("gpu"))}
+
     def target_paths(self, arguments: dict, context: ToolContext) -> list[Path]:
         """The folder the command runs in: the same one run() uses (shell_cwd), symbolic links resolved."""
         return [Path(os.path.realpath(shell_cwd(str(arguments.get("cwd") or ""), context)))]

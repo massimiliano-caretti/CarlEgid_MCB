@@ -904,6 +904,9 @@ agent:
   save_long_outputs: true              # a tool output cut to max_tool_output_chars is saved in full in the chat's
                                        # scratch/outputs folder (never the project); the output names the file
                                        # (false = the cut output only)
+  resume_equivalent_actions: true      # a resumed turn also asks before an action done before the crash that the model
+                                       # spells differently ("./app.py" for "app.py"; git_push without its branch)
+                                       # (false = only exact repeats ask, as before)
   forked_skills: false                 # SKILL.md with `context: fork` / `agent:` runs as a sub-agent (run_skill) with a
                                        # fresh context and returns only its result; other skills unchanged
   claude_hooks: true                   # the project's .claude/settings.json "hooks" (Claude Code's format) join its hooks,

@@ -124,6 +124,15 @@ def _short_json(value: Any, limit: int = MAX_ARGUMENTS_CHARS) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
 
+def _nested_call(running: dict, data: dict) -> bool:
+    """
+    A tool call of another agent while the turn's own call still runs: a sub-agent's (delegate_parallel, arena...),
+    whose events reach the turn's emit. The turn's last action stays its own call (T40: the resume note named a
+    sub-agent's run_shell as "your last action"); the sub-agent's progress reaches the resume through its own record.
+    """
+    return bool(running) and not running.get("done") and data.get("agent") != running.get("agent")
+
+
 @dataclass
 class _LiveTurn:
     """In-memory state of a journaled turn (what is still to be written)."""
@@ -231,7 +240,7 @@ class TurnJournal:
         elif kind == "message_end":
             live.message_id, live.text, live.thinking = None, [], []          # saved in the chat: nothing partial
             self._flush(conversation_id, live)
-        elif kind == "tool_call":
+        elif kind == "tool_call" and not _nested_call(live.last_tool, data):
             live.last_tool = {"name": data.get("name"), "call_id": data.get("call_id"), "agent": data.get("agent"),
                               "arguments": _short_json(data.get("arguments") or {}), "done": False}
             self._flush(conversation_id, live)
