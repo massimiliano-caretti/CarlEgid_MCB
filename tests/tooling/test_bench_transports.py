@@ -206,3 +206,34 @@ def test_the_switch_defaults_to_the_reference_transport():
     assert parser.parse_args(["--transport", "sdk"]).transport == "sdk"
     assert bench.RunOptions().transport == "httpx"
     assert isinstance(turns.engine_for(None, "http://engine"), turns.HttpxEngine)
+
+
+def test_an_abandoned_sdk_stream_is_closed_at_its_next_event():
+    """After a read timeout (or the grace after a stop) the reader thread stops queueing and closes the stream, as the
+    httpx path closes its response: no orphan connection left reading a turn nobody follows."""
+    import threading
+
+    gate, closed = threading.Event(), threading.Event()
+    queued: list[dict] = []
+
+    class Transport:
+        def stream(self, path, body):
+            try:
+                yield {"type": "message_start"}
+                gate.wait(10)
+                queued.append({"type": "token", "text": "late"})
+                yield {"type": "token", "text": "late"}
+                yield {"type": "message_end"}
+                queued.append({"type": "message_end"})          # only when the stream was followed to its end
+            finally:
+                closed.set()
+
+        def request(self, method, path, body=None):
+            return None
+
+    calls = sdk_bench.SdkEngine(Transport(), read_timeout_s=0.6)
+    stats = calls.stream_turn({"conversation_id": "c9", "message": "fix it"})
+    assert stats["read_timeout"] is True and not closed.is_set()
+    gate.set()
+    assert closed.wait(5)
+    assert len(queued) == 1                      # the stream stopped after the first late event

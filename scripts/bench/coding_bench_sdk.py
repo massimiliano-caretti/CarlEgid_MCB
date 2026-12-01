@@ -109,13 +109,24 @@ class SdkEngine:
         collected = self._events.setdefault(str(conversation_id), [])
         items: queue.Queue = queue.Queue()
         stopped: list[float] = []
+        abandoned = threading.Event()        # the reader gave up (grace or read timeout): stop queueing, close the stream
 
         def read() -> None:
+            stream = None
             try:
-                for event in self.transport.stream("/api/chat", body):
+                stream = self.transport.stream("/api/chat", body)
+                for event in stream:
+                    if abandoned.is_set():                 # closed at the next event, as httpx closes its response
+                        break
                     items.put(event)
             except BaseException as exc:                   # handed to the reader
                 items.put(exc)
+            finally:
+                if stream is not None and hasattr(stream, "close"):
+                    try:
+                        stream.close()                     # the generator's `with` closes the HTTP response
+                    except Exception:
+                        pass
             items.put(_END)
 
         def stop() -> None:
@@ -165,6 +176,7 @@ class SdkEngine:
                                   quiet=True)
                 last_phase = turns.log_event(events_log, item, last_phase)
         finally:
+            abandoned.set()
             if timer is not None:
                 timer.cancel()
         return stats
