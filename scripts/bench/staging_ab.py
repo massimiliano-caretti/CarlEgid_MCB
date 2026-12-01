@@ -57,7 +57,7 @@ RANKING = "engine/coding/analysis/localization/ranking.py"
 MICRO_LOCALIZATION = ("m01", "m02", "m03", "m04", "m07")
 MICRO_REST = ("m05", "m06", "m08")
 V2_SHARED = ("01", "02", "03", "11", "12", "24")    # F110b's bug tasks + T37's failing-test tasks
-# T29: eight Python v2 tasks of four kinds (bug fix single / multi, feature, refactor, failing test)
+# T29: eight Python v2 tasks of five kinds (bug fix single / multi, feature, refactor, failing test)
 V2_T29 = ("01", "02", "04", "06", "11", "12", "22", "24")
 # CA-8: the triggered v2 tasks whose first localized file differs between the two rankings
 # (scripts/bench/localization_bench.py --baseline-ranking, docs/research/2026-12-01-coding_agent-staging-ab.md)
