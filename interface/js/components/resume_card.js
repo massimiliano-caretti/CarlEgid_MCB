@@ -8,6 +8,8 @@
  * writing "continue" / "continua" in the composer does the same.
  * Background jobs cut by the stop (video extension, soundtrack) are listed too, each with its own Resume button: an
  * extension continues from its first missing step (the steps already done are kept), a soundtrack starts again.
+ * An extension that failed after some of its steps (ComfyUI killed, out of memory: reason "failed") is offered the
+ * same way, its error shown as the cause.
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -45,7 +47,10 @@ export function showResumeCard(column, info, { onContinue, onDismiss, onResumeJo
   removeResumeCard(column);
   if (!info) return null;
   const when = clockTime(info.interrupted_at);
-  const cause = info.reason === "shutdown" ? t("the engine was stopped") : t("the computer shut down or the engine stopped");
+  // "failed": an extension stopped by its own error (ComfyUI killed, out of memory) after some of its steps
+  const cause = info.reason === "shutdown" ? t("the engine was stopped")
+    : info.reason === "failed" ? t("Video processing failed: {error}", { error: info.error || "" })
+      : t("the computer shut down or the engine stopped");
   const lines = [];
   if (info.turn) {
     lines.push(el("p", { text: t("CarlEgid was interrupted at {time} while working ({cause}).", { time: when, cause }) }));

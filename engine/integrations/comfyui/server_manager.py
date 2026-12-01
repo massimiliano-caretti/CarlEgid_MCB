@@ -74,6 +74,10 @@ class ComfyUIServerManager:
             pass
         return stopped
 
+    def ended_here(self) -> bool:
+        """The ComfyUI this engine started has exited (killed, crashed, out of memory): its prompts are lost."""
+        return self._process is not None and self._process.poll() is not None
+
     def started_here(self) -> bool:
         """This engine started the ComfyUI that runs now (its VRAM is CarlEgid's to free; no network probe)."""
         return self._process is not None and self._process.poll() is None

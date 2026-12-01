@@ -155,6 +155,50 @@ def test_new_jobs_journal_each_step_and_notify_a_failure(api, tmp_path, monkeypa
     assert any("Video processing failed" in title for title in titles)
 
 
+def test_an_extension_that_failed_after_a_step_resumes_from_the_next_one(api, tmp_path, monkeypatch):
+    """ComfyUI killed (or out of memory) in step 2 of 2: step 1 is never generated again, the card offers the rest."""
+    services = api.services
+    conversation, source = video_in_chat(services, tmp_path)
+    outputs = tmp_path / "out"
+    outputs.mkdir()
+
+    async def dies_in_step_two(context, source_path, prompts, length=None, on_step=None, first_index=1, total=None):
+        step = outputs / "step1.mp4"
+        step.write_bytes(b"video")
+        on_step(step)
+        raise RuntimeError("ComfyUI stopped during the generation")
+
+    monkeypatch.setattr(routes_videos, "extend_video_chain", dies_in_step_two)
+    monkeypatch.setattr(routes_videos, "soundtrack_for_result", no_soundtrack)
+    monkeypatch.setattr(routes_videos, "english_prompt", same_prompt)
+    started = api.post("/api/videos/extend", json={"file_id": source["id"], "prompts": ["waves", "sunset"]}).json()
+    assert wait_job(api, started["id"])["state"] == "error"
+    info = api.get(f"/api/chat/{conversation['id']}/interrupted").json()["interrupted"]
+    assert info["reason"] == "failed" and "ComfyUI stopped" in info["error"]
+    assert info["job_details"] == [{"id": started["id"], "kind": "extend", "resumable": True, "done": 1, "total": 2}]
+
+    calls: list = []
+    monkeypatch.setattr(routes_videos, "extend_video_chain", fake_chain(calls, outputs))
+    assert api.post(f"/api/videos/jobs/{started['id']}/resume").status_code == 200
+    assert wait_job(api, started["id"])["state"] == "done"
+    assert calls == [{"source": "step1.mp4", "prompts": ["EN: sunset"], "first_index": 2, "total": 2}]
+    assert services.turn_journal.interrupted(conversation["id"]) is None
+
+
+def test_a_job_that_failed_before_any_step_is_not_kept(api, tmp_path, monkeypatch):
+    services = api.services
+    conversation, source = video_in_chat(services, tmp_path)
+
+    async def dies_at_once(context, source_path, prompts, length=None, on_step=None, first_index=1, total=None):
+        raise RuntimeError("ComfyUI stopped during the generation")
+
+    monkeypatch.setattr(routes_videos, "extend_video_chain", dies_at_once)
+    monkeypatch.setattr(routes_videos, "english_prompt", same_prompt)
+    started = api.post("/api/videos/extend", json={"file_id": source["id"], "prompts": ["waves"]}).json()
+    assert wait_job(api, started["id"])["state"] == "error"
+    assert services.turn_journal.interrupted(conversation["id"]) is None             # nothing done: start it again
+
+
 def test_a_job_without_its_request_cannot_be_resumed(api, tmp_path):
     services = api.services
     conversation, _ = video_in_chat(services, tmp_path)

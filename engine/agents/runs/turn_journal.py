@@ -55,6 +55,8 @@ STATE_INTERRUPTED = "interrupted"
 REASON_CRASH = "crash"              # the engine died (power cut, kill): found "running" at the next start
 REASON_SHUTDOWN = "shutdown"        # clean stop of the engine (SIGTERM, stop_carlegid.sh) with a turn running
 REASON_HANDOFF = "handoff"          # a task state exported by another worker was imported (task_store.py)
+REASON_FAILED = "failed"            # a background job failed after some of its steps were done (ComfyUI killed or
+                                    # out of memory): resumable from its first missing step, never generated again
 
 FLUSH_INTERVAL_S = 2.0              # partial text written at most this often (each write is the whole text so far:
                                     # time-bounded, never every few hundred characters of a fast model, I218 P1-4)
@@ -318,6 +320,26 @@ class TurnJournal:
         with self._db.transaction() as conn:
             conn.execute("DELETE FROM turn_journal WHERE id = ? AND kind = ?", (job_id, KIND_JOB))
 
+    def fail_job(self, job_id: str, error: str = "") -> bool:
+        """
+        A job that failed. When some of its steps were done and its request is known it stays as an interrupted job
+        (reason "failed", the error kept): the chat's card resumes it from its first missing step, so a ComfyUI that
+        died in step 3 of 5 never costs steps 1-2 again. Otherwise it is removed like a finished one. True when kept.
+        """
+        rows = self._db.query("SELECT options FROM turn_journal WHERE id = ? AND kind = ?", (job_id, KIND_JOB))
+        options = json.loads(rows[0]["options"] or "{}") if rows else {}
+        if not (options.get("spec") and options.get("done")):
+            self.finish_job(job_id)
+            return False
+        options["error"] = str(error or "")[-300:]
+        now = utc_now_iso()
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE turn_journal SET state = ?, reason = ?, interrupted_at = ?, updated_at = ?, repaired = 1, "
+                         "options = ? WHERE id = ? AND kind = ?",
+                         (STATE_INTERRUPTED, REASON_FAILED, now, now, json.dumps(options, ensure_ascii=False, default=str),
+                          job_id, KIND_JOB))
+        return True
+
     # ------------------------------------------------------------------ #
     # Start of the engine: what was left running was interrupted
     # ------------------------------------------------------------------ #
@@ -452,6 +474,8 @@ class TurnJournal:
             "options": {key: options.get(key) for key in ("model", "effort", "persona", "plan_mode", "voice_mode")},
             "jobs": jobs,
             "job_details": job_details,
+            # reason "failed": why the job stopped (the card says it instead of a shutdown)
+            "error": next((options.get("error") for _, options in job_rows if options.get("error")), ""),
         }
 
     def _turn_row(self, conversation_id: str):

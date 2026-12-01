@@ -83,6 +83,7 @@ async def _generate_with_exclusive_gpu(context: ToolContext, workflow: dict, run
         node_types = {node_id: node["class_type"] for node_id, node in workflow.items()}
         outputs = await services.comfy.wait_for_outputs(
             prompt_id, settings.generation_timeout_s, on_progress=context.status, node_types=node_types,
+            ended=getattr(services.comfy_server, "ended_here", None),     # killed mid-run: fails now, not at the timeout
         )
         run.produced(prompt_id, outputs)
         target_dir = context.workspace / "outputs"
