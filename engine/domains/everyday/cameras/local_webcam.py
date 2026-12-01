@@ -18,6 +18,7 @@ import platform
 import re
 from pathlib import Path
 
+from engine.core.platform import spawn as spawn_child
 from engine.core.platform.os_support import new_session_options
 from engine.core.platform.processes import terminate_process_group
 from engine.domains.everyday.cameras import lease
@@ -49,9 +50,9 @@ def _ffmpeg() -> str:
 
 async def _run(args: list[str], timeout: float = TIMEOUT_S) -> tuple[int, str]:
     """(exit code, the output's tail); the child (own session) is killed and reaped on a timeout or a cancellation."""
-    process = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
-                                                   stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                                                   **new_session_options())
+    # Started from a worker thread (core/platform/spawn.py): under uvloop the fork on the loop held it 156 ms at 1 GB
+    process = await spawn_child.start(*args, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+                                      stderr=asyncio.subprocess.PIPE, **new_session_options())
     try:
         out, err = await asyncio.wait_for(process.communicate(), timeout)
     except asyncio.TimeoutError:

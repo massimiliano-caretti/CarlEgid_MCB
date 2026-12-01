@@ -51,8 +51,7 @@ def fake(monkeypatch):
         made.append(FakeProcess(**template))
         return made[-1]
 
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)       # local_webcam
-    monkeypatch.setattr(spawn, "start", fake_exec)                          # cameras' ffmpeg (started off the loop)
+    monkeypatch.setattr(spawn, "start", fake_exec)        # cameras' ffmpeg and local_webcam (started off the loop)
     monkeypatch.setattr(processes, "kill_tree", lambda pid, **kwargs: killed.append(pid))
     return made, killed, options, template
 
