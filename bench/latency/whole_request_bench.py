@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "scripts" / "bench"))
 
-from live_chat_guard import LiveChatGuard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402
+from live_chat_guard import NoGuard, bench_guard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402
 
 # The engine answers on https with CarlEgid's own local authority (engine/core/platform/tls.py): verified with it
 ENGINE = os.environ.get("CARLEGID_ENGINE", "https://127.0.0.1:8780")
@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     runs = args.runs or int(plan["sample"]["n"])
     cells: dict[str, list[dict]] = {}
     stop_on_sigterm()
-    guard, partial = LiveChatGuard(staging=ENGINE), ""
+    guard, partial = NoGuard(), ""                 # the real guard starts after --dry-run
     with tempfile.TemporaryDirectory() as folder, httpx.Client(verify=VERIFY, timeout=1800) as client:
         skipped = not_in_profile(client.get(f"{ENGINE}/api/features").json(), args.classes.split(","))
         classes = [cls for cls in args.classes.split(",") if cls not in skipped]
@@ -196,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
             names = [f"{cls}/{load}" for load in args.loads.split(",") for cls in classes]
             print(json.dumps(preflight(client, args.model, names, runs), indent=1))
             return 0
-        guard.start()
+        guard = bench_guard(ENGINE)                # nothing to yield to with --allow-live on the live engine
         try:
             for load in args.loads.split(","):             # interleaved: each cell's runs spread over the session
                 for _ in range(runs):

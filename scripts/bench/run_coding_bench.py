@@ -448,7 +448,7 @@ def main() -> None:
                                                   run_dir / task.suite / f"{task.id.replace('/', '__')}{suffix}", options,
                                                   answers, predictions, tool_name)
                     elif task.suite == "v1":
-                        target_dir = run_dir if args.repeat == 1 else run_dir / f"r{attempt}"
+                        target_dir = (run_dir if args.repeat == 1 else run_dir / f"r{attempt}") / (f"y{rerun}" if rerun else "")
                         target_dir.mkdir(parents=True, exist_ok=True)
                         result = run_task(client, base, task.path, target_dir, args.model, args.freeze_memory,
                                           options.constrained_recovery, options.harness_profile, options.transport)

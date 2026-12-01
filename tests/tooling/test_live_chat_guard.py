@@ -109,9 +109,22 @@ def test_a_yielded_coding_task_is_skipped_not_failed():
     assert guard.row_fields(0.0) == {"live_pause_s": 0.0, "live_contended": False}
 
 
+def test_a_minimal_loop_task_a_live_chat_overlapped_is_skipped_too():
+    """Nothing to stop (the minimal loop talks to Ollama): the task shared the GPU, so it is not counted either (the
+    full arm's overlapped tasks are rerun: the minimal arm's must be too, or the A/B is biased)."""
+    guard = LiveChatGuard(staging="", chats=Live([]), stop=lambda base: {}, sleep=lambda seconds: None,
+                          log=lambda text: None)
+    pause = guard.task_started()
+    guard.chats = Live(["c1"])
+    fields = guard.row_fields(pause)
+    assert fields["live_yielded"] and "shared the GPU" in fields["skipped"] and guard.summary()["yields"] == 0
+
+
 def test_no_guard_never_waits_and_adds_nothing_to_a_row():
-    guard = NoGuard()
+    guard = NoGuard().start()
     assert guard.task_started() == 0.0 and guard.row_fields(0.0) == {} and guard.summary() is None
+    assert guard.wait_idle() == 0.0 and guard.run_started() is None
+    assert guard.run_ended() == {"contended": False, "yielded": False}
     assert guard.measure(lambda: 7, (ConnectionError,)) == 7
 
 

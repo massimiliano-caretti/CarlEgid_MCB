@@ -16,14 +16,17 @@ while someone chats on the live CarlEgid, give way when a chat starts) into the 
 - a thread checks the live engine every 10 s. When a live chat starts **during** a run, the guard stops the
   **staging** engine's turns (`POST /api/chat-active/all/stop` on the staging URL, never on the live one), so the GPU
   goes to the live chat within about 10 s;
-- a run that a live chat overlapped is **never counted**. The latency and area benches discard it and run it again;
-  the eval reruns the case. The coding bench writes the row as `skipped` with `live_yielded: true`, so the gate and
+- a run that a live chat overlapped is **never counted**, also in the minimal loop and `--raw`, which talk to
+  Ollama directly: there is no staging turn to stop, so such a run keeps the GPU until its current call ends,
+  but it is rerun like the others (otherwise arm (b) of L3.2 would count overlapped tasks that arm (a) reruns).
+  The latency and area benches discard it and run it again; the eval reruns the case. The coding bench writes the row as `skipped` with `live_yielded: true`, so the gate and
   `harness_compare.py` leave it out, then runs the same attempt again in a folder of its own (`__y1`, `__y2`, at
   most 3 times). The soak counts it as `yielded`, not `failed`, and adds the paused time to its deadline;
 - SIGTERM or Ctrl+C ends the latency benches cleanly: the temporary chats are deleted and the runs done so far are
   recorded as `<run>-partial` (exit code 130);
 - with no live app (`CARLEGID_LIVE_ENGINE=off`, which the tests set), when grading another tool's answers, or on
-  the live engine itself, the guard does nothing (`NoGuard`). So `run_eval.py` and `run_coding_bench.py` run
+  the live engine itself (also a latency bench given `--allow-live`, whose own turns would otherwise look like
+  live chats and be rerun for ever), the guard does nothing (`NoGuard`). So `run_eval.py` and `run_coding_bench.py` run
   against the live engine exactly as before.
 
 **Per item:**

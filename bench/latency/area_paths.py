@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from bench.latency.whole_request_bench import ENGINE, VERIFY, _chat, messages, model_digest  # noqa: E402
-from live_chat_guard import LiveChatGuard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402  (scripts/bench)
+from live_chat_guard import NoGuard, bench_guard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402  (scripts/bench)
 
 PLANS = {"v1": "l5-area-paths", "v2": "l5-area-paths-v2"}
 NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     names = args.areas.split(",") if args.areas else list(V1 if args.plan == "v1" else AREAS)
     rows: dict[str, list[dict]] = {}
     stop_on_sigterm()
-    guard, partial = LiveChatGuard(staging=ENGINE), ""
+    guard, partial = NoGuard(), ""                 # the real guard starts after --dry-run
     with tempfile.TemporaryDirectory() as folder, httpx.Client(verify=VERIFY, timeout=900) as client:
         features = client.get(f"{ENGINE}/api/features").json()
         skipped = gate(features, client.get(f"{ENGINE}/api/system/doctor", timeout=300).json(), names)
@@ -262,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
                               "requests": len(ran) * runs, "model_digest": model_digest(args.model) or "NOT INSTALLED",
                               "live_chats_now": len(live_chats())}, indent=1))
             return 0
-        guard.start()
+        guard = bench_guard(ENGINE)                # nothing to yield to with --allow-live on the live engine
         try:
             for _ in range(runs):
                 for name in ran:                       # a path a live chat overlapped is discarded and run again

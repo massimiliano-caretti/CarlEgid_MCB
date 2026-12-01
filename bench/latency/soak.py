@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from bench.latency.whole_request_bench import VERIFY, CLASSES, ENGINE, _chat, model_digest, send  # noqa: E402
-from live_chat_guard import LiveChatGuard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402  (scripts/bench)
+from live_chat_guard import LiveChatGuard, NoGuard, bench_guard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402  (scripts/bench)
 
 PLAN = "l6-soak-v2"
 SAMPLE_S = 300
@@ -62,7 +62,7 @@ def slope(points: list[dict], key: str, blocks: int = 2000) -> dict:
     return {"slope_per_h": round(fit, 4), "interval": [round(value, 4) for value in interval]}
 
 
-def one_request(client: httpx.Client, guard: LiveChatGuard, model: str, cls: str) -> str:
+def one_request(client: httpx.Client, guard: LiveChatGuard | NoGuard, model: str, cls: str) -> str:
     """'ok', 'failed' or 'yielded' (a live chat overlapped it: never a failure)."""
     guard.wait_idle()
     guard.run_started()
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     points = [sample(args.pid)]
     counts = {"ok": 0, "failed": 0, "yielded": 0}
     stop_on_sigterm()
-    guard, partial = LiveChatGuard(staging=ENGINE), ""
+    guard, partial = NoGuard(), ""                 # the real guard starts after --dry-run
     with httpx.Client(verify=VERIFY, timeout=900) as client:
         if args.dry_run:
             print(json.dumps({"engine": ENGINE, "profile": client.get(f"{ENGINE}/api/features").json().get("profile"),
@@ -103,10 +103,10 @@ def main(argv: list[str] | None = None) -> int:
                               "samples_planned": int(args.hours * 3600 / SAMPLE_S)}, indent=1))
             return 0
         started, next_sample = time.time(), time.time() + SAMPLE_S
-        guard.start()
+        guard = bench_guard(ENGINE)                # nothing to yield to with --allow-live on the live engine
         try:
             for cls in itertools.cycle(MIX):
-                if time.time() >= started + args.hours * 3600 + guard.summary()["paused_s"]:
+                if time.time() >= started + args.hours * 3600 + (guard.summary() or {}).get("paused_s", 0):
                     break
                 counts[one_request(client, guard, args.model, cls)] += 1
                 if time.time() >= next_sample:         # one sample, even after a long pause for a live chat

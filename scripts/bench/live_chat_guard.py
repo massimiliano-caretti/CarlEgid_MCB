@@ -13,7 +13,8 @@ The owner's GPU rule for the long benches (decisions of 2026-12-01): they run on
 While a run is in progress and a live chat starts, the guard stops the STAGING engine's running turns (POST
 /api/chat-active/all/stop, the owner route, from this computer with no session) so the GPU goes to the live chat
 within about POLL_S seconds: that run is "yielded" and the bench discards or reruns it, never counts it as a failure.
-A run with no staging turn to stop (the minimal loop or --raw talk to Ollama directly) is only marked "contended".
+A run with no staging turn to stop (the minimal loop or --raw talk to Ollama directly) cannot give the GPU back
+before its current call ends: it is "contended", and it too is discarded or rerun, never counted.
 
 The live engine (CARLEGID_LIVE_ENGINE, default https://127.0.0.1:8780, then plain http) is only READ: GET
 /api/chat-active/all. Not answering = not running = nobody chats there; CARLEGID_LIVE_ENGINE=off = no live app (the
@@ -212,13 +213,15 @@ class LiveChatGuard:
         return pause
 
     def row_fields(self, pause: float) -> dict:
-        """The fields a result row records. A yielded task (its staging turn stopped for a live chat) is skipped, never
-        failed: its pass / fail means nothing, rerun it."""
+        """The fields a result row records. A task a live chat overlapped is skipped, never failed or counted: its
+        staging turn was stopped (yielded), or, with nothing to stop (the minimal loop, --raw), it shared the GPU with
+        the live chat, so its pass / fail and its time mean nothing and the arms of an A/B stay comparable. Rerun it."""
         state = self.run_ended()
         fields = {"live_pause_s": pause, "live_contended": state["contended"]}
-        if state["yielded"]:
+        if state["contended"]:
             fields["live_yielded"] = True
-            fields["skipped"] = "yielded to a live chat (its staging turn was stopped): run again"
+            fields["skipped"] = ("yielded to a live chat (its staging turn was stopped)" if state["yielded"] else
+                                 "a live chat ran meanwhile (it shared the GPU)") + ": run again"
         return fields
 
     def summary(self) -> dict:
@@ -228,6 +231,18 @@ class LiveChatGuard:
 
 class NoGuard:
     """The guard of a bench with no live app to yield to: the same calls; none waits or adds a field to a row."""
+    def start(self) -> NoGuard:
+        return self
+
+    def wait_idle(self) -> float:
+        return 0.0
+
+    def run_started(self) -> None:
+        pass
+
+    def run_ended(self) -> dict:
+        return {"contended": False, "yielded": False}
+
     def task_started(self) -> float:
         return 0.0
 

@@ -36,6 +36,19 @@ def test_the_benches_that_write_chats_refuse_the_live_engine(bench, argv, monkey
     assert bench.main(argv) == 2 and "staging engine" in capsys.readouterr().err
 
 
+def test_allow_live_on_the_live_engine_gets_no_guard(monkeypatch):
+    """With --allow-live the bench's own turns are the live engine's chats: a LiveChatGuard would take each run for
+    an overlapped one and rerun it for ever. bench_guard gives a NoGuard there, with every call the benches make."""
+    import live_chat_guard
+
+    monkeypatch.setenv("CARLEGID_LIVE_ENGINE", "https://127.0.0.1:8780")
+    guard = live_chat_guard.bench_guard("https://127.0.0.1:8780")
+    assert isinstance(guard, live_chat_guard.NoGuard)
+    assert guard.measure(lambda: 1, ()) == 1 and soak.one_request.__name__
+    guard.wait_idle(), guard.run_started()
+    assert not guard.run_ended()["contended"] and (guard.summary() or {}).get("paused_s", 0) == 0
+
+
 def test_the_area_checks_are_deterministic(tmp_path):
     run = area_paths.Run(tmp_path)
     check = area_paths.AREAS["computation"].check
