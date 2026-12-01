@@ -19,6 +19,7 @@ from tests.support.trajectory_fixture import SECRET, Fixture
 add_script_folders("training")
 pairs = importlib.import_module("pairs_from_feedback")
 lora_dpo = importlib.import_module("lora_dpo")
+dataset = importlib.import_module("trajectory_dataset")
 
 
 @pytest.fixture()
@@ -127,3 +128,10 @@ def test_the_command_writes_what_the_dpo_planner_accepts_only_with_the_opt_in(fi
     assert consent["counts"] == {"train": 3, "validation": 0} and consent["kinds"] == {"down": 3}
     assert state() == before                                  # read-only: the database and its WAL unchanged
     assert "Preference pairs: 3" in capsys.readouterr().out
+    # the training gate (I213 F1): a manifest with the sample's sha256; training waits until the sample is read
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["train"] == 3 and set(manifest["files"]) == {"train.jsonl", "sample.md"}
+    assert "**chosen**: good" in (out / "sample.md").read_text()
+    assert "never confirmed as read" in dataset.sample_unread(out)
+    dataset.confirm_sample(out)
+    assert dataset.sample_unread(out) == ""

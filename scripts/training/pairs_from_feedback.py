@@ -22,7 +22,10 @@ Output (the DPO planner accepts it, lora_dpo.check_data): <out>/train.jsonl and,
 <out>/validation.jsonl (split by chat), one pair per line:
     {"messages": [the last --history messages before the request, the request], "chosen": "...",
      "rejected": "...", "meta": {"kind", "conversation" (hash), "request" (hash)}}
-plus consents.jsonl (the owner's OK, as the trajectory export).
+plus consents.jsonl (the owner's OK, as the trajectory export), sample.md (a few pairs, to read before the first
+training) and manifest.json (the sha256 of those files and the dataset version). Training waits until the sample is
+confirmed as read (I213 F1, trajectory_dataset.sample_unread), as for every export of the owner's chats:
+    python scripts/training/train_lora.py --data <out> --sample-read
 
 Usage:
     python scripts/training/pairs_from_feedback.py --opt-in --dry-run
@@ -34,6 +37,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import sqlite3
 import sys
 import time
@@ -43,12 +47,15 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(PROJECT_DIR), str(Path(__file__).resolve().parent)]
 from export_trajectories import Scrubber, is_validation                       # noqa: E402
-from trajectory_dataset import CONSENTS, TRAIN, VALIDATION, owner_only, record_consent   # noqa: E402
+from trajectory_dataset import (CONSENTS, SAMPLE, SAMPLE_CHARS, TRAIN, VALIDATION, dataset_version,  # noqa: E402
+                                file_sha256, owner_only, record_consent)
 from trajectory_filters import known_people, sensitive_chats                 # noqa: E402
 from trajectory_source import open_readonly, owner_accounts, table_columns   # noqa: E402
 
 DEFAULT_OUT = PROJECT_DIR / "data" / "training" / "preferences"
 DEFAULT_HISTORY = 6                       # messages of the conversation kept before the request
+DEFAULT_SAMPLE = 20                       # pairs in sample.md
+FORMAT, VERSION = "carlegid-preference-pairs", 1
 WHAT = ("preference pairs from the owner's own thumbs up / down (and regenerated answers): secrets and personal "
         "data masked; temporary, automation and sensitive chats left out")
 
@@ -216,8 +223,29 @@ def _add_pairs(conn, request, result: PairsResult, seen: set[str], scrubber: Scr
         result.pairs.append(pair)
 
 
-def write_pairs(result: PairsResult, out_dir: Path, database: Path) -> dict[str, int]:
+def sample_text(pairs: list[dict], count: int, seed: int = 0) -> str:
+    """Markdown of `count` pairs picked with the seed, as they will be trained on (already scrubbed)."""
+    chosen = random.Random(seed).sample(pairs, min(count, len(pairs)))
+    lines = [f"# Sample of the preference pairs ({len(chosen)} of {len(pairs)})", "",
+             "Read it before the first training: the model learns to prefer each CHOSEN answer to its REJECTED one.",
+             ""]
+    for number, pair in enumerate(chosen, 1):
+        lines += [f"## Pair {number} ({pair['meta']['kind']})", ""]
+        for message in pair["messages"]:
+            lines += [f"**{message['role']}**: {(message.get('content') or '')[:SAMPLE_CHARS]}", ""]
+        lines += [f"**chosen**: {pair['chosen'][:SAMPLE_CHARS]}", "",
+                  f"**rejected**: {pair['rejected'][:SAMPLE_CHARS]}", ""]
+    return "\n".join(lines)
+
+
+def write_pairs(result: PairsResult, out_dir: Path, database: Path, sample: int = DEFAULT_SAMPLE,
+                seed: int = 0) -> dict[str, int]:
+    """
+    The pairs, sample.md, manifest.json (what train_lora.py / the engine check before training: no manifest, no
+    training) and the consent record.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
+    files: dict[str, str] = {}
     sides = {TRAIN: [p for p in result.pairs if not p["meta"]["validation"]],
              VALIDATION: [p for p in result.pairs if p["meta"]["validation"]]}
     for name, rows in sides.items():
@@ -227,9 +255,21 @@ def write_pairs(result: PairsResult, out_dir: Path, database: Path) -> dict[str,
             continue
         path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
         owner_only(path)
+        files[name] = file_sha256(path)
+    if sample > 0 and result.pairs:
+        (out_dir / SAMPLE).write_text(sample_text(result.pairs, sample, seed), encoding="utf-8")
+        owner_only(out_dir / SAMPLE)
+        files[SAMPLE] = file_sha256(out_dir / SAMPLE)
     counts = {"train": len(sides[TRAIN]), "validation": len(sides[VALIDATION])}
-    record_consent(out_dir, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "what": WHAT, "database": str(database),
-                             "counts": counts, "kinds": _kinds(result.pairs)})
+    created = time.strftime("%Y-%m-%dT%H:%M:%S")
+    consent = {"at": created, "what": WHAT, "database": str(database), "counts": counts, "kinds": _kinds(result.pairs)}
+    manifest = {"format": FORMAT, "version": VERSION, "created": created, "database": str(database), **counts,
+                "kinds": _kinds(result.pairs), "excluded": result.excluded, "duplicates": result.duplicates,
+                "secrets_masked": result.secrets_masked, "dataset_version": dataset_version(out_dir), "files": files,
+                "consent": consent}
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    owner_only(out_dir / "manifest.json")
+    record_consent(out_dir, consent)
     return counts
 
 
@@ -255,6 +295,8 @@ def build_parser() -> argparse.ArgumentParser:
                                                                   "regenerated ones)")
     parser.add_argument("--validation-share", type=float, default=0.0, help="share of the chats in validation.jsonl")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--sample", type=int, default=DEFAULT_SAMPLE, help="pairs written to sample.md, to read "
+                                                                           "before the first training")
     parser.add_argument("--keep-paths", action="store_true", help="keep the home folder in paths (default: '~')")
     parser.add_argument("--name", action="append", default=[], help="one more name to mask (repeatable)")
     parser.add_argument("--dry-run", action="store_true", help="count only, write nothing")
@@ -285,10 +327,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         return 0
     out_dir = Path(args.out)
-    counts = write_pairs(result, out_dir, database)
+    counts = write_pairs(result, out_dir, database, args.sample, args.seed)
     print(f"Written {out_dir / TRAIN} ({counts['train']} pairs)"
           + (f", {out_dir / VALIDATION} ({counts['validation']})" if counts["validation"] else "")
-          + f" and your consent in {out_dir / CONSENTS}. Train with Objective: DPO on this folder.")
+          + f", manifest.json and your consent in {out_dir / CONSENTS}.")
+    if (out_dir / SAMPLE).is_file():
+        print(f"Before the first training read {out_dir / SAMPLE}, then: python scripts/training/train_lora.py "
+              f"--data {out_dir} --sample-read. Then train with Objective: DPO on this folder.")
     if len(result.pairs) < 50:
         print("NOTE: fewer than 50 pairs: rate more answers (thumbs up / down, or regenerate and rate the better one) "
               "before a DPO run means much.")
