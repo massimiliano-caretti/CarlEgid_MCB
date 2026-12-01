@@ -12,7 +12,8 @@ Formats and backends (tried in this order; a backend that is not installed is sk
   SPSS    .sav .zsav   pyreadstat if installed, else the pure-Python reader carlegid_spss.py (no dependency)
           .por         pyreadstat if installed, else R's foreign::read.spss through Rscript (when R is installed)
   Stata   .dta         pandas.read_stata (variable labels, value labels)
-  SAS     .sas7bdat    pandas.read_sas; .xpt (XPORT v5) pandas.read_sas
+  SAS     .sas7bdat    pandas.read_sas (a header with no known encoding: UTF-8, else Windows-1252, else Latin-1;
+                       load(encoding=...) overrides); .xpt (XPORT v5) pandas.read_sas
   MATLAB  .mat         scipy.io.loadmat (v4-v7: structs, cell arrays, MATLAB objects reported as opaque);
                        h5py for v7.3 (HDF5: MATLAB_class of every dataset, char arrays decoded, cells dereferenced)
   R       .rds .rdata .rda  pyreadr (data frames, factors with levels, several objects); objects pyreadr cannot
@@ -90,7 +91,7 @@ def read_table(path: str, max_rows: int | None = None, encoding: str | None = No
     if suffix in STATA_SUFFIXES:
         return read_stata(path, max_rows)
     if suffix in SAS_SUFFIXES:
-        return read_sas(path, max_rows)
+        return read_sas(path, max_rows, encoding)
     raise ValueError(f"not a statistical table format: {suffix}")
 
 
@@ -222,8 +223,7 @@ def statistics_line(variable: dict, values: list, weights: list | None = None) -
     categorical = labels or variable.get("measure") in {"nominal", "ordinal"} or len(numeric) + nonfinite < len(present)
     if not categorical and numeric:
         count = len(numeric)
-        mean = sum(numeric) / count
-        sd = math.sqrt(sum((v - mean) ** 2 for v in numeric) / (count - 1)) if count > 1 else 0.0
+        mean, sd = mean_sd(numeric)
         return (f"{name}: n={count} mean={mean:.4g} sd={sd:.4g} min={number_text(min(numeric))} "
                 f"max={number_text(max(numeric))} missing={missing_count}"
                 + (f" non-finite={nonfinite}" if nonfinite else "") + weighted_mean(values, weights, valid))
@@ -251,6 +251,24 @@ def finite_number(value) -> bool:
     if isinstance(value, Decimal):
         return value.is_finite()
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def mean_sd(numeric: list[float]) -> tuple[float, float]:
+    """Mean and sample standard deviation of finite numbers; values near the float limit (1e300 in a SAS column)
+    are scaled by the largest magnitude instead of overflowing (the plain formula is kept for every other column)."""
+    count = len(numeric)
+    try:
+        mean = sum(numeric) / count
+        sd = math.sqrt(sum((v - mean) ** 2 for v in numeric) / (count - 1)) if count > 1 else 0.0
+        if math.isfinite(mean) and math.isfinite(sd):
+            return mean, sd
+    except OverflowError:
+        pass
+    scale = max(abs(v) for v in numeric)
+    scaled = [v / scale for v in numeric]
+    mean = sum(scaled) / count
+    sd = math.sqrt(sum((v - mean) ** 2 for v in scaled) / (count - 1)) if count > 1 else 0.0
+    return mean * scale, sd * scale
 
 
 def weighted_mean(values: list, weights: list | None, valid) -> str:
