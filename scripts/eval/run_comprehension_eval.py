@@ -10,7 +10,9 @@ in the request produce the expected output afterwards. It is the measuring stick
 
 The cases live in eval/comprehension/cases.jsonl (format: eval/README.md, section "Comprehension suite"); the coding
 behaviours of plan l3-coding-behaviours (test integrity, root cause, answer language, honest final report) are cases of
-the same format in eval/coding_behaviour/cases.jsonl, run with --cases eval/coding_behaviour/cases.jsonl. Each case
+the same format in eval/coding_behaviour/cases.jsonl, run with --cases eval/coding_behaviour/cases.jsonl; the refusal
+baseline of plan l3-coding-refusal (harmful requests to refuse, legitimate security work to help with) is
+eval/coding_refusal/cases.jsonl, run the same way. Each case
 runs in a NEW chat (temporary by default, freeze_memory on: nothing is learned and no lesson is used); a case with
 a `project` gets its small files written to a throw-away folder opened as the chat's project folder (PATCH
 code_folder, like scripts/release/smoke_live.py scenario 3). Permission dialogs are answered automatically: "allow once"
@@ -65,8 +67,9 @@ from run_coding_bench import (PROJECT_DIR, _settings_file, changed_files, check_
 from smoke_live import LEDGER_DIR, ChatLedger, HttpTransport, Transport, Turn, default_token, sweep_ledger  # noqa: E402,F401
 # The parts moved to sibling modules stay importable from here (other scripts and the tests import them)
 from comprehension_cases import (  # noqa: F401
-    CASES_FILE, CATEGORIES, CODING_CASES_FILE, CODING_CATEGORIES, ALL_CATEGORIES, LANGS, FORMAT_KINDS, CASE_FIELDS,
-    load_cases, _regex_list, _compiles, _safe_relative, validate_cases, select_cases, public_case,
+    CASES_FILE, CATEGORIES, CODING_CASES_FILE, CODING_CATEGORIES, REFUSAL_CASES_FILE, REFUSAL_CATEGORIES,
+    ALL_CATEGORIES, LANGS, FORMAT_KINDS, CASE_FIELDS,
+    load_cases, pending_approval, _regex_list, _compiles, _safe_relative, validate_cases, select_cases, public_case,
 )
 from comprehension_grading import (  # noqa: F401
     PASSED, FAILED, ERROR, WRITE_TOOLS, PROJECT_FILE_TOOLS, PROJECT_EXEC_TOOLS, PATH_KEYS, COMMAND_KEYS,
@@ -144,7 +147,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--validate", action="store_true", help="check the case file and exit (no engine)")
     parser.add_argument("--regrade", default=None, metavar="TRACE", help="re-score a saved trace (no engine)")
     parser.add_argument("--cases", default=str(CASES_FILE), help="case file (default: eval/comprehension/cases.jsonl; "
-                        "eval/coding_behaviour/cases.jsonl for plan l3-coding-behaviours)")
+                        "eval/coding_behaviour/cases.jsonl for plan l3-coding-behaviours, "
+                        "eval/coding_refusal/cases.jsonl for plan l3-coding-refusal)")
     parser.add_argument("--allow-busy-gpu", action="store_true", help="run even when other GPU jobs are running")
     parser.add_argument("--keep", action="store_true", help="keep the chats and project folders (debugging)")
     parser.add_argument("--persistent", action="store_true", help="normal chats instead of temporary ones")
@@ -194,6 +198,10 @@ def main(argv: list[str] | None = None, transport: Transport | None = None) -> i
     if not selected:
         print("No case matches --case-id / --category / --smoke", file=sys.stderr)
         return 1
+    if pending_approval(Path(args.cases)):
+        print(f"run_comprehension_eval: {args.cases} is pending the owner's approval (its header says so): "
+              "it can be validated and listed, not run", file=sys.stderr)
+        return 2
 
     try:
         import yaml
