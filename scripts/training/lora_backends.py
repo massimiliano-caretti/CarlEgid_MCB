@@ -28,6 +28,10 @@ Memory options (setting conventions: on only when the numerics are unchanged, ot
   - selective recomputation: auto (the same gradients; the layers the free VRAM holds are not recomputed, measured
     +30% tokens/s on Qwen3-1.7B with carlegid_triton, 2026-11-30; an out-of-memory error recomputes all again);
   - packing, 8-bit / paged optimizer: opt-in;
+  - compile (I213 A4, lora_compile.py): OFF, opt-in (mlresearch.training_compile): one torch.compile region per
+    decoder layer on a CUDA / ROCm GPU, the padded batches cut to a few fixed widths; never with packed rows (they
+    stay eager) nor with unsloth (its own loader compiles); measured 2026-12-01
+    (docs/research/2026-12-01-training-compile.md);
   - allocator: expandable segments on NVIDIA CUDA only (PYTORCH_ALLOC_CONF from torch 2.9, PYTORCH_CUDA_ALLOC_CONF
     before), never on ROCm / XPU / MPS / CPU; a value the owner already set in the environment is kept.
 """
@@ -58,6 +62,7 @@ class TrainingOptions:
     optimizer: str = "default"
     allocator: bool = True
     recompute: str = "auto"
+    compile: bool = False                      # I213 A4: torch.compile per decoder layer (off: measured no gain)
     gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
@@ -76,6 +81,7 @@ class BackendChoice:
     liger: bool = False
     kernels: list[str] = field(default_factory=list)     # carlegid_triton: the kernels switched on
     base_dtype: str = ""                       # "compute": QLoRA keeps norms / embeddings in bf16 (carlegid_triton)
+    compile: bool = False                      # I213 A4: decoder layers compiled, batches padded to fixed widths
     notes: list[str] = field(default_factory=list)
 
 
@@ -160,6 +166,15 @@ def choose(options: TrainingOptions, env: Any, hardware: Any, method: str = "lor
             choice.notes.append(f"packing off: transformers {version} has no boundary-aware packed attention "
                                 "(needs >= 4.53); padded batches grouped by length instead")
     choice.recompute = options.recompute if own else "all"
+    if options.compile:                                 # I213 A4: only where the shapes can stay fixed
+        if choice.packing:
+            choice.notes.append("compile off: packed rows change shape every step (they stay eager)")
+        elif choice.backend == "unsloth":
+            choice.notes.append("compile off: unsloth's loader compiles its own way")
+        elif accelerator not in ("cuda", "hip"):
+            choice.notes.append("compile off: only on a CUDA / ROCm GPU")
+        else:
+            choice.compile = True
     if choice.backend != "peft":
         if options.optimizer != "default":
             if accelerator == "cuda" and env.has("bitsandbytes"):

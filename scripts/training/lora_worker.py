@@ -349,12 +349,18 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     packed = bool(plan.get("packing")) and boundary_aware()
     if why or (plan.get("packing") and not packed):
         print(f"Plain path kept: {why or 'no boundary-aware packed attention in this transformers'}", flush=True)
+    bucket = 0                                                       # I213 A4: compiled layers, fixed widths
+    if plan.get("compile") and not (packed or vision or dpo):
+        from lora_compile import BUCKET, compile_layers
+        if compile_layers(model, torch, seq_len=int(plan["seq_len"])):
+            bucket = BUCKET
     if packed:
         model.config.use_cache = False                                  # a cache disables the document masks
     train, batch_size = (train, plan["batch_size"]) if dpo else batches(train, plan, packed)
     if main:
         files.update_json(run_dir / files.PROGRESS, options={"chunked_loss": chunked, "packing": packed,
                           "allocator": allocator, "backend": plan.get("backend", "peft"), "kernels": kernels,
+                          **({"compile": True} if bucket else {}),
                           **({"gpus": lora_ddp.world()} if distributed else {})})
 
     def collate(batch: list[dict]) -> dict:
@@ -365,6 +371,9 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         if "examples" in batch[0]:
             return flatten(batch)
         width = max(len(item["input_ids"]) for item in batch)
+        if bucket:
+            from lora_compile import bucket_width
+            width = bucket_width(width, int(plan["seq_len"]), bucket)
         pad = tokenizer.pad_token_id
         return {"input_ids": torch.tensor([i["input_ids"] + [pad] * (width - len(i["input_ids"])) for i in batch]),
                 "labels": torch.tensor([i["labels"] + [-100] * (width - len(i["labels"])) for i in batch]),

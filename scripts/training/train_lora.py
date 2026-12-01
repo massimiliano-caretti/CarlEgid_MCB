@@ -145,6 +145,7 @@ class Plan:
     liger: bool = False
     kernels: list[str] = field(default_factory=list)   # carlegid_triton: CarlEgid's kernels switched on
     base_dtype: str = ""                       # "compute": QLoRA without peft's fp32 copy of norms / embeddings
+    compile: bool = False                      # I213 A4: decoder layers compiled, padded batches (lora_compile.py)
     install: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -221,7 +222,8 @@ def _backend(plan: Plan, options: TrainingOptions, env: EnvFacts, hardware: Hard
     chosen = choose(options, env, hardware, plan.method)
     plan.__dict__.update(backend=chosen.backend, backend_reason=chosen.reason, chunked_loss=chosen.chunked_loss,
                          packing=chosen.packing, optim=chosen.optim, alloc_env=dict(chosen.alloc_env),
-                         recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype)
+                         recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype,
+                         compile=chosen.compile)
     plan.notes, plan.install = plan.notes + chosen.notes, plan.install + chosen.install
     return f"backend {chosen.backend}: {chosen.refusal}" if chosen.refusal else ""
 
