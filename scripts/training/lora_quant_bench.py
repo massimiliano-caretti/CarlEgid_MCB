@@ -117,9 +117,11 @@ def main(argv: list[str] | None = None) -> int:                           # prag
     unknown = [name for name in variants if name not in VARIANTS]
     if unknown:
         parser.error(f"unknown variant(s): {', '.join(unknown)} (known: {', '.join(VARIANTS)})")
-    args.work = Path(args.work or Path(args.out).parent / "quant_bench_work")
+    # absolute paths: every child runs with --work as its folder
+    args.work = Path(args.work or Path(args.out).parent / "quant_bench_work").resolve()
     args.work.mkdir(parents=True, exist_ok=True)
-    args.data = Path(args.data or args.work / f"batches_{args.seq}x{args.batch}.json")
+    args.data = Path(args.data).resolve() if args.data else args.work / f"batches_{args.seq}x{args.batch}.json"
+    args.model = str(Path(args.model).expanduser().resolve()) if Path(args.model).expanduser().exists() else args.model
     if args.dry_run:
         for name in variants:
             print(" ".join(command(args, name)), flush=True)
