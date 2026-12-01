@@ -235,7 +235,7 @@ def _run_plan(tmp_path, kind="Q4_K_M", mode="", stop_after=None):
         if stop_after is not None:
             await asyncio.sleep(stop_after)
             assert jobs.stop(job.id)
-        for _ in range(500):
+        for _ in range(1500):                                       # 30 s: a loaded machine starts Pythons slowly
             if job.state not in ("waiting", "running"):
                 break
             await asyncio.sleep(0.02)
@@ -245,7 +245,11 @@ def _run_plan(tmp_path, kind="Q4_K_M", mode="", stop_after=None):
     return job, jobs, plan, launched, trashed, done
 
 
-def test_a_run_renames_its_outputs_only_when_complete(tmp_path):
+def test_a_run_renames_its_outputs_only_when_complete(tmp_path, monkeypatch):
+    import engine.llm.loaders.jobs as jobs_module
+
+    # a frozen clock: the run lasts 0 s however loaded the machine is, so it is never kept as a speed measure
+    monkeypatch.setattr(jobs_module, "time", SimpleNamespace(monotonic=lambda: 0.0, time=jobs_module.time.time))
     job, jobs, plan, launched, trashed, done = _run_plan(tmp_path)
     assert job.state == DONE and job.percent == 100 and done == [True] and not trashed
     assert job.outputs == plan["outputs"] and all(Path(p).read_bytes().startswith(b"GGUF") for p in plan["outputs"])
