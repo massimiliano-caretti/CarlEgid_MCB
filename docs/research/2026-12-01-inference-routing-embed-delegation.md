@@ -134,7 +134,7 @@ lost per label (`fork`, `coder`, `brief-writer`) and for the main chat after eac
 
 ## 4. How to run the two queued measurements
 
-Scripts (scratchpad, not versioned): `<scratchpad>/staging_inference/` with `stage.py` (copies this worktree's
+Scripts (scratchpad, not versioned): `<scratchpad>/staging_wf1af230a7_inference/` with `stage.py` (copies this worktree's
 export tree into `./app`, fresh data folder, settings = `config/settings.yaml` with ports 8783-8785, trace always,
 warm-up off, HOME an empty folder; the engine runs through `tests/interface/smoke_engine_child.py`, so it reaches
 loopback only), `client.py` (staging client; checks `/api/chat-active/all` of the live CarlEgid before every turn and
@@ -142,7 +142,7 @@ stops when a chat starts there), `q12.py`, `p320.py` and `run_all.py` (takes `st
 none, waits for a quiet live CarlEgid and for free ports 8783 and 8785, runs each phase under `timeout 1500` on its
 own staging engine and always stops it).
 
-    cd <scratchpad>/staging_inference
+    cd <scratchpad>/staging_wf1af230a7_inference
     ~/miniforge3/envs/chatbot_llm/bin/python -u run_all.py "<this worktree>" q12-ollama q12-llamacpp   # ~16 min
     ~/miniforge3/envs/chatbot_llm/bin/python -u run_all.py "<this worktree>" p320                      # ~20 min
 
