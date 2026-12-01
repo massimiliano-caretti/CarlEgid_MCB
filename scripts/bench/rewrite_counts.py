@@ -7,7 +7,8 @@ Run it on a COPY of a data folder after real use. Every withdrawal or correction
 event ("final_rewrite" with its reason, "edit_claim", "agent_claim"); two places keep it, both read-only here:
 
   task store   every chat space's task_events (kind "decision", its "type" the event kind): every turn, whatever the
-               trace mode
+               trace mode, of the runs it keeps (the last MAX_RUNS_PER_CHAT of each chat: older runs leave with their
+               events, so the rate stays per kept run; read a copy before a long chat rolls over)
   traces       data/traces/<chat>/*.jsonl ("type": "event"): only the turns whose trace was written (agent.trace)
 
 A traced turn is in both, so the two columns are shown side by side, never summed. The rate is per recorded run (the

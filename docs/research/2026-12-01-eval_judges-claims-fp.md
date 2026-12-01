@@ -82,7 +82,8 @@ Every rewrite is logged as a turn event ("final_rewrite" with its reason, "edit_
     python scripts/bench/profile_runs.py --rewrites --data-dir <copy of data> [--json counts.json]
 
 (`scripts/bench/rewrite_counts.py`) counts the events per reason from the task store of every chat space (every
-turn, whatever the trace mode) and from the trace files (traced turns only), side by side, never summed, with the
+turn, whatever the trace mode, of the runs it keeps: the last 60 of each chat, `MAX_RUNS_PER_CHAT`, older runs leave
+with their events) and from the trace files (traced turns only), side by side, never summed, with the
 check of this item named and the rate per recorded run. Dry run on a copy of CarlEgid's data (made with SQLite's
 backup API from a read-only connection, plus a copy of `traces/`; the live folder was not written): 2 recorded runs,
 0 coding, no event of the four checks; the traces hold one `final_rewrite` of another check (named_method_check)
