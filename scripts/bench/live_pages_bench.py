@@ -20,7 +20,9 @@ import argparse
 import json
 import re
 import shutil
+import signal
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -49,6 +51,9 @@ OVERLAY = {
     "agent": {"live_page_reading": True, "chat_search_limit": 3, "trace": "always"},
     "router": {"enabled": False},
     "llamacpp": {"models": []},
+    # the live engine keeps an idle connection to the shared Ollama, which a staging engine reads as another program
+    # using it and waits up to 300 s before loading its model: that wait is not part of a turn here
+    "residency": {"external_wait_s": 0},
     "server": {"artifacts_port": 0, "account_required": False, "https": False},
 }
 WEB_TOOLS = ("web_search", "fetch_webpage", "view_webpage")
@@ -97,13 +102,18 @@ def page_reads(messages: list[dict]) -> list[dict]:
     return reads
 
 
-def turn(client: EngineClient, model: str, question: str) -> dict:
+def turn(client: EngineClient, model: str, question: str, cap_s: float = 0) -> dict:
+    """One question in a new chat; past cap_s (0 = none) the turn is stopped as the chat's Stop button would."""
     conversation = client.create_conversation(model=model)
     body = {"conversation_id": conversation["id"], "message": question, "attachment_ids": [], "model": model,
             "think": False, "language": "en", "computer_access": False, "full_access": False, "plan_mode": False,
             "regenerate": False, "edit_message_id": None}
     answer, tools, errors, asked = [], [], [], []
     started = time.monotonic()
+    watchdog = threading.Timer(cap_s, client.stop, [conversation["id"]]) if cap_s > 0 else None
+    if watchdog is not None:
+        watchdog.daemon = True
+        watchdog.start()
     for event in client.stream_chat(body):
         kind = event.get("type")
         if kind == "token":
@@ -117,7 +127,10 @@ def turn(client: EngineClient, model: str, question: str) -> dict:
             asked.append(name)                     # a staging engine: the web tools are allowed once, nothing else
             decision = "allow_once" if name in WEB_TOOLS else "deny"
             client.post(f"/api/permissions/{event['request_id']}", {"decision": decision})
-    return {"conversation_id": conversation["id"], "wall_s": round(time.monotonic() - started, 2),
+    if watchdog is not None:
+        watchdog.cancel()
+    wall = time.monotonic() - started
+    return {"conversation_id": conversation["id"], "wall_s": round(wall, 2), "stopped": bool(cap_s and wall >= cap_s),
             "answer": "".join(answer)[:600], "tools": tools, "errors": errors, "permission_requests": asked}
 
 
@@ -138,7 +151,7 @@ def measure(client: EngineClient, data_dir: Path, model: str, questions, deadlin
             log(f"stopped before {name}: a chat started on CarlEgid")
             break
         log(f"asking {name}")
-        row = {"name": name, "question": question, **turn(client, model, question)}
+        row = {"name": name, "question": question, **turn(client, model, question, cap_s=left - 15)}
         traces = traces_of(data_dir, row["conversation_id"])
         parts = [trace_stats.split(records) for records in traces]
         row["split"] = {key: round(sum(part[key] for part in parts), 3) for key in trace_stats.SPLIT_KEYS}
@@ -146,7 +159,7 @@ def measure(client: EngineClient, data_dir: Path, model: str, questions, deadlin
                                 for records in traces for record in records)
         row["pages_read"] = page_reads(client.get_conversation(row["conversation_id"]).get("messages") or [])
         rows.append(row)
-        log(f"  {row['wall_s']} s, tools {row['tools']}, pages {[read['outcome'] for read in row['pages_read']]}")
+        log(f"  {row['wall_s']} s{' (stopped at the budget)' if row['stopped'] else ''}, tools {row['tools']}, pages {[read['outcome'] for read in row['pages_read']]}")
     return rows
 
 
@@ -188,13 +201,15 @@ def main(argv: list[str] | None = None) -> int:
     if chats_active():
         print("not started: a chat is in progress on CarlEgid")
         return 2
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(3))      # `timeout`: the staging engine is stopped all the same
     deadline = time.monotonic() + args.budget_s
-    runner = StagingBenchRunner(stage, Path(args.config), [], keep_staging=True, log=print)
+    log = (lambda text: print(text, flush=True))
+    runner = StagingBenchRunner(stage, Path(args.config), [], keep_staging=True, log=log)
     started = datetime.now().isoformat(timespec="seconds")
     try:
         with runner.staging_engine("q3", OVERLAY) as (url, folder, _env, _label):
             client = EngineClient(url, None, timeout=60)
-            rows = measure(client, folder / "data", args.model, QUESTIONS[: args.questions], deadline, print)
+            rows = measure(client, folder / "data", args.model, QUESTIONS[: args.questions], deadline, log)
     except BenchRefused as exc:
         print(f"not measured: {exc}")
         return 2
