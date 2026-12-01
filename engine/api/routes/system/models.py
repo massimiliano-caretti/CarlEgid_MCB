@@ -30,8 +30,9 @@ class ImportRequest(BaseModel):
 
 
 def _visible(models):
-    """Embedding models only serve the memory: you do not chat with them."""
-    return [m.to_dict() for m in models if "embed" not in m.name]
+    """Embedding models only serve the memory: you do not chat with them (bge-m3 too, whose name does not say it: with
+    only the embedding model installed the list was not empty and the first-run model guide never opened)."""
+    return [m.to_dict() for m in models if not m.embedding_only]
 
 
 async def _reachable(services: SettingsView, read):
