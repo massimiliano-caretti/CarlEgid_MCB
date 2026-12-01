@@ -31,6 +31,30 @@ def branch_secret_hits(repo: Path, base: str, branch: str) -> list:
         elif line.startswith("+"):
             buffer.append(line[1:])
     return hits
+
+
+def head_branch(folder: Path) -> str:
+    """
+    The branch checked out in the repository holding `folder`, from its HEAD file ("" when detached or unreadable).
+    A linked worktree's .git is a file naming its git folder.
+    """
+    for candidate in (folder, *folder.parents):
+        marker = candidate / ".git"
+        try:
+            if marker.is_file():
+                line = marker.read_text(encoding="utf-8").strip()
+                if not line.startswith("gitdir:"):
+                    return ""
+                marker = (candidate / line[len("gitdir:"):].strip()).resolve()
+            elif not marker.is_dir():
+                continue
+            head = (marker / "HEAD").read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+        return head[len("ref: refs/heads/"):] if head.startswith("ref: refs/heads/") else ""
+    return ""
+
+
 PUSH_TIMEOUT_S = 300
 
 
@@ -49,6 +73,18 @@ class GitPushTool(Tool):
                        branch=arguments.get("branch") or "(current)", remote=arguments.get("remote") or "origin")
         return msg("Push the branch {branch} to the remote {remote} (visible to everyone with access to the repository)",
                    branch=arguments.get("branch") or "(current)", remote=arguments.get("remote") or "origin")
+
+    def idempotency_arguments(self, arguments: dict, context: ToolContext) -> dict:
+        """
+        The push the run makes whatever the spelling (task_store action_key): its remote and branch named. The current
+        branch is read from the HEAD file (no git process: the key is taken for every push, in the event loop).
+        """
+        branch = str(arguments.get("branch") or "").strip()
+        if not branch:
+            folders = self.target_paths(arguments, context)
+            branch = head_branch(folders[0]) if folders else ""
+        return {**arguments, "remote": str(arguments.get("remote") or "origin").strip(), "branch": branch,
+                "allow_default_branch": bool(arguments.get("allow_default_branch"))}
 
     def call_impact(self, arguments: dict, context: ToolContext):
         """What the permission dialog shows (impact.py): a git remote operation."""

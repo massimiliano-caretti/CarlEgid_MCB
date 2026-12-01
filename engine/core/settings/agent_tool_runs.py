@@ -1,6 +1,7 @@
 """
 Settings of how the tool calls of one model answer run (engine/agents/loop/parallel_calls.py): how many at a time and
-whether file edits may run together. A base class of AgentSettings (agent.py), read as `settings.agent.<name>`.
+whether file edits may run together; which calls of a resumed turn count as repeats of done ones. A base class of
+AgentSettings (agent.py), read as `settings.agent.<name>`.
 """
 
 from __future__ import annotations
@@ -19,6 +20,11 @@ class ToolRunSettings:
     parallel_writes: bool = True
     # The old name of parallel_tools (before 2026-11-06), still read: when set it is the limit
     parallel_read_only_tools: int | None = None
+    # resume_equivalent_actions: a turn resumed after a crash or a shutdown also recognises a side effect done before
+    # the interruption when the model spells it differently ("./app.py" for "app.py", git_push without the branch it
+    # pushed): the call asks with the "already done" warning instead of running again (engine/agents/runs/task_store
+    # action_key; tests/integration/robustness/test_resume_side_effects.py). False = exact repeats only, as before
+    resume_equivalent_actions: bool = True
 
     def parallel_limit(self) -> int:
         """The concurrency limit: the old setting's value when one is set, else parallel_tools."""

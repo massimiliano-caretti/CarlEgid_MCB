@@ -242,7 +242,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         self._trace.tool(call["name"], self._public_arguments(call), result.ok, None if started is None else time.monotonic() - started,
                          len(result.output or ""), denied)
         if self.task_recorder is not None:
-            self.task_recorder.tool_finished(call, result, denied, self._tools.get(call["name"]))
+            # the tool that ran (a hidden one too): its side effect is recorded as done, as its start was
+            self.task_recorder.tool_finished(call, result, denied,
+                                             self._tools.get(call["name"]) or self._hidden_tools.get(call["name"]))
         # A permission the user denied is not a failed attempt: it must not count towards "change strategy"
         # notes or strategy resets (the model is already told not to retry and to propose an alternative)
         if not denied:

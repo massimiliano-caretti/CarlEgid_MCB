@@ -105,6 +105,54 @@ def action_signature(name: str, arguments: Any) -> str:
     return f"{name}:{digest}"
 
 
+PATHS_KEY = "@paths"                     # the call's resolved paths in a canonical action (action_key)
+
+
+def equivalent_actions(settings: Any) -> bool:
+    """agent.resume_equivalent_actions: a resumed turn also recognises a done action spelled differently (action_key)."""
+    return getattr(getattr(settings, "agent", None), "resume_equivalent_actions", False) is True
+
+
+def keys_of(entries: Any, tool: str | None = None) -> set[str]:
+    """
+    The idempotency keys of recorded side effects ({signature: entry}); older entries have none. With `tool`, only
+    that tool's entries (a call of another tool, a read-only one included, computes no key).
+    """
+    values = entries.values() if isinstance(entries, dict) else entries or ()
+    return {entry["key"] for entry in values if isinstance(entry, dict) and entry.get("key")
+            and (tool is None or entry.get("tool") == tool)}
+
+
+def action_key(name: str, arguments: Any, tool: Any = None, context: Any = None) -> str:
+    """
+    The idempotency key of a side-effecting call: the same action whatever its spelling (T40). The schema's defaults
+    fill the absent arguments, the path arguments become the absolute paths the call acts on ("./app.py" and "app.py"
+    are one file) and a tool may name what its run would really use (Tool.idempotency_arguments: git_push's remote and
+    current branch, run_shell without its timeout). Without the tool or its context, or on any error: the exact
+    signature (action_signature). Never raises.
+    """
+    if tool is None or context is None or not isinstance(arguments, dict):
+        return action_signature(name, arguments)
+    try:
+        from engine.tools.framework.call_paths import call_target_paths, flat_path_arguments
+
+        properties = (getattr(tool, "input_schema", None) or {}).get("properties") or {}
+        canonical = {key: spec["default"] for key, spec in properties.items()
+                     if isinstance(spec, dict) and "default" in spec}
+        canonical.update({key: value for key, value in arguments.items() if value is not None})
+        paths = sorted(str(path) for path in call_target_paths(tool, canonical, context))
+        own = getattr(tool, "idempotency_arguments", None)
+        if callable(own):
+            canonical = own(canonical, context)
+        names = {*(getattr(tool, "path_arguments", ()) or ()), *flat_path_arguments(tool, canonical)}
+        canonical = {key: value for key, value in canonical.items() if key not in names}
+        canonical[PATHS_KEY] = paths
+        return action_signature(name, canonical)
+    except Exception as exc:                      # a malformed call: the exact signature, as before
+        logger.debug("Idempotency key of %s not computed: %s", name, exc)
+        return action_signature(name, arguments)
+
+
 def stack_summary(exc: BaseException, frames: int = 6) -> str:
     """The last frames of a traceback, compact (shown on the Run page)."""
     lines = traceback.format_exception(type(exc), exc, exc.__traceback__)

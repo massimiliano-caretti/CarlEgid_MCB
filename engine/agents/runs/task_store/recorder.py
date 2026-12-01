@@ -18,8 +18,10 @@ from engine.agents.runs.task_store.common import (
     _edit_texts,
     _read,
     _test_results,
+    action_key,
     action_signature,
     count_changes,
+    equivalent_actions,
     is_side_effect,
     logger,
     short_json,
@@ -151,6 +153,13 @@ class TaskRecorder:
         except Exception as exc:
             logger.debug("Tool start not recorded: %s", exc)
 
+    def _key(self, name: str, arguments: dict, tool) -> dict:
+        """{"key": the call's idempotency key} with agent.resume_equivalent_actions on ({} off: entries as before)."""
+        services = getattr(self.context, "services", None)
+        if not equivalent_actions(getattr(services, "settings", None)):
+            return {}
+        return {"key": action_key(name, arguments, tool, self.context)}
+
     def side_effect_starting(self, call: dict, tool) -> None:
         """
         Written durably BEFORE a side-effecting call runs (tool, arguments hash, started_at): a crash while it runs
@@ -163,7 +172,7 @@ class TaskRecorder:
             arguments = call.get("arguments") or {}
             self.pending_side_effects[call.get("id") or name] = {
                 "tool": name, "arguments": short_json(arguments), "signature": action_signature(name, arguments),
-                "started_at": utc_now_iso()}
+                **self._key(name, arguments, tool), "started_at": utc_now_iso()}
             self._extra["pending_side_effects"] = list(self.pending_side_effects.values())
             self.checkpoint()
         except Exception as exc:
@@ -214,7 +223,8 @@ class TaskRecorder:
                         failing=list(run.failing[:8]) if run else [], summary=output.strip().splitlines()[0][:200] if output.strip() else "")
         if side_effect and not denied:
             entry = {"tool": name, "arguments": short_json(arguments), "signature": action_signature(name, arguments),
-                     "ok": ok, "result": output[:MAX_OUTPUT_HEAD], "at": utc_now_iso()}
+                     **self._key(name, arguments, tool), "ok": ok, "result": output[:MAX_OUTPUT_HEAD],
+                     "at": utc_now_iso()}
             self.side_effects = (self.side_effects + [entry])[-MAX_SIDE_EFFECTS:]
             self._extra["side_effects"] = list(self.side_effects)
             self.checkpoint()                    # written at once: a crash must not forget an action already done

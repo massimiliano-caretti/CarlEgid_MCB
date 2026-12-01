@@ -112,18 +112,29 @@ class ToolBookkeepingMixin:
         return saving_long_outputs(folder, tool_name)
 
     def _repeats_completed_action(self, call: dict) -> bool:
-        """Exact repeat of a side-effecting action already done before an interruption (resume turns)."""
-        if not self.completed_actions:
-            return False
-        from engine.agents.runs.task_store import action_signature
-        return action_signature(call["name"], call.get("arguments")) in self.completed_actions
+        """Repeat of a side-effecting action already done before an interruption (resume turns)."""
+        return self._repeats_recorded(call, self.completed_actions)
 
     def _repeats_unknown_action(self, call: dict) -> bool:
-        """Exact repeat of a side-effecting action that was running when the engine stopped (outcome unknown)."""
-        if not self.unknown_outcome_actions:
+        """Repeat of a side-effecting action that was running when the engine stopped (outcome unknown)."""
+        return self._repeats_recorded(call, self.unknown_outcome_actions)
+
+    def _repeats_recorded(self, call: dict, recorded: dict) -> bool:
+        """
+        The call is one of the recorded actions: the same arguments, or (agent.resume_equivalent_actions) the same
+        action spelled differently, e.g. "./app.py" for "app.py" or git_push without the branch it pushed (T40).
+        """
+        if not recorded:
             return False
-        from engine.agents.runs.task_store import action_signature
-        return action_signature(call["name"], call.get("arguments")) in self.unknown_outcome_actions
+        from engine.agents.runs.task_store import action_key, action_signature, equivalent_actions, keys_of
+        if action_signature(call["name"], call.get("arguments")) in recorded:
+            return True
+        keys = keys_of(recorded, call["name"]) if equivalent_actions(self._services.settings) else set()
+        if not keys:
+            return False
+        tool = self._tools.get(call["name"]) or self._hidden_tools.get(call["name"]) \
+            or self._services.tools.get(call["name"])
+        return action_key(call["name"], call.get("arguments"), tool, self._ctx) in keys
 
     def _repeat_warning(self, call: dict, default: str) -> str:
         """Warning of the permission dialog for an action of an interrupted turn repeated exactly."""
