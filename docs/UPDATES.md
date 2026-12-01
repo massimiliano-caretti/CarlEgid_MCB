@@ -196,7 +196,10 @@ lists, because the installed copies would refuse it.
   `NOT verified (...)`.
 - **The installer** (`install.sh`, `Install CarlEgid.command`, `Install CarlEgid.cmd`) checks the newest commit of the
   copy before it does anything and shows the key's fingerprint. A copy that does not verify is refused. A copy
-  unpacked from a zip cannot be checked: the installer says so and goes on.
+  unpacked from a zip cannot be checked: the installer says so and goes on. A new copy has no earlier file to trust,
+  so the installer checks it against the `config/allowed_signers` it was downloaded with: the check is a proof only
+  when the fingerprint it shows is the one you wrote down. Once your key is published, an installer that shows no
+  `Release signature:` line at all means that file was emptied: do not install that copy.
 - What they need: git 2.34 or newer and `ssh-keygen` from OpenSSH 8.2 or newer. Git for Windows includes both. Only a
   key listed in the file counts (`gpg.minTrustLevel=fully`), whatever the computer's own git settings say.
 
@@ -219,10 +222,15 @@ whose newest commits are not signed.
 ### Changing or losing the key
 
 - **A new key, the old one still at hand:** add the new key's line to `config/allowed_signers` in a release signed
-  with the old key. The copies then trust both keys. Remove the old line later, in a release signed with the new one.
+  with the old key. The copies then trust both keys. Remove the old line later, in a release signed with the new one,
+  and only after every copy has taken the release that added the new key: a copy checks the newest commit against
+  its own file, so a copy that jumps straight to a head signed with the new key, without having taken that release
+  first, refuses it (on such a copy, read its commit list and run `carlegid update --allow-unsigned` once).
 - **The key lost or stolen:** create a new key and put its line in place of the old one. That release cannot be
   verified by the copies, so on each copy read its commit list and run `carlegid update --allow-unsigned` once. After
-  that, the copies trust only the new key.
+  that, the copies trust only the new key. The push check refuses that push too, because GitHub's file still lists
+  only the old key: this is the one push to make with `git push --no-verify`, after checking that the only problem
+  it reports is the signature.
 - **Switching the check off:** remove every key line from `config/allowed_signers`, in a signed release.
 
 ## Going back by hand
