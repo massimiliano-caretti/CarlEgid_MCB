@@ -7,7 +7,7 @@ External programs that read document formats Python cannot: every one is optiona
   calibre       ebook-convert: MOBI / AZW3 compressed with HUFF/CDIC, LIT, LRF, eReader PDB, RB, SNB, TCR, PML, AZW4,
                 DjVu, CHM (fallback): converted to EPUB, then read by the EPUB reader
   mupdf         mutool draw -F txt: XPS / OXPS (and MOBI, FB2, CBZ as a fallback), one text file per page
-  djvulibre     djvutxt: the text layer of DjVu documents
+  djvulibre     djvutxt: the text layer of DjVu documents, page by page (djvutxt -detail=page)
   readpst       Outlook .pst / .ost converted to one mbox per folder (engine/formats/pim/mbox.py)
   7z            CHM help files are extracted by the safe extractor (engine/tools/files/inspect.py) with 7-Zip
 
@@ -352,7 +352,15 @@ def mutool_pages(path: Path, work: Path, max_pages: int) -> list[str]:
 
 
 def djvu_pages(path: Path, work: Path) -> list[str]:
-    """Text layer of a DjVu document, one string per page (djvutxt separates the pages with form feeds)."""
+    """
+    Text layer of a DjVu document, exactly one string per page ("" for a page without a text layer).
+
+    The plain output of djvutxt cannot be used for this: it separates the pages with form feeds but writes nothing at
+    all for a page without a text layer (checked with DjVuLibre 3.5.28), so every page after a blank or image-only
+    page got the number of the page before it. `djvutxt -detail=page` writes one S-expression per page instead,
+    `()` for a page without text (djvu_page_texts); the plain form-feed split stays as the fallback for an output
+    that is not in that form.
+    """
     program = find_program("djvulibre")
     if program is None:
         raise FormatUnavailable(missing_message(("djvulibre",), path.suffix.lower()))
@@ -360,6 +368,72 @@ def djvu_pages(path: Path, work: Path) -> list[str]:
     out = work / "out"
     out.mkdir(parents=True, exist_ok=True)
     target = out / "text.txt"
-    run_program([program, str(source), str(target)], work, timeout_s=conversion_timeout(source), readable=[source])
-    text = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else ""
-    return text.split("\f")
+    run_program([program, "-detail=page", str(source), str(target)], work, timeout_s=conversion_timeout(source),
+                readable=[source])
+    data = target.read_bytes() if target.is_file() else b""
+    if not data.strip():
+        return []
+    pages = djvu_page_texts(data)
+    if pages is not None:
+        return pages
+    pages = data.decode("utf-8", errors="replace").split("\f")
+    return pages[:-1] if len(pages) > 1 and pages[-1].strip() == "" else pages
+
+
+_SEXPR_ESCAPES = {ord("n"): b"\n", ord("t"): b"\t", ord("r"): b"\r", ord("f"): b"\f", ord("b"): b"\b",
+                  ord("v"): b"\v", ord("a"): b"\a"}
+
+
+def _sexpr_string(data: bytes, index: int) -> tuple[str, int]:
+    """The S-expression string starting after the quote at index - 1; (text, index after the closing quote)."""
+    out = bytearray()
+    while index < len(data):
+        byte = data[index]
+        if byte == 0x22:                                                   # closing "
+            return out.decode("utf-8", errors="replace"), index + 1
+        if byte == 0x5C and index + 1 < len(data):                         # backslash escape
+            following = data[index + 1]
+            digits = data[index + 1:index + 4]
+            if len(digits) == 3 and all(0x30 <= d <= 0x37 for d in digits):   # \ooo: one byte (djvutxt -escape)
+                out.append(int(digits, 8) & 0xFF)
+                index += 4
+                continue
+            out += _SEXPR_ESCAPES.get(following, bytes([following]))     # \n \t ... or the character itself (\" \\)
+            index += 2
+            continue
+        out.append(byte)
+        index += 1
+    raise ValueError("unterminated string")
+
+
+def djvu_page_texts(data: bytes) -> list[str] | None:
+    """
+    The pages of `djvutxt -detail=page`: one top-level expression per page, `(page x0 y0 x1 y1 "text")` or `()` for
+    a page without a text layer; the strings of an expression joined by new lines. None when data is not that form.
+    """
+    pages: list[str] = []
+    index, depth, strings = 0, 0, []
+    try:
+        while index < len(data):
+            byte = data[index]
+            if byte == 0x22:
+                if depth == 0:
+                    return None
+                text, index = _sexpr_string(data, index + 1)
+                strings.append(text)
+                continue
+            if byte == 0x28:                                                   # (
+                depth += 1
+            elif byte == 0x29:                                                 # )
+                depth -= 1
+                if depth < 0:
+                    return None
+                if depth == 0:
+                    pages.append("\n".join(strings))
+                    strings = []
+            elif depth == 0 and not chr(byte).isspace():
+                return None                                                    # plain text, not an S-expression
+            index += 1
+    except ValueError:
+        return None
+    return pages if depth == 0 and pages else None
