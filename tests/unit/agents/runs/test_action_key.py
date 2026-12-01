@@ -94,6 +94,8 @@ def test_keys_are_recorded_only_with_the_switch_on(services, tmp_path):
     done = store.state(run_id)["side_effects"][0]
     assert done["key"] and done["signature"] == ts.action_signature("write_file", call["arguments"])
     assert ts.keys_of({done["signature"]: done}) == {done["key"]} and ts.keys_of([{"signature": "s"}]) == set()
+    assert ts.keys_of({done["signature"]: done}, "write_file") == {done["key"]}
+    assert ts.keys_of({done["signature"]: done}, "read_file") == set()     # another tool's call computes no key
 
     services.settings.agent.resume_equivalent_actions = False
     recorder.side_effect_starting({"id": "c2", "name": "write_file", "arguments": {"path": "b.txt"}}, write)

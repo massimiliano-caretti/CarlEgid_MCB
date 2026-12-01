@@ -113,10 +113,14 @@ def equivalent_actions(settings: Any) -> bool:
     return getattr(getattr(settings, "agent", None), "resume_equivalent_actions", False) is True
 
 
-def keys_of(entries: Any) -> set[str]:
-    """The idempotency keys of recorded side effects ({signature: entry}); older entries have none."""
+def keys_of(entries: Any, tool: str | None = None) -> set[str]:
+    """
+    The idempotency keys of recorded side effects ({signature: entry}); older entries have none. With `tool`, only
+    that tool's entries (a call of another tool, a read-only one included, computes no key).
+    """
     values = entries.values() if isinstance(entries, dict) else entries or ()
-    return {entry["key"] for entry in values if isinstance(entry, dict) and entry.get("key")}
+    return {entry["key"] for entry in values if isinstance(entry, dict) and entry.get("key")
+            and (tool is None or entry.get("tool") == tool)}
 
 
 def action_key(name: str, arguments: Any, tool: Any = None, context: Any = None) -> str:

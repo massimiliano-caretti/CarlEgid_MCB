@@ -129,7 +129,7 @@ class ToolBookkeepingMixin:
         from engine.agents.runs.task_store import action_key, action_signature, equivalent_actions, keys_of
         if action_signature(call["name"], call.get("arguments")) in recorded:
             return True
-        keys = keys_of(recorded) if equivalent_actions(self._services.settings) else set()
+        keys = keys_of(recorded, call["name"]) if equivalent_actions(self._services.settings) else set()
         if not keys:
             return False
         tool = self._tools.get(call["name"]) or self._hidden_tools.get(call["name"]) \
