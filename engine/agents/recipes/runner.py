@@ -124,7 +124,7 @@ async def model_note(services, definition, model: str | None) -> str:
         return ""
     from engine.llm.catalogue.model_router import AUTO_MODEL
 
-    if model and model != AUTO_MODEL:
+    if model and model != AUTO_MODEL and model != definition.model:     # the same model chosen: it does run it
         return msg("settings.goose_model {name} not used: the model chosen for this run is {model}",
                    name=definition.model, model=model)
     from engine.agents.custom.turn import agent_model
@@ -253,6 +253,10 @@ async def run_recipe(chat_runner, services, rendered: RenderedRecipe, *, user_id
     if on_conversation is not None:
         on_conversation(conversation["id"])
     yield stream_events.status(msg("Recipe: {title}", title=recipe.title)).to_sse()
+    # what the recipe file asked and CarlEgid does not use (unknown keys, goose_provider, response...): only the web
+    # page's validation showed it, so `carlegid run --recipe` and a scheduled run ran without a word about it (T34)
+    for note in recipe.report:
+        yield stream_events.status(note).to_sse()
     for note in definition.ignored:
         yield stream_events.status(note).to_sse()
     note = await model_note(services, definition, model)
