@@ -5,8 +5,8 @@ Deterministic first (no model call):
   - the run did not finish (step limit, stuck, model errors);
   - an empty report;
   - files it produced that do not exist or are empty, absolute paths its report cites that do not exist;
-  - a run with nothing to show: its report refuses, asks back or only promises, or it made no tool call on a task that
-    needs one (engine/agents/delegation/no_work.py);
+  - a run with nothing to show: its report refuses, asks back or only promises, or it made no tool call (or only failed
+    ones) on a task that needs one (engine/agents/delegation/no_work.py);
   - a domain agent ("numbers come from your tools, never made up") whose report gives several decimal numbers while
     none of its computing tools succeeded and it read no source (a figure quoted from a page is not made up);
   - a success criterion of the Intent Contract naming a file type that the DELEGATED TASK also names, and that the
@@ -133,7 +133,8 @@ def deterministic_problems(outcome: SpecialistOutcome, *, criteria: list[str] | 
     if not (outcome.report or "").strip():
         problems.append("the report is empty")
     if outcome.status == FINISHED:
-        problems += no_work_problems(outcome.report, outcome.tool_calls, task, attachments, pictures_read)
+        problems += no_work_problems(outcome.report, outcome.tool_calls, task, attachments, pictures_read,
+                                     outcome.failed_calls)
     problems += _file_problems(outcome.files, outcome.report)
     if (numbers_must_be_computed and outcome.computed is False and not outcome.sourced
             and len(DECIMAL.findall(outcome.report or "")) >= MIN_UNCOMPUTED_NUMBERS):

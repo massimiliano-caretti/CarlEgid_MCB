@@ -81,6 +81,22 @@ def test_the_outcome_says_done_but_not_accepted():
     assert "nothing here was found or confirmed" in outcome.header()
 
 
+@pytest.mark.parametrize("report", [
+    "The file could not be read because permission was denied, so there is nothing to summarise.",
+    "Unable to read the file. The permission to read it was denied by the user.",
+    "Summary: the report describes the quarterly results.",              # made up after the failed read
+])
+def test_only_failed_calls_on_a_task_that_needs_tools(report):
+    """Staging 2026-12-01: a denied read of a missing file, then these reports, were accepted as COMPLETE."""
+    task = "Read the file /nonexistent/report.txt and summarise it."
+    outcome = SpecialistOutcome("researcher", report, tool_calls=1, failed_calls=1)
+    problems = deterministic_problems(outcome, task=task)
+    assert problems == ["all its 1 tool call(s) failed on a task that needs its tools: nothing here was searched, "
+                        "read or confirmed"]
+    assert no_work_problems(report, 2, task, failed_calls=1) == []          # one call worked: judged as before
+    assert no_work_problems(report, 1, "Explain what a summary is", failed_calls=1) == []   # reasoning: no tool needed
+
+
 def test_a_real_question_to_the_user_is_not_judged():
     outcome = SpecialistOutcome("legal", "Could you please tell me the date?", status=QUESTION)
     assert deterministic_problems(outcome, task="calcola il termine") == []
