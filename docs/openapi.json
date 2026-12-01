@@ -2366,6 +2366,35 @@
     "title": "ArtifactSource",
     "type": "object"
    },
+   "ArtifactTodo": {
+    "additionalProperties": true,
+    "description": "The owner's \"What is left\" page refreshed from TODO_LIST.md (engine/assistant/artifacts/todo_page.py).",
+    "properties": {
+     "artifact": {
+      "$ref": "#/components/schemas/Artifact"
+     },
+     "changed": {
+      "title": "Changed",
+      "type": "boolean"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "items": {
+      "title": "Items",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "artifact",
+     "changed",
+     "created",
+     "items"
+    ],
+    "title": "ArtifactTodo",
+    "type": "object"
+   },
    "ArtifactVersion": {
     "additionalProperties": true,
     "properties": {
@@ -23591,6 +23620,18 @@
     "title": "TestBody",
     "type": "object"
    },
+   "TodoBody": {
+    "properties": {
+     "language": {
+      "default": "",
+      "maxLength": 16,
+      "title": "Language",
+      "type": "string"
+     }
+    },
+    "title": "TodoBody",
+    "type": "object"
+   },
    "TokenBody": {
     "properties": {
      "token": {
@@ -27860,6 +27901,57 @@
      }
     },
     "summary": "Set Policy",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifact-todo": {
+   "post": {
+    "operationId": "refresh_todo_api_artifact_todo_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/TodoBody"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactTodo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Refresh Todo",
     "tags": [
      "artifacts"
     ]

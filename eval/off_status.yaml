@@ -91,6 +91,7 @@ presence.tone_from_text: {status: opt-in by design, item: reads hurry / tirednes
 presence.tone_from_voice: {status: off until a dependency is installed, item: needs parselmouth; opt-in}
 electronics.parts_lookup: {status: opt-in by design, item: online lookup}
 interface.html_preview_network: {status: opt-in by design, item: network access of previews}
+interface.artifact_list_guess: {status: waiting for its A/B, item: "tracker kind (2026-12-01): artifact turns that name a list and no other kind", on_when: "the local model makes the asked list as a tracker in at least 8 of 10 live requests and no request that named another kind changes"}
 interface.camera_keep_frames: {status: opt-in by design, item: keeps camera frames in the history (privacy)}
 
 # Measured and not adopted, with no setting of their own (their code is kept where it was measured).

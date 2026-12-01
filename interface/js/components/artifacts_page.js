@@ -15,10 +15,12 @@
  *             full screen (artifact_viewer.js; another account's: artifact_shared.js), closing it comes back here
  *
  * The list is GET /api/artifacts?scope=everything|mine|with_me&kind=&q=&pinned= (read again when an artifact changes).
+ * The owner's + menu also has "What is left in CarlEgid": TODO_LIST.md as his one list artifact, refreshed and opened
+ * (POST /api/artifact-todo, engine/assistant/artifacts/todo_page.py).
  * Leaving: a chat picked in the sidebar, New chat, or an address that is not #/artifacts restores the chat.
  */
 
-import { currentLocale, t } from "../i18n/index.js";
+import { currentLanguage, currentLocale, t } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
@@ -74,6 +76,9 @@ function dismissTip() {
   tipClosed = true;
   try { localStorage.setItem(TIP_KEY, "1"); } catch (_) { /* not kept: it comes back next time */ }
 }
+
+/** True for the owner of CarlEgid (an admin account, or this computer with nobody signed in). */
+const isOwner = () => appState.get("config")?.access?.owner !== false;
 
 /** True for another account's artifact (Shared with you). @param {any} item */
 const sharedItem = (item) => Boolean(item?.shared_with_me || item?.is_owner === false);
@@ -136,6 +141,15 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     renderEntries();
     announceChange({ id: artifact.id });
   };
+  const whatIsLeft = async () => {
+    try {
+      const done = await artifactsApi.refreshTodo(client, currentLanguage());
+      showToast(done?.changed ? t("The list is up to date: {count} items", { count: done.items })
+        : t("Nothing changed in the list since the last time"));
+      announceChange({ id: done?.artifact?.id });
+      if (done?.artifact?.id) openArtifact(done.artifact);
+    } catch (error) { showToast(t("The list could not be read: {error}", { error: error.message }), { error: true }); }
+  };
   const linkToken = (artifact) => (artifact.role ? "" : (/\/@([A-Za-z0-9_-]{16,200})\//.exec(artifact.share_url || "") || [])[1] || "");
   const cardMenu = (artifact, anchor) => artifactMenu(anchor, sharedItem(artifact) ? [
     { label: t("Open"), icon: LUCIDE.eye, run: () => openArtifact(artifact) },
@@ -165,6 +179,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     { label: t("Ask CarlEgid in a chat"), icon: LUCIDE.messageSquarePlus, run: () => startChatWith(newArtifactRequest()) },
     { label: t("Open a shared link"), icon: LUCIDE.link, run: openLink },
     { label: t("Connect a connector"), hint: t("Live data for an interactive artifact"), icon: LUCIDE.plug, run: () => connect() },
+    isOwner() ? { label: t("What is left in CarlEgid"), hint: t("The to-do list as a page to filter"), icon: LUCIDE.listTodo, run: whatIsLeft } : null,
   ], t("New"));
 
   // ---------------------------------------------------------------- drawing

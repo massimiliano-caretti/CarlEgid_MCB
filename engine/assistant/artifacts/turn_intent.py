@@ -55,6 +55,11 @@ KIND_WORDS: tuple[tuple[str, re.Pattern], ...] = tuple((kind, re.compile(words))
     ("page", r"pagin[ae]|\bpages?\b|\bhtml\b|página|\bseite\b|страниц|网页|页面|ページ|sito|website|site web|sitio"),
 ))
 WEAK_DASHBOARD = re.compile(r"\bdati\b|\bdata\b|données|\bdatos\b|\bdados\b|\bdaten\b|данны|数据|データ")
+# A list (the tracker kind): only when nothing above matched, and only with interface.artifact_list_guess on (a turn
+# with no kind before; "una pagina con una checklist" stays a page)
+LIST_WORDS = re.compile(r"\btracker\b|check-?list|lista di controllo|cose da fare|\bto-?do\b|\blist[ae]\b|"
+                        r"\belenc[oh]i?\b|\blists?\b|\bliste\b|\bbacklog\b|choses à faire|cosas por hacer|"
+                        r"aufgabenliste|checkliste|списк|чек-лист|待办|清单|列表|リスト")
 
 # A request that computes on given data keeps the code tools (it still ends with artifact_publish)
 COMPUTE = re.compile(r"analizz|analy[sz]|analys|an[aá]lis|auswert|анализ|分析|\bfile\b|fichier|archivo|arquivo|"
@@ -95,6 +100,8 @@ FORMATS = {
     "svg": "content = one <svg viewBox=...> element, inline styles, no script.",
     "code": "content = the code only (or files=[{\"path\": \"snippet.py\", \"content\": ...}] to name the language).",
     "voice": "content = the text to read aloud; an optional first line 'voice: <name>'.",
+    "tracker": "content = Markdown: '## Group' headings, then one item per line: '1. text', '- [ ] text', '- [x] text' "
+               "(done); marks ⬜ to do, ⚠️ to verify, ❓ waiting, 🚫 on hold; 'ID — text' gives an item an id.",
     "page": "content = one HTML page with inline CSS and JS, nothing external.",
 }
 
@@ -112,16 +119,18 @@ LIVE_FORMAT = ("Live data of a connector: a line 'source: s connector=<name> ope
                "with source=s (agg=count to count rows).")
 
 
-def guess_kind(text: str) -> str | None:
-    """The artifact kind the words of the message name (KIND_WORDS order), "dashboard" for data words alone, else
-    None."""
+def guess_kind(text: str, lists: bool = False) -> str | None:
+    """The artifact kind the words of the message name (KIND_WORDS order), "dashboard" for data words alone, then
+    (lists: interface.artifact_list_guess, or a kind the model wrote) "tracker" for list words, else None."""
     lowered = str(text or "").lower()
     found = [kind for kind, words in KIND_WORDS if words.search(lowered)]
     if found and found[0] == "svg" and not SVG_STRONG.search(lowered):     # "slide con illustrazioni": a deck
         found = [kind for kind in found if kind in PICTURE_KINDS] or found
     if found:
         return found[0]
-    return "dashboard" if WEAK_DASHBOARD.search(lowered) else None
+    if WEAK_DASHBOARD.search(lowered):
+        return "dashboard"
+    return "tracker" if lists and LIST_WORDS.search(lowered) else None
 
 
 def asks_pictures(text: str) -> bool:
@@ -162,9 +171,9 @@ def chosen_kind(kind_hint: Any) -> str | None:
 
 
 def for_turn(user_text: str, coding: bool, attachments: int = 0, kind_hint: Any = None,
-             plan: bool = False) -> dict[str, Any] | None:
+             plan: bool = False, lists: bool = False) -> dict[str, Any] | None:
     """{kind, compute} when the message names an artifact and the turn is not a coding turn, or when the composer
-    picked a kind (kind_hint, never in a plan turn), else None."""
+    picked a kind (kind_hint, never in a plan turn), else None. lists: list words make a tracker (guess_kind)."""
     lowered = str(user_text or "").lower()
     compute = bool(attachments) or bool(COMPUTE.search(lowered))
     chosen = chosen_kind(kind_hint)
@@ -175,7 +184,7 @@ def for_turn(user_text: str, coding: bool, attachments: int = 0, kind_hint: Any 
                 **(pictures if chosen in PICTURE_KINDS else {})}
     if coding or not ARTIFACT_INTENT.search(lowered):
         return None
-    kind = guess_kind(lowered)
+    kind = guess_kind(lowered, lists)
     return {"kind": kind, "compute": compute, **(live if kind == "dashboard" else {}),
             **(pictures if kind in PICTURE_KINDS else {})}
 

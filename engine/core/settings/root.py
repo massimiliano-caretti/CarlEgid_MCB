@@ -277,6 +277,10 @@ class InterfaceSettings:
     # blocks every load and request, so a page written by the model cannot send the chat's data out. true = allowed
     # (CDN scripts, web fonts, remote images); the canvas also has a per-preview switch
     html_preview_network: bool = False
+    # An artifact asked for in the chat whose words name a list (lista, elenco, checklist, cose da fare...) and no
+    # other kind is made as a tracker (a long numbered list as a page to filter, docs/ARTIFACTS.md §5); false = such a
+    # turn names no kind, as before. artifact_publish(kind="lista" / "tracker") works either way
+    artifact_list_guess: bool = False
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

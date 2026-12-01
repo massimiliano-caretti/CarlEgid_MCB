@@ -12,7 +12,8 @@ A self-contained page with an id, a title, a one-line description, a short icon 
 its files:
 
   kind       page (HTML) · document (Markdown rendered as a styled page) · slides (a deck) · dashboard (data + charts)
-             · design (a free canvas of shapes)            — the kinds of §5; "page" is the default
+             · design (a free canvas of shapes) · tracker (a long numbered list to filter) — the kinds of §5; "page" is
+             the default
   files      the entry file (index.html, or index.md for a document) plus supporting files (CSS, JS, JSON data,
              images, fonts) served next to it under relative paths
   versions   every publish is a new immutable version (number, time, author: "assistant" | "user" | "page", a short
@@ -174,6 +175,8 @@ Each artifact's own chat (migration step 18, chats.py): artifact_chats(artifact_
   PUT    /api/artifacts/{id}/link             {shared_version?, embed?, embed_origins?}
   PUT    /api/artifacts/{id}/folder           {folder}
   POST   /api/artifacts/{id}/copy             {title?, key?}: Save a copy
+  POST   /api/artifact-todo                   {language?}: the owner's "What is left" list (owner only, §5 tracker;
+                                              routes/files/artifact_todo.py) -> {artifact, changed, created, items}
   A member gets GET {id} / files / source / diff / export (role viewer+), PUT / restore / assets (editor), 403 below
   his role, 404 for anything of the owner's; DELETE /api/artifacts/shared/{id} also leaves a membership.
   Comments, the database and the runtime: §4.
@@ -327,6 +330,11 @@ refusing (kinds/lenient.py: a whole file in ``` fences, // and /* */ comments, t
   whiteboard   board.txt / the content: "title: ...", "note: ...", "note pink: ...", "box: ...", "circle: ...",
                "text: ...", "arrow: A -> B" (by text or #n; a name never listed gets a note), "line: A -- B",
                "- item" (a note), "## Section" (a new row); laid out on a grid by kinds/board_text.py
+  tracker      tracker.md / the content: "# Title", a paragraph (the summary), "## Part", "### Phase", "#### Section",
+               "*a note*", one item per line "1. text" / "- text" / "- [ ] text" / "- [x] text", a mark (⬜ ⚠️ ❓ 🚫 ✅)
+               or "[word]" for the status, "ID — text" for an id (only a code: UNS-1, I213 A2, PI12 / PI13); a line
+               under an item continues it. Kept as tracker.md (the source later `edits` change); a valid tracker.json
+               wins over it. The bare string items and the short keys n / s / t / sec of a JSON list are read too
 When a source cannot be used the kind answers at most 3 short problems naming the file and line
 ("sheet.json line 4 column 12: Expecting ',' delimiter").
 
@@ -369,6 +377,28 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              .png (headless browser, else CarlEgid's built-in rasterizer)
   code       one source file snippet.<ext> of any language, line numbers (never copied) and highlighting; export the
              file as written (source) and .html
+  tracker    ("Lista", kinds/tracker.py + tracker_text.py; 2026-12-01) a long numbered list as a page to scan and
+             filter: a to-do list, a release board, a reading list, hundreds of lines. tracker.json {title, summary,
+             source, items [{number, status, id, text, part, phase, section}], notes [{at: a heading, "" = the top,
+             text}], legend [{key, label, color}]} or tracker.md (Markdown, below). The page is drawn by the kind and
+             escaped (works without its script): title and one-line summary, a big total, one stacked bar per part
+             split by status, status chips with their counts that filter (several at once), a search over the text,
+             the id and the number (the number exactly) with highlights, a sticky index of parts and phases with live
+             counts on a wide window (folded under a "Contents" button under 900 px), the list with hanging numbers,
+             status tags and `code` inline; light / dark from the shared tokens; works at 400 px. Statuses: open (to
+             do) · verify (to verify) · waiting (waiting for you) · hold (on hold) · done, or any short word with its
+             own label and colour (ink, green, blue, grey, orange, amber, pink, violet, red, teal or #hex, checked);
+             the default labels come translated in the page (page_text.py island), the given ones as written. The
+             script (assets/tracker.js) never makes markup from text: highlights are DOM nodes. Exports .html, .json
+             (the cleaned data), .md (Markdown that reads back to the same items), .csv (one row per item).
+             The owner's "What is left in CarlEgid" (todo_page.py): TODO_LIST.md read as scripts/dev/todo_renumber.py
+             numbers it (the `## N.` parts only, phases ###, sections ####, italic notes, items ⬜ ⚠️ ❓ 🚫; a ✅ line
+             is left out) and published as ONE tracker artifact per account (its id in <data_dir>/artifact_todo.json,
+             backed up), a new version (label "TODO_LIST.md") only when the list changed, made again if deleted; the
+             items stay as written, only the title and the summary follow the interface language. Artifacts page,
+             + > What is left in CarlEgid (owner only) -> POST /api/artifact-todo, then the page opens.
+             scripts/dev/todo_artifact.py builds the same data and page offline (--out DIR) and --check compares the
+             items with todo_renumber.py's.
 The libraries are pinned files of the engine (engine/assistant/artifacts/kinds/vendor/, VENDOR.md: versions, sha256,
 licenses), never a CDN: a rendered version carries them under _vendor/, loaded by relative <script src> (the
 artifact's own files, allowed by the CSP). They are the same bytes at every publish, so the content-addressed store
@@ -438,7 +468,10 @@ block of ops, or one fenced block of the whole source that keeps the artifact re
 titles, the sheet's header row); anything else is left as it is.
 
 An artifact asked for by name (assistant/artifacts/turn_intent.py; not in coding turns, not with an artifact open):
-the kind is guessed from the words (8 languages), a short note names the one artifact_publish call and the kind's
+the kind is guessed from the words (8 languages; a list — lista, elenco, checklist, cose da fare... — is a tracker
+only when no other kind is named and interface.artifact_list_guess is on, OFF until its live A/B; artifact_publish
+with kind "tracker" / "lista" / "elenco" / "checklist" works either way, and the fallback publishes a list of three
+items or more written in the answer when a tracker was asked for), a short note names the one artifact_publish call and the kind's
 simple format, and the code / file tools that a 9B model used instead (run_python, write_file, create_spreadsheet,
 create_document, generate_image for an svg...) are left out of the turn and cannot be brought back by name or
 find_tools, unless the request computes on given data (an attachment, "analizza", a file name). An answer with no
@@ -455,7 +488,8 @@ shown to the model as CSV with its formulas and written back as content.
   the sidebar, New chat or another address brings the chat back. A serif heading; the pill tabs All | Yours | Shared
   with you and, on the same row, four bare icon buttons (artifact_home_bar.js): search (an inline field), filter (a
   popover: kind, pinned only, sort), list / grid view (remembered in the browser) and + (a blank of any kind, From an
-  example, Import a file, Ask in a chat, Open a shared link, Connect a connector). A one-time tip, dismissible. "Create
+  example, Import a file, Ask in a chat, Open a shared link, Connect a connector; the owner also What is left in
+  CarlEgid, §5 tracker). A one-time tip, dismissible. "Create
   something new": six coloured tiles with our own dot-grid texture (Documents, Presentations, Spreadsheet, Design,
   Data, Whiteboard; a kind the engine does not store yet is dim, GET /api/artifacts/kinds) and a "+" tile with the
   other kinds; a tile makes a blank (POST /api/artifacts {kind, title} without files: the kind's blank, else the
