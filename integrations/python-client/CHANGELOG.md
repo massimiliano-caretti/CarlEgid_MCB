@@ -7,6 +7,11 @@ form and the version that drops the old one (carlegid_sdk/compat.py). The versio
 
 ## Unreleased
 
+- `TurnResult` (carlegid_sdk/turn_result.py): what one turn did, from its stream and its Run page: files changed,
+  diff, tests run, resources (wall time, tokens, model seconds, the peak VRAM the caller sampled), trace names, events;
+  a value the engine did not report is `None`, never 0. `await client.measure(prompt)` runs a turn and returns it;
+  `client.last_events` keeps the raw events of the last turn. `carlegid_client.CarlEgidClient.download(path)` reads a
+  file route (a trace file) as bytes.
 - Notebooks: `repeatable(options, seed=42)` sends the turn's `seed` (engine: every model call of the turn samples with
   it); `await trace(transport, chat, name="latest")` returns a `TraceView` of the turn trace without its prompts (one
   row per model call, tool and event: time, model or name, seconds, tokens, seed), shown as a table in Jupyter.

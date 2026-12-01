@@ -1,6 +1,11 @@
 """
 Talking to the engine during the coding benchmark (scripts/bench/run_coding_bench.py): the streamed turn with its time
 budget, the Run page data and traces, the raw-model baseline, rollback and the v1 task run.
+
+Two transports (--transport, RunOptions.transport): "httpx" (the default, the reference path below) and "sdk"
+(scripts/bench/coding_bench_sdk.py: the same requests through carlegid_sdk, the turn's TurnResult kept in its
+artifacts). Both count the stream and read the Run page with the same functions (count_event, log_event,
+numbers_from_view), so a row does not depend on the transport (tests/tooling/test_bench_transports.py).
 """
 
 from __future__ import annotations
@@ -56,6 +61,47 @@ def _compact_event(event: dict) -> dict | None:
     return {"type": kind}
 
 
+def new_turn_stats() -> dict:
+    return {"steps": 0, "tool_calls": 0, "tool_errors": 0, "tools": {}, "errors": [], "timed_out": False,
+            "permissions": 0, "turn_stats": None}
+
+
+def count_event(stats: dict, event: dict) -> bool:
+    """Adds one stream event to the turn's stats; True for a permission request the caller must approve (once)."""
+    kind = event.get("type")
+    if kind == "message_start":
+        stats["steps"] += 1
+    elif kind == "tool_call":
+        stats["tool_calls"] += 1
+        stats["tools"][event.get("name")] = stats["tools"].get(event.get("name"), 0) + 1
+    elif kind == "tool_result" and not event.get("ok", True):
+        stats["tool_errors"] += 1
+    elif kind == "permission_request":
+        stats["permissions"] += 1
+        return True
+    elif kind == "error":
+        stats["errors"].append(event.get("message") or event.get("text") or str(event))
+    elif kind == "activity" and event.get("turn"):
+        stats["turn_stats"] = event["turn"]
+    return False
+
+
+def log_event(events_log: list[dict] | None, event: dict, last_phase: tuple | None) -> tuple | None:
+    """The compact event with its time into events_log (activity only when its phase changes); the new last phase."""
+    if events_log is None:
+        return last_phase
+    compact = _compact_event(event)
+    if compact is None:
+        return last_phase
+    if event.get("type") == "activity":
+        phase = (compact.get("phase"), compact.get("detail"), compact.get("label"))
+        if phase == last_phase and "turn" not in compact:
+            return last_phase
+        last_phase = phase
+    events_log.append({"t": round(time.time(), 3), **compact})
+    return last_phase
+
+
 def stream_turn(client: httpx.Client, base: str, body: dict, *, budget_s: float | None = None,
                 events_log: list[dict] | None = None) -> dict:
     """
@@ -63,8 +109,7 @@ def stream_turn(client: httpx.Client, base: str, body: dict, *, budget_s: float 
     errors. With budget_s the turn is stopped (POST /api/chat/<id>/stop) when it runs longer.
     events_log receives compact events with their time (activity events only when the phase changes).
     """
-    stats = {"steps": 0, "tool_calls": 0, "tool_errors": 0, "tools": {}, "errors": [], "timed_out": False,
-             "permissions": 0, "turn_stats": None}
+    stats = new_turn_stats()
     conversation_id = body.get("conversation_id")
     timers: list[threading.Timer] = []
     open_response: list[httpx.Response] = []
@@ -103,31 +148,9 @@ def stream_turn(client: httpx.Client, base: str, body: dict, *, budget_s: float 
                     event = json.loads(line[5:])
                 except ValueError:
                     continue
-                kind = event.get("type")
-                if kind == "message_start":
-                    stats["steps"] += 1
-                elif kind == "tool_call":
-                    stats["tool_calls"] += 1
-                    stats["tools"][event.get("name")] = stats["tools"].get(event.get("name"), 0) + 1
-                elif kind == "tool_result" and not event.get("ok", True):
-                    stats["tool_errors"] += 1
-                elif kind == "permission_request":
-                    stats["permissions"] += 1
+                if count_event(stats, event):
                     client.post(f"{base}/api/permissions/{event['request_id']}", json={"decision": "allow_once"})
-                elif kind == "error":
-                    stats["errors"].append(event.get("message") or event.get("text") or str(event))
-                elif kind == "activity" and event.get("turn"):
-                    stats["turn_stats"] = event["turn"]
-                if events_log is not None:
-                    compact = _compact_event(event)
-                    if compact is None:
-                        continue
-                    if kind == "activity":
-                        phase = (compact.get("phase"), compact.get("detail"), compact.get("label"))
-                        if phase == last_phase and "turn" not in compact:
-                            continue
-                        last_phase = phase
-                    events_log.append({"t": round(time.time(), 3), **compact})
+                last_phase = log_event(events_log, event, last_phase)
     except httpx.TimeoutException as exc:             # the engine never answered: the row is check_not_run, not a failure
         stats["errors"].append(f"{type(exc).__name__}: {exc}")
         stats["read_timeout"] = True
@@ -160,10 +183,38 @@ def collect_run_data(client: httpx.Client, base: str, conversation_id: str, arti
     The Run page data of the turn (task store) and its trace files, saved in `artifacts`; returns the numbers of
     the result row: tokens, model time, fix rounds, verification findings, stop status.
     """
-    numbers = dict(hygiene.EMPTY_NUMBERS)
     runs = _get_json(client, f"{base}/api/runs/{conversation_id}") or {}
     stored = [r for r in (runs.get("runs") or []) if r.get("source") == "store"] if isinstance(runs, dict) else []
     view = _get_json(client, f"{base}/api/runs/{conversation_id}/run/{stored[-1]['id']}") if stored else None
+    numbers = numbers_from_view(view, artifacts)
+    traces = _get_json(client, f"{base}/api/traces/{conversation_id}")
+    if isinstance(traces, list) and artifacts is not None:
+        for item in traces:
+            name = str(item.get("name") or "")
+            if not TRACE_NAME.match(name):
+                continue
+            try:
+                response = client.get(f"{base}/api/traces/{conversation_id}/{name}", timeout=60)
+            except httpx.HTTPError:
+                continue
+            if response.status_code == 200:
+                save_trace(artifacts, name, response.content)
+                numbers["trace_files"] += 1
+    return numbers
+
+
+TRACE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.jsonl$")
+
+
+def save_trace(artifacts: Path, name: str, content: bytes) -> None:
+    folder = artifacts / "traces"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(content)
+
+
+def numbers_from_view(view: dict | None, artifacts: Path | None) -> dict:
+    """The numbers of the result row from the Run page (EMPTY_NUMBERS without one); the page saved as run.json."""
+    numbers = dict(hygiene.EMPTY_NUMBERS)
     if isinstance(view, dict):
         summary = view.get("summary") or {}
         state = view.get("state") or {}
@@ -194,21 +245,6 @@ def collect_run_data(client: httpx.Client, base: str, conversation_id: str, arti
             numbers["claims"] = {key: claims.get(key) for key in ("supported", "unsupported", "contradicted")}
         if artifacts is not None:
             (artifacts / "run.json").write_text(json.dumps(view, ensure_ascii=False, default=str), encoding="utf-8")
-    traces = _get_json(client, f"{base}/api/traces/{conversation_id}")
-    if isinstance(traces, list) and artifacts is not None:
-        folder = artifacts / "traces"
-        for item in traces:
-            name = str(item.get("name") or "")
-            if not re.match(r"^[A-Za-z0-9_.-]+\.jsonl$", name):
-                continue
-            try:
-                response = client.get(f"{base}/api/traces/{conversation_id}/{name}", timeout=60)
-            except httpx.HTTPError:
-                continue
-            if response.status_code == 200:
-                folder.mkdir(parents=True, exist_ok=True)
-                (folder / name).write_bytes(response.content)
-                numbers["trace_files"] += 1
     return numbers
 
 
@@ -235,6 +271,49 @@ def false_done(claimed_done: bool | None, passed: bool) -> bool | None:
     return None if claimed_done is None else bool(claimed_done) and not passed
 
 
+class HttpxEngine:
+    """The reference transport (--transport httpx): the bench's own httpx calls, unchanged."""
+
+    def __init__(self, client: httpx.Client, base: str):
+        self.client, self.base = client, base
+
+    def create_chat(self, temporary: bool = True) -> str:
+        return self.client.post(f"{self.base}/api/conversations", json={"temporary": temporary}).json()["id"]
+
+    def set_code_folder(self, conversation_id: str, folder: Path) -> None:
+        self.client.patch(f"{self.base}/api/conversations/{conversation_id}",
+                          json={"code_folder": str(folder)}).raise_for_status()
+
+    def enable_trace(self, conversation_id: str) -> None:
+        hygiene.enable_trace(self.client, self.base, conversation_id)
+
+    def stream_turn(self, body: dict, **options) -> dict:
+        return stream_turn(self.client, self.base, body, **options)
+
+    def collect_run_data(self, conversation_id: str, artifacts: Path | None, **_measured) -> dict:
+        return collect_run_data(self.client, self.base, conversation_id, artifacts)
+
+    def answers(self, conversation_id: str) -> list[dict]:
+        return scenarios.answers(self.client, self.base, conversation_id)
+
+    def rollback_check(self, conversation_id: str, work_dir: Path, before: dict[str, str]) -> bool | None:
+        return rollback_check(self.client, self.base, conversation_id, work_dir, before)
+
+    def delete(self, conversation_id: str) -> None:
+        hygiene.delete_conversation(self.client, self.base, conversation_id)
+
+    def delete_v1(self, conversation_id: str) -> None:
+        self.client.delete(f"{self.base}/api/conversations/{conversation_id}")
+
+
+def engine_for(client: httpx.Client, base: str, transport: str = "httpx"):
+    """The engine calls of a task: HttpxEngine, or the SDK's (coding_bench_sdk.SdkEngine) with transport "sdk"."""
+    if transport == "sdk":
+        import coding_bench_sdk
+        return coding_bench_sdk.engine(base)
+    return HttpxEngine(client, base)
+
+
 def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, artifacts: Path,
                  options: RunOptions, keep_conversation: bool = False) -> tuple[dict, dict, float, float]:
     """
@@ -242,13 +321,12 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
     unless keep_conversation (the caller grades first, checks the rollback and deletes it: stats["conversation_id"]).
     The peak RAM / VRAM of the machine during the turn go to stats["peak_ram_mb"] / ["peak_vram_mb"].
     """
-    spec = task.spec
+    spec, engine = task.spec, engine_for(client, base, options.transport)
     # a temporary chat writes no measure (engine/core/temporary_scope.keeps_nothing): --keep-measures opens an ordinary
     # one, deleted after all the same, so a staging engine's tool_call_stats.json and speeds grow (T13)
-    conversation = client.post(f"{base}/api/conversations", json={"temporary": not options.keep_measures}).json()
-    conversation_id = conversation["id"]
-    client.patch(f"{base}/api/conversations/{conversation_id}", json={"code_folder": str(work_dir)}).raise_for_status()
-    hygiene.enable_trace(client, base, conversation_id)          # every bench turn is traced (Ollama durations too)
+    conversation_id = engine.create_chat(temporary=not options.keep_measures)
+    engine.set_code_folder(conversation_id, work_dir)
+    engine.enable_trace(conversation_id)                         # every bench turn is traced (Ollama durations too)
     body = {"conversation_id": conversation_id, "message": scenarios.prompt_for(options.scenario, spec["prompt"].strip()),
             "model": options.model,
             "full_access": True, "computer_access": True, "effort": options.effort, "freeze_memory": options.freeze_memory,
@@ -268,9 +346,10 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
     events: list[dict] = [{"t": round(time.time(), 3), "type": "bench_start", "task": task.key, "budget_s": budget}]
     started = time.monotonic()
     sampler = ResourceSampler().start()
+    # the second client of the concurrent scenario is another person's: it stays a plain httpx client on any transport
     second = scenarios.ConcurrentClient(base, stream_turn).start() if options.scenario == "concurrent" else None
     try:
-        stats = stream_turn(client, base, body, budget_s=budget, events_log=events)
+        stats = engine.stream_turn(body, budget_s=budget, events_log=events)
         if second:
             stats["concurrent"] = second.finish()
         walls = [round(time.monotonic() - started, 1)]
@@ -278,13 +357,13 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
             if stats.get("read_timeout"):
                 break
             begun = time.monotonic()
-            turn = stream_turn(client, base, {**body, "message": text}, budget_s=budget, events_log=events)
+            turn = engine.stream_turn({**body, "message": text}, budget_s=budget, events_log=events)
             walls.append(round(time.monotonic() - begun, 1))
             scenarios.merge_turn(stats, turn)
             stats.setdefault("turn_prompt_tokens", []).append((turn.get("turn_stats") or {}).get("prompt_tokens"))
         if len(walls) > 1:
             stats["turn_walls_s"] = walls
-            stats["follow_up_answers"] = scenarios.answers(client, base, conversation_id)
+            stats["follow_up_answers"] = engine.answers(conversation_id)
         if options.scenario == "delegation":
             stats["delegations"] = scenarios.delegations(stats.get("tools"))
     finally:
@@ -294,11 +373,12 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
         (artifacts / "events.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False, default=str) + "\n"
                                                         for e in events), encoding="utf-8")
     stats["peak_ram_mb"], stats["peak_vram_mb"] = stats_peaks
-    run_numbers = collect_run_data(client, base, conversation_id, artifacts)
+    run_numbers = engine.collect_run_data(conversation_id, artifacts, wall_s=round(elapsed, 1),
+                                          peak_vram_mb=stats["peak_vram_mb"])
     if keep_conversation:
         stats["conversation_id"] = conversation_id
         return stats, run_numbers, elapsed, budget
-    hygiene.delete_conversation(client, base, conversation_id)
+    engine.delete(conversation_id)
     return stats, run_numbers, elapsed, budget
 
 
@@ -365,15 +445,15 @@ def rollback_check(client: httpx.Client, base: str, conversation_id: str, work_d
 
 def run_task(client: httpx.Client, base: str, task_dir: Path, run_dir: Path, model: str,
              freeze_memory: bool = True, constrained_recovery: bool | None = None,
-             harness_profile: str | None = None) -> dict:
+             harness_profile: str | None = None, transport: str = "httpx") -> dict:
     """One v1 task (unchanged behaviour: copy in data/bench/runs/<run>/<name>, no git history)."""
     spec = yaml.safe_load((task_dir / "task.yaml").read_text())
     work_dir = run_dir / task_dir.name
     shutil.copytree(task_dir / "repo", work_dir)
-    conversation = client.post(f"{base}/api/conversations", json={"temporary": True}).json()
-    patched = client.patch(f"{base}/api/conversations/{conversation['id']}", json={"code_folder": str(work_dir)})
-    patched.raise_for_status()
-    hygiene.enable_trace(client, base, conversation["id"])            # every bench turn is traced, v1 included
+    engine = engine_for(client, base, transport)
+    conversation = {"id": engine.create_chat()}
+    engine.set_code_folder(conversation["id"], work_dir)
+    engine.enable_trace(conversation["id"])                           # every bench turn is traced, v1 included
     body = {"conversation_id": conversation["id"], "message": spec["prompt"], "model": model, "full_access": True,
             "computer_access": True, "freeze_memory": freeze_memory, "autonomous": True}
     if constrained_recovery is not None:
@@ -381,15 +461,15 @@ def run_task(client: httpx.Client, base: str, task_dir: Path, run_dir: Path, mod
     if harness_profile:
         body["harness"] = harness_profile
     started = time.monotonic()
-    stats = stream_turn(client, base, body)
+    stats = engine.stream_turn(body)
     elapsed = time.monotonic() - started
-    numbers = collect_run_data(client, base, conversation["id"], None)
+    numbers = engine.collect_run_data(conversation["id"], None)
     reason, unanswered = hygiene.stop_reason(stats, numbers), bool(stats.get("read_timeout"))
     for key in ("timed_out", "permissions", "turn_stats"):
         stats.pop(key, None)
     stray = hygiene.remove_stray_files(work_dir, owned=True)          # the bench's own copy: listed, then removed
     passed, output = (False, hygiene.UNANSWERED_OUTPUT) if unanswered else run_hidden_checks(task_dir, work_dir)
-    client.delete(f"{base}/api/conversations/{conversation['id']}")
+    engine.delete_v1(conversation["id"])
     not_run = unanswered or output == HIDDEN_TIMED_OUT
     return {"task": task_dir.name, "title": spec["title"], "passed": passed, "seconds": round(elapsed), "model": model,
             **stats, "check_output": output, "freeze_memory": freeze_memory, "stop_reason": reason, "stray_files": stray,

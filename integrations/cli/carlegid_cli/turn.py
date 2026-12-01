@@ -40,6 +40,8 @@ class TurnOptions:
 
 @dataclass
 class TurnResult:
+    """What the terminal needs of a turn. A script that measures a turn (files changed, diff, tests run,
+    resources) uses the SDK's TurnResult instead (integrations/python-client/carlegid_sdk/turn_result.py)."""
     conversation_id: str | None = None
     text: str = ""
     error: str | None = None

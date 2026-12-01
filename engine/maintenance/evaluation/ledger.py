@@ -40,13 +40,18 @@ def commit() -> str:
     return f"{head}-dirty" if head and _git("status", "--porcelain", "--untracked-files=no") else head
 
 
-def _digest_files(paths) -> str:
+def digest_named(items) -> str:
+    """The short digest of (file name, content) pairs in order: what environment()["requirements"] records (the
+    evaluation package computes it from a commit's files, scripts/release/eval_package.py)."""
     sha = hashlib.sha256()
-    for path in paths:
-        if path.is_file():
-            sha.update(path.name.encode())
-            sha.update(path.read_bytes())
+    for name, content in items:
+        sha.update(name.encode())
+        sha.update(content)
     return sha.hexdigest()[:16]
+
+
+def _digest_files(paths) -> str:
+    return digest_named((path.name, path.read_bytes()) for path in paths if path.is_file())
 
 
 def environment() -> dict:

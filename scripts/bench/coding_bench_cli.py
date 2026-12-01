@@ -57,6 +57,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--keep-measures", action="store_true",
                         help="v2 / micro: ordinary chats instead of temporary ones, so the engine keeps its measures "
                              "(tool_call_stats.json, speeds); for a staging engine (deleted after all the same)")
+    parser.add_argument("--transport", choices=("httpx", "sdk"), default="httpx",
+                        help="how the bench talks to the engine: httpx (default, the reference) or sdk (carlegid_sdk; "
+                             "the same rows, plus turn.json with the SDK's TurnResult in each task's artifacts)")
     parser.add_argument("--html", type=Path, metavar="FILE", help="write a small HTML report of this run (summaries + tasks)")
     parser.add_argument("--compare-only", action="store_true",
                         help="with --baseline: compare the latest run of --label (default: the latest run) without running")

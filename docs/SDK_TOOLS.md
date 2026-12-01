@@ -56,3 +56,37 @@ Test the tool's logic directly, then one stdio round trip as CarlEgid does it: s
 `initialize`, the `notifications/initialized` notification and `tools/list`, and check the answers (the generated
 Python and TypeScript tests do exactly this). For a server registered with `--url`, Settings > Connectors >
 Diagnose shows the handshake, the tool list and the timing.
+
+## 5. Measure a turn: TurnResult
+
+A benchmark or a script that needs more than the answer reads the turn's `TurnResult`
+(integrations/python-client/carlegid_sdk/turn_result.py), built from the turn's stream and the engine's own record
+of it (the Run page, `GET /api/runs/{chat}/run/{run}`, and the trace list, `GET /api/traces/{chat}`):
+
+```python
+from carlegid_sdk import CarlEgidClient, CarlEgidOptions
+
+async with CarlEgidClient(CarlEgidOptions(cwd="~/project", permission_mode="accept_edits")) as client:
+    result = await client.measure("Make the failing test pass")
+    result.files_changed      # ["calc.py"]
+    result.diff               # the turn's patches, one unified diff after another
+    result.tests              # the last test run: {"command": "pytest -q", "passed": 4, "failed": 0, "ok": True}
+    result.resources          # {"wall_s", "prompt_tokens", "eval_tokens", "model_seconds", "peak_vram_mb"}
+    result.traces, result.events, result.run   # trace file names, the raw events, the Run page
+```
+
+| Field | From | When the engine did not report it |
+|---|---|---|
+| `text`, `error` | the stream (as `ResultMessage`) | `""`, `None` |
+| `run_id`, `status` | the chat's last run recorded by the task store | `None` |
+| `files_changed` | the run state's `files_changed`, else the paths of its patch events | `[]` |
+| `diff` | the run timeline's `patch` events | `""` |
+| `tests`, `test_runs` | the run timeline's `test` events (command, passed, failed, ok) | `None`, `[]` |
+| `resources` tokens / model seconds | the run summary when it recorded model calls, else the stream's activity numbers | `None`, never 0 |
+| `resources.peak_vram_mb` | the caller (`measure(prompt, peak_vram_mb=...)`): the engine does not send it | `None` |
+| `traces` | `GET /api/traces/{chat}`; `turn_result.trace_file()` reads one as bytes | `None` |
+
+`turn_result.collect(transport, chat_id, events)` builds the same result for a turn read some other way. The coding
+benchmark uses it with `python scripts/bench/run_coding_bench.py --transport sdk`: the same rows as the default
+httpx transport (tests/tooling/test_bench_transports.py), plus a `turn.json` with the `TurnResult` in each task's
+artifacts.

@@ -81,14 +81,11 @@ call, prompt / prefill / prefix-cache tokens, prefill and generation seconds, nu
 the baseline run of the same start (another setup: NOT COMPARABLE, never a regression).
 
 Environment: each result line records the machine state at the start of the task (free VRAM, other GPU compute
-processes, load average, models loaded in Ollama), so runs disturbed by other GPU jobs are visible afterwards.
-The benchmark refuses to start while other GPU compute processes exist unless --allow-busy-gpu is given.
-
+processes, load average, models loaded in Ollama); the run refuses to start beside other GPU jobs (--allow-busy-gpu).
 Code: this file is the entry point (one task of the v2 / external suites, fixture integrity, main); the parts live in
 coding_bench_env (machine state, harness version), coding_bench_tasks (suites, working copies, constraints),
 coding_bench_grading (hidden checks, mutants, external suites), coding_bench_turns (the engine turn, the v1 task),
-coding_bench_results (results file, baseline comparison, summaries) and coding_bench_cli (arguments); every name
-stays importable from run_coding_bench.
+coding_bench_sdk (--transport sdk), coding_bench_results (results, baseline, summaries), coding_bench_cli (arguments).
 """
 
 from __future__ import annotations
@@ -129,12 +126,11 @@ from coding_bench_tasks import (  # noqa: F401
 from coding_bench_grading import (  # noqa: F401
     CHECK_TIMEOUT_S, HIDDEN_TIMED_OUT, TIMED_OUT_MARK, run_hidden_checks, count_failures, _check_env, _run,
     _timed_out, _placeholders, _test_command, install_hidden, grade_mutation, run_suite_check, grade_task, RunOptions,
-    prepare_task, grade_any, quality_extras,
-)
+    prepare_task, grade_any, quality_extras)
 from coding_bench_turns import (  # noqa: F401
     STOP_GRACE_S, _compact_event, stream_turn, _lines_until_closed, _get_json, collect_run_data, _count_by,
     save_changes_diff, false_done, _engine_turn, _raw_turn, _minimal_turn, shell_command_count, rollback_check, run_task,
-)
+    engine_for)
 from coding_bench_results import (  # noqa: F401
     INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, TIME_MIN_REPEATS, load_results, latest_run_rows, _by_task,
     _skipped_tasks, harness_of, harness_changes, compare_runs, format_comparison, gate_fails, gate_exit_code, _median,
@@ -175,8 +171,9 @@ def run_suite_task(client: httpx.Client, base: str, task: Task, work_dir: Path, 
     extras["peak_ram_mb"], extras["peak_vram_mb"] = stats.pop("peak_ram_mb", None), stats.pop("peak_vram_mb", None)
     conversation_id = stats.pop("conversation_id", None)
     if conversation_id:
-        extras["rollback_ok"] = rollback_check(client, base, conversation_id, work_dir, before)   # after the grading
-        hygiene.delete_conversation(client, base, conversation_id)
+        engine = engine_for(client, base, options.transport)
+        extras["rollback_ok"] = engine.rollback_check(conversation_id, work_dir, before)   # after the grading
+        engine.delete(conversation_id)
     turn = stats.pop("turn_stats") or {}
     extras["timing"] = trace_timing(artifacts / "traces", elapsed)    # live record numbers (AR-33 b)
     constraints = grade["constraints"]
@@ -420,7 +417,8 @@ def main() -> None:
                          constrained_recovery=None if args.constrained_recovery is None else args.constrained_recovery == "on",
                          harness_profile=args.harness_profile, scenario=args.scenario,
                          keep_measures=args.keep_measures,
-                         blueprints=None if args.blueprints is None else args.blueprints == "on")
+                         blueprints=None if args.blueprints is None else args.blueprints == "on",
+                         transport=args.transport)
     tool_name = args.tool_name or (answers.stem if answers is not None else None)
     harness = harness_version()                       # what produced these rows (compared with the baseline's)
     hardware = hardware_fingerprint()                 # the machine they were measured on (M1: never compared across)
@@ -455,7 +453,7 @@ def main() -> None:
                         target_dir = run_dir if args.repeat == 1 else run_dir / f"r{attempt}"
                         target_dir.mkdir(parents=True, exist_ok=True)
                         result = run_task(client, base, task.path, target_dir, args.model, args.freeze_memory,
-                                          options.constrained_recovery, options.harness_profile)
+                                          options.constrained_recovery, options.harness_profile, options.transport)
                     else:
                         result = run_suite_task(client, base, task, work_root / f"{task.id.replace('/', '__')}{suffix}",
                                                 run_dir / task.suite / f"{task.id.replace('/', '__')}{suffix}", options)

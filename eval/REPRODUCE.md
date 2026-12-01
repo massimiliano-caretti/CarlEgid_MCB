@@ -21,9 +21,29 @@ commit and model digests; a different machine is fine: the plans' thresholds are
 | l5-area-paths | one checked end-to-end path per area (AREAS v1) | `python bench/latency/area_paths.py --plan v1 --model M` | the engine running |
 | l5-area-paths-v2 | every area's checked path, per profile (the profile and the doctor read first) | `python bench/latency/area_paths.py --model M`, once per `features.profile` (minimal, coding, full) | the engine running (https; CARLEGID_AUTHORITY / CARLEGID_ENGINE when not the repository's own) |
 | l6-soak | 72 h of mixed use, memory and file handles flat | `python bench/latency/soak.py --model M --hours 72 --pid PID` | the engine running (Linux) |
+| l2-prepare-share | the share of an easy coding turn spent before the first file read, and whether skipping it loses tasks | `python scripts/bench/run_coding_bench.py --suite micro --repeat 5 --model M` (each row records the seconds of every phase) | the engine running, a free GPU; the difficulty-"gated" condition has no switch in this commit: only the "full" arm can be run |
+| l6-faults | a dropped stream, a restart mid coding turn, two chats at once, a 30-turn session: nothing left hanging | `python bench/latency/faults.py --model M --runs 5` | the engine running; the restart scenario only when no other turn is active |
+| l7-documents | questions on private documents, CarlEgid vs Open WebUI on the same models | `python scripts/bench/run_rag_bench.py --embedding-model E --answer-model M` (CarlEgid); `python scripts/bench/run_rag_bench.py --export-fixtures DIR --export-questions FILE`, then `python scripts/bench/openwebui_answers.py --docs DIR --questions FILE --model M --out ANSWERS` and `--score-answers ANSWERS` (Open WebUI) | Ollama with both models; Open WebUI running with an API key |
+| blueprints-ab | whether a blueprint makes coding turns better at an acceptable cost (paired, interleaved, resumable) | `python scripts/bench/blueprints_ab.py run --model M`, then `python scripts/bench/blueprints_ab_report.py` | the engine running, a free GPU, the bench/suite_v2 toolchains |
+| lrn-0-baselines | baselines of a learning faculty (weights frozen) on invented tasks | none in this commit: its harness was removed with the features it measures; the plan stays committed for its digest | - |
+| lrn-3-skills | a skill learned with feedback on a driving simulator | none in this commit, as lrn-0-baselines | - |
 
 From a clean checkout, without any model, `python -m pytest tests/tooling/test_reproduce_commands.py` checks that
-every command above exists.
+every command above exists and that every committed plan has its row.
+
+## Build the package
+
+`python scripts/release/eval_package.py --model NAME=DIGEST` freezes everything a rerun needs into one archive, from
+one commit (default HEAD; a tree with uncommitted changes is refused unless `--allow-dirty`): the plans, the task
+and case sets (eval/, bench/suite_micro, bench/suite_v2, bench/rag_qa), the public result summaries, this page, every
+script it names and the script modules they import, and a MANIFEST.json with the commit, the plan digests (the ones
+every result stores), the digests of requirements/ (also as the ledger computes them), the model digests and the
+Python / OS of the build. `--read-models` reads a bare `--model NAME`'s digest from `ollama show --modelfile`
+(nothing is pulled). It writes dist/eval-package-<version>.tar.gz and dist/SHA256SUMS; nothing is uploaded. The
+engine itself is not in the package: rerun with CarlEgid checked out at the manifest's commit.
+
+`python scripts/release/eval_package.py --verify dist/eval-package-<version>.tar.gz` checks a received package: every
+file against the manifest, every plan against its digest.
 
 ## Rules a rerun keeps
 

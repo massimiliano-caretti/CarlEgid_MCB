@@ -217,6 +217,12 @@ compare({("qwen3", "plain"): r1, ("qwen3", "tree"): r2})   # a table (text, and 
 A `ResultMessage` shows itself as HTML in Jupyter. `carlegid_sdk.runs` reads a chat's runs, one run's record, its
 checkpoints (and restores one) and its worktree state through the typed routes.
 
+`await client.measure(prompt)` runs one turn and returns its `TurnResult` (carlegid_sdk/turn_result.py): the answer,
+`files_changed`, `diff`, `tests` (the last test run: command, passed, failed, ok) and `test_runs`, `resources`
+(wall seconds, prompt / eval tokens and model seconds of the recorded calls, the peak VRAM you pass), the trace
+names and the raw events. What the engine did not report is `None`, never 0. `turn_result.collect(transport, chat,
+events)` builds it for a turn read some other way (the coding benchmark's `--transport sdk` does).
+
 ### Own tools (a program of their own, registered in CarlEgid)
 
 The custom tools above live as long as the script. A tool CarlEgid keeps is its own MCP server, made and

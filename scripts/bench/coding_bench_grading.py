@@ -297,6 +297,7 @@ class RunOptions:
     blueprints: bool | None = None             # blueprints A/B: True / False for every turn, None = agent.blueprints
     scenario: str | None = None                # P2-10: delegation | concurrent | turns30 (coding_bench_scenarios.py)
     keep_measures: bool = False                # ordinary chats, not temporary: the engine keeps its measures (T13)
+    transport: str = "httpx"                   # httpx (reference) | sdk: the engine calls through carlegid_sdk
 
 
 def quality_extras(task: Task, work_dir: Path, diff_path: Path, python: Path | None, env: dict | None = None) -> dict:
