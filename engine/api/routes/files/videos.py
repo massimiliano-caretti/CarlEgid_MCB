@@ -4,7 +4,8 @@ Video actions started from the interface (buttons on the video attachments of th
   POST /api/videos/extend      continues a video from its last frame (one or more chained prompts)
   POST /api/videos/audio       adds a soundtrack (music / ambience / narration) to a video
   GET  /api/videos/jobs/{id}   state and progress of the job
-  POST /api/videos/jobs/{id}/resume   resumes a job cut by a crash or a shutdown: an extension starts from its first
+  POST /api/videos/jobs/{id}/resume   resumes a job cut by a crash or a shutdown, or an extension that failed after
+                               some of its steps (ComfyUI killed or out of memory): an extension starts from its first
                                missing step (the steps already done are files on disk), a soundtrack starts again
 
 Generating video takes minutes, so the work runs as a background job: the interface polls it,
@@ -150,7 +151,9 @@ def _start_job(services: EngineServices, conversation: dict, user_id: str | None
             _notify_job(services, job, conversation)
         finally:
             job.pop("_task", None)
-            if journal and job["state"] != "running":      # cancelled by a shutdown: stays journaled (interrupted)
+            if journal and job["state"] == "error":        # steps already done: resumable from the first missing one
+                journal.fail_job(job["id"], job.get("error") or "")
+            elif journal and job["state"] != "running":    # cancelled by a shutdown: stays journaled (interrupted)
                 journal.finish_job(job["id"])
 
     _prune_jobs()

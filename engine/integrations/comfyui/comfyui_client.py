@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 
 POLL_INTERVAL_S = 1.5
 FALLBACK_STATUS_INTERVAL_S = 20
+SERVER_GONE_S = 60                  # nothing listens on ComfyUI's port this long: it ended (killed, crashed,
+                                    # out of memory) and the prompt is lost with it (a restart forgets its queue)
 OUTPUT_KEYS = ("images", "gifs", "videos", "animated", "audio")
 
 
@@ -150,15 +152,18 @@ class ComfyUIClient:
         return response.json()["prompt_id"]
 
     async def wait_for_outputs(self, prompt_id: str, timeout_s: float, on_progress=None,
-                               node_types: dict[str, str] | None = None) -> list[dict[str, Any]]:
+                               node_types: dict[str, str] | None = None, ended=None) -> list[dict[str, Any]]:
         """
         Waits for the end of the execution and returns the list of produced files.
         Real progress (steps, time left) comes from the WebSocket events;
         completion is checked by polling /history (it works even without WebSocket).
+        A ComfyUI that stopped (its port refuses connections) fails the wait at once when `ended()` says the process
+        CarlEgid started has exited, else after SERVER_GONE_S: never a wait until timeout_s for a prompt that is gone.
         """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout_s
         started = loop.time()
+        refused_since: float | None = None
         tracker = ProgressTracker(self._base_url, self._client_id, prompt_id, node_types or {}, on_progress) if on_progress else None
         tracker_task = asyncio.create_task(tracker.run()) if tracker else None
         try:
@@ -166,7 +171,14 @@ class ComfyUIClient:
                 while loop.time() < deadline:
                     try:
                         response = await client.get(f"{self._base_url}/history/{prompt_id}")
+                        refused_since = None
                         entry = response.json().get(prompt_id) if response.status_code == 200 else None
+                    except httpx.ConnectError as exc:
+                        refused_since = loop.time() if refused_since is None else refused_since
+                        if (ended is not None and ended()) or loop.time() - refused_since >= SERVER_GONE_S:
+                            raise ComfyUIError("ComfyUI stopped during the generation (its process ended or it no "
+                                               "longer answers): this step was lost and must be generated again") from exc
+                        entry = None
                     except (httpx.TransportError, ValueError) as exc:
                         # ComfyUI busy on the GPU (slow answer) or restarting its socket: the generation goes on,
                         # polled again until the deadline instead of being reported as failed
