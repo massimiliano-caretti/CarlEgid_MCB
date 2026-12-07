@@ -5750,8 +5750,8 @@
     "boundary": "3D printing (filament and resin), slicing, G-code and CNC machining at the machine, feeds and speeds included",
     "can_call": [],
     "dependencies": {
-     "chars": 7066,
-     "sha256": "ac19011c7a76f29c61f54629f16503df103a7bb6cff5965a37d7b02ba3c84262"
+     "chars": 7152,
+     "sha256": "a654c60c27966849938f1f3814acd90861132b31fb18804485ed790d8e0daa24"
     },
     "description": "3D printing (filament FDM and resin MSLA) and CNC machining expert: print time, filament and cost from G-code, slicing with the user's profiles, mesh checks, orientation, supports, repair and splitting, materials and drying, calibration (e-steps, flow, temperature / pressure-advance towers, shrinkage, resin exposure), print defects, Klipper / Marlin configuration, OctoPrint / Moonraker / PrusaLink monitoring, CNC feeds and speeds, 2.5D CAM from DXF / SVG with GRBL / LinuxCNC / Mach3 post-processors, toolpath checks, laser engraving and cutting, maintenance and inventory",
     "effort": "",
