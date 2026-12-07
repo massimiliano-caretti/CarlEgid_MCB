@@ -188,6 +188,8 @@ def png_for_tools(path: Path, folder: Path) -> Path:
 # --------------------------------------------------------------------------- #
 
 ICC_SPACES = {"RGB": b"RGB ", "RGBA": b"RGB ", "L": b"GRAY", "LA": b"GRAY"}
+# Decoder metadata (Pillow info keys) convert_photo never writes: XMP packets and comments are free text
+UNCOPIED_INFO = (("xmp", "XMP"), ("XML:com.adobe.xmp", "XMP"), ("comment", "comment"))
 
 
 def output_metadata(path: Path, image, mode: str, cfg: PhotoConfig | None = None, *,
@@ -203,7 +205,8 @@ def output_metadata(path: Path, image, mode: str, cfg: PhotoConfig | None = None
     The GPS position is left out (with a note) unless keep_gps=True: converted files can end up in shared artifacts.
     The ICC profile (the decoder's, else the PSD's) is kept when its colour space matches the saved pixels: the
     CMYK or grayscale profile of a document whose pixels became RGB would be wrong, so it is left out with a note.
-    EXR files have neither.
+    The decoder's XMP packet and comment are never copied (a note says so): they are free text, and an XMP packet
+    can repeat the GPS position. EXR files have neither.
     """
     from engine.formats.photos.tiff import has_gps, portable_exif_from_blocks
 
@@ -237,6 +240,9 @@ def output_metadata(path: Path, image, mode: str, cfg: PhotoConfig | None = None
         notes.append("EXIF kept, orientation set to normal (the pixels are saved upright)")
     if icc:
         notes.append("ICC profile kept")
+    uncopied = sorted({name for key, name in UNCOPIED_INFO if image.info.get(key)})      # "XMP" before "comment"
+    if uncopied:
+        notes.append(f"{' and '.join(uncopied)} not copied (free text that can repeat the location)")
     return exif, icc, notes
 
 
