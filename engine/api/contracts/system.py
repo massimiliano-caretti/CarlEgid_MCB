@@ -90,12 +90,24 @@ class DoctorCheck(Contract):
     title: str
     detail: str
     hint: Any
+    level: str | None = None           # how far its evidence goes: off | configured | executed | checked | verified |
+                                       # not_checked (engine/maintenance/doctor_evidence.py)
+
+
+class EvidenceLevel(Contract):
+    """One evidence level of the checks: its short label and what it means (both localizable)."""
+
+    level: str
+    label: str
+    meaning: str
 
 
 class DoctorReport(Contract):
     checks: list[DoctorCheck]
     status: str                        # the worst status of the checks
     counts: dict[str, int] | None = None
+    levels: dict[str, int] | None = None                  # how many checks at each evidence level present
+    evidence_levels: list[EvidenceLevel] | None = None    # the legend of every level
     project: str | None = None
     elapsed_ms: int | None = None
 
