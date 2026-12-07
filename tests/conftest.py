@@ -126,6 +126,9 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     config["paths"]["data_dir"] = placeholder("data")
     config["mcp_servers"] = {}
     config.setdefault("residency", {})["warm_up_default_model"] = False   # tests never load a model in Ollama
+    # No turn-path warm-up (engine/app/turn_warm_up.py): a start-up of a test engine never imports a few hundred
+    # modules in a thread while the test runs (tests/unit/app/test_turn_warm_up.py turns it on)
+    config.setdefault("performance", {})["warm_turn_path"] = False
     # Offline for real (tests/support/network_guard.py): Ollama is a loopback port where nothing listens (every call
     # meets "Ollama stopped" at once, whatever runs on this machine) and the location is never looked up online
     config.setdefault("ollama", {})["base_url"] = network_guard.stopped_ollama_url()
