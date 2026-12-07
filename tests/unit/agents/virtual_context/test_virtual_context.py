@@ -294,7 +294,7 @@ def offline(services, monkeypatch, recorder, num_ctx, vc_enabled=True):
     services.ollama.chat = recorder.chat
     services.ollama.embed = nothing
     services.permissions.request = allow
-    monkeypatch.setattr("engine.agents.chat.turn_phases.prepare.coding_request", lambda *a, **k: False)
+    monkeypatch.setattr("engine.agents.chat.turn_phases.prepare.is_coding_request", lambda *a, **k: False)
 
     files = {f"config/{key}.toml": config_text(key, value) for key, value in FACTS.items()}
     files.update({f"reports/module_{n}.py": filler_text(n) for n in range(80)})

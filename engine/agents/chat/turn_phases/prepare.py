@@ -235,7 +235,7 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
         if turn.model.has_tools else None
     turn.conversation_turn = turn.turn_kind is not None and turn.turn_kind.kind == conversation_detection.CONVERSATION
     turn.coding_task = turn_classes.coding_of(
-        turn.turn_kind, turn.user_text, turn.project_root is not None, turn.model.has_tools)
+        turn.turn_kind, turn.user_text, turn.project_root is not None, turn.model.has_tools, keyword_rules=is_coding_request)
     # Made by writing a program, in any chat (engine/coding/turn/program_request.py): not coding mode; the thinking,
     # the plain-talk rules, the history and the visual check follow it, each behind its own switch
     turn.program_request = turn.coding_task or (turn.model.has_tools and is_program_request(turn.user_text))

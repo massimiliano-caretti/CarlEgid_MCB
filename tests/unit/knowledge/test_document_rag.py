@@ -571,7 +571,7 @@ def offline(services, monkeypatch, recorder):
     services.ollama.chat_stream = recorder.chat_stream
     services.ollama.chat = recorder.chat
     services.ollama.embed = recorder.embed
-    monkeypatch.setattr("engine.agents.chat.turn_phases.prepare.coding_request", lambda *a, **k: False)
+    monkeypatch.setattr("engine.agents.chat.turn_phases.prepare.is_coding_request", lambda *a, **k: False)
 
 
 async def drain(stream):
