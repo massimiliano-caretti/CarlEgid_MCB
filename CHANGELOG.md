@@ -9,7 +9,7 @@ updating (a package to install, a setting to write) is a line `- Action: ...`: t
 
 ## G:001.0625 - 2026-12-07
 - A fine-tuned model can be exported in NVFP4 (4-bit floating point, the compressed-tensors layout that vLLM loads):
-  Training page > Export > route "NVFP4 folder", the finetune_run export tool, or
+  Training page > Export > "Merged, NVFP4 for vLLM", the finetune_run export tool, or
   `train_lora.py --route nvfp4`. Weights only; embeddings, norms and the output layer stay 16-bit. It runs on the
   CPU in seconds (a 0.6B model: 1.7 GB -> 1.0 GB in about 15 s) and needs no extra package. The folder is meant for
   vLLM or other NVFP4 runtimes, not for Ollama. FP8 training is not offered: this GPU generation has no FP8 units.
