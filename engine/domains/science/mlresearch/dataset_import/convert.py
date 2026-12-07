@@ -161,8 +161,9 @@ def run(files: list[sources.SourceFile], options: ImportOptions, folder: Path | 
               "exact_found": found["found"], "exact_dropped": found["dropped"],
               "exact_kept_within": dict(found["within"]), "exact_kept_across_splits": found["across"], **near}
     if layout.kind == formats.TEXT_KIND:
-        work.tally.warn("text-only rows ({\"text\"}): the LoRA worker trains on chat messages; this dataset is for "
-                        "continued pre-training (UNS-8, on hold). No question / answer pair was invented.")
+        work.tally.warn("text-only rows ({\"text\"}): for continued pre-training (objective cpt: every token "
+                        "learned, no chat template); the sft objective trains on chat messages. No question / answer "
+                        "pair was invented.")
     return Converted(layout, work.tally, work.writer, sorted(work.sample.items, key=_order), work.lengths,
                      work.counter, work.counter_note, method, report, _leak(work, pairs), timings)
 

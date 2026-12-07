@@ -17,6 +17,8 @@ training/lease_keeper.py): the lease blocks nobody, the chat requests keep runni
 the VRAM (its model is not loaded whole) or a generation takes the GPU, preempt_background asks every holder to give
 the VRAM back (the run checkpoints and pauses) and waits at most the holder's own wait; the holder resumes by itself
 later. While a lease is held, background_holders is not empty: the self's GPU activities wait (one GPU job at a time).
+A lease names the GPUs its job uses (BackgroundLease.devices, nvidia-smi's indices; None = unknown, every GPU): a chat
+turn whose model can load whole on a GPU no lease uses lets the job run on (FEAT-17, chat_priority.yield_background).
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ class BackgroundLease:
         self.holder = holder
         self.wait_s = max(0.0, float(wait_s))     # how long a preemption waits for this holder to give the VRAM back
         self.reason = ""
+        self.devices: frozenset[int] | None = None   # the job's GPUs (nvidia-smi's indices); None = unknown: all
         self._requested = asyncio.Event()
         self._yielded = asyncio.Event()
         self._yielded.set()                       # not holding the VRAM until the holder says so (holding)
@@ -109,6 +112,15 @@ class GpuCoordinator:
     def background_holders(self) -> list[str]:
         """The background GPU jobs holding a preemptible lease (paused or not)."""
         return sorted(self._leases)
+
+    def leased_devices(self) -> frozenset[int] | None:
+        """The GPUs the background jobs use; None when one of them does not say (then it may use every GPU)."""
+        found: set[int] = set()
+        for lease in self._leases.values():
+            if lease.devices is None:
+                return None
+            found |= lease.devices
+        return frozenset(found)
 
     @asynccontextmanager
     async def preemptible(self, holder: str, wait_s: float = 120.0):

@@ -68,8 +68,10 @@ class HardwareFacts:
 # --------------------------------------------------------------------------- #
 
 def _run(command: list[str], timeout: int = 60) -> str | None:
+    # FEAT-17: the probe numbers the GPUs in PCI bus order, nvidia-smi's, as the worker does (ddp_launch.gpu_environment)
+    environment = {**os.environ, "CUDA_DEVICE_ORDER": os.environ.get("CUDA_DEVICE_ORDER") or "PCI_BUS_ID"}
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=environment)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout if result.returncode == 0 else None
@@ -138,8 +140,8 @@ def detect_hardware(python: str | None = None, runner: Callable[[list[str]], str
         facts = HardwareFacts(vendor="nvidia" if smi else "none", gpus=smi, ram_mb=_ram_mb(), source="nvidia-smi",
                               os=f"{platform.system()} {platform.release()} ({platform.machine()})")
     else:
-        for gpu, seen in zip(facts.gpus, smi):            # same order: CUDA_DEVICE_ORDER=PCI_BUS_ID is not assumed
-            if gpu.name == seen.name:
+        for gpu, seen in zip(facts.gpus, smi):            # same order: _run sets CUDA_DEVICE_ORDER=PCI_BUS_ID
+            if gpu.name == seen.name:                     # (a CUDA_VISIBLE_DEVICES subset may still differ)
                 gpu.driver = seen.driver
     return facts
 

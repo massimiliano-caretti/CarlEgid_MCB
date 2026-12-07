@@ -238,12 +238,14 @@ def add_reference(items: list[dict], model: Any, collate: Any, logps: Any, torch
 def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no cover - a model
     """(the whole model, its tokenizer): fp32 master weights (the compute in bf16 / fp16 through the Trainer's
     autocast) or bf16 weights, gradient checkpointing, only the chosen layers trainable when layers is given."""
+    from lora_worker import remote_code_kwargs
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     hyper = job.get("hyper") or {}
-    tokenizer = AutoTokenizer.from_pretrained(job["base_model"], local_files_only=True)
+    trust = remote_code_kwargs(job)                        # UNS-23: only with the owner's approval
+    tokenizer = AutoTokenizer.from_pretrained(job["base_model"], local_files_only=True, **trust)
     dtype = torch.float32 if plan.get("full_precision", "fp32") == "fp32" else torch.bfloat16
-    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
+    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True, **trust}
     if plan["device"] in ("cuda", "xpu"):
         from lora_ddp import device_index                          # FEAT-17: this process's GPU under DDP
         kwargs["device_map"] = {"": device_index() if plan["device"] == "cuda" else "xpu:0"}

@@ -2,13 +2,15 @@
 UNS-10: the per-run choice of training logs (training/run_logging.py) through the YAML configuration, the plan
 script (train_lora.py --log-to, lora_fit.log_facts) and the tools (finetune_read plan / finetune_run start): none by
 default and then nothing changes; a missing library is named with its install command and the start is refused;
-the command carries --log-to only when chosen.
+the command carries --log-to only when chosen. The last test writes a REAL TensorBoard event file through the worker's
+sink and reads it back (skipped unless the Python running it has torch and tensorboard: the training Python does).
 """
 
 from __future__ import annotations
 
 import importlib
 import shlex
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,6 +21,7 @@ from tests.unit.domains.science.mlresearch.test_mlresearch_agent import _context
 
 add_script_folders("training")
 lora_fit = importlib.import_module("lora_fit")
+lora_scalars = importlib.import_module("lora_scalars")
 
 
 def test_the_choices_and_what_each_needs():
@@ -110,3 +113,43 @@ def test_the_command_line_accepts_only_the_choices(lora):  # noqa: F811
         parser.parse_args(["--log-to", "online"])
     choices = next(action.choices for action in parser._actions if action.dest == "log_to")
     assert tuple(choices) == run_logging.TARGETS                    # the script and the engine name the same choices
+
+
+# --------------------------------------------------------------------------- #
+# A real event file (the training Python has tensorboard 2.21)
+# --------------------------------------------------------------------------- #
+
+class _CallbackBase:
+    """The part of transformers' TrainerCallback the worker's callback relies on (its hooks are plain methods)."""
+
+
+def test_a_real_tensorboard_event_file_is_written_and_read_back(tmp_path):
+    pytest.importorskip("torch.utils.tensorboard")
+    accumulator = pytest.importorskip("tensorboard.backend.event_processing.event_accumulator")
+    now = [100.0]                                    # perf_counter never reads 0
+    meter = SimpleNamespace(last_tokens=300, last_allocated=128.0, last_used=None)
+    (callback,) = lora_scalars.callbacks(_CallbackBase, tmp_path, {"logging": {"to": "tensorboard"}}, meter,
+                                         lambda: now[0])
+    callback.on_train_begin(None, None, None)
+    for step in range(1, 6):
+        now[0] += 0.5
+        state = SimpleNamespace(global_step=step)
+        callback.on_step_end(None, state, None)
+        callback.on_log(None, state, None, logs={"loss": 3.0 / step, "learning_rate": 1e-4 * step})
+    callback.on_log(None, SimpleNamespace(global_step=5), None, logs={"eval_loss": 0.75})
+    callback.on_train_end(None, None, None)
+
+    folder = run_logging.sink_folder(tmp_path, run_logging.TENSORBOARD)
+    assert list(folder.glob("events.out.tfevents.*"))                      # the file the owner's tensorboard opens
+    events = accumulator.EventAccumulator(str(folder))
+    events.Reload()
+    assert {"train/loss", "train/learning_rate", "train/step_time_s", "train/tokens_per_s",
+            "system/vram_allocated_mb", "eval/loss"} <= set(events.Tags()["scalars"])
+    loss = events.Scalars("train/loss")
+    assert [item.step for item in loss] == [1, 2, 3, 4, 5]
+    assert [item.value for item in loss] == pytest.approx([3.0, 1.5, 1.0, 0.75, 0.6])
+    assert [item.value for item in events.Scalars("train/learning_rate")] == pytest.approx(
+        [1e-4, 2e-4, 3e-4, 4e-4, 5e-4])
+    assert [item.value for item in events.Scalars("train/tokens_per_s")] == pytest.approx([600.0] * 5)
+    assert [(item.step, item.value) for item in events.Scalars("eval/loss")] == [(5, pytest.approx(0.75))]
+    assert run_logging.view(tmp_path)["commands"] == [f'tensorboard --logdir "{folder}"']

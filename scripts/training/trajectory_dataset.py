@@ -80,10 +80,11 @@ def file_sha256(path: Path) -> str:
 
 
 def dataset_version(out_dir: Path) -> str:
-    """sha256 over the train and validation files (name + content of each, in that order)."""
+    """sha256 over the train and validation files (name + content of each, in that order; an absent one: empty)."""
     digest = hashlib.sha256()
     for name in (TRAIN, VALIDATION):
-        digest.update(name.encode() + b"\0" + (out_dir / name).read_bytes() + b"\0")
+        path = Path(out_dir) / name
+        digest.update(name.encode() + b"\0" + (path.read_bytes() if path.is_file() else b"") + b"\0")
     return digest.hexdigest()
 
 

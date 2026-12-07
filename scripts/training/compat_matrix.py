@@ -226,6 +226,7 @@ def optimisation_section(tr: dict, meas: dict) -> list[str]:
                    for name in tr["kernel_names"]]
     lines += ["### carlegid_triton kernels (scripts/training/carlegid_kernels/registry.py)", ""]
     lines += _table(["Kernel", "In carlegid_triton", f"As recorded in registry.py ({meas['measured_on']})"], kernel_rows)
+    lines += [f"Not built: {'; '.join(f'`{name}` {why}' for name, why in tr['not_built'].items())}.", ""]
     lines += ["Other kinds: embedding runs take a sentence-transformers folder (one of "
               f"{_ticks(tr['st_markers'])}) or an encoder of model type {_ticks(tr['encoder_types'])}; voice runs "
               f"fine-tune {tr['piper']} only; vision runs are a LoRA / QLoRA of a vision-language model (FEAT-10).", ""]

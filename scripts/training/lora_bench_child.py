@@ -6,9 +6,11 @@ use_liger_kernel does), CarlEgid's chunked loss for carlegid, CarlEgid's kernels
 
 Every backend gets the same: base model, token batches (lora_bench_data.py), rank / alpha, no dropout, the seven
 projections adapted, the LoRA A matrices re-initialised from the same seed per module NAME (so the curves are
-comparable across loaders and peft versions), AdamW at a constant learning rate, bf16 autocast, gradient
+comparable across loaders and peft versions), AdamW (or --optimizer's 8-bit one) at a constant learning rate, bf16 autocast, gradient
 checkpointing (on every layer, or on all but the last --full-layers). Printed result (one JSON line): per-step losses and times, trained tokens/s over the measured
-steps (after the warm-up ones), torch peak allocated / reserved memory.
+steps (after the warm-up ones), torch peak allocated / reserved memory. --compile (I213 A4, lora_compile.py): every
+decoder layer compiled, the batches padded to --bucket widths (fixed shapes); --bucket alone pads an eager run the
+same way, to tell the compiler's gain from the padding's cost.
 """
 
 from __future__ import annotations
@@ -72,6 +74,9 @@ def load(args, torch):                                    # pragma: no cover - n
         from lora_recompute import keep_layers, offloaded_layers       # as the worker: the offload by layer
         args.full_layers = keep_layers(model, args.full_layers, None if args.offload_layers < 0 else args.offload_layers)
         args.offload_layers = offloaded_layers(model)
+    if args.compile:                                       # I213 A4: after every patch, as the worker would
+        from lora_compile import compile_layers
+        args.compiled = compile_layers(model, torch, seq_len=args.seq, bucket=args.bucket)
     return model
 
 
@@ -85,8 +90,24 @@ def loss_of(args, model, inputs, torch):                  # pragma: no cover - n
     return model(**inputs).loss
 
 
-def tensors(batch: list[dict], pad: int, torch) -> dict:
+def make_optimizer(kind: str, params: list, lr: float, torch):
+    """adamw: torch's AdamW; 8bit / paged_8bit: bitsandbytes' 8-bit AdamW (what the HF Trainer builds for the worker's
+    adamw_bnb_8bit / paged_adamw_8bit), the same betas, eps and weight decay as torch's defaults."""
+    if kind == "adamw":
+        return torch.optim.AdamW(params, lr=lr)
+    import bitsandbytes
+    if kind == "8bit":
+        return bitsandbytes.optim.AdamW8bit(params, lr=lr, weight_decay=1e-2)
+    if kind == "paged_8bit":
+        return bitsandbytes.optim.PagedAdamW8bit(params, lr=lr, weight_decay=1e-2)
+    raise ValueError(f"optimizer {kind}: adamw, 8bit or paged_8bit")
+
+
+def tensors(batch: list[dict], pad: int, torch, seq_len: int = 0, bucket: int = 0) -> dict:
     width = max(len(item["input_ids"]) for item in batch)
+    if bucket:                                             # fixed shapes for the compiled layers (lora_compile.py)
+        from lora_compile import bucket_width
+        width = bucket_width(width, seq_len, bucket)
     return {"input_ids": torch.tensor([i["input_ids"] + [pad] * (width - len(i["input_ids"])) for i in batch]),
             "labels": torch.tensor([i["labels"] + [-100] * (width - len(i["labels"])) for i in batch]),
             "attention_mask": torch.tensor([[1] * len(i["input_ids"]) + [0] * (width - len(i["input_ids"]))
@@ -105,12 +126,12 @@ def run(args) -> dict:                                     # pragma: no cover - 
     model = load(args, torch)
     adapted = reinit_lora(model, args.seed, torch)
     model.train()
-    optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr)
+    optimizer = make_optimizer(args.optimizer, [p for p in model.parameters() if p.requires_grad], args.lr, torch)
     torch.cuda.synchronize()
     torch.cuda.reset_peak_memory_stats()
     losses, times, tokens = [], [], []
     for step, batch in enumerate(data["batches"][:args.warmup + args.steps]):
-        inputs = {k: v.to("cuda") for k, v in tensors(batch, data["pad_id"], torch).items()}
+        inputs = {k: v.to("cuda") for k, v in tensors(batch, data["pad_id"], torch, args.seq, args.bucket).items()}
         torch.cuda.synchronize()
         started = time.perf_counter()
         with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -138,8 +159,19 @@ def run(args) -> dict:                                     # pragma: no cover - 
             "torch_peak_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
             "torch_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20),
             "versions": versions(), "first_step_s": round(times[0], 3), "full_layers": args.full_layers,
-            "offload_layers": args.offload_layers, "dropout": args.dropout,
+            "offload_layers": args.offload_layers, "dropout": args.dropout, "optimizer": args.optimizer,
+            "compile": bool(args.compile), "compiled_layers": getattr(args, "compiled", 0), "bucket": args.bucket,
+            "warmup_s": round(sum(times[:args.warmup]), 3), **_recompiles(torch),
             **({"quantization": args.quantization} if args.quantization else {})}
+
+
+def _recompiles(torch) -> dict:
+    """How many graphs the compiler built (one per bucketed width when the layers share their code)."""
+    if "torch._dynamo" not in sys.modules:
+        return {}
+    from torch._dynamo.utils import counters
+    return {"compiled_graphs": int(counters["stats"].get("unique_graphs", 0)),
+            "graph_breaks": int(sum(counters["graph_break"].values()))}
 
 
 def versions() -> dict:
@@ -179,6 +211,7 @@ def main(argv=None) -> int:                                # pragma: no cover
     parser.add_argument("--base-dtype", default="fp32", choices=("fp32", "compute"),
                         help="QLoRA: the non-quantized weights in fp32 (peft's preparation) or the compute dtype")
     parser.add_argument("--max-temp", type=int, default=0)
+    parser.add_argument("--optimizer", default="adamw", choices=("adamw", "8bit", "paged_8bit"))
     parser.add_argument("--prepare", help="write the token batches to this file and exit")
     parser.add_argument("--batch", type=int, default=2)
     parser.add_argument("--dropout", type=float, default=0.0, help="LoRA dropout (the worker's default is 0.05)")
@@ -188,7 +221,14 @@ def main(argv=None) -> int:                                # pragma: no cover
     parser.add_argument("--offload-layers", type=int, default=-1,
                         help="carlegid_triton: the inputs of the first N recomputed layers wait in RAM (-1: the "
                              "worker's rule for a plan without it, all but the last layer's when none is kept)")
+    parser.add_argument("--compile", action="store_true", help="I213 A4: every decoder layer through torch.compile "
+                        "(lora_compile.py); pads the batches to --bucket widths")
+    parser.add_argument("--bucket", type=int, default=0, help="pad each batch to a multiple of this many tokens "
+                        "(0: its longest row; --compile without it: lora_compile.BUCKET)")
     args = parser.parse_args(argv)
+    if args.compile and not args.bucket:
+        from lora_compile import BUCKET
+        args.bucket = BUCKET
     if args.prepare:
         sys.path.insert(0, str(HERE))
         from lora_bench_data import prepare

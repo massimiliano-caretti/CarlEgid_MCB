@@ -6,6 +6,7 @@ per block, the requests and their timings. Only `run` without --dry-run reaches 
 from __future__ import annotations
 
 import glob
+import hashlib
 import json
 import os
 import re
@@ -52,14 +53,18 @@ def find_binary() -> str:
 # Guards
 # --------------------------------------------------------------------------- #
 
-def other_servers() -> list[int]:
-    """PIDs of running llama-server processes (CarlEgid's own included: it must be stopped first)."""
+def other_servers(proc: Path = Path("/proc")) -> list[int]:
+    """PIDs of running llama-server processes (CarlEgid's own included: it must be stopped first). Ollama's own runner
+    (its program under an ollama folder) is left to ollama_loaded: on the GPU it refuses, CPU-only it does not."""
     pids = []
-    for entry in Path("/proc").iterdir() if Path("/proc").is_dir() else []:
+    for entry in proc.iterdir() if proc.is_dir() else []:
         if entry.name.isdigit():
             try:
-                if (entry / "comm").read_text().strip().startswith("llama-server"):
-                    pids.append(int(entry.name))
+                if not (entry / "comm").read_text().strip().startswith("llama-server"):
+                    continue
+                if b"/ollama/" in (entry / "cmdline").read_bytes().split(b"\0")[0]:
+                    continue
+                pids.append(int(entry.name))
             except OSError:
                 continue
     return pids
@@ -84,23 +89,32 @@ def wait_cool(say=print) -> float:
 
 
 def ollama_loaded(client) -> list[str]:
+    """The models Ollama holds on the GPU. One held on the CPU only (size_vram 0: an embedding model another app keeps
+    warm) shares no VRAM with the A/B, so it neither refuses the start nor is unloaded."""
     try:
         return [str(m.get("name") or m.get("model")) for m in client.get(f"{OLLAMA}/api/ps", timeout=10).json()
-                .get("models") or []]
+                .get("models") or [] if m.get("size_vram") is None or int(m.get("size_vram") or 0) > 0]
     except Exception:
         return []
 
 
-def start_problems(guard, client, unload: bool) -> list[str]:
+def start_problems(guard, client, unload: bool, settle_s: float = 10.0) -> list[str]:
+    """Why the A/B may not start now. Ollama first: its own runner is a llama-server too, gone once it is unloaded."""
     problems = guard.start_problems()
-    if other_servers():
-        problems.append("a llama-server is running (CarlEgid's own: let its idle timeout stop it, or stop CarlEgid)")
+    if problems:
+        return problems
     loaded = ollama_loaded(client)
     if loaded and unload:
         for model in loaded:
             client.post(f"{OLLAMA}/api/generate", json={"model": model, "keep_alive": 0}, timeout=60)
-    elif loaded:
+        deadline = time.monotonic() + settle_s
+        while ollama_loaded(client) and time.monotonic() < deadline:
+            time.sleep(1.0)
+        loaded = ollama_loaded(client)
+    if loaded:
         problems.append(f"Ollama holds {', '.join(loaded)} (--unload-ollama unloads it)")
+    elif other_servers():
+        problems.append("a llama-server is running (CarlEgid's own: let its idle timeout stop it, or stop CarlEgid)")
     return problems
 
 
@@ -142,13 +156,21 @@ def ask(client, base: str, prompt: kit.Prompt, think: bool, max_tokens: int | No
             "temperature": 0, "seed": SEED, "stream": False}
     if not think:
         body["chat_template_kwargs"] = {"enable_thinking": False}
+    if prompt.kind == kit.TOOL:
+        body["tools"] = list(kit.TOOLS)
     started = time.monotonic()
     response = client.post(f"{base}/v1/chat/completions", json=body, timeout=REQUEST_TIMEOUT_S)
     response.raise_for_status()
-    timings = response.json().get("timings") or {}
+    data = response.json()
+    timings = data.get("timings") or {}
+    message = ((data.get("choices") or [{}])[0].get("message") or {})
+    calls = [(call.get("function") or {}) for call in message.get("tool_calls") or []]
+    answer = json.dumps([message.get("content") or "", calls], sort_keys=True, ensure_ascii=False)
     return {"wall_s": round(time.monotonic() - started, 2), "tokens_per_s": timings.get("predicted_per_second"),
             **{key: timings.get(key) for key in ("predicted_n", "predicted_ms", "prompt_n", "prompt_ms", "draft_n",
-                                                  "draft_n_accepted")}}
+                                                  "draft_n_accepted")},
+            "answer_sha": hashlib.sha256(answer.encode()).hexdigest()[:12],     # greedy drafts must not change it
+            "tool_calls": [call.get("name") for call in calls]}
 
 
 def run_block(client, guard, block: dict, binary: str, args, out_log: Path) -> list[dict]:
@@ -181,8 +203,10 @@ def run_live(args, binary: str, out: Path) -> int:
     from engine.llm.backends.llamacpp.server_args import parse_help
 
     help_text = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=60).stdout
-    if "ngram-mod" not in parse_help(help_text).spec_types:
-        print(f"refused: {binary} does not list --spec-type ngram-mod")
+    listed = parse_help(help_text).spec_types
+    missing = [ab.ARMS[arm][1] for arm in args.arms if ab.ARMS[arm] and ab.ARMS[arm][1] not in listed]
+    if missing:
+        print(f"refused: {binary} does not list --spec-type {', '.join(missing)}")
         return 2
     clock = RealClock()
     cap = HardCap(clock, args.cap_minutes * 60)
@@ -195,7 +219,7 @@ def run_live(args, binary: str, out: Path) -> int:
         return 2
     one_block = ab.block_seconds(kit.prompts(), args.assume_gen_tps, args.assume_prefill_tps, args.assume_start_s)
     log = out.with_suffix(".server.log")
-    pending = ab.schedule(args.repetitions)
+    pending = ab.schedule(args.repetitions, args.arms)
     while pending:
         if not cap.allows(one_block):
             print(f"cap reached: {len(pending)} block(s) not run; the result holds the finished ones")

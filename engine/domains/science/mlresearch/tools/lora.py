@@ -13,7 +13,9 @@ from its last checkpoint: nothing is ever restarted without that call. UNS-4: th
 without them the plan and the command are exactly the ones of before. UNS-10: `log_to` (training/run_logging.py)
 writes TensorBoard / offline W&B logs in the run folder; a start is refused while its library is missing, with the
 command to install it (never run). UNS-28: `kind` embedding / voice plans and starts another kind of run under the
-same checks and supervisor (training/kinds); absent = lora, the path of before.
+same checks and supervisor (training/kinds); absent = lora, the path of before. UNS-23: the base model's file scan
+refuses a pickle that would run code, and a base whose own code the owner approved (exact repository + commit) starts
+with --trust-remote-code, which train_lora.py checks again and writes into the worker's job; any other never loads it.
 """
 
 from __future__ import annotations
@@ -72,7 +74,7 @@ async def _facts(args: dict, context: ToolContext) -> dict:
         report = await asyncio.to_thread(_script_check, "vision", data)
         if report["problems"]:
             raise ValueError("image-text data: " + "; ".join(report["problems"]))
-    await asyncio.to_thread(_scanned, base, _sandbox(context).settings)        # UNS-23: before anything loads it
+    gate = await asyncio.to_thread(_scanned, base, _sandbox(context).settings)  # UNS-23: before anything loads it
     lora = await asyncio.to_thread(load_train_lora)
     python = training_python(_sandbox(context).settings)
     env = await asyncio.to_thread(lora.detect_env, python)
@@ -100,7 +102,7 @@ async def _facts(args: dict, context: ToolContext) -> dict:
         logs = run_logging.check(log_to, env.python, found)
     return {"lora": lora, "base": base, "data": data, "python": env.python or python, "env": env,
             "hardware": hardware, "model": model, "dataset": dataset, "plan": plan, "limits": limits,
-            "hyper": hyper, "args": args, "logs": logs}
+            "hyper": hyper, "args": args, "logs": logs, "trust_remote_code": bool(gate["trust_remote_code"])}
 
 
 CPT_WINDOW = 2048                                           # FEAT-12: the planned window without max_seq
@@ -138,13 +140,20 @@ def _dpo_data(data: Path) -> dict:
     return _script_check("dpo", data)
 
 
-def _scanned(base: Path, settings) -> None:
-    """The model file scan of the base model (security/model_scan): a pickle that would run code is refused."""
+def remote_code_approvals(settings) -> Path:
+    """Where the owner's trust_remote_code approvals are stored (security/model_scan/remote_code.py)."""
+    return Path(settings.paths.data_dir) / "model_hub"
+
+
+def _scanned(base: Path, settings) -> dict:
+    """The model file scan of the base model (security/model_scan): a pickle that would run code is refused; the
+    gate says whether the model's own code may run (an active approval of its exact repository + commit)."""
     from engine.security.model_scan import before_load
 
-    gate = before_load(base, Path(settings.paths.data_dir) / "model_hub")
+    gate = before_load(base, remote_code_approvals(settings))
     if gate["refusal"]:
         raise ValueError(f"base model: {gate['refusal']}")
+    return gate
 
 
 async def plan_data(args: dict, context: ToolContext) -> dict:
@@ -262,7 +271,8 @@ async def start(tool: Any, args: dict, context: ToolContext) -> ToolResult:
     if log_refusal(facts["logs"]):
         return ToolResult.failure(f"LoRA not started: {log_refusal(facts['logs'])}")
     chat_model, room = await chat_room_mb(context.services)
-    refusal = await tool._vram_refusal({"needed_mb": plan_.estimated_mb + room}, context)
+    refusal = await tool._vram_refusal({"needed_mb": plan_.estimated_mb + room, "per_gpu_mb": plan_.estimated_mb,
+                                        "chat_room_mb": room, "devices": getattr(plan_, "devices", None)}, context)
     if refusal:
         kept = f" (with {room:.0f} MB kept for the chat model {chat_model}, not loaded now)" if room else ""
         return ToolResult.failure(refusal + kept)
@@ -278,7 +288,8 @@ async def start(tool: Any, args: dict, context: ToolContext) -> ToolResult:
                str(plan_.epochs), "--seed", str(plan_.seed),
                *(["--max-seq", str(int(args["max_seq"]))] if args.get("max_seq") else []),
                *(["--hyper", json.dumps(facts["hyper"], sort_keys=True)] if facts["hyper"] else []),
-               *(["--log-to", facts["logs"]["to"]] if facts["logs"] else []), "--train"]
+               *(["--log-to", facts["logs"]["to"]] if facts["logs"] else []),
+               *(["--trust-remote-code"] if facts["trust_remote_code"] else []), "--train"]   # UNS-23: approved only
     from engine.domains.science.mlresearch.training.job_status import run_status as job_record, total_steps
 
     job = job_handles.issue(run_dir, "start", estimated_mb=plan_.estimated_mb, total_steps=total_steps(

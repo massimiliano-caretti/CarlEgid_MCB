@@ -136,6 +136,8 @@ def test_the_registry_lists_only_measured_kernels_as_kept():
     assert set(registry.kept()) <= set(registry.NAMES)
     for name in registry.NAMES:
         assert registry.KERNELS[name]["measured"], f"{name}: the measurement that decided it"
+    assert "geglu" in registry.NOT_BUILT and "Qwen3-1.7B" in registry.NOT_BUILT["geglu"]
+    assert not set(registry.NOT_BUILT) & set(registry.NAMES)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="the variable-length kernel needs a GPU")

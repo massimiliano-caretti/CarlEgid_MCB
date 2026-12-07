@@ -10,6 +10,9 @@ forward (as lora_loss.py does in PyTorch), with three differences that make it c
 
 The numerics are the plain path's: logits in the compute dtype, softmax in fp32, the gradient of the logits rounded
 to the compute dtype before the matmuls; mean over the labelled tokens or sum / num_items_in_batch.
+With `wide` (kernel fp32_logits, off by default) the head's GEMM keeps its fp32 accumulator as the logits (no
+rounding to bf16 / fp16: that rounding, up to 2^-9 relative, is the largest error left in the loss) and the row
+kernel writes the gradient into a separate compute-dtype buffer; the chunk holds 3x the bytes (fp32 + 16-bit).
 
 Past the "softmax cliff" it is more exact than the plain path. When the target's logit leads the others by more than
 about 16.6 nats, log-sum-exp - target rounds to 0 in fp32 (the sum of the other exponentials is below fp32's epsilon
@@ -45,9 +48,10 @@ if triton is not None and libdevice is not None:
                               for size in (2048, 4096, 8192) for warps in (4, 8, 16)], key=["V"],
                      restore_value=["LOGITS"], do_bench=bench)   # tuning runs it again: the gradient is in place
     @triton.jit
-    def _rows(LOGITS, stride, LABELS, LOSS, V, SCALE, GRAD: tl.constexpr, BLOCK: tl.constexpr):
+    def _rows(LOGITS, stride, OUT, out_stride, LABELS, LOSS, V, SCALE, GRAD: tl.constexpr, BLOCK: tl.constexpr):
         row = tl.program_id(0).to(tl.int64)
         base = LOGITS + row * stride
+        out = OUT + row * out_stride                           # the gradient: in place, or a compute-dtype buffer
         label = tl.load(LABELS + row)
         best = tl.full([BLOCK], float("-inf"), tl.float32)
         others = tl.zeros([BLOCK], tl.float32)                 # sum of exp(z_j - best) over the columns j != label
@@ -74,7 +78,7 @@ if triton is not None and libdevice is not None:
                 columns = start + tl.arange(0, BLOCK)
                 x = tl.load(base + columns, mask=columns < V, other=0.0).to(tl.float32)
                 grad = tl.where(columns == label, target, tl.exp(x - lse) * scale)
-                tl.store(base + columns, grad.to(LOGITS.dtype.element_ty), mask=columns < V)
+                tl.store(out + columns, grad.to(OUT.dtype.element_ty), mask=columns < V)
 
 
 def chunk_rows(rows: int, hidden: int, vocab: int) -> int:
@@ -84,7 +88,7 @@ def chunk_rows(rows: int, hidden: int, vocab: int) -> int:
 
 class _LinearCrossEntropy(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, hidden, weight, bias, labels, index, scale, chunk, dtype):
+    def forward(ctx, hidden, weight, bias, labels, index, scale, chunk, dtype, wide):
         h = hidden.index_select(0, index).to(dtype)
         y = labels.index_select(0, index)
         w = weight.to(dtype)
@@ -95,17 +99,25 @@ class _LinearCrossEntropy(torch.autograd.Function):
         grad_bias = torch.zeros(bias.shape, dtype=torch.float32, device=bias.device) if need[2] else None
         losses = torch.empty(h.shape[0], dtype=torch.float32, device=h.device)
         grads = any(need)
+        wide = wide and h.shape[0] > 0                  # fp32 logits: the gradient goes to its own 16-bit buffer
+        buffer = torch.empty(min(chunk, h.shape[0]), w.shape[0], dtype=dtype, device=h.device) if wide and grads \
+            else None
         for start in range(0, h.shape[0], chunk):
             part = h[start:start + chunk]
-            logits = part @ w.t() if b is None else torch.addmm(b, part, w.t())
-            _rows[(part.shape[0],)](logits, logits.stride(0), y[start:start + chunk], losses[start:start + chunk],
-                                    logits.shape[1], scale, GRAD=grads)
+            if wide:                                    # the GEMM accumulates in fp32 and keeps it (no bf16 round)
+                logits = torch.mm(part, w.t(), out_dtype=torch.float32) if b is None else \
+                    torch.addmm(b, part, w.t(), out_dtype=torch.float32)
+            else:
+                logits = part @ w.t() if b is None else torch.addmm(b, part, w.t())
+            grad = logits if buffer is None else buffer[:part.shape[0]]
+            _rows[(part.shape[0],)](logits, logits.stride(0), grad, grad.stride(0), y[start:start + chunk],
+                                    losses[start:start + chunk], logits.shape[1], scale, GRAD=grads)
             if need[0]:
-                grad_rows[start:start + chunk] = logits @ w
+                grad_rows[start:start + chunk] = grad @ w
             if need[1]:
-                grad_weight += (logits.t() @ part).float()
+                grad_weight += (grad.t() @ part).float()
             if need[2]:
-                grad_bias += logits.float().sum(0)
+                grad_bias += grad.float().sum(0)
         grad_hidden = None
         if need[0]:
             grad_hidden = torch.zeros_like(hidden)
@@ -122,7 +134,7 @@ class _LinearCrossEntropy(torch.autograd.Function):
         return (grad_hidden * grad_output.to(grad_hidden.dtype) if need[0] else None,
                 (grad_weight * grad_output).to(ctx.dtypes[0]) if need[1] else None,
                 (grad_bias * grad_output).to(ctx.dtypes[1]) if need[2] else None,
-                None, None, None, None, None)
+                None, None, None, None, None, None)
 
 
 def _compute_dtype(hidden: torch.Tensor) -> torch.dtype:
@@ -133,8 +145,9 @@ def _compute_dtype(hidden: torch.Tensor) -> torch.dtype:
 
 def linear_cross_entropy(hidden: torch.Tensor, weight: torch.Tensor, labels: torch.Tensor,
                          bias: torch.Tensor | None = None, chunk: int = 0,
-                         num_items_in_batch: int | torch.Tensor | None = None) -> torch.Tensor:
-    """Cross-entropy of hidden @ weight.T (+ bias) against labels already aligned (IGNORE = not trained)."""
+                         num_items_in_batch: int | torch.Tensor | None = None, wide: bool = False) -> torch.Tensor:
+    """Cross-entropy of hidden @ weight.T (+ bias) against labels already aligned (IGNORE = not trained).
+    wide: the logits kept in fp32 out of the GEMM (kernel fp32_logits), not rounded to the compute dtype."""
     flat_hidden = hidden.reshape(-1, hidden.shape[-1])
     flat_labels = labels.reshape(-1).to(flat_hidden.device)
     if libdevice is None or not triton_ok(flat_hidden, weight):
@@ -145,7 +158,8 @@ def linear_cross_entropy(hidden: torch.Tensor, weight: torch.Tensor, labels: tor
     chunk = int(chunk) or chunk_rows(flat_hidden.shape[0], flat_hidden.shape[1], weight.shape[0])
     dtype = _compute_dtype(flat_hidden)
     with torch.autocast("cuda", enabled=False):
-        return _LinearCrossEntropy.apply(flat_hidden, weight, bias, flat_labels, index, scale, chunk, dtype)
+        return _LinearCrossEntropy.apply(flat_hidden, weight, bias, flat_labels, index, scale, chunk, dtype,
+                                         bool(wide) and dtype != torch.float32)
 
 
 def _scale(denominator: int | float | torch.Tensor, device: torch.device) -> torch.Tensor:

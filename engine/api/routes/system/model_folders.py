@@ -78,7 +78,7 @@ def _folder_row(found) -> dict:
     return data
 
 
-def _find_tools(settings: Any):
+def _find_tools(settings: Any, server_binary: str | None = None):
     from engine.llm.loaders.tools import find_tools
 
     try:
@@ -86,11 +86,20 @@ def _find_tools(settings: Any):
         lora = load_train_lora()                        # the training export's llama.cpp search, reused
     except Exception:                                   # the training scripts missing: the PATH and the setting only
         lora = None
-    return find_tools(settings, lora)
+    return find_tools(settings, lora, server_binary=server_binary)
+
+
+def _server_binary(services: ModelAccess) -> str | None:
+    """The llama-server CarlEgid runs (llamacpp.binary, else the build it picked): llama-quantize ships beside it."""
+    backend = getattr(services, "llamacpp", None)
+    try:
+        return backend.binary() if backend is not None else None
+    except Exception:                                   # no build found: the PATH and the settings only
+        return None
 
 
 async def _tools(services: ModelAccess):
-    return await asyncio.to_thread(_find_tools, services.settings)
+    return await asyncio.to_thread(lambda: _find_tools(services.settings, _server_binary(services)))
 
 
 _jobs: Any = None

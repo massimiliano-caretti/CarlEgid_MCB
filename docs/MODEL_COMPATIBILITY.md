@@ -144,6 +144,7 @@ From scripts/training/lora_backends.py (the fallback texts are the notes it writ
 | Kernel | In carlegid_triton | As recorded in registry.py (2026-11-25) |
 | --- | --- | --- |
 | `cross_entropy` | on | micro 83 ms vs Liger 268, PyTorch 144; ON by the owner, 2026-11-25 |
+| `fp32_logits` | off | to be measured |
 | `rmsnorm` | on | micro 0.147 ms vs Liger 0.176, PyTorch 1.52; ON by the owner, 2026-11-25 |
 | `rope` | on | micro 0.190 ms vs Liger 0.188, PyTorch 1.16; ON by the owner, 2026-11-25 |
 | `swiglu` | on | micro 0.643 ms vs Liger 0.648, PyTorch 1.09; ON by the owner, 2026-11-25 |
@@ -155,6 +156,8 @@ From scripts/training/lora_backends.py (the fallback texts are the notes it writ
 | `fp32_residual` | off | fixes the bf16 drift of the plain path (0.032 -> 0.005), but with the fused steps the bf16 residual is closer to fp32 truth (0.0038 vs 0.0053) and 8-12% faster: OFF |
 | `offload` | on | peak 2127 -> 1819 MB (fp32 residual), 1759 MB (bf16), -2.6% speed |
 | `dequant_cache` | on | 2026-11-30, dropout 0.05, exact: 28 layers kept the worker's way 2141-2151 -> 2225-2234 tokens/s (+3.9%), 0 kept 1692-1709 -> 1800 (+5-6%); holds the 2688 MB of 16-bit weights in the VRAM the step leaves idle (peak 4671 -> 6967 MB), given back on OOM |
+
+Not built: `geglu` not measurable here: training is limited to Qwen3-1.7B, which uses SwiGLU (GeGLU is Gemma's activation, a family outside that rule); the gemma model type gets no kernel patched.
 
 Other kinds: embedding runs take a sentence-transformers folder (one of `modules.json`, `config_sentence_transformers.json`, `sentence_bert_config.json`) or an encoder of model type `bert`, `camembert`, `deberta-v2`, `distilbert`, `electra`, `gte`, `modernbert`, `mpnet`, `new`, `nomic_bert`, `roberta`, `xlm-roberta`; voice runs fine-tune piper only; vision runs are a LoRA / QLoRA of a vision-language model (FEAT-10).
 

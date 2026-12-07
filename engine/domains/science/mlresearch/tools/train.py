@@ -105,6 +105,9 @@ def _set_status(run_dir: Path, status: str) -> None:
 # The parts of the description that name the fine-tuning tools (engine/core/features.py "finetuning"): with the
 # feature off they are left out (set_finetuning, tool_variants.py), on = the description as before, byte-identical
 RESUMABLE_TEXT = " and the resumable fine-tuning runs"
+# ml_train stop on a LoRA run asks its supervisor to checkpoint and stop; a stop asked this long ago and not yet
+# honoured (a hung worker) is a kill at the next stop (I213 F3)
+LORA_KILL_AFTER_S = 600
 FINETUNE_TEXT = " LoRA / QLoRA fine-tuning: finetune_read / finetune_run."
 
 
@@ -177,18 +180,47 @@ class MlTrainTool(DomainTool):
         return ToolResult.failure("action: start, status, stop or list")
 
     async def _vram_refusal(self, args: dict, context: ToolContext) -> str:
+        """'' when the run fits the usable free VRAM now. needed_mb against the free VRAM of every GPU summed; a run
+        with `devices` (a plan on a computer with several GPUs, FEAT-17) needs per_gpu_mb on EACH of its GPUs and
+        chat_room_mb (the chat model's room when it is not loaded) in what it leaves on all of them."""
         needed = float(args.get("needed_mb") or 0)
         if not needed:
             return ""
+        share = float(_settings(context).vram_usable_share)
+        per_gpu = await self._devices_refusal(args, share)
+        if per_gpu is not None:
+            return per_gpu and self._vram_advice(per_gpu, await measured_vram(context))
         vram = await measured_vram(context)
         if not vram["measured"]:
             return ""
-        usable = vram["free_mb"] * float(_settings(context).vram_usable_share)
+        usable = vram["free_mb"] * share
         if needed <= usable:
             return ""
+        return self._vram_advice(f"the run needs about {needed:.0f} MB, {usable:.0f} MB of VRAM are usable now "
+                                 f"({vram['free_mb']} MB free of {vram['total_mb']} MB)", vram)
+
+    @staticmethod
+    async def _devices_refusal(args: dict, share: float) -> str | None:
+        """The check on each of the run's GPUs ('' = it fits); None when the run names no GPUs or they cannot be
+        read one by one (then the summed check decides, as with one GPU)."""
+        from engine.domains.science.mlresearch.training import ddp_launch
+        from engine.llm.residency.gpu_memory import devices_shortfall, query_gpu_devices
+
+        run = ddp_launch.physical(list(args.get("devices") or []))
+        if not run:
+            return None
+        found = await query_gpu_devices()
+        if not found:
+            return None
+        per_gpu = float(args.get("per_gpu_mb") or args.get("needed_mb") or 0)
+        short = devices_shortfall(found, run, per_gpu, share, float(args.get("chat_room_mb") or 0))
+        return (f"the run needs about {per_gpu:.0f} MB on each of GPUs {', '.join(str(index) for index in run)}: "
+                + "; ".join(short)) if short else ""
+
+    @staticmethod
+    def _vram_advice(shortage: str, vram: dict) -> str:
         held = ", ".join(f"{m['model']} ({m['vram_mb']} MB)" for m in vram["ollama_models"])
-        return (f"not started: the run needs about {needed:.0f} MB, {usable:.0f} MB of VRAM are usable now "
-                f"({vram['free_mb']} MB free of {vram['total_mb']} MB)."
+        return (f"not started: {shortage}."
                 + (f" Ollama holds {held}: ask the user whether to unload them (ml_free_vram asks), never on your own."
                    if held else " Reduce the batch / use checkpointing (ml_budget savings)."))
 
@@ -319,8 +351,36 @@ class MlTrainTool(DomainTool):
             (run_dir / "STOP_REQUESTED").write_text("requested by the user\n", encoding="utf-8")
             return ToolResult(f"Graceful stop requested: {name} ends at its next tracker.should_stop() check (it can "
                               "save a checkpoint first). ml_train stop without graceful kills it.")
+        if job.get("kind") == "lora" and not args.get("force"):
+            asked = await self._stop_lora(run_dir, context)
+            if asked is not None:
+                return asked
         services: PermissionsSandbox = context.services
         stopped = await services.shells.stop_background(context.conversation_id, name)
         if job.get("kind") == "script":
             await asyncio.to_thread(_set_status, run_dir, "KILLED")
         return ToolResult(f"Job {name} stopped." if stopped else f"Job {name} was not running.", ok=True)
+
+    @staticmethod
+    async def _stop_lora(run_dir: Path, context: ToolContext) -> ToolResult | None:
+        """
+        A LoRA run stops through its supervisor (I213 F3): stop_request.json, the worker saves a checkpoint, the
+        supervisor stops and frees the GPU, the run stays resumable. Killing the shell would lose the steps since the
+        last checkpoint and leave the run "running" in run.json. None = kill the shell instead: the run is no longer
+        active (nothing to save), or a stop asked LORA_KILL_AFTER_S ago was not honoured (a hung worker).
+        """
+        from engine.domains.science.mlresearch.tools.lora import stop as lora_stop
+        from engine.domains.science.mlresearch.training import run_files as files
+
+        status = files.read_json(run_dir / files.RUN).get("status") or files.WAITING
+        if status not in files.ACTIVE:
+            return None
+        asked_at = float(files.read_json(run_dir / files.STOP_REQUEST).get("at") or 0)
+        if asked_at and time.time() - asked_at > LORA_KILL_AFTER_S:
+            return None
+        if asked_at:
+            return ToolResult(f"Stop already asked for {run_dir.name} {time.time() - asked_at:.0f} s ago: it stops at "
+                              "its next step after saving a checkpoint. ml_train stop force: true kills it now (the "
+                              f"steps since its last checkpoint are lost); after {LORA_KILL_AFTER_S // 60} min a "
+                              "second stop kills it too.")
+        return await lora_stop(run_dir.name, context)

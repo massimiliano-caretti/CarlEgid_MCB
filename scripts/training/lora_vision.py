@@ -238,13 +238,13 @@ def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no c
         from transformers import AutoModelForImageTextToText as Auto
     except ImportError:                                                  # transformers before 4.50
         from transformers import AutoModelForVision2Seq as Auto
-    from lora_worker import lora_options, quantization_options
+    from lora_worker import lora_options, quantization_options, remote_code_kwargs
 
     hyper = job.get("hyper") or {}
-    processor = AutoProcessor.from_pretrained(job["base_model"], local_files_only=True)
+    processor = AutoProcessor.from_pretrained(job["base_model"], local_files_only=True, **remote_code_kwargs(job))
     _image_processor_limits(processor, str(_config(job["base_model"]).get("model_type") or ""))
     dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(plan["dtype"], torch.float32)
-    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
+    kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True, **remote_code_kwargs(job)}   # UNS-23
     if plan["method"] == "qlora":
         from transformers import BitsAndBytesConfig
         kwargs["quantization_config"] = BitsAndBytesConfig(**vision_quantization(quantization_options(hyper, dtype)))

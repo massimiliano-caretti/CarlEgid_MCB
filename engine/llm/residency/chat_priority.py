@@ -17,7 +17,9 @@ logged and never stop the turn.
 Before both, a background GPU job holding a preemptible lease (a fine-tuning run, GpuCoordinator.preemptible) is asked
 to give the VRAM back when the turn's model is not loaded whole (yield_background, mlresearch.training_yield_to_chat):
 the run checkpoints and pauses, the turn waits at most the run's own wait. A model already whole in VRAM pauses
-nothing: the chat requests run beside the job.
+nothing: the chat requests run beside the job. With several GPUs (FEAT-17) the leases name the GPUs of their jobs:
+a model not loaded at all that fits whole on a GPU no job uses pauses nothing either (Ollama puts it on the GPU with
+the most free memory); one GPU, or GPUs not named, as before.
 """
 
 from __future__ import annotations
@@ -52,11 +54,36 @@ async def yield_background(services: ModelAccess, model_name: str) -> bool:
         from engine.llm.residency.residency import SPLIT_THRESHOLD
         if loaded and int(loaded.get("size_vram") or 0) >= int(loaded.get("size") or 0) * SPLIT_THRESHOLD:
             return False                             # whole in VRAM already: the job keeps running beside the chat
+        if loaded is None and await _room_beside(services, gpu, model_name):
+            return False                             # another GPU, free of jobs, takes the model whole
     except Exception as exc:                         # unknown: the turn comes first
         logger.debug("Chat first on the GPU: the loaded models are not readable: %s", exc)
     logger.info("Chat first on the GPU: %s asked to give the VRAM back for %s", ", ".join(holders), model_name)
     await gpu.preempt_background(f"a chat turn needs the VRAM for {model_name}")
     return True
+
+
+async def _room_beside(services: ModelAccess, gpu: Any, model_name: str, device_probe=None) -> bool:
+    """FEAT-17: a GPU no background job uses has room for the whole model loaded (the fine-tuning admission's
+    estimate, lease_keeper.chat_room_mb: size x LOAD_OVERHEAD_RATIO + LOAD_OVERHEAD_MB). False with one GPU, with
+    jobs whose GPUs are not named, or when the model's size or the GPUs cannot be read."""
+    leased = gpu.leased_devices() if hasattr(gpu, "leased_devices") else None
+    if not leased:
+        return False
+    info = await services.models.get(model_name) if getattr(services, "models", None) is not None else None
+    size = int(getattr(info, "size_bytes", 0) or 0)
+    if not size:
+        return False
+    from engine.llm.residency.residency import LOAD_OVERHEAD_MB, LOAD_OVERHEAD_RATIO
+
+    need_mb = size * LOAD_OVERHEAD_RATIO / MB + LOAD_OVERHEAD_MB
+    if device_probe is None:
+        from engine.llm.residency.gpu_memory import query_gpu_devices as device_probe
+    free = [device for device in await device_probe() if device.index not in leased and device.free_mb >= need_mb]
+    if free:
+        logger.info("Chat first on the GPU: %s fits whole on GPU %d (%d MB free), the background job goes on",
+                    model_name, free[0].index, free[0].free_mb)
+    return bool(free)
 
 
 async def make_room(services: ModelAccess, model_name: str, gpu_probe=None) -> list[str]:

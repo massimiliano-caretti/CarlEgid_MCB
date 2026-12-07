@@ -94,6 +94,7 @@ def training() -> dict[str, Any]:
             "cpu_max_params_b": constant("scripts/training/train_lora.py", "CPU_MAX_PARAMS_B"),
             "force_fallback": constant("scripts/training/carlegid_kernels/runtime.py", "FORCE_FALLBACK"),
             "kernel_families": patch.FAMILIES, "kernels": registry.KERNELS, "kernel_names": registry.NAMES,
+            "not_built": registry.NOT_BUILT,
             "defaults": MlResearchSettings(), "vision_training": "LoRA / QLoRA on the language model, image-text examples (FEAT-10, lora_vision.py)",
             "encoder_types": sorted(embedding_plan.ENCODER_TYPES), "st_markers": embedding_plan.ST_MARKERS,
             "embedding_sources": embedding_plan.OLLAMA_SOURCES, "voice_engines": voice_plan.ENGINES,
