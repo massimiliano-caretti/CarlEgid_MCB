@@ -5738,6 +5738,14 @@ export type TraceBody = {
   [key: string]: any;
 };
 
+/** One turn trace file of a chat (engine/agents/runs/turn_trace.list_traces), read by the SDK's TurnResult. */
+export type TraceFile = {
+  modified: number;
+  name: string;
+  size: number;
+  [key: string]: any;
+};
+
 /** The chat's trace mode (off | errors | always), null when it follows the default. */
 export type TraceMode = {
   default?: string | null;

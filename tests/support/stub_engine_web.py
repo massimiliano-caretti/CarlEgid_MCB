@@ -191,7 +191,6 @@ class StubEngine:
                     "/api/auth/me": {"id": "u1", "username": "alex.example", "role": "admin", "is_owner": True},
                     "/api/avatar-photo": {"enabled": True, "reachable": True, "embed_url": f"{engine.url}/__avatar.html",
                                           "who": "person", "has_3d": False, "mode": "2d"},
-                    "/api/personality": {"on": True, "available": True, "changed_at": 0},
                 }
                 if path in fixed:
                     return fixed[path]

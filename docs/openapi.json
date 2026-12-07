@@ -24372,6 +24372,31 @@
     "title": "TraceBody",
     "type": "object"
    },
+   "TraceFile": {
+    "additionalProperties": true,
+    "description": "One turn trace file of a chat (engine/agents/runs/turn_trace.list_traces), read by the SDK's TurnResult.",
+    "properties": {
+     "modified": {
+      "title": "Modified",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "size",
+     "modified"
+    ],
+    "title": "TraceFile",
+    "type": "object"
+   },
    "TraceMode": {
     "additionalProperties": true,
     "description": "The chat's trace mode (off | errors | always), null when it follows the default.",
@@ -60970,20 +60995,26 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TraceFile"
+         },
+         "title": "Response Traces Of Chat Api Traces  Conversation Id  Get",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
      },
-     "422": {
+     "4XX": {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
+         "$ref": "#/components/schemas/ErrorBody"
         }
        }
       },
-      "description": "Validation Error"
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
      }
     },
     "summary": "Traces Of Chat",

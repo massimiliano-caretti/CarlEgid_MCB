@@ -15,13 +15,13 @@ from engine.agents.runs.turn_trace import list_traces, timeline, trace_file, tra
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts import typed
-from engine.api.contracts.chat import TraceTimeline
+from engine.api.contracts.chat import TraceFile, TraceTimeline
 from engine.core.service_views import SettingsView
 
 router = APIRouter(prefix="/api/traces", tags=["traces"], dependencies=[Depends(require_owner)])
 
 
-@router.get("/{conversation_id}")
+@router.get("/{conversation_id}", **typed(list[TraceFile]))
 async def traces_of_chat(conversation_id: str, services: SettingsView = Depends(get_services)):
     """Trace files of a chat, newest first (name, size, modification time)."""
     return list_traces(traces_root(services.settings), conversation_id)
