@@ -121,6 +121,15 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 @dataclass
+class UpdatesSettings:
+    """Settings > Updates (engine/app/updates.py, docs/UPDATES.md)."""
+    # FEAT-2: tell the owner when GitHub has a new version. Off by default because it contacts GitHub: when on, the
+    # engine runs the same check as the button at most once a day, in the background, and the interface shows a small
+    # notice from the saved result (GET /api/config: no request of its own)
+    notify: bool = False
+
+
+@dataclass
 class ServerSettings:
     engine_host: str = "127.0.0.1"
     engine_port: int = 8780
@@ -267,6 +276,9 @@ class InterfaceSettings:
     # (one more vision call per such message), drawn over the frozen frame in the panel. Default of the per-user
     # switch in Settings > Camera; the answer itself never changes
     camera_highlight_boxes: bool = False
+    # Frame labels: one line per camera / screen frame in the model's history, the latest message's frame named as the
+    # one of now (with its time), the earlier ones as earlier (time, thumbnail). A prompt change: off until its A/B
+    camera_frame_labels: bool = False
     # First-run model guide: opens by itself for the owner only while Ollama has NO chat model installed (a working
     # installation never sees it); it proposes models and shows the `ollama pull` commands, never downloads anything
     first_run_wizard: bool = True
@@ -395,6 +407,7 @@ class Settings:
     sysadmin: SysadminSettings = field(default_factory=SysadminSettings)
     mlresearch: MlResearchSettings = field(default_factory=MlResearchSettings)
     llm_wiki: LlmWikiSettings = field(default_factory=LlmWikiSettings)
+    updates: UpdatesSettings = field(default_factory=UpdatesSettings)
 
     def ensure_directories(self) -> None:
         """Creates the data folder. The chats' files and working folders are made on demand in the media folder of

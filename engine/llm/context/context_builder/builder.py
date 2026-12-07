@@ -39,6 +39,9 @@ if TYPE_CHECKING:
 
 
 ImageDescriber = Callable[[dict], Awaitable[str]]
+# history -> {attachment id: its label line} (engine/storage/camera_frames.frame_labels, wired by the container while
+# interface.camera_frame_labels is on: which camera / screen frame is of now, which ones are earlier); {} = no labels
+FrameLabeler = Callable[[list[dict]], dict[str, str]]
 
 
 OUT_OF_CONTEXT = "out_of_context"
@@ -103,6 +106,7 @@ class ContextBuilder:
         # model -> the context its history may grow to before a compaction (MemoryPlanner.history_ceiling, wired by the
         # container); None or 0 = the context the request is sent with is the budget (as before)
         self.history_ceiling: Callable[[ModelInfo], int] | None = None
+        self.frame_labeler: FrameLabeler | None = None       # None (off): user messages rendered as before
 
     def context_window(self, model: ModelInfo) -> int:
         if model.context_length:
@@ -177,6 +181,9 @@ class ContextBuilder:
         if preserve_reasoning:
             convert = functools.partial(convert, preserve_reasoning=True)
             has_message = functools.partial(has_message, preserve_reasoning=True)
+        labels = self.frame_labeler(history) if self.frame_labeler is not None else None
+        if labels:                                    # camera / screen frames named "of now" or "earlier"
+            convert = functools.partial(convert, frame_labels=labels)
         pairs: list[tuple[dict, dict]] = []
         outside: list[tuple[int, dict]] = []                  # (position among the converted, message) before the cut
         for stored in history:
@@ -297,11 +304,13 @@ class ContextBuilder:
         return _reasoned(message, stored, split) if preserve_reasoning else message
 
     async def _convert(self, stored: dict, model: ModelInfo, image_ids_to_send: set[str],
-                       preserve_reasoning: bool = False) -> dict | None:
+                       preserve_reasoning: bool = False, frame_labels: dict[str, str] | None = None) -> dict | None:
         role = stored["role"]
         content = stored.get("content") or ""
 
         if role == "user":
+            if frame_labels:
+                return await self._convert_user(stored, image_ids_to_send, frame_labels)
             return await self._convert_user(stored, image_ids_to_send)
 
         if role == "assistant":
@@ -319,7 +328,8 @@ class ContextBuilder:
 
         return None
 
-    async def _convert_user(self, stored: dict, image_ids_to_send: set[str]) -> dict:
+    async def _convert_user(self, stored: dict, image_ids_to_send: set[str],
+                            frame_labels: dict[str, str] | None = None) -> dict:
         content = stored.get("content") or ""
         # Time marker: the agent knows when each message was written
         moment = parse_iso_to_local(stored.get("created_at"))
@@ -334,12 +344,16 @@ class ContextBuilder:
                     images.append(encoded)
                 photo = await asyncio.to_thread(photo_attachment_note, att["path"])   # PSD/RAW/EXR parse: off the loop
                 notes.append(f"[Attached image: {att['name']} | path: {att['path']}{photo}]")
+                if frame_labels and att.get("id") in frame_labels:
+                    notes.append(frame_labels[att["id"]])
                 continue
             if self._needs_description(att, image_ids_to_send):
                 att["description"] = await self._describe_image(att)
             reference = _attachments_module.describe_attachment_reference(att)
             if reference:
                 notes.append(reference)
+                if frame_labels and att.get("id") in frame_labels:
+                    notes.append(frame_labels[att["id"]])
         if images:                                   # how a seen image is read (attachments.IMAGE_READING_NOTE)
             notes.append(_attachments_module.IMAGE_READING_NOTE)
         if notes:

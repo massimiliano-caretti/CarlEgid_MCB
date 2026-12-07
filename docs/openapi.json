@@ -11338,6 +11338,18 @@
       ],
       "title": "Router"
      },
+     "update_notice": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Update Notice"
+     },
      "version": {
       "title": "Version",
       "type": "string"
@@ -14952,6 +14964,19 @@
      "read"
     ],
     "title": "Notification",
+    "type": "object"
+   },
+   "NotifyBody": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "NotifyBody",
     "type": "object"
    },
    "OAuthAuthorizeBody": {
@@ -25304,6 +25329,11 @@
       "title": "Check",
       "type": "object"
      },
+     "notify": {
+      "default": false,
+      "title": "Notify",
+      "type": "boolean"
+     },
      "version": {
       "title": "Version",
       "type": "string"
@@ -25315,6 +25345,43 @@
      "apply"
     ],
     "title": "UpdateStatus",
+    "type": "object"
+   },
+   "UsagePrices": {
+    "additionalProperties": true,
+    "description": "GET / PUT /api/stats/prices: the owner's prices, {model pattern: [USD per million input, per million output]}.",
+    "properties": {
+     "models": {
+      "additionalProperties": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "title": "Models",
+      "type": "object"
+     }
+    },
+    "required": [
+     "models"
+    ],
+    "title": "UsagePrices",
+    "type": "object"
+   },
+   "UsagePricesBody": {
+    "properties": {
+     "models": {
+      "additionalProperties": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "title": "Models",
+      "type": "object"
+     }
+    },
+    "title": "UsagePricesBody",
     "type": "object"
    },
    "UsageStatistics": {
@@ -25333,6 +25400,26 @@
       "title": "Days",
       "type": "integer"
      },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "groups": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
      "per_agent": {
       "default": [],
       "items": {
@@ -25348,6 +25435,15 @@
        "type": "object"
       },
       "title": "Per Day",
+      "type": "array"
+     },
+     "per_group": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Per Group",
       "type": "array"
      },
      "per_model": {
@@ -58406,7 +58502,7 @@
   },
   "/api/stats": {
    "get": {
-    "description": "Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history.",
+    "description": "Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history and the\ngroups of accounts; `group` (scope=all) keeps the members of one group.",
     "operationId": "usage_statistics_api_stats_get",
     "parameters": [
      {
@@ -58426,6 +58522,16 @@
       "schema": {
        "default": "mine",
        "title": "Scope",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "group",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Group",
        "type": "string"
       }
      }
@@ -58453,6 +58559,81 @@
      }
     },
     "summary": "Usage Statistics",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/stats/prices": {
+   "get": {
+    "description": "The owner's prices of remote models (integrations.usage_prices.models), the valid entries in their order.",
+    "operationId": "usage_prices_api_stats_prices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsagePrices"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Usage Prices",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "description": "Saves the owner's prices into config/settings.local.yaml (the old file kept in data/settings_backups); they\napply at once: the next statistics are priced with them. An empty map removes every price.",
+    "operationId": "set_usage_prices_api_stats_prices_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UsagePricesBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsagePrices"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Usage Prices",
     "tags": [
      "system"
     ]
@@ -59874,6 +60055,48 @@
      }
     },
     "summary": "Update Check",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/updates/notify": {
+   "put": {
+    "description": "updates.notify on or off: the owner's settings.local.yaml (a copy of the old file kept), applied at once.",
+    "operationId": "update_notify_api_system_updates_notify_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NotifyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Notify",
     "tags": [
      "system"
     ]

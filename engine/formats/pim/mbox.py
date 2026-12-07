@@ -344,8 +344,8 @@ def short_description(archive: MailArchive) -> str:
 
 def read_pst(path: Path, max_messages: int = DEFAULT_MAX_MESSAGES) -> MailArchive:
     """The .pst / .ost converted by readpst (sandboxed) and read as mbox folders; FormatUnavailable without readpst."""
-    from engine.formats.common.programs import (_input_checked, conversion_timeout, find_program, missing_message,
-                                                  run_program)
+    from engine.formats.common.programs import (ConversionFailed, _input_checked, conversion_timeout, find_program,
+                                                  missing_message, run_program)
     from engine.formats.common.safety import FormatUnavailable
 
     program = find_program("readpst")
@@ -359,8 +359,14 @@ def read_pst(path: Path, max_messages: int = DEFAULT_MAX_MESSAGES) -> MailArchiv
         out = work / "out"
         out.mkdir()
         # -r folders as directories, each with an "mbox" file; -q quiet; -b no RTF body attachments; -j 1 one process
-        run_program([program, "-q", "-r", "-b", "-j", "1", "-o", str(out), str(source)], work,
-                    timeout_s=conversion_timeout(source), readable=[source])
+        try:
+            run_program([program, "-q", "-r", "-b", "-j", "1", "-o", str(out), str(source)], work,
+                        timeout_s=conversion_timeout(source), readable=[source])
+        except ConversionFailed as exc:
+            if "failed (exit" not in str(exc):          # timed out, could not start: said as it is
+                raise
+            raise ConversionFailed(f"{Path(path).name} is not a readable Outlook data file (damaged, truncated or "
+                                   f"another format): {exc}") from exc
         archive = MailArchive([])
         for mbox_file in sorted(p for p in out.rglob("*") if p.is_file()):
             try:

@@ -87,9 +87,22 @@
     });
     return out;
   }
+  // A SQL connector's answer (DuckDB, MySQL, PostgreSQL...: connectors/drivers.py rows_of) is {columns, rows} with
+  // each row a list: its rows become objects named by the columns, or no chart could name a column
+  function tableRows(value) {
+    if (!value || typeof value !== "object" || !Array.isArray(value.columns) || !Array.isArray(value.rows)) return null;
+    var names = value.columns.map(String);
+    return value.rows.map(function (row) {
+      if (!Array.isArray(row)) return row;
+      var out = {};
+      names.forEach(function (name, i) { out[name] = row[i]; });
+      return out;
+    });
+  }
   function rowsOfAnswer(value, path) {
     if (typeof value === "string") return [];                       // cut by CarlEgid: too large to chart
     String(path || "").split(".").filter(Boolean).forEach(function (part) { value = value && typeof value === "object" ? value[part] : undefined; });
+    value = tableRows(value) || value;
     if (value && typeof value === "object" && !Array.isArray(value)) {
       var names = ["items", "results", "data", "records", "rows", "tasks", "events", "issues", "values", "entries"];
       var key = names.filter(function (k) { return Array.isArray(value[k]); })[0] ||

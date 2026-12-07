@@ -7,6 +7,9 @@ on a machine without one.
   - SPSS load(): user-missing values -> NaN (kept with user_missing=True), dates, labels, apply_labels();
   - Stata .dta written by pandas: variable labels, value labels, data label;
   - SAS XPORT crafted here (IBM floats): labels, formats, a missing value;
+  - SAS .sas7bdat written by tests/support/sas7bdat_writer.py (no sample is installed): CarlEgid's reader (pandas)
+    compared with ReadStat (pyreadstat.read_sas7bdat) as the independent reference: names, labels, formats, values,
+    missing values, dates, UTF-8 text, several data pages and a partial read;
   - MATLAB v5 (structs, cell arrays) written by scipy.io.savemat, and v7.3 (HDF5) crafted with h5py;
   - R .rds / .RData written by Rscript: data frames, factors with levels, several objects, and a list (pyreadr skips
     it) read by the Rscript fallback only when allowed (the sandbox, or CARLEGID_R_FALLBACK=1 here);
@@ -46,8 +49,10 @@ def find_python(*modules: str) -> str | None:
 PANDAS_PY = find_python("pandas")
 SCIENCE_PY = find_python("pandas", "scipy", "h5py")
 R_PY = find_python("pandas", "pyreadr")
+SAS_PY = find_python("pandas", "pyreadstat")
 needs_pandas = pytest.mark.skipif(PANDAS_PY is None, reason="no Python with pandas")
 needs_science = pytest.mark.skipif(SCIENCE_PY is None, reason="no Python with scipy and h5py")
+needs_sas_reference = pytest.mark.skipif(SAS_PY is None, reason="no Python with pandas and pyreadstat")
 needs_r = pytest.mark.skipif(R_PY is None or not shutil.which("Rscript"), reason="no pyreadr or no R")
 
 
@@ -186,6 +191,99 @@ assert carlegid_data.variable_labels(df)["WEIGHT"] == "Weight (kg)"
     assert "SAS XPORT" in out and "Cases (rows): 3   Variables: 3" in out
     assert 'AGE  "Age in years"  numeric  format BEST' in out
     assert "WEIGHT: n=2 mean=67.38 sd=4.419 min=64.25 max=70.5 missing=1" in out
+
+
+# --------------------------------------------------------------------------- #
+# SAS .sas7bdat (F092)
+# --------------------------------------------------------------------------- #
+
+SAS_COMPARE = """
+    import datetime, math, pyreadstat
+    from carlegid_data_readers import read_sas
+
+    def same(ours, reference):
+        if isinstance(reference, float) and math.isnan(reference) or reference in ("", None):
+            return ours is None                         # SAS "." / a blank text: missing in both
+        if isinstance(reference, datetime.date):
+            return ours.date() == reference
+        return ours == reference
+
+    def compare(path, max_rows=None):
+        table = read_sas(path, max_rows)
+        reference, meta = pyreadstat.read_sas7bdat(path, row_limit=max_rows or 0)
+        variables = table.meta["variables"]
+        assert [v["name"] for v in variables] == meta.column_names
+        assert [v["label"] for v in variables] == [label or "" for label in meta.column_labels]
+        for variable in variables:
+            original = meta.original_variable_types[variable["name"]] or ""
+            assert original.startswith(variable["format"]), (variable, original)
+            assert variable["type"] == ("string" if meta.readstat_variable_types[variable["name"]] == "string"
+                                        else "numeric")
+        assert table.rows_read == len(reference) and (max_rows or table.meta["rows"] == meta.number_rows)
+        for name in meta.column_names:
+            for ours, theirs in zip(table.columns[name], reference[name].tolist()):
+                assert same(ours, theirs), (name, ours, theirs)
+        return table, meta
+"""
+
+
+@needs_sas_reference
+def test_sas7bdat_compared_with_readstat(tmp_path):
+    from tests.support.sas7bdat_writer import Column, write_sas7bdat
+
+    columns = [Column("USUBJID", "c", 8, "Subject id", "$", 8),
+               Column("AGE", "n", label="Age in years", format="BEST", format_width=12),
+               Column("WEIGHT", "n", label="Weight (kg)", format_width=8, format_decimals=1),
+               Column("VISITDT", "n", label="Visit date", format="DATE", format_width=9),
+               Column("COMMENT_LONG_NAME", "c", 24, "Città e note")]
+    write_sas7bdat(tmp_path / "adsl.sas7bdat", columns,
+                   [("S001", 34, 70.5, 24000, "prima visita"), ("S002", 51, None, 24010, ""),
+                    ("S003", 29, 64.25, None, "più tardi, è ok"), ("S004", -1.5e-7, 1e300, 0, "x")], dataset="ADSL")
+    # 700 rows over 10 data pages (72 rows of 56 bytes per 4 KB page): a full read and a partial one
+    write_sas7bdat(tmp_path / "long.sas7bdat", [Column("ID", "n"), Column("CODE", "c", 48, "Code")],
+                   [(i, f"code {i:04d}" if i % 7 else None) for i in range(700)])
+    out = run_driver(SAS_PY, tmp_path, SAS_COMPARE + """
+    table, meta = compare("adsl.sas7bdat")
+    assert meta.file_encoding == "UTF-8" and meta.table_name == "ADSL"
+    assert table.columns["COMMENT_LONG_NAME"][2] == "più tardi, è ok"
+    assert table.columns["AGE"][3] == -1.5e-7 and table.columns["WEIGHT"][3] == 1e300
+    assert str(table.columns["VISITDT"][0].date()) == "2025-09-16"          # 24000 days after 1960-01-01
+    table, meta = compare("long.sas7bdat")
+    assert table.rows_read == 700 and table.columns["CODE"][699] == "code 0699" and table.columns["CODE"][0] is None
+    table, meta = compare("long.sas7bdat", max_rows=150)
+    assert table.rows_read == 150 and table.meta["rows"] == 700
+    print(carlegid_data.describe("adsl.sas7bdat"))
+    df = carlegid_data.load("adsl.sas7bdat")
+    assert df["USUBJID"].tolist() == ["S001", "S002", "S003", "S004"], df
+    assert carlegid_data.variable_labels(df)["COMMENT_LONG_NAME"] == "Città e note"
+    """)
+    assert "SAS .sas7bdat" in out and "Cases (rows): 4   Variables: 5" in out
+    assert 'AGE  "Age in years"  numeric  format BEST' in out
+    assert "WEIGHT: n=3 mean=3.333e+299 sd=5.774e+299" in out           # no overflow near the float limit
+
+
+@needs_pandas
+def test_sas7bdat_without_a_known_encoding(tmp_path):
+    """Header code 0 ("unspecified") made pandas fail with "unknown encoding: infer": UTF-8 text is read as UTF-8,
+    Windows-1252 text falls back to it, with a note; Windows-1252 named in the header (62) is read as such, and
+    load(encoding=...) overrides."""
+    from tests.support.sas7bdat_writer import Column, write_sas7bdat
+
+    columns = [Column("CITY", "c", 16, "Città"), Column("N", "n", label="Numero")]
+    rows = [("Forlì", 1), ("Città", 2)]
+    write_sas7bdat(tmp_path / "utf8.sas7bdat", columns, rows, encoding_code=0)
+    write_sas7bdat(tmp_path / "w1252.sas7bdat", columns, rows, encoding_code=0, text_encoding="cp1252")
+    write_sas7bdat(tmp_path / "named.sas7bdat", columns, rows, encoding_code=62, text_encoding="cp1252")
+    run_driver(PANDAS_PY, tmp_path, """
+    from carlegid_data_readers import read_sas
+    for name, used, note in (("utf8", "utf-8", True), ("w1252", "cp1252", True), ("named", "cp1252", False)):
+        table = read_sas(name + ".sas7bdat")
+        assert table.columns["CITY"] == ["Forlì", "Città"], (name, table.columns)
+        assert table.meta["variables"][0]["label"] == "Città" and table.meta["encoding"] == used, table.meta
+        assert bool(table.meta["notes"]) == note and (not note or "code 0" in table.meta["notes"][0])
+    df = carlegid_data.load("w1252.sas7bdat", encoding="latin-1")
+    assert df["CITY"].tolist() == ["Forlì", "Città"]
+    """)
 
 
 # --------------------------------------------------------------------------- #

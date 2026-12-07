@@ -29,3 +29,13 @@ def test_no_note_when_the_network_was_on_limited_or_the_run_succeeded():
     assert NETWORK_OFF_NOTE not in SandboxRun(1, DNS, limited).note()
     assert SandboxRun(0, DNS, offline).note() == ""                    # a warning in a run that worked: nothing
     assert SandboxRun(1, "ZeroDivisionError", offline).note() == ""
+
+
+def test_a_run_offline_because_of_the_web_button_says_so_not_network_true():
+    """F150 live 2026-12-01: with the WEB button red, curl was told to repeat with network=true (it cannot help)."""
+    from engine.sandbox.core.plan import NET_BLOCKED_NOTE, NET_BLOCKED_REASON
+
+    blocked = SandboxPlan("task", "session", False, False, True, None, network_reason=NET_BLOCKED_REASON)
+    note = SandboxRun(6, "curl: (6) Could not resolve host: example.com", blocked).note()
+    assert NET_BLOCKED_NOTE in note and "WEB button" in note and NETWORK_OFF_NOTE not in note
+    assert "network=true and network_reason" not in note

@@ -10,6 +10,8 @@ accept them.
                       photos.vision_previews): models get pixels they can decode, never a raw PSD / CR2 / EXR
   browser_preview()   a cached JPEG / PNG for the web chat (GET /api/files/{id}?preview=1)
   png_for_tools()     a PNG copy for edit_image / upscale_image (ComfyUI cannot read these formats)
+  output_metadata()   the EXIF (orientation reset: the pixels are upright) and ICC profile saved with a convert_photo
+                      result
 
 configure() is called once at start-up with the `photos` settings; until then the dataclass defaults apply.
 """
@@ -179,6 +181,63 @@ def png_for_tools(path: Path, folder: Path) -> Path:
     target = Path(folder) / f"{path.stem}.png"
     image.save(target, "PNG")
     return target
+
+
+# --------------------------------------------------------------------------- #
+# Metadata of converted images (convert_photo)
+# --------------------------------------------------------------------------- #
+
+ICC_SPACES = {"RGB": b"RGB ", "RGBA": b"RGB ", "L": b"GRAY", "LA": b"GRAY"}
+
+
+def output_metadata(path: Path, image, mode: str, cfg: PhotoConfig | None = None, *,
+                    keep_gps: bool = False) -> tuple[bytes | None, bytes | None, list[str]]:
+    """
+    (EXIF block, ICC profile, notes) to save with an image of `mode` converted from a photo file (convert_photo:
+    png / jpeg / tiff / webp; Pillow's save(exif=..., icc_profile=...)).
+
+    The pixels of preview_image() are upright (the RAW and HEIF orientation is applied), so the EXIF Orientation is
+    written as 1: a viewer never rotates them a second time. The other EXIF tags come from the decoded image (the
+    embedded camera JPEG, the HEIF decoder), then from the PSD resource or the RAW container (tiff.portable_exif:
+    the maker note, thumbnails, XMP and pointers into the source are left out; PixelX/YDimension give the new size).
+    The GPS position is left out (with a note) unless keep_gps=True: converted files can end up in shared artifacts.
+    The ICC profile (the decoder's, else the PSD's) is kept when its colour space matches the saved pixels: the
+    CMYK or grayscale profile of a document whose pixels became RGB would be wrong, so it is left out with a note.
+    EXR files have neither.
+    """
+    from engine.formats.photos.tiff import has_gps, portable_exif_from_blocks
+
+    cfg = cfg or _CONFIG
+    family = photo_family(path)
+    notes: list[str] = []
+    icc = image.info.get("icc_profile") or None
+    blocks = [image.info["exif"]] if isinstance(image.info.get("exif"), (bytes, bytearray)) else []
+    try:
+        if family == "psd":
+            from engine.formats.photos.psd import embedded_metadata
+
+            psd_icc, psd_exif = embedded_metadata(path, cfg.max_bytes)
+            icc = icc or psd_icc
+            blocks += [psd_exif] if psd_exif else []
+        elif family == "raw":
+            from engine.formats.photos.raw import container_exif
+
+            container = container_exif(path, cfg.max_bytes, keep_gps=True)        # filtered below
+            blocks += [container] if container else []
+    except PhotoError as exc:
+        notes.append(f"source metadata not read: {exc}")
+    exif = portable_exif_from_blocks(blocks, image.size, keep_gps=keep_gps) if blocks else None
+    if not keep_gps and blocks and has_gps(blocks):
+        notes.append("GPS position not kept (keep_gps=true keeps it)")
+    if icc is not None and (len(icc) < 128 or ICC_SPACES.get(mode) != bytes(icc[16:20])):
+        space = bytes(icc[16:20]).decode("latin-1").strip() or "unknown"
+        notes.append(f"ICC profile not kept: it describes {space} colours, the saved pixels are {mode}")
+        icc = None
+    if exif:
+        notes.append("EXIF kept, orientation set to normal (the pixels are saved upright)")
+    if icc:
+        notes.append("ICC profile kept")
+    return exif, icc, notes
 
 
 # --------------------------------------------------------------------------- #

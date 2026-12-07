@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**389 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 24 opt-in by design, 2 research only, 7 waiting for a native reader's check, 231 waiting for its A/B, 9 waiting for its live check.
+**391 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 25 opt-in by design, 2 research only, 7 waiting for a native reader's check, 232 waiting for its A/B, 9 waiting for its live check.
 
 ## server
 
@@ -145,6 +145,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `interface.notify_interrupted_turns` | `false` | after a crash/stop: notify (also push) "CarlEgid was interrupted, tap to continue" | not evaluated yet |  |  |
 | `interface.camera_keep_frames` | `false` | false = after the answer only a small thumbnail stays in the history | opt-in by design | keeps camera frames in the history (privacy) |  |
 | `interface.camera_highlight_boxes` | `false` | "which one / where" questions on a camera/screen frame: the vision model draws boxes over the frozen frame (one more vision call; per-user switch in Settings) | not evaluated yet |  |  |
+| `interface.camera_frame_labels` | `false` | a line per camera/screen frame in the history: the latest message's frame is "of now" (its time), earlier ones "earlier" (time, thumbnail); false = no line | waiting for its A/B | docs/research/2026-12-01-artifacts_media-frame-labels.md | the 2-frame A/B with the vision model answers 'what is there now / what changed' right in more cases with the labels than without, and no case gets worse |
 | `interface.html_preview_network` | `false` | HTML previews (canvas, generated .html/.svg) without network access; true = allowed (the canvas also has a per-preview switch) | opt-in by design | network access of previews |  |
 | `interface.artifact_list_guess` | `false` | an artifact asked for as a list (lista, elenco, checklist...) with no other kind named is made as a tracker (a filterable list page); false = no kind guessed, as before | waiting for its A/B | tracker kind (2026-12-01): artifact turns that name a list and no other kind | the local model makes the asked list as a tracker in at least 8 of 10 live requests and no request that named another kind changes |
 
@@ -538,6 +539,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `llm_wiki.enabled` | `false` | the whole feature (off: no tool, no folder, the MCP server's list unchanged) | not evaluated yet |  |  |
 | `llm_wiki.user_wikis` | `false` | accounts other than the owner get a wiki of their own | not evaluated yet |  |  |
 | `llm_wiki.record_corrections` | `false` | wiki_check counts its contradictions in the one corrections registry (kinds only) | not evaluated yet |  |  |
+
+## updates
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `updates.notify` | `false` | true = the engine asks GitHub at most once a day (in the background) and the interface shows a small notice when a new version is out; false = GitHub is asked only when you press "Check for updates" | opt-in by design | TODO_LIST FEAT-2: a notice when a newer CarlEgid is on GitHub (checked at most once a day, in the background; it respects the WEB button) | the owner wants to be told of new versions without opening Settings > Updates |
 
 ## integrations
 

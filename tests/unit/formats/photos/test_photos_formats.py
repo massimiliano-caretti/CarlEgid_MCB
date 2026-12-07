@@ -181,11 +181,11 @@ def rational(value: float) -> bytes:
     return struct.pack("<II", int(round(value * 10000)), 10000)
 
 
-def build_dng(orientation=1) -> bytes:
+def build_dng(orientation=1, large: bytes | None = None) -> bytes:
     """IFD0 (thumbnail JPEG strip, make/model, orientation, EXIF + SubIFD pointers), a SubIFD with a large preview
-    JPEG, a raw CFA SubIFD, an EXIF IFD."""
+    JPEG (96x64, or `large`), a raw CFA SubIFD, an EXIF IFD."""
     small = jpeg_bytes(16, 12)
-    large = jpeg_bytes(96, 64)
+    large = large or jpeg_bytes(96, 64)
     layout = bytearray(b"II*\x00" + struct.pack("<I", 8))
     # Fixed areas after the IFDs
     ifd0_at = 8

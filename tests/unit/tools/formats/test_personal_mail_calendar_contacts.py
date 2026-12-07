@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -198,6 +199,83 @@ def test_pst_through_a_readpst_program(tmp_path, monkeypatch):
     pst.write_bytes(b"!BDN" + b"\0" * 100)
     archive = mbox.read_pst(pst)
     assert len(archive.messages) == 5 and archive.folders == ["Inbox"] and archive.messages[0].folder == "Inbox"
+
+
+def _damaged_outlook_files() -> dict[str, bytes]:
+    """No real .pst ships with the tests: random bytes, a truncated header and a bare Unicode header, no index."""
+    import hashlib
+    import struct
+
+    header = bytearray(b"!BDN" + b"\0" * 508)
+    header[8:10], header[10:12] = b"SM", struct.pack("<H", 23)           # client magic, Unicode index type
+    return {"garbage.pst": b"".join(hashlib.sha256(bytes([n])).digest() for n in range(128)),
+            "truncated.pst": b"!BDN\0\0\0\0SM", "header.ost": bytes(header)}
+
+
+@pytest.mark.skipif(shutil.which("readpst") is None, reason="readpst (pst-utils) not installed")
+def test_real_readpst_refuses_damaged_files_inside_its_work_folder(services, tmp_path, monkeypatch):
+    import tempfile
+
+    from engine.formats.common import programs as format_programs
+    from engine.formats.common.programs import ConversionFailed
+    from engine.tools.formats.pim import MailArchiveTool
+
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    runs = []
+    real_run = format_programs.run_program
+
+    def recording(command, work, **kwargs):
+        try:
+            return real_run(command, work, **kwargs)
+        finally:
+            runs.append((list(command), Path(work), sorted(p for p in Path(work).rglob("*") if p.is_file())))
+
+    monkeypatch.setattr(format_programs, "run_program", recording)
+    samples, folder = _damaged_outlook_files(), tmp_path / "mail"
+    folder.mkdir()
+    for name, data in samples.items():
+        path = folder / name
+        path.write_bytes(data)
+        with pytest.raises(ConversionFailed, match=rf"{name} is not a readable Outlook data file \(damaged, truncated "
+                                                   rf"or another format\): readpst failed \(exit 1\)"):
+            mbox.read_pst(path)
+        command, work, written = runs[-1]
+        assert work.parent == temporary and Path(command[command.index("-o") + 1]) == work / "out"
+        assert written == [] and path.read_bytes() == data       # nothing extracted, the source untouched
+    result = asyncio.run(MailArchiveTool().run({"path": str(folder / "garbage.pst")}, make_context(services)))
+    assert not result.ok and "file not read: garbage.pst is not a readable Outlook data file" in result.output
+    assert list(temporary.iterdir()) == []                         # every work folder removed
+    assert sorted(p.name for p in folder.iterdir()) == sorted(samples)          # nothing written beside them
+
+
+def test_html_mail_active_content_is_read_as_text_never_run(tmp_path, monkeypatch):
+    import mailbox
+
+    from engine.knowledge.loaders.documents import load_document_full
+    from tests.support.no_launch import forbid_launches
+
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = "Office <office@example.org>", "team@example.org", "Moved"
+    message["Date"], message["Message-ID"] = "Thu, 08 Oct 2026 09:00:00 +0200", "<d1@x>"
+    message.set_content("<html><head><script>fetch('http://example.invalid/beacon'); "
+                        "document.body.textContent = ['SCRIPT', 'RAN'].join('_')</script></head>"
+                        "<body onload=\"alert(1)\"><p>Meeting moved to Thursday.</p>"
+                        "<a href=\"javascript:alert(2)\">agenda</a><img src=\"http://example.invalid/pixel.gif\">"
+                        "<iframe src=\"javascript:alert(3)\"></iframe></body></html>", subtype="html")
+    box = mailbox.mbox(str(tmp_path / "html.mbox"))
+    box.add(message)
+    box.flush()
+    box.close()
+    attempts = forbid_launches(monkeypatch)
+    archive = mbox.read_archive(tmp_path / "html.mbox")
+    indexed = "\n".join(s.text for s in load_document_full(tmp_path / "html.mbox").sections)
+    for text in (archive.messages[0].body, mbox.describe_mail(archive.messages[0], 12000), indexed):
+        assert "Meeting moved to Thursday." in text and "agenda" in text, text
+        assert not [trace for trace in ("SCRIPT", "fetch(", "alert(", "javascript:", "example.invalid", "onload")
+                    if trace in text], text
+    assert attempts == []                                          # no program, no browser started
 
 
 # --------------------------------------------------------------------------- #

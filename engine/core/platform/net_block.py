@@ -171,6 +171,21 @@ def acting_for(user_id: str | None) -> Iterator[None]:
         _acting.reset(token)
 
 
+@contextmanager
+def acting_unless_marked(user_id: str | None) -> Iterator[None]:
+    """
+    acting_for(user) only for work nobody marked yet: a tool call outside a chat turn (an MCP client's call through
+    `carlegid mcp-serve`, a command of the shared terminal panel: engine/agents/loop/direct_call.py) is its user's work
+    too, so a tool that reaches the Internet with its own sockets (play_media's podcast search, say) is cut like in a
+    turn. Work already marked keeps its mark: a turn's tool calls stay the turn's user's.
+    """
+    if _acting.get() is not None:
+        yield
+        return
+    with acting_for(user_id):
+        yield
+
+
 def current_blocked() -> bool:
     """Is the work running here blocked? (no user marked: never)."""
     who = _acting.get()
@@ -272,5 +287,5 @@ def install() -> None:
     _installed = True
 
 
-__all__ = ["FILE_NAME", "LookupBlocked", "NetworkBlocked", "act_for", "acting_for", "blocked_for", "configure", "cut",
-           "current_blocked", "install", "refused_count", "set_blocked"]
+__all__ = ["FILE_NAME", "LookupBlocked", "NetworkBlocked", "act_for", "acting_for", "acting_unless_marked", "blocked_for",
+           "configure", "cut", "current_blocked", "install", "refused_count", "set_blocked"]

@@ -223,3 +223,116 @@ def facts_text(facts: dict[str, object]) -> list[str]:
     if "orientation" in facts and facts["orientation"] != 1:
         lines.append(f"Orientation: {ORIENTATIONS[int(facts['orientation'])]}")      # type: ignore[arg-type]
     return lines
+
+
+# --------------------------------------------------------------------------- #
+# A portable EXIF block for converted images (convert_photo)
+# --------------------------------------------------------------------------- #
+
+# IFD0 tags that describe the photo, not the layout of the source file's pixels: ImageDescription, Make, Model,
+# Orientation (rewritten), X/YResolution, ResolutionUnit, Software, DateTime, Artist, Copyright. Strip / tile
+# offsets, SubIFDs, thumbnails, XMP, DNG and maker-private tags belong to the source file and are never copied.
+PORTABLE_IFD0_TAGS = frozenset({0x010E, 0x010F, 0x0110, 0x0112, 0x011A, 0x011B, 0x0128, 0x0131, 0x0132, 0x013B,
+                                0x8298})
+# EXIF IFD tags NOT copied: the MakerNote (private offsets that break once the block moves)
+DROPPED_EXIF_TAGS = frozenset({0x927C})
+MAX_PORTABLE_VALUE = 64 * 1024        # longer values (a huge UserComment) are left out
+_UNITS = {3: 2, 8: 2, 4: 4, 9: 4, 11: 4, 13: 4, 5: 4, 10: 4, 12: 8}       # bytes swapped per element
+
+
+def portable_exif(sources: list[tuple[bytes, TiffFile, str, str]], size: tuple[int, int] | None = None, *,
+                  keep_gps: bool = False) -> bytes | None:
+    """
+    "Exif\\0\\0" + a little-endian TIFF block with the photo's EXIF, ready for Pillow's save(exif=...) of JPEG / PNG /
+    TIFF / WebP; None when no source has a tag worth keeping.
+
+    sources: (buffer, parsed TiffFile, IFD kind in it, role in the result: "ifd0" / "exif" / "gps"); the first
+    source with a tag wins. A CR3 gives its CMT1 / CMT2 / CMT4 blocks (each an "ifd0") as ifd0 / exif / gps.
+    The value bytes are copied as they are (rationals stay exact), byte-swapped when the source is big endian.
+    Orientation is written as 1: convert_photo saves upright pixels. With `size`, PixelXDimension / PixelYDimension
+    (when the source has them) give the size of the new image.
+    The GPS IFD (the place where the photo was taken) is copied only with keep_gps=True: converted files can end up
+    in shared artifacts, so the position is never passed on unless asked for.
+    """
+    roles: dict[str, dict[int, tuple[int, int, bytes]]] = {"ifd0": {}, "exif": {}, "gps": {}}
+    for data, tiff, kind, role in sources:
+        ifd = next((i for i in tiff.ifds if i.kind == kind), None)
+        if ifd is None or (role == "gps" and not keep_gps):
+            continue
+        for tag, entry in ifd.tags.items():
+            if tag in roles[role] or tag in SUBIFD_TAGS:
+                continue
+            if (role == "ifd0" and tag not in PORTABLE_IFD0_TAGS) or (role == "exif" and tag in DROPPED_EXIF_TAGS):
+                continue
+            length = TYPE_SIZES[entry.type] * entry.count
+            if not 0 < length <= MAX_PORTABLE_VALUE or entry.offset + length > len(data):
+                continue
+            raw = bytes(data[entry.offset:entry.offset + length])
+            unit = _UNITS.get(entry.type, 1)
+            if tiff.endian == ">" and unit > 1:
+                raw = b"".join(raw[i:i + unit][::-1] for i in range(0, length, unit))
+            roles[role][tag] = (entry.type, entry.count, raw)
+    if not any(roles.values()):
+        return None
+    roles["ifd0"][0x0112] = (3, 1, struct.pack("<H", 1))
+    if size is not None:
+        for tag, value in ((0xA002, size[0]), (0xA003, size[1])):
+            if tag in roles["exif"]:
+                roles["exif"][tag] = (4, 1, struct.pack("<I", value))
+    # Layout: header, IFD0, EXIF IFD, GPS IFD, each followed by its long values
+    order = ["ifd0"] + [role for role in ("exif", "gps") if roles[role]]
+    pointers = {"exif": 0x8769, "gps": 0x8825}
+    for role in order[1:]:
+        roles["ifd0"][pointers[role]] = (4, 1, b"\x00\x00\x00\x00")         # filled once the offsets are known
+    offsets, position = {}, 8
+    for role in order:
+        offsets[role] = position
+        position += _ifd_size(roles[role])
+    for role in order[1:]:
+        roles["ifd0"][pointers[role]] = (4, 1, struct.pack("<I", offsets[role]))
+    block = b"II*\x00" + struct.pack("<I", 8) + b"".join(_ifd_bytes(roles[role], offsets[role]) for role in order)
+    return b"Exif\x00\x00" + block
+
+
+def portable_exif_from_blocks(blocks: list[bytes], size: tuple[int, int] | None = None, *,
+                              keep_gps: bool = False) -> bytes | None:
+    """portable_exif() of EXIF blocks (a TIFF structure, "Exif\\0\\0" first or not), the first block's tags first;
+    blocks that do not parse are skipped."""
+    sources = _block_sources(blocks)
+    return portable_exif(sources, size, keep_gps=keep_gps) if sources else None
+
+
+def has_gps(blocks: list[bytes]) -> bool:
+    """True when one of the EXIF blocks has a GPS IFD with at least one tag (convert_photo's note when it drops it)."""
+    return any(ifd.kind == "gps" and ifd.tags for _block, tiff, _kind, _role in _block_sources(blocks)[::3]
+               for ifd in tiff.ifds)          # [::3]: each block once (it gives three sources)
+
+
+def _block_sources(blocks: list[bytes]) -> list[tuple[bytes, TiffFile, str, str]]:
+    sources = []
+    for block in blocks:
+        block = bytes(block[6:]) if block[:6] == b"Exif\x00\x00" else bytes(block)
+        try:
+            tiff = parse_tiff(block)
+        except (PhotoError, struct.error, IndexError, ValueError):
+            continue
+        sources += [(block, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")]
+    return sources
+
+
+def _ifd_size(entries: dict[int, tuple[int, int, bytes]]) -> int:
+    values = sum(len(raw) + len(raw) % 2 for _kind, _count, raw in entries.values() if len(raw) > 4)
+    return 2 + 12 * len(entries) + 4 + values
+
+
+def _ifd_bytes(entries: dict[int, tuple[int, int, bytes]], start: int) -> bytes:
+    value_at = start + 2 + 12 * len(entries) + 4
+    head, values = bytearray(struct.pack("<H", len(entries))), bytearray()
+    for tag in sorted(entries):
+        kind, count, raw = entries[tag]
+        if len(raw) <= 4:
+            head += struct.pack("<HHI", tag, kind, count) + raw.ljust(4, b"\x00")
+        else:
+            head += struct.pack("<HHII", tag, kind, count, value_at + len(values))
+            values += raw + (b"\x00" if len(raw) % 2 else b"")
+    return bytes(head + struct.pack("<I", 0) + values)

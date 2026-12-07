@@ -26,7 +26,7 @@ from engine.formats.photos import PhotoError, guarded
 from engine.formats.photos.bmff import iter_boxes
 from engine.formats.photos.jpeg import JpegInfo, exif_block, jpeg_info, scan_jpegs
 from engine.formats.photos.source import mapped
-from engine.formats.photos.tiff import TiffFile, exif_summary, is_tiff_header, parse_tiff
+from engine.formats.photos.tiff import TiffFile, exif_summary, is_tiff_header, parse_tiff, portable_exif
 
 CANON_CR3_UUID = bytes.fromhex("85c0b687820f11e08111f4ce462b6a48")
 CANON_PRVW_UUID = bytes.fromhex("eaf42b5e1c984b88b9fbb7dc406e4d16")
@@ -67,6 +67,46 @@ def preview_jpeg(path: Path, max_bytes: int) -> tuple[bytes, RawInfo]:
             raise PhotoError("no embedded JPEG preview found in this RAW file" + _development_hint())
         start = info.preview.offset
         return bytes(data[start:start + info.preview.length]), info
+
+
+@guarded
+def container_exif(path: Path, max_bytes: int, size: tuple[int, int] | None = None, *,
+                   keep_gps: bool = False) -> bytes | None:
+    """
+    The camera's EXIF from the RAW container as a portable block for a converted image (tiff.portable_exif):
+    IFD0 / EXIF / GPS IFDs of a TIFF container, the CMT1 / CMT2 / CMT4 blocks of a CR3, the APP1 of the RAF's JPEG.
+    The GPS IFD only with keep_gps=True. None when the file has none.
+    """
+    with mapped(path, max_bytes) as data:
+        head = bytes(data[:16])
+        if is_tiff_header(head):
+            tiff = parse_tiff(data)
+            return portable_exif([(data, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")], size,
+                                 keep_gps=keep_gps)
+        if head[4:8] == b"ftyp":
+            roles = {b"CMT1": "ifd0", b"CMT2": "exif", b"CMT4": "gps"}
+            sources = []
+            for box in iter_boxes(data, 0, len(data)):
+                if box.type != b"moov":
+                    continue
+                for child in iter_boxes(data, box.payload, box.end):
+                    if child.type == b"uuid" and child.uuid == CANON_CR3_UUID:
+                        for part in iter_boxes(data, child.payload, child.end):
+                            if part.type in roles:
+                                block = bytes(data[part.payload:part.end])
+                                try:
+                                    sources.append((block, parse_tiff(block), "ifd0", roles[part.type]))
+                                except (PhotoError, struct.error):
+                                    continue
+            return portable_exif(sources, size, keep_gps=keep_gps)
+        if head.startswith(b"FUJIFILMCCD-RAW") and len(data) >= 108:
+            offset, length = struct.unpack(">II", data[84:92])
+            block = exif_block(bytes(data[offset:offset + min(length, 256 * 1024)]))
+            if block:
+                tiff = parse_tiff(block)
+                return portable_exif([(block, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")], size,
+                                     keep_gps=keep_gps)
+    return None
 
 
 def _read(data: bytes, suffix: str) -> RawInfo:

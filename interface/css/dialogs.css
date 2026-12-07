@@ -148,6 +148,9 @@
 }
 .toast-close:hover, .toast-close:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
 .toast-close svg { width: 14px; height: 14px; }
+/* "a new version is available" (update_notice.js, FEAT-2): stays until closed, never over the whole width */
+.toast.update-notice { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--accent); max-width: min(560px, calc(100vw - 32px)); }
+.toast.update-notice .button.small { flex: none; }
 /* a click outside a dialog with typed text: it stays, with a small nod (dialog.js) */
 .dialog.dialog-nudge { animation: dialog-nudge .28s ease; }
 @keyframes dialog-nudge { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-6px); } 65% { transform: translateX(5px); } }

@@ -239,6 +239,11 @@ def warm_limited_network(agent: Any) -> bool:
 
 
 NET_BLOCKED_REASON = "Internet blocked (WEB button)"
+# A program that failed on an unreachable host while the WEB button is red (engine/sandbox/core/runner.py): the
+# sandbox's own "repeat with network=true" advice would not help (F150 live 2026-12-01: curl over MCP was told it)
+NET_BLOCKED_NOTE = ("no network in this run because the user has blocked CarlEgid's Internet access with the WEB "
+                    "button (it is red): network=true cannot open it. Not an error: do not retry; tell the user "
+                    "this needs the Internet and that pressing the red WEB button unblocks it")
 NET_BLOCKED_REFUSAL = ("[sandbox refused: the user has blocked the Internet with the WEB button and this computer cannot "
                        "start a program without network (bubblewrap does not work here). Nothing ran.]")
 

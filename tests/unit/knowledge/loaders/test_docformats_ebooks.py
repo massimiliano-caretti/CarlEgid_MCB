@@ -275,6 +275,73 @@ def test_mobi_fallback_to_calibre_when_the_pure_reader_cannot(tmp_path, monkeypa
     assert document.extractor == "calibre" and "We left at dawn." in "\n".join(s.text for s in document.sections)
 
 
+# An EPUB with every kind of active content. Each script would replace the page text with a marker built at run time
+# (["SCRIPT", "RAN"].join("_")), so the marker can only appear in a text if something executed the script.
+ACTIVE_JS = "document.body.textContent = ['SCRIPT', 'RAN'].join('_'); fetch('http://example.invalid/beacon');"
+ACTIVE_OPF = ('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">'
+              '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Active content</dc:title>'
+              '<dc:identifier id="id">active-1</dc:identifier><dc:language>en</dc:language></metadata>'
+              '<manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>'
+              '<item id="s" href="run.js" media-type="text/javascript"/></manifest><spine><itemref idref="a"/></spine></package>')
+ACTIVE_FILES = {
+    "OEBPS/a.xhtml": ('<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>a</title>'
+                      f'<script type="text/javascript">{ACTIVE_JS}</script><script src="run.js" type="text/javascript"/></head>'
+                      '<body onload="document.body.textContent = [\'ONLOAD\', \'RAN\'].join(\'_\')"><h1>Harbour</h1>'
+                      '<p>The ferry leaves at seven.</p><p><a href="javascript:void(document.title = 1)">timetable</a></p>'
+                      '<img src="http://example.invalid/pixel.gif" alt=""/></body></html>'),
+    "OEBPS/run.js": ACTIVE_JS,
+}
+ACTIVE_TRACES = ("SCRIPT_RAN", "ONLOAD_RAN", "SCRIPT", "fetch(", "javascript:", "example.invalid", "onload")
+
+
+def test_epub_active_content_is_read_as_text_never_run(tmp_path, monkeypatch):
+    from tests.support.no_launch import forbid_launches
+
+    epub = make_epub(tmp_path / "active.epub", ACTIVE_OPF, ACTIVE_FILES)
+    attempts = forbid_launches(monkeypatch)
+    text = "\n".join(s.text for s in load_document_full(epub).sections)
+    assert "Harbour" in text and "The ferry leaves at seven." in text and "timetable" in text
+    assert not [trace for trace in ACTIVE_TRACES if trace in text], text
+    assert attempts == []                                   # no program, no browser started
+
+
+@calibre
+def test_real_calibre_converts_active_epub_inside_the_work_folder(tmp_path, monkeypatch):
+    """The writers' converter (ebook-convert) to MOBI and TXT: the text arrives, no script ran, every temporary
+    folder lies inside tmp_path and is removed, and the outputs are the only new files."""
+    import tempfile
+
+    from engine.domains.arts.writing.convert import convert
+
+    epub = make_epub(tmp_path / "active.epub", ACTIVE_OPF, ACTIVE_FILES)
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    runs = []
+    real_run = format_programs.run_program
+
+    def recording(command, work, **kwargs):
+        try:
+            return real_run(command, work, **kwargs)
+        finally:
+            runs.append((list(command), Path(work), sorted(p for p in Path(work).rglob("*") if p.is_file())))
+
+    monkeypatch.setattr(format_programs, "run_program", recording)
+    mobi = convert(epub, tmp_path / "out" / "active.mobi", "calibre")
+    txt = convert(epub, tmp_path / "out" / "active.txt", "calibre")
+    for command, work, written in runs:
+        assert work.parent == temporary and Path(command[-1]).is_relative_to(work / "out")
+        assert all(path.is_relative_to(work) for path in written)
+    texts = {"mobi": "\n".join(s.text for s in load_document_full(mobi).sections), "txt": txt.read_text(encoding="utf-8")}
+    for name, text in texts.items():
+        assert "Harbour" in text and "The ferry leaves at seven." in text, (name, text)
+        assert not [trace for trace in ACTIVE_TRACES if trace in text], (name, text)
+    assert load_document_full(mobi).extractor == "mobi"
+    assert list(temporary.iterdir()) == []                  # the work folders are gone
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()) == \
+        ["active.epub", "out/active.mobi", "out/active.txt"]
+
+
 # --------------------------------------------------------------------------- #
 # Comics
 # --------------------------------------------------------------------------- #

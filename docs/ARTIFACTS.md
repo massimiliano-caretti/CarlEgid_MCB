@@ -46,7 +46,9 @@ Sharing and collaboration (migration step 17, members.py, collab.py):
   artifacts.embed, embed_origins   OFF by default; on only WITH named sites (the owner, 2026-11-16: never any site),
             the artifacts origin's share-link page (still opaque) gets frame-ancestors the interface + those sites; the
             last site removed turns it off, step 19 turned off the embeds saved without sites; the owner's key and
-            members' keys never change
+            members' keys never change. Chrome also refuses a page of a PUBLIC site framing a share link at a LOCAL
+            address (Local Network Access: net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS, measured 2026-12-01), so
+            an embed works from a site of the same network, or when CarlEgid is reached at a public address
   artifact_grants   (step 19) the capabilities an account always allows an artifact's page (runtime/grants.py)
   artifacts.folder   one optional folder name (artifact_publish `folder`, PUT .../folder, the page's folder chips)
   artifact_versions.author_id   the account that published a version ("another account" in the history)
@@ -298,7 +300,10 @@ declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (whe
              its size sp and values sa) for the exports; export .xlsx (openpyxl: formulas in Excel's English names
              with the _xlfn prefixes, a spilled array as an array formula, styles, merges, notes as comments, frozen
              panes, hidden rows / columns, conditional formats, validation, charts, the filter; read back the same
-             way), .ods / .pdf (LibreOffice from that .xlsx), .csv (the active sheet), .json, .html
+             way), .ods / .pdf (LibreOffice from that .xlsx), .csv (the active sheet), .json, .html. A sheet never
+             opened in its page (made through the API or by the model) has no computed values yet: its .xlsx carries
+             the formulas only (Excel and the page compute them on opening; a reader that does not compute shows
+             them empty), while .ods / .pdf get them from LibreOffice (checked on staging, 2026-12-01)
   whiteboard ("Lavagna") board.json: an endless canvas drawn on in the page (pan / zoom, pen, rectangle, ellipse,
              line, arrow, sticky notes, text, eraser, select / move / resize, colours, stroke widths, undo / redo, zoom
              to fit); export .svg (made from board.json), .png (CarlEgid's rasterizer), .json, .html
@@ -490,8 +495,8 @@ shown to the model as CSV with its formulas and written back as content.
   popover: kind, pinned only, sort), list / grid view (remembered in the browser) and + (a blank of any kind, From an
   example, Import a file, Ask in a chat, Open a shared link, Connect a connector; the owner also What is left in
   CarlEgid, §5 tracker). A one-time tip, dismissible. "Create
-  something new": six coloured tiles with our own dot-grid texture (Documents, Presentations, Spreadsheet, Design,
-  Data, Whiteboard; a kind the engine does not store yet is dim, GET /api/artifacts/kinds) and a "+" tile with the
+  something new": seven coloured tiles with our own dot-grid texture (Documents, Presentations, Spreadsheet, Design,
+  Data, Whiteboard, Voice; a kind the engine does not store yet is dim, GET /api/artifacts/kinds) and a "+" tile with the
   other kinds; a tile makes a blank (POST /api/artifacts {kind, title} without files: the kind's blank, else the
   interface's minimal source) and opens it full screen (artifact_create.js). Then the entries of the tab: cards with
   a LIVE miniature of each page (the same sandboxed frame as the panel, allow-scripts only, frame_url of the list
@@ -573,3 +578,11 @@ shown to the model as CSV with its formulas and written back as content.
 
 The section itself is ON (an owner request, additive: nothing changes in chats until an artifact is made). The `ask`
 capability and every connector of the `connectors` capability are OFF until the owner allows them per artifact. Every module small (<= 600 lines), English, tested.
+
+Checked end to end on a staging copy (2026-12-01, docs/research/2026-12-01-artifacts_media-staging-checks.md), slow
+tests run with --run-slow: tests/interface/test_artifacts_staging.py (every kind in the viewer's frame offline, React
+compiled at publish, the office kinds through LibreOffice and back, the home page and the composer's menus, the
+artifacts origin's cache; CARLEGID_TESTS_VOICES=1 adds a Piper and a Kokoro synthesis) and
+tests/interface/test_artifact_collab_staging.py (roles, removal, fixed-version link, Save a copy, embedding, the
+change highlight, folders, "Shared with you"; CARLEGID_MIGRATION_DB=<a copy> adds migration step 17 on a real
+database). Left to the owner's eyes and ears: the panel's look and the voices' sound.

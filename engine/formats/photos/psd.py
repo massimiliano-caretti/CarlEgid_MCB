@@ -503,6 +503,18 @@ def read_psd(path: Path, max_bytes: int) -> PsdFile:
 
 
 @guarded
+def embedded_metadata(path: Path, max_bytes: int) -> tuple[bytes | None, bytes | None]:
+    """(ICC profile, EXIF block) from the image resources 0x040F and 0x0422; None for each one the file lacks."""
+    with mapped(path, max_bytes) as data:
+        psd = parse_psd(data)
+        found: list[bytes | None] = []
+        for resource in (0x040F, 0x0422):
+            offset, size = psd.resources.get(resource, (0, 0))
+            found.append(bytes(data[offset:offset + size]) if size and offset + size <= len(data) else None)
+    return found[0], found[1]
+
+
+@guarded
 def composite_image(path: Path, max_bytes: int, max_pixels: int):
     """(PIL image of the composite, note): the merged image, or the thumbnail resource when it is empty."""
     from PIL import Image

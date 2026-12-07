@@ -33,6 +33,12 @@ requests with endpoint, client, caller, model, status, time to the first token, 
 and their totals per endpoint and model, kept in memory only and never with the prompt or the answer. It updates live
 over Server-Sent Events, at most once a second.
 
+Live check on a staging copy (2026-12-01, `docs/research/2026-12-01-tools_formats-live-checks.md`): speech and
+transcriptions answered with the installed Piper voice and faster-whisper, shapes compared with the spec, every
+request seen in the monitor's stream; the first speech call no longer stalls the engine. Still to run (GPU):
+completions, embeddings and images. Not run: the official `openai` Python SDK (installed in no environment here; it
+needs `pip install openai` with the owner's OK).
+
 > **HTTPS (2026-11-06)**: the engine serves HTTPS signed by CarlEgid's local certificate authority. Node clients (Continue, Cline, OpenCode, Claude Code-compatible) trust it with `NODE_EXTRA_CA_CERTS=<data>/tls/authority/authority.pem`; Python and Rust clients (Aider, Codex) with `SSL_CERT_FILE` in a shell that only talks to CarlEgid, or install the authority system-wide (docs/LOCAL_CERTIFICATE.md). Settings > Integrations prints the exact lines.
 
 ## Two kinds of model

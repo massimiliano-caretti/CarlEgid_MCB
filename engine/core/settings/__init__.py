@@ -169,6 +169,7 @@ from engine.core.settings.root import (
     PathSettings,
     ServerSettings,
     Settings,
+    UpdatesSettings,
 )
 from engine.core.settings.loading import (
     INTEGRATION_DEFAULTS,

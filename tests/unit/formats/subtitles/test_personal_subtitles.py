@@ -3,12 +3,17 @@ I44: subtitles written from a transcription or edited (shift, retime, split, mer
 
 engine/formats/subtitles/cues.py (parse / write / validate / edits), the `subtitles` tool (engine/tools/media/subtitles.py)
 with a mocked speech engine, keyword-only selection (unrelated prompts byte-identical) and a ChatRunner turn.
+External parse (F100): ffprobe / ffmpeg read the written SRT and VTT with the same cue count, the same times to the
+millisecond and the same text (skipped without ffmpeg); ASS / SSA stay undeclared (ffmpeg's ASS output is only a third
+reader here).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import shutil
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -365,3 +370,57 @@ def test_timing_without_spaces_and_vtt_cue_right_after_the_header():
     vtt = parse_subtitles("WEBVTT\n00:01.000 --> 00:02.000 align:start\nGlued\n\n00:03.000 --> 00:04.000\nNext\n")
     assert vtt.header == ["WEBVTT"]
     assert [(c.start, c.text, c.settings) for c in vtt.cues] == [(1000, "Glued", "align:start"), (3000, "Next", "")]
+
+
+# --------------------------------------------------------------------------- #
+# External parse (F100): ffmpeg / ffprobe read what CarlEgid writes, and CarlEgid reads what ffmpeg writes
+# --------------------------------------------------------------------------- #
+
+needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
+                                  reason="ffmpeg / ffprobe not installed")
+
+
+def edited_cues() -> list[Cue]:
+    """Cues after the tool's edits: over an hour, multi-line, tags, a VTT setting, a split long cue, a retime."""
+    parsed = parse_subtitles(VTT)
+    long = Cue(9000, 19000, "This cue is much too long for one screen, so it is split at word boundaries "
+               "into several shorter cues that keep their share of the time.")
+    cues, _ = split_long_cues(parsed.cues + [long, Cue(3723004, 3724999, "Line one\n<b>line two</b>")])
+    cues, _ = shift(retime(cues, 25 / 23.976), -250)
+    return cues
+
+
+def ffprobe_times(path) -> list[tuple[int, int]]:
+    done = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "packet=pts,duration", "-of", "csv=p=0",
+                           str(path)], capture_output=True, text=True, timeout=60, check=True)
+    times = []
+    for line in done.stdout.split():
+        pts, duration = (int(v) for v in line.strip(",").split(",")[:2])
+        times.append((pts, pts + duration))
+    return times
+
+
+def ffmpeg_convert(path, fmt: str) -> str:
+    done = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", fmt, "-"], capture_output=True,
+                          timeout=60, check=True)
+    return done.stdout.decode("utf-8")
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("fmt", ["srt", "vtt"])
+def test_ffmpeg_reads_the_written_files_with_the_same_cues(tmp_path, fmt):
+    cues = edited_cues()
+    path = tmp_path / f"film.{fmt}"
+    path.write_text(write_subtitles(cues, fmt, ["WEBVTT"] if fmt == "vtt" else None), encoding="utf-8")
+    assert len(cues) == 5 and any("\n" in c.text for c in cues)
+    # Times: every cue, to the millisecond (ffprobe packets: pts and duration in ms)
+    assert ffprobe_times(path) == [(c.start, c.end) for c in cues]
+    # Text: ffmpeg's own SRT writer, read back by CarlEgid, gives the same cues (the VTT settings are not SRT)
+    back = parse_subtitles(ffmpeg_convert(path, "srt"))
+    assert not back.problems
+    assert [(c.start, c.end, c.text) for c in back.cues] == [(c.start, c.end, c.text) for c in cues]
+    # ASS (not a format CarlEgid declares, only a third reader): one Dialogue line per cue, centisecond times
+    dialogues = [line for line in ffmpeg_convert(path, "ass").splitlines() if line.startswith("Dialogue:")]
+    assert len(dialogues) == len(cues)
+    first = dialogues[0].split(",")
+    assert parse_time(first[1] + "0") // 10 == cues[0].start // 10

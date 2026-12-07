@@ -8,7 +8,9 @@ decoded, e.g. HEIC without pillow-heif).
 
 convert_photo writes NEW files into the chat's outputs folder (never overwriting, the original untouched):
   - format png / jpeg / tiff / webp: the preview image (PSD composite, RAW embedded camera JPEG, EXR tone map,
-    HEIC / AVIF through an installed decoder) at full size or max_px;
+    HEIC / AVIF through an installed decoder) at full size or max_px, upright, with the source's EXIF (orientation
+    set to normal, maker note dropped, GPS position only with keep_gps=true) and its ICC profile when it matches the
+    saved pixels (convert.output_metadata);
   - format exr: an OpenEXR file (half floats, ZIP or uncompressed): EXR channels are kept (re-compressed),
     other images are converted from sRGB to linear values;
   - layers=true on a PSD: every pixel layer as its own PNG (transparency kept), with a list of names and offsets;
@@ -78,7 +80,7 @@ class ConvertPhotoTool(Tool):
     path_arguments = ("path",)
     description = (
         "Converts photos other tools cannot open - PSD/PSB, camera RAW (CR2, CR3, NEF, ARW, DNG, ORF, RAF, RW2), "
-        "OpenEXR, HEIC/HEIF/AVIF (with an installed decoder: pillow-heif; AVIF also pillow-avif-plugin or Pillow) - "
+        "OpenEXR, HEIC/HEIF/AVIF (with an installed decoder) - "
         "into NEW files in the outputs folder. png / jpeg / tiff / webp: the visible image (PSD composite, EXR "
         "tone-mapped); exr: half floats, linear. RAW gives the camera's embedded JPEG preview, not a development: say "
         "so (develop=true: rawpy, when installed). Layers, EXIF: inspect_file; ordinary images: convert_graphic."
@@ -91,6 +93,7 @@ class ConvertPhotoTool(Tool):
             "layers": {"type": "boolean", "default": False, "description": "PSD: also each layer as PNG"},
             "develop": {"type": "boolean", "default": False, "description": "RAW: develop with rawpy"},
             "max_px": {"type": "integer", "minimum": 0, "description": "Longest side px (0: full)"},
+            "keep_gps": {"type": "boolean", "description": "Keep EXIF GPS position"},
             "exr_compression": {"type": "string", "default": "zip", "description": "exr: zip or none (else zip)"},
             "filename": {"type": "string", "description": "Output name"},
         },
@@ -130,7 +133,7 @@ class ConvertPhotoTool(Tool):
     def _convert(path: Path, family: str, output_format: str, arguments: dict, outputs: Path, stem: str):
         from PIL import Image
 
-        from engine.formats.photos.convert import config, preview_image
+        from engine.formats.photos.convert import config, output_metadata, preview_image
 
         cfg = config()
         lines: list[str] = []
@@ -148,11 +151,18 @@ class ConvertPhotoTool(Tool):
             suffix = {"png": ".png", "jpeg": ".jpg", "tiff": ".tif", "webp": ".webp"}[output_format]
             target = free_target(outputs, stem, suffix)
             if output_format == "jpeg":
-                image.convert("RGB").save(target, "JPEG", quality=92)
+                image = image.convert("RGB")
+            keep_gps = arguments.get("keep_gps") is True
+            exif, icc, kept = output_metadata(path, image, image.mode, cfg, keep_gps=keep_gps)
+            extra = {"exif": exif} if exif else {}
+            if icc:
+                extra["icc_profile"] = icc
+            if output_format == "jpeg":
+                image.save(target, "JPEG", quality=92, **extra)
             else:
-                image.save(target, output_format.upper())
+                image.save(target, output_format.upper(), **extra)
             files.append(target)
-            lines.append(f"Saved {target} ({image.width}x{image.height}, {note}).")
+            lines.append(f"Saved {target} ({image.width}x{image.height}, {note}" + "".join(f"; {k}" for k in kept) + ").")
         if arguments.get("layers"):
             if family != "psd":
                 lines.append("layers=true applies to PSD files only.")

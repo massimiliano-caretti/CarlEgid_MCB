@@ -103,7 +103,8 @@ building it; follow them literally.
   message}). Any route change: `python tests/unit/api/test_openapi_contract.py --record` (docs/openapi.json, with
   the clients that call each path). The suite's response-contract guard fails a test whose typed route answers
   anything but what it would answer untyped. A new route only the web interface calls is typed too: the web-only
-  operations still without a model are listed in tests/support/untyped_web_operations.json, a list that only shrinks.
+  operations without a model (files and streams only, each with its reason) are listed in
+  tests/support/untyped_web_operations.json, a list that only shrinks.
 - Features (I217 M2): every HTTP router is listed under its feature in engine/app/features.py ROUTERS (in its
   registration order; tests/unit/app/test_features.py fails for a router without one). `features.profile: full` (the
   default) must build exactly the application of before; a new feature gets a Feature entry and the profiles it

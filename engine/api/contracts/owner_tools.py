@@ -223,3 +223,4 @@ class UpdateStatus(Contract):
     version: str
     check: dict[str, Any]
     apply: dict[str, Any]
+    notify: bool = False                     # updates.notify: GitHub asked once a day, the interface's notice (FEAT-2)

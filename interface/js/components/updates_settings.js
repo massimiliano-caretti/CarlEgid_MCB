@@ -1,9 +1,11 @@
 /**
  * Settings > Updates, the owner's only (docs/UPDATES.md): CarlEgid asks its own GitHub repository what is new and, on a
  * click, updates this copy. Loaded with its translations (i18n/pages/updates) when Settings opens: nothing at start-up;
- * GitHub is asked only when the button is pressed, and the page polls only while an update is under way.
+ * GitHub is asked when the button is pressed, or once a day by the engine when the owner turns on the notice
+ * (updates.notify, off by default: update_notice.js shows it), and the page polls only while an update is under way.
  *
- *   GET    /api/system/updates          this version, the last check, the last update
+ *   GET    /api/system/updates          this version, the last check, the last update, updates.notify
+ *   PUT    /api/system/updates/notify   {on}: the daily check and its notice (FEAT-2)
  *   POST   /api/system/updates/check    asks GitHub now
  *   POST   /api/system/updates/apply    {target}: the update (safety backup, waits until nobody chats, restarts,
  *                                       undoes itself when the new version does not start)
@@ -101,6 +103,13 @@ function applyBlock(apply, onCancel) {
   return el("div.memory-item", {}, rows);
 }
 
+function introText(status) {
+  const version = status.version || "?";
+  return status.notify
+    ? t("Version {version}. CarlEgid asks its GitHub repository for new versions once a day, and when you press the button.", { version })
+    : t("Version {version}. CarlEgid asks its GitHub repository for new versions only when you press the button.", { version });
+}
+
 function render(container, client, status, followingUpdate = false) {
   clear(container);
   let timer = 0;
@@ -136,13 +145,28 @@ function render(container, client, status, followingUpdate = false) {
     try { render(container, client, { ...status, apply: await client.request(`${BASE}/apply`, { method: "DELETE" }) }); } catch (error) { showToast(error.message, { error: true }); }
   };
   const button = el("button.button", { text: t("Check for updates"), onclick: () => check(button) });
+  const intro = el("p.muted", { text: introText(status) });
+  const notify = el("input", { type: "checkbox", checked: Boolean(status.notify) });
+  notify.addEventListener("change", async () => {
+    notify.disabled = true;
+    try {
+      const answer = await client.request(`${BASE}/notify`, { method: "PUT", body: { on: notify.checked } });
+      status.notify = Boolean(answer.notify);
+      intro.textContent = introText(status);
+    } catch (error) {
+      notify.checked = !notify.checked;
+      showToast(error.message, { error: true });
+    }
+    notify.disabled = false;
+  });
   const applying = ACTIVE.has(status.apply?.state || "");
   const progress = applyBlock(status.apply, cancel);
   const lastCheck = status.check?.version && status.check.version !== status.version ? null : status.check;
   if (applying) { button.disabled = true; button.setAttribute("disabled", ""); }
   container.append(...[
-    el("p.muted", { text: t("Version {version}. CarlEgid asks its GitHub repository for new versions only when you press the button.", { version: status.version || "?" }) }),
+    intro,
     el("div.form-row", { style: "gap:8px" }, [button]),
+    el("label.form-row", { style: "gap:8px" }, [notify, t("Tell me when a new version is out (CarlEgid asks GitHub once a day)")]),
     progress,
     applying ? null : checkBlock(lastCheck, apply),
   ].filter(Boolean));

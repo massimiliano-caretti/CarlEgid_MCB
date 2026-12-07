@@ -41,6 +41,9 @@ from engine.app.container import EngineServices, build_services
 logger = logging.getLogger("carlegid")
 # The database's write-ahead log is folded back and truncated at start and then once a day
 DATABASE_CHECKPOINT_INTERVAL_S = 24 * 3600
+# updates.notify (FEAT-2): the update check looks every 15 minutes (the first look 15 minutes after start) whether its
+# daily check is due (engine/app/updates.py NOTICE_INTERVAL_S)
+UPDATE_NOTICE_TICK_S = 900
 # Shutdown (AR-18): each awaited stop step gets this long, then it is cancelled (with a short grace) and logged
 SHUTDOWN_STEP_DEADLINE_S = 10.0
 SHUTDOWN_CANCEL_GRACE_S = 1.0
@@ -196,6 +199,21 @@ def register_system_jobs(services: EngineServices) -> None:
 
     services.scheduler.add_system_job(mark("Database checkpoint"), DATABASE_CHECKPOINT_INTERVAL_S, checkpoint_database,
                                       run_soon=True)
+
+    update_notice: list = []                         # the NoticeCheck, made at the first look with the setting on
+
+    async def check_updates_if_due() -> None:
+        # updates.notify (off by default): GitHub asked at most once a day, off the event loop; off = nothing read or
+        # imported (engine/app/updates.py stays out of the start)
+        if getattr(getattr(services.settings, "updates", None), "notify", False) is not True:
+            return
+        from engine.app import updates
+
+        if not update_notice:
+            update_notice.append(updates.NoticeCheck(services.settings))
+        await asyncio.to_thread(update_notice[0].run_if_due)
+
+    services.scheduler.add_system_job(mark("Update check"), UPDATE_NOTICE_TICK_S, check_updates_if_due)
 
     from engine.maintenance.embedding_migration import migrate_embeddings_if_needed
     services.scheduler.start_background_job(
