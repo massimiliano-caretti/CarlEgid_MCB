@@ -37,7 +37,8 @@ def test_the_training_item_frees_only_what_the_manifest_calls_regenerable():
 def test_user_data_and_models_are_never_offered():
     stores = {item.store for item in catalog.ITEMS}
     for never in ("files", "workspace", "recordings", "backups", "trash", "models", "deletion_snapshots", "worktrees",
-                  "TEMPORARY_CHAT", backup_manifest.DATABASE_NAME, "memory", "personality", "Synthetic_Person"):
+                  "TEMPORARY_CHAT", backup_manifest.DATABASE_NAME, "memory", "personality", "accounts",
+                  "Synthetic_Person"):
         assert never not in stores
     assert catalog.BY_ID["hf:hub"].mode == catalog.INFO and catalog.BY_ID["hf:hub"].group == catalog.PROTECTED
     assert len(catalog.BY_ID) == len(catalog.ITEMS)

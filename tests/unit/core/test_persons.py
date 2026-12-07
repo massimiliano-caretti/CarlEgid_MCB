@@ -56,7 +56,7 @@ def test_before_the_move_the_legacy_places(tmp_path):
 
 def test_with_the_switch_on_a_created_person_holds_every_part_in_her_folder(tmp_path, legacy):
     folder = _card(tmp_path, "ref")
-    assert folder == tmp_path / "Synthetic_Person" / "user_u1" / "Someone_Else_2026-10-11"
+    assert folder == tmp_path / "accounts" / "user_u1" / "Someone_Else_2026-10-11"
     assert persons.person_dir(tmp_path, "ref") == folder
     layout = persons.layout(folder, "ref")
     assert not layout.legacy

@@ -61,7 +61,8 @@ def _engine_data_paths() -> dict[str, list[str]]:
 def test_every_store_the_engine_writes_under_data_is_classified():
     found = _engine_data_paths()
     assert len(found) > 60                                             # the scan itself still works
-    unclassified = {name: where[:3] for name, where in found.items() if name not in rules.BY_NAME and name not in NOT_STORES}
+    unclassified = {name: where[:3] for name, where in found.items()
+                    if name not in rules.BY_NAME and name not in rules.RENAMED and name not in NOT_STORES}
     assert not unclassified, ("new stores under data/ not in engine/maintenance/backup_manifest.py "
                               f"(classify each: include / credentials / exclude, with its reason): {unclassified}")
 
@@ -72,6 +73,10 @@ def test_the_manifest_is_well_formed():
     assert all(store.policy in (rules.INCLUDE, rules.CREDENTIALS, rules.EXCLUDE) and store.reason for store in rules.STORES)
     assert all(rules.BY_NAME[name].policy == rules.INCLUDE for name in rules.LEGACY_STORES)
     assert rules.BY_NAME["personality"].policy == rules.INCLUDE and rules.BY_NAME["backups"].policy == rules.EXCLUDE
+    # a renamed store: its old name is no store of its own, its new one is archived (Synthetic_Person -> accounts)
+    assert rules.RENAMED == {"Synthetic_Person": "accounts"}
+    assert all(old not in rules.BY_NAME and rules.BY_NAME[new].policy == rules.INCLUDE
+               for old, new in rules.RENAMED.items())
     for name in ("secrets", "mcp_servers.json", "mcp_oauth_tokens.json"):
         assert rules.BY_NAME[name].policy == rules.CREDENTIALS
 

@@ -104,7 +104,7 @@ def test_the_dry_run_attributes_every_file_and_moves_nothing(tree, tmp_path):
         f"artifacts/{ART}/blobs/f": (f"person:{PERSON}", mine / "artifacts" / ART / "blobs" / "f"),
         "heads/current.npz": (f"person:{PERSON}", mine / "avatar" / "heads" / "current.npz"),
         "heads/carlegid_head.npz": ("system", system / "avatar" / "heads" / "carlegid_head.npz"),
-        "voices/u1/mine.wav": ("account:u1", data / "Synthetic_Person" / "u1_u1" / "media" / "voices" / "u1" / "mine.wav"),
+        "voices/u1/mine.wav": ("account:u1", data / "accounts" / "u1_u1" / "media" / "voices" / "u1" / "mine.wav"),
         "music_i76/a.mp3": ("system", system / "test_runs" / "music_i76" / "a.mp3"),
         "kit/icon.png": ("unattributed", system / "unattributed" / "stray" / "plugins" / "plugins" / "kit" / "icon.png"),
         "chatbot_llm/image_00001_.png": (f"person:{PERSON}", mine / "comfyui" / "output" / "chatbot_llm" / "image_00001_.png"),

@@ -162,7 +162,10 @@ def _storage(state, report, chats: dict) -> None:
     from engine.core.settings import get_settings
 
     data_dir = get_settings().paths.data_dir
-    cards = sorted(str(path.relative_to(data_dir)) for path in (data_dir / "Synthetic_Person").rglob("person.json"))
+    from engine.core import accounts_folder
+
+    cards = sorted(str(path.relative_to(data_dir)) for name in (accounts_folder.NAME, accounts_folder.LEGACY_NAME)
+                   for path in (data_dir / name).rglob("person.json"))
     report.check(not cards, "a new installation made a person's card (storage.legacy_persons is off)", cards)
     files = chat_files(data_dir)
     report.notes.append(f"chat files: { {name: {k: v for k, v in info.items() if k != 'conversations'} for name, info in files.items()} }")

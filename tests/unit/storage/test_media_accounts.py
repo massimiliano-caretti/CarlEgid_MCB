@@ -1,6 +1,7 @@
 """
-A user account's own media home (engine/storage/media_accounts.py): his account's folder under Synthetic_Person (the
-one its persons live in), found by the id's start or named from his username; his saved voices, his watch's copies,
+A user account's own media home (engine/storage/media_accounts.py): his account's folder under accounts/ (the
+one its persons live in; Synthetic_Person/ until 2026-12, engine/core/accounts_folder.py), found by the id's start or
+named from his username, under the old name too until the start renames it; his saved voices, his watch's copies,
 his cameras' files, his voice-tone readings, his recordings and his memory photos go there, a voice moved to a person
 is still found, and the animated photograph keeps restoring her head from the place of before until it is moved.
 """
@@ -68,6 +69,23 @@ def test_the_accounts_folder_is_the_one_of_its_persons(data):
     assert media_accounts.home(data, None) is None and media_accounts.owner_id() == USER
     assert _account(data) in media_home.homes(data)
     assert media_home.account_home(data, None) == data / "CARLEGID_SYSTEM"     # the guest: CarlEgid's
+    assert _account(data).parent == data / "accounts"
+
+
+def test_the_account_s_media_is_found_under_the_old_name_and_after_the_rename(data):
+    from engine.core import accounts_folder
+
+    saved = media_home.account_home(data, USER) / "media" / "voices" / USER / "sam_01.wav"
+    saved.parent.mkdir(parents=True)
+    saved.write_bytes(b"RIFF")
+    (data / "accounts").rename(data / "Synthetic_Person")                      # a data folder of the old layout
+    old = media_home.account_home(data, USER)
+    assert old == data / "Synthetic_Person" / saved.relative_to(data / "accounts").parts[0]
+    assert (old / "media" / "voices" / USER / "sam_01.wav").read_bytes() == b"RIFF"
+    assert accounts_folder.migrate(data) == accounts_folder.MOVED
+    assert media_home.account_home(data, USER) == _account(data) == data / "accounts" / old.name
+    assert (_account(data) / "media" / "voices" / USER / "sam_01.wav").read_bytes() == b"RIFF"
+    assert media_accounts.homes(data) == [_account(data)]                      # the link is never a second home
 
 
 def test_his_new_voices_go_to_his_account_and_a_voice_moved_to_her_is_found(data):

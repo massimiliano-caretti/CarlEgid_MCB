@@ -16,7 +16,7 @@ from engine.core import persons
 
 
 def _card(tmp_path):
-    folder = tmp_path / "Synthetic_Person" / "Someone_Else_2026-11-06"
+    folder = tmp_path / "accounts" / "Someone_Else_2026-11-06"
     folder.mkdir(parents=True)
     (folder / "person.json").write_text(json.dumps({"id": "someone", "role": "main", "first_name": "Someone",
                                                     "last_name": "Else", "born": "2026-11-06",

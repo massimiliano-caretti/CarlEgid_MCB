@@ -1,8 +1,8 @@
 """
 engine/core/legacy_ids.py: with storage.legacy_persons off (the default) the default cards are the Entity's whatever
 the environment, the local settings or the data folder hold; on (the rollback) they come from local sources only (a
-fixture file, the local settings, the cards under data/Synthetic_Person), else neutral placeholders; the friend's
-legacy settings section is her id.
+fixture file, the local settings, the cards under data/accounts, or under its old name Synthetic_Person before the
+rename), else neutral placeholders; the friend's legacy settings section is her id.
 """
 
 from __future__ import annotations
@@ -10,13 +10,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from engine.core import legacy_ids
+from engine.core import accounts_folder, legacy_ids
 
 SWITCH_ON = "storage:\n  legacy_persons: true\n"
 
 
-def _card(data: Path, folder: str, **card) -> None:
-    path = data / "Synthetic_Person" / folder / "person.json"
+def _card(data: Path, folder: str, under: str = accounts_folder.NAME, **card) -> None:
+    path = data / under / folder / "person.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(card), encoding="utf-8")
 
@@ -69,6 +69,8 @@ def test_the_oldest_cards_give_the_default_persons(tmp_path, monkeypatch):
     assert found == "cards" and main["id"] == "one" and friend["id"] == "three"    # her own user's next person
     assert main["background"] == ["a painter"] and "temperament" not in main and "owner" not in main
     assert main["role"] == "main" and friend["role"] == "friend"
+    (data / accounts_folder.NAME).rename(data / accounts_folder.LEGACY_NAME)    # the old name, before the rename
+    assert legacy_ids._resolve() == (main, friend, "cards")
 
 
 def test_a_role_changed_later_never_moves_the_defaults(tmp_path, monkeypatch):

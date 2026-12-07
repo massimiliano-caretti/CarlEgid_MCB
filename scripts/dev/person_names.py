@@ -1,7 +1,8 @@
 """
 The legacy profiles' names never leave with the export (the owner, 2026-11-18: the profiles belong to the users,
-not to CarlEgid). Every card under data/Synthetic_Person/ (person.json, at any depth: a user's folder or the old
-top level) gives its first name, surname, id and the name in its wake word; a line of an exported text file that
+not to CarlEgid). Every card under data/accounts/ (person.json, at any depth: a user's folder or the old top level;
+also under the folder's old name Synthetic_Person/ while it is a real folder: engine/core/accounts_folder.py) gives its
+first name, surname, id and the name in its wake word; a line of an exported text file that
 holds one of them as a whole word is a hit. Names count with their case ("Rosa" the person, not "rosa" the colour),
 an id in any case ("main_person", "MAIN_PERSON"). A future person is covered with no change here: her card is read like the others.
 
@@ -27,13 +28,18 @@ from pathlib import Path
 GREETINGS = {"ehi", "hey", "ehy", "ok", "okay", "ciao", "hi", "hello", "hallo", "hola", "salut", "oi", "ei"}
 TERMS = re.compile(r"[\"']Darwin[\"']|^\s*Darwin\)|Darwin Core|Darwin G[öo]del Machine|Wallace rule|Wallace 2\(A\+T\)"
                    r"|Alfred Hitchcock")
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 TEXT = re.compile(r"\.(?:py|md|txt|json|ya?ml|js|mjs|ts|html|css|toml|ini|cfg|sh|ps1|cmd|command|desktop)$")
 
 
 def cards(data: Path) -> list[dict]:
-    """Every person.json under <data>/Synthetic_Person (unreadable ones skipped)."""
+    """Every person.json under <data>/accounts (accounts_folder.roots; unreadable ones skipped)."""
+    if str(PROJECT_DIR) not in sys.path:
+        sys.path.insert(0, str(PROJECT_DIR))
+    from engine.core import accounts_folder
+
     found = []
-    for path in sorted((Path(data) / "Synthetic_Person").rglob("person.json")):
+    for path in sorted(path for root in accounts_folder.roots(data) for path in root.rglob("person.json")):
         try:
             card = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):

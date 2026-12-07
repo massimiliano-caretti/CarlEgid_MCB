@@ -140,7 +140,7 @@ def migrated_services(settings):
     from tests.conftest import _offline_model_queries
 
     data = settings.paths.data_dir
-    person = data / "Synthetic_Person" / "owner_1" / "Person_1"
+    person = data / "accounts" / "owner_1" / "Person_1"
     (person / "conversations").mkdir(parents=True)
     (person / "person.json").write_text("{}", encoding="utf-8")
     settings.paths.database_file.unlink(missing_ok=True)

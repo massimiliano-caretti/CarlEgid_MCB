@@ -138,7 +138,7 @@ class Database:
 
     def backup_to(self, target: Path) -> None:
         """Consistent copy into another file, through its OWN connection (WAL snapshot): never holds the engine's lock.
-        The framework's file only: the person's is copied with her folder (backup_manifest "Synthetic_Person")."""
+        The framework's file only: the person's is copied with her folder (backup_manifest "accounts")."""
         with closing(sqlite3.connect(self._file)) as source, closing(sqlite3.connect(target)) as destination:
             source.backup(destination)
 

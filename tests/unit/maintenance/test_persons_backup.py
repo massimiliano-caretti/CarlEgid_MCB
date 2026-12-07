@@ -1,5 +1,5 @@
 """A backup restores the Entity's conversations: in the framework's own file (storage.legacy_persons off, the default),
-or, with the switch on (the rollback), in a legacy profile's own folder (Synthetic_Person, backup_manifest)."""
+or, with the switch on (the rollback), in a legacy profile's own folder (accounts/, backup_manifest)."""
 
 from __future__ import annotations
 

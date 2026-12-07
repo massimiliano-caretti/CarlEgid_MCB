@@ -3,13 +3,16 @@ A user account's own media home (the owner, 2026-11-25): what is the user's own 
 his cameras, his voice-tone readings, his wallpaper, his meeting recordings, his bench copies) goes to his account;
 what a person made, to her; the rest, to CarlEgid.
 
-    <data>/Synthetic_Person/<user folder>/          the account's folder: its persons below it (persons.py)
-    <data>/Synthetic_Person/<user folder>/media/    the account's own media (never a person: no person.json)
+    <data>/accounts/<user folder>/          the account's folder (a legacy profile below it: persons.py)
+    <data>/accounts/<user folder>/media/    the account's own media (never a person: no person.json)
+
+The folder's name is engine/core/accounts_folder.py's (Synthetic_Person until 2026-12, renamed at the engine's start;
+read under the old name while only that one is there): persons.persons_root follows it.
 
     home(data_dir, user_id, username="")   the account's folder: the one on disk whose name ends with the id's start
                                            (a renamed account keeps it), else named as persons.create would name it
                                            (persons.user_folder_name, from the username the store gives)
-    homes(data_dir)                        every account folder on disk (a folder of Synthetic_Person with no
+    homes(data_dir)                        every account folder on disk (a folder of accounts/ with no
                                            person.json of its own)
     owner_id()                             the framework owner's account (the admin): his watch and his cameras
                                            when nobody's turn is running (the automatic import, a watch)
