@@ -244,3 +244,54 @@ models, and the 67 °C start (peak 89 °C).
   checkpointing policy that keeps the gate / up output on the CPU to skip that recomputation, at about 1.2 GB a step
   over PCIe.
 - GeGLU.
+
+## T55: re-measure of G:001.0619 (2026-12-01)
+
+Status: not completed, superseded by the plan `eval/plans/t55-finetune.yaml` (see the last subsection). The
+target below is kept as it was committed.
+
+### Pre-registered target (written and committed before the runs)
+
+Setup: the TRK-0 settings above (Qwen3-1.7B, QLoRA rank 16, 1,024 x 2 tokens, seed 42, the same tokenised batches
+file as the 2026-11-30 runs, 3 warm-up + 15 measured steps, dropout 0). Own backend = `carlegid_triton` as
+shipped (the kept kernels), every layer recomputed (`--full-layers 0`), as Unsloth does. Unsloth is not run again
+(it lives in Unsloth Studio's Python, which is not touched; clean room): its row is the best figure documented on
+this machine, 2026-11-30, same batches: **1,790 tokens/s, 1,828 MB torch peak, 2,382 MB nvidia-smi**.
+
+The own backend passes when all four hold:
+1. **Speed:** the better of its two runs (alternate order, each from the same GPU temperature) is >= 1,790
+   tokens/s, i.e. >= 1.0x Unsloth. Tokens per MHz of SM clock is reported beside it, because the laptop clock moves
+   by about 7% from run to run.
+2. **Memory:** torch peak <= 1,828 MB and nvidia-smi peak <= 2,382 MB in both runs.
+3. **Loss:** the largest per-step difference from the same-session peft run is within the bench tolerance (0.05)
+   in both runs.
+4. **Against the others in the same session:** faster than peft, liger and carlegid, with a lower torch peak.
+
+Method correction, made after the first own run and before any other (the target above is unchanged): the
+2026-11-30 Unsloth figure was measured with **25** measured steps (24,853 trained tokens), not 15. The first 15
+batches are longer than the 25-batch average (18,488 tokens in 15 steps), so a 15-step run is not the same work.
+Every run below uses 3 + 25 steps, as on 2026-11-30. The one 15-step run is reported apart. Each run starts from
+68 °C (the card did not cool to 60 °C between the other jobs sharing it); the SM clock is reported beside it.
+
+### What happened, and the plan that replaces this target (2026-12-01, afternoon)
+
+- Only one run of this re-measure finished, and it does not count: `carlegid_triton` as shipped at G:001.0619,
+  **15** measured steps, no peft in the session, the GPU reaching 85 °C: 1,559 tokens/s, torch peak 4,400 MB
+  (2,688 MB of it the cache of dequantised weights), nvidia-smi 5,120 MB, SM 1,470 MHz. The 25-step runs that
+  followed never started training: the card, shared with other jobs, did not cool to 68 °C within the 10-minute
+  GPU session.
+- That run showed a flaw in the target above: the weight cache added in G:001.0619 fills the VRAM the step leaves
+  idle, by design (it is given back first on out-of-memory). A peak taken with the cache on measures the cache,
+  not the engine, so criterion 2 cannot be met by the shipped default on any card with free VRAM.
+- The target is therefore replaced, after that run was seen, by a new pre-registered plan,
+  `eval/plans/t55-finetune.yaml` (its row in `eval/REPRODUCE.md`). It adds a cache-off arm (`--kernels` naming
+  every kept kernel except `dequant_cache`) and scores BOTH arms against the same thresholds (the as-shipped arm is
+  reported as it is, a memory miss included); it keeps 3 + 25 steps, the 2026-11-30 batches file, two runs in
+  alternate order from 68 °C, the per-MHz rate beside each speed, and the loss against the same-session peft run.
+  Unsloth runs in the same session through `--unsloth-python` as a black box when possible; otherwise the
+  2026-11-30 figure above is the reference, and the result says so.
+- The numbers recorded before the plan (TRK-0, the TRK-1 ablation and head-to-head, the 2026-11-30 head-to-head)
+  are transcribed in `eval/results/t55-finetune/2026-11-30-recorded.json`, marked not pre-registered. Scored
+  afterwards against the plan's thresholds, the 2026-11-30 head-to-head (an engine without the cache) is a speed tie,
+  0.9989x Unsloth's better run (0.1% under the 1.0 threshold, inside the 7% clock band), torch peak 0.958x, nvidia-smi
+  0.985x, loss within 0.017 of peft. It supports no claim (docs/CLAIMS.md): the rerun under the plan does.

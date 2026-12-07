@@ -94,6 +94,11 @@ def test_a_claim_needs_a_current_recorded_result(tmp_path):
     _write(folder, {**PLAN, "thresholds": {"min_gain": 0.1}})                          # the plan edited afterwards
     page.write_text("- x ([result](../eval/results/demo/r1.json))\n")
     assert "earlier version of its plan" in claims.problems(page, folder)[0]
+    entry = json.loads((tmp_path / "eval" / "results" / "demo" / "r1.json").read_text())
+    _write(folder, PLAN)
+    entry["provenance"]["pre_registered"] = False                                      # transcribed, not run under it
+    (tmp_path / "eval" / "results" / "demo" / "r1.json").write_text(json.dumps(entry))
+    assert "not run under its plan" in claims.problems(page, folder)[0]
 
 
 def test_the_committed_claims_are_all_backed_and_no_public_page_compares_without_them(tmp_path):
