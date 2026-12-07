@@ -144,6 +144,7 @@ From scripts/training/lora_backends.py (the fallback texts are the notes it writ
 | Kernel | In carlegid_triton | As recorded in registry.py (2026-11-25) |
 | --- | --- | --- |
 | `cross_entropy` | on | micro 83 ms vs Liger 268, PyTorch 144; ON by the owner, 2026-11-25 |
+| `fp32_logits` | off | to be measured |
 | `rmsnorm` | on | micro 0.147 ms vs Liger 0.176, PyTorch 1.52; ON by the owner, 2026-11-25 |
 | `rope` | on | micro 0.190 ms vs Liger 0.188, PyTorch 1.16; ON by the owner, 2026-11-25 |
 | `swiglu` | on | micro 0.643 ms vs Liger 0.648, PyTorch 1.09; ON by the owner, 2026-11-25 |

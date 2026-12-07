@@ -21,7 +21,9 @@ and the list of kernels applied comes back empty.
            in the VRAM the step leaves idle (dequant_cache.py; CUDA only, measured room, dropped on OOM);
   offload  nothing patched: causal_lm_loss keeps the step's large saved activations in pinned CPU memory between
            the forward and the backward (offload.py);
-  cross_entropy  nothing patched: the worker's loss goes through causal_lm_loss below.
+  cross_entropy  nothing patched: the worker's loss goes through causal_lm_loss below;
+  fp32_logits    nothing patched: with cross_entropy, the head's logits stay in fp32 out of the GEMM
+           (cross_entropy.py `wide`).
 """
 
 from __future__ import annotations
@@ -192,6 +194,8 @@ def apply(model: Any, names: list[str] | None = None) -> list[str]:
         applied.append("fp32_residual")
     if "cross_entropy" in names and supports_chunked_loss(model)[0]:
         applied.append("cross_entropy")
+        if "fp32_logits" in names:
+            applied.append("fp32_logits")
     if "varlen" in names and supports_chunked_loss(model)[0]:
         from carlegid_kernels.varlen import register
         if register(base):
@@ -219,6 +223,9 @@ def causal_lm_loss(model: Any, inputs: dict, num_items_in_batch=None):
     applied = getattr(base, "carlegid_kernels", ["cross_entropy"])
     if "cross_entropy" in applied:
         from carlegid_kernels.cross_entropy import linear_cross_entropy
+        if "fp32_logits" in applied:
+            import functools
+            linear_cross_entropy = functools.partial(linear_cross_entropy, wide=True)
     else:
         from lora_loss import linear_cross_entropy
     if "offload" in applied:

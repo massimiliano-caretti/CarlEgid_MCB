@@ -19,12 +19,13 @@ Steps on the way (fp32 residual unless said): the four alone (bf16 residual) 127
 
 from __future__ import annotations
 
-NAMES = ("cross_entropy", "rmsnorm", "rope", "swiglu", "qlora_linear", "qlora_mlp", "qlora_qkv", "qk_norm_rope",
+NAMES = ("cross_entropy", "fp32_logits", "rmsnorm", "rope", "swiglu", "qlora_linear", "qlora_mlp", "qlora_qkv", "qk_norm_rope",
          "varlen", "fp32_residual", "offload", "dequant_cache")
 OWNER = "ON by the owner, 2026-11-25"
 
 KERNELS: dict[str, dict] = {
     "cross_entropy": {"on": True, "measured": f"micro 83 ms vs Liger 268, PyTorch 144; {OWNER}"},
+    "fp32_logits": {"on": False, "measured": "to be measured"},
     "rmsnorm": {"on": True, "measured": f"micro 0.147 ms vs Liger 0.176, PyTorch 1.52; {OWNER}"},
     "rope": {"on": True, "measured": f"micro 0.190 ms vs Liger 0.188, PyTorch 1.16; {OWNER}"},
     "swiglu": {"on": True, "measured": f"micro 0.643 ms vs Liger 0.648, PyTorch 1.09; {OWNER}"},

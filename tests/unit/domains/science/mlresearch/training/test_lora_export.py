@@ -107,6 +107,37 @@ def test_merged_route_without_llama_quantize_or_converter(tmp_path):
     assert any("ollama show --modelfile qwen3:8b" in note for note in bare.notes)
 
 
+def test_the_merge_keeps_float32_for_an_f16_gguf_only_when_the_converter_is_found(tmp_path, monkeypatch):
+    """TRK-2: llama.cpp's converter found (a stub tree through LLAMA_CPP_DIR), no quantisation, the RAM there:
+    lora_merge.py --rounding float32, the float32 folder's disk and RAM counted; otherwise the plan of before."""
+    base = base_folder(tmp_path, 1000)
+    adapter = adapter_folder(tmp_path, base)
+    monkeypatch.setenv("LLAMA_CPP_DIR", str(llama(tmp_path, quantize=False)))
+    monkeypatch.setattr(export, "available_ram_mb", lambda: 64000)
+    plan = export.plan_export(adapter, "merged", "", "m", "", "/py", None)
+    assert plan.llama_cpp["convert_hf"].endswith("convert_hf_to_gguf.py")
+    assert plan.commands[0][1] == str(export.MERGE) and plan.commands[0][-2:] == ["--rounding", "float32"]
+    assert plan.rounding == "float32" and plan.to_dict()["rounding"] == "float32" and "float32" in merge.ROUNDINGS
+    assert plan.commands[1][-2:] == ["--outtype", "f16"] and plan.modelfile == "FROM ./model-f16.gguf\n"
+    assert plan.disk_mb == 2000 + 1000 + 1000 + 1 and plan.ram_mb == 3400
+    assert any("keeps float32" in note for note in plan.notes)
+    ran = []
+    assert export.run_export(plan, lambda command: ran.append(command) or 0) == 0 and "float32" in ran[0]
+    monkeypatch.setattr(export, "available_ram_mb", lambda: 5000)                   # 3400 + the margin not there
+    short = export.plan_export(adapter, "merged", "", "m", "", "/py", None)
+    assert "--rounding" not in short.commands[0] and "rounding" not in short.to_dict()
+    assert short.ram_mb == 1000 + export.MERGE_RAM_EXTRA_MB and any("needs about 3400 MB" in n for n in short.notes)
+    monkeypatch.setattr(export, "available_ram_mb", lambda: 64000)
+    forced = export.plan_export(adapter, "merged", "", "m", "", "/py", None, rounding="nearest")
+    assert "--rounding" not in forced.commands[0]
+    assert "rounding x" in export.plan_export(adapter, "merged", "", "m", "", "/py", None, rounding="x").refusal
+    monkeypatch.setenv("LLAMA_CPP_DIR", str(tmp_path / "nowhere"))
+    monkeypatch.setattr(ollama.Path, "home", lambda: tmp_path / "nowhere")
+    monkeypatch.setattr(ollama.shutil, "which", lambda name: None)
+    without = export.plan_export(adapter, "merged", "", "m", "", "/py", None)        # no converter: unchanged
+    assert "--rounding" not in without.commands[0] and without.modelfile == "FROM ./merged\n"
+
+
 @pytest.mark.parametrize("route, ollama_base, quantize, base, reason", [
     ("adapter", "", "", None, "needs ollama_base"),
     ("merged", "", "", None, "local folder"),

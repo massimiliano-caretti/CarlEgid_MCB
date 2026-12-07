@@ -19,13 +19,22 @@ checkpoint (lora_checkpoints.py: a name, latest, best) into <run>/export/<checkp
 is never written: a resumed run prunes it); `imatrix` adds an importance matrix on the merged route
 (lora_imatrix.py). I213 E1: quantize `auto` (merged route) quantizes the f16 GGUF into each candidate type and keeps
 the one llama-perplexity measures best by a pre-registered rule (lora_quant_choice.py: the smallest within +2 % of
-f16 on held-out text, the run's validation.jsonl or `perplexity_text`). Without them the plan is exactly the one of
-before (to_dict leaves the new fields out).
+f16 on held-out text, the run's validation.jsonl or `perplexity_text`). Without them the plan has the fields of before
+(to_dict leaves the new fields out); its merge command may still differ, since `rounding` auto depends on the host's
+free RAM and on finding llama.cpp's converter (TRK-2 below).
 
 FEAT-10: a vision-language base (lora_vision.is_vision_folder) on the merged route also gets its projector:
 convert_hf_to_gguf.py --mmproj on the merged folder -> export/mmproj-f16.gguf, then `lora_export.py register` writes
 llamacpp.local_models.<name> = {gguf, mmproj} into the local settings (backup first), so CarlEgid's llama-server
 serves the model with its images (llamacpp.vision). The Ollama model built from the text GGUF reads text only.
+
+TRK-2 (docs/research/2026-11-30-trk2-F.md, 2026-12-01): when llama.cpp's convert_hf_to_gguf.py is found and the
+final model is the f16 GGUF (no quantisation asked), the merge keeps float32 (lora_merge.py --rounding float32): the
+f16 GGUF then holds the adapter's whole gain (KL to the unmerged adapter 10-100x lower than the bfloat16 merge
+rounded to nearest, which loses up to 13% of a short adapter's delta), at twice the merged folder's disk and about
+3.4x the base's weight files in RAM; only when that RAM is available (else to nearest, with a note). A quantised
+GGUF keeps the 16-bit merge (its own error dwarfs the rounding; not measured). `rounding` forces one of
+lora_merge.ROUNDINGS.
 """
 
 from __future__ import annotations
@@ -47,8 +56,8 @@ from lora_vision import is_vision_folder
 ROUTES = ("adapter", "merged")
 QUANTS = dict(OFFERED)                        # rough GGUF size as a share of the f16 file (lora_imatrix.OFFERED)
 OLLAMA_QUANTS = ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")   # also through `ollama create --quantize` without llama-quantize
-NEW_FIELDS = ("checkpoint", "imatrix", "quant_choice")  # UNS-7, I213 E1: in a plan only when used (byte-identical
-AUTO = "AUTO"                                           # plans otherwise); quantize auto: the type chosen by measure
+NEW_FIELDS = ("checkpoint", "imatrix", "quant_choice", "rounding")  # UNS-7, I213 E1, TRK-2: in a plan only when
+AUTO = "AUTO"                                           # used (byte-identical plans otherwise); quantize auto: by measure
 CHOOSER = Path(__file__).resolve().with_name("lora_quant_choice.py")
 EXPORT_DIR, STATE = "export", "export.json"
 MERGE = Path(__file__).resolve().with_name("lora_merge.py")
@@ -57,6 +66,9 @@ MERGE_RAM_EXTRA_MB = 2048                     # Python, torch and the adapter be
 PROJECTOR, PROJECTOR_SHARE = "mmproj-f16.gguf", 0.25   # FEAT-10: the vision tower + projector, at most ~1/4 of a VLM
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 REGISTER_TAG = "vision-export"                # the settings backup's tag (data/settings_backups)
+FLOAT32_RAM_FACTOR = 3.4                      # the float32 merge's peak RSS / the base's weight files (12.76 GB, 3.9 GB)
+RAM_MARGIN_MB = 2048                          # left to the rest of the computer during a float32 merge
+ROUNDINGS = ("auto", "nearest", "stochastic", "float32")     # auto: the rule above; the others: lora_merge.py's
 
 
 @dataclass
@@ -77,6 +89,7 @@ class ExportPlan:
     checkpoint: dict = field(default_factory=dict)          # UNS-7: the checkpoint exported (empty: the final adapter)
     imatrix: dict = field(default_factory=dict)             # UNS-7: the importance matrix step (empty: none)
     quant_choice: dict = field(default_factory=dict)        # I213 E1: quantize auto's candidates and rule
+    rounding: str = ""                                      # TRK-2: the merge's --rounding ("": lora_merge's default)
 
     def command_lines(self) -> list[str]:
         return [" ".join(_quote(part) for part in command) for command in self.commands]
@@ -132,9 +145,33 @@ def _adapter_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: 
         plan.outputs["adapter_gguf"] = str(out / "adapter.gguf")
 
 
+def available_ram_mb() -> int | None:
+    """The RAM available now (None: unknown on this system)."""
+    from lora_probe import ram_mb
+    return ram_mb()[1]
+
+
+def merge_rounding(asked: str, converter: bool, quantize: str, base_mb: float) -> tuple[str, str]:
+    """(the merge's --rounding, "" for lora_merge's default; a note or ""). auto: float32 when the converter makes an
+    f16 GGUF as the final model and the RAM it needs is available."""
+    if asked not in ("", "auto"):
+        return ("" if asked == "nearest" else asked), ""
+    if not converter or quantize:
+        return "", ""
+    need = int(base_mb * FLOAT32_RAM_FACTOR)
+    available = available_ram_mb()
+    if available is None or available < need + RAM_MARGIN_MB:
+        known = f"{available} MB available" if available is not None else "the available RAM is unknown"
+        return "", (f"merged in 16 bit rounded to nearest: the float32 merge (more exact for the f16 GGUF) needs "
+                    f"about {need} MB of RAM and {known}")
+    return "float32", ("the merge keeps float32 for the f16 GGUF (the adapter's whole gain; the bfloat16 merge "
+                       "rounded to nearest loses part of a short adapter's delta): twice the merged folder on disk, "
+                       f"about {need} MB of RAM")
+
+
 def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: str, python: str,
                   base_model: str | None, llama: LlamaCpp, imatrix: dict | None = None,
-                  merged_already: bool = False, trusted: bool = False) -> None:
+                  merged_already: bool = False, trusted: bool = False, rounding: str = "auto") -> None:
     if not base_model or not Path(base_model).expanduser().is_dir():
         plan.refusal = ("the merged route needs the base model's local folder (base_model, or the adapter's "
                         "base_model_name_or_path): it is never downloaded")
@@ -145,11 +182,16 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     if merged_already:                                    # FEAT-14: the full model itself, nothing to merge
         merged = Path(base_model)
     else:
+        plan.rounding, note = merge_rounding(rounding, llama.convert_hf is not None, quantize, base_mb)
         plan.commands.append([python, str(MERGE), "--base", str(base_model), "--adapter", str(adapter), "--out",
-                              str(merged), *(["--trust-remote-code"] if trusted else [])])
+                              str(merged), *(["--trust-remote-code"] if trusted else []),
+                              *(["--rounding", plan.rounding] if plan.rounding else [])])
         plan.steps.append("merge the adapter into a 16-bit copy of the base (CPU)")
+        plan.notes += [note] if note else []
     plan.outputs["merged"] = str(merged)
     disk, final_mb, create_quant = (0 if merged_already else base_mb), base_mb, quantize
+    if plan.rounding == "float32":
+        disk += base_mb                                            # float32 safetensors: twice the 16-bit base
     if llama.convert_hf is not None:
         plan.commands.append([python, str(llama.convert_hf), str(merged), "--outfile", str(f16), "--outtype", "f16"])
         plan.steps.append("convert the merged model to GGUF f16")
@@ -190,7 +232,8 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     plan.steps.append("ollama create" + (f" --quantize {create_quant}" if create_quant else ""))
     plan.outputs["modelfile"] = str(folder / "Modelfile")
     plan.disk_mb = int(disk + final_mb) + 1                       # files here + Ollama's copy of the final model
-    plan.ram_mb = 0 if merged_already else int(base_mb + MERGE_RAM_EXTRA_MB)
+    plan.ram_mb = 0 if merged_already else int(base_mb * FLOAT32_RAM_FACTOR) if plan.rounding == "float32" else \
+        int(base_mb + MERGE_RAM_EXTRA_MB)
     template = f" as {ollama_base}'s (ollama show --modelfile {ollama_base})" if ollama_base else ""
     plan.notes.append("the chat template comes from the base's tokenizer (in the GGUF metadata); if tool calls or "
                       f"turns look wrong, add a TEMPLATE{template} to the Modelfile.")
@@ -387,7 +430,7 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
                 python: str = sys.executable, base_model: str | None = None, llama: LlamaCpp | None = None,
                 llamacpp_binary: str = "", checkpoint: str = "", imatrix: bool = False, calibration: str = "",
                 offload: dict | None = None, perplexity_text: str = "", quant_margin: float | None = None,
-                quant_types: tuple[str, ...] = ()) -> ExportPlan:
+                quant_types: tuple[str, ...] = (), rounding: str = "auto") -> ExportPlan:
     """The export's Modelfile, commands, estimates and notes; .refusal says why it cannot be done (nothing runs)."""
     adapter = Path(adapter_dir).expanduser().resolve()
     if adapter.parent.name == "checkpoints" and not checkpoint:     # a checkpoint folder named directly
@@ -415,6 +458,8 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
         plan.refusal = f"route {route}: adapter or merged"
     elif refusal := _quantize_refusal(quantize, imatrix, route, llama):
         plan.refusal = refusal
+    elif rounding not in ROUNDINGS:
+        plan.refusal = f"rounding {rounding}: one of {', '.join(ROUNDINGS)}"
     else:
         base = str(source) if full else (str(Path(base_model).expanduser().resolve()) if base_model
                                          else adapter_base(source))
@@ -440,7 +485,7 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
             plan.imatrix = {**matrix["public"], **({"type": "auto"} if quantize == AUTO else {})}
             plan._calibration = matrix["calibration"]                  # written by write_plan, never in the plan
         _merged_route(plan, source, ollama_base, quantize, python, base, llama, matrix, merged_already=full,
-                      trusted=merge_trusted(run_dir, base))
+                      trusted=merge_trusted(run_dir, base), rounding=rounding)
     return plan
 
 

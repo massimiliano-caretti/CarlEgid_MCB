@@ -144,3 +144,56 @@ def test_the_command_line_backend_and_the_plan_line(tmp_path, capsys):
     assert code == 2 and "backend unsloth" in out and "conda create -n carlegid_unsloth" in out
     assert trainer.main(["--base-model", str(folder), "--data", str(data)], hardware=hardware(), env=env()) == 0
     assert "Backend: carlegid" in capsys.readouterr().out
+
+
+def test_the_bench_runs_the_optimizer_and_allocator_ablation_apart(tmp_path):
+    """A5: --optimizer goes to the child, --alloc sets or removes the allocator variables; the rows of an ablation
+    are told apart and never land in the tuning.json `auto` reads."""
+    bench = importlib.import_module("lora_backend_bench")
+    args = SimpleNamespace(model="/m", method="qlora", seq=1024, rank=16, seed=42, warmup=2, steps=10, full_layers=0,
+                           offload_layers=-1, dropout=0.05, kernels="", base_dtype="compute", optimizer="paged_8bit",
+                           alloc="default")
+    command = bench.child_command("/py", "carlegid_triton", args, tmp_path / "d.json", 90)
+    assert command[command.index("--optimizer") + 1] == "paged_8bit" and command[0] == "/py"
+    owner = {"PYTORCH_ALLOC_CONF": "x", "PYTORCH_CUDA_ALLOC_CONF": "y", "PATH": "/bin"}
+    plain = bench.child_env(args, owner)
+    assert "PYTORCH_ALLOC_CONF" not in plain and "PYTORCH_CUDA_ALLOC_CONF" not in plain and plain["PATH"] == "/bin"
+    args.alloc = "expandable"
+    assert bench.child_env(args, owner)["PYTORCH_ALLOC_CONF"] == "expandable_segments:True"
+    rows = [{"backend": "carlegid_triton", "optimizer": kind, "alloc": alloc}
+            for kind in ("adamw", "8bit") for alloc in ("expandable", "default")]
+    assert len({bench.variant(row) for row in rows}) == 4
+    assert bench.variant({"backend": "peft"}) == bench.variant({"backend": "peft", "optimizer": "adamw",
+                                                                "alloc": "expandable"})
+    with pytest.raises(SystemExit):
+        bench.main(["--model", "/m", "--optimizer", "8bit"])           # the default --out: refused before any run
+    child = importlib.import_module("lora_bench_child")
+    torch = pytest.importorskip("torch")
+    weight = torch.nn.Parameter(torch.zeros(4))
+    assert type(child.make_optimizer("adamw", [weight], 1e-3, torch)).__name__ == "AdamW"
+    with pytest.raises(ValueError):
+        child.make_optimizer("sgd", [weight], 1e-3, torch)
+
+
+def test_a_virtual_environment_s_own_packages_even_with_a_linked_python(tmp_path):
+    """A7: a uv / venv environment (Unsloth Studio's) has bin/python linked to its base interpreter; its packages
+    are read in the venv, not in the base the link points to (which has neither unsloth nor peft)."""
+    base = tmp_path / "conda" / "envs" / "other"
+    (base / "lib" / "python3.12" / "site-packages" / "transformers-5.18.0.dist-info").mkdir(parents=True)
+    (base / "bin").mkdir()
+    (base / "bin" / "python").write_text("")
+    venv = tmp_path / "studio" / "venv"
+    site = venv / "lib" / "python3.12" / "site-packages"
+    for name in ("unsloth-2026.11.10", "unsloth_zoo-2026.11.10", "peft-0.18.1", "transformers-5.5.4"):
+        (site / f"{name}.dist-info").mkdir(parents=True)
+    (venv / "bin").mkdir()
+    (venv / "bin" / "python").symlink_to(base / "bin" / "python")
+    (venv / "pyvenv.cfg").write_text(f"home = {base / 'bin'}\ninclude-system-site-packages = false\n")
+    found = trainer.package_versions(str(venv / "bin" / "python"))
+    assert found["unsloth"] == "2026.11.10" and found["peft"] == "0.18.1" and found["transformers"] == "5.5.4"
+    (venv / "pyvenv.cfg").write_text(f"home = {base / 'bin'}\ninclude-system-site-packages = true\n")
+    (site / "transformers-5.5.4.dist-info").rmdir()
+    assert trainer.package_versions(str(venv / "bin" / "python"))["transformers"] == "5.18.0"
+    linked_conda = tmp_path / "carlegid_env"                      # a conda environment linked as a whole
+    linked_conda.symlink_to(base, target_is_directory=True)
+    assert trainer.package_versions(str(linked_conda / "bin" / "python"))["transformers"] == "5.18.0"

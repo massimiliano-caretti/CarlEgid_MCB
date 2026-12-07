@@ -1,46 +1,34 @@
 """
-Optional LoRA / QLoRA fine-tuning on CarlEgid's own successful trajectories (scripts/training/export_trajectories.py), and the
-path back into Ollama. Nothing runs automatically, nothing is installed, no base model is downloaded. Three explicit steps:
+Optional LoRA / QLoRA fine-tuning on CarlEgid's own successful trajectories (scripts/training/export_trajectories.py),
+and the path back into Ollama. Nothing runs automatically, nothing is installed, no base model is downloaded.
 
-1. PLAN (the default; prints and writes nothing heavy):
-       python scripts/training/train_lora.py --base-model ~/models/hf/Qwen2.5-Coder-7B-Instruct
-   Detects the Python environment with PyTorch (--python, else steering.python, else the environment the steering
-   backend would use: engine/llm/activation_steering/backend/ find_worker_python), whether transformers / peft /
-   accelerate / bitsandbytes are installed there (checked on the filesystem, never imported here), the hardware
-   THROUGH that Python's torch (lora_hardware.py: CUDA, ROCm, Intel XPU, Apple MPS or CPU, memory, compute
-   capability, bf16, RAM; nvidia-smi only as an extra), reads the base model folder (config.json + safetensors sizes,
-   torch-free) and the dataset, and plans: LoRA in bf16/fp16 when the model fits, 4-bit QLoRA when only that fits
-   (wherever bitsandbytes has a backend), sequence length and batch size from the free VRAM, gradient accumulation
-   to a fixed effective batch, and the disk the run writes. When it cannot work it says why (no GPU, too little VRAM
-   even in 4 bits, packages missing - with the exact install command for that environment, base model not a local
-   folder - with the download command).
+1. PLAN (the default; writes nothing heavy): python scripts/training/train_lora.py --base-model ~/models/hf/<model>
+   Detects the Python with PyTorch (--python, else steering.python, else the steering backend's find_worker_python),
+   its transformers / peft / accelerate / bitsandbytes (on the filesystem, never imported), the hardware THROUGH that
+   Python's torch (lora_hardware.py: CUDA, ROCm, Intel XPU, Apple MPS or CPU; nvidia-smi only as an extra), the base
+   model folder (config.json + safetensors sizes) and the dataset, and plans: LoRA in bf16/fp16 when the model fits,
+   4-bit QLoRA when only that fits, sequence length and batch size from the free VRAM, gradient accumulation to a fixed
+   effective batch, the disk the run writes. When it cannot work it says why (with the install / download command).
 
-2. TRAIN (only with --train): the same plan in a run folder (data/training/lora/<name>/), supervised by
-   engine/domains/science/mlresearch/training/supervisor.py (disk checked first, heat guard, GPU lease, caps of
-   D113, energy, reproducibility record), the worker (lora_worker.py) in the detected environment; local files only
-   (Hugging Face offline). The adapter goes to <run>/adapter (safetensors) with plan.json and metrics/. The loss is
-   computed on the assistant turns only (tool calls and answers), rendered with the base model's own chat template,
-   so tool calls are learned in that model's native format. An interrupted run continues with --resume RUN_DIR.
-   The backend (--backend / mlresearch.training_backend: carlegid, peft, liger, unsloth, carlegid_triton, auto) and its memory
-   options are chosen by lora_backends.py and written into plan.json (chunked loss lora_loss.py, packing
-   lora_packing.py, selective recomputation lora_recompute.py, optimizer, allocator); estimates in lora_memory.py.
-   --search TRIALS runs a small budgeted search of rank / learning rate on the validation loss (lora_search.py).
-   --log-to tensorboard | wandb_offline | both writes the scalars into <run>/logs (lora_scalars.py; default none).
+2. TRAIN (only with --train): the plan in a run folder (data/training/lora/<name>/), supervised by
+   engine/domains/science/mlresearch/training/supervisor.py (disk, heat guard, GPU lease, caps of D113, energy,
+   reproducibility record), the worker (lora_worker.py) in the detected environment, Hugging Face offline. The adapter
+   goes to <run>/adapter with plan.json and metrics/. The loss covers the assistant turns only, rendered with the base
+   model's own chat template (tool calls learned in its native format). --resume RUN_DIR continues a run. The backend
+   (--backend / mlresearch.training_backend) and its memory options are chosen by lora_backends.py into plan.json
+   (lora_loss.py, lora_packing.py, lora_recompute.py, optimizer, allocator); estimates in lora_memory.py. --search
+   TRIALS: a budgeted rank / learning-rate search (lora_search.py); --log-to: scalars in <run>/logs (lora_scalars.py).
 
 3. OLLAMA (--export-ollama ADAPTER_DIR [--route adapter|merged] [--ollama-base MODEL] [--quantize Q4_K_M]):
-   lora_export.py writes the Modelfile and <run>/export/export.json and prints the commands; runs them only with
-   --run. llama.cpp (found through $LLAMA_CPP_DIR, llamacpp.binary, llama-server on the PATH, ~/llama.cpp) is
-   detected, never installed.
-     adapter (default)  convert_lora_to_gguf.py -> ADAPTER_DIR/adapter.gguf; Modelfile FROM <ollama base> /
-                        ADAPTER ./adapter.gguf (without llama.cpp: ADAPTER points at the safetensors folder, which
-                        Ollama imports for some architectures). The Ollama base must be built from the SAME weights.
-     merged             lora_merge.py (16-bit base on the CPU, merge_and_unload) -> convert_hf_to_gguf.py ->
-                        llama-quantize when asked and found (else ollama create --quantize); disk and RAM estimated.
-   Then ollama create <name> -f <Modelfile>. Compare the new model with the base on the coding bench before using it.
-   UNS-7: --checkpoint NAME|latest|best exports a saved checkpoint (--list-checkpoints RUN_DIR lists them: step,
-   train / eval loss, size, time); --imatrix [--calibration FILE] adds an importance matrix (lora_imatrix.py).
-   I213 E1: --quantize auto [--perplexity-text FILE] [--quant-margin 0.02] quantizes into each candidate type and
-   keeps the smallest whose perplexity on held-out text is within the margin of f16 (lora_quant_choice.py).
+   lora_export.py writes the Modelfile and <run>/export/export.json and prints the commands (runs them only with
+   --run); llama.cpp ($LLAMA_CPP_DIR, llamacpp.binary, llama-server on the PATH, ~/llama.cpp) is never installed.
+     adapter (default)  convert_lora_to_gguf.py -> adapter.gguf; Modelfile FROM <ollama base> + ADAPTER (without
+                        llama.cpp: the safetensors folder). The Ollama base must be built from the SAME weights.
+     merged             lora_merge.py (CPU) -> convert_hf_to_gguf.py -> llama-quantize when asked and found (else
+                        ollama create --quantize); disk and RAM estimated.
+   Then ollama create; compare the new model with the base on the coding bench before using it. UNS-7: --checkpoint
+   NAME|latest|best (--list-checkpoints RUN_DIR lists them), --imatrix [--calibration FILE] (lora_imatrix.py). I213 E1:
+   --quantize auto [--perplexity-text F] [--quant-margin M]: smallest type within M of f16's perplexity (lora_quant_choice).
 """
 
 from __future__ import annotations
@@ -49,6 +37,7 @@ import argparse
 import glob
 import json
 import math
+import os
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -153,8 +142,14 @@ class Plan:
 
 
 def _site_packages(python: Path) -> list[Path]:
-    prefix = python.resolve().parent.parent if python.exists() else python.parent.parent
-    return [Path(p) for p in glob.glob(str(prefix / "lib" / "python3*" / "site-packages"))]
+    """A venv's own site-packages (Unsloth Studio's), the base's too when it includes them; else the resolved env's."""
+    venv, prefixes = Path(os.path.abspath(python)).parent.parent, []
+    if (venv / "pyvenv.cfg").is_file():
+        text = (venv / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace").lower()
+        prefixes = [venv] + ([python.resolve().parent.parent] if python.exists() and
+                             re.search(r"include-system-site-packages\s*=\s*true", text) else [])
+    prefixes = prefixes or [python.resolve().parent.parent if python.exists() else python.parent.parent]
+    return [Path(p) for prefix in dict.fromkeys(prefixes) for p in glob.glob(str(prefix / "lib" / "python3*" / "site-packages"))]
 
 
 def package_versions(python: str, names: tuple[str, ...] = (*REQUIRED, "bitsandbytes", *OPTIONAL_PACKAGES)) -> dict[str, str | None]:
@@ -195,9 +190,8 @@ def read_model(path: str | Path) -> ModelFacts:
     text = {**config, **config["text_config"]} if isinstance(config.get("text_config"), dict) else config
     bytes_per_param = 4 if folder.torch_dtype in ("float32", "torch.float32") else 2
     return ModelFacts(path=folder.path, params_b=folder.weight_bytes / bytes_per_param / 1e9, n_layers=folder.n_layers,
-                      hidden=folder.hidden, vocab=int(text.get("vocab_size") or 32000),
-                      context_length=folder.context_length or 4096, model_type=folder.model_type,
-                      has_tools=folder.has_tools)
+                      hidden=folder.hidden, vocab=int(text.get("vocab_size") or 32000), has_tools=folder.has_tools,
+                      context_length=folder.context_length or 4096, model_type=folder.model_type)
 
 
 # --------------------------------------------------------------------------- #
@@ -222,9 +216,8 @@ def _backend(plan: Plan, options: TrainingOptions, env: EnvFacts, hardware: Hard
     """The backend's choices into the plan (lora_backends.choose); returns its refusal ('' = usable)."""
     chosen = choose(options, env, hardware, plan.method)
     plan.__dict__.update(backend=chosen.backend, backend_reason=chosen.reason, chunked_loss=chosen.chunked_loss,
-                         packing=chosen.packing, optim=chosen.optim, alloc_env=dict(chosen.alloc_env),
-                         recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype,
-                         compile=chosen.compile)
+                         packing=chosen.packing, optim=chosen.optim, alloc_env=dict(chosen.alloc_env), compile=chosen.compile,
+                         recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype)
     plan.notes, plan.install = plan.notes + chosen.notes, plan.install + chosen.install
     return f"backend {chosen.backend}: {chosen.refusal}" if chosen.refusal else ""
 
@@ -252,8 +245,7 @@ def plan_training(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, dat
         import lora_fit
         plan = replan(rank, hyper)
         lora_fit.apply(plan, hyper, env, hardware, model, wanted_length(model, data, max_seq))
-        plan.notes += lora_fit.suggestions(replan, plan, hyper, rank, wanted_length(model, data, max_seq),
-                                           EFFECTIVE_BATCH)
+        plan.notes += lora_fit.suggestions(replan, plan, hyper, rank, wanted_length(model, data, max_seq), EFFECTIVE_BATCH)
     if vision:
         lora_vision.adjust(plan, hyper or {})
     from lora_ddp import choose                       # FEAT-17: several GPUs only when asked and the plan fits
@@ -522,8 +514,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
             return 2
         return 0
     if not args.base_model:
-        print("--base-model PATH is required: the local Hugging Face folder (safetensors) of the model to adapt.",
-              file=sys.stderr)
+        print("--base-model PATH is required: the local Hugging Face folder (safetensors) of the model to adapt.", file=sys.stderr)
         return 2
     base = Path(args.base_model).expanduser()
     if not base.is_dir():
@@ -584,9 +575,8 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
     out_dir.mkdir(parents=True, exist_ok=True)
     out_dir = out_dir.resolve()
     job = {"plan": asdict(plan), "model": asdict(model), "base_model": str(base.resolve()),
-           "data_dir": str(Path(args.data).resolve()),
-           "out_dir": str(out_dir), "python": env.python, "seed": plan.seed, "limits": limits,
-           "project": str(PROJECT_DIR)}
+           "data_dir": str(Path(args.data).resolve()), "out_dir": str(out_dir), "python": env.python,
+           "seed": plan.seed, "limits": limits, "project": str(PROJECT_DIR)}
     if hyper:
         job["hyper"] = hyper                   # UNS-4: the worker reads the overrides from here
     if logs:
