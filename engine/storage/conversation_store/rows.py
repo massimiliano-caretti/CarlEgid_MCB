@@ -18,7 +18,7 @@ DEFAULT_TITLE = "New chat"
 LEGACY_DEFAULT_TITLES = ("Nuova chat",)          # default title written by earlier versions, still in existing databases
 UPDATABLE = frozenset({"title", "model", "archived", "pinned", "profile", "code_folder", "persona", "plan_mode",
                        "hints_mode", "knowledge_collection", "documents_only", "extra_folders", "speech_override", "toolbox",
-                       "permission_mode", "fast_mode", "remote_workspace", "participants"})
+                       "permission_mode", "fast_mode", "remote_workspace"})
 CLEARED_BY_EMPTY = ("code_folder", "knowledge_collection", "toolbox", "remote_workspace")      # "" stored as NULL
 
 
@@ -85,8 +85,6 @@ def _conversation_to_dict(row) -> dict[str, Any]:
         "permission_mode": (row["permission_mode"] or "ask") if "permission_mode" in keys else "ask",
         # Fast mode on the same model (engine/agents/strategy/fast_mode.py: no thinking, lean coding, light checks)
         "fast_mode": bool(row["fast_mode"]) if "fast_mode" in keys else False,
-        # The participants of a group chat (docs/GROUP_CHAT.md; refused in CarlEgid); [] = an ordinary chat
-        "participants": _folder_list(row["participants"] if "participants" in keys else None),
         # The place the user dragged a pinned chat to in the sidebar (chat_order.py, UNS-19); None = never placed
         "sort_order": row["sort_order"] if "sort_order" in keys else None,
         "created_at": row["created_at"],

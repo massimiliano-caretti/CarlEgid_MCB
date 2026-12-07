@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Callable
 
@@ -45,7 +45,6 @@ class Flow:
     check: Callable[..., None]                       # (services, conversation_id, scripted, tmp_path, mode)
     setup: Callable[..., None] = lambda services, tmp_path, monkeypatch: None
     automation: bool = False                         # run by the scheduler instead of the chat
-    participants: list[str] = field(default_factory=list)
 
 
 def _messages(services, conversation_id: str, role: str = "assistant") -> list[str]:
@@ -173,14 +172,6 @@ def _prepare(services, flow: Flow, tmp_path, monkeypatch, steps: list[list]):
     return scripted
 
 
-def _conversation(services, flow: Flow) -> str | None:
-    if not flow.participants:
-        return None
-    chat = services.conversations.create_conversation(model=MODEL)
-    services.conversations.update_conversation(chat["id"], participants=flow.participants)
-    return chat["id"]
-
-
 async def _collect(stream, events: list[dict]) -> None:
     async for sse in stream:
         event = json.loads(sse[6:])
@@ -235,7 +226,7 @@ def test_the_flow_completes_within_its_budget(flow, services, tmp_path, monkeypa
     async def scenario():
         runner = ChatRunner(services)
         started = time.monotonic()
-        task, events = _start(runner, services, flow, _conversation(services, flow), flow.message)
+        task, events = _start(runner, services, flow, None, flow.message)
         await _finish(task, BUDGET_S)
         conversation_id = events[0]["conversation"]["id"] if events else task.result()[0]
         await _wind_down(runner)
@@ -258,7 +249,7 @@ def test_stop_mid_turn_then_the_next_turn_completes(flow, services, tmp_path, mo
     async def scenario():
         runner = ChatRunner(services)
         started = time.monotonic()
-        task, events = _start(runner, services, flow, _conversation(services, flow), flow.message)
+        task, events = _start(runner, services, flow, None, flow.message)
         await asyncio.wait_for(pause.reached.wait(), timeout=BUDGET_S)
         conversation_id = _active_id(runner)
         await runner.stop_and_wait(conversation_id)
@@ -293,7 +284,7 @@ def test_an_engine_restart_mid_turn_is_resumed(flow, services, isolated_settings
     async def scenario():
         runner = ChatRunner(services)
         started = time.monotonic()
-        task, _ = _start(runner, services, flow, _conversation(services, flow), flow.message)
+        task, _ = _start(runner, services, flow, None, flow.message)
         await asyncio.wait_for(pause.reached.wait(), timeout=BUDGET_S)
         conversation_id = _active_id(runner)
 

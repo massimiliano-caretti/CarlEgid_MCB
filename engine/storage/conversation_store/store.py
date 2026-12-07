@@ -119,8 +119,6 @@ class ConversationStore(MessageViewsMixin):
                        for k, v in allowed.items()}
             if "extra_folders" in allowed:                # a list of paths, stored as JSON ([] = none)
                 allowed["extra_folders"] = json.dumps([str(p) for p in allowed["extra_folders"]]) if allowed["extra_folders"] else None
-            if "participants" in allowed:                 # person ids of a group chat, JSON ([] = ordinary chat)
-                allowed["participants"] = json.dumps([str(p) for p in allowed["participants"]]) if allowed["participants"] else None
             if "speech_override" in allowed:              # a dict, stored as JSON ({} = no override)
                 allowed["speech_override"] = json.dumps(allowed["speech_override"]) if allowed["speech_override"] else None
             if "remote_workspace" in allowed:             # {url, bound_at}, stored as JSON ("" / {} = none)
