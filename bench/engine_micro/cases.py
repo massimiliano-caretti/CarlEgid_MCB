@@ -254,7 +254,7 @@ def _situation_next_turn(size: int) -> Callable[[], object]:
     from engine.agents.virtual_context import situation
 
     chat = _personal_chat(size + 400, ("user", "assistant"))
-    services = SimpleNamespace(settings=SimpleNamespace(personality=SimpleNamespace(situation_model=True)),
+    services = SimpleNamespace(settings=SimpleNamespace(virtual_context=SimpleNamespace(situation_model=True)),
                                conversations=SimpleNamespace(list_messages=None))
     owner = SimpleNamespace(restricted=False)
 

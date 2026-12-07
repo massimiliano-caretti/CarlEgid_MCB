@@ -164,13 +164,12 @@ export function renderHealthSettings(body, client, { runNow = false } = {}) {
       return;
     }
     clear(checks);
-    let group = null;
-    for (const row of report.checks) {
-      if (row.group !== group) {
-        group = row.group;
-        checks.append(el("h4", { text: t(GROUP_LABELS[group] || group) }));
-      }
-      checks.append(checkRow(row));
+    // one heading per group, in the order the groups first appear (a later row of an earlier group joins it)
+    const groups = new Map();
+    for (const row of report.checks) groups.set(row.group, [...(groups.get(row.group) || []), row]);
+    for (const [group, rows] of groups) {
+      checks.append(el("h4", { text: t(GROUP_LABELS[group] || group) }));
+      for (const row of rows) checks.append(checkRow(row));
     }
     const counts = report.counts || {};
     checks.append(el("p.muted", { text: t("{ok} ok, {warn} warnings, {fail} failures · no model was used · {ms} ms",
