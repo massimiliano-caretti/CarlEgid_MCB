@@ -7,6 +7,28 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0626 - 2026-12-07
+- CarlEgid is always CarlEgid: the code inherited for synthetic persons is removed or switched off.
+  - The assistant's name is always CarlEgid, with no body, studies or voice of a person in any prompt. A new setting
+    `storage.legacy_persons` (off) brings the old profile reading back only as a rollback.
+  - The chat spaces per person, the interlocutors and the group-chat participants are removed (they were off since
+    the first version). An older client that still sends an interlocutor keeps working: the field is ignored. The
+    database keeps its tables, so the previous version still reads it.
+  - The memory no longer adds the profiles' names to its extraction prompt (15 % shorter) nor treats them apart;
+    "someone's home" is still kept as a place (`memory.home_place`). The answer check about persons is off; the
+    "me or X?" comparison check stays (`agent.answer_comparison_swap_check`).
+  - The `friend` and `personality` settings sections are gone. An old local settings file that still has them starts
+    as before: they are ignored. Four irony switches, the situation model and the correction languages, still read
+    by the engine, moved to `presence`, `virtual_context` and `agent` with the same defaults (off).
+  - Image and video generation no longer refuse "selfie" or "self-portrait" prompts: they are generated like any other
+    picture. The avatar shows only CarlEgid's face.
+  - Settings > Health says if old person data are still in the data folder; it never moves or deletes them.
+- The first answer after a start is as fast as the next ones (it was up to 0.8 s slower and held the engine for up to
+  0.4 s): what that answer loaded is now loaded in the background at start-up (`performance.warm_turn_path`). The
+  archive's search index of a long chat is updated off the engine's main loop. A new offline bench measures the
+  engine's own time per turn (`bench/latency/engine_overhead.py`).
+- Settings > Health shows one heading per group.
+
 ## G:001.0625 - 2026-12-07
 - A fine-tuned model can be exported in NVFP4 (4-bit floating point, the compressed-tensors layout that vLLM loads):
   Training page > Export > "Merged, NVFP4 for vLLM", the finetune_run export tool, or
