@@ -7,6 +7,62 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0622 - 2026-12-07
+- CarlEgid compared with colibrì, another local assistant (docs/research/2026-12-07-colibri-compared.md). What it has
+  that CarlEgid lacked is now here, each part off until switched on:
+  - colibrì can be used as a local model backend (Settings > Models > Sources, remote_models.colibri).
+  - Image edits through the OpenAI-style address `POST /v1/images/edits`, on the same path as the edit_image tool.
+  - A `/metrics` page for Prometheus (telemetry.prometheus).
+- Where a turn's time went: the Run page shows a bar with waiting, reading the prompt, writing, tools and overhead.
+- A notice when a newer CarlEgid is on GitHub: checked at most once a day, in the background, and only when the WEB
+  button allows it. Off by default (updates.notify).
+- Team channels: members can attach up to 5 files of 25 MB to a message. Groups now also limit which shared document
+  collections an account can list and search.
+- MCP clients can run an agent in the background with `ask_agent`. They get a job handle and can follow or stop the run
+  with `ask_agent_status` and `ask_agent_stop`.
+- A chat turn reads the chat once instead of about twenty times, and the situation model reads each message once. On a
+  chat of 896 messages this went from 1.2 s to under 50 ms per turn.
+- The start-up and the coding tools no longer block the engine while they start child programs.
+- Converted photos leave out the GPS position unless you ask to keep it, so they can be shared safely. The other photo
+  details and the colour profile are kept.
+- Training:
+  - The QLoRA base can be chosen: NF4 or FP4, with or without double quantisation, or 8-bit.
+  - A dataset made on the Synthetic data page can be published to a private Hugging Face repository.
+  - Preference pairs can be built from the chats' thumbs up and down.
+  - torch.compile is available as an option (off until it is measured on the GPU).
+  - Vision models can be exported with their projector and served locally.
+- Many smaller fixes: dashboards on SQL connectors draw their charts again, CLI consent questions reach the terminal
+  again, a delegated run where every tool failed is no longer accepted as finished, and documents with no text are
+  never sent whole to the OCR engine.
+- Many checks run on a separate staging copy of CarlEgid (ports 8783-8785), never on your live chats. The long GPU
+  measurements wait until the GPU is free and give way while you chat.
+- Launch preparation (docs/research/2026-12-07-launch-decisions.md):
+  - The proof of a patch is checked again whenever the Run page, its export or its diagnostic bundle is read. If a
+    file changed after the delivery (by hand, by a rejected hunk, by a later turn), the proof shows "stale" instead of
+    staying green. The chat card says "at delivery".
+  - The delivery report has "Review the changes", to accept or reject each hunk or file.
+  - A file, command or host you deny is not asked again in the same turn when another tool tries it
+    (agent.denial_memory, on).
+  - An earlier "reply only with OK" can be marked as expired in later turns (agent.one_turn_format_note, off until it
+    is measured).
+  - Before a database schema changes, CarlEgid copies the database to data/backups/pre_migration (the 3 newest copies
+    are kept). docs/UPDATES.md explains how to go back with code and data.
+  - When config/allowed_signers has no release key, the installer, `carlegid update` and Settings > Updates say
+    "Release signature: not checked". This blocks nothing.
+  - Release archives take their version from the archived commit, and a RELEASE file names the commit. The Docker
+    image no longer takes local copies of your settings or the agents' work folders.
+  - An account created from the local network now needs your invite code by default (server.registration_invites).
+  - docs/CLIENTS.md has a table of what each client supports.
+- Old wording of features removed earlier is gone from the code, the documents and the interface. The AI notice for
+  network users is rewritten in every language. The avatar step is called "Avatar instance".
+- LlamaFactory recipes: `train_lora.py --recipe FILE.yaml` reads a LlamaFactory YAML file as the run's settings. Rows
+  that are also in the evaluation set or the coding benchmark are left out of training.
+- QLoRA runs are evaluated again on the bf16 base after training, when the memory allows (mlresearch.training_eval_bf16).
+  Keeping some layers in bf16 when a model is loaded in 4 bits stays off until its speed is measured
+  (steering.nf4_keep_bf16).
+- Action: if people on your network should be able to sign up without an invite code, set
+  `server.registration_invites: false` in config/settings.local.yaml (Settings > Users and network).
+
 ## G:001.0621 - 2026-12-01
 - Matrix channel: sign-in with OAuth 2.0 on servers that use the new Matrix authentication service, and the access token
   renews by itself. Before, an expiring token had to be entered again by hand.
