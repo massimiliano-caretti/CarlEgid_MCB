@@ -4616,6 +4616,7 @@ export type RunSummary = {
 export type RunView = {
   available: Record<string, any>;
   cards: Array<any>;
+  phases?: TurnPhases | null;
   proof?: Record<string, any> | null;
   run: RunInfo;
   state: Record<string, any>;
@@ -5654,6 +5655,13 @@ export type ToolEntry = {
   [key: string]: any;
 };
 
+export type ToolTime = {
+  calls: number;
+  name: string;
+  seconds: number;
+  [key: string]: any;
+};
+
 /** The presets and tool groups a project toolbox can name (engine/agents/tool_choice/toolbox.py catalog). */
 export type ToolboxCatalog = {
   groups: Array<string>;
@@ -5683,6 +5691,7 @@ export type TraceMode = {
 
 export type TraceTimeline = {
   name: string;
+  phases?: TurnPhases | null;
   records: Array<Record<string, any>>;
   [key: string]: any;
 };
@@ -5882,6 +5891,27 @@ export type TurnKindVoteBody = {
 export type TurnKindVotes = {
   enabled: boolean;
   votes: Record<string, any>;
+  [key: string]: any;
+};
+
+/** Where a turn's time went (engine/agents/runs/phase_split.py): seconds per phase, null = unknown. */
+export type TurnPhases = {
+  by_tool: Array<ToolTime>;
+  decode_s: number | null;
+  decode_tokens_per_s: number | null;
+  decoded_tokens: number;
+  model_calls: number;
+  model_unsplit_s: number;
+  overhead_s: number | null;
+  permission_s: number | null;
+  prefill_s: number | null;
+  prefill_tokens_per_s: number | null;
+  prompt_new_tokens: number | null;
+  prompt_tokens: number;
+  tools_s: number;
+  total_s: number | null;
+  unsplit_calls: number;
+  waiting_s: number | null;
   [key: string]: any;
 };
 

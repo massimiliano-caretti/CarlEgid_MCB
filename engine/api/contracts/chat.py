@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from engine.api.contracts import Contract
+from engine.api.contracts import Contract, Number
 
 
 class Ok(Contract):
@@ -103,6 +103,33 @@ class RunInfo(Contract):
     status: str
 
 
+class ToolTime(Contract):
+    name: str
+    calls: int
+    seconds: Number
+
+
+class TurnPhases(Contract):
+    """Where a turn's time went (engine/agents/runs/phase_split.py): seconds per phase, null = unknown."""
+
+    total_s: Number | None
+    waiting_s: Number | None             # GPU, admission, model loading
+    prefill_s: Number | None             # the backend reading the prompt (null: no backend reported the split)
+    decode_s: Number | None              # the backend writing
+    model_unsplit_s: Number              # model calls whose backend did not report the split
+    tools_s: Number
+    permission_s: Number | None          # waiting for the user's approval
+    overhead_s: Number | None            # CarlEgid's own work: context building, retrieval, the rest
+    prompt_tokens: int
+    prompt_new_tokens: int | None        # the prompt tokens really read (the rest came from the cache)
+    decoded_tokens: int
+    prefill_tokens_per_s: Number | None
+    decode_tokens_per_s: Number | None
+    model_calls: int
+    unsplit_calls: int
+    by_tool: list[ToolTime]              # the slowest tools, by name
+
+
 class RunView(Contract):
     """The Run page of a turn (engine/api/routes/chat/runs.py run_view)."""
 
@@ -112,6 +139,7 @@ class RunView(Contract):
     cards: list[Any]
     available: dict[str, bool]
     proof: dict[str, Any] | None = None   # CA-3 (engine/coding/verification/proof.py): tree, commands, red_green...
+    phases: TurnPhases | None = None     # C4: where the turn's time went (null: nothing recorded)
 
 
 class BackgroundTaskInfo(Contract):
@@ -162,6 +190,7 @@ class WorkflowResumed(Contract):
 class TraceTimeline(Contract):
     name: str                            # the trace file
     records: list[dict[str, Any]]        # its records without the prompts (engine/agents/runs/turn_trace.timeline)
+    phases: TurnPhases | None = None     # C4: where the turn's time went (phase_split.of_records; null: no call)
 
 
 class AgentMap(Contract):

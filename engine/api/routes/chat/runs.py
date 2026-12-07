@@ -26,22 +26,24 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from functools import lru_cache
 from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from engine.agents.runs import task_store as runs
 from engine.agents.chat.runner import ChatAccessError, ChatRunner, ChatTurnRequest
+from engine.agents.runs import phase_split
 from engine.agents.runs.turn_trace import normalize_mode, read_records, trace_file, traces_in_window, traces_root
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation, require_owner
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.core.ids import utc_now_iso
-from engine.api.contracts.chat import RunList, RunView
+from engine.api.contracts.chat import RunList, RunView, TurnPhases
 from engine.api.contracts.runs import Reproduction, TaskStateImported, TraceMode, TurnKindVote, TurnKindVotes
 from engine.api.contracts import typed
 from engine.core.service_views import ChatAgenda, ChatMemory, Scheduling, SettingsView, UnattendedRun
@@ -55,6 +57,7 @@ INTERJECTION_PREFIX = "[Message sent while you were working]"
 STOP_MARKERS = (("*[answer interrupted]*", runs.USER_STOP), ("*[interrupted]*", runs.CRASH),
                 ("I reached the limit of", runs.STEP_LIMIT), ("I stopped because I was not making progress", runs.STUCK),
                 ("I stopped: the same problem persisted", runs.STRATEGY_STOP))
+MAIN_TRACE = re.compile(r"^\d{8}-\d{6}_[0-9a-f]{6}\.jsonl$")     # the main agent's file (a sub-agent's has a label)
 TRACE_DECISIONS = {"strategy_reset", "strategy_stop", "compaction", "compaction_skipped", "compaction_failed",
                    "context_almost_full", "truncated_tool_calls", "slow_first_token"}
 
@@ -220,6 +223,18 @@ def _summary(timeline: list[dict]) -> dict:
     }
 
 
+def _phases(services: SettingsView, conversation_id: str, state: dict, traces: list[str], timeline: list[dict]):
+    """C4: where the turn's time went: kept with the run, else from its main trace file, else from the timeline."""
+    try:                                         # an imported task state is untrusted: a malformed part is ignored
+        if isinstance(state.get("phases"), dict) and TurnPhases.model_validate(state["phases"]):
+            return state["phases"]
+    except ValidationError:
+        pass
+    main = [name for name in traces if MAIN_TRACE.match(name)] or traces[:1]
+    path = trace_file(traces_root(services.settings), conversation_id, main[0]) if main else None
+    return (phase_split.of_records(read_records(path)) if path is not None else None) or phase_split.of_timeline(timeline)
+
+
 def _verification_cards(turn: list[dict]) -> list[dict]:
     return [a for m in turn if m["role"] == "assistant" for a in (m.get("attachments") or [])
             if isinstance(a, dict) and a.get("kind") in ("verification", "delivery_report")]
@@ -284,6 +299,7 @@ def run_view(services: ChatAgenda, conversation_id: str, run_id: str) -> dict | 
         # CA-3: the evidence bound to the tree it was proven on, with its state when the turn ended (current / stale)
         "proof": state.get("proof") or (report or {}).get("proof"),
         "available": {"store": run["source"] == "store", "trace": bool(traces), "transcript": True},
+        "phases": _phases(services, conversation_id, state, traces, timeline),
         "notes": [str(n) for n in notes],
     }
 
