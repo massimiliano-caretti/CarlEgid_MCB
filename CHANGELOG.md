@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0627 - 2026-12-07
+- The data folder `Synthetic_Person` is now called `accounts`. It is renamed automatically at the first start; a link
+  with the old name stays, so going back to the previous version still sees the same files. If both folders exist,
+  nothing is moved and Settings > Health shows both paths. On a drive that does not allow links, the folder keeps its
+  old name and keeps working. Backups now hold `accounts/`, and older backups still restore into it.
+- Settings > Updates can follow a history that GitHub rewrote (the same commits with some files or words removed):
+  when every commit of this copy has its rewritten twin on GitHub, the update moves the copy to the new history and
+  keeps the old one under a saved reference (`refs/carlegid/before-rewrite/...`). A copy with commits of its own is
+  never moved and stays "diverged" as before. The page lists the files the rewrite removes. docs/UPDATES.md, "A
+  rewritten history", explains the rule and the manual command for copies older than this version.
+- The comments, docstrings and docs no longer describe the removed persons: dead pointers to deleted files are gone,
+  CarlEgid is "it". The documents that were only about the persons (personality reviews and audits, leisure and
+  emotion evaluations, art variety) and the dead art-variety report script are deleted. No code changed.
+
 ## G:001.0626 - 2026-12-07
 - CarlEgid is always CarlEgid: the code inherited for synthetic persons is removed or switched off.
   - The assistant's name is always CarlEgid, with no body, studies or voice of a person in any prompt. A new setting
