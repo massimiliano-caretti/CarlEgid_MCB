@@ -47,6 +47,7 @@ OPTIONAL_PACKAGES = ("liger_kernel", "unsloth", "unsloth_zoo", "triton")
 LICENCES = {"liger_kernel": "BSD-2-Clause", "unsloth": "Apache-2.0", "unsloth_zoo": "LGPL-3.0"}
 OPTIMIZERS = ("default", "8bit", "paged_8bit")
 RECOMPUTE = ("all", "auto")
+EVAL_BF16 = ("off", "auto")                    # INF-9: a QLoRA run's last evaluation in bf16 (lora_eval_bf16.py)
 HF_OPTIM = {"8bit": "adamw_bnb_8bit", "paged_8bit": "paged_adamw_8bit"}
 EXPANDABLE = "expandable_segments:True"
 UNSLOTH_ENV = ("conda create -n carlegid_unsloth python=3.11 -y",
@@ -64,6 +65,7 @@ class TrainingOptions:
     recompute: str = "auto"
     compile: bool = False                      # I213 A4: torch.compile per decoder layer (off until its A/B)
     gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
+    eval_bf16: str = "auto"                    # INF-9: mlresearch.training_eval_bf16 (off | auto)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
 
@@ -82,6 +84,7 @@ class BackendChoice:
     kernels: list[str] = field(default_factory=list)     # carlegid_triton: the kernels switched on
     base_dtype: str = ""                       # "compute": QLoRA keeps norms / embeddings in bf16 (carlegid_triton)
     compile: bool = False                      # I213 A4: decoder layers compiled, batches padded to fixed widths
+    eval_bf16: str = "off"                     # INF-9: a QLoRA run's last evaluation in bf16 (auto) when it fits
     notes: list[str] = field(default_factory=list)
 
 
@@ -105,6 +108,10 @@ def options_of(settings: Any) -> TrainingOptions:
         pick["optimizer"] = defaults.optimizer
     if pick["recompute"] not in RECOMPUTE:
         pick["recompute"] = defaults.recompute
+    if pick["eval_bf16"] is False:                 # YAML reads a bare off as false
+        pick["eval_bf16"] = "off"
+    if pick["eval_bf16"] not in EVAL_BF16:
+        pick["eval_bf16"] = defaults.eval_bf16
     return TrainingOptions(**pick)
 
 
@@ -184,6 +191,8 @@ def choose(options: TrainingOptions, env: Any, hardware: Any, method: str = "lor
                                     "optimizer is used")
         if options.allocator:
             choice.alloc_env = allocator_env(accelerator, env.packages.get("torch") if hasattr(env, "packages") else None)
+    if method == "qlora" and accelerator in ("cuda", "hip"):   # INF-9: the quantised base is not what gets served
+        choice.eval_bf16 = options.eval_bf16
     if method == "qlora" and choice.backend == "unsloth":
         choice.notes.append("unsloth loads the 4-bit base itself (load_in_4bit)")
     return choice

@@ -135,6 +135,7 @@ class Plan:
     kernels: list[str] = field(default_factory=list)   # carlegid_triton: CarlEgid's kernels switched on
     base_dtype: str = ""                       # "compute": QLoRA without peft's fp32 copy of norms / embeddings
     compile: bool = False                      # I213 A4: decoder layers compiled, padded batches (lora_compile.py)
+    eval_bf16: str = "off"                     # INF-9: auto = the last evaluation of a QLoRA run in bf16 when it fits
     install: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     world_size: int = 1                        # FEAT-17: processes in data parallel, one per GPU (lora_ddp.choose)
@@ -215,7 +216,7 @@ def install_commands(env: EnvFacts, hardware: HardwareFacts, need_4bit: bool) ->
 def _backend(plan: Plan, options: TrainingOptions, env: EnvFacts, hardware: HardwareFacts) -> str:
     """The backend's choices into the plan (lora_backends.choose); returns its refusal ('' = usable)."""
     chosen = choose(options, env, hardware, plan.method)
-    plan.__dict__.update(backend=chosen.backend, backend_reason=chosen.reason, chunked_loss=chosen.chunked_loss,
+    plan.__dict__.update(backend=chosen.backend, backend_reason=chosen.reason, chunked_loss=chosen.chunked_loss, eval_bf16=chosen.eval_bf16,
                          packing=chosen.packing, optim=chosen.optim, alloc_env=dict(chosen.alloc_env), compile=chosen.compile,
                          recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype)
     plan.notes, plan.install = plan.notes + chosen.notes, plan.install + chosen.install
@@ -295,8 +296,7 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
     bf16 = gpu.bf16 if gpu.bf16 is not None else (gpu.compute_capability or 0) >= 8.0
     plan.dtype = "bf16" if bf16 else "fp16"
     # the smallest window that covers the wanted length first (capped by the model's context), then shorter ones
-    covering = min([s for s in SEQ_CANDIDATES if s >= wanted] or [max(SEQ_CANDIDATES)])
-    covering = min(covering, max(model.context_length, MIN_SEQ))
+    covering = min(min([s for s in SEQ_CANDIDATES if s >= wanted] or [max(SEQ_CANDIDATES)]), max(model.context_length, MIN_SEQ))
     windows = sorted({min(s, covering) for s in SEQ_CANDIDATES if s <= covering} | {covering}, reverse=True)
     choice = None
     asked = hyper.get("quantization")                   # FEAT-16: a quantised base asked for, in that variant only

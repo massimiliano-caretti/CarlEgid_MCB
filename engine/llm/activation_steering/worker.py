@@ -5,7 +5,7 @@ Python of an environment that has torch + transformers; it listens on 127.0.0.1 
 the token the engine passes in CARLEGID_STEERING_TOKEN.
 
   GET  /health      state, loaded model, versions
-  POST /load        {path, direction, layers, device, dtype, quantization}   (idempotent)
+  POST /load        {path, direction, layers, device, dtype, quantization[, nf4_keep_bf16]}   (idempotent)
   POST /generate    {messages, tools, enable_thinking, options, steering: {ffn, attn, schedule}}
                     -> NDJSON lines: start, token..., done | error
   POST /steer       {ffn, attn}: live scale, applied from the NEXT token of the running generation
@@ -75,6 +75,7 @@ class WorkerState:
         self.generation_lock = threading.Lock()
         self.generating = False
         self.task: str | None = None                   # build | sweep while a research lab job runs
+        self.kept_bf16 = 0                             # INF-9: linear layers of an NF4 load kept in bf16
         self.last_used = time.time()
 
     # ------------------------------------------------------------------ #
@@ -91,9 +92,10 @@ class WorkerState:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
         core = self.core
-        model_key = {k: spec.get(k) for k in ("path", "device", "dtype", "quantization")}
+        model_key = {k: spec.get(k) for k in ("path", "device", "dtype", "quantization", "nf4_keep_bf16")}
         if self.model is None or {k: (self.spec or {}).get(k) for k in model_key} != model_key:
             self.unload()
+            self.kept_bf16 = 0
             path = str(Path(spec["path"]).expanduser())
             device = spec.get("device") or "auto"
             if device == "auto":
@@ -110,10 +112,13 @@ class WorkerState:
                     raise core.SteeringError(f"{quantization} quantization needs {' and '.join(missing)} in the worker "
                                              f"environment ({sys.executable}); install them there or use quantization none")
                 from transformers import BitsAndBytesConfig
-                kwargs["quantization_config"] = BitsAndBytesConfig(
-                    load_in_8bit=quantization == "8bit", load_in_4bit=quantization == "4bit",
-                    bnb_4bit_compute_dtype=self._dtype(spec.get("dtype") or "auto", device))
+                from engine.llm.activation_steering import nf4_keep
+                keep = nf4_keep.keep_plan(nf4_keep.read_config(path), spec.get("nf4_keep_bf16") or "off") \
+                    if quantization == "4bit" else None                  # INF-9: layers kept in bf16 (off: none)
+                kwargs["quantization_config"] = BitsAndBytesConfig(**nf4_keep.bnb_options(
+                    quantization, self._dtype(spec.get("dtype") or "auto", device), keep))
                 kwargs["device_map"] = {"": device}
+                self.kept_bf16 = len(keep.modules) - 1 if keep and keep.modules else 0   # lm_head not counted
             dtype = self._dtype(spec.get("dtype") or "auto", device)
             # A model folder on disk only: a path that is not one is never looked up (or downloaded) on the Hub
             kwargs["local_files_only"] = True
@@ -180,6 +185,7 @@ class WorkerState:
         if self.model is not None:
             info["device"] = str(next(self.model.parameters()).device)
             info["layers"], info["hidden"] = self.core.model_shape(self.model)
+            info["kept_bf16"] = self.kept_bf16
         return info
 
     # ------------------------------------------------------------------ #

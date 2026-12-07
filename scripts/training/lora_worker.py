@@ -560,9 +560,13 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         return guard.record_exit(Decision(files.STOP, PRUNED))
     if not callback.decision.go:
         return guard.record_exit(callback.decision)
+    import lora_eval_bf16                                           # INF-9: which precision evaluated it
     if validation:                                                  # before a full model is cast to be saved
         evaluated = trainer.evaluate()                              # every rank: it is a collective under DDP
         if main:
+            note = lora_eval_bf16.skipped(plan, distributed, full, vision)
+            evaluated = {**evaluated, "eval_precision": lora_eval_bf16.precision(plan, job.get("hyper")),
+                         **({"eval_bf16": note} if note else {})}
             files.write_json(run_dir / files.METRICS / "eval.json", evaluated)
     adapter_dir = run_dir / (files.MODEL if full else files.ADAPTER)
     if not main:
@@ -574,4 +578,16 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         model.save_pretrained(str(adapter_dir))
         processor.save_pretrained(str(adapter_dir))                 # a vision model's whole processor
     print(f"{'Model' if full else 'Adapter'} saved in {adapter_dir}", flush=True)
+    if validation and lora_eval_bf16.wanted(plan, distributed, full, vision):
+        vocab = int(getattr(model.config, "vocab_size", 0) or 0)
+        lora_eval_bf16.release(trainer, torch)                      # the NF4 base, its adapter and the optimizer
+        model = trainer = None                                      # noqa: F841 - their memory, before the bf16 load
+        lora_eval_bf16.release(None, torch)
+
+        def make_trainer(bf16_model):
+            return GuardedTrainer(model=bf16_model, args=arguments, eval_dataset=validation, data_collator=collate)
+        evaluated = lora_eval_bf16.run(plan, evaluated, make_trainer, job["base_model"], adapter_dir, chunked, vocab,
+                                       torch)
+        files.write_json(run_dir / files.METRICS / "eval.json", evaluated)
+        print(f"Evaluation in {evaluated['eval_precision']}: loss {evaluated.get('eval_loss')}", flush=True)
     return guard.record_exit(GO)

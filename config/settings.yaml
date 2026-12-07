@@ -321,6 +321,7 @@ steering:                              # OPTIONAL directional steering of Huggin
   request_timeout_s: 900
   vram_reserve_mb: 0                   # 0 = automatic (max(512 MB, 5% of the VRAM))
   max_new_tokens: 2048                 # when the request does not set num_predict
+  nf4_keep_bf16: vproj_downproj       # INF-9: a 4-bit (NF4) model keeps some layers in bf16 (llm_int8_skip_modules): vproj_downproj = every v_proj / down_proj (KLD 0.141 -> 0.079 on Qwen3-1.7B, about +588 MB), edge_layers = every linear layer of the first and last two layers; applied only when that extra VRAM is free at load (never unloads Ollama for it), else plain NF4 with a log line; off = plain NF4 (docs/research/2026-12-01-inference-nf4-keep-bf16.md)
 
 router:                               # "auto" model: CarlEgid picks the right brain for each request
   enabled: true
@@ -3243,6 +3244,7 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_recompute: auto             # auto | all (auto: the layers that fit the free VRAM keep their activations, measured +30% on Qwen3-1.7B; an out-of-memory error goes back to all)
   training_compile: false              # I213 A4: each decoder layer through torch.compile, batches padded to fixed widths (CUDA / ROCm; not with packing, vision, DPO or unsloth); off until its GPU A/B is measured
   training_gpus: 1                    # FEAT-17: GPUs of one run in data parallel (torchrun, DDP): 1 = one GPU as before, N = up to N, 0 = every GPU the plan fits on
+  training_eval_bf16: auto             # INF-9: auto = a QLoRA run's last evaluation made in bf16 (the adapter on the unquantised base, what an export serves) when it fits the free VRAM and the run's budget, else NF4 with the reason; metrics/eval.json says which (eval_precision); off = NF4 only
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
   training_embedding_adopt: false      # UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps
   hf_cache_models: true                # item 25: the Hugging Face hub cache (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub) read in place, never copied or moved: one snapshot per model repository (refs/main) as a base model of the Training page and an entry of the Model Hub's "On this computer", labelled as from the Hugging Face cache; incomplete downloads not offered; off = the cache is not read

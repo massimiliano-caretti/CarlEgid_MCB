@@ -11,7 +11,8 @@ CA-7 (B16): fine-tuning runs side by side, and "repeat with one change". Every v
   plan.<name>       plan.json's own choices the configuration does not name (method, device, dtype, batch, backend...)
   status            run.json
   steps ... energy_wh   metrics/run_metrics.json (RunMeter in the worker, EnergyMeter in the supervisor)
-  eval.<name>       metrics/eval.json: the held-out (validation) loss and quality at the end of the run
+  eval.<name>       metrics/eval.json: the held-out (validation) loss and quality at the end of the run;
+                    eval.precision says whether it was measured in bf16 or NF4 (INF-9)
   retrieval.<name>  metrics/retrieval.json "after": an embedding run's held-out retrieval
 
   compare(run_dirs)          {"runs": [{"handle", "fields"}], "fields": [{"name", "group"}], "differing": [names],
@@ -99,6 +100,8 @@ def fields_of(run_dir: Path) -> dict[str, tuple[str, Any]]:
     for key, value in evaluated.items():
         if key not in EVAL_SKIPPED and _number(value):
             found[f"eval.{key.removeprefix('eval_')}"] = ("quality", value)
+    if isinstance(evaluated.get("eval_precision"), str):     # INF-9: bf16 / nf4, a loss compares only within one
+        found["eval.precision"] = ("quality", evaluated["eval_precision"])
     after = files.read_json(run_dir / files.METRICS / "retrieval.json").get("after") or {}
     for key, value in (after.items() if isinstance(after, dict) else ()):
         if key != "queries" and _number(value):

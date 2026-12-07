@@ -324,6 +324,10 @@ class MlResearchSettings:
     training_recompute: str = "auto"         # auto | all (selective recomputation; measured 2026-11-30, same gradients)
     training_compile: bool = False           # I213 A4: torch.compile per decoder layer, padded batches (off until A/B)
     training_gpus: int = 1                  # FEAT-17: GPUs of a run in data parallel (1 = one; 0 = every usable one)
+    # INF-9: auto = a QLoRA run's last evaluation is made again in bf16 (the adapter on the unquantised base, what an
+    # export serves) when that fits in the run's memory, else it stays NF4 with the reason; metrics/eval.json says
+    # which (eval_precision). off = NF4 only
+    training_eval_bf16: str = "auto"
     # UNS-28: the other kinds of run (engine/domains/science/mlresearch/training/kinds)
     training_voice_python: str = ""          # Python with piper-tts[train] for voice runs; "" = the training Python
     # A trained embedding model is NEVER made memory.embedding_model by itself (the memories, the knowledge index and
