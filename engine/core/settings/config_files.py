@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 from engine.core import yaml_fast
-from engine.core.legacy_ids import migrate_settings
+from engine.core.legacy_ids import LOCAL_SECTION, enabled_in, migrate_settings
 
 
 # ---------------------------------------------------------------------------
@@ -43,16 +43,23 @@ def merge_config(base: dict, overlay: dict) -> dict:
 
 
 def load_raw_config(config_path: Path) -> dict:
-    """The configuration as a dict: the file (versioned defaults) with its local overlay merged over it."""
+    """The configuration as a dict: the file (versioned defaults) with its local overlay merged over it. The overlay
+    loses the sections and keys nothing reads any more (engine/core/settings/retired.py); with storage.legacy_persons
+    on, each file is read as before instead (a legacy section name, engine/core/legacy_ids.py migrate_settings)."""
+    from engine.core.settings.retired import without_retired
+
     raw = yaml_fast.safe_load(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
-    raw = migrate_settings(raw)                        # a legacy section name, file by file (engine/core/legacy_ids.py)
     local = local_config_path(config_path)
+    overlay = None
     if local.exists():
         overlay = yaml_fast.safe_load(local.read_text(encoding="utf-8")) or {}
         if not isinstance(overlay, dict):
             raise ValueError(f"{local}: the local configuration must be a mapping")
-        raw = merge_config(raw or {}, migrate_settings(overlay))
-    return raw or {}
+    if enabled_in(raw, overlay):
+        raw = migrate_settings(raw)
+        return merge_config(raw or {}, migrate_settings(overlay)) if overlay is not None else raw or {}
+    raw = {key: value for key, value in raw.items() if key != LOCAL_SECTION} if isinstance(raw, dict) else {}
+    return merge_config(raw, without_retired(overlay, known=raw)) if overlay is not None else raw
 
 
 def resolve_path(raw: str | os.PathLike) -> Path:

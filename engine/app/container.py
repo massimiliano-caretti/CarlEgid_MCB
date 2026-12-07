@@ -310,7 +310,7 @@ class EngineServices:
 
 def build_services(settings: Settings) -> EngineServices:
     from engine.core import persons
-    persons.configure(settings.paths.data_dir)   # the Entity's home: the data folder (engine/core/persons.py)
+    persons.configure(settings.paths.data_dir, legacy=settings.storage.legacy_persons)   # the Entity's home
     from engine.storage import temporary_chat
     temporary_chat.configure(settings.paths.data_dir)   # where the temporary chats keep what they make (TEMPORARY_CHAT)
     from engine.storage import media_home

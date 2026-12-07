@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from engine.core import legacy_ids, stream_events
+from engine.core import stream_events
 from engine.core.ids import new_id
 from engine.core.service_views import ConversationStorage, ToolCatalogue
 
@@ -77,8 +77,8 @@ FAST_COMMANDS: list[tuple[str, str, str | None]] = [
      r"ferme le lecteur|cierra el reproductor|player schliessen|fecha o player", "close", None),
 ]
 _COMPILED = [(re.compile(rf"(?:{pattern})"), action, value) for pattern, action, value in FAST_COMMANDS]
-# the words a command may open with: a call, the default main person's name (legacy_ids), a softener
-_LEADING = re.compile(r"^(?:(?:hey|ehi|ok|okay|" + re.escape(legacy_ids.MAIN_NAME.lower()) + r"|carlegid|dai|allora|please|per favore|perfavore|"
+# the words a command may open with: a call, the Entity's name, a softener
+_LEADING = re.compile(r"^(?:(?:hey|ehi|ok|okay|carlegid|dai|allora|please|per favore|perfavore|"
                       r"s'il te plait|por favor|bitte)\s+)+")
 _TRAILING = re.compile(r"(?:\s+(?:please|per favore|perfavore|grazie|thanks|thank you|s'il te plait|por favor|bitte|"
                        r"subito|now|ora|adesso))+$")

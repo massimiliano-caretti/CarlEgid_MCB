@@ -5,10 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from engine.core import legacy_ids
-
-
-
 
 @dataclass
 class SpeechSettings:
@@ -33,9 +29,8 @@ class SpeechSettings:
     carlegid_voice: str = "nicola"
     carlegid_voice_fallback: str = "riccardo"
     wake_word_model: Path = Path.home() / "vosk-model-small-it-0.22"
-    # her name said as a call (the owner, 2026-11-05): the default main person's first name (legacy_ids, local data)
-    wake_words: list[str] = field(default_factory=lambda: [f"ehi {legacy_ids.MAIN_NAME.lower()}",
-                                                          f"hey {legacy_ids.MAIN_NAME.lower()}"])
+    # the Entity's name said as a call
+    wake_words: list[str] = field(default_factory=lambda: ["ehi carlegid", "hey carlegid"])
     # Interpreter of the custom-voice environment (speak_with_voice); "" = ~/miniforge3/envs/carlegid_voice/bin/python.
     # A bare name is looked up on the PATH (resolve_executable)
     voice_python: str = ""

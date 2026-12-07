@@ -1,6 +1,8 @@
 """
-engine/core/legacy_ids.py: the default persons come from local sources only (a fixture file, the local settings, the
-cards under data/Synthetic_Person), else neutral placeholders; the friend's legacy settings section is her id.
+engine/core/legacy_ids.py: with storage.legacy_persons off (the default) the default cards are the Entity's whatever
+the environment, the local settings or the data folder hold; on (the rollback) they come from local sources only (a
+fixture file, the local settings, the cards under data/Synthetic_Person), else neutral placeholders; the friend's
+legacy settings section is her id.
 """
 
 from __future__ import annotations
@@ -10,6 +12,8 @@ from pathlib import Path
 
 from engine.core import legacy_ids
 
+SWITCH_ON = "storage:\n  legacy_persons: true\n"
+
 
 def _card(data: Path, folder: str, **card) -> None:
     path = data / "Synthetic_Person" / folder / "person.json"
@@ -17,10 +21,10 @@ def _card(data: Path, folder: str, **card) -> None:
     path.write_text(json.dumps(card), encoding="utf-8")
 
 
-def _config(tmp_path: Path, monkeypatch, local: str = "") -> Path:
+def _config(tmp_path: Path, monkeypatch, local: str = "", versioned: str = SWITCH_ON) -> Path:
     data = tmp_path / "data"
     data.mkdir()
-    (tmp_path / "settings.yaml").write_text(f"paths:\n  data_dir: {data}\n", encoding="utf-8")
+    (tmp_path / "settings.yaml").write_text(f"paths:\n  data_dir: {data}\n{versioned}", encoding="utf-8")
     (tmp_path / "settings.local.yaml").write_text(local, encoding="utf-8")
     monkeypatch.delenv(legacy_ids.ENV, raising=False)
     monkeypatch.delenv("CARLEGID_LOCAL_CONFIG", raising=False)
@@ -28,25 +32,51 @@ def _config(tmp_path: Path, monkeypatch, local: str = "") -> Path:
     return data
 
 
+def test_with_the_switch_off_nothing_of_a_person_is_read(tmp_path, monkeypatch):
+    data = _config(tmp_path, monkeypatch, "legacy_persons:\n  main: {id: one, first_name: One}\n"
+                                          "  friend: {id: two, first_name: Two}\n", versioned="")
+    _card(data, "u_1/One_X_2026-01-05", id="one", role="main", first_name="One", born="2026-01-05")
+    _card(data, "u_1/Two_X_2026-02-01", id="two", role="friend", first_name="Two", born="2026-02-01")
+    fixture = tmp_path / "persons.json"
+    fixture.write_text(json.dumps({"main": {"id": "x1"}, "friend": {"id": "x2"}}), encoding="utf-8")
+    monkeypatch.setenv(legacy_ids.ENV, str(fixture))
+    main, friend, found = legacy_ids._resolve()
+    assert found == "entity" and main == legacy_ids.ENTITY and friend["id"] == "friend_person"
+    assert main["first_name"] == "CarlEgid" and not {"height_cm", "human_age", "build", "background"} & set(main)
+    # the local overlay decides over the versioned file
+    (tmp_path / "settings.local.yaml").write_text("storage:\n  legacy_persons: false\n", encoding="utf-8")
+    (tmp_path / "settings.yaml").write_text(f"paths:\n  data_dir: {data}\n{SWITCH_ON}", encoding="utf-8")
+    assert legacy_ids._resolve()[2] == "entity"
+
+
+def test_the_switch_is_true_only_when_set_to_true():
+    assert not legacy_ids.enabled_in({}) and not legacy_ids.enabled_in(None, None)
+    assert legacy_ids.enabled_in({"storage": {"legacy_persons": True}})
+    assert not legacy_ids.enabled_in({"storage": {"legacy_persons": "yes"}})
+    assert not legacy_ids.enabled_in({"storage": {"legacy_persons": True}}, {"storage": {"legacy_persons": False}})
+    assert legacy_ids.enabled_in({"storage": {}}, {"storage": {"legacy_persons": True}})
+    assert legacy_ids.ENABLED is False and legacy_ids.FOUND == "entity"      # the tests run as the Entity
+
+
 def test_the_oldest_cards_give_the_default_persons(tmp_path, monkeypatch):
     data = _config(tmp_path, monkeypatch)
-    _card(data, "anna_1/Livia_Serra_2026-01-05", id="livia", role="main", first_name="Livia", last_name="Serra",
+    _card(data, "a_1/One_X_2026-01-05", id="one", role="main", first_name="One", last_name="X",
           born="2026-01-05", owner="a1", background=["a painter"], temperament=["warm"])
-    _card(data, "bruno_2/Ugo_Bassi_2026-01-07", id="ugo", role="main", first_name="Ugo", born="2026-01-07", owner="b2")
-    _card(data, "anna_1/Nora_Riva_2026-02-01", id="nora", role="friend", first_name="Someone", born="2026-02-01",
+    _card(data, "b_2/Two_X_2026-01-07", id="two", role="main", first_name="Two", born="2026-01-07", owner="b2")
+    _card(data, "a_1/Three_X_2026-02-01", id="three", role="friend", first_name="Three", born="2026-02-01",
           owner="a1")
     main, friend, found = legacy_ids._resolve()
-    assert found == "cards" and main["id"] == "livia" and friend["id"] == "nora"    # her own user's next person
+    assert found == "cards" and main["id"] == "one" and friend["id"] == "three"    # her own user's next person
     assert main["background"] == ["a painter"] and "temperament" not in main and "owner" not in main
     assert main["role"] == "main" and friend["role"] == "friend"
 
 
 def test_a_role_changed_later_never_moves_the_defaults(tmp_path, monkeypatch):
     data = _config(tmp_path, monkeypatch)
-    _card(data, "anna_1/Livia_Serra_2026-01-05", id="livia", role="friend", first_name="Livia", born="2026-01-05")
-    _card(data, "anna_1/Nora_Riva_2026-02-01", id="nora", role="main", first_name="Someone", born="2026-02-01")
+    _card(data, "a_1/One_X_2026-01-05", id="one", role="friend", first_name="One", born="2026-01-05")
+    _card(data, "a_1/Three_X_2026-02-01", id="three", role="main", first_name="Three", born="2026-02-01")
     main, friend, _ = legacy_ids._resolve()
-    assert (main["id"], friend["id"]) == ("livia", "nora")
+    assert (main["id"], friend["id"]) == ("one", "three")
 
 
 def test_a_new_installation_s_defaults_stay_put_at_its_second_start(tmp_path, monkeypatch):
@@ -57,17 +87,17 @@ def test_a_new_installation_s_defaults_stay_put_at_its_second_start(tmp_path, mo
           created_at="", owner="")
     _card(data, "Friend__2026-11-21", id="friend_person", role="friend", first_name="Friend", born="2026-11-21",
           created_at="", owner="")
-    _card(data, "user_1/Mario_Rossi_2026-11-21", id="mario", role="main", first_name="Mario", gender="masculine",
+    _card(data, "user_1/Four_X_2026-11-21", id="four", role="main", first_name="Four", gender="masculine",
           born="2026-11-21", created_at="2026-11-21T22:55:11+01:00", owner="u1")
     main, friend, found = legacy_ids._resolve()
     assert found == "cards" and (main["id"], friend["id"]) == ("main_person", "friend_person")
 
 
 def test_the_local_settings_and_the_fixture_win_and_a_fresh_installation_is_neutral(tmp_path, monkeypatch):
-    _config(tmp_path, monkeypatch, "legacy_persons:\n  main: {id: mara, first_name: Mara}\n"
-                                   "  friend: {id: tea, first_name: Tea}\n")
+    _config(tmp_path, monkeypatch, "legacy_persons:\n  main: {id: one, first_name: One}\n"
+                                   "  friend: {id: two, first_name: Two}\n")
     main, friend, found = legacy_ids._resolve()
-    assert found == "local" and (main["id"], friend["id"]) == ("mara", "tea")
+    assert found == "local" and (main["id"], friend["id"]) == ("one", "two")
     fixture = tmp_path / "persons.json"
     fixture.write_text(json.dumps({"main": {"id": "x1"}, "friend": {"id": "x2"}}), encoding="utf-8")
     monkeypatch.setenv(legacy_ids.ENV, str(fixture))

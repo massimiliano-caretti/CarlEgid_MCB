@@ -1,6 +1,13 @@
 """
 The legacy person profiles (person.json cards) and the one place that knows where everything of a profile is kept.
 
+CarlEgid has no persons: only the Entity, named CarlEgid, whose data are the data folder itself (the legacy layout
+below: <data>/memory, <data>/chat_history.sqlite3, <data>/assistant_identity.json). With storage.legacy_persons off
+(the default, legacy() False) configure() binds the Entity and reads no card: name() is "CarlEgid", person() has no
+body or studies, known_names() / everyone() hold the Entity only, main_of() is None, person_dir() is always the
+legacy place, and nothing is created or moved in the data folder. storage.legacy_persons: true (the rollback) reads
+the profiles as described below. The names of this module stay as thin shims for their callers.
+
 The profiles of the earlier layout: the MAIN one (the user's reference profile) and the friend. Their names are the users' data (person.json),
 never the code's (engine/core/legacy_ids.py keeps the ids of the first installation). A person is ONE folder that
 holds everything that is hers, so a person is saved, moved or restored by copying that folder. Persons belong to
@@ -20,11 +27,10 @@ users (the owner, 2026-11-06): each user's persons are in a folder of his own, n
         logs/              what her process wrote (a friend's <id>.log, stderr.log)
 
 A person not yet under her user's folder (an installation of before 2026-11-06, the first persons before any account)
-is directly under Synthetic_Person: folders() reads both levels, persons_manager move-to-users moves them.
-Before that folder exists (the layout of before 2026-11-05, and every test that builds a bare data folder) the same
-names resolve to the LEGACY places (<data>/personality/..., <data>/memory, <data>/<friend id>/...), so nothing moves until
-scripts/dev/move_synthetic_persons.py moves it. Every module asks layout() for a person's path; tests/unit/core/
-test_persons.py fails on a person path built anywhere else.
+is directly under Synthetic_Person: folders() reads both levels. Before that folder exists (the layout of before
+2026-11-05, and every test that builds a bare data folder) the same names resolve to the LEGACY places
+(<data>/personality/..., <data>/memory, <data>/<friend id>/...); nothing here moves them. Every module asks layout()
+for a person's path; tests/unit/core/test_persons.py fails on a person path built anywhere else.
 """
 
 from __future__ import annotations
@@ -46,6 +52,8 @@ IDENTITY_FILE = "person.json"
 # reference person and her friend by their ROLES (engine/core/person_roles.py), so `persons.MAIN` follows his choice
 DEFAULT_MAIN, DEFAULT_FRIEND = legacy_ids.MAIN_ID, legacy_ids.FRIEND_ID
 MAIN, FRIEND = DEFAULT_MAIN, DEFAULT_FRIEND
+# storage.legacy_persons: as read at import (legacy_ids), then as configure() is told by the engine's settings
+_LEGACY = legacy_ids.ENABLED
 # the default cards: this installation's own (engine/core/legacy_ids.py reads them from local data), generic ones on
 # a fresh installation; a person's name, body and studies are her user's, never the code's
 DEFAULTS = {MAIN: dict(legacy_ids.MAIN_CARD), FRIEND: dict(legacy_ids.FRIEND_CARD)}
@@ -61,7 +69,7 @@ class Person:
     gender: str = "feminine"
     formerly: tuple[str, ...] = ()
     height_cm: int = 0                   # her body, as her owner tells it (2026-11-11)
-    build: str = ""                      # "a figure"
+    build: str = ""                      # her figure, in words
     # The owner, 2026-11-06 (a person created from the interface): the age she feels as a human, which is not her age
     # since birth (born, created_at: the day and moment she was made); her temperament at birth (traits.CHOICES), her
     # language, the words that wake her. 0 / "" / () = not chosen (the persons of before)
@@ -89,7 +97,7 @@ class Person:
 
     @property
     def appearance(self) -> str:
-        """Her body in words ("180 cm tall, with a figure"; "" when none is known)."""
+        """Her body in words ("170 cm tall, with <her figure>"; "" when none is known)."""
         parts = ([f"{self.height_cm} cm tall"] if self.height_cm else []) + ([f"with {self.build}"] if self.build else [])
         return ", ".join(parts)
 
@@ -99,7 +107,7 @@ class Person:
 
     @property
     def body(self) -> str:
-        """Who she is in the body she pictures: "a woman of 35, 180 cm tall, with a figure" (gender, human age,
+        """Who she is in the body she pictures: "a woman of 40, 170 cm tall, with <her figure>" (gender, human age,
         appearance; "" when none of them is known)."""
         who = {"feminine": "a woman", "masculine": "a man"}.get(self.gender, "a person")
         age = f" of {self.human_age}" if self.human_age else ""
@@ -123,6 +131,15 @@ class Person:
         values["temperament"] = tuple(values.get("temperament") or ())
         values["background"] = tuple(values.get("background") or ())
         return cls(**values)
+
+
+# the Entity (legacy_ids.ENTITY): its name, no body, no studies, no voice; the reference id of the legacy layout
+ENTITY = Person.from_dict({**legacy_ids.ENTITY, "id": DEFAULT_MAIN})
+
+
+def legacy() -> bool:
+    """storage.legacy_persons: the legacy profiles are read (True), else only the Entity."""
+    return _LEGACY
 
 
 def default(person_id: str) -> Person:
@@ -196,15 +213,11 @@ def folders(data_dir: Path) -> dict[str, Path]:
     return found
 
 
-def user_level(folder: Path, data_dir: Path) -> bool:
-    """Her folder is under a user's folder (the plan of 2026-11-06), not directly under Synthetic_Person."""
-    return Path(folder).parent != persons_root(data_dir)
-
-
 def person_dir(data_dir: Path, person_id: str, configured: str | Path = "") -> Path:
     """The folder of a person: hers under Synthetic_Person once moved, else the legacy one (the main person's legacy
-    folder is the data folder itself, her friend's <data>/<her id> or friend.data_dir)."""
-    moved = folders(data_dir).get(person_id)
+    folder is the data folder itself, her friend's <data>/<her id> or friend.data_dir). Only the legacy one with
+    storage.legacy_persons off."""
+    moved = folders(data_dir).get(person_id) if _LEGACY else None
     if moved is not None:
         return moved
     if str(configured or "").strip():
@@ -360,53 +373,48 @@ def create(data_dir: Path, person: Person, user_folder: str = "") -> Path:
     return folder
 
 
-def ensure_fresh(data_dir: Path) -> list[Path]:
-    """A new installation (no person folder, none of the legacy stores): both persons' folders, born today. An
-    installation of before keeps its legacy places until scripts/dev/move_synthetic_persons.py moves them."""
-    data_dir = Path(data_dir)
-    legacy = (data_dir / "personality", data_dir / "chat_history.sqlite3", data_dir / "memory", data_dir / FRIEND)
-    if folders(data_dir) or any(path.exists() for path in legacy):
-        return []
-    today = date.today().isoformat()
-    return [create(data_dir, dataclasses.replace(default(person_id), born=today))
-            for person_id in (DEFAULT_MAIN, DEFAULT_FRIEND)]
-
-
 # The main person's name for the texts that name her (prompts, the interface, her friend's words): set once at start
 # from her person.json (configure); her default before.
 _NAMES: dict[str, str] = {}
-_LOOKS: dict[str, str] = {}
 _PEOPLE: dict[str, Person] = {}
-_BOUND = False                                         # the roles bound once in this process (configure, bind=True)
 
 
-def bound() -> bool:
-    """Whether this process bound MAIN / FRIEND to their roles already (a later call must not rebind a running self)."""
-    return _BOUND
-
-
-def configure(data_dir: Path, owner: str | None = None, bind: bool = True) -> None:
-    """Every person's name, looks and card, read from her person.json; with `bind`, MAIN / FRIEND become the framework
-    owner's reference person and her friend by their roles (person_roles.resolve; `owner` = the admin account)."""
-    global MAIN, FRIEND, _BOUND
+def configure(data_dir: Path, owner: str | None = None, bind: bool = True, legacy: bool | None = None) -> None:
+    """`legacy`: storage.legacy_persons (None = as it is). Off: the Entity, nothing read in the data folder. On: every
+    person's name and card, read from her person.json; with `bind`, MAIN / FRIEND become the framework owner's
+    reference person and her friend by their roles (person_roles.resolve; `owner` = the admin account)."""
+    global MAIN, FRIEND, _LEGACY
+    if legacy is not None:
+        _LEGACY = bool(legacy)
+    if not _LEGACY:
+        if bind:
+            MAIN, FRIEND = DEFAULT_MAIN, DEFAULT_FRIEND
+        _NAMES.clear()
+        _PEOPLE.clear()
+        return
     if bind:
         from engine.core import person_roles
 
         MAIN, FRIEND = person_roles.resolve(Path(data_dir), owner, FRIEND)
-        _BOUND = True
     for person_id in dict.fromkeys((MAIN, FRIEND, *folders(data_dir))):
         who = identity(person_dir(data_dir, person_id), person_id)
-        _NAMES[person_id], _LOOKS[person_id], _PEOPLE[person_id] = who.name, who.appearance, who
+        _NAMES[person_id], _PEOPLE[person_id] = who.name, who
 
 
 def everyone() -> list[Person]:
     """Every profile of the framework, of every user (as configured at start; the default profiles
-    before): who must never be taken for someone of a user's own life (engine/memory/person_memories.py)."""
+    before): who must never be taken for someone of a user's own life (engine/memory/person_memories.py). The
+    Entity only with storage.legacy_persons off."""
+    if not _LEGACY:
+        return [ENTITY]
     return [_PEOPLE.get(person_id) or default(person_id) for person_id in dict.fromkeys((MAIN, FRIEND, *_PEOPLE))]
 
 
 def known_names() -> tuple[str, ...]:
-    """The first names of every person of the framework (configured, the defaults before): a name in any case."""
+    """The first names of every person of the framework (configured, the defaults before): a name in any case.
+    ("CarlEgid",) with storage.legacy_persons off."""
+    if not _LEGACY:
+        return (ENTITY.name,)
     found = {**{person_id: default(person_id).name for person_id in (MAIN, FRIEND)}, **_NAMES}
     return tuple(dict.fromkeys(name for name in found.values() if name))
 
@@ -415,12 +423,15 @@ def person(person_id: str | None = None) -> Person:
     """Who a person is, from her person.json as configured at start (her defaults before); the reference one by
     default (MAIN read at call time: it follows the roles)."""
     person_id = person_id or MAIN
+    if not _LEGACY and person_id == MAIN:
+        return ENTITY
     return _PEOPLE.get(person_id) or default(person_id)
 
 
 def main_of(data_dir: Path, owner: str | None) -> Person | None:
-    """The reference (main) person of a user account (None for no account, or one without a person yet)."""
-    if not owner:
+    """The reference (main) person of a user account (None for no account, one without a person yet, or with
+    storage.legacy_persons off)."""
+    if not owner or not _LEGACY:
         return None
     for person_id, folder in folders(data_dir).items():
         who = identity(folder, person_id)
@@ -429,89 +440,14 @@ def main_of(data_dir: Path, owner: str | None) -> Person | None:
     return None
 
 
-# -- a new person, made from the interface (the owner, 2026-11-06) ---------------------------------------------------
-GENDERS = ("feminine", "masculine", "neutral")
-NAME_RULE = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ' -]{0,39}$")
-MAX_HUMAN_AGE = 120
-
-
-def slug(text: str) -> str:
-    """The id of a name: lower case ASCII letters and digits ("Ève Noël" -> "eve_noel")."""
-    import unicodedata
-
-    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii").lower()
-    return re.sub(r"[^a-z0-9]+", "_", plain).strip("_") or "person"
-
-
-def new_person(data_dir: Path, first_name: str, last_name: str = "", gender: str = "feminine", human_age: int = 0,
-               height_cm: int = 0, build: str = "", temperament: tuple[str, ...] | list[str] | None = None,
-               language: str = "it", wake_word: str = "", now: Any = None,
-               temperaments: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()), owner: str = "") -> Person:
-    """A new person checked and ready to be created (create()): her id from her name (never one in use), the moment
-    of her creation as her birth, her role "main" when she is the first person of the framework, else "friend".
-    `temperaments`: (every choice, the default choice) of the self's traits (traits.CHOICES, traits.DEFAULT_CHOICES:
-    given by the caller, the core never imports the self). Raises ValueError with what is wrong (the interface shows
-    it)."""
-    from datetime import datetime
-
-    every, default_choice = temperaments
-
-    first, last = " ".join(str(first_name or "").split()), " ".join(str(last_name or "").split())
-    if not first:
-        raise ValueError("the name is required")
-    for part in (first, last):
-        if part and not NAME_RULE.match(part):
-            raise ValueError(f"not a name: {part!r} (letters, spaces, apostrophes and hyphens, at most 40)")
-    if gender not in GENDERS:
-        raise ValueError(f"gender is one of {', '.join(GENDERS)}")
-    age = int(human_age or 0)
-    if not 0 <= age <= MAX_HUMAN_AGE:
-        raise ValueError(f"the human age is between 0 and {MAX_HUMAN_AGE}")
-    if not 0 <= int(height_cm or 0) <= 260:
-        raise ValueError("the height is between 0 and 260 cm")
-    chosen = tuple(temperament) if temperament is not None else tuple(default_choice)
-    unknown = [item for item in chosen if item not in every]
-    if unknown:
-        raise ValueError(f"unknown temperament {unknown}: one of {', '.join(every)}")
-    existing = folders(data_dir)
-    mine = [person_id for person_id, folder in existing.items() if identity(folder, person_id).owner == owner]
-    legacy = (Path(data_dir) / "personality", Path(data_dir) / "memory", Path(data_dir) / FRIEND)
-    # the persons of before still in the old places: never an owner-less new main person over them (a user's own
-    # first person is his, and never taken for theirs)
-    if not owner and not existing and any(path.exists() for path in legacy):
-        raise ValueError("the persons of this installation are not in their folders yet: move them first "
-                         "(python -m engine.maintenance.persons_manager move --execute)")
-    base, person_id, count = slug(first), slug(first), 2
-    while person_id in existing:
-        person_id, count = f"{base}_{count}", count + 1
-    moment = now or datetime.now().astimezone()
-    who = Person(person_id, "friend" if mine else "main", first, last, moment.date().isoformat(), gender,
-                 height_cm=int(height_cm or 0), build=" ".join(str(build or "").split())[:80], human_age=age,
-                 created_at=moment.isoformat(timespec="seconds"), temperament=chosen,
-                 language=str(language or "it")[:5], wake_word=" ".join(str(wake_word or "").split())[:40]
-                 or f"Ehi {first}", owner=str(owner or ""))
-    if any(folder.name == who.folder_name for folder in existing.values()) or \
-            (persons_root(data_dir) / who.folder_name).exists():
-        raise ValueError(f"a folder {who.folder_name} exists already")
-    return who
-
-
 # the person who speaks in THIS turn (the account's own reference person: live 2026-11-06, another account's person
 # answered as the owner's): set by the chat runner for its turn task (a ContextVar: each turn its own)
 _SPEAKER: ContextVar[str | None] = ContextVar("carlegid_speaker", default=None)
 
 
-_SELF: ContextVar[Any] = ContextVar("carlegid_serving_self", default=None)
-
-
-def serve_with(runtime: Any) -> None:
-    """The self serving this turn (household.serve_turn: an account's own person's; None = the owner's)."""
-    _SELF.set(runtime)
-
-
 def serving_self(services: SettingsView) -> Any:
-    """The self serving this turn: the account's own person's, else the framework owner's (services.personality)."""
-    return _SELF.get() or getattr(services, "personality", None)
+    """The self serving this turn: services.personality, which nothing sets any more (None)."""
+    return getattr(services, "personality", None)
 
 
 def speak_as(person_id: str | None) -> None:
@@ -529,31 +465,9 @@ def speaking() -> str | None:
     return _SPEAKER.get()
 
 
-# the secondary person a piece of code is about (phase 5, 2026-11-06: N friends live, not only the first one): in CarlEgid's
-# process each friendship's tasks set it (a ContextVar: each task its own); in a friend's own process it comes from
-# CARLEGID_FRIEND_ID, set by the one who started her; FRIEND (the first friend by role) otherwise
-_FRIEND_SCOPE: ContextVar[str | None] = ContextVar("carlegid_friend", default=None)
-FRIEND_ENV = "CARLEGID_FRIEND_ID"
-REFERENCE_ENV = "CARLEGID_REFERENCE_ID"             # in a friend's process: the reference person she is the friend of
-
-
-def friend_scope(person_id: str | None) -> None:
-    _FRIEND_SCOPE.set(person_id or None)
-
-
 def reference() -> str:
-    """The reference person a friendship is of: the person speaking (each self's tasks speak as her), else in a friend's
-    own process CARLEGID_REFERENCE_ID, else MAIN (phase 6: every user's person may have friends, not only the framework's own)."""
-    import os
-
-    return _SPEAKER.get() or os.environ.get(REFERENCE_ENV) or MAIN
-
-
-def friend() -> str:
-    """The friend in scope: this task's, this process's (CARLEGID_FRIEND_ID), else the first friend by role."""
-    import os
-
-    return _FRIEND_SCOPE.get() or os.environ.get(FRIEND_ENV) or FRIEND
+    """The reference person a friendship is of: the person speaking, else MAIN."""
+    return _SPEAKER.get() or MAIN
 
 
 def speaker_of(data_dir: Path, user_id: str | None) -> str:
@@ -564,13 +478,9 @@ def speaker_of(data_dir: Path, user_id: str | None) -> str:
 
 def name(person_id: str | None = None) -> str:
     person_id = person_id or MAIN                       # read at call time: the reference person by her role
+    if not _LEGACY and person_id == MAIN:
+        return ENTITY.name
     return _NAMES.get(person_id) or default(person_id).name
-
-
-def appearance(person_id: str | None = None) -> str:
-    """Her body in words, from her person.json (the defaults before it is read)."""
-    person_id = person_id or MAIN
-    return _LOOKS[person_id] if person_id in _LOOKS else default(person_id).appearance
 
 
 NAME_FIELD = "{name}"
@@ -593,7 +503,8 @@ def named_constants(module: str, templates: dict) -> Callable[[str], Any]:
     return __getattr__
 
 
-__all__ = ["DEFAULTS", "DEFAULT_FRIEND", "DEFAULT_MAIN", "FRIEND", "GENDERS", "IDENTITY_FILE", "MAIN", "ROOT", "Layout", "Person", "configure",
-           "conversations_of", "create", "default", "ensure_fresh", "everyone", "folders", "identity", "known_names", "layout", "name", "named",
-           "bound", "main_of", "serve_with", "serving_self", "reference", "speak_as", "speaker", "speaking", "speaker_of", "friend", "friend_scope", "FRIEND_ENV", "named_constants", "new_person", "of", "of_runtime", "person",
-           "person_dir", "persons_root", "slug", "appearance", "USER_ID_CHARS", "user_folder_name", "user_level"]
+__all__ = ["DEFAULTS", "DEFAULT_FRIEND", "DEFAULT_MAIN", "ENTITY", "FRIEND", "IDENTITY_FILE", "MAIN", "ROOT", "Layout",
+           "Person", "USER_ID_CHARS", "configure", "conversations_of", "create", "default", "everyone", "folders",
+           "identity", "known_names", "layout", "legacy", "main_of", "name", "named", "named_constants", "of",
+           "of_runtime", "person", "person_dir", "persons_root", "reference", "serving_self", "speak_as", "speaker",
+           "speaker_of", "speaking", "user_folder_name"]

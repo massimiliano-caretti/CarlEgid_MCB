@@ -10,9 +10,8 @@ places (PRIVATE); this sees the rest:
     program says, an introduction, is in the talks because the program said it). On the real side a line of code
     (CODE_LINE: pasted into a chat) is left out: code is no one's life.
   - a NAME: an account's or a contact's name (users.display_name, contacts.name of every database under data/) as a
-    whole word; a name that is also a dictionary word ("prova", "Rosa") only quoted ("\"prova\"'s Alfred"). The
-    default persons (persons.DEFAULTS, read from local data; person_names.py guards them) and the owner's name (PRIVATE's) are
-    not counted here.
+    whole word; a name that is also a dictionary word ("prova", "Rosa") only quoted. The Entity's name (CarlEgid,
+    in the code everywhere) and the owner's name (PRIVATE's) are not counted here.
 
     python scripts/dev/private_text.py            # the dev tree's exported files at HEAD (what the next export carries)
     python scripts/dev/private_text.py --disk     # the same files as they are on disk, before a commit
@@ -32,6 +31,7 @@ from pathlib import Path
 
 DEV = Path(__file__).resolve().parents[2]
 DATA = DEV / "data"
+SHIPPED_NAME = "carlegid"                    # the Entity's name: in the code everywhere, never a private one
 SHINGLE = 8                                  # words in a row: shorter runs are common phrases ("mi fa molto piacere")
 TEXT_FILES = re.compile(r"\.(?:py|md|txt|json|ya?ml|js|mjs|ts|html|css|toml|ini|cfg|sh|ps1)$")
 WORD = re.compile(r"[a-zà-ÿ0-9]+(?:['’][a-zà-ÿ]+)?")
@@ -102,14 +102,7 @@ def names(data: Path) -> list[str]:
             continue
         for sql in ("SELECT display_name FROM users", "SELECT name FROM contacts"):
             found |= {" ".join(str(row[0]).split()) for row in _rows(database, sql) if row[0] and str(row[0]).strip()}
-    try:
-        sys.path.insert(0, str(DEV))
-        from engine.core import persons
-
-        shipped = {person["first_name"].lower() for person in persons.DEFAULTS.values()} | {
-            f"{person['first_name']} {person['last_name']}".lower() for person in persons.DEFAULTS.values()}
-    except Exception:                                  # noqa: BLE001 -- no engine on the path: count every name
-        shipped = set()
+    shipped = {SHIPPED_NAME}
     sys.path.insert(0, str(DEV / "scripts" / "dev"))
     from sync_export import PRIVATE
 

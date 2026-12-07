@@ -38,8 +38,8 @@ TOOL_CHARS = 3000
 
 
 def candidates(limit: int) -> list[dict]:
-    from engine.core import persons                     # her conversations, wherever her folder is
-    database = persons.layout(persons.person_dir(ROOT / "data", persons.MAIN), persons.MAIN).conversations_file
+    from engine.core import persons                     # the Entity's conversations: the data folder's own file
+    database = persons.conversations_of(ROOT / "data")
     connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
     rows = connection.execute("SELECT conversation_id, seq, role, content FROM messages WHERE hidden IS NOT 1 "
                               "ORDER BY conversation_id, seq").fetchall()

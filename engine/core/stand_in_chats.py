@@ -1,9 +1,11 @@
 """
-The chats of a new installation's first session, kept when its owner's own person takes over.
+The chats of a new installation's first session, kept when its owner's own person takes over. Only with
+storage.legacy_persons on (the rollback to the legacy profiles): engine/app/main.py and the backup restore call it then;
+off, the Entity's chats stay in the data folder's own file and nothing is moved.
 
-A new installation starts on the neutral default person of persons.ensure_fresh (legacy_ids.PLACEHOLDERS: owned by
-nobody, a stand-in), so every chat of its first session (the sign-up, the owner's first person, his first turns) is
-written to the stand-in's conversations file. The owner's own reference person binds at the next start
+A legacy installation started on the neutral default person (legacy_ids.PLACEHOLDERS: owned by nobody, a stand-in,
+its folder made by the earlier person setup), so every chat of its first session (the sign-up, the owner's first
+person, his first turns) is written to the stand-in's conversations file. The owner's own reference person binds at the next start
 (person_roles.resolve) and her conversations file is new: the whole first session was out of sight (found by the
 fresh-installation check, tests/integration/fresh_install).
 
