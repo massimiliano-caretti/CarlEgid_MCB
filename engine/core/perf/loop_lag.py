@@ -76,14 +76,14 @@ def freeze_heap() -> None:
 class LoopLagMonitor:
     """start() on the running loop, stop() before it closes; stats() for the diagnostics endpoint."""
 
-    def __init__(self, threshold_ms: float):
+    def __init__(self, threshold_ms: float, keep: int = KEEP):
         self.threshold_s = max(0.0, float(threshold_ms)) / 1000.0
         self._beat = time.monotonic()
         self._task: asyncio.Task | None = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._loop_thread_id: int | None = None
-        self._stalls: deque[dict] = deque(maxlen=KEEP)
+        self._stalls: deque[dict] = deque(maxlen=max(1, keep))   # a bench keeps them all
         self._count = 0
         self._max_ms = 0.0
         self._gc_started = 0.0
