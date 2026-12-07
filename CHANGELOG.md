@@ -60,6 +60,7 @@ updating (a package to install, a setting to write) is a line `- Action: ...`: t
 - QLoRA runs are evaluated again on the bf16 base after training, when the memory allows (mlresearch.training_eval_bf16).
   Keeping some layers in bf16 when a model is loaded in 4 bits stays off until its speed is measured
   (steering.nf4_keep_bf16).
+- The list of what is left (TODO_LIST.md) is no longer published: it stays on the owner's computer.
 - Action: if people on your network should be able to sign up without an invite code, set
   `server.registration_invites: false` in config/settings.local.yaml (Settings > Users and network).
 

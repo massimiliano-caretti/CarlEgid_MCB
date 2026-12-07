@@ -69,6 +69,7 @@ def test_the_parts_only_and_never_a_done_line():
     assert data["title"] == "T" and data["source"] == "TODO_LIST.md"
 
 
+@pytest.mark.skipif(not (ROOT / "TODO_LIST.md").is_file(), reason="TODO_LIST.md is the owner's local file (not published)")
 def test_the_real_list_agrees_with_todo_renumber():
     spec = importlib.util.spec_from_file_location("todo_artifact", ROOT / "scripts" / "dev" / "todo_artifact.py")
     script = importlib.util.module_from_spec(spec)

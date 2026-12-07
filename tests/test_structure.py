@@ -44,7 +44,7 @@ LIMITS = {"code": 600, "tests": 800, "js": 600}
 SKIP_PARTS = {"__pycache__", "node_modules", "vendor", ".git", "fixtures", "dist", "out", "build"}
 SKIP_FILES = {"highlight.min.js"}
 SKIP_PREFIXES = ("scripts/dev/restructure/",)          # the one-off migration tooling of the restructure itself
-ROOT_FILES = {".gitignore", ".importlinter", "pytest.ini", "ruff.toml", "README.md", "TODO_LIST.md",
+ROOT_FILES = {".gitignore", ".importlinter", "pytest.ini", "ruff.toml", "README.md",
               "CLAUDE.md",                                                        # the project's rules (the owner's)
               # the one-step installer, double-clicked from the root (owner, 2026-11-28)
               "install.sh", "Install CarlEgid.command", "Install CarlEgid.cmd",
