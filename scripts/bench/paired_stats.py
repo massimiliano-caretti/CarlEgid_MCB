@@ -16,6 +16,9 @@ Paired statistics of a harness comparison (scripts/bench/harness_compare.py): st
                           difference it detects with the wanted power; interval_half_width / equivalence_margin
                           the pass-difference interval's expected width and the margin it rules out; power_table /
                           chosen_size those numbers per tasks x seeds (harness_compare.py power)
+  repeat_spread(rows)     T2: the spread between repeats of the same tasks (pass share, flaky tasks, time range)
+  noise_margins(...)      the pass-rate margin and the time thresholds that spread implies for an A/B on the same
+                          tasks (CLI: python scripts/bench/paired_stats.py spread --results F --label L ...)
 
 Power model (exact, no simulation). Each task has a true outcome per arm: both pass with probability base - harm,
 only b passes with delta + harm, only a passes with harm, neither the rest (so the arms' pass rates are base and
@@ -30,6 +33,8 @@ A unit is (task, seed) with {"passed": bool, "seconds": float}; an arm's units a
 
 from __future__ import annotations
 
+import argparse
+import json
 import math
 import random
 from typing import Callable
@@ -343,3 +348,206 @@ def chosen_size(rows: list[dict], margin: float) -> dict | None:
     """The cheapest row (fewest units, then fewest tasks) that rules out differences beyond `margin`."""
     fitting = [r for r in rows if r["margin"] <= margin]
     return min(fitting, key=lambda r: (r["units"], r["tasks"])) if fitting else None
+
+
+# --------------------------------------------------------------------------- #
+# Repeat variance (T2): how much the same tasks move between repeats, and the margins it implies
+# --------------------------------------------------------------------------- #
+
+Z95 = 1.959964
+MEDIAN_EFFICIENCY = math.sqrt(math.pi / 2)        # SD of a median of normal values / SD of their mean (large n)
+
+
+def graded_row(row: dict) -> bool:
+    """A row that measures the harness (as harness_compare.classify == "graded"): not skipped, not an infrastructure
+    failure (invalid run, hidden tests not run, other GPU jobs, engine error, unanswered turn)."""
+    return not (row.get("skipped") or row.get("invalid") or row.get("check_not_run") or row.get("gpu_busy")
+                or row.get("stop_reason") in ("error", "read_timeout"))
+
+
+def _sd(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return None
+    mean = sum(values) / len(values)
+    return math.sqrt(sum((v - mean) ** 2 for v in values) / (len(values) - 1))
+
+
+def _median(values: list[float]) -> float | None:
+    return percentile(sorted(values), 0.5)
+
+
+def repeat_spread(rows: list[dict]) -> dict:
+    """
+    The spread between repeats of the same tasks (run_coding_bench.py --repeat k; graded rows only, see graded_row).
+
+    per task       attempts, passes, pass share, flaky (the attempts disagree), median / min / max seconds, the
+                   relative half-range (max - min) / 2 / median and the SD of log seconds
+    pooled         tasks with >= 2 attempts; flaky tasks; the pass rate of each repeat position (repeat 1, 2, 3 over
+                   all tasks) and its range; the within-task pass variance sum_t p(1-p) k/(k-1); the pooled within-task
+                   SD of log seconds (log_sigma); the median within-task time range in seconds
+    """
+    by_task: dict[str, list[dict]] = {}
+    for row in rows:
+        if graded_row(row):
+            by_task.setdefault(str(row.get("task")), []).append(row)
+    tasks: dict[str, dict] = {}
+    pass_var, log_ss, log_df, ranges = 0.0, 0.0, 0, []
+    positions: dict[int, list[bool]] = {}
+    for task, attempts in sorted(by_task.items()):
+        k = len(attempts)
+        passes = sum(1 for a in attempts if a.get("passed"))
+        seconds = [float(a["seconds"]) for a in attempts if (a.get("seconds") or 0) > 0]
+        logs = [math.log(s) for s in seconds]
+        median = _median(seconds)
+        tasks[task] = {
+            "attempts": k, "passes": passes, "pass_share": round(passes / k, 3), "flaky": 0 < passes < k,
+            "category": attempts[-1].get("category") or attempts[-1].get("suite"),
+            "median_s": median, "min_s": min(seconds) if seconds else None, "max_s": max(seconds) if seconds else None,
+            "half_range": round((max(seconds) - min(seconds)) / 2 / median, 3) if len(seconds) > 1 and median else None,
+            "log_sd": _sd(logs)}
+        for index, attempt in enumerate(attempts, 1):
+            positions.setdefault(int(attempt.get("repeat") or index), []).append(bool(attempt.get("passed")))
+        if k >= 2:
+            share = passes / k
+            pass_var += share * (1 - share) * k / (k - 1)
+        if len(logs) >= 2:
+            log_ss += (tasks[task]["log_sd"] or 0.0) ** 2 * (len(logs) - 1)
+            log_df += len(logs) - 1
+            ranges.append(max(seconds) - min(seconds))
+    rates = {r: sum(v) / len(v) for r, v in sorted(positions.items()) if v}
+    return {"tasks": tasks, "task_count": len(tasks),
+            "repeated_tasks": sum(1 for t in tasks.values() if t["attempts"] >= 2),
+            "attempts": sum(t["attempts"] for t in tasks.values()),
+            "flaky_tasks": sorted(name for name, t in tasks.items() if t["flaky"]),
+            "repeat_pass_rates": {r: round(v, 3) for r, v in rates.items()},
+            "repeat_pass_range": round(max(rates.values()) - min(rates.values()), 3) if len(rates) > 1 else None,
+            "pass_variance_sum": round(pass_var, 4), "log_sigma": math.sqrt(log_ss / log_df) if log_df else None,
+            "median_range_s": _median(ranges)}
+
+
+def noise_margins(spread: dict, attempts_per_arm: int = 1) -> dict:
+    """
+    What a difference must exceed to be more than repeat noise, for an A/B on the SAME tasks with attempts_per_arm
+    attempts per task in each arm (both arms as noisy as this run; a lower bound: a real change can add variance):
+
+      pass_points       1.96 x SD of the difference of the two arms' pass rates = 1.96 sqrt(2 V / m) / N
+                        (V = pass_variance_sum, N = repeated tasks): harness_compare.py report --margin
+      task_regression_pct / task_investigate_pct
+                        one task's median seconds slower by more than 1.96 / 1 SD of the log ratio of two medians of m
+                        attempts (log_sigma sqrt(2/m), x sqrt(pi/2) for a median of m > 1):
+                        run_coding_bench.py --regression-pct / --investigate-pct
+      run_time_ratio    the whole run's geometric-mean time ratio outside exp(+-1.96 log_sigma sqrt(2/m) / sqrt(N))
+      time_floor_s      the median within-task time range: run_coding_bench.py --time-floor-s
+    """
+    m = max(1, int(attempts_per_arm))
+    n = spread.get("repeated_tasks") or 0
+    sigma = spread.get("log_sigma")
+    out: dict = {"attempts_per_arm": m, "tasks": n,
+                 "pass_points": round(Z95 * math.sqrt(2 * spread["pass_variance_sum"] / m) / n, 3) if n else None,
+                 "task_regression_pct": None, "task_investigate_pct": None, "run_time_ratio": None,
+                 "time_floor_s": round(spread["median_range_s"]) if spread.get("median_range_s") is not None else None}
+    if sigma is not None:
+        task_sd = sigma * math.sqrt(2 / m) * (MEDIAN_EFFICIENCY if m > 1 else 1.0)
+        out["task_regression_pct"] = round((math.exp(Z95 * task_sd) - 1) * 100, 1)
+        out["task_investigate_pct"] = round((math.exp(task_sd) - 1) * 100, 1)
+        out["run_time_ratio"] = round(math.exp(Z95 * sigma * math.sqrt(2 / m) / math.sqrt(n)), 3) if n else None
+    return out
+
+
+def format_spread(blocks: dict[str, dict], margins: dict[str, list[dict]], title: str) -> str:
+    """Markdown of repeat_spread / noise_margins per block (a suite, or ALL)."""
+    def num(value, digits: int = 0, suffix: str = "") -> str:
+        return "-" if value is None else f"{value:.{digits}f}{suffix}"
+
+    def pct(value, digits: int = 0, suffix: str = "") -> str:
+        return "-" if value is None else f"{value * 100:.{digits}f}{suffix}"
+
+    lines = [f"# {title}", ""]
+    for name, spread in blocks.items():
+        per_repeat = ", ".join(f"r{r} {v * 100:.0f}%" for r, v in spread["repeat_pass_rates"].items()) or "-"
+        lines += [f"## {name}", "",
+                  f"{spread['task_count']} task(s), {spread['attempts']} graded attempt(s), {spread['repeated_tasks']} "
+                  f"repeated; flaky: {len(spread['flaky_tasks'])} ({', '.join(spread['flaky_tasks']) or 'none'}).",
+                  f"Pass rate of each repeat: {per_repeat} (range {pct(spread['repeat_pass_range'], 0, ' points')}); "
+                  f"within-task SD of log seconds {num(spread['log_sigma'], 3)}; median time range "
+                  f"{num(spread['median_range_s'], 0, ' s')}.", "",
+                  "| task | category | passed | median s | min s | max s | half-range |",
+                  "|---|---|---:|---:|---:|---:|---:|"]
+        for task, item in spread["tasks"].items():
+            lines.append(f"| {task} | {item['category'] or '-'} | {item['passes']}/{item['attempts']}"
+                         f"{' flaky' if item['flaky'] else ''} | {num(item['median_s'])} | {num(item['min_s'])} | "
+                         f"{num(item['max_s'])} | {pct(item['half_range'], 0, '%')} |")
+        lines += ["", "| attempts per arm | pass margin (points) | task regression % | task investigate % | "
+                      "run time ratio | time floor s |", "|---:|---:|---:|---:|---:|---:|"]
+        for margin in margins[name]:
+            lines.append(f"| {margin['attempts_per_arm']} | {pct(margin['pass_points'], 1)} | "
+                         f"{num(margin['task_regression_pct'], 1)} | {num(margin['task_investigate_pct'], 1)} | "
+                         f"{num(margin['run_time_ratio'], 3)} | {num(margin['time_floor_s'])} |")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _read_jsonl(path: str) -> list[dict]:
+    rows = []
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    return rows
+
+
+def _latest_rows(rows: list[dict], label: str) -> list[dict]:
+    runs = [str(r.get("run")) for r in rows if r.get("label") == label and r.get("run")]
+    return [r for r in rows if r.get("label") == label and str(r.get("run")) == max(runs)] if runs else []
+
+
+def main(argv: list[str] | None = None) -> int:
+    """spread: the repeat variance of the latest run of each --label, per suite and ALL, with its margins."""
+    parser = argparse.ArgumentParser(description="Repeat variance of coding-bench runs and the margins it implies")
+    sub = parser.add_subparsers(dest="command", required=True)
+    spread_cmd = sub.add_parser("spread", help="per-task pass and time spread between repeats (T2)")
+    spread_cmd.add_argument("--results", required=True,
+                            help="results.jsonl of the runs (e.g. <staging>/bench/results.jsonl)")
+    spread_cmd.add_argument("--label", action="append", required=True,
+                            help="label of a run made with --repeat k (repeatable: its latest run)")
+    spread_cmd.add_argument("--attempts", type=int, action="append",
+                            help="attempts per task in each arm of the A/B the margins are for (repeatable; default 1, 3)")
+    spread_cmd.add_argument("--out", help="write the Markdown here (default: stdout)")
+    spread_cmd.add_argument("--json", metavar="FILE", help="also write the numbers as JSON")
+    args = parser.parse_args(argv)
+    rows = _read_jsonl(args.results)
+    chosen: list[dict] = []
+    for label in args.label:
+        found = _latest_rows(rows, label)
+        if not found:
+            print(f"No run with label '{label}' in {args.results}")
+            return 2
+        chosen.extend(found)
+    suites: dict[str, list[dict]] = {}
+    for row in chosen:
+        suites.setdefault(str(row.get("suite") or "v1"), []).append(row)
+    blocks = {f"suite {name}": repeat_spread(items) for name, items in sorted(suites.items())}
+    if len(suites) > 1:
+        blocks["ALL"] = repeat_spread(chosen)
+    margins = {name: [noise_margins(spread, m) for m in (args.attempts or [1, 3])] for name, spread in blocks.items()}
+    runs = sorted({f"{r.get('label')} ({r.get('run')})" for r in chosen})
+    report = format_spread(blocks, margins, f"Repeat variance: {', '.join(runs)}")
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(report)
+        print(f"Report written to {args.out}")
+    else:
+        print(report)
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as handle:
+            json.dump({"runs": runs, "blocks": blocks, "margins": margins}, handle, indent=1)
+    return 0 if any(block["repeated_tasks"] for block in blocks.values()) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

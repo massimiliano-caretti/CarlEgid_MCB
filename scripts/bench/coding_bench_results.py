@@ -8,10 +8,12 @@ from __future__ import annotations
 import json
 import html
 import statistics
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import bench_hygiene as hygiene
+from bench_identity import fingerprint_problem
 from coding_bench_tasks import Task, task_missing_toolchains
 
 INVESTIGATE_PCT = 5.0          # slower than the baseline by more than this: worth a look
@@ -178,6 +180,93 @@ def format_comparison(comparison: list[dict], baseline_name: str = "baseline", c
     if changed:
         lines.append(f"NOTE: {', '.join(changed)} between the baseline and this run: differences may come from it.")
     return "\n".join(lines)
+
+
+def compare_categories(baseline: list[dict], current: list[dict]) -> list[dict]:
+    """
+    Per category (and ALL), over the tasks BOTH runs graded (skipped rows left out): the share of attempts that passed
+    on each side (comparable when the repeats differ, e.g. a --raw run x1 against a CarlEgid run x3), the share of
+    tasks that passed every attempt (pass^k) and the median seconds of every attempt, failures included.
+    """
+    def graded(rows: list[dict]) -> dict[str, list[dict]]:
+        table: dict[str, list[dict]] = {}
+        for row in rows:
+            if not row.get("skipped"):
+                table.setdefault(row.get("task", "?"), []).append(row)
+        return table
+
+    base, cur = graded(baseline), graded(current)
+    common = sorted(set(base) & set(cur))
+    groups: dict[str, list[str]] = {}
+    for task in common:
+        category = str(cur[task][-1].get("category") or base[task][-1].get("category") or "v1")
+        groups.setdefault(category, []).append(task)
+
+    def side(table: dict[str, list[dict]], tasks: list[str]) -> dict:
+        attempts = [row for task in tasks for row in table[task]]
+        passes = sum(1 for row in attempts if row.get("passed"))
+        return {"attempts": len(attempts), "passes": passes,
+                "attempt_rate": round(passes / len(attempts), 3) if attempts else None,
+                "task_rate": round(sum(all(r.get("passed") for r in table[t]) for t in tasks) / len(tasks), 3)
+                if tasks else None,
+                "median_s": _median([row.get("seconds") for row in attempts])}
+
+    out = []
+    for category in sorted(groups) + ["ALL"]:
+        tasks = common if category == "ALL" else groups[category]
+        b, c = side(base, tasks), side(cur, tasks)
+        delta = (round(c["passes"] / c["attempts"] - b["passes"] / b["attempts"], 3)   # from the counts, not the
+                 if b["attempts"] and c["attempts"] else None)                        # rounded rates
+        out.append({"category": category, "tasks": len(tasks), "base": b, "cur": c, "attempt_rate_delta": delta})
+    return out
+
+
+def format_category_comparison(rows: list[dict], baseline_name: str = "baseline", current_name: str = "current") -> str:
+    def pct(value) -> str:
+        return "-" if value is None else f"{value * 100:.0f}%"
+
+    lines = [f"Per category: {current_name} vs {baseline_name} (tasks graded in both runs)",
+             "| category | tasks | base attempts passed | cur attempts passed | delta (points) | base pass^k | cur pass^k "
+             "| base median s | cur median s |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for row in rows:
+        b, c = row["base"], row["cur"]
+        delta = "-" if row["attempt_rate_delta"] is None else f"{row['attempt_rate_delta'] * 100:+.0f}"
+        lines.append(f"| {row['category']} | {row['tasks']} | {pct(b['attempt_rate'])} ({b['attempts']}) | "
+                     f"{pct(c['attempt_rate'])} ({c['attempts']}) | {delta} | {pct(b['task_rate'])} | "
+                     f"{pct(c['task_rate'])} | {b['median_s'] if b['median_s'] is not None else '-'} | "
+                     f"{c['median_s'] if c['median_s'] is not None else '-'} |")
+    return "\n".join(lines)
+
+
+def report_comparison(baseline_rows: list[dict], current_rows: list[dict], args,
+                      selected: set[str] | None = None) -> int:
+    """
+    Prints the comparison table; returns the gate exit code (2 when a side is missing). selected: the task keys of
+    an explicitly filtered run (--task / --category / prefixes): baseline tasks outside it are not "missing".
+    """
+    if selected is not None:
+        baseline_rows = [r for r in baseline_rows if r.get("task") in selected]
+    if not baseline_rows:
+        print(f"No run with label '{args.baseline}' in {getattr(args, 'results_dir', None) or 'data/bench'}/results.jsonl",
+              file=sys.stderr)
+        return 2
+    if not current_rows:
+        print("No current run to compare", file=sys.stderr)
+        return 2
+    # Results measured on other hardware are never compared (M1); a gate also refuses a baseline without a fingerprint
+    problem = fingerprint_problem(baseline_rows[0].get("hardware"), current_rows[0].get("hardware"),
+                                  strict=bool(getattr(args, "gate", False)))
+    if problem:
+        print(f"Comparison refused: {problem}", file=sys.stderr)
+        return 2
+    comparison = compare_runs(baseline_rows, current_rows, args.investigate_pct, args.regression_pct,
+                              getattr(args, "time_floor_s", TIME_FLOOR_S), getattr(args, "time_min_repeats", TIME_MIN_REPEATS))
+    base_name = f"{args.baseline} ({baseline_rows[0].get('run')})"
+    cur_name = f"{current_rows[0].get('label') or '-'} ({current_rows[0].get('run')})"
+    print("\n" + format_comparison(comparison, base_name, cur_name))
+    print("\n" + format_category_comparison(compare_categories(baseline_rows, current_rows), base_name, cur_name))
+    return gate_exit_code(comparison)
 
 
 def gate_fails(row: dict) -> bool:

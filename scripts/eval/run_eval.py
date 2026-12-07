@@ -15,6 +15,8 @@ Usage (engine mode needs CarlEgid running; --raw needs only Ollama):
     python scripts/eval/run_eval.py --case-id 'sec-*' --raw --model qwen3.5:4b --trace /tmp/sec.trace.jsonl
     python scripts/eval/run_eval.py --regrade-trace data/eval/eval_20261005_120000.trace.jsonl   # no model needed
     python scripts/eval/run_eval.py --suite security --model M --min-pass 0.95    # exit 1 below the pass threshold
+    python scripts/eval/run_eval.py --suite all --raw --model qwen3.5:9b --label raw --results-dir D   # a staging run
+    python scripts/eval/run_eval.py --compare D/eval_A_raw.json D/eval_B_engine.json   # per suite, no model needed
 
 The security suite here is the model half (secure-code review); the deterministic half (prompt injection, permission
 rules, path / URL / destructive guards, secret masking) is scripts/eval/run_security_guard_eval.py, in the fast gate.
@@ -26,8 +28,9 @@ it is always closed (hard limit). Closing = the stream is stopped and the model 
 to write the final line from its reasoning so far. Cases left without an answer are INCOMPLETE;
 --retry-incomplete runs them once more with a doubled budget.
 
-Results: data/eval/eval_<date>[_<label>].json (summary per model/profile and per case) and a trace with the
-full outputs (data/eval/eval_<date>[_<label>].trace.jsonl, or --trace FILE) that --regrade-trace re-scores.
+Results: data/eval/eval_<date>[_<label>].json (summary per model/profile and per case; --results-dir DIR: in DIR) and
+a trace with the full outputs (eval_<date>[_<label>].trace.jsonl next to it, or --trace FILE) that --regrade-trace
+re-scores. --compare BASE.json CURRENT.json prints two result files per suite (no model).
 
 Release gate (To-do list 3, M1): every result also records the hardware fingerprint, the models' Ollama digests and
 the peak RAM / VRAM. `--baseline LABEL` compares with the latest result of that label, per (mode, model, profile,
@@ -55,6 +58,7 @@ for _folder in ("bench", "release"):          # run_coding_bench, bench_gate / b
     sys.path.insert(1, str(Path(__file__).resolve().parents[1] / _folder))
 from run_coding_bench import (PROJECT_DIR, ResourceSampler, check_gpu_free, engine_url,  # noqa: E402
                               environment_facts, harness_version, learning_counts)  # noqa: F401
+from coding_bench_env import _settings_file  # noqa: E402
 from bench_gate import Limits, compare_metric, format_rows, gate_code  # noqa: E402
 from bench_identity import fingerprint_problem, hardware_fingerprint, model_digests  # noqa: E402
 from live_chat_guard import bench_guard  # noqa: E402
@@ -215,8 +219,9 @@ def list_cases(cases: list[dict]) -> str:
 # --------------------------------------------------------------------------- #
 
 def _settings() -> dict:
+    """config/settings.yaml, or the file named by CARLEGID_CONFIG (a staging engine: its Ollama, context, router)."""
     try:
-        return yaml.safe_load((PROJECT_DIR / "config" / "settings.yaml").read_text()) or {}
+        return yaml.safe_load(_settings_file().read_text()) or {}
     except OSError:
         return {}
 
@@ -244,6 +249,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--trace", metavar="FILE", help="trace file (default: next to the results JSON)")
     parser.add_argument("--label", default="")
     parser.add_argument("--engine", help="engine URL (default: from config/settings.yaml or $CARLEGID_CONFIG; a staging one)")
+    parser.add_argument("--results-dir", metavar="DIR",
+                        help="folder of the result and trace files (default: data/eval; e.g. a staging run's folder)")
+    parser.add_argument("--compare", nargs=2, metavar=("BASE.json", "CURRENT.json"),
+                        help="per suite, two result files side by side (e.g. --raw against the engine): pass rate, "
+                             "average seconds and the cases that changed; no model needed")
     parser.add_argument("--baseline", metavar="LABEL", help="compare with the latest result of this label (M1)")
     parser.add_argument("--gate", action="store_true", help="with --baseline: exit code 1 on a regression")
     parser.add_argument("--tolerance", type=float, default=0.0, help="--baseline: pass-rate drop still accepted")
@@ -327,8 +337,62 @@ def compare_eval(baseline: dict, current: dict, tolerance: float = 0.0) -> tuple
     return gate_code(rows), text
 
 
+def _per_suite(results: list[dict]) -> dict[str, dict]:
+    table: dict[str, dict] = {}
+    for item in results:
+        row = table.setdefault(item.get("suite") or "?", {"passed": 0, "total": 0, "seconds": 0.0})
+        row["passed"] += int(item.get("status") == PASSED)
+        row["total"] += 1
+        row["seconds"] += float(item.get("seconds") or 0)
+    every = {"passed": sum(r["passed"] for r in table.values()), "total": sum(r["total"] for r in table.values()),
+             "seconds": sum(r["seconds"] for r in table.values())}
+    return {**dict(sorted(table.items())), "ALL": every}
+
+
+def compare_suites(base: dict, current: dict) -> str:
+    """Two eval result files per suite (T4: --raw against the engine on the same model): pass rate, average seconds,
+    and the cases that passed on one side only (by case id; the first result of a case id on each side)."""
+    def rate(row: dict | None) -> str:
+        return f"{row['passed']}/{row['total']} ({row['passed'] * 100 / row['total']:.0f}%)" if row and row["total"] else "-"
+
+    def avg(row: dict | None) -> str:
+        return f"{row['seconds'] / row['total']:.1f}" if row and row["total"] else "-"
+
+    def name(data: dict) -> str:
+        return f"{data.get('mode')} {data.get('label') or '-'} ({data.get('started')})"
+
+    a, b = _per_suite(base.get("results") or []), _per_suite(current.get("results") or [])
+    lines = [f"Per suite: {name(current)} vs {name(base)}",
+             "| suite | base passed | current passed | delta (points) | base avg s | current avg s |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for suite in [s for s in sorted(set(a) | set(b)) if s != "ALL"] + ["ALL"]:
+        x, y = a.get(suite), b.get(suite)
+        delta = (f"{(y['passed'] / y['total'] - x['passed'] / x['total']) * 100:+.0f}"
+                 if x and y and x["total"] and y["total"] else "-")
+        lines.append(f"| {suite} | {rate(x)} | {rate(y)} | {delta} | {avg(x)} | {avg(y)} |")
+    first = lambda data: {r.get("id"): r for r in reversed(data.get("results") or [])}   # noqa: E731
+    old, new = first(base), first(current)
+    gained = sorted(i for i in set(old) & set(new) if old[i].get("status") != PASSED and new[i].get("status") == PASSED)
+    lost = sorted(i for i in set(old) & set(new) if old[i].get("status") == PASSED and new[i].get("status") != PASSED)
+    lines.append(f"Passed only in current: {', '.join(gained) or 'none'}")
+    lines.append(f"Passed only in base: {', '.join(lost) or 'none'}")
+    problem = fingerprint_problem(base.get("hardware"), current.get("hardware"))
+    if problem:
+        lines.append(f"NOTE: {problem}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.compare:
+        try:
+            files = [json.loads(Path(f).read_text(encoding="utf-8")) for f in args.compare]
+        except (OSError, ValueError) as exc:
+            print(f"Not compared: {exc}", file=sys.stderr)
+            return 2
+        print(compare_suites(*files))
+        return 0
+    results_dir = Path(args.results_dir).resolve() if args.results_dir else RESULTS_DIR
     cases, load_errors = load_cases()
     if args.validate_cases:
         errors = load_errors + validate_cases(cases)
@@ -370,10 +434,10 @@ def main(argv: list[str] | None = None) -> int:
         named += [router.get("fast_model"), router.get("agent_model")]
     digests = model_digests(ollama_url, [m for m in named if m])
     sampler = ResourceSampler().start()
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    results_dir.mkdir(parents=True, exist_ok=True)
     stem = f"eval_{started.strftime('%Y%m%d_%H%M%S')}" + (f"_{args.label}" if args.label else "")
-    results_path = RESULTS_DIR / f"{stem}.json"
-    trace_path = Path(args.trace) if args.trace else RESULTS_DIR / f"{stem}.trace.jsonl"
+    results_path = results_dir / f"{stem}.json"
+    trace_path = Path(args.trace) if args.trace else results_dir / f"{stem}.trace.jsonl"
     results: list[dict] = []
     with httpx.Client(timeout=httpx.Timeout(args.case_timeout + 60, connect=10), verify=False) as client, \
             trace_path.open("a", encoding="utf-8") as trace:
@@ -432,9 +496,9 @@ def main(argv: list[str] | None = None) -> int:
         print("NOTE: other GPU jobs were running at the start: timings are not comparable.")
     below = threshold_code(rows, args.min_pass)
     if args.baseline:
-        found = find_baseline(args.baseline, exclude=results_path)
+        found = find_baseline(args.baseline, exclude=results_path, results_dir=results_dir)
         if found is None:
-            print(f"No eval result with label '{args.baseline}' in {RESULTS_DIR}", file=sys.stderr)
+            print(f"No eval result with label '{args.baseline}' in {results_dir}", file=sys.stderr)
             return 2
         code, comparison = compare_eval(found[1], record, args.tolerance)
         print("\n" + comparison, file=sys.stderr if code == 2 else sys.stdout)

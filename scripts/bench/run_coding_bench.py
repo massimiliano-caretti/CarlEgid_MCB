@@ -105,7 +105,7 @@ import yaml
 import bench_external as ext
 import bench_hygiene as hygiene
 from bench_fingerprint import FingerprintCache, ollama_client
-from bench_identity import fingerprint_problem, hardware_fingerprint
+from bench_identity import hardware_fingerprint
 from bench_run_record import (
     baseline_rows as live_baseline_rows, format_record, report_records, run_record, start_state, trace_timing,
 )
@@ -132,7 +132,7 @@ from coding_bench_turns import (  # noqa: F401
 from coding_bench_results import (  # noqa: F401
     INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, TIME_MIN_REPEATS, load_results, latest_run_rows, _by_task,
     _skipped_tasks, harness_of, harness_changes, compare_runs, format_comparison, gate_fails, gate_exit_code, _median,
-    summarize, write_html_report, format_summary, format_task_list, _print_row)
+    summarize, write_html_report, format_summary, format_task_list, _print_row, report_comparison)
 from coding_bench_cli import ab_turn_options, build_parser, turn_switches  # noqa: F401
 from live_chat_guard import bench_guard, rerun_yielded
 
@@ -228,39 +228,6 @@ def run_compare_task(task: Task, work_dir: Path, artifacts: Path, options: RunOp
             "out_of_scope": constraints["out_of_scope"], "check_output": grade["output"][-1500:],
             "check_not_run": bool(grade.get("not_run")), "claimed_done": None, "false_done": None,
             "artifacts": str(artifacts.relative_to(RESULTS_DIR)) if artifacts.is_relative_to(RESULTS_DIR) else str(artifacts)}
-
-
-# --------------------------------------------------------------------------- #
-# Quality extras of a task: resources, shell commands, rollback, secrets, patch, build (To-do list 2, C8)
-# --------------------------------------------------------------------------- #
-
-
-def report_comparison(baseline_rows: list[dict], current_rows: list[dict], args,
-                      selected: set[str] | None = None) -> int:
-    """
-    Prints the comparison table; returns the gate exit code (2 when a side is missing). selected: the task keys of
-    an explicitly filtered run (--task / --category / prefixes): baseline tasks outside it are not "missing".
-    """
-    if selected is not None:
-        baseline_rows = [r for r in baseline_rows if r.get("task") in selected]
-    if not baseline_rows:
-        print(f"No run with label '{args.baseline}' in {RESULTS_DIR / 'results.jsonl'}", file=sys.stderr)
-        return 2
-    if not current_rows:
-        print("No current run to compare", file=sys.stderr)
-        return 2
-    # Results measured on other hardware are never compared (M1); a gate also refuses a baseline without a fingerprint
-    problem = fingerprint_problem(baseline_rows[0].get("hardware"), current_rows[0].get("hardware"),
-                                  strict=bool(getattr(args, "gate", False)))
-    if problem:
-        print(f"Comparison refused: {problem}", file=sys.stderr)
-        return 2
-    comparison = compare_runs(baseline_rows, current_rows, args.investigate_pct, args.regression_pct,
-                              getattr(args, "time_floor_s", TIME_FLOOR_S), getattr(args, "time_min_repeats", TIME_MIN_REPEATS))
-    base_name = f"{args.baseline} ({baseline_rows[0].get('run')})"
-    cur_name = f"{current_rows[0].get('label') or '-'} ({current_rows[0].get('run')})"
-    print("\n" + format_comparison(comparison, base_name, cur_name))
-    return gate_exit_code(comparison)
 
 
 # --------------------------------------------------------------------------- #
