@@ -23,6 +23,7 @@ class ComfyUISettings:
     generation_timeout_s: float = 1800
     free_llm_vram_before: bool = True
     free_comfy_vram_after: bool = True
+    edit_keep_unmasked: bool = True          # edit_image with an area: the picture's own pixels outside it (no VAE pass)
     image_model: dict[str, Any] = field(default_factory=dict)
     reference_model: dict[str, Any] = field(default_factory=dict)   # FLUX.2 [klein]: pictures keeping a reference's subject
     video_model: dict[str, Any] = field(default_factory=dict)

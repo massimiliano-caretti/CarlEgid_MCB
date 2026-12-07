@@ -242,15 +242,18 @@ def build_image_edit_workflow(
     megapixels: float = 1.0,
     seed: int | None = None,
     filename_prefix: str = "chatbot_llm/edit",
+    keep_unmasked: bool = False,
 ) -> dict[str, Any]:
     """
     `image_name` (and `mask_name`) are names of images already uploaded to ComfyUI.
     strength = how much to change (0.2 light retouch ... 0.9 almost a new image).
-    With the mask (white = to be edited) only that area changes.
+    With the mask (white = to be edited) only that area changes. keep_unmasked (comfyui.edit_keep_unmasked): the
+    picture's own pixels are pasted back outside the mask, so the untouched area skips the VAE round trip.
     """
     if (flux3 := _flux3(config)) is not None:
-        return flux3.image_edit(config, prompt, image_name, strength, mask_name, megapixels,
-                                seed if seed is not None else random_seed(), filename_prefix)
+        workflow = flux3.image_edit(config, prompt, image_name, strength, mask_name, megapixels,
+                                    seed if seed is not None else random_seed(), filename_prefix)
+        return _keep_unmasked(workflow) if mask_name and keep_unmasked else workflow
     workflow: dict[str, Any] = {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": config["unet"], "weight_dtype": "default"}},
         "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": config["clip"], "type": config.get("clip_type", "lumina2")}},
@@ -279,6 +282,17 @@ def build_image_edit_workflow(
         workflow["14"] = {"class_type": "LoadImageMask", "inputs": {"image": mask_name, "channel": "red"}}
         workflow["15"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["13", 0], "mask": ["14", 0]}}
         workflow["8"]["inputs"]["latent_image"] = ["15", 0]
+        if keep_unmasked:
+            return _keep_unmasked(workflow)
+    return workflow
+
+
+def _keep_unmasked(workflow: dict[str, Any]) -> dict[str, Any]:
+    """The decoded edit over the scaled picture through the feathered mask: outside it, the picture's own pixels."""
+    workflow["16"] = {"class_type": "ImageCompositeMasked", "inputs": {
+        "destination": ["12", 0], "source": workflow["10"]["inputs"]["images"], "x": 0, "y": 0,
+        "resize_source": False, "mask": ["14", 0]}}
+    workflow["10"]["inputs"]["images"] = ["16", 0]
     return workflow
 
 

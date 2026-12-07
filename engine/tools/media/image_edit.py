@@ -113,13 +113,16 @@ class EditImageTool(Tool):
         if not prompt:
             return ToolResult.failure("empty description")
         try:
-            # the denoise of the workflow: outside (0, 1] ComfyUI refuses the job
-            strength = max(0.05, min(float(arguments.get("strength") or 0.55), 1.0))
+            # the denoise of the workflow: outside (0, 1] ComfyUI refuses the job. Only a missing strength takes the
+            # default: 0 is a request for the lightest change (0.05), not for the default 0.55
+            raw_strength = arguments.get("strength")
+            strength = max(0.05, min(float(0.55 if raw_strength in (None, "") else raw_strength), 1.0))
             variants = max(1, min(int(arguments.get("variants") or 1), MAX_VARIANTS))
         except (TypeError, ValueError):
             return ToolResult.failure("strength must be a number from 0.05 to 1 and variants a whole number")
         services: SettingsView = context.services
         config = services.settings.comfyui.image_model
+        keep_unmasked = bool(getattr(services.settings.comfyui, "edit_keep_unmasked", False))
         # A photo edit (photo_style.py): photo words in the prompt, the photo preset's steps and pixels; else as before
         photo = await photo_style.plan_for(context, prompt, config, edit=True)
         megapixels = {}
@@ -144,11 +147,13 @@ class EditImageTool(Tool):
                 except (ValueError, TypeError, OSError) as exc:
                     return ToolResult.failure(str(exc))
                 mask_name = "placeholder"
+            # comfyui.edit_keep_unmasked (on by default since F066's GPU runs): outside the area, the picture's own pixels
+            keep = {"keep_unmasked": True} if mask_name and keep_unmasked else {}
             for number in range(variants):
                 if variants > 1:
                     await context.status(msg("Image editing: version {number}/{total}", number=number + 1, total=variants))
                 workflow = build_image_edit_workflow(config, prompt, "placeholder", strength, mask_name,
-                                                     seed=random_seed(), **megapixels)
+                                                     seed=random_seed(), **megapixels, **keep)
                 produced += await run_comfy_workflow(context, workflow, uploads=uploads)
         if not produced:
             return ToolResult.failure("ComfyUI produced no images")

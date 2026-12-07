@@ -102,3 +102,24 @@ def test_the_z_image_and_flux2_graphs_are_unchanged():
     flux2 = build_reference_image_workflow(FLUX2, "x", 1, seed=1)
     assert {"Flux2Scheduler", "CFGGuider", "SamplerCustomAdvanced"} <= set(_classes(flux2))
     assert "KSampler" not in _classes(flux2)
+
+
+def test_keep_unmasked_pastes_the_picture_back_outside_the_area_only_when_asked():
+    for config in (ZIMAGE, FLUX3):
+        plain = build_image_edit_workflow(config, "x", "in.png", mask_name="m.png", seed=1)
+        assert "ImageCompositeMasked" not in _classes(plain) and plain["10"]["inputs"]["images"] == ["9", 0]
+        kept = build_image_edit_workflow(config, "x", "in.png", mask_name="m.png", seed=1, keep_unmasked=True)
+        composite = kept["16"]["inputs"]
+        assert kept["10"]["inputs"]["images"] == ["16", 0] and _links_resolve(kept)
+        assert composite["destination"] == ["12", 0] and composite["source"] == ["9", 0]
+        assert composite["mask"] == ["14", 0] and composite["resize_source"] is False
+        # no area: nothing to keep, the graph is the plain one
+        whole = build_image_edit_workflow(config, "x", "in.png", seed=1, keep_unmasked=True)
+        assert whole == build_image_edit_workflow(config, "x", "in.png", seed=1)
+
+
+def test_the_shipped_settings_keep_the_unmasked_area():
+    from engine.core.settings.config_files import DEFAULT_CONFIG_PATH, load_raw_config
+    from engine.core.settings.integrations import ComfyUISettings
+    assert load_raw_config(DEFAULT_CONFIG_PATH)["comfyui"]["edit_keep_unmasked"] is True
+    assert ComfyUISettings().edit_keep_unmasked is True

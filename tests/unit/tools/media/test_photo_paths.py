@@ -117,6 +117,33 @@ def test_an_edit_photo_gets_the_preset_a_plain_edit_does_not(sent, tmp_path, mon
     assert text.startswith("same photo, sunset sky") and "lens" not in text and "photo preset" in result.output
 
 
+@pytest.mark.parametrize(("given", "denoise"), [(0, 0.05), (None, 0.55), ("", 0.55), (0.3, 0.3), (7, 1.0)])
+def test_an_edit_strength_of_zero_is_the_lightest_change_not_the_default(sent, tmp_path, given, denoise):
+    picture = tmp_path / "in.png"
+    from PIL import Image
+    Image.new("RGB", (64, 64), "white").save(picture)
+    arguments = {"path": str(picture), "prompt": "red sky"}
+    if given is not None:
+        arguments["strength"] = given
+    asyncio.run(EditImageTool().run(arguments, _context("rendi il cielo rosso", tmp_path)))
+    sampler, _, _ = _sampled(sent["workflows"][0])
+    assert sampler["denoise"] == denoise
+
+
+@pytest.mark.parametrize(("keep", "region", "composited"), [(False, [10, 10, 50, 50], False), (True, None, False),
+                                                            (True, [10, 10, 50, 50], True)])
+def test_edit_keep_unmasked_composites_only_an_area_edit_when_switched_on(sent, tmp_path, keep, region, composited):
+    picture = tmp_path / "in.png"
+    from PIL import Image
+    Image.new("RGB", (64, 64), "white").save(picture)
+    context = _context("rendi il cielo rosso", tmp_path)
+    context.services.settings.comfyui.edit_keep_unmasked = keep
+    arguments = {"path": str(picture), "prompt": "red sky", **({"region": region} if region else {})}
+    asyncio.run(EditImageTool().run(arguments, context))
+    classes = [node["class_type"] for node in sent["workflows"][0].values()]
+    assert ("ImageCompositeMasked" in classes) is composited
+
+
 def test_the_api_revises_a_photo_prompt_only(monkeypatch):
     monkeypatch.setitem(photo_style._VRAM, "total", 8192)
     services = SimpleNamespace(settings=SimpleNamespace(comfyui=SimpleNamespace(image_model=dict(FLUX3),

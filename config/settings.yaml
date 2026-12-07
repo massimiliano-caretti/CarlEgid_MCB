@@ -1447,6 +1447,9 @@ comfyui:
   generation_timeout_s: 1800
   free_llm_vram_before: true           # unloads the Ollama models from the GPU before generating (8 GB VRAM)
   free_comfy_vram_after: true          # frees the GPU from ComfyUI at the end
+  edit_keep_unmasked: true             # edit_image with an area (region / painted mask): outside it, the picture's own
+                                       # pixels instead of their VAE round trip (mean change there 3.2-4.0 -> 0.0-0.4 of
+                                       # 255, no extra time; docs/research/2026-12-01-f066-image-edit.md); false = as before
   image_model:                         # Z-Image Turbo
     unet: z_image_turbo_bf16.safetensors
     clip: qwen_3_4b_fp8_mixed.safetensors
