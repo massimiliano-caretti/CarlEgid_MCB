@@ -44,6 +44,11 @@ data/eval/comprehension_<date>[_<label>].trace.jsonl that --regrade re-scores (w
 when the id still exists, so a fixed regex can be re-applied; the check command is NOT re-run, its saved output is).
 Exit code: 0 run completed (whatever the scores), 1 bad cases / arguments, 2 engine unreachable or busy GPU.
 
+A staging copy (scripts/dev/staging.py; an A/B of a setting with no per-turn flag, e.g. agent.intent_contract, is two
+copies, scripts/eval/staging_ab.py): --engine its URL, --results-dir a folder outside the live data/, --yield-live
+to wait between cases while the owner chats on the live CarlEgid (the GPU is shared), --preflight-only to check the
+engine and the model without running a case (the dry run of a queued long run).
+
 Code: this file is the entry point (regrade, listing, arguments, main); the cases live in comprehension_cases, the
 deterministic grading in comprehension_grading, the throw-away projects and the live runner in
 comprehension_runner; every name stays importable from run_comprehension_eval.
@@ -82,6 +87,14 @@ from comprehension_runner import (  # noqa: F401
     EVAL_TITLE, FOLDER_PREFIX, CHECK_TIMEOUT_S, MAX_SAVED_FILE_CHARS, AUTONOMOUS_NOTE, write_project, check_argv,
     run_check, read_files, Runner, preflight,
 )
+
+
+def wait_live_idle() -> float:
+    """bench/latency/whole_request_bench.wait_live_idle: the seconds waited for the live CarlEgid's chats to end."""
+    sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
+    from bench.latency.whole_request_bench import wait_live_idle as wait
+
+    return wait()
 
 RESULTS_DIR = PROJECT_DIR / "data" / "eval"
 EVAL_LEDGER = LEDGER_DIR / "comprehension_eval_chats.json"     # ids of the chats created and not deleted yet
@@ -157,6 +170,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--no-autonomous-note", action="store_true",
                         help="do not append the 'unattended task' note to the autonomous cases")
     parser.add_argument("--turn-timeout", type=float, default=TURN_TIMEOUT_S, help="seconds allowed for one turn")
+    parser.add_argument("--results-dir", default=None,
+                        help="folder of the result and trace files (default: data/eval; a staging run: outside data/)")
+    parser.add_argument("--yield-live", action="store_true",
+                        help="before every case wait while a chat runs on the live CarlEgid (port 8780, shared GPU)")
+    parser.add_argument("--preflight-only", action="store_true",
+                        help="check the engine and the model, then exit without running a case (dry run)")
     return parser.parse_args(argv)
 
 
@@ -217,11 +236,16 @@ def main(argv: list[str] | None = None, transport: Transport | None = None) -> i
     if problem:
         print(f"run_comprehension_eval: {problem}", file=sys.stderr)
         return 2
+    if args.preflight_only:
+        print(f"run_comprehension_eval: ready: engine {engine}, model {args.model or 'engine default'}, "
+              f"{len(selected)} case(s)")
+        return 0
+    results_dir = Path(args.results_dir).expanduser().resolve() if args.results_dir else RESULTS_DIR
 
     started = datetime.now()
     stem = f"comprehension_{started.strftime('%Y%m%d_%H%M%S')}" + (f"_{args.label}" if args.label else "")
-    results_path, trace_path = RESULTS_DIR / f"{stem}.json", RESULTS_DIR / f"{stem}.trace.jsonl"
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    results_path, trace_path = results_dir / f"{stem}.json", results_dir / f"{stem}.trace.jsonl"
+    results_dir.mkdir(parents=True, exist_ok=True)
     harness = harness_version()
     runner = Runner(transport, model=args.model, effort=args.effort, temporary=not args.persistent, keep=args.keep,
                     ui_language="" if args.ui_language == "none" else args.ui_language,
@@ -238,6 +262,8 @@ def main(argv: list[str] | None = None, transport: Transport | None = None) -> i
         with trace_path.open("a", encoding="utf-8") as trace:
             trace.write(json.dumps(header, ensure_ascii=False) + "\n")
             for index, case in enumerate(selected, start=1):
+                if args.yield_live:
+                    wait_live_idle()
                 record = runner.run_case(case)
                 trace.write(json.dumps(record, ensure_ascii=False) + "\n")
                 trace.flush()

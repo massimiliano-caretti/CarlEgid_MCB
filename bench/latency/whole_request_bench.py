@@ -17,6 +17,8 @@ the live engine (scripts/bench/live_chat_guard.py; --allow-live overrides), wait
 CarlEgid, and a run a live chat overlapped (its staging turn stopped: yielded) is discarded and run again, never
 counted. agent_task runs only when the engine's profile has the domain agents on. Every temporary chat is deleted;
 Ctrl+C or SIGTERM records the runs done so far as <run>-partial. --dry-run checks everything and sends nothing.
+The engine: CARLEGID_ENGINE, CARLEGID_ENGINE_URL or the settings file CARLEGID_CONFIG names (a staging copy,
+scripts/dev/staging.py), else the live one on https (engine_from_environment).
 
     CARLEGID_ENGINE=https://127.0.0.1:8783 CARLEGID_AUTHORITY=<staging>/data/tls/authority/authority.pem \
         python bench/latency/whole_request_bench.py --runs 30 --model qwen3.5:4b [--classes one_line,coding_task]
@@ -44,8 +46,55 @@ sys.path.insert(1, str(ROOT / "scripts" / "bench"))
 
 from live_chat_guard import NoGuard, bench_guard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402
 
+DEFAULT_ENGINE = "https://127.0.0.1:8780"
+# The live CarlEgid the benches share the GPU with: TLS or not, as server.https / lan_access set it
+LIVE_ENGINES = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")
+
+
+def engine_from_environment(environ: dict | None = None) -> str:
+    """
+    The engine the bench talks to: CARLEGID_ENGINE, else CARLEGID_ENGINE_URL (what scripts/dev/staging.py's `env`
+    exports), else the engine of the settings file CARLEGID_CONFIG names (a staging copy: its port and scheme), else
+    the live engine on https.
+    """
+    environ = os.environ if environ is None else environ
+    explicit = environ.get("CARLEGID_ENGINE") or environ.get("CARLEGID_ENGINE_URL")
+    if explicit:
+        return explicit.rstrip("/")
+    config = environ.get("CARLEGID_CONFIG")
+    if config:
+        sys.path.insert(0, str(ROOT / "integrations" / "cli"))
+        from carlegid_cli.client import engine_url_from_settings
+
+        return engine_url_from_settings(Path(config)).rstrip("/")
+    return DEFAULT_ENGINE
+
+
+class LiveChatStillRunning(RuntimeError):
+    """wait_live_idle's max_wait_s passed with a chat still running on the live CarlEgid: the bench stops."""
+
+
+def wait_live_idle(bases: tuple[str, ...] = LIVE_ENGINES, poll_s: float = 15.0, max_wait_s: float | None = None,
+                   chats=live_chats, sleep=time.sleep, say=print) -> float:
+    """
+    The GPU is shared with the owner's CarlEgid: waits while someone chats there (polled every poll_s) and returns
+    the seconds waited. Called before every bench turn, so a run yields between turns. A bench never runs while the
+    owner chats: with no max_wait_s it waits as long as the chat lasts; past max_wait_s it raises
+    LiveChatStillRunning (the run stops) instead of going on.
+    """
+    waited = 0.0
+    while bases and chats(bases):
+        if max_wait_s is not None and waited >= max_wait_s:
+            raise LiveChatStillRunning(f"the live CarlEgid is still chatting after {waited:.0f} s")
+        if not waited:
+            say("a chat is running on the live CarlEgid: waiting until it ends", flush=True)
+        sleep(poll_s)
+        waited += poll_s
+    return waited
+
+
 # The engine answers on https with CarlEgid's own local authority (engine/core/platform/tls.py): verified with it
-ENGINE = os.environ.get("CARLEGID_ENGINE", "https://127.0.0.1:8780")
+ENGINE = engine_from_environment()
 AUTHORITY = Path(os.environ.get("CARLEGID_AUTHORITY") or ROOT / "data" / "tls" / "authority" / "authority.pem")
 VERIFY: str | bool = str(AUTHORITY) if AUTHORITY.is_file() else True
 PLAN = "l2-whole-request"

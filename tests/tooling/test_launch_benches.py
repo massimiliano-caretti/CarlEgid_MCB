@@ -106,7 +106,8 @@ def test_a_failure_is_classified_by_what_the_turn_did(tmp_path):
 
 
 def test_the_benches_talk_to_the_https_engine_with_its_own_authority():
-    assert whole_request_bench.ENGINE.startswith("https://") or "CARLEGID_ENGINE" in __import__("os").environ
+    chosen = {"CARLEGID_ENGINE", "CARLEGID_ENGINE_URL", "CARLEGID_CONFIG"} & set(__import__("os").environ)
+    assert whole_request_bench.ENGINE.startswith("https://") or chosen
     assert whole_request_bench.VERIFY is True or str(whole_request_bench.VERIFY).endswith("authority.pem")
 
 
