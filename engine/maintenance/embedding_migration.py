@@ -13,15 +13,12 @@ from __future__ import annotations
 import json
 import logging
 from array import array
-from contextlib import nullcontext
 
 from engine.core.i18n import msg
 from engine.memory.conversation_recall import EMBED_BATCH
 from engine.memory.long_term_memory import embedding_text
 from engine.memory.skill_library import embedding_text as skill_embedding_text
 from engine.core.service_views import ChatContext, ConversationStorage
-from engine.storage import space_routing
-from engine.storage.chat_spaces import chat_space
 
 
 logger = logging.getLogger(__name__)
@@ -49,19 +46,14 @@ async def migrate_embeddings_if_needed(services: ChatContext, progress=None) -> 
     database, client = services.database, services.ollama
     logger.info("Embedding model changed (%s -> %s): recomputing the vectors", previous, current)
 
-    spaces = database.spaces() if space_routing.routed(database) else [None]   # every chat space's memories and
-    for space in spaces:                                                         # exchanges (storage.chat_spaces)
-        with chat_space(space) if space else nullcontext():
-            await _memories(database, client, current, progress)
+    await _memories(database, client, current, progress)
 
     for row in database.query("SELECT id, name, description, when_to_use FROM skills"):
         vector = (await client.embed(current, [skill_embedding_text(row["name"], row["description"], row["when_to_use"])]))[0]
         with database.transaction() as conn:
             conn.execute("UPDATE skills SET embedding = ? WHERE id = ?", (json.dumps(vector), row["id"]))
 
-    for space in spaces:
-        with chat_space(space) if space else nullcontext():
-            await _exchanges(database, client, current, progress)
+    await _exchanges(database, client, current, progress)
 
     # Documents: the index is emptied (it will be rebuilt with the new model)
     with database.transaction() as conn:
@@ -82,7 +74,7 @@ async def migrate_embeddings_if_needed(services: ChatContext, progress=None) -> 
 
 
 async def _memories(database, client, current: str, progress) -> None:
-    """The long-term memories of the current chat space embedded again."""
+    """The long-term memories embedded again."""
     memories = database.query("SELECT id, name, description, content FROM memories")
     for number, row in enumerate(memories, 1):
         if progress:
@@ -93,7 +85,7 @@ async def _memories(database, client, current: str, progress) -> None:
 
 
 async def _exchanges(database, client, current: str, progress) -> None:
-    """The chat exchanges (conversation recall) of the current chat space embedded again, in batches."""
+    """The chat exchanges (conversation recall) embedded again, in batches."""
     exchanges = database.query("SELECT id, text FROM conversation_exchanges")
     for start in range(0, len(exchanges), EMBED_BATCH):
         batch = exchanges[start:start + EMBED_BATCH]

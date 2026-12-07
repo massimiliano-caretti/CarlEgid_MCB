@@ -72,10 +72,8 @@ class EmbeddingMatrixCache:
                 self._entries.pop(self._key(user_id), None)
 
     def _key(self, user_id: str | None) -> Any:
-        """A user's rows in the current chat space (storage.chat_spaces: each space its own); the user alone with one
-        space."""
-        space = getattr(self._db, "space", "")
-        return (space, user_id) if isinstance(space, str) and space else user_id
+        """The cache key of a user's rows."""
+        return user_id
 
     def _signature(self, user_id: str | None) -> tuple:
         row = self._db.query(f"SELECT COUNT(*), TOTAL(rowid) FROM {self._table} WHERE user_id IS ?", (user_id,))[0]

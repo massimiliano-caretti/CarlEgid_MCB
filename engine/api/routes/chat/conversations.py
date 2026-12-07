@@ -20,7 +20,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from engine.agents.chat import interlocutors as spaces
 from engine.agents.chat.runner import ChatRunner
 from engine.api.errors import error_body
 from engine.api.dependencies import (
@@ -52,7 +51,7 @@ class ConversationCreate(BaseModel):
     project_id: str | None = None
     temporary: bool = False
     title: str | None = None                # "New chat with a name...": kept, the automatic title is not applied
-    interlocutor: str | None = None         # storage.chat_spaces: "carlegid" | "person:<id>" (GET /api/interlocutors)
+    interlocutor: str | None = None         # accepted and ignored (older clients: the VS Code extension sends it)
 
 
 class VariantBody(BaseModel):
@@ -81,21 +80,19 @@ class ConversationUpdate(BaseModel):
     documents_only: bool | None = None      # "Documents only" switch of the chat
     # The chat's own toolbox {"allow": [groups], "deny": [groups]} (I217 M4), on top of its project's; {} clears it
     toolbox: dict | None = None
-    # A group chat's participants (docs/GROUP_CHAT.md, friend.group_chat): refused in CarlEgid; [] makes it an
-    # ordinary chat again
+    # A group chat's participants: refused (CarlEgid has no group chats); [] accepted and ignored
     participants: list[str] | None = None
 
 
 @router.get("", **typed(list[ConversationListItem]))
 async def list_conversations(archived: bool | None = None, search: str | None = None, project_id: str | None = None,
-                             interlocutor: str | None = None, user_id: str | None = Depends(current_user_id), services: ConversationStorage = Depends(get_services),
+                             user_id: str | None = Depends(current_user_id), services: ConversationStorage = Depends(get_services),
                              runner: ChatRunner = Depends(get_chat_runner)):
     project = services.projects.get(project_id) if project_id else None
     shared = bool(project) and services.projects.can_use(project, user_id) and (
         project["user_id"] != user_id or bool(services.projects.members(project_id)))
-    conversations = spaces.listed(services, interlocutor, services.conversations.list_conversations(
-        user_id=user_id, archived=archived, search=search, project_id=project_id, all_project_users=shared,
-        with_spaces=spaces.enabled(services)))           # storage.chat_spaces: every space, each chat's interlocutor
+    conversations = services.conversations.list_conversations(
+        user_id=user_id, archived=archived, search=search, project_id=project_id, all_project_users=shared)
     names: dict[str | None, str] = {}
     interrupted = runner.journal.interrupted_ids()                        # crash-safe resume: chats to continue
     for conversation in conversations:
@@ -127,18 +124,16 @@ async def order_pinned(body: PinnedOrderBody, user_id: str | None = Depends(curr
 async def chat_archive(q: str = "", from_: str | None = Query(None, alias="from"), to: str | None = None,
                        project: str | None = None, has: str | None = None, pinned: bool | None = None,
                        archived: bool | None = None, sort: str | None = None, limit: int = 50, offset: int = 0,
-                       tz: str | None = None, lang: str | None = None, interlocutor: str | None = None,
+                       tz: str | None = None, lang: str | None = None,
                        user_id: str | None = Depends(current_user_id), services: ChatContext = Depends(get_services)):
     """
     Chat archive: index of the chats (newest created first) with a hybrid search (title, topics, text, meaning)
     and dates in natural language inside q ("ieri", "last week", "a marzo"...). See engine/memory/chat_archive.py.
-    `interlocutor` ("carlegid" | "person:<id>"): only that side's chats (CHS-1: the side the interface is on).
     """
     from engine.memory.chat_archive import search_archive
 
     return await search_archive(services, user_id, q=q[:500], date_from=from_, date_to=to, project=project, has=has,
-                                pinned=pinned, archived=archived, sort=sort, limit=limit, offset=offset, tz=tz, language=lang,
-                                keep=spaces.keeps_side(services, interlocutor))
+                                pinned=pinned, archived=archived, sort=sort, limit=limit, offset=offset, tz=tz, language=lang)
 
 
 @router.post("", **typed(Conversation))
@@ -148,10 +143,9 @@ async def create_conversation(body: ConversationCreate, user_id: str | None = De
     if body.project_id and not services.projects.can_use(project, user_id):
         raise HTTPException(status_code=404, detail=msg("Project not found"))
     title = " ".join((body.title or "").split())[:MAX_CHAT_NAME_CHARS]
-    spaces.enter(services, None, user_id, body.interlocutor)        # the new chat in its interlocutor's space
-    return spaces.annotate(services, services.conversations.create_conversation(
+    return services.conversations.create_conversation(
         model=body.model, user_id=user_id, project_id=body.project_id, temporary=body.temporary,
-        **({"title": title} if title else {})))
+        **({"title": title} if title else {}))
 
 
 @router.get("/{conversation_id}", **typed(ConversationDetail))
@@ -165,7 +159,7 @@ async def get_conversation(conversation_id: str, user_id: str | None = Depends(c
     for message_id, branches in services.conversations.branch_info(conversation_id, messages).items():
         next(m for m in messages if m["id"] == message_id)["branches"] = branches
     return {
-        **spaces.annotate(services, conversation),
+        **conversation,
         "messages": messages,
         "working_memory": services.working_memory.get(conversation_id),
     }
@@ -199,10 +193,11 @@ async def update_conversation(conversation_id: str, body: ConversationUpdate, ac
             raise HTTPException(status_code=400, detail=msg("Unknown tool group: {groups}", groups=str(exc))) from exc
     if body.participants:                     # CarlEgid has no group chats
         raise HTTPException(status_code=400, detail=msg("Group chats are not available in CarlEgid"))
+    fields.pop("participants", None)
     if body.pinned is not None and body.pinned != conversation["pinned"]:      # pinned or unpinned from its menu: on top
         from engine.storage.conversation_store import chat_order
         chat_order.forget(services.conversations, conversation_id)
-    return spaces.annotate(services, services.conversations.update_conversation(conversation_id, **fields))
+    return services.conversations.update_conversation(conversation_id, **fields)
 
 
 @router.get("/{conversation_id}/attached", **typed(tools.AttachedToChat))
@@ -225,7 +220,7 @@ async def delete_conversation(conversation_id: str, worktree: str | None = None,
     """
     from engine.api import chat_deletion
 
-    # a temporary chat is found in any chat space, so it can always be deleted (chat_deletion.temporary_of)
+    # a temporary chat can always be deleted (chat_deletion.temporary_of)
     conversation = chat_deletion.temporary_of(services, conversation_id, access.user_id) or \
         owned_conversation(services, conversation_id, access.user_id)
     if worktree is not None and worktree not in chat_deletion.WORKTREE_CHOICES:
@@ -525,5 +520,5 @@ async def fork_conversation(conversation_id: str, body: ForkBody, user_id: str |
     notebook = services.investigations.get(conversation_id)
     if notebook is not None:
         services.investigations.save(fork["id"], notebook)        # so does an investigation
-    return {**spaces.annotate(services, fork), "copied": end + 1, **({"attachments_shared": shared} if shared else {})}
+    return {**fork, "copied": end + 1, **({"attachments_shared": shared} if shared else {})}
 

@@ -38,8 +38,6 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.core.ids import utc_now_iso
 from engine.core.service_views import ChatAgenda
-from engine.storage import space_routing
-from engine.storage.chat_spaces import chat_space
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatTurnRequest
@@ -422,22 +420,18 @@ class TurnJournal:
         return self._describe(conversation_id, rows) if rows else None
 
     def interrupted_for_user(self, user_id: str | None) -> list[dict]:
-        """The user's interrupted chats of every chat space (storage.chat_spaces), the latest cut first."""
-        infos = [info for part in space_routing.gather(self._db, lambda: self._interrupted_here(user_id)) for info in part]
-        return sorted(infos, key=lambda info: info["interrupted_at"] or "", reverse=True)
-
-    def _interrupted_here(self, user_id: str | None) -> list[dict]:
+        """The user's interrupted chats, the latest cut first."""
         rows = self._db.query("SELECT * FROM turn_journal WHERE user_id IS ? AND state = ? ORDER BY started_at",
                               (user_id, STATE_INTERRUPTED))
         by_chat: dict[str, list] = {}
         for row in rows:
             by_chat.setdefault(row["conversation_id"], []).append(row)
-        return [self._describe(cid, chat_rows) for cid, chat_rows in by_chat.items()]
+        infos = [self._describe(cid, chat_rows) for cid, chat_rows in by_chat.items()]
+        return sorted(infos, key=lambda info: info["interrupted_at"] or "", reverse=True)
 
     def interrupted_ids(self) -> set[str]:
         sql = "SELECT DISTINCT conversation_id FROM turn_journal WHERE state = ?"
-        return {row["conversation_id"] for rows in space_routing.gather(
-            self._db, lambda: self._db.query(sql, (STATE_INTERRUPTED,))) for row in rows}
+        return {row["conversation_id"] for row in self._db.query(sql, (STATE_INTERRUPTED,))}
 
     def dismiss(self, conversation_id: str) -> bool:
         with self._db.transaction() as conn:
@@ -553,18 +547,14 @@ def recover_interrupted_work(services: ChatAgenda, journal: TurnJournal) -> list
     """At engine start: interrupted turns/jobs are recovered; optional notification (interface.notify_interrupted_turns)."""
     try:
         paths = getattr(getattr(services, "settings", None), "paths", None)
-        recovered = []
-        # every chat space (storage.chat_spaces): each item keeps its space, for the notification and auto_resume
-        for space, items in space_routing.each(getattr(services, "database", None), lambda _space: journal.recover(
-                services.conversations, getattr(paths, "workspace_dir", None))):
-            recovered += [{**item, "space": space} if space else item for item in items]
+        recovered = journal.recover(services.conversations, getattr(paths, "workspace_dir", None))
     except Exception as exc:
         logger.warning("Recovery of the interrupted turns failed: %s", exc)
         return []
     store = getattr(services, "task_store", None) or journal.task_store
     if store is not None:
         try:
-            space_routing.gather(getattr(services, "database", None), store.recover)   # runs left "running": stop reason "crash"
+            store.recover()                                  # runs left "running": stop reason "crash"
         except Exception as exc:
             logger.warning("Recovery of the task runs failed: %s", exc)
     interface = getattr(services.settings, "interface", None)
@@ -574,8 +564,7 @@ def recover_interrupted_work(services: ChatAgenda, journal: TurnJournal) -> list
         for item in recovered:
             if item["kind"] != KIND_TURN:
                 continue
-            with chat_space(item.get("space")):
-                conversation = services.conversations.get_conversation(item["conversation_id"])
+            conversation = services.conversations.get_conversation(item["conversation_id"])
             try:
                 scheduler.tasks.notify(item["user_id"], msg("CarlEgid was interrupted: tap to continue"),
                                        conversation["title"] if conversation else "", item["conversation_id"])

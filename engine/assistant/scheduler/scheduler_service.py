@@ -211,12 +211,6 @@ class SchedulerService:
         return [job.metrics() for job in self._system_jobs]
 
     async def _run_user_task(self, task: dict) -> None:
-        from engine.agents.chat import interlocutors
-
-        # its own task's context: the job runs in its chat's space, a new chat in the account's person's (a recipe's
-        # in CarlEgid's: coding work) (storage.chat_spaces; nothing without the router)
-        interlocutors.enter(self._services, task.get("conversation_id"), task.get("user_id"),
-                            interlocutors.CarlEgid if task.get("kind") == "recipe" else None)
         running = RunningJob(task["id"], task["title"], task["kind"], task["user_id"])
         self.running[running.id] = running
         if task["kind"] == "loop":                     # a loop decides its own next run (engine/assistant/scheduler/loops.py)

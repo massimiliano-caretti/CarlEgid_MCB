@@ -22,7 +22,6 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from engine.storage import space_routing
 from engine.storage.temporary_chat import layout as layouts, manifest
 
 SKIPPED_FOLDERS = frozenset({"backups", "models", "history"})     # copies made by hand, downloads: never searched
@@ -34,15 +33,11 @@ def _inside(path: str, folder: str) -> bool:
 
 
 def before(database: Any, conversation_id: str, root: Path) -> dict:
-    def in_space() -> tuple[list[str], list[str]]:
-        runs = [row["id"] for row in database.query("SELECT id FROM task_runs WHERE conversation_id = ?",
-                                                     (conversation_id,))] if _has(database, "task_runs") else []
-        files = [row["path"] for row in database.query("SELECT path FROM files WHERE conversation_id = ?",
-                                                        (conversation_id,)) if row["path"]] if _has(database, "files") else []
-        return runs, files
-    found = space_routing.gather(database, in_space)
-    return {"runs": [run for runs, _ in found for run in runs], "files": [path for _, paths in found for path in paths],
-            "entries": manifest.entries(root)}
+    runs = [row["id"] for row in database.query("SELECT id FROM task_runs WHERE conversation_id = ?",
+                                                 (conversation_id,))] if _has(database, "task_runs") else []
+    files = [row["path"] for row in database.query("SELECT path FROM files WHERE conversation_id = ?",
+                                                    (conversation_id,)) if row["path"]] if _has(database, "files") else []
+    return {"runs": runs, "files": files, "entries": manifest.entries(root)}
 
 
 def _has(database: Any, table: str) -> bool:
@@ -146,10 +141,8 @@ def _search(conn, ids: list[str], label: str = "") -> list[str]:
 
 
 def _rows(database: Any, ids: list[str]) -> list[str]:
-    def in_space() -> list[str]:
-        with database.transaction() as conn:
-            return _search(conn, ids)
-    return [hit for hits in space_routing.gather(database, in_space) for hit in hits]
+    with database.transaction() as conn:
+        return _search(conn, ids)
 
 
 def _files(data: Path, ids: list[str]) -> list[str]:
@@ -166,11 +159,9 @@ def _files(data: Path, ids: list[str]) -> list[str]:
 
 def _stores(database: Any, data: Path, ids: list[str]) -> list[str]:
     """Every other SQLite file of the data folder (a domain's own store, the self's mind), read only."""
-    def files_here() -> set[str]:
-        with database.transaction() as conn:
-            return {os.path.realpath(row[2]) for row in conn.execute("PRAGMA database_list") if row[2]}
     try:
-        engine_files = set().union(*space_routing.gather(database, files_here))   # searched as rows already
+        with database.transaction() as conn:                     # searched as rows already
+            engine_files = {os.path.realpath(row[2]) for row in conn.execute("PRAGMA database_list") if row[2]}
     except sqlite3.Error:
         engine_files = set()
     hits = []

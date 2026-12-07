@@ -27,7 +27,6 @@ from engine.storage.main_migrations import (  # noqa: F401 - re-exported: the na
 )
 from engine.storage import person_split
 from engine.storage.migrations import migrate, user_version
-from engine.storage.space_schema import set_space_version, space_version
 from engine.core.perf.lock_stats import TimedLock
 
 from engine.storage.schema import (  # noqa: F401 - re-exported: the names stay importable here
@@ -38,22 +37,17 @@ from engine.storage.schema import (  # noqa: F401 - re-exported: the names stay 
 class Database:
     """Thread-safe wrapper of a SQLite connection."""
 
-    space = ""                           # the chat space it serves (engine/storage/chat_spaces.py; "" = the only one)
-
-    def __init__(self, db_file: Path, person_file: Path | None = None, *, lock: TimedLock | None = None,
-                 prepare: bool = True):
+    def __init__(self, db_file: Path, person_file: Path | None = None):
         """`person_file`: the person's own conversations file, attached (person_split.py); None or the same file = one
-        file, as before. `lock`: a lock shared with the other chat spaces' databases on the same framework file (one
-        writer at a time); `prepare` False (a chat space beside the default one): no legacy split, schema or migration
-        here, the router copies the default space's schema (engine/storage/space_schema.py)."""
+        file, as before."""
         db_file.parent.mkdir(parents=True, exist_ok=True)
         self._file = db_file
         self.person_file = Path(person_file) if person_file and Path(person_file) != Path(db_file) else None
-        if self.person_file is not None and prepare:
+        if self.person_file is not None:
             self.split_moved = person_split.split_legacy(db_file, self.person_file)   # the single file of before
         # a person file made now, beside a framework file already migrated (a new main person: the first restart
         # of a new installation, a new reference person): its tables come from SCHEMA, without the steps' columns
-        self._new_person_file = self.person_file is not None and prepare and not self.person_file.exists()
+        self._new_person_file = self.person_file is not None and not self.person_file.exists()
         self._connection = sqlite3.connect(db_file, check_same_thread=False, factory=person_split.SplitConnection)
         self._connection.row_factory = sqlite3.Row
         if self.person_file is not None:
@@ -66,24 +60,17 @@ class Database:
         # WAL + NORMAL: a commit is not synced to disk one by one (the WAL is synced at each checkpoint). A power cut
         # can lose the last commits but never corrupts the database; much faster on slow disks.
         self._connection.execute("PRAGMA synchronous = NORMAL")
-        if prepare:
-            self._connection.executescript(SCHEMA)
-            self._apply_migrations()
-        else:
-            self.message_fts = False                 # set by the router once the space's schema is in place
+        self._connection.executescript(SCHEMA)
+        self._apply_migrations()
         # Reentrant: a query run while inside a transaction of the same thread does not block
-        self._lock = lock or TimedLock("database", __file__)      # P2-4: waits and holds per caller, measured
+        self._lock = TimedLock("database", __file__)      # P2-4: waits and holds per caller, measured
         # Incremented when the whole content is replaced (restore): caches built on the data are dropped
         self.generation = 0
 
     @property
     def lock(self) -> TimedLock:
-        """The lock every statement runs under (shared by the chat spaces of one framework file)."""
+        """The lock every statement runs under."""
         return self._lock
-
-    def each_space(self) -> Iterator[str]:
-        """The chat spaces cross-chat code must visit: a plain database is one (engine/storage/chat_spaces.py)."""
-        yield self.space
 
     def _apply_migrations(self) -> None:
         """
@@ -95,9 +82,10 @@ class Database:
         migrate(self._connection, MAIN_STEPS, "main")
         if self._new_person_file:
             if migrated_before:                   # the steps again, on the new person file (idempotent elsewhere)
-                migrate(self._connection, MAIN_STEPS, "person file", read=space_version, write=set_space_version)
+                migrate(self._connection, MAIN_STEPS, "person file", read=person_split.person_version,
+                        write=person_split.set_person_version)
             else:                                 # made together with the framework's file: the steps ran on both
-                set_space_version(self._connection, len(MAIN_STEPS))
+                person_split.set_person_version(self._connection, len(MAIN_STEPS))
         self.message_fts = self._ensure_message_fts()
 
     def _ensure_message_fts(self) -> bool:

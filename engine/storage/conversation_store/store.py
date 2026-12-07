@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from engine.core.ids import new_id, utc_now_iso
-from engine.storage import space_routing, temporary_chat
+from engine.storage import temporary_chat
 from engine.storage.database import Database
 
 from engine.storage.conversation_store.views import MessageViewsMixin, freeze_message
@@ -56,7 +56,6 @@ class ConversationStore(MessageViewsMixin):
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (conversation_id, title, model, user_id, project_id, int(temporary), now, now),
             )
-            space_routing.register_here(self._db, conn, conversation_id)    # outside the default chat space
         temporary_chat.mark(conversation_id, temporary)    # its files and folders go to TEMPORARY_CHAT/<id>
         return self.get_conversation(conversation_id)
 
@@ -73,13 +72,12 @@ class ConversationStore(MessageViewsMixin):
 
     def list_conversations(
         self, user_id: str | None = None, archived: bool | None = None, search: str | None = None,
-        project_id: str | None = None, all_project_users: bool = False, with_spaces: bool = False,
+        project_id: str | None = None, all_project_users: bool = False,
     ) -> list[Any]:
         """
         Chats of the user (or of the guest) with at least one message, most recent first, pinned ones on top.
         Without project_id: only the chats outside projects; with project_id: only those of the project.
-        Temporary chats never appear. Every chat space (storage.chat_spaces) is read; with_spaces: (space, chat) pairs
-        ("" without the router).
+        Temporary chats never appear.
         """
         from engine.storage.conversation_store import chat_order      # at the first listing: nothing at start
         # all_project_users: in a shared project every member sees the chats of the others (read-only)
@@ -102,14 +100,7 @@ class ConversationStore(MessageViewsMixin):
             params += [pattern, pattern]
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"SELECT c.* FROM conversations c {where} ORDER BY {chat_order.ORDER_SQL}"
-        found = space_routing.each(self._db, lambda _space: self._db.query(sql, tuple(params)))
-        if len(found) == 1:                              # one space (the router off): the rows as SQLite sorted them
-            return [(found[0][0], _conversation_to_dict(r)) for r in found[0][1]] if with_spaces else \
-                [_conversation_to_dict(r) for r in found[0][1]]
-        merged = [(space, _conversation_to_dict(r)) for space, rows in found for r in rows]
-        merged.sort(key=lambda item: item[1]["updated_at"] or "", reverse=True)
-        merged.sort(key=lambda item: chat_order.rank(item[1]))     # stable: pinned on top (placed ones in order), newest first
-        return merged if with_spaces else [conversation for _, conversation in merged]
+        return [_conversation_to_dict(r) for r in self._db.query(sql, tuple(params))]
 
     def _has_artifact_chats(self) -> bool:
         """True once the main store has the artifacts' chats (migration step 18); kept after the first look."""
@@ -128,8 +119,6 @@ class ConversationStore(MessageViewsMixin):
                        for k, v in allowed.items()}
             if "extra_folders" in allowed:                # a list of paths, stored as JSON ([] = none)
                 allowed["extra_folders"] = json.dumps([str(p) for p in allowed["extra_folders"]]) if allowed["extra_folders"] else None
-            if "participants" in allowed:                 # person ids of a group chat, JSON ([] = ordinary chat)
-                allowed["participants"] = json.dumps([str(p) for p in allowed["participants"]]) if allowed["participants"] else None
             if "speech_override" in allowed:              # a dict, stored as JSON ({} = no override)
                 allowed["speech_override"] = json.dumps(allowed["speech_override"]) if allowed["speech_override"] else None
             if "remote_workspace" in allowed:             # {url, bound_at}, stored as JSON ("" / {} = none)
@@ -149,7 +138,6 @@ class ConversationStore(MessageViewsMixin):
     def delete_conversation(self, conversation_id: str) -> None:
         with self._db.transaction() as conn:
             conn.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
-            space_routing.unregister(self._db, conn, conversation_id)
         self._cache.invalidate(conversation_id)
 
     # ------------------------------------------------------------------ #
@@ -570,7 +558,6 @@ class ConversationStore(MessageViewsMixin):
         with self._db.transaction() as conn:
             conn.execute(f"INSERT INTO conversations ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
                          tuple(values))
-            space_routing.register_here(self._db, conn, conversation_id)
             for message in messages:
                 conn.execute(
                     """INSERT INTO messages (id, conversation_id, role, content, thinking, tool_calls, tool_call_id,

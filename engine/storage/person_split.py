@@ -30,9 +30,8 @@ PERSON_TABLES = frozenset({
     "memories", "memories_fts", "memories_rebuilt", "messages_fts_vocab", "memory_versions",
 })
 _NAME = r'["`\[]?(\w+)["`\]]?'
-# a statement that creates a table, index or trigger (the only ones rewrite() changes), or alters a table
+# a statement that creates a table, index or trigger (the only ones rewrite() changes)
 _CREATES = re.compile(r"\bCREATE\s+(?:VIRTUAL\s+|UNIQUE\s+)?(?:TABLE|INDEX|TRIGGER)\b", re.IGNORECASE)
-_ALTERS = re.compile(r"\bALTER\s+TABLE\b", re.IGNORECASE)
 _TABLE = re.compile(r"(\bCREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)" + _NAME, re.IGNORECASE)
 _INDEX = re.compile(r"(\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?)" + _NAME + r"(\s+ON\s+)" + _NAME,
                     re.IGNORECASE)
@@ -53,31 +52,25 @@ def rewrite(sql: str) -> str:
                         if m.group(4).lower() in PERSON_TABLES else m.group(0), sql)
 
 
-def changes_schema(sql: str) -> bool:
-    """Whether a statement may create or alter a table, index or trigger."""
-    return bool(_CREATES.search(sql) or _ALTERS.search(sql))
+def person_version(connection: sqlite3.Connection) -> int:
+    """The person file's own PRAGMA user_version (the migration steps run on it: Database._apply_migrations)."""
+    return int(sqlite3.Connection.execute(connection, f"PRAGMA {SCHEMA_NAME}.user_version").fetchone()[0])
+
+
+def set_person_version(connection: sqlite3.Connection, version: int) -> None:
+    sqlite3.Connection.execute(connection, f"PRAGMA {SCHEMA_NAME}.user_version = {int(version)}")
 
 
 class SplitConnection(sqlite3.Connection):
-    """
-    A connection whose CREATE statements of person tables go to the attached person file (split=True). `schema_hook`
-    (the chat spaces' router, engine/storage/chat_spaces.py): called after a statement that may have changed the
-    schema, so the other spaces get the same tables and columns; None = nothing called (one space).
-    """
+    """A connection whose CREATE statements of person tables go to the attached person file (split=True)."""
     split = False
-    schema_hook = None
 
     def execute(self, sql, *args, **kwargs):  # noqa: D102
         if temporary_scope.active():                 # a temporary chat's turn: only its own tables (sql_guard.py)
             from engine.storage.temporary_chat.sql_guard import check
             if check(self, sql):
                 return super().execute(SKIPPED)
-        if not self.split:
-            return super().execute(sql, *args, **kwargs)
-        cursor = super().execute(rewrite(sql), *args, **kwargs)
-        if self.schema_hook is not None and changes_schema(sql):
-            self.schema_hook()
-        return cursor
+        return super().execute(rewrite(sql) if self.split else sql, *args, **kwargs)
 
     def executemany(self, sql, *args, **kwargs):  # noqa: D102
         if temporary_scope.active():
@@ -87,12 +80,7 @@ class SplitConnection(sqlite3.Connection):
         return super().executemany(rewrite(sql) if self.split else sql, *args, **kwargs)
 
     def executescript(self, sql, *args, **kwargs):  # noqa: D102
-        if not self.split:
-            return super().executescript(sql, *args, **kwargs)
-        cursor = super().executescript(rewrite(sql), *args, **kwargs)
-        if self.schema_hook is not None and changes_schema(sql):
-            self.schema_hook()
-        return cursor
+        return super().executescript(rewrite(sql) if self.split else sql, *args, **kwargs)
 
 
 def _objects(connection: sqlite3.Connection) -> list[tuple[str, str, str]]:

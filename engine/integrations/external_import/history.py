@@ -17,7 +17,7 @@ from typing import Any
 from engine.core.i18n import msg
 from engine.core.service_views import ConversationStorage
 from engine.integrations.external_import import claude_history, cursor_history
-from engine.storage import conversation_import, space_routing
+from engine.storage import conversation_import
 
 READERS = {claude_history.SOURCE: claude_history, cursor_history.SOURCE: cursor_history}
 MAX_LISTED = 500
@@ -68,8 +68,7 @@ def import_sessions(services: ConversationStorage, user_id: str | None, chosen: 
     if len(chosen) > MAX_PER_IMPORT:
         raise HistoryRefused(msg("At most {count} sessions at a time", count=MAX_PER_IMPORT))
     home = Path(home or Path.home())
-    with space_routing.system_scope(services.database, user_id):   # coding sessions: CarlEgid's chats
-        return _import_chosen(services, user_id, chosen, home)
+    return _import_chosen(services, user_id, chosen, home)
 
 
 def _import_chosen(services: ConversationStorage, user_id: str | None, chosen: list[dict[str, str]],

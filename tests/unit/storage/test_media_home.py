@@ -15,7 +15,6 @@ import pytest
 
 from engine.core import persons
 from engine.storage import media_home, media_moves
-from engine.storage.chat_spaces import CHAT_SPACE
 from engine.storage.temporary_chat import cache_folder, chat_folder
 
 CHAT, OTHER = "d" * 32, "e" * 32
@@ -37,10 +36,9 @@ def _home(data: Path) -> Path:
     return persons.folders(data)[PERSON]
 
 
-def _as(function, person: str | None = None, space: str | None = None):
+def _as(function, person: str | None = None):
     context = contextvars.copy_context()
     context.run(persons.speak_as, person)
-    context.run(CHAT_SPACE.set, space)
     return context.run(function)
 
 
@@ -48,8 +46,6 @@ def test_whose_the_work_running_now_is(data):
     system = data / "CARLEGID_SYSTEM"
     assert _as(lambda: media_home.owner_home(data)) == system                       # nobody speaks: CarlEgid
     assert _as(lambda: media_home.owner_home(data), PERSON) == _home(data)           # her turn or her task
-    assert _as(lambda: media_home.owner_home(data), None, f"person:{PERSON}") == _home(data)
-    assert _as(lambda: media_home.owner_home(data), PERSON, "carlegid:u1") == system  # CarlEgid's own chat space
     assert _as(lambda: media_home.owner_home(data), "no_such_person") == system       # no folder of her own
 
 

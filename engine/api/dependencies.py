@@ -13,7 +13,6 @@ from engine.core.i18n import msg
 from engine.core.ids import is_valid_id
 from engine.app.container import EngineServices
 from engine.core.service_views import ConversationStorage
-from engine.storage import space_routing
 
 if TYPE_CHECKING:
     from engine.integrations.forge.watcher import ForgeWatcher
@@ -80,15 +79,8 @@ def require_owner(access: Access = Depends(get_access)) -> Access:
     return access
 
 
-def _enter_chat(services: ConversationStorage, conversation_id: str) -> None:
-    """The rest of the request runs in the chat's space (storage.chat_spaces; nothing without the router)."""
-    if is_valid_id(conversation_id):
-        space_routing.enter_chat(getattr(services, "database", None), conversation_id)
-
-
 def readable_conversation(services: ConversationStorage, conversation_id: str, user_id: str | None) -> dict:
     """The conversation if the user may READ it: their own, or one of a project shared with them."""
-    _enter_chat(services, conversation_id)
     conversation = services.conversations.get_conversation(conversation_id) if is_valid_id(conversation_id) else None
     if conversation and not services.conversations.belongs_to(conversation, user_id):
         project = services.projects.get(conversation.get("project_id")) if conversation.get("project_id") else None
@@ -117,7 +109,6 @@ async def read_upload(upload: UploadFile, limit: int) -> bytes:
 
 def owned_conversation(services: ConversationStorage, conversation_id: str, user_id: str | None) -> dict:
     """The conversation if it belongs to the user, otherwise 404 (we do not reveal that it exists)."""
-    _enter_chat(services, conversation_id)
     conversation = services.conversations.get_conversation(conversation_id) if is_valid_id(conversation_id) else None
     if not services.conversations.belongs_to(conversation, user_id):
         raise HTTPException(status_code=404, detail=msg("Conversation not found"))

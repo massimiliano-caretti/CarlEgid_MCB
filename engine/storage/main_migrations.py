@@ -7,10 +7,10 @@ The numbered migration steps of the main database (engine/storage/database.py; t
                that an older engine had already converted is never converted twice)
 
 A new schema change is a NEW step appended to MAIN_STEPS (idempotent, its own transaction), never an edit of step 1;
-record the new fingerprint in tests/support/store_schema_versions.json. Every step runs again on each chat space
-beside the default one (engine/storage/space_schema.py, its version in the space file's own user_version), so a step
-must be idempotent for the framework's tables (already migrated there) and touch a person's tables by name only. The message full-text index is not a step: it
-depends on the SQLite build (FTS5), so Database checks it at every open (_ensure_message_fts).
+record the new fingerprint in tests/support/store_schema_versions.json. Every step runs again on a new person file
+(Database._apply_migrations, its version in that file's own user_version), so a step must be idempotent for the
+framework's tables and touch a person's tables by name only. The message full-text index is not a step: it depends on
+the SQLite build (FTS5), so Database checks it at every open (_ensure_message_fts).
 """
 
 from __future__ import annotations
@@ -375,8 +375,7 @@ def conversation_imports_with_chats(connection: sqlite3.Connection) -> None:
         connection.execute("DROP TABLE main.conversation_imports")
 
 
-# Which chat space holds a chat (engine/storage/chat_spaces.py): a framework table (it names chats of every space);
-# a chat without a row is in the default space (the main person's file)
+# Which chat space held a chat (the chat spaces, retired: the table stays, nothing writes it any more)
 CHAT_SPACES_SQL = (
     "CREATE TABLE IF NOT EXISTS chat_spaces (conversation_id TEXT PRIMARY KEY, space TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS idx_chat_spaces_space ON chat_spaces(space)",
@@ -540,12 +539,13 @@ def invite_codes(connection: sqlite3.Connection) -> None:
 
 
 def chat_sides(connection: sqlite3.Connection) -> None:
-    """Version 27 (CHS-1): chat_sides, the side each chat belongs to (CarlEgid.SYSTEM or one person), written when the
-    chat is made and never changed (engine/storage/chat_sides.py). A new table only: the chats of before get theirs
-    from their space at their first checked turn, their messages untouched."""
-    from engine.storage.chat_sides import SQL
-
-    for statement in SQL:
+    """Version 27 (CHS-1): chat_sides, the side each chat was made on (the chat spaces, retired). A new table only."""
+    for statement in (
+        "CREATE TABLE IF NOT EXISTS chat_sides (conversation_id TEXT PRIMARY KEY, side TEXT NOT NULL, "
+        "origin TEXT NOT NULL, recorded_at TEXT NOT NULL)",
+        "CREATE TRIGGER IF NOT EXISTS chat_sides_fixed BEFORE UPDATE ON chat_sides "
+        "BEGIN SELECT RAISE(ABORT, 'a chat keeps the side it was made on'); END",
+    ):
         connection.execute(statement)
 
 

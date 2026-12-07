@@ -6,7 +6,7 @@ The final rewrites of real use, per reason (TODO item 232, Q4): how often each c
 Run it on a COPY of a data folder after real use. Every withdrawal or correction of a final answer is logged as a turn
 event ("final_rewrite" with its reason, "edit_claim", "agent_claim"); two places keep it, both read-only here:
 
-  task store   every chat space's task_events (kind "decision", its "type" the event kind): every turn, whatever the
+  task store   the task_events (kind "decision", its "type" the event kind): every turn, whatever the
                trace mode, of the runs it keeps (the last MAX_RUNS_PER_CHAT of each chat: older runs leave with their
                events, so the rate stays per kept run; read a copy before a long chat rolls over)
   traces       data/traces/<chat>/*.jsonl ("type": "event"): only the turns whose trace was written (agent.trace)
@@ -23,7 +23,7 @@ import sqlite3
 from collections import Counter
 from pathlib import Path
 
-from engine.storage.space_files import every_space_file, read_only
+from engine.storage.task_store_files import chat_files, read_only
 
 KINDS = ("final_rewrite", "edit_claim", "agent_claim")
 # (kind, reason) -> the check of item 232 (the reasons as the engine logs them; tests/tooling checks they still exist)
@@ -40,17 +40,17 @@ def check_of(kind: str, reason: str) -> str:
 
 
 def store_counts(data_dir: Path) -> tuple[Counter, dict]:
-    """(kind, reason) -> events in every chat space's task store, and {"runs", "coding_runs"} recorded."""
+    """(kind, reason) -> events in the task store, and {"runs", "coding_runs"} recorded."""
     counts: Counter = Counter()
     totals = {"runs": 0, "coding_runs": 0}
-    for database in every_space_file(Path(data_dir)):
+    for database in chat_files(Path(data_dir)):
         connection = read_only(database)
         try:
             runs, coding = connection.execute("SELECT COUNT(*), COALESCE(SUM(coding), 0) FROM task_runs").fetchone()
             rows = connection.execute("SELECT data FROM task_events WHERE kind = 'decision'").fetchall()
         except sqlite3.OperationalError as exc:
             if "no such table" in str(exc):
-                continue                                 # a space whose chats never ran a task
+                continue                                 # chats that never ran a task
             raise SystemExit(f"cannot read the task store of {database}: {exc}")
         finally:
             connection.close()

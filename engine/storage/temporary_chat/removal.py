@@ -1,7 +1,7 @@
 """
 The storage side of the end of a temporary chat (the owner's explicit design: the ONE place where CarlEgid deletes
 without a trash). engine/api/chat_deletion.remove_temporary runs the ordinary deletion path, then these: every row of
-any table that names the chat (conversation_id / source_conversation_id, in every chat space) and its folder.
+any table that names the chat (conversation_id / source_conversation_id) and its folder.
 
 Never anything outside <data>/TEMPORARY_CHAT: a chat folder that is a symbolic link, or that resolves outside the
 container, or a container that is itself a link or not inside the data folder, is refused and left as it is.
@@ -24,7 +24,6 @@ from typing import Any
 
 from engine.core.ids import is_valid_id
 from engine.core.service_views import ConversationStorage
-from engine.storage import space_routing
 from engine.storage.temporary_chat import layout as layouts
 
 logger = logging.getLogger(__name__)
@@ -75,33 +74,31 @@ def remove_folder(data_dir: Path | str, conversation_id: str) -> bool:
 
 def delete_rows(database: Any, conversation_id: str) -> int:
     """
-    Every row naming the chat in every table of every database of every chat space (main and attached files); first the
-    rows keyed by the chat's own rows (a run's state and events by its run id, a canvas's versions...: a foreign key,
-    or a run_id column where a migrated file lacks the key), then the rows naming the chat. The number removed. The
-    deletes overwrite the freed bytes (secure_delete) and each full-text index is optimized afterwards: an FTS5 index
-    keeps the words of deleted rows in its segments until they are merged.
+    Every row naming the chat in every table of every database (main and attached files); first the rows keyed by
+    the chat's own rows (a run's state and events by its run id, a canvas's versions...: a foreign key, or a run_id
+    column where a migrated file lacks the key), then the rows naming the chat. The number removed. The deletes
+    overwrite the freed bytes (secure_delete) and each full-text index is optimized afterwards: an FTS5 index keeps
+    the words of deleted rows in its segments until they are merged.
     """
-    def in_this_space() -> int:
-        removed = 0
-        with database.transaction() as conn:
-            tables = _tables(conn)
-            conn.execute("PRAGMA secure_delete = ON")
-            for (schema, table), info in tables.items():
-                for column, parent, key in _children(info, tables):
-                    removed += conn.execute(
-                        f'DELETE FROM "{schema}"."{table}" WHERE "{column}" IN (SELECT "{key}" FROM "{parent[0]}".'
-                        f'"{parent[1]}" WHERE conversation_id = ?)', (conversation_id,)).rowcount
-            for (schema, table), info in tables.items():
-                for column in CHAT_COLUMNS:
-                    if column in info["columns"]:
-                        removed += conn.execute(f'DELETE FROM "{schema}"."{table}" WHERE "{column}" = ?',
-                                                (conversation_id,)).rowcount
-            for (schema, table), info in tables.items():
-                if info["fts5"]:
-                    conn.execute(f'INSERT INTO "{schema}"."{table}"("{table}") VALUES (\'optimize\')')
-            conn.execute("PRAGMA secure_delete = OFF")
-        return removed
-    return sum(space_routing.gather(database, in_this_space))
+    removed = 0
+    with database.transaction() as conn:
+        tables = _tables(conn)
+        conn.execute("PRAGMA secure_delete = ON")
+        for (schema, table), info in tables.items():
+            for column, parent, key in _children(info, tables):
+                removed += conn.execute(
+                    f'DELETE FROM "{schema}"."{table}" WHERE "{column}" IN (SELECT "{key}" FROM "{parent[0]}".'
+                    f'"{parent[1]}" WHERE conversation_id = ?)', (conversation_id,)).rowcount
+        for (schema, table), info in tables.items():
+            for column in CHAT_COLUMNS:
+                if column in info["columns"]:
+                    removed += conn.execute(f'DELETE FROM "{schema}"."{table}" WHERE "{column}" = ?',
+                                            (conversation_id,)).rowcount
+        for (schema, table), info in tables.items():
+            if info["fts5"]:
+                conn.execute(f'INSERT INTO "{schema}"."{table}"("{table}") VALUES (\'optimize\')')
+        conn.execute("PRAGMA secure_delete = OFF")
+    return removed
 
 
 def _tables(conn) -> dict[tuple[str, str], dict]:
@@ -128,18 +125,18 @@ def _children(info: dict, tables: dict) -> list[tuple[str, tuple[str, str], str]
     return links
 
 
-def abandoned(database: Any, hours: float) -> list[tuple[str, str]]:
-    """(space, chat id) of the temporary chats untouched for `hours`."""
+def abandoned(database: Any, hours: float) -> list[str]:
+    """The ids of the temporary chats untouched for `hours`."""
     limit = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
-    found = space_routing.each(database, lambda _space: [row["id"] for row in database.query(
-        "SELECT id FROM conversations WHERE temporary = 1 AND updated_at < ?", (limit,))])
-    return [(space, cid) for space, ids in found for cid in ids]
+    return [row["id"] for row in database.query(
+        "SELECT id FROM conversations WHERE temporary = 1 AND updated_at < ?", (limit,))]
 
 
 def orphans(services: ConversationStorage) -> list[str]:
-    """Chat folders under TEMPORARY_CHAT whose chat no longer exists in any space (a crash during a removal)."""
+    """Chat folders under TEMPORARY_CHAT whose chat no longer exists (a crash during a removal)."""
     base = layouts.container(services.settings.paths.data_dir)
     if not base.is_dir() or base.is_symlink():
         return []
     names = [entry.name for entry in base.iterdir() if is_valid_id(entry.name)]
-    return [name for name in names if not space_routing.known(services.database, name)]
+    return [name for name in names
+            if not services.database.query("SELECT 1 FROM conversations WHERE id = ?", (name,))]

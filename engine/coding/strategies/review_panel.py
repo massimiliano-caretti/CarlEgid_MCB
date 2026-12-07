@@ -32,7 +32,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from engine.storage import space_routing
 from engine.coding.strategies.review_on_demand import ReviewOnDemandError, _finding_row, project_for
 from engine.llm.residency.parallel_slot import server_slots   # moved there: the parallel-slot lane uses it too
 from engine.core.service_views import ModelAccess, SettingsView
@@ -273,97 +272,95 @@ async def review_panel(services, conversation_id: str | None, path: str | None, 
                               "on_disk": target.on_disk, "note": target.note},
                    "reviewers": [], "findings": [], "dismissed": [], "diagnostics": [], "security": None,
                    "root": str(root), "model": "", "seconds": 0.0, "error": "", "parallel": 0}
-    # a temporary chat of its own is CarlEgid's (storage.chat_spaces: the system's space, never a person's)
-    with space_routing.system_scope(services.database, user_id, conversation is None):
+    try:
+        if not target.diff.strip():
+            return {**base_result, "ran": False, "summary": f"Nothing to review in the {target.label}"}
+        if conversation is None:
+            conversation = services.conversations.create_conversation(user_id=user_id, temporary=True)
+            conversation_id = conversation["id"]
+        # the chat's model: on Auto ("auto" is no model) the one that wrote its last answer, else the default one
+        from engine.agents.chat.compaction import main_model
+        model_name = await main_model(services, conversation, services.conversations.list_messages(conversation_id))
+
+        async def emit(event) -> None:
+            pass
+
+        context = ToolContext(conversation_id=conversation_id, model_name=model_name, services=services, emit=emit,
+                              computer_access=True, user_id=user_id, project_root=root)
+        level = verification_level(services.settings)
+        if level == levels.OFF:
+            level = levels.STANDARD
+        plan = levels.plan_review(level, None, estimate_text_tokens(target.diff) + 1500, max_seconds)
+        checks = load_checks(root, services.settings)
+        # read from the project on disk, never from the reviewed branch / PR (which could rewrite them)
+        guidelines = load_guidelines(root, list(target.changes) or changed_paths(target.diff), services.settings)
+        tools = restricted_tools(checks, REVIEW_TOOLS)
+        if target.untrusted or not allow_tests:
+            tools = tuple(tool for tool in tools if tool != "run_tests")     # never runs code other people wrote
+        steps = step_limit(checks, plan.steps)
+        notes = [UNTRUSTED_NOTE] if target.untrusted else []
+        if not target.on_disk:
+            notes.append(NOT_ON_DISK_NOTE)
+        request, model_diff = request_text(target), target.diff
+        if fence_untrusted and target.untrusted:
+            request, model_diff = fenced_inputs(target)
+        width = parallel_reviewers(services, model_name, len(names))
+        gate = asyncio.Semaphore(width)
+        make_factory = session_factory or default_session_factory
+
+        async def one(name: str) -> tuple[str, Any, list]:
+            sessions: list = []
+            base_factory = make_factory(context, tools)
+
+            async def factory(limit: int):
+                session = await base_factory(limit)
+                sessions.append(session)
+                return session
+
+            async with gate:
+                inputs = ReviewInputs(request, model_diff, checks=checks,
+                                      focus="\n".join([FOCUS[name], *notes]), guidelines=guidelines)
+                result = await IndependentReviewer(factory).review(inputs, steps)
+                ask = getattr(sessions[0], "ask", None) if sessions else None
+                try:
+                    await verify(result.findings, target, ask)
+                except Exception as exc:                          # the re-check is a help: never breaks the review
+                    logger.warning("Review findings not re-checked: %s", exc)
+            return name, result, sessions
+
+        ticket = await queue_for(services).acquire(model_name, user_id) if hold_queue else None
         try:
-            if not target.diff.strip():
-                return {**base_result, "ran": False, "summary": f"Nothing to review in the {target.label}"}
-            if conversation is None:
-                conversation = services.conversations.create_conversation(user_id=user_id, temporary=True)
-                conversation_id = conversation["id"]
-            # the chat's model: on Auto ("auto" is no model) the one that wrote its last answer, else the default one
-            from engine.agents.chat.compaction import main_model
-            model_name = await main_model(services, conversation, services.conversations.list_messages(conversation_id))
-
-            async def emit(event) -> None:
-                pass
-
-            context = ToolContext(conversation_id=conversation_id, model_name=model_name, services=services, emit=emit,
-                                  computer_access=True, user_id=user_id, project_root=root)
-            level = verification_level(services.settings)
-            if level == levels.OFF:
-                level = levels.STANDARD
-            plan = levels.plan_review(level, None, estimate_text_tokens(target.diff) + 1500, max_seconds)
-            checks = load_checks(root, services.settings)
-            # read from the project on disk, never from the reviewed branch / PR (which could rewrite them)
-            guidelines = load_guidelines(root, list(target.changes) or changed_paths(target.diff), services.settings)
-            tools = restricted_tools(checks, REVIEW_TOOLS)
-            if target.untrusted or not allow_tests:
-                tools = tuple(tool for tool in tools if tool != "run_tests")     # never runs code other people wrote
-            steps = step_limit(checks, plan.steps)
-            notes = [UNTRUSTED_NOTE] if target.untrusted else []
-            if not target.on_disk:
-                notes.append(NOT_ON_DISK_NOTE)
-            request, model_diff = request_text(target), target.diff
-            if fence_untrusted and target.untrusted:
-                request, model_diff = fenced_inputs(target)
-            width = parallel_reviewers(services, model_name, len(names))
-            gate = asyncio.Semaphore(width)
-            make_factory = session_factory or default_session_factory
-
-            async def one(name: str) -> tuple[str, Any, list]:
-                sessions: list = []
-                base_factory = make_factory(context, tools)
-
-                async def factory(limit: int):
-                    session = await base_factory(limit)
-                    sessions.append(session)
-                    return session
-
-                async with gate:
-                    inputs = ReviewInputs(request, model_diff, checks=checks,
-                                          focus="\n".join([FOCUS[name], *notes]), guidelines=guidelines)
-                    result = await IndependentReviewer(factory).review(inputs, steps)
-                    ask = getattr(sessions[0], "ask", None) if sessions else None
-                    try:
-                        await verify(result.findings, target, ask)
-                    except Exception as exc:                          # the re-check is a help: never breaks the review
-                        logger.warning("Review findings not re-checked: %s", exc)
-                return name, result, sessions
-
-            ticket = await queue_for(services).acquire(model_name, user_id) if hold_queue else None
-            try:
-                jobs = [one(name) for name in names]
-                security_job = run_gate(services, target) if SECURITY in names else None
-                outcomes = await asyncio.gather(*jobs, *([security_job] if security_job else []))
-            finally:
-                await queue_for(services).release(ticket)
-            gate_found, security = (outcomes[-1] if security_job else ([], None))
-            reviews = outcomes[:len(names)]
-            rows, dismissed, summaries, models = [], [], [], []
-            for name, result, _ in reviews:
-                base_result["reviewers"].append({"name": name, "ran": result.ran, "seconds": round(result.seconds, 1),
-                                                 "summary": result.summary, "error": result.error,
-                                                 "findings": len(result.findings)})
-                if result.model:
-                    models.append(result.model)
-                if result.summary:
-                    summaries.append(f"{name}: {result.summary}")
-                for finding in result.findings:
-                    row = {**_finding_row(finding, root), "reviewers": [name], "source": "reviewer",
-                           "verification": finding.verification, "verification_note": finding.verification_note}
-                    (dismissed if finding.verification == "unverified" else rows).append(row)
-            ranked = rank(rows + gate_found)
-            for row in ranked + dismissed:
-                row["fix_prompt"] = fix_prompt(row, target)
-            diagnostics = ([{"file": row["file"], "line": row["line"] or 1, "message": row["message"],
-                             "severity": row["severity"], "source": "CarlEgid review"} for row in ranked if row["file"]]
-                           if target.on_disk else [])
-            errors = [f"{r['name']}: {r['error']}" for r in base_result["reviewers"] if r["error"]]
-            return {**base_result, "ran": any(r["ran"] for r in base_result["reviewers"]), "findings": ranked,
-                    "dismissed": dismissed, "diagnostics": diagnostics, "security": security, "parallel": width,
-                    "model": ", ".join(dict.fromkeys(models)), "summary": " | ".join(summaries),
-                    "error": "; ".join(errors), "seconds": round(time.monotonic() - started, 1)}
+            jobs = [one(name) for name in names]
+            security_job = run_gate(services, target) if SECURITY in names else None
+            outcomes = await asyncio.gather(*jobs, *([security_job] if security_job else []))
         finally:
-            target.close()
+            await queue_for(services).release(ticket)
+        gate_found, security = (outcomes[-1] if security_job else ([], None))
+        reviews = outcomes[:len(names)]
+        rows, dismissed, summaries, models = [], [], [], []
+        for name, result, _ in reviews:
+            base_result["reviewers"].append({"name": name, "ran": result.ran, "seconds": round(result.seconds, 1),
+                                             "summary": result.summary, "error": result.error,
+                                             "findings": len(result.findings)})
+            if result.model:
+                models.append(result.model)
+            if result.summary:
+                summaries.append(f"{name}: {result.summary}")
+            for finding in result.findings:
+                row = {**_finding_row(finding, root), "reviewers": [name], "source": "reviewer",
+                       "verification": finding.verification, "verification_note": finding.verification_note}
+                (dismissed if finding.verification == "unverified" else rows).append(row)
+        ranked = rank(rows + gate_found)
+        for row in ranked + dismissed:
+            row["fix_prompt"] = fix_prompt(row, target)
+        diagnostics = ([{"file": row["file"], "line": row["line"] or 1, "message": row["message"],
+                         "severity": row["severity"], "source": "CarlEgid review"} for row in ranked if row["file"]]
+                       if target.on_disk else [])
+        errors = [f"{r['name']}: {r['error']}" for r in base_result["reviewers"] if r["error"]]
+        return {**base_result, "ran": any(r["ran"] for r in base_result["reviewers"]), "findings": ranked,
+                "dismissed": dismissed, "diagnostics": diagnostics, "security": security, "parallel": width,
+                "model": ", ".join(dict.fromkeys(models)), "summary": " | ".join(summaries),
+                "error": "; ".join(errors), "seconds": round(time.monotonic() - started, 1)}
+    finally:
+        target.close()
 

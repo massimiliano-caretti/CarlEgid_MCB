@@ -5,9 +5,7 @@ until he wrote "Continua" six hours later). A guarded restart (/api/chat-active 
 message may arrive between the check and the stop.
 
 WHICH TURNS (all of it): a turn (never a job) found interrupted at this start (turn_journal.recover: a crash or a
-clean shutdown), cut at most RECENT_S ago (PERSONAL_RECENT_S for a person's own talk, the journal's "person_talk":
-live 2026-11-24 the owner's personal message of 06:57 was cut by an engine abort, the engine was restarted at 10:35
-and the message waited for his "Continua"), that had not called any tool yet (no last tool, no tool call or result in
+clean shutdown), cut at most RECENT_S ago, that had not called any tool yet (no last tool, no tool call or result in
 the chat after its request: nothing with side effects can be half done), whose request is at most MAX_REQUEST_CHARS long, in a chat with no message of the person
 after it (a newer message is answered by its own turn) and not busy now.
 
@@ -27,13 +25,11 @@ from datetime import datetime
 from typing import Any
 
 from engine.core.service_views import ToolTurn
-from engine.storage.chat_spaces import chat_space
 
 logger = logging.getLogger(__name__)
 
 ENABLED = True
 RECENT_S = 30 * 60.0              # a message cut longer ago than this waits for the person's "Continue"
-PERSONAL_RECENT_S = 12 * 3600.0   # a personal message (no tool, nothing half done) is still answered, hours late
 MAX_REQUEST_CHARS = 600           # a short message: a question, a greeting, never a long brief
 DELAY_S = 20.0                    # after the start: the main model warms up first (warm_up.background_startup)
 
@@ -52,20 +48,10 @@ def candidates(journal: Any, conversations: Any, recovered: list[dict], now: flo
     for item in recovered or []:
         if item.get("kind") != "turn":
             continue
-        with chat_space(item.get("space")):              # the chat's own space (storage.chat_spaces)
-            found = _candidate(journal, conversations, item, now)
+        found = _candidate(journal, conversations, item, now)
         if found is not None:
-            chosen.append({**found, "space": item["space"]} if item.get("space") else found)
+            chosen.append(found)
     return chosen
-
-
-def _window(row: Any) -> float:
-    """How long ago a cut message may be and still be answered unasked (WHICH TURNS)."""
-    try:
-        personal = bool((json.loads(row["options"] or "{}") or {}).get("person_talk"))
-    except (TypeError, ValueError):
-        personal = False
-    return PERSONAL_RECENT_S if personal else RECENT_S
 
 
 def _candidate(journal: Any, conversations: Any, item: dict, now: float) -> dict | None:
@@ -75,7 +61,7 @@ def _candidate(journal: Any, conversations: Any, item: dict, now: float) -> dict
         return None
     cut = _epoch(row["interrupted_at"] or row["updated_at"])
     text = str(row["request_text"] or "").strip()
-    if cut is None or now - cut > _window(row) or not text or len(text) > MAX_REQUEST_CHARS:
+    if cut is None or now - cut > RECENT_S or not text or len(text) > MAX_REQUEST_CHARS:
         return None
     after = [message for message in conversations.list_messages(row["conversation_id"])
              if int(message["seq"]) > int(row["request_seq"] or 0)]
@@ -89,9 +75,8 @@ async def _answer(services: ToolTurn, runner: Any, row: dict) -> None:
     from engine.core import stream_events
 
     conversation_id = row["conversation_id"]
-    with chat_space(row.get("space")):                 # the chat's own space (storage.chat_spaces)
-        if runner.is_busy(conversation_id) or runner.journal._turn_row(conversation_id) is None:
-            return                                     # the person pressed Continue meanwhile
+    if runner.is_busy(conversation_id) or runner.journal._turn_row(conversation_id) is None:
+        return                                         # the person pressed Continue meanwhile
     options = json.loads(row["options"] or "{}")
     user = services.users.get(row["user_id"]) if row["user_id"] else None
     request = ChatTurnRequest(conversation_id=conversation_id, message="", resume=True, user_id=row["user_id"],
@@ -126,5 +111,5 @@ def schedule(services: ToolTurn, runner: Any, recovered: list[dict]) -> asyncio.
     return asyncio.create_task(answer_later(services, runner, rows)) if rows else None
 
 
-__all__ = ["DELAY_S", "ENABLED", "MAX_REQUEST_CHARS", "PERSONAL_RECENT_S", "RECENT_S", "answer_later", "candidates",
+__all__ = ["DELAY_S", "ENABLED", "MAX_REQUEST_CHARS", "RECENT_S", "answer_later", "candidates",
            "schedule"]

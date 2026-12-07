@@ -5,7 +5,7 @@ Removes every temporary chat and its TEMPORARY_CHAT folder, with CarlEgid stoppe
     python -m engine.maintenance.temporary_cleanup --write    removes it
 
 Each chat goes through the engine's own end of a temporary chat (engine/api/chat_deletion.remove_temporary: the
-ordinary deletion, every row naming it in every chat space, its folder and the paths of its manifest), then the
+ordinary deletion, every row naming it, its folder and the paths of its manifest), then the
 folders whose chat is gone and the paths ended chats could not remove then. The same safety rules: only the folders
 under data/TEMPORARY_CHAT and the exact paths of a manifest, links refused. Refused while the engine runs. Only ids,
 counts and the paths not removed are printed, never a chat's text.
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import sys
 from pathlib import Path
 from typing import Any
@@ -52,33 +51,24 @@ def engine_running(settings: Any) -> bool:
 
 
 def found(services: ConversationStorage) -> tuple[list[dict], list[str]]:
-    """(the temporary chats: space, id, user, messages, folder present) and the orphan folders."""
-    from engine.storage import space_routing
+    """(the temporary chats: id, user, messages, folder present) and the orphan folders."""
     from engine.storage.temporary_chat import container, removal
 
     base = container(services.settings.paths.data_dir)
-
-    def in_space(_space: str) -> list[dict]:
-        rows = services.database.query(
-            "SELECT c.id, c.user_id, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS messages "
-            "FROM conversations c WHERE c.temporary = 1")
-        return [{"id": row["id"], "user": (row["user_id"] or "guest")[:8], "messages": row["messages"],
-                 "folder": (base / row["id"]).exists()} for row in rows]
-
-    chats = [{"space": space or "default", **chat} for space, rows in space_routing.each(services.database, in_space)
-             for chat in rows]
+    rows = services.database.query(
+        "SELECT c.id, c.user_id, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS messages "
+        "FROM conversations c WHERE c.temporary = 1")
+    chats = [{"id": row["id"], "user": (row["user_id"] or "guest")[:8], "messages": row["messages"],
+              "folder": (base / row["id"]).exists()} for row in rows]
     return chats, removal.orphans(services)
 
 
 async def clean(services: ChatRemoval, chats: list[dict], orphans: list[str]) -> None:
     from engine.api.chat_deletion import remove_temporary
-    from engine.storage.chat_spaces import chat_space
     from engine.storage.temporary_chat import removal
 
     for chat in chats:
-        space = "" if chat["space"] == "default" else chat["space"]
-        with chat_space(space) if space else contextlib.nullcontext():
-            await remove_temporary(services, chat["id"])
+        await remove_temporary(services, chat["id"])
     from engine.storage.temporary_chat import wipe
 
     for conversation_id in orphans:
@@ -98,16 +88,12 @@ def main(argv: list[str] | None = None) -> int:
         print("The engine is running: stop CarlEgid first. Nothing was removed.")
         return 2
     from engine.app.container import build_services
-    from engine.core import person_roles, persons
 
-    persons.configure(settings.paths.data_dir, person_roles.admin_account(settings.paths.database_file) or None)
-    if getattr(settings.paths, "person_dir", None) is None:
-        settings.paths.person_id = persons.MAIN
     services = build_services(settings)
     try:
         chats, orphans = found(services)
         for chat in chats:
-            print(f"chat {chat['id']}  space {chat['space']}  user {chat['user']}  {chat['messages']} messages  "
+            print(f"chat {chat['id']}  user {chat['user']}  {chat['messages']} messages  "
                   f"folder {'yes' if chat['folder'] else 'no'}")
         for name in orphans:
             print(f"folder without a chat: TEMPORARY_CHAT/{name}")

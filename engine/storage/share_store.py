@@ -128,13 +128,9 @@ class ShareStore:
 
     def list_for_user(self, user_id: str | None) -> list[dict[str, Any]]:
         """The user's links (the guest's for user_id None), newest first, with the chat title."""
-        from engine.storage.space_routing import gather
-
-        found = gather(self._db, lambda: self._db.query(        # every chat space (storage.chat_spaces)
+        rows = self._db.query(
             """SELECT s.*, c.title AS title FROM shared_links s JOIN conversations c ON c.id = s.conversation_id
-               WHERE c.user_id IS ? ORDER BY s.created_at DESC""", (user_id,)))
-        rows = found[0] if len(found) == 1 else sorted((row for part in found for row in part),
-                                                       key=lambda row: row["created_at"], reverse=True)
+               WHERE c.user_id IS ? ORDER BY s.created_at DESC""", (user_id,))
         return [_link(row) for row in rows]
 
 

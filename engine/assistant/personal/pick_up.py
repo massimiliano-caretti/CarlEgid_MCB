@@ -25,7 +25,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from engine.storage import space_routing
 from engine.core.i18n import localized, msg
 from engine.core.ids import new_id, utc_now_iso
 from engine.core.service_views import ChatPresence, ConversationStorage, IdlePresence, MemoryKnowledge, Presence, \
@@ -196,11 +195,9 @@ def _interests(services: MemoryKnowledge, user_id: str | None) -> set[str]:
 
 def _recent_chats(services: ConversationStorage, user_id: str | None, now: datetime) -> list[dict]:
     since = (now - timedelta(days=RECENT_DAYS)).isoformat(timespec="seconds")
-    found = space_routing.gather(services.database, lambda: services.database.query(   # every chat space
+    rows = services.database.query(
         """SELECT id, title, updated_at FROM conversations WHERE user_id IS ? AND temporary = 0 AND archived = 0
-           AND updated_at >= ? ORDER BY updated_at DESC LIMIT ?""", (user_id, since, CANDIDATE_CHATS)))
-    rows = found[0] if len(found) == 1 else \
-        sorted((row for part in found for row in part), key=lambda row: row["updated_at"], reverse=True)[:CANDIDATE_CHATS]
+           AND updated_at >= ? ORDER BY updated_at DESC LIMIT ?""", (user_id, since, CANDIDATE_CHATS))
     return [dict(row) for row in rows if not str(row["title"] or "").startswith(AUTOMATION_PREFIX)]
 
 
@@ -209,7 +206,7 @@ def _interrupted(services: Scheduling, user_id: str | None) -> list[dict]:
     if journal is None:
         return []
     try:
-        return journal.interrupted_for_user(user_id)     # every chat space
+        return journal.interrupted_for_user(user_id)
     except Exception as exc:
         logger.debug("Interrupted chats not read: %s", exc)
         return []

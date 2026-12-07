@@ -37,7 +37,6 @@ from engine.llm.catalogue import model_families
 from engine.agents.modes.documents_only import update_documents_only
 from engine.agents.modes import investigation_turn
 from engine.agents.modes.hints import update_hints_mode, with_hints_note
-from engine.storage.space_routing import system_turn
 from engine.coding.turn import conversation_detection
 from engine.agents.custom import turn as custom_turn
 from engine.agents.specialists.specialists import specialist_summaries
@@ -161,10 +160,8 @@ def _coding_switch(services: SettingsView, turn: TurnState, name: str) -> bool:
 
 async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, conversation_id = turn.services, turn.request, turn.conversation_id
-    if system_turn():                                      # CarlEgid's own chat space: the system's own work
-        persons.speak_as(None)
-    else:                                                  # the account's home folder (engine/storage/media_home.py)
-        persons.speak_as(persons.speaker_of(services.settings.paths.data_dir, request.user_id))
+    # the account's home folder (engine/storage/media_home.py; CarlEgid's own without a legacy profile)
+    persons.speak_as(persons.speaker_of(services.settings.paths.data_dir, request.user_id))
     from engine.core.awareness.calendar_names import dates_in
 
     dates_in(request.language)                             # every date of this turn's prompt and notes in its language

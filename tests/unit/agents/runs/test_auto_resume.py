@@ -6,7 +6,6 @@ A message cut by a restart is answered at the next start, unasked (engine/agents
 from __future__ import annotations
 
 import asyncio
-import json
 
 from engine.agents.runs import auto_resume
 from tests.unit.agents.runs.test_crash_resume import MODEL, ChatTurnRequest, journal_rows, offline, read_until, restart
@@ -70,19 +69,13 @@ def test_never_a_turn_that_acted_an_old_one_a_long_brief_or_one_written_over(ser
     assert not auto_resume.candidates(runner2.journal, services2.conversations, recovered, now)   # written over
 
 
-def test_a_personal_message_cut_hours_ago_is_still_answered(services, isolated_settings, monkeypatch):
-    """Live 2026-11-24: the owner's personal message of 06:57 was cut by an engine abort; the restart at 10:35 left
-    it to his "Continua" (3 h 38 min is past RECENT_S). A person's own talk waits for its answer PERSONAL_RECENT_S."""
-    monkeypatch.setattr(ChatRunner, "_person_talk", lambda self, request: True)
-    conversation_id = _cut_before_any_tool(services, "mi piace ascoltarti, parlami di te")
+def test_an_old_rows_person_talk_mark_changes_nothing(services, isolated_settings):
+    """A journal row written by an older version may carry "person_talk": it waits RECENT_S like any other."""
+    conversation_id = _cut_before_any_tool(services, "parlami di te")
     services2, runner2, recovered = restart(isolated_settings)
+    with services2.database.transaction() as conn:
+        conn.execute("UPDATE turn_journal SET options = '{\"person_talk\": true}' WHERE id = ?", (conversation_id,))
     row = runner2.journal._turn_row(conversation_id)
-    assert json.loads(row["options"])["person_talk"] is True          # the journal knows it was her own talk
     cut = auto_resume._epoch(row["interrupted_at"] or row["updated_at"])
-    late = cut + 3 * 3600 + 38 * 60
-    assert auto_resume.candidates(runner2.journal, services2.conversations, recovered, late)
-    assert not auto_resume.candidates(runner2.journal, services2.conversations, recovered,
-                                      cut + auto_resume.PERSONAL_RECENT_S + 1)           # a day later: the card
-    with services2.database.transaction() as conn:                                       # a work turn, as before
-        conn.execute("UPDATE turn_journal SET options = '{\"person_talk\": false}' WHERE id = ?", (conversation_id,))
-    assert not auto_resume.candidates(runner2.journal, services2.conversations, recovered, late)
+    assert auto_resume.candidates(runner2.journal, services2.conversations, recovered, cut + 60)
+    assert not auto_resume.candidates(runner2.journal, services2.conversations, recovered, cut + 3 * 3600)

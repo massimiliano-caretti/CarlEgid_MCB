@@ -80,13 +80,7 @@ class FeedbackLearner:
         self._model = model
 
     def _feedback_items(self, user_id: str | None) -> list[str]:
-        """The user's rated answers of every chat space (storage.chat_spaces), the latest of each space first."""
-        from engine.storage.space_routing import gather
-
-        found = gather(self._services.database, lambda: self._feedback_here(user_id))
-        return found[0] if len(found) == 1 else [item for part in found for item in part][:MAX_FEEDBACK_ITEMS]
-
-    def _feedback_here(self, user_id: str | None) -> list[str]:
+        """The user's rated answers, the latest first."""
         rows = self._services.database.query(
             """SELECT m.content, m.feedback, m.feedback_comment, m.conversation_id, m.seq
                FROM messages m JOIN conversations c ON c.id = m.conversation_id
@@ -131,12 +125,9 @@ class FeedbackLearner:
 
     async def learn_all(self) -> None:
         """System job: updates the rules for the guest and for every user with feedback."""
-        from engine.storage.space_routing import gather
-
-        database = self._services.database
-        user_ids = list(dict.fromkeys(row["user_id"] for rows in gather(database, lambda: database.query(   # every space
+        user_ids = list(dict.fromkeys(row["user_id"] for row in self._services.database.query(
             "SELECT DISTINCT c.user_id FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE "
-            "m.feedback IS NOT NULL")) for row in rows))
+            "m.feedback IS NOT NULL")))
         for user_id in user_ids:
             try:
                 await self.learn_for(user_id)

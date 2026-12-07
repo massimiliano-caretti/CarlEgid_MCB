@@ -51,7 +51,7 @@ from typing import Any, Iterable
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:               # the engine's modules (tool-call telemetry rates)
     sys.path.insert(0, str(PROJECT_DIR))
-from engine.storage.space_files import every_space_file, read_only, task_parts  # noqa: E402 - once on the path
+from engine.storage.task_store_files import chat_files, read_only, task_parts  # noqa: E402 - once on the path
 RESULTS_DIR = PROJECT_DIR / "data" / "bench"
 CHARS_PER_TOKEN = 4.0             # rough prompt size estimate from the characters of the request
 
@@ -168,7 +168,7 @@ def _safe_name(text: str) -> str:
 def load_chat(chat_id: str, data_dir: Path) -> list[Turn]:
     """Runs of a chat from the task store (read-only) and their trace files."""
     turns = []
-    for database in every_space_file(Path(data_dir)):             # the task store lives with the chat, in its space
+    for database in chat_files(Path(data_dir)):                   # the task store lives with the chats
         turns += _chat_turns(database, chat_id, data_dir)
     return turns
 
@@ -200,7 +200,7 @@ def _chat_turns(database: Path, chat_id: str, data_dir: Path) -> list[Turn]:
             turn.traces.sort(key=lambda r: r.get("time") or 0)
             turns.append(turn)
     except sqlite3.OperationalError as exc:
-        if "no such table" not in str(exc):                      # a space whose chats never ran a task: nothing
+        if "no such table" not in str(exc):                      # chats that never ran a task: nothing
             raise SystemExit(f"cannot read the task store of {database}: {exc}")
     except sqlite3.Error as exc:
         raise SystemExit(f"cannot read the task store of {database}: {exc}")
@@ -723,7 +723,7 @@ def profile_json(profiles: list[Profile]) -> dict:
 # --------------------------------------------------------------------------- #
 
 def load_routing_parts(data_dir: Path, part: str = "routing") -> list[dict]:
-    """The "routing" part (or another part) of every run in the task store of every chat space (read-only)."""
+    """The "routing" part (or another part) of every run in the task store (read-only)."""
     return task_parts(Path(data_dir), part)
 
 

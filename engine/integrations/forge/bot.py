@@ -277,10 +277,6 @@ class ForgeBot:
 
         conversations = self._services.conversations
         chat_id = self.store.repo(path).get("chat") if bound else None
-        from engine.agents.chat import interlocutors
-
-        # the bot's coding work is CarlEgid's (storage.chat_spaces): its chats in the system's space
-        interlocutors.enter(self._services, chat_id, user_id, interlocutors.CarlEgid)
         chat = conversations.get_conversation(chat_id) if chat_id else None
         if chat is None:
             chat = conversations.create_conversation(title=title, user_id=user_id)

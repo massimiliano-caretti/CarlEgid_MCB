@@ -34,7 +34,6 @@ class TurnStreamingMixin:
 
     def validate(self, request: ChatTurnRequest) -> None:
         """Checks to do BEFORE opening the stream (so the API can answer with an HTTP error)."""
-        self._enter_space(request)
         if request.conversation_id:
             if not is_valid_id(request.conversation_id):
                 raise ChatAccessError(msg("Conversation not found"))
@@ -43,10 +42,6 @@ class TurnStreamingMixin:
                 raise ChatAccessError(msg("Conversation not found"))
             if self.is_busy(request.conversation_id):
                 raise ChatAccessError(msg("CarlEgid is already answering in this chat"), status_code=409)
-            if conversation:
-                from engine.agents.chat import interlocutors
-
-                interlocutors.check_turn(self._services, request)   # CHS-1: never CarlEgid and a person in one chat
         if request.restricted:
             limit = self._services.settings.server.max_turns_per_user
             running = sum(1 for cid, uid in self._turn_users.items() if uid == request.user_id and self.is_busy(cid))
@@ -60,7 +55,6 @@ class TurnStreamingMixin:
         The turn lives on its own: if the listener disconnects (page closed) the work continues and it is possible
         to reconnect with resume_stream. With detach_on_disconnect=False (API client) the disconnection stops the turn.
         """
-        self._enter_space(request)        # first: every read below is in the chat's own space (storage.chat_spaces)
         try:
             self.validate(request)        # repeated: another request may have arrived in the meantime
         except ChatAccessError as exc:
@@ -95,13 +89,6 @@ class TurnStreamingMixin:
             broadcast.unsubscribe(queue)
             if not detach_on_disconnect and not task.done():
                 task.cancel()
-
-    def _enter_space(self, request: ChatTurnRequest) -> None:
-        """The chat space of the turn (engine/agents/chat/interlocutors.py): nothing without the router."""
-        from engine.agents.chat import interlocutors
-
-        interlocutors.enter(self._services, request.conversation_id, request.user_id, request.interlocutor,
-                            request.client)
 
     async def resume_stream(self, conversation_id: str) -> AsyncIterator[str]:
         """Reconnection to a turn in progress: first the turn so far (compact), then the live events."""

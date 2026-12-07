@@ -273,10 +273,9 @@ class ChannelTasks:
         await self.send(address, msg("🛠 Task started in \"{title}\" (mode: {mode}). I will post the progress here.",
                                      title=conversation.get("title") or self.label, mode=settings.permission_mode))
         relay = self.approval_relay()
-        from engine.agents.chat.interlocutors import answerer_name
+        from engine.agents.prompts.identity import assistant_name
 
-        progress = TaskProgress(self, address, settings.progress_every_s, inbound.language,
-                                answerer_name(self._services, conversation_id))     # CHS-2: the chat's side names it
+        progress = TaskProgress(self, address, settings.progress_every_s, inbound.language, assistant_name())
         before = len(self._services.conversations.list_messages(conversation_id))
         answer, error = "", ""
         try:

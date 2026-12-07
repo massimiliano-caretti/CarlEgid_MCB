@@ -322,8 +322,6 @@ async def start_recipe(body: RecipeBody, access: Access = Depends(get_access),
     from engine.agents.recipes.runner import run_recipe
 
     rendered, folder = _prepare_run(body, access, services)
-    from engine.agents.chat import interlocutors
-    interlocutors.enter(services, body.conversation_id, access.user_id, interlocutors.CarlEgid)   # a recipe: CarlEgid's
     conversation_id = body.conversation_id or services.conversations.create_conversation(
         title=f"📜 {rendered.recipe.title}"[:120], user_id=access.user_id, model=body.model)["id"]
 

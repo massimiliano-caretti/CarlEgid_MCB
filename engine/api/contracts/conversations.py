@@ -7,13 +7,6 @@ from typing import Any
 from engine.api.contracts import Contract, Number
 
 
-class Interlocutor(Contract):
-    """Who a chat talks with (storage.chat_spaces): "carlegid" (CarlEgid.SYSTEM) or "person:<id>" ("<First>.<Last>")."""
-
-    id: str
-    label: str
-
-
 class Conversation(Contract):
     """A chat (conversation_store._conversation_to_dict)."""
 
@@ -27,9 +20,6 @@ class Conversation(Contract):
     temporary: bool
     created_at: str
     updated_at: str
-    # with storage.chat_spaces only: the interlocutor and the user's own label, drawn before each message
-    interlocutor: Interlocutor | None = None
-    user_label: str | None = None
 
 
 class ConversationListItem(Conversation):

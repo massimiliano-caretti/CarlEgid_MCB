@@ -99,21 +99,7 @@ class ConversationRecall:
         return pending
 
     async def index_pending(self, conversation_id: str | None = None, limit: int = 48) -> int:
-        """Indexes the missing exchanges (of one chat, in its space, or in batches of all, in every chat space:
-        storage.chat_spaces). Returns how many it added."""
-        from engine.storage import space_routing
-        from engine.storage.chat_spaces import chat_space
-
-        if conversation_id is not None or not space_routing.routed(self._db):
-            return await self._index_here(conversation_id, limit)
-        added = 0
-        for space in self._db.spaces():
-            with chat_space(space):
-                added += await self._index_here(None, limit)
-        return added
-
-    async def _index_here(self, conversation_id: str | None, limit: int) -> int:
-        """Indexes the missing exchanges of the current space (of one chat or, in batches, of all)."""
+        """Indexes the missing exchanges (of one chat or, in batches, of all). Returns how many it added."""
         pending = self._pending(conversation_id, limit)
         added = 0
         for start in range(0, len(pending), EMBED_BATCH):

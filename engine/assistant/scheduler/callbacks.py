@@ -143,9 +143,9 @@ async def run(scheduler: "SchedulerService", task: dict, running: "RunningJob") 
         raise RuntimeError("engine not ready")
     request = request_for(task, conversation_id, _chat_options(services, conversation_id), datetime.now().astimezone())
     report = await scheduler._consume(scheduler._runner.stream_turn(request), task, running)
-    from engine.agents.chat.interlocutors import answerer_name     # CHS-2: the chat's side names who wrote
+    from engine.agents.prompts.identity import assistant_name
 
-    scheduler.tasks.notify(task["user_id"], msg("💬 {assistant} wrote to you", assistant=answerer_name(services, conversation_id)),
+    scheduler.tasks.notify(task["user_id"], msg("💬 {assistant} wrote to you", assistant=assistant_name()),
                            report[:NOTIFICATION_CHARS] or task["title"],
                            conversation_id)
     links = getattr(services, "chat_links", None)

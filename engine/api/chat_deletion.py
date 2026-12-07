@@ -191,19 +191,15 @@ async def remove_temporary(services: ChatRemoval, conversation_id: str) -> dict:
 
 async def sweep_temporary(services: ChatRemoval, hours: float) -> int:
     """Removes the abandoned temporary chats and the orphan folders; the number of chats removed. Never raises."""
-    import contextlib
-
-    from engine.storage.chat_spaces import chat_space
     from engine.storage.temporary_chat import removal, wipe
 
     removed = 0
     try:
         runner = getattr(getattr(services, "chat_links", None), "_runner", None)
-        for space, conversation_id in removal.abandoned(services.database, hours):
+        for conversation_id in removal.abandoned(services.database, hours):
             if runner is not None and runner.is_busy(conversation_id):
                 continue                                   # a turn still runs: the next sweep
-            with chat_space(space) if space else contextlib.nullcontext():
-                await remove_temporary(services, conversation_id)
+            await remove_temporary(services, conversation_id)
             removed += 1
         for conversation_id in await asyncio.to_thread(removal.orphans, services):
             # an ended chat's paths it could not remove then are tried again first (wipe.retry)
@@ -215,19 +211,13 @@ async def sweep_temporary(services: ChatRemoval, hours: float) -> int:
 
 
 def temporary_of(services: ChatRemoval, conversation_id: str, user_id: str | None) -> dict | None:
-    """
-    The user's temporary chat with this id in ANY chat space (the request then runs in that space), or None: a
-    temporary chat can always be deleted, even when the request's space or the registry would not find it.
-    """
+    """The user's temporary chat with this id, or None."""
     from engine.core.ids import is_valid_id
-    from engine.storage import space_routing
 
     if not is_valid_id(conversation_id):
         return None
-    for space, conversation in space_routing.each(services.database,
-                                                  lambda _space: services.conversations.get_conversation(conversation_id)):
-        if conversation and conversation.get("temporary") and services.conversations.belongs_to(conversation, user_id):
-            space_routing.enter(services.database, space or None)
-            return conversation
+    conversation = services.conversations.get_conversation(conversation_id)
+    if conversation and conversation.get("temporary") and services.conversations.belongs_to(conversation, user_id):
+        return conversation
     return None
 

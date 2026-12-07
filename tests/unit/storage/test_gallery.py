@@ -2,16 +2,14 @@
 The Gallery's aggregate (engine/storage/gallery.py, UNS-12) on the real stores: one newest-first page of the user's
 chats, chat files, artifacts and indexed documents; another user's things, temporary chats and artifacts' own chats
 never; the files of no chat for the owner only; keyset pages that never repeat or skip an item; filters by kind,
-name and period; counts on the first page; nothing written; every chat space read (storage.chat_spaces).
+name and period; counts on the first page; nothing written.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from engine.storage import gallery, space_ids
-from engine.storage.chat_spaces import chat_space
-from tests.support.chat_spaces_fixture import spaced_services, spaced_settings  # noqa: F401
+from engine.storage import gallery
 
 
 def _chat(services, user_id, title, *, temporary=False, at=None):
@@ -147,12 +145,3 @@ def test_nothing_is_written(services, tmp_path):
     before = services.database.query("SELECT total_changes() AS n")[0]["n"]
     gallery.page(services.database, None, owner=True)
     assert services.database.query("SELECT total_changes() AS n")[0]["n"] == before
-
-
-def test_every_chat_space_is_read(spaced_services, tmp_path):
-    services = spaced_services
-    plain = _chat(services, None, "with the person", at="2026-11-01T00:00:00+00:00")
-    with chat_space(space_ids.system_space(None)):
-        coding = _chat(services, None, "with CarlEgid", at="2026-11-02T00:00:00+00:00")
-        shot = _file(services, coding["id"], "screen.png", "2026-11-03T00:00:00+00:00", tmp_path)
-    assert _ids(gallery.page(services.database, None, owner=True)) == [shot["id"], coding["id"], plain["id"]]

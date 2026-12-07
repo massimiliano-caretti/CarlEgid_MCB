@@ -328,20 +328,6 @@ class ChatTopics:
 
     async def refresh(self, keyword_batch: int = KEYWORD_BATCH, model_batch: int = MODEL_BATCH,
                       use_model: bool = True) -> dict[str, int]:
-        """One background run in every chat space (storage.chat_spaces; one without the router)."""
-        from engine.storage import space_routing
-        from engine.storage.chat_spaces import chat_space
-
-        if not space_routing.routed(self._db):
-            return await self._refresh_here(keyword_batch, model_batch, use_model)
-        done = {"keywords": 0, "model": 0}
-        for space in self._db.spaces():
-            with chat_space(space):
-                found = await self._refresh_here(keyword_batch, model_batch, use_model)
-            done = {key: done[key] + found.get(key, 0) for key in done}
-        return done
-
-    async def _refresh_here(self, keyword_batch: int, model_batch: int, use_model: bool) -> dict[str, int]:
         """One background run: keywords for the changed chats, then (idle, residency permitting) model topics."""
         done = {"keywords": 0, "model": 0}
         # In a thread: 22 of the 237 latest stalls stood here, on the loop (the database's lock makes each query safe)
