@@ -63,6 +63,7 @@ def commands(args) -> dict[str, list[str]]:
         evaluation += ["--model", args.model]
     if args.engine:
         coding += ["--engine", args.engine]
+        evaluation += ["--engine", args.engine]
     if args.cold:
         coding += ["--cold"]
     rag = [python, str(SCRIPTS_DIR / "bench" / "run_rag_bench.py"), *common]
@@ -168,7 +169,7 @@ def main(argv: list[str] | None = None, runner=run_command, results_dir: Path = 
     parser.add_argument("--eval-suite", default="all")
     parser.add_argument("--model", help="model of the coding bench and the eval (default: auto)")
     parser.add_argument("--embedding-model", help="RAG bench with a real embedding model (default: offline embedder)")
-    parser.add_argument("--engine", help="engine URL for the coding bench")
+    parser.add_argument("--engine", help="engine URL for the coding bench and the eval (a staging one)")
     parser.add_argument("--cold", action="store_true", help="coding bench: unload the model first (a cold run)")
     parser.add_argument("--dry-run", action="store_true", help="print the commands and exit")
     args = parser.parse_args(argv)

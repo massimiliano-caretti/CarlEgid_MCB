@@ -12,9 +12,14 @@ through CarlEgid's real chat API on the running engine.
            the CPU lane answered; per cell p50 / p90 / max with a bootstrap interval of p90; the ledger
            (engine/maintenance/evaluation/ledger.py) with the model digests (`ollama show`).
 
-Runs only on a free machine with the engine started (a GPU job: many minutes). Every temporary chat is deleted.
+Runs only on a free machine with a STAGING engine started (a GPU job: many minutes): it writes chats, so it refuses
+the live engine (scripts/bench/live_chat_guard.py; --allow-live overrides), waits while someone chats on the live
+CarlEgid, and a run a live chat overlapped (its staging turn stopped: yielded) is discarded and run again, never
+counted. agent_task runs only when the engine's profile has the domain agents on. Every temporary chat is deleted;
+Ctrl+C or SIGTERM records the runs done so far as <run>-partial. --dry-run checks everything and sends nothing.
 
-    python bench/latency/whole_request_bench.py --runs 30 --model qwen3.5:4b [--classes one_line,coding_task]
+    CARLEGID_ENGINE=https://127.0.0.1:8783 CARLEGID_AUTHORITY=<staging>/data/tls/authority/authority.pem \
+        python bench/latency/whole_request_bench.py --runs 30 --model qwen3.5:4b [--classes one_line,coding_task]
 """
 
 from __future__ import annotations
@@ -35,6 +40,9 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(1, str(ROOT / "scripts" / "bench"))
+
+from live_chat_guard import NoGuard, bench_guard, live_chats, live_engine_problem, stop_on_sigterm  # noqa: E402
 
 # The engine answers on https with CarlEgid's own local authority (engine/core/platform/tls.py): verified with it
 ENGINE = os.environ.get("CARLEGID_ENGINE", "https://127.0.0.1:8780")
@@ -101,12 +109,12 @@ def _copy_micro(base: Path) -> Path:
 def run_once(client: httpx.Client, cls: str, load: str, model: str, work: Path) -> dict:
     folder = _copy_micro(work) if cls == "coding_task" else None
     chat = _chat(client, folder)
-    background = None
+    background, other = None, None
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     try:
         if load == "coding_busy":
-            busy_chat = _chat(client, _copy_micro(work))
-            background = pool.submit(send, httpx.Client(verify=VERIFY, timeout=1800), busy_chat, model, CLASSES["coding_task"])
+            other = _chat(client, _copy_micro(work))
+            background = pool.submit(send, httpx.Client(verify=VERIFY, timeout=1800), other, model, CLASSES["coding_task"])
             time.sleep(5)                                  # the coding turn holds the model when this one starts
         elif load == "two_chats":
             other = _chat(client)
@@ -117,7 +125,9 @@ def run_once(client: httpx.Client, cls: str, load: str, model: str, work: Path) 
         return result
     finally:
         pool.shutdown(wait=False)
-        client.delete(f"{ENGINE}/api/conversations/{chat}")
+        for name in (chat, other):                         # the load's own chat too
+            if name:
+                client.delete(f"{ENGINE}/api/conversations/{name}")
 
 
 def p90(values: list[float]) -> float:
@@ -143,6 +153,20 @@ def model_digest(model: str) -> str:
     return line.split("sha256-")[-1][:16] if "sha256-" in line else line[5:].strip()
 
 
+def not_in_profile(features: dict, classes: list[str]) -> dict[str, str]:
+    """{class: why it is not run}: agent_task needs the domain agents, which the profile may leave off (pure: tested)."""
+    active = {item["name"] for item in features.get("features", []) if item.get("active")}
+    if "agent_task" in classes and "agents" not in active:
+        return {"agent_task": f"not in profile ({features.get('profile', '?')}: no agents)"}
+    return {}
+
+
+def preflight(client: httpx.Client, model: str, cells: list[str], runs: int) -> dict:
+    """What --dry-run prints: the engine answers, the model is installed, who chats live, how many requests."""
+    return {"engine": ENGINE, "verify": str(VERIFY), "model_digest": model_digest(model) or "NOT INSTALLED",
+            "live_chats_now": len(live_chats()), "cells": cells, "runs_per_cell": runs, "requests": len(cells) * runs}
+
+
 def main(argv: list[str] | None = None) -> int:
     from engine.maintenance.evaluation import ledger, plans
 
@@ -152,21 +176,47 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--classes", default=",".join(CLASSES))
     parser.add_argument("--loads", default=",".join(LOADS))
     parser.add_argument("--run", default="")
+    parser.add_argument("--dry-run", action="store_true", help="check the engine, the model and the cells; send nothing")
+    parser.add_argument("--allow-live", action="store_true", help="run on the live engine (writes into its data)")
     args = parser.parse_args(argv)
+    if (problem := live_engine_problem(ENGINE)) and not args.allow_live:
+        print(problem, file=sys.stderr)
+        return 2
     plan = plans.load(PLAN)
     runs = args.runs or int(plan["sample"]["n"])
     cells: dict[str, list[dict]] = {}
+    stop_on_sigterm()
+    guard, partial = NoGuard(), ""                 # the real guard starts after --dry-run
     with tempfile.TemporaryDirectory() as folder, httpx.Client(verify=VERIFY, timeout=1800) as client:
-        for load in args.loads.split(","):                 # interleaved: each cell's runs spread over the session
-            for _ in range(runs):
-                for cls in args.classes.split(","):
-                    cells.setdefault(f"{cls}/{load}", []).append(run_once(client, cls, load, args.model, Path(folder)))
-                    print(cls, load, cells[f"{cls}/{load}"][-1], flush=True)
+        skipped = not_in_profile(client.get(f"{ENGINE}/api/features").json(), args.classes.split(","))
+        classes = [cls for cls in args.classes.split(",") if cls not in skipped]
+        for cls, why in skipped.items():
+            print(cls, why, flush=True)
+        if args.dry_run:
+            names = [f"{cls}/{load}" for load in args.loads.split(",") for cls in classes]
+            print(json.dumps(preflight(client, args.model, names, runs), indent=1))
+            return 0
+        guard = bench_guard(ENGINE)                # nothing to yield to with --allow-live on the live engine
+        try:
+            for load in args.loads.split(","):             # interleaved: each cell's runs spread over the session
+                for _ in range(runs):
+                    for cls in classes:
+                        row = guard.measure(lambda: run_once(client, cls, load, args.model, Path(folder)),
+                                            httpx.HTTPError)       # a run a live chat overlapped: run again
+                        cells.setdefault(f"{cls}/{load}", []).append(row)
+                        print(cls, load, row, flush=True)
+        except KeyboardInterrupt:
+            partial = "-partial"
+            print("stopped: recording the runs done so far", flush=True)
+        finally:
+            guard.close()
     summary = {cell: summarise(rows) for cell, rows in cells.items()}
-    ledger.record(PLAN, args.run or f"{args.model.replace(':', '-')}-{time.strftime('%Y%m%d-%H%M')}",
-                  {"cells": cells, "summary": summary}, summary, {args.model: model_digest(args.model)})
+    summary["_run"] = {"not_run": skipped, "live": guard.summary(), "stopped_early": bool(partial)}
+    if cells:
+        ledger.record(PLAN, (args.run or f"{args.model.replace(':', '-')}-{time.strftime('%Y%m%d-%H%M')}") + partial,
+                      {"cells": cells, "summary": summary}, summary, {args.model: model_digest(args.model)})
     print(json.dumps(summary, indent=1))
-    return 0
+    return 130 if partial else 0
 
 
 if __name__ == "__main__":

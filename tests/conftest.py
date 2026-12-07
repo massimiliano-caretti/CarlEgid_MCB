@@ -35,6 +35,8 @@ if "CARLEGID_REPO_INDEX_DIR" not in os.environ:
 # Optional programs and SoundFonts are not auto-detected (a carlegid_tools conda environment, the SoundFont folders):
 # the results never depend on what this machine has installed; tests of the detection turn it back on
 os.environ.setdefault("CARLEGID_PROGRAM_AUTODETECT", "0")
+# The long benches' live-chat guard (scripts/bench/live_chat_guard.py) never asks the owner's running CarlEgid
+os.environ.setdefault("CARLEGID_LIVE_ENGINE", "off")
 
 
 PLACEHOLDER = "CARLEGID_TESTS_FOLDER_PLACEHOLDER_"

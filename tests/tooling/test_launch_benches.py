@@ -4,13 +4,49 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from bench.latency import area_paths, soak, whole_request_bench
 from engine.maintenance.evaluation import plans
 
 
 def test_their_plans_are_pre_registered_and_valid():
-    for name in ("l2-whole-request", "l3-coding", "l5-area-paths", "l5-area-paths-v2", "l6-soak"):
+    for name in ("l2-whole-request", "l3-coding", "l5-area-paths", "l5-area-paths-v2", "l6-soak", "l6-soak-v2"):
         assert plans.load(name)["id"] == name
+
+
+def test_the_soak_mix_needs_no_domain_agent_and_records_under_its_own_plan():
+    assert "agent_task" not in soak.MIX and all(cls in soak.REQUESTS for cls in soak.MIX)
+    assert soak.PLAN == "l6-soak-v2" and "MIX v2" in plans.load(soak.PLAN)["sets"]["test"]
+
+
+def test_agent_task_runs_only_when_the_profile_has_the_domain_agents():
+    off = {"profile": "full", "features": [{"name": "core", "active": True}, {"name": "agents", "active": False}]}
+    assert whole_request_bench.not_in_profile(off, ["one_line", "agent_task"]) == \
+        {"agent_task": "not in profile (full: no agents)"}
+    on = {"features": [{"name": "agents", "active": True}]}
+    assert whole_request_bench.not_in_profile(on, ["agent_task"]) == {}
+    assert whole_request_bench.not_in_profile(off, ["one_line"]) == {}
+
+
+@pytest.mark.parametrize("bench, argv", [(whole_request_bench, ["--model", "m"]), (area_paths, ["--model", "m"]),
+                                         (soak, ["--model", "m", "--pid", "1"])])
+def test_the_benches_that_write_chats_refuse_the_live_engine(bench, argv, monkeypatch, capsys):
+    monkeypatch.setattr(bench, "ENGINE", "https://127.0.0.1:8780")
+    assert bench.main(argv) == 2 and "staging engine" in capsys.readouterr().err
+
+
+def test_allow_live_on_the_live_engine_gets_no_guard(monkeypatch):
+    """With --allow-live the bench's own turns are the live engine's chats: a LiveChatGuard would take each run for
+    an overlapped one and rerun it for ever. bench_guard gives a NoGuard there, with every call the benches make."""
+    import live_chat_guard
+
+    monkeypatch.setenv("CARLEGID_LIVE_ENGINE", "https://127.0.0.1:8780")
+    guard = live_chat_guard.bench_guard("https://127.0.0.1:8780")
+    assert isinstance(guard, live_chat_guard.NoGuard)
+    assert guard.measure(lambda: 1, ()) == 1 and soak.one_request.__name__
+    guard.wait_idle(), guard.run_started()
+    assert not guard.run_ended()["contended"] and (guard.summary() or {}).get("paused_s", 0) == 0
 
 
 def test_the_area_checks_are_deterministic(tmp_path):
