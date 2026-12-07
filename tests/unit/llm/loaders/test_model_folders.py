@@ -164,6 +164,35 @@ def test_the_converter_and_its_python_are_found_by_looking(tmp_path):
     assert find_python(None, current=current) is None                  # no gguf anywhere and no gguf-py beside it
 
 
+def test_llama_quantize_is_found_beside_the_server_carlegid_runs(tmp_path):
+    """llamacpp.binary "" + a release under ~/.local/opt (on no PATH): the search starts from the server in use."""
+    from engine.llm.loaders.tools import find_tools
+
+    release = tmp_path / "opt" / "llama-b1"
+    release.mkdir(parents=True)
+    (release / "llama-server").write_text("")
+    (release / "llama-quantize").write_text("")
+    seen = []
+
+    def find_llamacpp(binary):
+        seen.append(binary)
+        root = Path(binary).parent if binary else None
+        quantize = root / "llama-quantize" if root and (root / "llama-quantize").is_file() else None
+        return SimpleNamespace(convert_hf=None, quantize=quantize)
+
+    lora = SimpleNamespace(find_llamacpp=find_llamacpp, installed_types=lambda path: ["Q4_K_M", "Q8_0"])
+    settings = SimpleNamespace(model_folders=SimpleNamespace(converter="", converter_python=""),
+                               llamacpp=SimpleNamespace(binary=""))
+    none = lambda name: None                                                            # noqa: E731
+    assert find_tools(settings, lora, which=none).quantize is None                      # as before: not found
+    found = find_tools(settings, lora, which=none, server_binary=str(release / "llama-server"))
+    assert found.quantize == str(release / "llama-quantize") and found.quantize_types == ["Q4_K_M", "Q8_0"]
+    assert plans.types_for(plans.GGUF, found) == ["f16", "bf16", "q8_0", "Q4_K_M"]      # Q8_0 = q8_0, once
+    settings.llamacpp.binary = "/configured/llama-server"                               # the setting still wins
+    find_tools(settings, lora, which=none, server_binary=str(release / "llama-server"))
+    assert seen[-1] == "/configured/llama-server"
+
+
 FAKE_TOOL = """
 import os, sys, time
 args = sys.argv[1:]
@@ -205,8 +234,13 @@ def _run_plan(tmp_path, kind="Q4_K_M", mode="", stop_after=None):
         job = jobs.start(plan)
         if stop_after is not None:
             await asyncio.sleep(stop_after)
+            partial = Path(f"{plan['outputs'][0]}.partial")
+            for _ in range(1500):                                   # the slow tool has begun its file (a loaded machine)
+                if partial.exists():
+                    break
+                await asyncio.sleep(0.02)
             assert jobs.stop(job.id)
-        for _ in range(500):
+        for _ in range(1500):                                       # 30 s: a loaded machine starts Pythons slowly
             if job.state not in ("waiting", "running"):
                 break
             await asyncio.sleep(0.02)
@@ -216,7 +250,11 @@ def _run_plan(tmp_path, kind="Q4_K_M", mode="", stop_after=None):
     return job, jobs, plan, launched, trashed, done
 
 
-def test_a_run_renames_its_outputs_only_when_complete(tmp_path):
+def test_a_run_renames_its_outputs_only_when_complete(tmp_path, monkeypatch):
+    import engine.llm.loaders.jobs as jobs_module
+
+    # a frozen clock: the run lasts 0 s however loaded the machine is, so it is never kept as a speed measure
+    monkeypatch.setattr(jobs_module, "time", SimpleNamespace(monotonic=lambda: 0.0, time=jobs_module.time.time))
     job, jobs, plan, launched, trashed, done = _run_plan(tmp_path)
     assert job.state == DONE and job.percent == 100 and done == [True] and not trashed
     assert job.outputs == plan["outputs"] and all(Path(p).read_bytes().startswith(b"GGUF") for p in plan["outputs"])
@@ -228,6 +266,23 @@ def test_a_run_renames_its_outputs_only_when_complete(tmp_path):
     assert sorted(p.name for p in (tmp_path / "Tiny-Llama").iterdir()) == [
         "config.json", "model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors", "tokenizer.json",
         "tokenizer_config.json"]                                       # the source is never written
+
+
+def test_a_two_step_run_learns_the_converter_and_quantize_speeds_apart(tmp_path, monkeypatch):
+    import engine.llm.loaders.jobs as jobs_module
+
+    monkeypatch.setattr(jobs_module, "time", SimpleNamespace(monotonic=lambda: 0.0, time=jobs_module.time.time))
+    job, jobs, plan, *_ = _run_plan(tmp_path)                       # Q4_K_M: f16 by the converter, then quantize
+    mb = 1024 ** 2                                                  # sizes of a real 1.7B: 4 GB in, 4 GB f16, 1.2 GB out
+    sizes = dict(zip(job.outputs, (4000 * mb, 1200 * mb)))
+    monkeypatch.setattr(jobs_module.os.path, "getsize", lambda path: sizes[path])
+    plan["source_bytes"] = 4000 * mb
+    jobs._record_speed(job, 30.0, [20.0, 10.0])
+    speeds = json.loads((tmp_path / "data" / "speeds.json").read_text())
+    assert speeds == {"gguf": 400.0, "quantize": 520.0}
+    assert plans.read_speeds(tmp_path / "data" / "speeds.json") == speeds   # what the next plan's estimate reads
+    jobs._record_speed(job, 30.0, [20.0, 0.5])                      # a step too short to measure is not kept
+    assert json.loads((tmp_path / "data" / "speeds.json").read_text())["quantize"] == speeds["quantize"]
 
 
 def test_a_failed_or_stopped_run_keeps_nothing_half_made(tmp_path):

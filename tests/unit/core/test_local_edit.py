@@ -66,6 +66,10 @@ def test_a_new_key_section_and_file():
     assert yaml.safe_load(edited_text("", [(("llamacpp", "mmap"), "off")])) == {"llamacpp": {"mmap": "off"}}
     flow = edited_text("llamacpp: {}   # empty\n", [(("llamacpp", "mlock"), True)])
     assert flow == "llamacpp: {mlock: true}   # empty\n"
+    comments = edited_text("# empty: settings.yaml beside it is already merged\n", [(("llamacpp", "mmap"), "on")])
+    assert comments.startswith("# empty:") and yaml.safe_load(comments) == {"llamacpp": {"mmap": "on"}}
+    with pytest.raises(ValueError):
+        edited_text("llamacpp: [\n", [(("llamacpp", "mlock"), True)])                # broken YAML: never "empty"
 
 
 def test_shapes_it_cannot_edit_safely_are_refused():
