@@ -47,7 +47,8 @@ def _database(path: Path, script: str) -> None:
 
 
 @pytest.fixture()
-def tree(tmp_path):
+def tree(tmp_path, monkeypatch):
+    monkeypatch.setattr(persons, "_LEGACY", True)        # a legacy profile's folder: storage.legacy_persons on
     data, comfy = tmp_path / "data", tmp_path / "ComfyUI"
     folder = persons.create(data, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
                             persons.user_folder_name("u1", "u1"))

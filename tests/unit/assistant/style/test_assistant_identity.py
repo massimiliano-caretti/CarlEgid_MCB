@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from engine.agents.prompts.prompts import DOMAIN_GUIDE, ORCHESTRATOR_IDENTITY, PromptContext, build_orchestrator_prompt
 from engine.assistant.style import assistant_identity
 
-IDENTITY_SHA = "4bfc1cc4ee5f3f1cf638e2fa4990ac6a6b8bfca8b369a5d8a41a614da2568fce"       # the identity prompt, named CarlEgid
+IDENTITY_SHA = "1f8c7c3ea5a9302c76c71cd1ffd9518c99886616a7e5cc04e521c54af46a985e"       # the identity prompt, named CarlEgid
 FEMININE = assistant_identity.GENDER_LINES["feminine"]
 WARM_TITLE = "## Who you are in this conversation"
 KINDS = {"conversation": {}, "coding": {"coding_task": True}, "lean": {"coding_task": True, "lean": True},
