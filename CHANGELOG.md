@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0623 - 2026-12-07
+- Spreadsheets CarlEgid writes (the sheet export to .xlsx and the spreadsheet tool) now store the value of each formula
+  next to it, so programs that do not recalculate (pandas, previewers, openpyxl with data_only) show numbers instead of
+  empty cells. Covered: arithmetic, text joins, comparisons, references across sheets, SUM, AVERAGE, MIN, MAX, COUNT,
+  ROUND, IF and ABS. Other formulas keep no stored value, as before; Excel and LibreOffice still recalculate everything
+  when they open the file. A division by zero is stored as #DIV/0!, as Excel shows it.
+
 ## G:001.0622 - 2026-12-07
 - CarlEgid compared with colibrì, another local assistant (docs/research/2026-12-07-colibri-compared.md). What it has
   that CarlEgid lacked is now here, each part off until switched on:

@@ -15,7 +15,7 @@ imports.
 | agents | 0 | 343 | core 329, coding 178, llm 109, tools 98, assistant 52, storage 48, memory 37, security 34, domains 27, integrations 10, sandbox 8, knowledge 7, formats 3, maintenance 2 | 10 |
 | api | 0 | 230 | core 315, security 109, assistant 80, integrations 80, agents 74, formats 51, llm 45, storage 35, tools 33, domains 28, app 26, coding 26, memory 23, sandbox 10, maintenance 7, knowledge 6 | 3 |
 | app | 0 | 16 | core 42, integrations 30, assistant 18, agents 17, llm 17, storage 16, memory 12, domains 9, security 9, coding 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
-| assistant | 0 | 236 | core 167, tools 30, agents 26, memory 21, storage 21, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
+| assistant | 0 | 236 | core 167, tools 30, agents 26, memory 21, storage 21, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 326 | core 135, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1196 | tools 694, core 437, formats 266, coding 46, storage 36, security 31, sandbox 26, agents 25, integrations 22, llm 20, assistant 10, knowledge 8, memory 2 | 10 |
 | formats | 0 | 361 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
@@ -26,7 +26,7 @@ imports.
 | security | 0 | 63 | core 65, storage 10, tools 10, sandbox 7, coding 5, integrations 3, agents 2, domains 2, assistant 1 | 13 |
 | tools | 0 | 242 | core 308, formats 227, coding 186, integrations 56, security 56, assistant 48, agents 40, sandbox 33, storage 27, domains 19, knowledge 12, memory 11, llm 5 | 12 |
 | llm | 1 | 152 | core 88 | 11 |
-| sandbox | 1 | 47 | core 16, security 2 ↑, storage 2 | 12 |
+| sandbox | 1 | 48 | core 16, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 51 | core 40 | 14 |
 | core | 3 | 109 | coding 1 ↑ | 16 |
 
@@ -98,7 +98,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| artifacts | core 70, storage 10, tools 9, formats 8, integrations 2, agents 1, api 1, sandbox 1 |
+| artifacts | core 70, storage 10, tools 9, formats 8, integrations 2, sandbox 2, agents 1, api 1 |
 | canvas_editor | core 2, tools 2, agents 1 |
 | corrections | core 2, agents 1 |
 | language | core 5, domains 4, agents 2, memory 1 |
