@@ -1,6 +1,6 @@
 """
 The situation model through the real ChatRunner (TODO_PERSONALITY R15.1; engine/agents/virtual_context/situation.py,
-transcripts.prepare_summary, turn_phases/context.py; personality.situation_model, off by default), with a fake model
+transcripts.prepare_summary, turn_phases/context.py; virtual_context.situation_model, off by default), with a fake model
 and a FAKE SUMMARISER THAT DROPS the key fact, as the product's qwen3.5:4b summary did in the Wave 0 pilot
 (2026-10-19: a 466-turn chat, the sister's wedding date and place told at the start were lost, the model answered
 that they were never mentioned):
@@ -41,7 +41,7 @@ ANSWER = ("Capisco, sono cose che capitano spesso; con un po' di pazienza e qual
 
 
 def _chat(services, monkeypatch, on: bool, turns: int = 60):
-    services.settings.personality.situation_model = on
+    services.settings.virtual_context.situation_model = on
     recorder = RecordingModel([])
     offline(services, ModelInfo(name=MODEL, capabilities=["tools"], context_length=65536), recorder, num_ctx=8192)
     summaries: list[int] = []

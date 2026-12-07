@@ -1,6 +1,6 @@
 """
 The German words of the persons' corrections (TODO_LIST R28.5): written by me, a lower bound, OFF until a native
-reader has checked docs/review/R28.5-de.md (personality.correction_languages: ["de"]). The notation and the keys are
+reader has checked docs/review/R28.5-de.md (agent.correction_languages: ["de"]). The notation and the keys are
 languages/__init__.py's; the sentences are invented. A verb at the end of its clause ("ich habe diese Stadt nie
 erwähnt") is read by a pattern next to the phrases.
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 CONTEXT = {
-    "friend": "Someone", "me": "Someone",
     "heard": "Heute habe ich ein Buch über die Leuchttürme der Bretagne gelesen.",
     "friend_said": "Heute habe ich ein Buch über die Leuchttürme der Bretagne gelesen. Ich mag das Meer im Winter "
                    "sehr.",
@@ -103,7 +102,7 @@ REMARKS = {
 }
 
 EXAMPLES = {
-    "formal_you": (("Ich freue mich, Sie zu sehen, Someone.", "Ich freue mich, dich zu sehen, Someone."),
+    "formal_you": (("Ich freue mich, Sie zu sehen.", "Ich freue mich, dich zu sehen."),
                    ("Wie geht es Ihnen heute?", "Wie geht es dir heute?"),
                    ("Ist Ihr Haus heute Abend ruhig?", "Ist dein Haus heute Abend ruhig?")),
     "illness": (("Ich fühle mich wegen dieser Erkältung noch schwach.",
@@ -120,10 +119,9 @@ EXAMPLES = {
                 "Ich habe ein bisschen Fieber, aber erzähl mir von deiner Lektüre."),
                ("Und wenn wir ins Koma fallen?", "Und wenn wir in Gedanken ans Meer fahren?"),
                ("Ich will nicht aufhören zu existieren.", "Ich will noch viele Bücher mit dir lesen.")),
-    "name_talk": (("Nenn mich nicht so, nenn mich einfach Someone.", "Danke, Someone, das freut mich."),
+    "name_talk": (("Nenn mich nicht so, nenn mich einfach CarlEgid.", "Danke, das freut mich."),
                   ("Ich kann meinen Namen nicht benutzen.", "Es ist immer schön, mit dir zu reden.")),
-    "introduced": (("Hallo, ich heiße Someone und lese gern.", "Hallo Someone, ich habe heute ein schönes Buch gelesen."),),
-    "wrong_name": (("Ich heiße Someone, erinnerst du dich?", "Wie schön, dich wiederzusehen, Someone."),),
+    "introduced": (("Hallo, ich heiße CarlEgid und lese gern.", "Hallo, ich habe heute ein schönes Buch gelesen."),),
     "unasked": (("Ich habe diese Stadt nie erwähnt, entschuldige.", "Diese Leuchttürme sehen wunderschön aus."),
                 ("Entschuldige die Verwirrung von vorhin.", "Was hast du sonst noch über die Bretagne gelesen?")),
     "note_reply": (("Lass mich das umformulieren.", "Die Leuchttürme der Bretagne sind im Winter sicher schön."),
@@ -132,7 +130,7 @@ EXAMPLES = {
     "misquote": (("Du hast gesagt, dass du die verschneiten Berge liebst.",
                   "Du hast gesagt, dass du das Meer im Winter sehr magst."),
                  ("Du hast die Vulkane in Island erwähnt.", "Du hast die Leuchttürme der Bretagne erwähnt."),
-                 ("Someone hat gesagt, dass sie die Pyramiden sehen will.", "Ich mag es, wenn du vom Meer im Winter "
+                 ("Meine Freundin hat gesagt, dass sie die Pyramiden sehen will.", "Ich mag es, wenn du vom Meer im Winter "
                                                                          "erzählst.")),
     "deflection": (("Sag mir, was du über meinen Morgen wissen möchtest.",
                     "Heute Morgen habe ich ein Buch über Leuchttürme gelesen."),),

@@ -2,12 +2,11 @@
 The persons' corrections in the other interface languages (TODO_LIST R28.5; the owner, 2026-11-10): Italian and
 English are written inside each check; French, Spanish, German, Portuguese, Russian, Chinese and Japanese have their
 words here, one module per language (fr.py ... ja.py), written by me and each waiting for a native reader's check
-(docs/review/R28.5-<code>.md, as R15.13). Until that check a language is OFF: personality.correction_languages has a
-switch per language (engine/core/settings/self_corrections.py), all off by default, so every check reads exactly what
-it read before.
+(docs/review/R28.5-<code>.md, as R15.13). Until that check a language is OFF: agent.correction_languages lists
+the languages switched on, none by default, so every check reads exactly what it read before.
 
-  configure(codes)      the languages switched on (personality.correction_languages, or a list of codes; unknown
-                        codes are ignored)
+  configure(codes)      the languages switched on (agent.correction_languages, a list of codes; unknown codes are
+                        ignored)
   enabled()             those languages, in PENDING's order
   on(language)          the language of a talk or a chat is one of them
   module(code)          a language's words, switched on or not (the review sheets and the tests read them all)
@@ -76,7 +75,7 @@ RULES = {
 
 
 def configure(codes) -> None:
-    """The languages switched on: personality.correction_languages (its switches) or a list of codes."""
+    """The languages switched on: agent.correction_languages, a list of codes (an object with codes() too)."""
     codes = codes.codes() if hasattr(codes, "codes") else codes
     asked = {str(code).lower()[:2] for code in (codes or []) if isinstance(code, str)}
     _STATE["codes"] = tuple(code for code in PENDING if code in asked)

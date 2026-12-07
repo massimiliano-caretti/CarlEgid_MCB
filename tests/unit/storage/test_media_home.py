@@ -117,19 +117,17 @@ def test_a_users_voices_in_his_accounts_media_folder_and_old_ones_still_found(da
     assert voice_store.folder(data, user) == account / "media" / "voices" / user        # a new one: his account
 
 
-def test_the_avatars_heads_are_hers_and_his_and_the_old_place_is_still_read(data, monkeypatch):
+def test_the_avatars_heads_are_carlegids_and_the_old_place_is_still_read(data, monkeypatch):
     from engine.integrations import avatar_faces, avatar_instance
 
-    monkeypatch.setattr(persons, "MAIN", PERSON)
-    hers = avatar_instance.folders({}, data)
-    his = avatar_instance.folders({}, data, avatar_faces.CarlEgid)
-    assert hers["storage"] == (_home(data) / "media" / "avatar" / "heads").resolve()
-    assert his["storage"] == (data / "CARLEGID_SYSTEM" / "media" / "avatar" / "heads").resolve()
+    monkeypatch.setattr(persons, "MAIN", PERSON)                  # a person's folder exists: the avatar stays CarlEgid's
+    where = avatar_instance.folders({}, data)
+    assert where["storage"] == (data / "CARLEGID_SYSTEM" / "media" / "avatar" / "heads").resolve()
     old = data / "avatar_photo" / "heads"
     old.mkdir(parents=True)
-    (old / avatar_faces.RESTORED_HEAD).write_bytes(b"head")
+    (old / avatar_faces.HEAD_FILE).write_bytes(b"head")
     settings = SimpleNamespace(paths=SimpleNamespace(data_dir=data), integrations={"avatar_photo": {"enabled": True}})
-    assert avatar_faces.head_file(settings, avatar_faces.PERSON) == (old / avatar_faces.RESTORED_HEAD).resolve()
+    assert avatar_faces.head_file(settings) == (old / avatar_faces.HEAD_FILE).resolve()
 
 
 def test_the_access_checks_know_the_new_places(data):

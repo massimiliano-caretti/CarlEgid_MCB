@@ -95,7 +95,7 @@ def test_the_measurement_waits_for_the_turn(data, isolated_settings, tmp_path):
             return ["c1"] if self.asked <= 2 else []
 
     isolated_settings.comfyui.root_dir = tmp_path / "comfy"
-    services = type("Services", (), {"settings": isolated_settings, "household": None, "personality": None})()
+    services = type("Services", (), {"settings": isolated_settings})()
 
     async def collect():
         return [json.loads(chunk[6:]) async for chunk in cache_cleanup.size_events(services, Runner(), wait_s=0.01)]

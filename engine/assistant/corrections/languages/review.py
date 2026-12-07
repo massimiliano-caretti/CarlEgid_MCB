@@ -86,15 +86,15 @@ def render(code: str) -> str:
     context = words.CONTEXT
     lines = [f"# R28.5 — the persons' corrections in {name}: the native reader's check", "",
              "Written by me, a lower bound, never yet read by a native speaker. The language stays OFF "
-             f"(`personality.correction_languages.{code}: false`) until a native reader has ticked every box below "
+             f"(`{code}` not in `agent.correction_languages`) until a native reader has ticked every box below "
              "(TODO_LIST R28.5, as R15.13). Generated from `engine/assistant/corrections/languages/"
              f"{code}.py` by `python scripts/dev/correction_review.py`: write the fixes there, never here.", "",
              "How to read it: each correction gives its words (phrases separated by \"·\"; a final \"*\" = any "
              "ending; {name} = her friend's name), what is never caught, its note to the model and invented "
              "sentences: on the left what is caught, on the right its corrected wording, which passes. Tick the box "
              "when the words are correct, natural and enough; write what is wrong or missing on the \"Note:\" line.",
-             "", f"The talk of the examples: two friends, {context['me']} speaking to {context['friend']}, who has "
-             f"just said: \"{context['friend_said']}\"", ""]
+             "", "The talk of the examples: two friends, one speaking to the other, who has just said: "
+             f"\"{context['friend_said']}\"", ""]
     shown = [section for section in SECTIONS if section[0] != "formal_you" or "formal_you" in words.WORDS
              or "formal_you" in getattr(words, "REMARKS", {})]
     shown = [section for section in shown if section[0] not in ("function", "script") or section[0] in words.WORDS]

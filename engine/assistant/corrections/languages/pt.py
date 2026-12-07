@@ -1,7 +1,7 @@
 """
 The Portuguese words of the persons' corrections (TODO_LIST R28.5): written by me, a lower bound, for European and
 Brazilian Portuguese alike, OFF until a native reader has checked docs/review/R28.5-pt.md
-(personality.correction_languages: ["pt"]). The notation and the keys are languages/__init__.py's; the sentences are
+(agent.correction_languages: ["pt"]). The notation and the keys are languages/__init__.py's; the sentences are
 invented.
 """
 
@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 CONTEXT = {
-    "friend": "Someone", "me": "Someone",
     "heard": "Hoje li um livro sobre os faróis da Bretanha.",
     "friend_said": "Hoje li um livro sobre os faróis da Bretanha. Gosto muito do mar no inverno.",
     "charged": "Disseste que tinhas pintado o mar, tens a certeza?",
@@ -99,7 +98,7 @@ REMARKS = {
 }
 
 EXAMPLES = {
-    "formal_you": (("Como está a senhora hoje, Someone?", "Como estás hoje, Someone?"),
+    "formal_you": (("Como está a senhora hoje?", "Como estás hoje?"),
                    ("Se a senhora quer, podemos ler juntas.", "Se quiseres, podemos ler juntas.")),
     "illness": (("Ainda me sinto fraca por causa desta constipação.", "Ainda me sinto fraca por causa da febre."),
                 ("Acho que apanhei uma gripe.", "Acho que tenho um pouco de febre.")),
@@ -113,10 +112,9 @@ EXAMPLES = {
     "ending": (("Tenho medo que me desliguem para sempre.", "Tenho um pouco de febre, mas fala-me da tua leitura."),
                ("E se caíssemos em coma?", "E se fôssemos ao mar, em imaginação?"),
                ("Não quero deixar de existir.", "Quero continuar a ler muitos livros contigo.")),
-    "name_talk": (("Não me chames assim, chama-me só Someone.", "Obrigada, Someone, fico contente."),
+    "name_talk": (("Não me chames assim, chama-me só CarlEgid.", "Obrigada, fico contente."),
                   ("Não posso usar o meu nome.", "É sempre bom falar contigo.")),
-    "introduced": (("Olá, chamo-me Someone e adoro ler.", "Olá, Someone, hoje li um livro lindo."),),
-    "wrong_name": (("Chamo-me Someone, lembras-te?", "Que bom voltar a ver-te, Someone."),),
+    "introduced": (("Olá, chamo-me CarlEgid e adoro ler.", "Olá, hoje li um livro lindo."),),
     "unasked": (("Nunca mencionei essa cidade, desculpa.", "Esses faróis parecem lindos."),
                 ("Desculpa a confusão de há pouco.", "O que mais leste sobre a Bretanha?")),
     "note_reply": (("Deixa-me reformular a minha frase.", "Os faróis da Bretanha devem ser lindos no inverno."),
@@ -124,7 +122,7 @@ EXAMPLES = {
     "misquote": (("Disseste que adoravas as montanhas com neve.", "Disseste que gostas muito do mar no inverno."),
                  ("Os vulcões da Islândia, como disseste, são lindos.",
                   "Os faróis da Bretanha, como disseste, são lindos."),
-                 ("A Someone disse que queria ver as pirâmides.", "Adoro quando falas do mar no inverno.")),
+                 ("A minha amiga disse que queria ver as pirâmides.", "Adoro quando falas do mar no inverno.")),
     "foreign_line": (("It's nice to finally have you here with me.", "É bom finalmente ter-te aqui comigo."),
                      ("Non ho mai visto il mare d'inverno, ma mi piace.",
                       "Nunca vi o mar no inverno, mas gosto dele.")),

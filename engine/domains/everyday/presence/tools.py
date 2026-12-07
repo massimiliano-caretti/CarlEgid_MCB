@@ -238,9 +238,6 @@ class PresenceVoiceToneTool(_PresenceTool):
                   "computed_by": "Praat (parselmouth)", "at": datetime.now().astimezone().isoformat(timespec="seconds")}
         if arguments.get("add_to_baseline"):
             result["baseline_samples_now"] = baseline.add(measures)
-        if getattr(getattr(app_settings, "personality", None), "person_appraisal", False):   # R15.5 (c)
-            from engine.domains.everyday.presence import person_reading     # the voice's cue fused with the text's
-            person_reading.voice_heard(user_key(context.user_id), result)
         return ToolResult(_json(result))
 
 

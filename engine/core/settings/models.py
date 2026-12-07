@@ -291,3 +291,4 @@ class VirtualContextSettings:
     embeddings: bool = True                  # hybrid search (BM25 alone when the embedding model would evict)
     embed_batch: int = 16
     index_max_lines: int = 10                # lines of the session index (older blocks are merged)
+    situation_model: bool = False            # opt-in (R15.1, engine/agents/virtual_context/situation.py): the situation model of a personal chat by rules - key facts, goals, promises and open questions kept outside the lossy summary; no model call; false = as before

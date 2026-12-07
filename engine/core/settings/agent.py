@@ -577,6 +577,8 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     similarity_min_words: int = 6
     similarity_max_offers: int = 2
     similarity_directive_z: float = 9.0
+    # answer checks' cue words in these languages too (fr es de pt ru zh ja, corrections/languages): [] = it, en only
+    correction_languages: list[str] = field(default_factory=list)
 
 
 @dataclass

@@ -85,12 +85,6 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
             default = (versioned.get(section) or {}).get(key)
             if default is not None and isinstance(config.get(section), dict):
                 config[section][key] = default
-    # The self's senses are this computer's devices and the owner's choices (settings.local.yaml): the versioned
-    # defaults, or a test of "the senses rest while asleep" would read the owner's microphone choices (the same for
-    # the owner's PD30 answer, network_cues_global, the turn's wait for the self, the R8.1 loops, R8.6 and R10.3 switches)
-    if isinstance(config.get("personality"), dict):
-        for key, default in (versioned.get("personality") or {}).items():   # every key: all are the owner's choices
-            config["personality"][key] = default
     # the owner's chats that talk to each other (settings.local.yaml, 2026-11-06): the versioned defaults (off), or the
     # tests of a message stored in an idle chat would see it start a turn
     if isinstance(config.get("server"), dict):
@@ -107,14 +101,14 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     # the owner's offline Wikipedia (settings.local.yaml): the versioned default (not set up), as on any other machine
     if isinstance(config.get("history"), dict):
         config["history"]["zim_path"] = (versioned.get("history") or {}).get("zim_path", "")
-    # the owner's friend SecondProfile, video analysis and cold notes (settings.local.yaml, 2026-10-27): the versioned
-    # defaults, or a heartbeat test would start SecondProfile's real MCP process
-    for section in ("second_profile", "video"):
-        config[section] = versioned.get(section) or {}
-    # the owner's personality switches (settings.local.yaml: the functions he turned on, 2026-11-07 review): the
-    # versioned defaults, so no result depends on what this machine's persons happen to have on (a minimal engine
-    # loaded 17 personality modules here and 10 elsewhere); tests of a switch turn it on themselves
-    config["personality"] = versioned.get("personality") or {}
+    # video analysis (settings.local.yaml, 2026-10-27): the versioned defaults
+    config["video"] = versioned.get("video") or {}
+    # the retired sections of the legacy profiles (friend, its older name, personality): none in the tests, whatever
+    # this machine's settings.local.yaml still holds
+    from engine.core.legacy_ids import FRIEND_SECTION
+
+    for section in (FRIEND_SECTION, "friend", "personality"):
+        config.pop(section, None)
     config.setdefault("ollama", {})["cold_drops_past_notes"] = (versioned.get("ollama") or {}).get("cold_drops_past_notes", False)
     # every-turn drop of past notes (2026-11-05, on in the versioned settings): off in tests, whose prompts and prefix
     # checks are written for the window's block policy; tests/unit/llm/context/test_cold_notes.py covers it

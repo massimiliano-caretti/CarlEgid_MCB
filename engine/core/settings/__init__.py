@@ -41,19 +41,11 @@ from engine.core.settings.data import (
     MemorySettings,
     StorageSettings,
 )
-from engine.core.settings.self_art import ArtSettings
 from engine.core.settings.features import FeaturesSettings  # noqa: F401
 from engine.core.settings.performance import PerformanceSettings, TelemetrySettings  # noqa: F401
 from engine.core.settings.everyday import (
-    EvaluationSettings,
     HistorySettings,
-    OpinionsSettings,
-    PersonalitySettings,
-    PlaySettings,
     PresenceSettings,
-    ReadingSettings,
-    RetentionSettings,
-    SleepArchitectureSettings,
     WritingSettings,
 )
 from engine.core.settings.domain_agents import (
@@ -73,18 +65,6 @@ from engine.core.settings.domain_agents import (
     _default_emergency_numbers,
     _default_staples,
 )
-from engine.core.settings.imagination import CreativitySettings, DreamsSettings
-from engine.core.settings.self_story import StorySettings
-from engine.core.settings.self_relation import RelationSettings
-from engine.core.settings.self_inquiry import InquirySettings
-from engine.core.settings.self_emotions import EmotionsSettings
-from engine.core.settings.self_voice import VoiceSettings
-from engine.core.settings.self_others import OthersSettings
-from engine.core.settings.self_cycles import CyclesSettings
-from engine.core.settings.self_concepts import ConceptsSettings
-from engine.core.settings.self_perception import PerceptionSettings
-from engine.core.settings.self_reflection import ReflectionSettings
-from engine.core.settings.friend import FriendSettings
 from engine.core.settings.formats import (
     CadSettings,
     DiagramsSettings,

@@ -1,7 +1,6 @@
 """
-The owner's person as her animated photograph (engine/integrations/avatar_photo.py): her face from her own state (named
-emotion and intensity, else core affect), bounded, neutral when asleep or off; off by default; the avatar app not running
-changes nothing (no exception); owner-only routes.
+CarlEgid's animated photograph (engine/integrations/avatar_photo.py): off by default; the avatar app not running
+changes nothing (no exception); owner-only routes; the mouth, the mode and the gaze buttons.
 """
 
 from __future__ import annotations
@@ -11,30 +10,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from engine.integrations import avatar_photo
-
-
-def _status(name="", intensity=0.0, valence=0.0, on=True, asleep=False):
-    return {"on": on, "clock": {"asleep": asleep},
-            "mind": {"affect": {"valence": valence, "emotion": {"name": name, "intensity": intensity}}}}
-
-
-def test_her_named_emotion_is_her_face_in_proportion():
-    assert avatar_photo.weights(_status("joy", 0.5)) == {"happy": 0.5}
-    assert avatar_photo.weights(_status("dejection", 0.388)) == {"sad": 0.31}
-    strong = avatar_photo.weights(_status("sadness", 1.0))
-    assert strong == {"sad": avatar_photo.MAX_WEIGHT}                       # never more than her state, capped
-    faint = avatar_photo.weights(_status("fear", 0.05))
-    assert faint["fear"] == round(0.8 * avatar_photo.MIN_SHOWN, 3)          # still visible
-    assert set(avatar_photo.weights(_status("frustration", 0.6))) == {"angry", "sad"}
-
-
-def test_without_a_category_core_affect_alone_and_neutral_when_asleep_or_off():
-    assert avatar_photo.weights(_status("", 0.0, valence=0.4)) == {"happy": 0.4}
-    assert avatar_photo.weights(_status("", 0.0, valence=-0.3)) == {"sad": 0.3}
-    assert avatar_photo.weights(_status("", 0.0, valence=0.05)) == {"neutral": 1.0}
-    assert avatar_photo.weights(_status("calm", 0.4, valence=0.3)) == {"neutral": 1.0}   # calm: her resting face
-    assert avatar_photo.weights(_status("joy", 0.9, asleep=True)) == {"neutral": 1.0}
-    assert avatar_photo.weights(_status("joy", 0.9, on=False)) == {"neutral": 1.0}
 
 
 def test_off_by_default_and_an_absent_avatar_app_is_not_an_error(monkeypatch):
@@ -61,17 +36,6 @@ def test_the_routes_are_the_owners_only():
     assert {route.path for route in routes.router.routes} == {
         "/api/avatar-photo", "/api/avatar-photo/expression", "/api/avatar-photo/speech", "/api/avatar-photo/mode",
         "/api/avatar-photo/gaze", "/api/avatar-photo/look"}
-
-
-def test_her_own_faces_and_her_body_tired_or_feverish():
-    assert set(avatar_photo.FACES) == {"fear", "tenderness", "tired", "fever", "social_smile", "thoughtful"}
-    assert avatar_photo.weights(_status("fear", 0.5)) == {"fear": 0.4, "surprise": 0.1}
-    tired = {**_status("joy", 0.5), "clock": {"asleep": False, "alertness": 0.2}}
-    assert avatar_photo.weights(tired) == {"happy": 0.5, "tired": 0.4}
-    feverish = {**_status("", 0.0), "body": {"needs": {"cooling": 0.8}}}
-    assert avatar_photo.weights(feverish) == {"fever": 0.6}                    # a fever, never "heat"
-    groggy = {**_status(""), "clock": {"asleep": False, "groggy": True}}
-    assert avatar_photo.weights(groggy) == {"tired": 0.6}
 
 
 def test_the_mouth_follows_her_levels_else_talks_and_stops_with_her_voice(monkeypatch):

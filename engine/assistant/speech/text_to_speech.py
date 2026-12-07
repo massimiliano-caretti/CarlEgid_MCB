@@ -162,8 +162,7 @@ class TextToSpeech:
         clean_text = lexicon().spoken(clean_text, language, kokoro_engine(voice_code))
         return self._kokoro_wav(clean_text, voice_code, speed, pitch)
 
-    def _kokoro_wav(self, text: str, code: str, speed: float, pitch: float, timed: bool = False,
-                    prosody=None) -> bytes:
+    def _kokoro_wav(self, text: str, code: str, speed: float, pitch: float, timed: bool = False) -> bytes:
         worker = self._kokoro()
         if timed and hasattr(worker, "synthesize_timed"):
             audio, timings = worker.synthesize_timed(text, code, speed / pitch, timings=True)
@@ -171,8 +170,7 @@ class TextToSpeech:
             audio, timings = worker.synthesize(text, code, speed / pitch), None
         shifted = abs(pitch - 1.0) > 0.005
         audio = shift_pitch(audio, pitch) if shifted else audio
-        audio, cut = _shaped(audio, prosody)
-        self._note_timings(audio, timings, pitch if shifted else 1.0, cut)
+        self._note_timings(audio, timings, pitch if shifted else 1.0)
         return audio
 
     def _kokoro(self):
@@ -249,7 +247,7 @@ class TextToSpeech:
         return KOKORO_LANGUAGES.get(code[0]) if code else None
 
     def synthesize(self, text: str, voice_name: str | None = None, speed: float = 1.0, pitch: float = 1.0,
-                   phoneme_timings: bool = False, prosody=None) -> bytes:
+                   phoneme_timings: bool = False) -> bytes:
         """
         Returns a WAV file in memory (blocking operation: call it in a thread).
         speed/pitch (1 = natural, used by the voice personalities): the speed is Piper's length scale; the pitch
@@ -257,8 +255,6 @@ class TextToSpeech:
         phoneme_timings: the voice also tells when it says each phoneme, kept for the avatar's lip-sync
         (engine/integrations/lipsync/store.py): Kokoro from its worker, Piper from its patched copy
         (piper_alignment.py); the saved voices do not (their text may be aligned to the audio later).
-        prosody (R15.14, voice_prosody.py; None = as before): Piper's prosody range (noise_scale) and, for every
-        voice, the onset / trailing silence and the gain of the moment; speed and pitch come in already shaped.
         """
         name = self.resolve_voice(voice_name)
         language = self._voice_language(name)
@@ -269,14 +265,14 @@ class TextToSpeech:
         if kokoro_code and name not in self._settings.tts_voices:
             # Kokoro sets the tempo itself; the pitch shift also speeds it up by `pitch`: compensated in the tempo
             clean_text = lexicon().spoken(clean_text, language, kokoro_engine(kokoro_code))
-            return self._kokoro_wav(clean_text, kokoro_code, speed, pitch, phoneme_timings, prosody)
+            return self._kokoro_wav(clean_text, kokoro_code, speed, pitch, phoneme_timings)
         aligned = self._aligned_voice(name) if phoneme_timings else None
         voice = aligned or self._load_voice(name)
         clean_text = lexicon().spoken(clean_text, language, piper_engine(voice))
         buffer = io.BytesIO()
         alignments = None
         with wave.open(buffer, "wb") as wav_file:
-            config = self._synthesis_config(voice, speed, pitch, getattr(prosody, "variation", 1.0))
+            config = self._synthesis_config(voice, speed, pitch)
             if aligned is not None:                       # the same voice, also telling each phoneme's length
                 alignments = voice.synthesize_wav(clean_text, wav_file, syn_config=config, include_alignments=True)
             elif hasattr(voice, "synthesize_wav"):          # piper-tts >= 1.3
@@ -286,11 +282,10 @@ class TextToSpeech:
         audio = buffer.getvalue()
         shifted = abs(pitch - 1.0) > 0.005
         audio = shift_pitch(audio, pitch) if shifted else audio
-        audio, cut = _shaped(audio, prosody)
         if alignments:
             from engine.assistant.speech.piper_alignment import timings
 
-            self._note_timings(audio, timings(alignments, voice.config.sample_rate), pitch if shifted else 1.0, cut)
+            self._note_timings(audio, timings(alignments, voice.config.sample_rate), pitch if shifted else 1.0)
         return audio
 
     def prepare_aligned(self):
@@ -335,43 +330,28 @@ class TextToSpeech:
         return loaded
 
     @staticmethod
-    def _note_timings(audio: bytes, timings: dict | None, pitch: float, cut: float = 0.0) -> None:
-        """A voice's phoneme timings kept for the avatar's mouth; the pitch shift plays it `pitch` times faster, and
-        `cut` seconds of leading silence were removed (voice_prosody.shape)."""
+    def _note_timings(audio: bytes, timings: dict | None, pitch: float) -> None:
+        """A voice's phoneme timings kept for the avatar's mouth; the pitch shift plays it `pitch` times faster."""
         if not timings:
             return
         from engine.integrations.lipsync import store
 
         scale = 1.0 / pitch
-        start = timings.get("start", 0.0) * scale - cut
+        start = timings.get("start", 0.0) * scale
         store.note_timings(audio, {"phonemes": timings["phonemes"], "start": start,
                                    "durations": [d * scale for d in timings["durations"]]})
 
     @staticmethod
-    def _synthesis_config(voice, speed: float, pitch: float, variation: float = 1.0):
-        """Piper settings for a speed/pitch other than the natural ones (None = the voice defaults); `variation`
-        scales noise_scale, the variance of the voice's prosody (how much its pitch and energy vary, R15.14)."""
-        varied = abs((variation or 1.0) - 1.0) >= 0.005
-        if abs(speed - 1.0) < 0.005 and abs(pitch - 1.0) < 0.005 and not varied:
+    def _synthesis_config(voice, speed: float, pitch: float):
+        """Piper settings for a speed/pitch other than the natural ones (None = the voice defaults)."""
+        if abs(speed - 1.0) < 0.005 and abs(pitch - 1.0) < 0.005:
             return None
         try:
             from piper.config import SynthesisConfig
         except ImportError:
             return None
         base = getattr(getattr(voice, "config", None), "length_scale", None) or 1.0
-        if not varied:
-            return SynthesisConfig(length_scale=base * pitch / speed)
-        noise = getattr(getattr(voice, "config", None), "noise_scale", None) or 0.667     # Piper's own default
-        return SynthesisConfig(length_scale=base * pitch / speed, noise_scale=noise * variation)
-
-
-def _shaped(audio: bytes, prosody) -> tuple[bytes, float]:
-    """The clip with the moment's pauses and gain (voice_prosody.shape); unchanged without a prosody."""
-    if prosody is None:
-        return audio, 0.0
-    from engine.assistant.speech.voice_prosody import shape
-
-    return shape(audio, prosody)
+        return SynthesisConfig(length_scale=base * pitch / speed)
 
 
 def shift_pitch(wav_bytes: bytes, factor: float) -> bytes:

@@ -22,7 +22,7 @@ class AvatarPhotoView(Contract):
     has_3d: bool
     gaze: str                    # ahead | pointer | face
     webcams: list[dict[str, Any]]
-    who: str = "person"          # whose face: person (her self on) | carlegid (off: avatar_faces.py)
+    who: str = "carlegid"        # whose face: always CarlEgid's (avatar_faces.py; the interface reads it)
 
 
 class AvatarExpression(Contract):
@@ -57,7 +57,7 @@ class CompanionAsked(Contract):
 
 
 class Persona(Contract):
-    """A voice persona (engine/assistant/style/personas.py Persona.to_dict); the default one may carry its person."""
+    """A voice persona (engine/assistant/style/personas.py Persona.to_dict): a voice and style preset."""
 
     id: str
     label: str

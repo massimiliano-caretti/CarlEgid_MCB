@@ -5,8 +5,8 @@ Live 2026-11-06 (qwen3-vl:8b): asked for a drawing of hers, she offered as her o
 generate_image had made for the owner; on 2026-10-25, asked to show one of her drawings, she gave a photo of herself.
 Her gallery holds no drawing or painting. Pictures OF her, her own art and the photos she takes are three things.
 
-THE RULE: the person asks about drawings or paintings (ASK), the answer says she drew or painted one (DREW), her
-gallery holds none (no work of medium "drawing") and no image was made in this turn (a picture asked and drawn now is
+THE RULE: the person asks about drawings or paintings (ASK), the answer says she drew or painted one (DREW) and no
+image was made in this turn (there is no gallery of her own) (a picture asked and drawn now is
 hers to call a drawing: 2026-10-05, "mi disegni un triangolo"). Measured over her answers to the 11 questions about
 drawings: 3 say she drew one, the two live errors above and the triangle drawn in its turn. One rewrite.
 """
@@ -27,12 +27,6 @@ NOTE = ("[System note] You have never drawn or painted anything: your gallery ho
         "what your works really are (your note lists them).")
 
 
-def drawings(loop: Any) -> int:
-    runtime = getattr(getattr(loop, "_services", None), "personality", None)
-    gallery = getattr(getattr(getattr(runtime, "mind", None), "art", None), "gallery", None) or []
-    return sum(1 for work in gallery if isinstance(work, dict) and work.get("medium") == "drawing")
-
-
 def made_image(loop: Any) -> bool:
     names = [str(item.get("path") or item.get("name") or "").lower() for item in getattr(loop, "produced_files", [])
              or [] if isinstance(item, dict)]
@@ -47,9 +41,9 @@ def note(loop: Any, text: str) -> str:
     agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
     if not getattr(agent, "answer_art_kind_check", False) or not applies(loop):
         return ""
-    if not (ASK.search(request_of(loop)) and DREW.search(text or "")) or drawings(loop) or made_image(loop):
+    if not (ASK.search(request_of(loop)) and DREW.search(text or "")) or made_image(loop):
         return ""
     return NOTE
 
 
-__all__ = ["ASK", "DREW", "NOTE", "drawings", "made_image", "note"]
+__all__ = ["ASK", "DREW", "NOTE", "made_image", "note"]

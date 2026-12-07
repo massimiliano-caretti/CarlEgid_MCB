@@ -21,7 +21,6 @@ from engine.core.settings.features import FeaturesSettings
 from engine.core.settings.performance import PerformanceSettings, TelemetrySettings
 from engine.core.settings.everyday import (
     HistorySettings,
-    PersonalitySettings,
     PresenceSettings,
     WritingSettings,
 )
@@ -40,7 +39,6 @@ from engine.core.settings.domain_agents import (
     TranslationSettings,
     TravelSettings,
 )
-from engine.core.settings.friend import FriendSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.formats import (
     CadSettings,
@@ -321,7 +319,6 @@ def _construct_settings(raw: dict) -> Settings:
         tools=ToolsSettings(**_section(raw, "tools")),
         subtitles=SubtitleSettings(**_section(raw, "subtitles")),
         video=VideoSettings(**_section(raw, "video")),
-        friend=FriendSettings(**_section(raw, "friend")),
         pim=PimSettings(**_section(raw, "pim")),
         health=HealthSettings(**_section(raw, "health")),
         signatures=SignaturesSettings(**_section(raw, "signatures")),
@@ -366,7 +363,6 @@ def _construct_settings(raw: dict) -> Settings:
         translation=TranslationSettings(**_section(raw, "translation")),
         academic=AcademicSettings(**_section(raw, "academic")),
         presence=PresenceSettings(**_section(raw, "presence")),
-        personality=PersonalitySettings(**_section(raw, "personality")),
         biology=BiologySettings(**_section(raw, "biology")),
         socialscience=SocialScienceSettings(**_section(raw, "socialscience")),
         music=MusicSettings(**_section(raw, "music")),

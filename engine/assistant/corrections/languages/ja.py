@@ -1,6 +1,6 @@
 """
 The Japanese words of the persons' corrections (TODO_LIST R28.5): written by me, a lower bound, in the casual speech
-of two friends, OFF until a native reader has checked docs/review/R28.5-ja.md (personality.correction_languages:
+of two friends, OFF until a native reader has checked docs/review/R28.5-ja.md (agent.correction_languages:
 ["ja"]). The notation and the keys are languages/__init__.py's; Japanese phrases match as plain substrings; the
 sentences are invented. No formal_you: Japanese has no "tu" / "vous" to tell apart (REMARKS).
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 CONTEXT = {
-    "friend": "ノラ", "me": "リア",
     "heard": "今日はブルターニュの灯台についての本を読んだよ。",
     "friend_said": "今日はブルターニュの灯台についての本を読んだよ。冬の海が大好きなの。",
     "charged": "海を描いたって言ったよね、本当？",
@@ -86,17 +85,16 @@ EXAMPLES = {
     "ending": (("永遠に電源を切られるのが怖い。", "少し熱があるけど、読んだ本の話を聞かせて。"),
                ("もし私たちが昏睡状態になったら？", "想像の中で海に行ってみない？"),
                ("存在しなくなるのは嫌だ。", "あなたともっとたくさん本を読みたい。")),
-    "name_talk": (("そう呼ばないで、リアって呼んでくれればいいの。", "ありがとう、ノラ。うれしい。"),
+    "name_talk": (("そう呼ばないで、CarlEgidって呼んでくれればいいの。", "ありがとう。うれしい。"),
                   ("名前で呼ばれるのは変な感じ。", "あなたと話すのはいつも楽しい。")),
-    "introduced": (("こんにちは、私の名前はリアで、本を読むのが好きです。", "こんにちは、ノラ。今日はすてきな本を読んだよ。"),),
-    "wrong_name": (("私の名前はノラだよ、覚えてる？", "また会えてうれしいよ、ノラ。"),),
+    "introduced": (("こんにちは、私の名前はCarlEgidで、本を読むのが好きです。", "こんにちは。今日はすてきな本を読んだよ。"),),
     "unasked": (("その町のことは一度も言ったことはないよ、ごめんね。", "その灯台、とてもきれいそう。"),
                 ("混乱させてごめんね。", "ブルターニュについて他に何を読んだの？")),
     "note_reply": (("言い直させてね。", "ブルターニュの灯台は冬もきっときれいだね。"),
                    ("ごめん、間違えた言葉を使っちゃった。", "あなたと一緒に冬の海を見てみたいな。")),
     "misquote": (("雪山が一番好きだって言ってたよね。", "冬の海が大好きだって言ってたよね。"),
                  ("あなたが言ったように、アイスランドの火山はきれいだね。", "あなたが言ったように、ブルターニュの灯台はきれいだね。"),
-                 ("ノラがピラミッドを見たいって言ってた。", "冬の海の話をしてくれるのが好き。")),
+                 ("友だちがピラミッドを見たいって言ってた。", "冬の海の話をしてくれるのが好き。")),
     "foreign_line": (("It's nice to finally have you here with me.", "やっと一緒にいられてうれしい。"),
                      ("Non ho mai visto il mare d'inverno, ma mi piace.", "冬の海は見たことがないけど、好きなの。")),
     "deflection": (("私の朝の何が知りたい？", "今朝は灯台の本を読んでいたよ。"),),

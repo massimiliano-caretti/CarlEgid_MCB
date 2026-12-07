@@ -1,5 +1,5 @@
 """
-The SITUATION MODEL of a personal conversation (TODO_PERSONALITY R15.1, setting personality.situation_model, OFF by
+The SITUATION MODEL of a personal conversation (TODO_PERSONALITY R15.1, setting virtual_context.situation_model, OFF by
 default: off, nothing here runs and every prompt, note and saved state is byte-identical).
 
 WHY
@@ -360,7 +360,7 @@ def counts(situation: Situation) -> dict:
 # -- the product's side --------------------------------------------------------------------------------------------
 
 def enabled(settings: Any) -> bool:
-    return bool(getattr(getattr(settings, "personality", None), SETTING, False))
+    return bool(getattr(getattr(settings, "virtual_context", None), SETTING, False))
 
 
 def applies(settings: Any, request: Any, coding: bool, plan: bool) -> bool:

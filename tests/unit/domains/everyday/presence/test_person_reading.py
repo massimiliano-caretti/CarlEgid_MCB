@@ -159,7 +159,7 @@ def test_the_voice_reading_is_fresh_for_a_while_and_keeps_labels_only():
     assert "90.0" not in json.dumps(reading._voice)
 
 
-def test_the_voice_tone_tool_hands_its_reading_over_only_with_the_setting_on(services, tmp_path, monkeypatch):
+def test_the_voice_tone_tool_keeps_no_reading_of_the_person(services, tmp_path, monkeypatch):
     import asyncio
 
     from engine.domains.everyday.presence import tone
@@ -178,7 +178,5 @@ def test_the_voice_tone_tool_hands_its_reading_over_only_with_the_setting_on(ser
         {"reads_as": "lower pitch"}, {"reads_as": "slower speech"}], "style": ""})
     monkeypatch.setattr(reading, "_voice", {})
     assert asyncio.run(PresenceVoiceToneTool().run({"path": str(clip)}, context)).ok
-    assert reading._voice == {}                                        # personality.person_appraisal off
-    services.settings.personality.person_appraisal = True
-    assert asyncio.run(PresenceVoiceToneTool().run({"path": str(clip)}, context)).ok
-    assert reading.voice_now(user_key(context.user_id)) == {"tired": reading.VOICE_CUE}
+    assert reading._voice == {}                                        # nothing kept: no self reads it
+    assert reading.voice_now(user_key(context.user_id)) == {}

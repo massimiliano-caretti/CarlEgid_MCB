@@ -15,7 +15,6 @@ from engine.core.settings.features import FeaturesSettings
 from engine.core.settings.performance import PerformanceSettings, TelemetrySettings
 from engine.core.settings.everyday import (
     HistorySettings,
-    PersonalitySettings,
     PresenceSettings,
     WritingSettings,
 )
@@ -34,7 +33,6 @@ from engine.core.settings.domain_agents import (
     TranslationSettings,
     TravelSettings,
 )
-from engine.core.settings.friend import FriendSettings
 from engine.core.settings.formats import (
     CadSettings,
     DiagramsSettings,
@@ -347,7 +345,6 @@ class Settings:
     tools: ToolsSettings = field(default_factory=ToolsSettings)
     subtitles: SubtitleSettings = field(default_factory=SubtitleSettings)
     video: VideoSettings = field(default_factory=VideoSettings)
-    friend: FriendSettings = field(default_factory=FriendSettings)
     pim: PimSettings = field(default_factory=PimSettings)
     health: HealthSettings = field(default_factory=HealthSettings)
     signatures: SignaturesSettings = field(default_factory=SignaturesSettings)
@@ -392,7 +389,6 @@ class Settings:
     translation: TranslationSettings = field(default_factory=TranslationSettings)
     academic: AcademicSettings = field(default_factory=AcademicSettings)
     presence: PresenceSettings = field(default_factory=PresenceSettings)
-    personality: PersonalitySettings = field(default_factory=PersonalitySettings)
     biology: BiologySettings = field(default_factory=BiologySettings)
     socialscience: SocialScienceSettings = field(default_factory=SocialScienceSettings)
     music: MusicSettings = field(default_factory=MusicSettings)

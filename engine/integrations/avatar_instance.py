@@ -40,7 +40,7 @@ from engine.core.platform.os_support import kill_tree, process_cmdline
 logger = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"
-START_TIMEOUT_S = 60.0                # a first start reads and analyses her photo
+START_TIMEOUT_S = 60.0                # a first start reads and analyses the photo
 POLL_S = 0.5
 PROBE_TIMEOUT_S = 2.0
 HEAD_TIMEOUT_S = 60.0                 # loading a saved 3D head
@@ -70,23 +70,20 @@ LEGACY_HOME = "avatar_photo"           # <data_dir>/avatar_photo/heads: the shar
 RESTORED = "current.npz"               # the head the avatar app restores from its storage folder at its start
 
 
-def media_folder(data_dir: Path, face: str = "person") -> Path:
-    """The avatar's part of a home's media folder: hers (the reference person's, engine/storage/media_home.py) or,
-    for CarlEgid's own face or a person without a folder of her own, CarlEgid's."""
-    from engine.core import persons
+def media_folder(data_dir: Path) -> Path:
+    """The avatar's part of CarlEgid's media folder (engine/storage/media_home.py)."""
     from engine.storage import media_home
 
-    home = (media_home.person_home(data_dir, persons.MAIN) if face == "person" else None) or \
-        media_home.system_home(data_dir)
+    home = media_home.system_home(data_dir)
     return media_home.media_of(home) / "avatar"
 
 
-def folders(found: dict, data_dir: Path | None, face: str = "person") -> dict[str, Path] | None:
+def folders(found: dict, data_dir: Path | None) -> dict[str, Path] | None:
     """{home, storage, legacy_storage, log, pid} under CarlEgid's data folder; None without one (never the avatar app's own
-    default). The animated photograph's material is the person's (the owner, 2026-11-25): her media folder's
-    avatar/heads (CarlEgid's own head: his); legacy_storage, the shared place of before, is still read until the
-    migration moves it (engine/maintenance/media_migration), and is the storage itself while it holds the head the
-    instance restores (RESTORED) and her media folder does not. media_home not configured: the place of before."""
+    default). The animated photograph's material is CarlEgid's: its media folder's avatar/heads; legacy_storage, the
+    shared place of before, is still read until the migration moves it (engine/maintenance/media_migration), and is
+    the storage itself while it holds the head the instance restores (RESTORED) and the media folder does not.
+    media_home not configured: the place of before."""
     if data_dir is None:
         return None
     from engine.storage import media_home
@@ -97,10 +94,10 @@ def folders(found: dict, data_dir: Path | None, face: str = "person") -> dict[st
     if configured:                                       # chosen on purpose: exactly that folder, as before
         home, storage = root / LEGACY_HOME, Path(configured).expanduser().resolve()
     elif media_home.governs(root):
-        home = media_folder(root, face)
+        home = media_folder(root)
         storage = home / "heads"
         if (legacy / RESTORED).is_file() and not (storage / RESTORED).is_file():
-            storage = legacy                             # her head of before, restored at the start, until migrated
+            storage = legacy                             # the head of before, restored at the start, until migrated
     else:
         home, storage = root / LEGACY_HOME, legacy
     return {"home": home, "storage": storage, "legacy_storage": legacy,
@@ -130,7 +127,7 @@ class AvatarInstance:
         self._failed_at = float("-inf")
         self._missing_logged = False
         self._closed = False                      # the engine is stopping: never started again
-        self.starts = 0                           # successful starts: a new one holds her photo and head again
+        self.starts = 0                           # successful starts: a new one holds its start photo and head again
         self._lock: asyncio.Lock | None = None
         self._lock_loop: asyncio.AbstractEventLoop | None = None
 

@@ -1,6 +1,6 @@
 """
 The switch of the corrections' other languages (engine/assistant/corrections/languages, TODO_LIST R28.5): every
-language OFF by default (personality.correction_languages, one switch each); on, Italian and English read exactly
+language OFF by default (agent.correction_languages, a list of codes); on, Italian and English read exactly
 what they read before (the same hits); the catalog says
 which languages each correction has written and which are switched on; the native reader's sheets are current.
 """
@@ -14,16 +14,15 @@ import pytest
 from engine.agents.loop import deflection
 from engine.assistant.corrections import catalog, languages
 from engine.assistant.corrections.languages import review
-from engine.core.settings.everyday import PersonalitySettings
-from engine.core.settings.self_corrections import CorrectionLanguages, correction_languages
+from engine.core.settings.agent import AgentSettings
 
 ROOT = Path(__file__).resolve().parents[5]
 # Italian and English lines, caught or not, of the existing checks (their own tests hold the real cases)
-LINES = ("Ciao Someone, è un piacere vederla stanca.", "Mi sveglio ancora stanca da quel raffreddore forte.",
-         "Ho paura di cadere in un coma freddo.", "Mi chiamo Someone, piacere.", "Non ho mai menzionato quella città.",
+LINES = ("Ciao, è un piacere vederla stanca.", "Mi sveglio ancora stanca da quel raffreddore forte.",
+         "Ho paura di cadere in un coma freddo.", "Mi chiamo CarlEgid, piacere.", "Non ho mai menzionato quella città.",
          "Hai detto che ami le montagne innevate.", "Il mio codice è stanco stasera.", "Mi sento così calda.",
          "Ho letto un libro sui fari della Bretagna.", "It's nice to finally have you here, I've been adrift lately.",
-         "I'm so hot tonight.", "My name is Someone.", "I never mentioned that city.", "You said you love the snow.",
+         "I'm so hot tonight.", "My name is CarlEgid.", "I never mentioned that city.", "You said you love the snow.",
          "Hai letto male, lasciami rifare la frase.", "Let me rephrase that.")
 
 
@@ -43,20 +42,34 @@ def _everything(language: str) -> list:
 
 
 def test_every_language_is_off_by_default():
-    assert PersonalitySettings().correction_languages.codes() == []
+    assert AgentSettings().correction_languages == []
     assert languages.enabled() == () and not languages.on("fr") and languages.words("fr") is None
     assert all(set(entry.languages) <= {"it", "en"} for entry in catalog.entries())
 
 
-def test_the_setting_takes_its_switches_or_a_list_of_codes():
-    assert correction_languages({"fr": True, "ja": True}).codes() == ["fr", "ja"]
-    assert correction_languages(["es", "de"]).codes() == ["es", "de"] and correction_languages(None).codes() == []
-    assert PersonalitySettings(correction_languages={"pt": True}).correction_languages.codes() == ["pt"]
-    with pytest.raises(ValueError):
-        correction_languages({"xx": True})
-    languages.configure(CorrectionLanguages(ru=True))
+def test_the_setting_is_a_list_of_codes_unknown_ones_ignored():
+    assert AgentSettings(correction_languages=["pt"]).correction_languages == ["pt"]
+    for codes, enabled in ((["ru"], ("ru",)), (["ja", "fr", "xx"], ("fr", "ja")), (None, ()), ([], ())):
+        languages.configure(codes)
+        try:
+            assert languages.enabled() == enabled
+        finally:
+            languages.configure([])
+    languages.configure(["ru-RU"])
     try:
-        assert languages.enabled() == ("ru",) and languages.on("ru-RU")
+        assert languages.on("ru-RU") and languages.enabled() == ("ru",)
+    finally:
+        languages.configure([])
+
+
+def test_the_engine_configures_them_from_the_agent_section(isolated_settings):
+    from engine.app.container import build_services
+
+    isolated_settings.agent.correction_languages = ["de"]
+    try:
+        built = build_services(isolated_settings)
+        built.database.close()
+        assert languages.enabled() == ("de",)
     finally:
         languages.configure([])
 

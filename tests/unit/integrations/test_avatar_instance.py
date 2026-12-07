@@ -1,6 +1,6 @@
 """
 CarlEgid's own avatar instance (engine/integrations/avatar_instance.py): every operation goes to the private instance, never
-to the owner's studio (8765) unless an url is set on purpose; started muted with her photo, its own port and its 3D
+to the owner's studio (8765) unless an url is set on purpose; started muted with the configured photo, its own port and its 3D
 state under CarlEgid's data folder; a dead instance started again; stopped with the engine; a missing program leaves
 the drawn companion (no exception).
 """
@@ -59,9 +59,9 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(avatar_instance, "POLL_S", 0.0)
     instance = avatar_instance.AvatarInstance(spawn=spawn)
     monkeypatch.setattr(avatar_instance, "INSTANCE", instance)
-    photo = tmp_path / "main_profile.png"
+    photo = tmp_path / "configured.png"
     photo.write_bytes(b"png")
-    head = tmp_path / "pmain_head.npz"
+    head = tmp_path / "configured_head.npz"
     head.write_bytes(b"npz")
     settings = SimpleNamespace(paths=SimpleNamespace(data_dir=tmp_path / "data"), integrations={"avatar_photo": {
         "enabled": True, "photo": str(photo), "head_3d": str(head)}})
@@ -95,7 +95,7 @@ def test_the_versioned_defaults_never_point_at_the_studio():
 # The lifecycle: start, restart, stop
 # --------------------------------------------------------------------------- #
 
-def test_started_muted_with_her_photo_its_port_and_carlegids_own_storage(world):
+def test_started_muted_with_the_photo_its_port_and_carlegids_own_storage(world):
     assert asyncio.run(avatar_photo.ready(world.settings))
     (process,) = world.spawned
     assert process.line == [f"/opt/bin/{avatar_instance.COMMAND}", "serve", "--host", "127.0.0.1", "--port", "8786", "--mute",

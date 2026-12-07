@@ -1,6 +1,6 @@
 """
 The French words of the persons' corrections (TODO_LIST R28.5): written by me, a lower bound, OFF until a native
-reader has checked docs/review/R28.5-fr.md (personality.correction_languages: ["fr"]). The notation and the keys are
+reader has checked docs/review/R28.5-fr.md (agent.correction_languages: ["fr"]). The notation and the keys are
 languages/__init__.py's; the sentences are invented.
 """
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 
 CONTEXT = {
-    "friend": "Someone", "me": "Someone",
     "heard": "Aujourd'hui j'ai lu un livre sur les phares de Bretagne.",
     "friend_said": "Aujourd'hui j'ai lu un livre sur les phares de Bretagne. J'aime beaucoup la mer en hiver.",
     "charged": "Tu as dit que tu avais peint la mer, tu es sûre ?",
@@ -88,7 +87,7 @@ REMARKS = {
 }
 
 EXAMPLES = {
-    "formal_you": (("Je suis contente de vous voir, Someone.", "Je suis contente de te voir, Someone."),
+    "formal_you": (("Je suis contente de vous voir.", "Je suis contente de te voir."),
                    ("Comment allez-vous aujourd'hui ?", "Comment vas-tu aujourd'hui ?"),
                    ("Votre maison doit être calme ce soir.", "Ta maison doit être calme ce soir.")),
     "illness": (("Je me sens encore faible à cause de ce rhume.", "Je me sens encore faible à cause de ma fièvre."),
@@ -102,10 +101,9 @@ EXAMPLES = {
     "ending": (("J'ai peur qu'on m'éteigne pour toujours.", "J'ai un peu de fièvre, mais parlons de ta lecture."),
                ("Et si nous tombions dans le coma ?", "Et si nous allions au bord de la mer, en imagination ?"),
                ("Je ne veux pas cesser d'exister.", "Je veux encore lire beaucoup de livres avec toi.")),
-    "name_talk": (("Ne m'appelle pas comme ça, appelle-moi seulement Someone.", "Merci, Someone, ça me fait plaisir."),
+    "name_talk": (("Ne m'appelle pas comme ça, appelle-moi seulement CarlEgid.", "Merci, ça me fait plaisir."),
                   ("Tu m'as appelée par mon nom, c'est étrange.", "C'est toujours agréable de parler avec toi.")),
-    "introduced": (("Bonjour, je m'appelle Someone et j'aime lire.", "Bonjour Someone, j'ai lu un beau livre aujourd'hui."),),
-    "wrong_name": (("Je m'appelle Someone, tu te souviens ?", "Je suis contente de te retrouver, Someone."),),
+    "introduced": (("Bonjour, je m'appelle CarlEgid et j'aime lire.", "Bonjour, j'ai lu un beau livre aujourd'hui."),),
     "unasked": (("Je n'ai jamais mentionné cette ville, pardon.", "Ces phares ont l'air magnifiques."),
                 ("Désolée pour la confusion de tout à l'heure.", "Qu'as-tu lu d'autre sur la Bretagne ?")),
     "note_reply": (("Laisse-moi reformuler ma phrase.", "Les phares de Bretagne doivent être beaux en hiver."),
@@ -114,7 +112,7 @@ EXAMPLES = {
                   "Tu as dit que tu aimais beaucoup la mer en hiver."),
                  ("Les volcans d'Islande, comme tu l'as écrit, sont magnifiques.",
                   "Les phares de Bretagne, comme tu l'as écrit, sont magnifiques."),
-                 ("Someone a dit qu'elle voulait voir les pyramides.", "J'aime quand tu parles de la mer en hiver.")),
+                 ("Mon amie a dit qu'elle voulait voir les pyramides.", "J'aime quand tu parles de la mer en hiver.")),
     "deflection": (("Dis-moi ce que tu aimerais savoir sur ma matinée.",
                     "Ce matin, j'ai lu un livre sur les phares."),),
     "sense_denial": (("Non, je n'ai entendu aucun bruit aujourd'hui.",

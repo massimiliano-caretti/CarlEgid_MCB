@@ -126,11 +126,7 @@ def free(plan: Plan, settings: Any, trash: Any, busy: Callable[[], str] = lambda
 
 
 def busy_reason(runner: Any, services: SettingsView) -> str:
-    """Why nothing may be freed now ('' = free): a chat turn runs, or a person is busy with her own free time."""
+    """Why nothing may be freed now ('' = free): a chat turn runs."""
     if runner is not None and runner.active_conversations():
         return mark("A chat turn is running: try again when it ends")
-    household = getattr(services, "household", None)
-    selves = household.selves() if household is not None else [getattr(services, "personality", None)]
-    if any(getattr(getattr(person, "leisure", None), "running", False) for person in selves if person is not None):
-        return mark("A person is busy with her own free time: try again in a moment")
     return ""

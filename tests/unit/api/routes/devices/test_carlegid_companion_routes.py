@@ -15,7 +15,6 @@ import wave
 
 from fastapi.testclient import TestClient
 
-from engine.integrations import avatar_faces
 from engine.integrations.companion_feed import FEED
 
 
@@ -119,28 +118,21 @@ def test_the_stream_route_registers_a_window_until_it_closes(isolated_settings):
     assert after == 0
 
 
-def test_his_face_always(isolated_settings, monkeypatch):
-    seen = []
-    monkeypatch.setattr(avatar_faces, "who", lambda settings, self_on: seen.append(self_on) or avatar_faces.PERSON)
+def test_his_face_always(isolated_settings):
     with _client() as client:
-        client.get("/api/avatar-photo", params={"face": "carlegid"})
-        client.get("/api/avatar-photo")
-    assert seen == [False, False]                                    # no person: never a self switched on
+        assert client.get("/api/avatar-photo", params={"face": "carlegid"}).json()["who"] == "carlegid"
+        assert client.get("/api/avatar-photo", params={"face": "person"}).json()["who"] == "carlegid"   # ignored
 
 
 def test_his_voice_for_speaker_carlegid(isolated_settings, monkeypatch):
-    from engine.assistant.speech import voice_prosody
-
-    voices = []
-    monkeypatch.setattr(voice_prosody, "enabled", lambda settings: True)
-    asked = []
-    monkeypatch.setattr(voice_prosody, "for_request", lambda *args: asked.append(args) or None)
+    voices, options = [], []
     with _client() as client:
         services = client.app.state.services
         monkeypatch.setattr(services.tts, "available_voices", lambda: ["nicola", "paola"])
-        monkeypatch.setattr(services.tts, "synthesize", lambda text, voice=None, *a, **k: voices.append(voice) or _wav())
-        assert client.post("/api/speech/synthesize", json={"text": "Hi", "voice": "paola", "speaker": "carlegid"}).status_code == 200
-        assert not asked, "no felt state on his voice"
+        monkeypatch.setattr(services.tts, "synthesize",
+                            lambda text, voice=None, *a, **k: voices.append(voice) or options.append(k) or _wav())
+        reply = client.post("/api/speech/synthesize", json={"text": "Hi", "voice": "paola", "speaker": "carlegid"})
+        assert reply.status_code == 200 and "X-Prosody" not in reply.headers   # no felt state on any voice
         assert client.post("/api/speech/synthesize", json={"text": "Hi", "voice": "paola"}).status_code == 200
     assert voices == ["nicola", "paola"]
-    assert len(asked) == 1
+    assert all("prosody" not in found for found in options)

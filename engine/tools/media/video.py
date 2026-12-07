@@ -24,7 +24,7 @@ from engine.integrations.comfyui.workflows import build_music_workflow, build_vi
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
-from engine.tools.media import face_anchor, video_plan
+from engine.tools.media import video_plan
 from engine.tools.media.generation import MAX_MUSIC_SECONDS, run_comfy_workflow, video_length_cap
 from engine.tools.media.video_editing import (
     AUDIO_MODES, AUDIO_PARAMETERS, VideoEditingError, audio_duration, audio_version_name, concat_continuation, ensure_mp4,
@@ -147,15 +147,12 @@ async def generate_clip(context: ToolContext, prompt: str, start_image: Path | N
 
 
 async def extend_video_chain(context: ToolContext, source: Path, prompts: list[str], length: int | None = None,
-                             on_step=None, first_index: int = 1, total: int | None = None,
-                             anchor: Path | None = None) -> list[Path]:
+                             on_step=None, first_index: int = 1, total: int | None = None) -> list[Path]:
     """
     Chained extensions: every step animates the last frame of the previous result and joins the new
     clip to it. Returns one new file per step (the source is never modified).
     on_step(output): called after every completed step (the job journal records it: a resume starts after it).
     first_index / total: numbering of the status lines when a resumed chain starts from a later step.
-    anchor: the person's own face (face_anchor.py, personality.video_face_anchor): every segment starts from the
-    last frame with that face restored; None = the plain last frame, as before.
     """
     services: SettingsView = context.services
     config = services.settings.comfyui.video_model
@@ -170,9 +167,8 @@ async def extend_video_chain(context: ToolContext, source: Path, prompts: list[s
         frame = await extract_last_frame(current, context.workspace / "scripts" / f"last_frame_{uuid.uuid4().hex[:8]}.png")
         try:
             width, height = generation_size(info.width, info.height, int(config.get("width", 832)), int(config.get("height", 480)))
-            start = await face_anchor.anchored_frame(context, frame, anchor, width, height) if anchor else frame
             await context.status(msg("Extension {index} of {total}: generating the continuation", index=index, total=total))
-            clip = await generate_clip(context, prompt, start, length, width, height)
+            clip = await generate_clip(context, prompt, frame, length, width, height)
         finally:
             frame.unlink(missing_ok=True)
         await context.status(msg("Extension {index} of {total}: joining the clips", index=index, total=total))
@@ -323,7 +319,6 @@ class ExtendVideoTool(Tool):
             "prompt": {"type": "string", "description": "Single prompt (no prompts), repeated `times` times"},
             "times": {"type": "integer", "default": 1, "description": "Extensions with prompt (max 5)"},
             "duration_seconds": {"type": "number", "description": "Seconds in all"},
-            "of_yourself": {"type": "boolean", "description": "Of YOU"},
             "length_frames": {"type": "integer", "description": "Frames per extension"},
             **AUDIO_PARAMETERS,
         },
@@ -359,9 +354,8 @@ class ExtendVideoTool(Tool):
             if not video_plan.told_before(context, source, asked):
                 return ToolResult(video_plan.plan_text(asked, have, count, length, config, MAX_EXTENSIONS, cap))
             prompts = (prompts + [prompts[-1]] * count)[:count]
-        anchor = face_anchor.anchor_for(arguments, prompts, context)    # personality.video_face_anchor (off: None)
         try:
-            files = await extend_video_chain(context, source, prompts, length, anchor=anchor)
+            files = await extend_video_chain(context, source, prompts, length)
         except VideoEditingError as exc:
             return ToolResult.failure(str(exc))
         info = await probe_media(files[-1])

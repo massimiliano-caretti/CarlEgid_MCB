@@ -7,7 +7,7 @@ registry (registry.py) knows the rule behind each kind it counts and the caseboo
                      line is written again with a note; fix: changed in place, no model; drop: the sentence goes),
                      rule (one line, the correction's own words), module, pending (the other languages whose words
                      are written for it and wait for a native reader's check: corrections/languages, TODO_LIST R28.5;
-                     one switched on in personality.correction_languages joins `languages`)
+                     one switched on in agent.correction_languages joins `languages`)
     by_name(name)    the entry of a registry kind, None for an unknown one
 
 Sources, read at call time: the chat answer gates (answer_gates.first: their module and reason) and the in-place fixes

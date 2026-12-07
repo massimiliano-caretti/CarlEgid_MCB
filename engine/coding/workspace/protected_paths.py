@@ -44,21 +44,17 @@ def _inside(path: Path, root: Path | None) -> bool:
 
 def protected_roots(context: "ToolContext") -> list[tuple[str, Path]]:
     """
-    (area, folder) pairs of CarlEgid itself: the installation folder, the data folder (which may live elsewhere) and
-    a legacy profile folder configured outside it (friend.data_dir): no tool writes another profile's memory or
-    identity, wherever that folder lives.
+    (area, folder) pairs of CarlEgid itself: the installation folder and the data folder (which may live elsewhere).
     """
     from engine.core.settings import PROJECT_ROOT
 
     roots = [("installation", PROJECT_ROOT.resolve())]
     settings = getattr(getattr(context, "services", None), "settings", None)
     data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
-    for area, folder in (("data", data_dir), ("person", getattr(getattr(settings, "friend", None), "data_dir", ""))):
-        if not str(folder or "").strip():
-            continue
-        resolved = Path(folder).expanduser().resolve()
+    if str(data_dir or "").strip():
+        resolved = Path(data_dir).expanduser().resolve()
         if not any(resolved.is_relative_to(root) for _, root in roots):
-            roots.append((area, resolved))
+            roots.append(("data", resolved))
     return roots
 
 

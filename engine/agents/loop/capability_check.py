@@ -78,11 +78,11 @@ CAPABILITIES: tuple[tuple[str, re.Pattern, str, tuple[str, ...]], ...] = tuple(
         ("message", r"\b(?:invi|mand|scriv|send|writ|text)\w*\b[^.!?\n]{0,40}?(?:\btelegram\b|\bdiscord\b|\bsignal\b|"
                     r"\bwhatsapp\b|messagg\w*|messages?\b|telefono|cellulare|phone)",
          "send him a message on his phone (Telegram ...)", ("send_to_phone",)),
-        # found live 2026-10-23: she said she could not make a realistic photo of herself with generate_image's
-        # of_yourself offered (the chat's earlier refusals repeated)
+        # found live 2026-10-23: "I cannot make a realistic photo" with generate_image offered (the chat's earlier
+        # refusals repeated)
         ("picture", r"\b(?:gener|cre|fa|far|disegn|mand|invi|scatt|produ|make|draw|send|take|generat)\w*\b[^.!?\n]{0,40}?"
                     r"(?:\bfot[oa]\w*|immagin\w*|ritratt\w*|\bphotos?\b|photograph\w*|pictures?\b|images?\b|portraits?\b)",
-         "make a picture (of yourself too: generate_image with of_yourself=true when it lists it)", ("generate_image",)),
+         "make a picture (generate_image)", ("generate_image",)),
     )
 )
 

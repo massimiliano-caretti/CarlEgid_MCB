@@ -3,45 +3,13 @@
 # Fields: status, item (where its text lives), result (the evidence: a result file or a TODO line), on_when.
 # A setting not matched here is "not evaluated yet" -- the honest default.
 
-personality.*:
-  status: waiting for its A/B
-  item: TODO.md LAUNCH PLAN L4.2 (each personality item behind its switch)
-  on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0
-
-personality.correction_languages.*:
-  status: waiting for a native reader's check
-  item: TODO_LIST R28.5 (engine/assistant/corrections/languages, written by me, a lower bound, as R15.13)
-  result: "docs/review/R28.5-<code>.md: each entry's words, its wrong and corrected invented sentences, a box to tick"
-  on_when: a native reader of that language ticks its sheet (and the owner switches it on)
-
-personality.research_biases:
-  status: research only
-  item: TODO.md item 35 (PD42)
-  on_when: never by default; switched on only for a research run
-personality.research_dark:
-  status: research only
-  item: TODO.md item 35 (PD42); records only, nothing felt or told
-  on_when: never by default; showing it to the owner is a further decision of his
-personality.clarity:
-  status: waiting for its A/B
-  item: TODO_PERSONALITY R18.3 (an experiment, kept only if its A/B gains)
-personality.word_sense:
-  status: A/B run, stays off
-  item: TODO_LIST P36 (plan eval/plans/word-sense-ab.yaml)
-  result: "eval/results/word-sense-ab/talks-20261118.json (0 of 19 wrong-meaning talk lines caught, 0 of 290 correct lines flagged: the 18 November slips are verbs, adjectives or words far from their target, outside its noun-only gates; widened gates (prefix 2, any word class, 5 letters) still caught none for the right word)"
-  on_when: a detector for verb and adjective slips ("riposto" for "risposto") reaches the plan's recall on a new labelled set
-personality.talk_game_state:
-  status: A/B run, stays off
-  item: "talks of 18 November (plan eval/plans/talk-game-ab.yaml; harness scripts/eval/talk_game_ab.py)"
-  result: "eval/results/talk-game-ab/ run1 of 19/11, 20 paired games, qwen3.5:9b: on worse on every count (game errors 11 vs 4, games with an error 9 vs 3, invented answers confirmed 7 vs 3, right guesses confirmed 4 vs 7): the hidden answer in the prompt is not kept by the model"
-
+virtual_context.situation_model: {status: waiting for its A/B, item: "TODO.md LAUNCH PLAN L4.2 (R15.1, was personality.situation_model)", on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0}
+presence.irony_context: {status: waiting for its A/B, item: "R29.4 (was personality.irony_context)", on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0}
+presence.irony_expectation: {status: waiting for its A/B, item: "R29.1 (was personality.irony_expectation, needs irony_context)", on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0}
+presence.irony_sarcasm: {status: waiting for its A/B, item: "R29.2 (was personality.irony_sarcasm, needs irony_context)", on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0}
+presence.irony_echo: {status: waiting for its A/B, item: "R29.3 (was personality.irony_echo, needs irony_context)", on_when: a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0}
 agent.code_mode: {status: waiting for its A/B, item: an experiment of the coding loop, on_when: L3's paired coding benchmark shows a gain}
 agent.readings: {status: waiting for its A/B, item: "the owner, 26 November 2026 (docs/research/2026-11-26-ambiguous-readings.md; harness scripts/eval/readings_ab.py)", on_when: "the readings A/B on qwen3.5:9b: the reading statement on most ambiguous cases, the right reading as often as off, and no false clarification on the clear ones (at most 1 of all their runs)"}
-personality.readings_chat: {status: waiting for its A/B, item: "the owner, 26 November 2026 (scripts/eval/readings_ab.py, kind chat)", on_when: "the readings A/B: her line on the ambiguous chat cases and no false clarification on the clear ones"}
-personality.readings_talk: {status: waiting for its A/B, item: "the owner, 26 November 2026 (talk_readings.py: 0 of 2605 real talk lines would get the question; scripts/eval/readings_ab.py, kind talk)", on_when: "the readings A/B: the question on the ambiguous snippets and none on the clear ones, the clarification answered plainly"}
-personality.learning_skills: {status: waiting for its A/B, item: "TODO_LIST.md LRN-3 (the owner, 26 November 2026: skills as code plus a fast loop; engine/assistant/personality/learning/motor, eval T5)", on_when: "eval/plans/lrn-3-skills.yaml: the skill arm s beats (a) on the day-7 first try with no more day-0 revisions and no loss on the transfer, in a powered follow-up plan"}
-personality.learning_documents: {status: waiting for its A/B, item: "TODO_LIST.md LRN-2 (the owner, 26 November 2026: docs/research/2026-11-26-learning-like-a-person.md; arm study scripts/eval/learning_tasks/arm_study.py)", on_when: "the L0 plan's rule on T4 (docs/research/2026-11-26-learning-L0-plan.md s.3): the arm study beats (a) on the day-7 detail accuracy and concept score (paired-bootstrap CI excludes 0, Holm), closes a third of the gap to W, with no rise in unsupported claims and prompt tokens per call at most 0.5 x W"}
-personality.learning: {status: waiting for its A/B, item: "TODO_LIST.md LRN-1 (the owner, 26 November 2026: docs/research/2026-11-26-learning-like-a-person.md; arms engine/assistant/personality/learning/arms.py)", on_when: "the L0 plan's rule (docs/research/2026-11-26-learning-L0-plan.md s.3): an arm beats (a) on the day-7 primaries of BOTH T1 and T2 (paired-bootstrap CI excludes 0, Holm), closes a third of the gap to V, with no regression in invented rules, day-0 score, prompt tokens or seconds"}
 agent.workflow_examples: {status: waiting for its A/B, item: an experiment of the coding loop, on_when: L3 shows a gain}
 agent.tree_search: {status: waiting for its A/B, item: an experiment for hard coding tasks, on_when: L3 shows a gain at its cost}
 agent.research_review_plan: {status: opt-in by design, item: TODO_LIST.md UNS-14 (a deep_research the model chooses shows its plan card first; /research always does), on_when: the owner prefers to review every research plan}

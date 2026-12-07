@@ -65,7 +65,7 @@ def defaults() -> tuple[str, Path]:
     from engine.storage import media_home
 
     media_home.configure(settings.paths.data_dir)         # his head goes to CarlEgid's own media folder
-    where = avatar_instance.folders(found, settings.paths.data_dir, avatar_faces.CarlEgid)
+    where = avatar_instance.folders(found, settings.paths.data_dir)
     return str(found["command"]), where["storage"] / avatar_faces.HEAD_FILE
 
 

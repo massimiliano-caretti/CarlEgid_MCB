@@ -62,26 +62,4 @@ def any_on(section: Any) -> bool:
     return any(switched_on(section, name) for name in PRESETS)
 
 
-def not_a_panel_model(name: str) -> str:
-    """The name, or "" when it is a panel connection's model ("<model>@anthropic"): a person's FALLBACK model (the fast
-    or the default model) never goes to one; only a model the owner names in personality.*.model does."""
-    from engine.llm.backends.openai_compatible.endpoints import split_name
-
-    parts = split_name(name)
-    return "" if parts is not None and parts[1] in PRESETS else str(name or "")
-
-
-def assigned_to_a_person(settings: Any, model: str) -> bool:
-    """The owner named this model in a person's setting (personality.<activity>.model, friend.model): an explicit
-    assignment."""
-    personality = getattr(settings, "personality", None)
-    if not model:
-        return False
-    sections = [getattr(settings, "friend", None)]
-    if personality is not None:
-        sections += [personality] + [value for value in vars(personality).values() if hasattr(value, "__dict__")]
-    return any(str(getattr(section, "model", "") or "") == model for section in sections if section is not None)
-
-
-__all__ = ["PRESETS", "Preset", "any_on", "assigned_to_a_person", "not_a_panel_model", "preset_endpoint",
-           "preset_endpoints", "switched_on"]
+__all__ = ["PRESETS", "Preset", "any_on", "preset_endpoint", "preset_endpoints", "switched_on"]

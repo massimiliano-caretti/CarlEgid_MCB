@@ -1,7 +1,7 @@
 """
-CarlEgid's own animated face (engine/integrations/avatar_faces.py, owner 2026-11-16): her face with her self on, his
-with it off, by the same avatar instance (photograph switched, 3D head loaded read-only); his photograph missing:
-her face as before; his expression from the cue of his words; the settings' defaults.
+CarlEgid's own animated face (engine/integrations/avatar_faces.py): always the Entity's face on its avatar instance
+(its photograph, else the configured one; its 3D head loaded read-only); its expression from the cue of its words;
+the settings' defaults.
 """
 
 from __future__ import annotations
@@ -22,9 +22,9 @@ def _settings(tmp_path: Path, **avatar) -> SimpleNamespace:
 
 @pytest.fixture()
 def faces(tmp_path, monkeypatch):
-    """Her photo and his, a fake avatar app recording every operation, a fresh switching state."""
-    main_profile, carlegid = tmp_path / "main_profile.png", tmp_path / "carlegid.png"
-    main_profile.write_bytes(b"png")
+    """A configured photo and CarlEgid's, a fake avatar app recording every operation, a fresh state."""
+    configured, carlegid = tmp_path / "configured.png", tmp_path / "carlegid.png"
+    configured.write_bytes(b"png")
     carlegid.write_bytes(b"png")
     calls = []
 
@@ -37,30 +37,21 @@ def faces(tmp_path, monkeypatch):
         return True
     monkeypatch.setattr(avatar_photo, "send", send)
     monkeypatch.setattr(avatar_photo, "keep_photo", keep_photo)
-    monkeypatch.setattr(avatar_faces, "_state", {"who": avatar_faces.PERSON, "head": avatar_faces.PERSON, "starts": -1})
+    monkeypatch.setattr(avatar_faces, "_state", {"head": False, "starts": -1, "photo": None})
     monkeypatch.setattr(avatar_faces, "_cue", {})
     monkeypatch.setattr(avatar_instance.INSTANCE, "starts", 1)
-    settings = _settings(tmp_path, photo=str(main_profile), carlegid_photo=str(carlegid))
-    return SimpleNamespace(settings=settings, calls=calls, main_profile=main_profile.resolve(), carlegid=carlegid.resolve(),
+    settings = _settings(tmp_path, photo=str(configured), carlegid_photo=str(carlegid))
+    return SimpleNamespace(settings=settings, calls=calls, configured=configured.resolve(), carlegid=carlegid.resolve(),
                            storage=tmp_path / "data" / "avatar_photo" / "heads")
 
 
-def test_her_face_with_her_self_on_his_with_it_off(faces):
-    assert avatar_faces.who(faces.settings, True) == avatar_faces.PERSON
-    assert avatar_faces.who(faces.settings, False) == avatar_faces.CarlEgid
-    assert avatar_faces.who(faces.settings, None) == avatar_faces.CarlEgid          # unknown = as CarlEgid
-    assert avatar_faces.photo_of(faces.settings, avatar_faces.CarlEgid) == faces.carlegid
-    assert avatar_faces.photo_of(faces.settings, avatar_faces.PERSON) == faces.main_profile
-
-
-def test_his_photograph_missing_leaves_her_face_as_before(faces, tmp_path):
-    missing = _settings(tmp_path, photo=str(faces.main_profile), carlegid_photo=str(tmp_path / "regenerating.png"))
-    assert avatar_faces.carlegid_photo(missing) is None
-    assert avatar_faces.who(missing, False) == avatar_faces.PERSON
-    unset = _settings(tmp_path, photo=str(faces.main_profile), carlegid_photo="")
-    assert avatar_faces.who(unset, False) == avatar_faces.PERSON
-    no_hers = _settings(tmp_path, carlegid_photo=str(faces.carlegid))               # her portrait could not come back
-    assert avatar_faces.who(no_hers, False) == avatar_faces.PERSON
+def test_always_the_entitys_face_its_photograph_else_the_configured_one(faces, tmp_path):
+    assert avatar_faces.who(faces.settings, True) == avatar_faces.who() == avatar_faces.CarlEgid == "carlegid"
+    assert avatar_faces.photo(faces.settings) == faces.carlegid
+    missing = _settings(tmp_path, photo=str(faces.configured), carlegid_photo=str(tmp_path / "regenerating.png"))
+    assert avatar_faces.carlegid_photo(missing) is None and avatar_faces.photo(missing) == faces.configured
+    assert avatar_faces.who(missing, False) == avatar_faces.CarlEgid
+    assert avatar_faces.photo(_settings(tmp_path, carlegid_photo="")) is None       # the avatar app's own portrait
 
 
 def test_the_settings_defaults():
@@ -75,44 +66,41 @@ def test_the_settings_defaults():
     assert "carlegid_photo:" in yaml and "carlegid_head_3d:" in yaml and "carlegid_voice: nicola" in yaml
 
 
-def test_switching_loads_his_photograph_and_back_hers_forced(faces):
-    holds = asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.CarlEgid))
+def test_his_photograph_loaded_forced_once_then_checked(faces):
+    holds = asyncio.run(avatar_faces.keep_face(faces.settings))
     assert faces.calls == [("keep_photo", {"path": str(faces.carlegid), "force": True})]
     assert holds is False                                    # no head of his: the photograph, 3D button off
-    asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.CarlEgid))
+    asyncio.run(avatar_faces.keep_face(faces.settings))
     assert faces.calls[-1] == ("keep_photo", {"path": str(faces.carlegid), "force": False})   # the same face
-    asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.PERSON))
-    assert faces.calls[-1] == ("keep_photo", {"path": str(faces.main_profile), "force": True})
-    assert avatar_faces.shown() == avatar_faces.PERSON
-    assert all(name != "load_avatar_3d" for name, _ in faces.calls)   # her head never left the instance
+    asyncio.run(avatar_faces.keep_face(faces.settings, force=True))
+    assert faces.calls[-1] == ("keep_photo", {"path": str(faces.carlegid), "force": True})
+    assert all(name != "load_avatar_3d" for name, _ in faces.calls)
 
 
-def test_his_3d_head_and_hers_loaded_read_only_when_they_exist(faces):
+def test_his_3d_head_loaded_read_only_once_and_again_after_a_restart(faces):
     faces.storage.mkdir(parents=True)
-    his, hers = faces.storage / avatar_faces.HEAD_FILE, faces.storage / avatar_faces.RESTORED_HEAD
+    his = faces.storage / avatar_faces.HEAD_FILE
     his.write_bytes(b"npz")
-    hers.write_bytes(b"npz")
-    assert asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.CarlEgid)) is True
+    assert asyncio.run(avatar_faces.keep_face(faces.settings)) is True
     assert ("load_avatar_3d", {"path": str(his.resolve())}) in faces.calls
-    assert asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.PERSON)) is True
-    assert faces.calls[-1] == ("load_avatar_3d", {"path": str(hers.resolve())})
     count = len(faces.calls)
-    asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.PERSON))
-    assert not any(name == "load_avatar_3d" for name, _ in faces.calls[count:])   # already hers: nothing loaded
-    asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.CarlEgid))
-    avatar_instance.INSTANCE.starts += 1                     # the avatar app restarted: it restored the head by itself
-    asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.PERSON))
-    assert faces.calls[-1][0] == "keep_photo"
+    assert asyncio.run(avatar_faces.keep_face(faces.settings)) is True
+    assert not any(name == "load_avatar_3d" for name, _ in faces.calls[count:])   # already his: nothing loaded
+    avatar_instance.INSTANCE.starts += 1                     # the avatar app restarted: his head loaded again
+    asyncio.run(avatar_faces.keep_face(faces.settings))
+    assert faces.calls[-1] == ("load_avatar_3d", {"path": str(his.resolve())})
+    assert ("keep_photo", {"path": str(faces.carlegid), "force": True}) in faces.calls[count:]
 
 
 def test_an_explicit_head_setting_wins(faces, tmp_path):
     head = tmp_path / "his.npz"
     head.write_bytes(b"npz")
-    settings = _settings(tmp_path, photo=str(faces.main_profile), carlegid_photo=str(faces.carlegid), carlegid_head_3d=str(head))
-    assert avatar_faces.head_file(settings, avatar_faces.CarlEgid) == head.resolve()
-    assert avatar_faces.head_file(settings, avatar_faces.PERSON) is None              # none built for her here
+    settings = _settings(tmp_path, photo=str(faces.configured), carlegid_photo=str(faces.carlegid),
+                         carlegid_head_3d=str(head))
+    assert avatar_faces.head_file(settings) == head.resolve()
+    assert avatar_faces.head_file(_settings(tmp_path)) is None                          # none built here
     elsewhere = _settings(tmp_path, url="http://127.0.0.1:9", carlegid_photo=str(faces.carlegid))
-    assert avatar_faces.head_file(elsewhere, avatar_faces.CarlEgid) is None           # not CarlEgid's instance
+    assert avatar_faces.head_file(elsewhere) is None                                     # not CarlEgid's instance
 
 
 def test_his_face_follows_the_cue_of_his_words_then_rests():
@@ -124,7 +112,7 @@ def test_his_face_follows_the_cue_of_his_words_then_rests():
     avatar_faces.cue("thoughtful", now=200.0)
     avatar_faces.cue("furious", now=201.0)                   # not a cue: ignored
     assert avatar_faces.weights(now=202.0) == {"thoughtful": 0.7}
-    assert "thoughtful" in avatar_photo.FACES                # his own face, defined on the avatar with hers
+    assert set(avatar_photo.FACES) == {"thoughtful"}         # its own expression, defined on the avatar
     avatar_faces._cue.clear()
 
 

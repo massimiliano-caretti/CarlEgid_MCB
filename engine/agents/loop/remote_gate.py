@@ -15,7 +15,7 @@ the start (bind(): a context variable, inherited by the tasks the turn starts).
                                      not asked again in the turn
   not confidential                   sent (the user chose this model)
   a panel connection (UNS-27,        only the owner's turns: refused for another account, a network user, and outside
-  remote_models.anthropic ...)       a turn unless the owner assigned the model to a person (personality.*.model)
+  remote_models.anthropic ...)       a turn
   colibrì (remote_models.colibri,    the network-user rule only (never allowed); no confidential-chat dialog: the
   loopback only)                     server runs on this computer and nothing leaves it
 A refusal raises RemoteModelRefused before anything is sent; the turn ends with its text.
@@ -38,7 +38,7 @@ PERMISSION_TOOL = "remote_model"          # the name the permission dialog shows
 STATE_ATTRIBUTE = "_remote_model_gate"
 
 _turn: contextvars.ContextVar[Any] = contextvars.ContextVar("carlegid_remote_gate_turn", default=None)
-_engine_settings: Any = None              # for a call outside any turn (attach_settings): who the owner assigned what
+_engine_settings: Any = None              # the engine's settings (attach_settings); a call outside a turn is refused
 
 
 def attach_settings(settings: Any) -> None:
@@ -145,15 +145,8 @@ def _panel_model(backend: Any, model: str) -> bool:
 
 def _owner_only(context: Any, services: ConversationStorage | None, model: str) -> None:
     """A panel connection's model: used only by the owner (see the module docstring)."""
-    if context is None:
-        from engine.llm.backends.openai_compatible.providers import assigned_to_a_person
-        from engine.llm.residency.warm_state import current_conversation
-
-        settings = getattr(services, "settings", None) or _engine_settings
-        if current_conversation() is None and assigned_to_a_person(settings, model):
-            return
-        raise RemoteModelRefused(msg("Not sent to the remote model {model}: it is used only in the owner's chats, or "
-                                     "by a person the owner assigned it to.", model=model))
+    if context is None:                                 # outside a turn: nobody the owner could be
+        raise RemoteModelRefused(msg("The remote model {model} is used only in the owner's chats.", model=model))
     if not _is_owner(services, getattr(context, "user_id", None), bool(getattr(context, "restricted", False))):
         raise RemoteModelRefused(msg("The remote model {model} is used only in the owner's chats.", model=model))
 

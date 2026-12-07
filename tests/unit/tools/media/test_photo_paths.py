@@ -52,7 +52,6 @@ def sent(monkeypatch, tmp_path):
     monkeypatch.setattr(generation, "run_comfy_workflow", run_comfy_workflow)
     monkeypatch.setattr(image_edit, "run_comfy_workflow", run_comfy_workflow)
     monkeypatch.setitem(photo_style._VRAM, "total", 8192)          # an 8 GB card, never nvidia-smi in a test
-    monkeypatch.setattr(generation.self_identity, "speaker_name", lambda: "")
     return found
 
 

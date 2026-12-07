@@ -1,5 +1,5 @@
 """
-Two readings of a request (agent.readings, personality.readings_chat; engine/agents/intent/readings.py and
+Two readings of a request (agent.readings; engine/agents/intent/readings.py and
 readings_note.py): the READING line of the side question, the ask / state decision, the Intent section's line, the
 statement detector, and the standing line of the turn note. A clear request must get nothing: most cases are negative.
 """
@@ -17,8 +17,8 @@ LINE = "the block button || switch the feature off like the WEB button || the ot
        "a lock against accidental presses || cheap"
 
 
-def _settings(agent: bool = False, chat: bool = False):
-    return SimpleNamespace(agent=SimpleNamespace(readings=agent), personality=SimpleNamespace(readings_chat=chat))
+def _settings(agent: bool = False):
+    return SimpleNamespace(agent=SimpleNamespace(readings=agent))
 
 
 # --------------------------------------------------------------------------- the READING line
@@ -154,7 +154,7 @@ def test_the_work_line_only_when_on():
 
 
 def test_never_in_autonomous_or_tiny_turns():
-    on = _settings(agent=True, chat=True)
+    on = _settings(agent=True)
     turn = SimpleNamespace(user_text="si deve poter bloccare il pulsante", self_note="", coding_task=False)
     assert readings_note.note(on, SimpleNamespace(autonomous=True), turn) == ""
     assert readings_note.note(on, SimpleNamespace(autonomous=False), SimpleNamespace(user_text="ok grazie")) == ""
@@ -164,19 +164,3 @@ def test_a_long_coding_request_leaves_it_to_the_side_question():
     long = " ".join(["add the button and keep the rest as it is"] * 10)
     turn = SimpleNamespace(user_text=long, self_note="", coding_task=True)
     assert readings_note.note(_settings(agent=True), SimpleNamespace(autonomous=False), turn) == ""
-
-
-def test_the_chat_line_is_hers_and_rare():
-    on = _settings(agent=True, chat=True)
-    request = SimpleNamespace(autonomous=False)
-    turn = SimpleNamespace(user_text="puoi spostare la riunione a dopo?", self_note="[her state]", coding_task=False)
-    assert readings_note.note(on, request, turn) == readings_note.CHAT_LINE
-    assert readings_note.note(_settings(agent=True), request, turn) == ""          # the person's own switch
-    chit = SimpleNamespace(user_text="oggi è stata una bella giornata", self_note="[her state]", coding_task=False)
-    assert readings_note.note(on, request, chit) == ""                              # nothing asked of her
-
-    class Chat:
-        def list_messages(self, conversation_id):
-            return [{"role": "assistant", "content": "Fatto. Ho pensato che intendessi domani; se intendevi "
-                                                     "oggi, dimmelo."}]
-    assert readings_note.note(on, request, turn, Chat(), "c1") == ""               # said once lately: not again
