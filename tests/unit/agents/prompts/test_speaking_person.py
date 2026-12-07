@@ -57,9 +57,8 @@ def test_with_the_switch_on_an_account_with_its_own_person_speaks_as_him(tmp_pat
         persons.speak_as(persons.speaker_of(tmp_path, "u-other"))
         assert identity.assistant_name() == "Someone" and "a man of 60" in identity.body_line()
         assert identity.background_line(["a degree"]) == " Yours: a degree."
-        line = assistant_identity.gender_line(_services())
-        assert "masculine" in line and "Someone" in line and "feminine" not in line
-        assert not gender_agreement.enabled(_services())                       # never turned feminine
+        # the grammatical gender is always the owner's choice (agent.assistant_gender), never a card's
+        assert "feminine" in assistant_identity.gender_line(_services())
     contextvars.copy_context().run(turn)
 
 
