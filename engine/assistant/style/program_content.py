@@ -14,7 +14,7 @@ length is the program's. For a PROGRAM request (engine/coding/turn/program_reque
 Every other turn, ordinary chat replies included, is unchanged. Off = all of it as before.
 
   enabled(services)                                    the switch
-  frees_text(services, text, person)                   the message is a program request and the switch is on
+  frees_text(services, text)                           the message is a program request and the switch is on
   frees_loop(loop)                                     the loop's turn is one (AgentConfig.program) and the switch is on
   note(services, request, coding, plan, agent, program) the turn note's line ("" otherwise)
 """
@@ -38,12 +38,12 @@ def enabled(services: SettingsView | None) -> bool:
     return bool(getattr(agent, SETTING, True))
 
 
-def frees_text(services: SettingsView | None, text: str, person: bool = True) -> bool:
+def frees_text(services: SettingsView | None, text: str) -> bool:
     """The message asks for a program and the switch is on (the voice line's concision reads it)."""
     if not enabled(services):
         return False
     from engine.coding.turn.program_request import is_program_request
-    return is_program_request(text, person=person)
+    return is_program_request(text)
 
 
 def frees_loop(loop: Any) -> bool:

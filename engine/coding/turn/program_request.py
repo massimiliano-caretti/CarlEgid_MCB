@@ -2,7 +2,7 @@
 A request to make something BY WRITING A PROGRAM, in any chat: "voglio un'immagine di una montagna innevata,
 costruiscila scrivendola in python", "draw a snowy mountain using Python", "用Python画一座雪山".
 
-Live 2026-11-25 (a person's chat): that message had one ambiguous code word ("python") and asked for an image, so the
+Live 2026-11-25 (a personal chat): that message had one ambiguous code word ("python") and asked for an image, so the
 keyword rules (task_detection.is_coding_request) made it no coding request and the media rules a picture request. The
 turn ran with thinking off, the whole personal history (157 messages, 34k prompt tokens) and the plain-talk length
 rule; one run_python later the answer showed a white canvas of overlapping sand-coloured triangles, never looked at.
@@ -13,10 +13,8 @@ agent.program_request_thinking), a compact history (runs/compact_history.py, age
 the plain-talk rules leaving its content alone (agent.program_request_free_content) and the visual check of the images
 its scripts make (loop/visual_check.py, agent.visual_check).
 
-  is_program_request(text, person=False)   a coding request (the keyword rules), or a MEANS phrase: the result made in
-                                           or with a programming language, or with code / a program / a script, in
-                                           the nine interface languages; work talk in a person's chat is never one
-                                           (work_talk.is_work_talk: "today I programmed in python all day")
+  is_program_request(text)   a coding request (the keyword rules), or a MEANS phrase: the result made in or with a
+                             programming language, or with code / a program / a script, in the nine interface languages
 
 Patterns are multilingual user-input data (it, en, fr, es, de, pt, ru, zh, ja: keep all when editing), matched
 case-insensitively. Pure text, no model. Languages that are also everyday words in an "in X" phrase (Java the island,
@@ -72,15 +70,11 @@ def has_means(text: str) -> bool:
     return bool(MEANS.search(cleaned) or MEANS_CJK.search(cleaned))
 
 
-def is_program_request(text: str, person: bool = False) -> bool:
-    """A coding request or a MEANS phrase; in a person's chat (`person`) never her friend's own work talk."""
+def is_program_request(text: str) -> bool:
+    """A coding request or a MEANS phrase."""
     text = str(text or "")
     if not text.strip():
         return False
-    if person:
-        from engine.coding.turn.work_talk import is_work_talk
-        if is_work_talk(text):
-            return False
     return has_means(text) or is_coding_request(text)
 
 

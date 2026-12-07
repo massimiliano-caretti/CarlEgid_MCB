@@ -207,8 +207,7 @@ class TurnPreparationMixin:
         if not services.router or request.effort == "fast":
             fast_model = router_settings.fast_model
             talk = await self._conversation_model(user_text, conversation_id,
-                                                  self._project_open(request, conversation_id),
-                                                  person=self._person_talk(request))
+                                                  self._project_open(request, conversation_id))
             if talk:
                 return talk, None, part(talk, "personal conversation")
             return fast_model, None, part(fast_model, "fast effort")      # fast effort: always the fast model
@@ -235,7 +234,7 @@ class TurnPreparationMixin:
         from engine.llm.catalogue.model_router import REASON_CODING, RoutingDecision
         if (getattr(router_settings, "coding_to_agent_model", False) and services.router.agent_model in available
                 and _coding_request(user_text, self._project_open(request, conversation_id) if project_open is None
-                                    else project_open, self._person_talk(request))):
+                                    else project_open)):
             decision = RoutingDecision(services.router.agent_model, REASON_CODING)
         else:
             decision = await services.router.choose(user_text, last_user.get("attachments") or [],
@@ -249,8 +248,7 @@ class TurnPreparationMixin:
             decision = RoutingDecision(services.router.fast_model, route_cost.REASON_KEPT)
         if decision.model == services.router.fast_model and kept is None:    # kept: a task the router sent on
             talk = await self._conversation_model(user_text, conversation_id, bool(
-                self._project_open(request, conversation_id) if project_open is None else project_open),
-                person=self._person_talk(request))
+                self._project_open(request, conversation_id) if project_open is None else project_open))
             if talk:
                 decision = RoutingDecision(talk, mark("personal conversation"))
         logger.info("Router: %s (%s)", decision.model, decision.reason)
@@ -273,14 +271,13 @@ class TurnPreparationMixin:
             return ""
         return resident.name if resident is not None and await services.models.get(resident.name) else ""
 
-    async def _conversation_model(self, user_text: str, conversation_id: str, project_open: bool = False,
-                                  person: bool = False) -> str:
+    async def _conversation_model(self, user_text: str, conversation_id: str, project_open: bool = False) -> str:
         """router.conversation_model for a CONVERSATION the fast model would take, "" when it keeps the fast model:
         not set or not installed, the turn has images or asks for the camera or the microphone (the fast model sees
         images), or it is work: a coding request (2026-11-05: "fix parser.py" went to the conversation model)."""
         services = self._services
         name = str(getattr(services.settings.router, "conversation_model", "") or "")
-        if not name or name == services.settings.router.fast_model or _coding_request(user_text, project_open, person):
+        if not name or name == services.settings.router.fast_model or _coding_request(user_text, project_open):
             return ""
         from engine.agents.loop.sense_consent import ASKED
         if ASKED.search(user_text or ""):
@@ -328,8 +325,7 @@ class TurnPreparationMixin:
             project_root = None if request.restricted else self._code_folder(conversation)
             effort, decision = await asyncio.to_thread(
                 resolve_effort, AUTO_EFFORT, user_text, attachments=(last_user or {}).get("attachments") or [],
-                history=history, project_root=project_root, plan_mode=request.plan_mode or request.plan_approved,
-                person_chat=self._person_talk(request))
+                history=history, project_root=project_root, plan_mode=request.plan_mode or request.plan_approved)
         except Exception as exc:                       # the estimate is a help: normal effort as before
             logger.warning("Automatic effort not estimated: %s", exc)
             request.effort = "normal"
@@ -348,11 +344,6 @@ class TurnPreparationMixin:
             if decision.suggest_plan and not request.plan_mode and not request.plan_approved:
                 await emit(stream_events.status(plan_suggestion()))
         return decision
-
-    def _person_talk(self, request: ChatTurnRequest) -> bool:
-        """A person answering the turn as herself (engine/coding/turn/work_talk.py): never in CarlEgid, which has no
-        persons, only its Entity; kept as the one seam the turn's coding decisions read."""
-        return False
 
     def _message_cards(self, request: ChatTurnRequest) -> list[dict]:
         """Cards of the user message: a shared location (validated) and the remote channel it was written on."""
@@ -410,12 +401,11 @@ class TurnPreparationMixin:
         return path
 
 
-def _coding_request(user_text: str, project_open: bool, person: bool = False) -> bool:
-    """The keyword rules of a coding request (engine/coding/turn/task_detection.py; in a person's chat the talk about
-    one's own work is not one, engine/coding/turn/work_talk.py); never raises."""
+def _coding_request(user_text: str, project_open: bool) -> bool:
+    """The keyword rules of a coding request (engine/coding/turn/task_detection.py); never raises."""
     try:
-        from engine.coding.turn.work_talk import coding_request
-        return bool(coding_request(user_text, project_open=project_open, person=person))
+        from engine.coding.turn.task_detection import is_coding_request
+        return bool(is_coding_request(user_text, project_open=project_open))
     except Exception as exc:
         logger.debug("Coding routing check skipped: %s", exc)
         return False

@@ -27,8 +27,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from engine.coding.turn.task_detection import SOURCE_FILE, TRACEBACK
-from engine.coding.turn.work_talk import coding_request
+from engine.coding.turn.task_detection import SOURCE_FILE, TRACEBACK, is_coding_request
 from engine.core.i18n import Localizable, mark, msg
 from engine.llm.catalogue.model_router import COMPLEX_PATTERNS, FOLLOW_UP_PATTERN, SIMPLE_PATTERNS
 
@@ -173,9 +172,8 @@ def _steps(text: str) -> int:
     return len(STEP_LINE.findall(text)) + len(STEP_WORDS.findall(text))
 
 
-def request_features(text: str, attachments: Iterable[dict] = (), person_chat: bool = False) -> dict:
-    """Features of the request alone (pure function of the text and of the attachment kinds). person_chat: a person
-    answers (engine/coding/turn/work_talk.py: telling one's own work there is talk, not a code task)."""
+def request_features(text: str, attachments: Iterable[dict] = ()) -> dict:
+    """Features of the request alone (pure function of the text and of the attachment kinds)."""
     text = text or ""
     prose = re.sub(r"```.*?(```|$)", " ", text, flags=re.DOTALL)
     words = len(prose.split())
@@ -196,11 +194,11 @@ def request_features(text: str, attachments: Iterable[dict] = (), person_chat: b
         "question": "?" in prose or bool(QUESTION_START.match(prose)),
         "failure_words": bool(FAILURE_WORDS.search(prose)),
         "file_attachments": sum(1 for a in attachments or () if (a or {}).get("kind") in NON_IMAGE_FILE_KINDS),
-        "coding_words": coding_request(text, project_open=False, person=person_chat),
+        "coding_words": is_coding_request(text, project_open=False),
     }
 
 
-def history_features(history: Iterable[dict], person_chat: bool = False) -> dict:
+def history_features(history: Iterable[dict]) -> dict:
     """Failures and the previous automatic decision, from the recent messages of the chat (oldest first)."""
     recent = list(history or [])[-HISTORY_WINDOW:]
     failures, previous, coding_before = 0, None, False
@@ -209,7 +207,7 @@ def history_features(history: Iterable[dict], person_chat: bool = False) -> dict
         if role == "user" and FAILURE_WORDS.search(str(message.get("content") or "")):
             failures += 1
         if role == "user":                  # re-read, not the saved flag: a misread turn must not stick (2026-10-24)
-            coding_before = coding_before or coding_request(str(message.get("content") or ""), person=person_chat)
+            coding_before = coding_before or is_coding_request(str(message.get("content") or ""))
         if role != "assistant":
             continue
         for attachment in message.get("attachments") or []:
@@ -254,10 +252,10 @@ def project_size(root: Path | None) -> int:
 
 def estimate_difficulty(text: str, *, attachments: Iterable[dict] = (), history: Iterable[dict] = (),
                         project_root: Path | None = None, project_files: int | None = None,
-                        plan_mode: bool = False, person_chat: bool = False) -> DifficultyDecision:
-    """The automatic effort of a request (no model call; see the module docstring). person_chat: a person answers."""
-    f = request_features(text, attachments, person_chat)
-    h = history_features(history, person_chat)
+                        plan_mode: bool = False) -> DifficultyDecision:
+    """The automatic effort of a request (no model call; see the module docstring)."""
+    f = request_features(text, attachments)
+    h = history_features(history)
     project_open = project_root is not None or bool(project_files)
     files_in_project = project_files if project_files is not None else project_size(project_root)
     f.update(failures=h["failures"], project_open=project_open, project_files=files_in_project)

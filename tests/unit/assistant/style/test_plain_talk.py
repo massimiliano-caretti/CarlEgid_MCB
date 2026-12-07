@@ -51,17 +51,16 @@ def test_off_by_default_and_the_prompt_fields_unchanged(services, tmp_path):
     assert plain_talk.rules_for(services, True) == ""
     fields = assistant_identity.prompt_fields(services, request(), False, False)
     assert fields["personal_identity"] == ""
-    off = fake_services(plain=False, identity="warm")
-    assert assistant_identity.personal_identity(off, request(), False, False) == assistant_identity.PERSONAL_IDENTITY
+    off = fake_services(plain=False, identity="warm")                   # agent.personal_identity: retired, inert
+    assert assistant_identity.personal_identity(off, request(), False, False) == ""
     assert RULES not in stable(tmp_path) and RULES not in stable(tmp_path, coding_task=True)
 
 
 def test_the_rules_only_in_the_owners_personal_turns():
     on = fake_services()
     assert assistant_identity.personal_identity(on, request(), False, False) == RULES
-    warm = fake_services(identity="warm")
-    assert assistant_identity.personal_identity(warm, request(), False, False) == \
-        f"{assistant_identity.PERSONAL_IDENTITY}\n\n{RULES}"
+    warm = fake_services(identity="warm")                                # retired: the rules alone
+    assert assistant_identity.personal_identity(warm, request(), False, False) == RULES
     for case in (dict(coding=True), dict(plan=True), dict(agent_definition=object()),
                  dict(request=request(autonomous=True)), dict(request=request(restricted=True))):
         args = {"request": request(), "coding": False, "plan": False, "agent_definition": None, **case}

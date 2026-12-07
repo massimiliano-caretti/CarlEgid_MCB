@@ -10,13 +10,13 @@ The Italian of 22 November 2026 (their talks 09:18-21:12 and the owner's chat of
   - slips of real words (speech_slips): "non indovinare ho", "se stessi dicessi", "raccontatelo" to one friend,
     "intenzionata sul", "lo ha lasciato un po' amaro in bocca", "mentre legavi" of a reading, "Sono qui, riposa",
     "sta davvero stanchissimo"; the same entry point on an owner-chat answer (grammar_slips);
-  - the gender of the one spoken to: "Bravo!" to a woman, "Dormi tranquilla" to a man, for a male person too;
+  - the gender of the one spoken to: "Bravo!" to a woman, "Dormi tranquilla" to a man, CarlEgid speaking in the
+    masculine too;
   - "Capisco perfettamente che stia lavorando": the formal Lei with an adverb before "che".
 """
 
 from __future__ import annotations
 
-import dataclasses
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -24,22 +24,10 @@ import pytest
 
 from engine.agents.loop import formal_you, grammar_slips, non_words
 from engine.assistant.style import calendar_words, friend_gender, gender_agreement, italian_words, misforms, speech_slips
-from engine.core import persons
 from engine.core.awareness import calendar_names, time_awareness
 
 SUNDAY = datetime(2026, 11, 22, 18, 47)
 needs_dictionary = pytest.mark.skipif(not italian_words.available(), reason="no Italian dictionary on this machine")
-
-
-@pytest.fixture
-def male_person(monkeypatch):
-    him = dataclasses.replace(persons.default(persons.MAIN), id="male_person", first_name="Leo", last_name="Rossi",
-                              gender="masculine")
-    monkeypatch.setitem(persons._PEOPLE, "male_person", him)
-    monkeypatch.setitem(persons._NAMES, "male_person", "Leo")
-    persons.speak_as("male_person")
-    yield him
-    persons.speak_as(None)
 
 
 # -- the date in the turn's language ------------------------------------------------------------------------------------
@@ -177,9 +165,10 @@ def test_the_words_for_the_one_spoken_to_agree_with_them(own, to, before, after)
     assert friend_gender.to_friend(before, own, to) == after
 
 
-def test_the_owner_chat_agrees_with_the_account_gender_and_a_male_speaker(male_person):
-    services = SimpleNamespace(settings=SimpleNamespace(agent=SimpleNamespace(gender_agreement_fix=True)))
-    assert gender_agreement.speaking(services) == "masculine"        # his person.json gender, not the owner's
+def test_the_owner_chat_agrees_with_the_account_gender_and_a_masculine_carlegid():
+    services = SimpleNamespace(settings=SimpleNamespace(agent=SimpleNamespace(gender_agreement_fix=True,
+                                                                              assistant_gender="masculine")))
+    assert gender_agreement.speaking(services) == "masculine"        # the owner's choice (agent.assistant_gender)
     loop = SimpleNamespace(_ctx=SimpleNamespace(user_gender="masculine"))
     assert gender_agreement.to_person(loop, "Buona notte! Dormi tranquilla.", "masculine") == \
         "Buona notte! Dormi tranquillo."

@@ -1045,7 +1045,8 @@ agent:
   answer_deeds_check: true             # she goes, comes, accompanies, travels (his plans with the persons swapped): one rewrite
   answer_kin_check: true               # "tua sorella <B>" when he said <B> is his partner (his own words of the chat): one rewrite
   answer_personal_table_check: true    # a table to a question about her ("ti piace il mare?"): one rewrite in her own words
-  answer_person_swap_check: true       # "io o <friend>?" answered "più simpatica di me" (her for him): one rewrite
+  answer_person_swap_check: false      # retired 2026-12-07, read by nothing (see answer_comparison_swap_check)
+  answer_comparison_swap_check: true   # "io o <X>?" answered "più simpatica di me" (the asker taken for her): one rewrite
   answer_stray_english_check: true     # "io resto steady" (English Italian never borrows, in Italian): one rewrite naming them
   answer_music_check: true             # her music asked to be heard and none played: one rewrite to play one with show_to_user
   answer_own_name_check: true          # "di me e di <her name>" said by her, or her name / his asked and not said: one rewrite
@@ -1603,10 +1604,11 @@ memory:
                                        # <dates>: not begun yet", a plan not begun is never the present and your work comes
                                        # only from the memories; memories marked superseded are left out (false = as before)
   self_statement_rule: false           # ...and the same rule written in the extraction prompt (false = prompt as before)
-  skip_persons_as_relations: true      # 2026-11-06: a legacy profile's name is never saved as YOUR friend,
-                                       # partner or relative, and "casa di Someone" never makes Someone a place (a check
-                                       # before saving; false = saved as before)
-  persons_rule: true                   # ...and those names written in the extraction prompt
+  skip_persons_as_relations: false     # retired 2026-12-07 (no persons in CarlEgid): a legacy profile's name never
+                                       # saved as YOUR friend, partner or relative (true = the check as before)
+  persons_rule: false                  # retired 2026-12-07: ...and those names written in the extraction prompt
+  home_place: true                     # "casa di X" in your message: a memory says "near X's home", never "near X" (X
+                                       # stays a person, not a place; a check before saving and a line in the prompt)
   dated_recall: true                   # "domani", "venerdì", "tra 3 giorni" search with the absolute date and bring the
                                        # memories that write it (false = the search as before)
   upcoming_line: true                  # the time orientation lists the dated plans and calendar events of the next 7 days

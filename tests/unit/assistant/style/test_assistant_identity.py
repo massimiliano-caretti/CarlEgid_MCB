@@ -1,12 +1,12 @@
 """
-How CarlEgid speaks of herself (engine/assistant/style/assistant_identity.py; the owner's request of 2026-10-15):
+How CarlEgid speaks of itself (engine/assistant/style/assistant_identity.py; the owner's request of 2026-10-15):
 
-  - the versioned defaults (agent.assistant_gender neutral, agent.personal_identity off) leave every prompt
-    byte-identical: the identity keeps its pre-change SHA-256;
+  - the versioned defaults (agent.assistant_gender neutral) leave every prompt byte-identical: the identity keeps its
+    pre-change SHA-256;
   - feminine: one line after the identity in EVERY turn kind (conversation, coding, lean, plan, no tools, network
-    user), the rest of the prompt unchanged;
-  - warm: the section only in the owner's personal conversation turns, where conversation and coding prompts already
-    part (the shared start unchanged); never in coding, plan, custom-agent, autonomous or network-user turns.
+    user), the rest of the prompt unchanged; the name in it is always CarlEgid;
+  - agent.personal_identity is retired (2026-12-07): "warm" adds nothing; the personal-turn field still carries the
+    plain-talk rules where conversation and coding prompts already part (tests/unit/assistant/style/test_plain_talk.py).
 """
 
 from __future__ import annotations
@@ -90,25 +90,18 @@ def test_the_feminine_line_joins_every_turn_kind_and_nothing_else_changes(tmp_pa
         assert on.replace(f"\n{FEMININE}", "", 1) == off, kind
 
 
-def test_the_warm_section_sits_where_conversation_and_coding_part(tmp_path):
-    warm = assistant_identity.PERSONAL_IDENTITY
-    on, off = stable(tmp_path, personal_identity=warm), stable(tmp_path)
-    assert on == off.replace(DOMAIN_GUIDE, f"{warm}\n\n{DOMAIN_GUIDE}", 1)
-    shared = on.split(warm)[0]
-    assert stable(tmp_path, coding_task=True).startswith(shared)          # the start shared with coding: unchanged
-    no_tools = stable(tmp_path, model_has_tools=False, personal_identity=warm)
-    assert no_tools == f"{stable(tmp_path, model_has_tools=False)}\n\n{warm}"
-    # the text: a person talking, still doing the tasks, sincere about not being human
-    assert warm.startswith(WARM_TITLE)
-    for words in ("not a service describing its actions", "companion", "character of your own", "warmly",
-                  "do it as always", "never claim to be a human being"):
-        assert words in warm
+def test_the_gender_lines_name_carlegid_and_no_person():
+    for line in assistant_identity.GENDER_LINES.values():
+        assert "your name stays CarlEgid" in line and "{name}" not in line
+    assert not hasattr(assistant_identity, "PERSONAL_IDENTITY")
+    assert assistant_identity.speaker_gender(fake_services(gender="masculine")) == "masculine"   # the owner's choice
 
 
-def test_the_warm_section_only_in_the_owners_personal_turns():
+def test_the_retired_warm_setting_adds_nothing_and_personal_turns_are_the_owners():
     warm = fake_services(identity="warm")
-    assert assistant_identity.personal_identity(warm, request(), False, False) == assistant_identity.PERSONAL_IDENTITY
+    assert assistant_identity.personal_identity(warm, request(), False, False) == ""
     assert assistant_identity.personal_identity(fake_services(), request(), False, False) == ""
+    assert assistant_identity.personal_turn(request(), False, False)
     assert assistant_identity.personal_turn(request(restricted=True, self_owner=True), False, False)  # paired owner
     for case in (dict(coding=True), dict(plan=True), dict(agent_definition=object()),
                  dict(request=request(autonomous=True)), dict(request=request(autonomous=True, callback="x")),
@@ -131,10 +124,9 @@ def test_runner_folder_chat_coding_conversation_plan_and_autonomous(services, tm
     services.settings.agent.personal_identity = "warm"
     conversation = chat(services, project)
     first, second, third = three_turns(runner, fake, conversation)
-    for requests, warm in ((first, False), (second, True), (third, False)):     # coding, conversation, coding
+    for requests in (first, second, third):                                      # coding, conversation, coding
         systems = [system_of(r) for r in requests if system_of(r)]
-        assert systems and all(FEMININE in s for s in systems)
-        assert all((WARM_TITLE in s) == warm for s in systems)
+        assert systems and all(FEMININE in s and WARM_TITLE not in s for s in systems)   # warm: retired
     for options in ({"plan_mode": True}, {"autonomous": True}):
         systems = [system_of(r) for r in turn(runner, fake, conversation, HARDWARE, [ANSWER], **options)
                    if system_of(r)]
@@ -157,7 +149,7 @@ def test_runner_network_user_and_custom_agent_turns_stay_without_the_warm_sectio
         return first_request(seen, start)["messages"][0]["content"]
 
     owner = system(services.conversations.create_conversation(model=MODEL), "ciao, come stai?")
-    assert FEMININE in owner and WARM_TITLE in owner
+    assert FEMININE in owner and WARM_TITLE not in owner                       # warm: retired
     network = system(services.conversations.create_conversation(model=MODEL, user_id="lan-user"), "ciao",
                      user_id="lan-user", restricted=True, computer_access=False)
     assert FEMININE in network and WARM_TITLE not in network

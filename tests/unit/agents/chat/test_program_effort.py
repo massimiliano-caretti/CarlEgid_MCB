@@ -21,7 +21,7 @@ def _turn(text: str, *, auto: bool = True, switch: bool = True, said: tuple[str,
                                conversations=SimpleNamespace(list_messages=lambda conversation_id: messages))
     decisions = []
     recorder = SimpleNamespace(decision=lambda name, text, **fields: decisions.append((name, fields)))
-    turn = SimpleNamespace(services=services, user_text=text, person_talk=False, conversation_id="c1",
+    turn = SimpleNamespace(services=services, user_text=text, conversation_id="c1",
                            effort_decision=object() if auto else None, recorder=recorder, model=None)
     return turn, decisions
 

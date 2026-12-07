@@ -1,6 +1,6 @@
 """
 A request made by writing a program (engine/coding/turn/program_request.py) and the thinking policy it gets
-(engine/agents/loop/adaptive_thinking.py). The live case of 2026-11-25, a person's chat: "voglio un immagine di una
+(engine/agents/loop/adaptive_thinking.py). The live case of 2026-11-25, a personal chat: "voglio un immagine di una
 montagna innevata costruiscila scrivendola in python" was neither coding nor thought about.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from engine.agents.loop import adaptive_thinking as at
-from engine.coding.turn.program_request import has_means, is_program_request
+from engine.coding.turn.program_request import is_program_request
 from engine.coding.turn.task_detection import is_coding_request
 
 LIVE = "voglio un immagine di una montagna innevata  costruiscila scrivendola in python"
@@ -32,23 +32,17 @@ NOT_PROGRAM = [
 
 def test_the_live_message_was_no_coding_request_and_is_a_program_request():
     assert not is_coding_request(LIVE)
-    assert is_program_request(LIVE) and is_program_request(LIVE, person=True)
+    assert is_program_request(LIVE)
 
 
 @pytest.mark.parametrize("text", PROGRAM)
 def test_program_requests_in_the_nine_languages(text):
-    assert is_program_request(text, person=True), text
+    assert is_program_request(text), text
 
 
 @pytest.mark.parametrize("text", NOT_PROGRAM)
 def test_everyday_messages_are_not(text):
-    assert not is_program_request(text, person=True), text
-
-
-def test_work_talk_in_a_persons_chat_is_never_one():
-    told = "oggi ho programmato in python tutto il giorno"
-    assert not is_program_request(told, person=True)
-    assert has_means("I'm working with python") and not is_program_request("I'm working with python all day", True)
+    assert not is_program_request(text), text
 
 
 def test_a_coding_request_is_one_too():

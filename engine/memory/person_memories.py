@@ -1,6 +1,7 @@
 """
 The framework's profile names are never people of the USER's life, and a person's home never becomes a place
-(memory.skip_persons_as_relations, memory.persons_rule; the owner, 2026-11-06).
+(memory.skip_persons_as_relations, memory.persons_rule; the owner, 2026-11-06). Retired 2026-12-07: both off, CarlEgid
+has no persons; kept one release for rollback.
 
 Found live 2026-11-06 (chat 00000000, the main person's database): the owner asked her to call her friend now and
 chat with her a little, and the extractor saved that the user has a friend of that name he wants to call, and "Partner
@@ -14,9 +15,7 @@ THE CHECK (persons_as_relations, deterministic, before saving)
   moglie ... within RELATION_WORDS words), unless the relation is hers: framed as another person's ("amica di <N>",
   "<N>'s friend", "her friend", "la sua amica") or as the assistant's. The user's own words keep it ("la mia amica
   <N>": a human of his life who shares the name).
-THE REWRITE (home_place)
-  When his message says "casa di X" / "X's home" (X a capitalised name), an item's "near X" / "vicino a X" / "at X"
-  becomes "near X's home" / "vicino a casa di X": X stays a person.
+THE REWRITE (home_place): moved to engine/memory/home_place.py behind memory.home_place (2026-12-07); re-exported.
 THE RULE (persons_rule, the prompt): the profile names, and the same two rules.
 """
 
@@ -25,6 +24,7 @@ from __future__ import annotations
 import re
 
 from engine.core import persons
+from engine.memory.home_place import home_place  # noqa: F401 -- re-exported (memory.home_place since 2026-12-07)
 
 RELATION = (r"friend|partner|girlfriend|boyfriend|fianc[ée]e?|wife|husband|spouse|sister|brother|mother|father|"
             r"daughter|son|relative|cousin|aunt|uncle|amic[oaie]|fidanzat[oaie]|compagn[oaie]|ragazz[oaie]|moglie|"
@@ -33,7 +33,6 @@ RELATION_WORDS = 6
 HERS = (r"(?:her|his|its|the assistant's|sua|suo|la sua|il suo|dell'assistente|of the assistant)\s+(?:own\s+)?"
         r"(?:{relation})")
 WORD = re.compile(r"[\wÀ-ÿ']+")
-HOME = re.compile(r"\b(?:casa|home|house)\s+(?:di|of)\s+([A-ZÀ-Ý][a-zà-ÿ]{2,})|\b([A-ZÀ-Ý][a-zà-ÿ]{2,})'s\s+(?:home|house)")
 RULE = ("\nThese names belong to the assistant's own profiles in this program, not to people of the user's life: "
         "{names}. Never save one of them as the user's friend, partner or relative; what the user asks of them is "
         "about the assistant (e.g. \"the user asked {main} to talk with her friend {friend}\"). \"casa di X\" / \"X's home\" is "
@@ -89,24 +88,6 @@ def persons_as_relations(item: dict, user_text: str) -> str:
             if any(re.fullmatch(RELATION, word) for word in near):
                 return f"{name} is a profile of the framework, not someone of the user's life"
     return ""
-
-
-def home_place(item: dict, user_text: str) -> list[tuple[str, str]]:
-    """'near X' -> 'near X's home' when his message spoke of X's home; the changes made ([] when none)."""
-    owners = {first or second for first, second in HOME.findall(user_text or "")}
-    changed: list[tuple[str, str]] = []
-    for owner in sorted(owner for owner in owners if owner):
-        name = re.escape(owner)
-        rules = ((rf"\b(near|at|by|close to)\s+{name}\b(?!'s|\s+(?:home|house))", rf"\1 {owner}'s home"),
-                 (rf"\b(vicino a|presso|accanto a)\s+{name}\b", rf"\1 casa di {owner}"))
-        for field in ("content", "description"):
-            value = str(item.get(field) or "")
-            for pattern, replacement in rules:
-                value, count = re.subn(pattern, replacement, value, flags=re.IGNORECASE)
-                if count:
-                    changed.append((owner, field))
-            item[field] = value
-    return changed
 
 
 __all__ = ["home_place", "persons_as_relations", "persons_rule", "synthetic_names"]

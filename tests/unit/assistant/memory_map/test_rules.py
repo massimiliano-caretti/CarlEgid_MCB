@@ -20,8 +20,8 @@ def test_a_role_with_its_name_is_that_person_and_the_role_alone_is_not_another()
 
 def test_an_italian_role_without_a_name_is_a_person_and_si_chiama_names_it():
     assert "role:mother" in _found("Il compleanno di sua madre è a maggio.")
-    named = _found("Sua madre si chiama Someone e vive a Roma.")
-    assert named["adorna"].role == "mother" and "role:mother" not in named
+    named = _found("Sua madre si chiama Esempio e vive a Roma.")
+    assert named["esempio"].role == "mother" and "role:mother" not in named
     assert named["roma"].scores.get("place")
 
 
