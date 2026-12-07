@@ -93,9 +93,12 @@ class ConversationContinuitySettings:
     answer_kin_check: bool = True
     # answer_personal_table_check (2026-11-04): a table to "ti piace il mare?": one rewrite (personal_table.py)
     answer_personal_table_check: bool = True
-    # answer_person_swap_check (2026-11-05): "ti sto più simpatico io o <friend>?" answered "<friend> è più simpatica
-    # di me": one rewrite (person_swap.py)
-    answer_person_swap_check: bool = True
+    # answer_person_swap_check: retired 2026-12-07, read by nothing (its persons-only form went; the comparison stays
+    # under answer_comparison_swap_check)
+    answer_person_swap_check: bool = False
+    # answer_comparison_swap_check (2026-11-05, re-homed 2026-12-07): "ti sto più simpatico io o <X>?" answered "<X> è
+    # più simpatica di me" (the asker's "io" taken for the answer's "me"): one rewrite (person_swap.py)
+    answer_comparison_swap_check: bool = True
     # answer_stray_english_check (2026-11-05): "io resto steady e curioso": English words Italian never borrows left in
     # an Italian answer: one rewrite naming them (stray_english.py)
     answer_stray_english_check: bool = True

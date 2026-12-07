@@ -1045,7 +1045,8 @@ agent:
   answer_deeds_check: true             # she goes, comes, accompanies, travels (his plans with the persons swapped): one rewrite
   answer_kin_check: true               # "tua sorella <B>" when he said <B> is his partner (his own words of the chat): one rewrite
   answer_personal_table_check: true    # a table to a question about her ("ti piace il mare?"): one rewrite in her own words
-  answer_person_swap_check: true       # "io o <friend>?" answered "più simpatica di me" (her for him): one rewrite
+  answer_person_swap_check: false      # retired 2026-12-07, read by nothing (see answer_comparison_swap_check)
+  answer_comparison_swap_check: true   # "io o <X>?" answered "più simpatica di me" (the asker taken for her): one rewrite
   answer_stray_english_check: true     # "io resto steady" (English Italian never borrows, in Italian): one rewrite naming them
   answer_music_check: true             # her music asked to be heard and none played: one rewrite to play one with show_to_user
   answer_own_name_check: true          # "di me e di <her name>" said by her, or her name / his asked and not said: one rewrite
