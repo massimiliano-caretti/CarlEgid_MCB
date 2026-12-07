@@ -1,13 +1,13 @@
 # Learning like a person, with frozen weights (2026-11-26)
 
-Owner request (26/11): a synthetic person learns the way a human does, ANYTHING she is taught. She learns from an
-explanation, from her own mistakes and their correction, from feedback (the owner, sensors, a camera) and from
-studying a document. What she learns stays hers, grows with practice, fades without use, and she knows what she
-knows. The model's weights are not touched.
+Owner request (26/11): the assistant learns the way a human does, ANYTHING it is taught. It learns from an
+explanation, from its own mistakes and their correction, from feedback (the owner, sensors, a camera) and from
+studying a document. What it learns stays, grows with practice, fades without use, and it knows what it knows. The
+model's weights are not touched.
 
 This is ONE general learning faculty, not a module per example. The owner's examples (an invented card game, an RC
 car driven by joystick, "this is my thesis, study it") are TEST CASES used to measure the faculty, never special
-code. Other things it should learn the same way: a procedure he shows her, his preferences and ways of working, a
+code. Other things it should learn the same way: a procedure he shows it, his preferences and ways of working, a
 tool, a recipe, a language rule, a new subject.
 
 ## 1. Research (searched 26/11; dates and numbers to be re-checked on the full papers before relying on them)

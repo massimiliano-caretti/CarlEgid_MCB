@@ -5,12 +5,11 @@ manipulation, indoctrination markers, ideological framing, hidden bias and subtl
 a contested claim is TRUE; it says which rhetorical and cognitive levers the text pulls, with the exact words, how
 confident it is, what a benign reading would be, and how a reader can protect their judgement.
 
-It is one core library (`engine/domains/humanities/argus/`) reached in four ways:
+It is one core library (`engine/domains/humanities/argus/`) reached in three ways:
 
 | Entry | How |
 |---|---|
 | CarlEgid chat | five keyword-gated main-loop tools (`main_tools.py`) (`argus_analyze_text`, `argus_analyze_audio`, `argus_compare_sources`, `argus_extract_techniques`, `argus_report`) and the `argus` domain agent (delegate_task) |
-| Synthetic persons | their chats are CarlEgid chats: the same tools on the same keywords; a person reading in her free time may run the deterministic layer on what she reads (`personality.argus_reading`, OFF) and, with `personality.argus_vigilance` (OFF until its A/B), give the opinions she forms from a manipulative passage less evidence weight (x max(0.5, 1 - score/200): epistemic vigilance, Sperber et al. 2010) |
 | `carlegid mcp-serve` | the five tools named in `integrations.mcp_serve.tools` (DOMAIN_TOOLS), or the agent through `ask_agent` |
 | Standalone MCP server | `python scripts/launch/argus_mcp.py` (stdio, or `--http` streamable HTTP), the official MCP SDK (`mcp.server.mcpserver.MCPServer`), same core, CarlEgid's settings and Ollama |
 

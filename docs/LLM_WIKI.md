@@ -2,8 +2,7 @@
 
 A knowledge base of plain markdown files that a model writes and CarlEgid's own code keeps honest. It is a module
 of its own (`engine/assistant/llm_wiki/`, one switch: `llm_wiki.enabled`, off by default) and is reachable as MCP
-tools through `carlegid mcp-serve`, so CarlEgid, every synthetic person and any MCP client read and write the same
-pages.
+tools through `carlegid mcp-serve`, so CarlEgid and any MCP client read and write the same pages.
 
 Status: built OFF (G:001.02xx, branch `lw1-llm-wiki`). Off, nothing is imported, registered, offered or written:
 the tool registry, the keyword offers, the prompts and the MCP server's tool list are unchanged.
@@ -94,7 +93,7 @@ value`). Every operation runs under the wiki's lock in a worker thread (`asyncio
 | `wiki_check` | the health check (below) | readOnly, idempotent, openWorld false |
 
 Model-written pages: the summary and concept writing that needs a model is done by the agent that calls
-`wiki_add` (CarlEgid's turn, a synthetic person's turn, an MCP client); the wiki records `model` (the turn's model,
+`wiki_add` (CarlEgid's turn, an MCP client); the wiki records `model` (the turn's model,
 or the one the caller names) and `by` (author / agent / account). There is no background model call.
 
 Scoping: the owner's turns (and `carlegid mcp-serve`, which runs in the owner's chat) use `main`; another account
@@ -144,8 +143,6 @@ the cold load is paid once per engine, in a worker thread, at the first wiki cal
 - P32 / P33 (memory history and map): the page history (`history/`) and the provenance records are the same shape
   P32 wants for memories (who / what changed it, compare, restore) and the link graph is a map P33 can draw; when
   those land, the wiki can show its pages in the same views.
-- The persons' readings (`personality.self_reading`, the offline ZIM library): a reading can become a source
-  (`origin: reading`) and her notes pages; not wired yet (needs the A/B below).
 - The one corrections registry: contradictions counted with `record_corrections`.
 
 ## 8. Before switching it on
@@ -155,6 +152,4 @@ the cold load is paid once per engine, in a worker thread, at the first wiki cal
 2. The rebuild-from-sources step for drift-flagged pages (a model call: an explicit tool or an off setting), and a
    round-trip check of filed answers.
 3. Live check: `carlegid mcp-serve` with a real MCP client (tools/list, an ingest, a search).
-4. The persons: wire a reading to a source when `personality.self_reading` runs (behind its own setting), and
-   decide whether each person keeps her own wiki or the account's.
-5. A checkup exam (Medical_Synthetic_Person) for the wiki's switch, as every new capability gets.
+4. A checkup exam for the wiki's switch, as every new capability gets.

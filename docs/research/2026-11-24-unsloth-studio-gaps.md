@@ -18,7 +18,7 @@ The source is a comparison made on 2026-11-24 against the official Unsloth Studi
    - Before each piece, write down its baseline: page load time, turn latency, TTFT, tokens per second, VRAM and RAM peaks, training step time, and the prompt tokens of the tool schemas.
    - After the piece, measure the same things again.
    - Any regression blocks the merge.
-   - New behaviour that changes the replies or the persons ships OFF, and is switched ON only after an A/B (real-functions-from-theory).
+   - New behaviour that changes the replies ships OFF, and is switched ON only after an A/B (real-functions-from-theory).
 3. **Performance is pursued obsessively.**
    - Measure first, then optimise.
    - Stay hardware-agnostic: adaptive policies, nothing tuned only for the RTX 3070 8 GB.
@@ -190,7 +190,7 @@ Legend: ❌ missing · 🟡 partly there · 🚫 = already in TODO_LIST but on h
 | 1 | Pagina di addestramento con grafici dal vivo | 28, 35 |
 | 2 | Dataset in tutti i formati, con mappatura, divisione e anteprima | 31, 32 |
 | 3 | Tutti i parametri regolabili, più configurazione YAML | 33, 34 |
-| 4 | Costruttore di dati sintetici (Data Recipes): utile anche per il giudice delle correzioni delle persone | 42, 43 |
+| 4 | Costruttore di dati sintetici (Data Recipes): utile anche per il giudice delle correzioni | 42, 43 |
 | 5 | Model Arena con due modelli fianco a fianco | 20 |
 | 6 | Export con GGUF imatrix e scelta del checkpoint | 44, 45 |
 | 7 | Addestramento DPO, che sfrutta direttamente le coppie frase sbagliata / frase corretta | 38 |
@@ -201,20 +201,19 @@ Legend: ❌ missing · 🟡 partly there · 🚫 = already in TODO_LIST but on h
 ### Cosa ha CarlEgid che Unsloth Studio non ha
 | # | Cosa |
 |---|---|
-| 1 | Persone sintetiche con un sé: emozioni, memoria, sonno e sogni, teoria della mente, impressioni di chi incontrano |
-| 2 | Memoria a lungo termine con storia, confronto e ripristino, mappa delle memorie, LLM Wiki |
-| 3 | Più di 40 agenti di dominio (scienza, legge, finanza, salute, musica, cucina…) con strumenti di calcolo offline |
-| 4 | Agente di programmazione completo: Arena di tentativi, git e GitHub, VS Code e JetBrains, revisione del codice |
-| 5 | Rete di sicurezza: niente si cancella senza consenso, cestino, punti di ripristino |
-| 6 | Artefatti con versioni, condivisione e ruoli |
-| 7 | Canali: Telegram, Discord, Matrix, Signal, email |
-| 8 | Automazioni, calendario CalDAV, lavori notturni |
-| 9 | Casa: Home Assistant, telecamere, sicurezza domestica, Garmin |
-| 10 | Compagno vocale con parola di attivazione, avatar con labiale, voci clonate |
-| 11 | Centinaia di formati di file (CAD, DICOM, FatturaPA, MIDI, GIS…) |
-| 12 | Gestione intelligente della GPU: contesto adattivo, modelli caricati e scaricati secondo la memoria, llama.cpp che lascia spazio a Ollama |
-| 13 | Fine-tuning sorvegliato: limiti di temperatura, energia e tempo, si ferma per lasciare spazio alla chat |
-| 14 | Più utenti con la propria persona, privacy e 2FA |
+| 1 | Memoria a lungo termine con storia, confronto e ripristino, mappa delle memorie, LLM Wiki |
+| 2 | Più di 40 agenti di dominio (scienza, legge, finanza, salute, musica, cucina…) con strumenti di calcolo offline |
+| 3 | Agente di programmazione completo: Arena di tentativi, git e GitHub, VS Code e JetBrains, revisione del codice |
+| 4 | Rete di sicurezza: niente si cancella senza consenso, cestino, punti di ripristino |
+| 5 | Artefatti con versioni, condivisione e ruoli |
+| 6 | Canali: Telegram, Discord, Matrix, Signal, email |
+| 7 | Automazioni, calendario CalDAV, lavori notturni |
+| 8 | Casa: Home Assistant, telecamere, sicurezza domestica, Garmin |
+| 9 | Compagno vocale con parola di attivazione, avatar con labiale, voci clonate |
+| 10 | Centinaia di formati di file (CAD, DICOM, FatturaPA, MIDI, GIS…) |
+| 11 | Gestione intelligente della GPU: contesto adattivo, modelli caricati e scaricati secondo la memoria, llama.cpp che lascia spazio a Ollama |
+| 12 | Fine-tuning sorvegliato: limiti di temperatura, energia e tempo, si ferma per lasciare spazio alla chat |
+| 13 | Più utenti, privacy e 2FA |
 
 Fonti (documentazione ufficiale Unsloth): [Get started](https://unsloth.ai/docs/new/studio/start), [Studio](https://unsloth.ai/docs/new/studio), [Chat](https://unsloth.ai/docs/new/studio/chat), [Data Recipes](https://unsloth.ai/docs/new/studio/data-recipe), [Export](https://unsloth.ai/docs/new/studio/export), [API](https://unsloth.ai/docs/basics/api), [Changelog](https://unsloth.ai/docs/new/changelog), [README GitHub](https://github.com/unslothai/unsloth)
 
@@ -234,7 +233,7 @@ One finding shapes most of the table. CarlEgid has **no dedicated pages** for tr
 | A1 | Native desktop app | 🟡 | `scripts/install/install_desktop.sh` makes a .desktop launcher plus autostart. It opens Chrome with `--app` (`scripts/launch/open_carlegid.sh`). There is also a PWA `interface/manifest.webmanifest` and a macOS `.command`. No packaged native app. | – |
 | A2 | One command with port flag, LAN bind and `--secure` tunnel | 🟡 | `carlegid start` (`integrations/cli/carlegid_cli/launch.py`). Ports and the LAN bind are settings, not flags: `server.engine_port`, `interface_port`, `lan_access: false`. No tunnel; by design, requests from the Internet are refused and the VPN page (`remote_access.js`) is offered instead. | – |
 | A3 | First-run password | ✅ | `server.account_required: true`: sign up at the first open (`engine/api/routes/system/auth.py` /register). TOTP 2FA is also available. | – |
-| A4 | Onboarding wizard (name, theme, wallpaper) | 🟡 | Only a model-guide wizard (`model_guide.js`, `interface.first_run_wizard`) and person creation / gender choice. No theme or wallpaper step. | – |
+| A4 | Onboarding wizard (name, theme, wallpaper) | 🟡 | Only a model-guide wizard (`model_guide.js`, `interface.first_run_wizard`) and a gender choice. No theme or wallpaper step. | – |
 | A5 | CLI train / inference / export / list-checkpoints | 🟡 | `carlegid ask/chat/run` covers inference. `train_lora.py --train/--resume/--export-ollama` covers training and export, but it is a script, not a `carlegid` subcommand. No list-checkpoints command (only `finetune_read list` in chat). | – |
 | A6 | `unsloth run model:QUANT` | ❌ | Only `carlegid chat --model X` on a model already installed. | – |
 | A7 | `unsloth start <agent>` | 🟡 | Settings > Integrations shows ready-to-paste configs for Codex CLI, Claude Code-compatible clients, OpenCode, Aider, Continue, Cline, Zed and JetBrains (`engine/integrations/client_configs.py`). `delegate_to_harness` runs pi / OpenCode / Hermes, but `coding_harnesses.enabled: false`. Nothing launches an agent for you. | – |
@@ -353,22 +352,21 @@ One finding shapes most of the table. CarlEgid has **no dedicated pages** for tr
 29. Deleting model files from the UI. This collides with the never-delete rule, so it would need the Trash and consent (C1).
 30. Low value here: packaged installs and a native app, MLX / ROCm / XPU, Seatbelt, multi-GPU / FSDP, tensor parallel, FP8 / NVFP4, full fine-tune (impractical on 8 GB), ModelScope / LM Studio, text-diffusion, a Cloudflare tunnel (against CarlEgid's no-Internet-access design), Codex subscription sign-in (A1, A2, A8, D14, G6).
 
-## Top 15 things CarlEgid has that Unsloth Studio does not
-1. Synthetic persons with their own self: personality, emotions, memory, sleep and dreams, theory of mind, and an impression of each person they meet.
-2. Long-term memory with history and compare/restore, a memory map, learned skills, and permanent and project instructions.
-3. More than 40 domain agents (science, engineering, law, finance, health, music, cooking and more), each with computed, offline tools.
-4. A full coding agent: isolated-attempt Arena, best-of-N and tree search, git and GitHub flow, language servers, VS Code, JetBrains and ACP clients, review.
-5. A safety net: files are never deleted without consent, plus Trash, restore points, a permission rule engine, and an Internet block button per user.
-6. Artifacts: React, slides, documents and diagrams, with versions, sharing, roles and collaboration.
-7. Channels: Telegram, Discord, Matrix, Signal, email, push notifications, shared links.
-8. Automations: calendar with CalDAV, nightly batch jobs, briefings, webhooks, /loop.
-9. Home Assistant, RTSP/ONVIF cameras, home-safety signals, Garmin data.
-10. A voice companion: wake word, barge-in, an avatar with lip sync, record mode, cloned voices for replies.
-11. Hundreds of file formats read and written: CAD, DICOM, FatturaPA, signatures, MIDI and notation, GIS, scientific files.
-12. Document RAG with OCR, reranker, grounding check and an evidence card, plus an LLM Wiki.
-13. A GPU-aware scheduler: an adaptive context from a VRAM planner, model residency and queueing, a light lane, llama.cpp yielding VRAM to Ollama.
-14. A fine-tuning supervisor: thermal, energy and time caps, yielding to chat, "only when away", MCP job handles and resource links, training on its own successful trajectories.
-15. Multi-user privacy: a person per user, an AI-disclosure notice, network users with no access to the computer, TOTP 2FA, scoped API keys.
+## Top 14 things CarlEgid has that Unsloth Studio does not
+1. Long-term memory with history and compare/restore, a memory map, learned skills, and permanent and project instructions.
+2. More than 40 domain agents (science, engineering, law, finance, health, music, cooking and more), each with computed, offline tools.
+3. A full coding agent: isolated-attempt Arena, best-of-N and tree search, git and GitHub flow, language servers, VS Code, JetBrains and ACP clients, review.
+4. A safety net: files are never deleted without consent, plus Trash, restore points, a permission rule engine, and an Internet block button per user.
+5. Artifacts: React, slides, documents and diagrams, with versions, sharing, roles and collaboration.
+6. Channels: Telegram, Discord, Matrix, Signal, email, push notifications, shared links.
+7. Automations: calendar with CalDAV, nightly batch jobs, briefings, webhooks, /loop.
+8. Home Assistant, RTSP/ONVIF cameras, home-safety signals, Garmin data.
+9. A voice companion: wake word, barge-in, an avatar with lip sync, record mode, cloned voices for replies.
+10. Hundreds of file formats read and written: CAD, DICOM, FatturaPA, signatures, MIDI and notation, GIS, scientific files.
+11. Document RAG with OCR, reranker, grounding check and an evidence card, plus an LLM Wiki.
+12. A GPU-aware scheduler: an adaptive context from a VRAM planner, model residency and queueing, a light lane, llama.cpp yielding VRAM to Ollama.
+13. A fine-tuning supervisor: thermal, energy and time caps, yielding to chat, "only when away", MCP job handles and resource links, training on its own successful trajectories.
+14. Multi-user privacy: an AI-disclosure notice, network users with no access to the computer, TOTP 2FA, scoped API keys.
 
 Key files:
 - `/home/user/PYTHON CODE/CarlEgid_MCB/engine/domains/science/mlresearch/tools/finetune.py`

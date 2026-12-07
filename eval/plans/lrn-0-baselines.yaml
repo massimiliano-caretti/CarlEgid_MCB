@@ -37,11 +37,11 @@ conditions: [U, a, V, Pre, W, R]
 baseline: a
 factors:
   profile:
-    levels: [main, friend]          # eval/learning/profiles.yaml: the person under test, each with her own folder
+    levels: [main, friend]          # eval/learning/profiles.yaml: the profile under test, each with its own folder
     default: main                   # the plan's runs R0..R7 below are the main profile's
     note: >-
-      The owner (26 November): the faculty is for every synthetic person, an account's main person and a person
-      living as a friend alike. The friend profile repeats R0..R7 unchanged (`--profile friend`, its own folder
+      The owner (26 November): the faculty is the same for both profiles, the main one and the friend one. The
+      friend profile repeats R0..R7 unchanged (`--profile friend`, its own folder
       data/test_runs/lrn0/friend/, its model resolved as the product does: friend.model, else
       personality.reading.model, else router.fast_model, else ollama.default_model). On the same 9B it adds the same
       8 runs again: about +5.4 h typical, +13.5 h worst (measured --estimate: see the report); a smaller fast model is
