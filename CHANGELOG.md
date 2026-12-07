@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0624 - 2026-12-07
+- When a coding turn does not finish (step or time limit, stop, error, crash, failing tests after the last change, an
+  unmet requirement, a refused action), the delivery report and the Run page show "What is missing and how to
+  resume": the reason, the requirements and todos left, the last failing test or command, the refused actions, the
+  actions whose outcome is unknown, and the exact message to continue. Continue sends it in the same chat; Copy and
+  Download task state are there too. A finished turn shows nothing new.
+- Settings > Health has a new "Common blockers" section: the GPU held by a generation, a training run or other
+  programs (named, nothing is stopped); the permissions refused in the last 24 hours, per tool; an update that failed
+  or cannot be installed, and whether the release signature can be checked. A missing model was already shown.
+- The support bundle opens in a preview first: you see exactly what will be saved (secrets already removed) and
+  choose Download or Cancel.
+- Tests only: the route tests make their network accounts with invites off (they ship on since G:001.0622), and two
+  tests no longer depend on today's date or on an old function name.
+
 ## G:001.0623 - 2026-12-07
 - Spreadsheets CarlEgid writes (the sheet export to .xlsx and the spreadsheet tool) now store the value of each formula
   next to it, so programs that do not recalculate (pandas, previewers, openpyxl with data_only) show numbers instead of
