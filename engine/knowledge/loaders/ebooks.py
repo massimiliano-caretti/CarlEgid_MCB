@@ -14,7 +14,8 @@ E-book and comic formats beyond EPUB (EPUB itself is in document_loaders.py).
                         extractor; the loader lists the pages (as pages without text: OCR candidates, at most
                         MAX_COMIC_PAGES) and the ComicInfo.xml metadata; the knowledge index reads them through its
                         OCR engine (engine/knowledge/ocr.py: Tesseract or the vision model) with comic_page_images()
-  DjVu                  the text layer with djvutxt (DjVuLibre), else Calibre, else a message
+  DjVu                  the text layer with djvutxt (DjVuLibre; one S-expression per page, so a page without
+                        text keeps its place and is listed as such), else Calibre, else a message
   CHM                   the help file extracted by the safe extractor (7-Zip), pages in the order of its table of
                         contents (.hhc) with their titles, else Calibre
   HTMLZ / TXTZ          Calibre's zipped HTML / text: read directly
@@ -427,9 +428,7 @@ def comic_page_images(path: Path, folder: Path) -> list[Path]:
 def load_djvu_document(path: Path) -> LoadedDocument:
     if has_program("djvulibre"):
         with tempfile.TemporaryDirectory(prefix="carlegid-djvu-") as tmp:
-            pages = djvu_pages(path, Path(tmp))
-        if pages and pages[-1].strip() == "":
-            pages = pages[:-1]
+            pages = djvu_pages(path, Path(tmp))             # one string per page, "" for a page without text
         sections = [Section(text.strip(), f"page {number}") for number, text in enumerate(pages, 1) if len(text.strip()) >= 20]
         empty = [number for number, text in enumerate(pages, 1) if len(text.strip()) < 20]
         return LoadedDocument(sections, pages_without_text=empty, extractor="djvutxt")

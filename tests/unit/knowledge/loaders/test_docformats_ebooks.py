@@ -399,17 +399,59 @@ def fake_program(tmp_path: Path, name: str, script: str) -> Path:
 
 
 def test_djvu_through_djvutxt_and_the_missing_program_message(tmp_path, monkeypatch):
-    program = fake_program(tmp_path, "djvutxt", 'printf "Page one has enough text to count.\\fPage two has enough text too.\\f" > "$2"\n')
+    # djvutxt -detail=page: one S-expression per page, () for a page without a text layer (the real program:
+    # tests/integration/test_realfile_midi_djvu.py)
+    output = '(page 0 0 600 400 \n  "Page one has enough text to count." )\n()\n(page 0 0 600 400 "Page three has \\"enough\\" text.\\n")\n'
+    program = fake_program(tmp_path, "djvutxt", f'[ "$1" = "-detail=page" ] || exit 3\ncat > "$3" <<\'EOF\'\n{output}EOF\n')
     monkeypatch.setattr(format_programs, "find_program", lambda key: str(program) if key == "djvulibre" else None)
     path = tmp_path / "scan.djvu"
     path.write_bytes(b"AT&TFORM")
     document = load_document_full(path)
-    assert document.extractor == "djvutxt" and [s.location for s in document.sections] == ["page 1", "page 2"]
+    assert document.extractor == "djvutxt" and [s.location for s in document.sections] == ["page 1", "page 3"]
+    assert document.sections[1].text == 'Page three has "enough" text.' and document.pages_without_text == [2]
     monkeypatch.setattr(format_programs, "find_program", lambda key: None)
     assert ".djvu" not in loaders.supported_extensions()
     assert loaders.unavailable_formats()[".djvu"] == "DjVuLibre (djvutxt) or Calibre (ebook-convert)"
     with pytest.raises(FormatUnavailable, match="djvu"):
         load_document(path)
+
+
+def test_djvu_page_texts_parses_the_page_expressions():
+    parse = format_programs.djvu_page_texts
+    assert parse(b'()\n()\n') == ["", ""]
+    # escapes: quote, backslash, new line, an octal byte sequence (djvutxt -escape) and raw UTF-8
+    assert parse(b'(page 0 0 1 1 "a \\"b\\" c\\\\d\\ne")') == ['a "b" c\\d\ne']
+    assert parse(b'(page 0 0 1 1 "caf\\303\\251 caf\xc3\xa9")') == ["caf\u00e9 caf\u00e9"]
+    # a parenthesis inside a string is text; deeper detail levels join their strings by lines
+    assert parse(b'(page 0 0 1 1 (line 0 0 1 1 "x (y)") (line 0 0 1 1 "z"))') == ["x (y)\nz"]
+    # not that form: None (the caller splits the plain text at the form feeds)
+    for data in (b"Plain text\fmore\f", b'(page "unterminated', b"(page 0 0 1 1 \"a\")) junk", b""):
+        assert parse(data) is None, data
+
+
+def test_djvu_pages_without_text_are_never_sent_whole_to_the_ocr_engine(tmp_path):
+    # A scanned DjVu now lists every page without text; the OCR engine cannot open a .djvu (it is not an image and
+    # its pages are not rendered), so nothing is read instead of sending the whole file to Tesseract or the vision model
+    from engine.knowledge import ocr as ocr_module
+
+    calls = []
+
+    class Recording(ocr_module.DocumentOcr):
+        async def engine(self):
+            return ocr_module.OcrEngine(ocr_module.TESSERACT)
+
+        async def _read_image(self, name, image):
+            calls.append(image)
+            return "text that is long enough to be kept"
+
+    path = tmp_path / "scan.djvu"
+    path.write_bytes(b"AT&TFORM")
+    assert not ocr_module.renders_pages(path) and ocr_module.renders_pages(tmp_path / "a.PDF")
+    texts, status = asyncio.run(Recording().read(path, [1, 2, 3]))
+    assert texts == {} and status == ocr_module.OCR_DONE and calls == []
+    image = tmp_path / "photo.png"
+    image.write_bytes(b"png")
+    assert asyncio.run(Recording().read(image, None))[0] == {1: "text that is long enough to be kept"}
 
 
 @pytest.mark.skipif(format_programs.find_program("mupdf") is None, reason="MuPDF (mutool) not installed")

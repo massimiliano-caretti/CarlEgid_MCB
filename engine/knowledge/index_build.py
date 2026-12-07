@@ -18,7 +18,7 @@ from engine.core.ids import new_id, utc_now_iso
 from engine.knowledge.loaders.documents import LoadedDocument, Section, is_supported_document, load_document_full
 from engine.coding.analysis.code_map import SOURCE_SUFFIXES
 from engine.coding.verification.security.secret_scan import redact_secrets
-from engine.knowledge.ocr import OCR_MISSING, OCR_PENDING, DocumentOcr, is_image, missing_programs
+from engine.knowledge.ocr import OCR_MISSING, OCR_PENDING, DocumentOcr, is_image, missing_programs, renders_pages
 from engine.knowledge.text_chunker import chunk_code, chunk_sections, contextual_header
 from engine.tools.files.files import is_sensitive_in_folder
 from engine.knowledge.index_model import (
@@ -262,6 +262,8 @@ class IndexingMixin:
         pages = document.pages_without_text
         if pages and len(pages) < len(document.sections):
             pages = []                 # mostly text: the empty pages are blank pages or figures, not a scan
+        if pages and not renders_pages(path):
+            pages = []                 # DjVu, XPS: listed pages without text, but no page images for an OCR engine
         pages = pages[: max(1, int(self.options.ocr_max_pages))]
         if not (image or pages) or not ocr.enabled:
             return document, (OCR_MISSING if image or pages else None)
