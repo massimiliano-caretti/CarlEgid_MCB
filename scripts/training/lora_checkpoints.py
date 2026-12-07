@@ -11,6 +11,10 @@ checkpoints, the Training page's picker, finetune_run export checkpoint=...). Re
 
 An eval loss logged at another step is never moved onto a checkpoint: the weights saved at step N were not the ones
 evaluated at step M.
+
+  export_path  FEAT-16: the folder a chosen checkpoint exports from; a PiSSA / OLoRA run's checkpoint holds the adapter
+               of the residual base, so it is first converted for the original base into the export folder
+               (lora_variants.export_source; the only write, and only for such a run)
 """
 
 from __future__ import annotations
@@ -125,6 +129,13 @@ def resolve(run_dir: Path, choice: str = "") -> tuple[dict | None, str]:
         return found, ""
     names = ", ".join(row["name"] for row in saved) or "none"
     return None, f"no checkpoint {choice} in {Path(run_dir).name} (checkpoints: {names}; or latest, best, final)"
+
+
+def export_path(row: dict, run_dir: Path, folder: Path) -> Path:
+    """FEAT-16: the folder a checkpoint's row exports from (converted first for a PiSSA / OLoRA run)."""
+    from lora_variants import export_source
+
+    return export_source(Path(row["path"]), Path(run_dir), Path(folder))
 
 
 # --------------------------------------------------------------------------- #

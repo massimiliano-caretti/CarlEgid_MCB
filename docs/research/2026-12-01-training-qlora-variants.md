@@ -81,3 +81,45 @@ measured, every variant stays opt-in, and the plan's own choice is still 16-bit 
   be able to run FP8. Installing anything needs the owner's OK.
 - **NVFP4 export.** Blocked by missing packages and hardware. It needs modelopt or llm-compressor /
   compressed_tensors, and none is installed. Using an NVFP4 model also needs a Blackwell GPU (sm_100 / sm_120).
+  (Update: built since G:001.0625 with CarlEgid's own writer, `scripts/training/nvfp4_export.py`.)
+
+## 2026-12-07: compute precision, PiSSA and OLoRA
+What the training Python (`~/miniforge3/bin/python`) has, read without installing anything: torch 2.11.0,
+bitsandbytes 0.50.2, peft 0.21.2, transformers 5.15.0, accelerate 1.15.0; no transformer_engine, no torchao.
+Already there before this step: NF4 / FP4, double quantisation on or off, the 8-bit base and LoftQ (above).
+
+- New option `compute_dtype`: `bf16` or `fp16`. Absent, the plan keeps its own choice (bf16 when the GPU has it,
+  else fp16). `bf16` on a GPU without bf16 is refused, and so is the option on a CPU run (fp32). Both use 2 bytes a
+  value, so the memory estimate does not change. fp16 trains with the Trainer's loss scaler.
+- **FP8 is answered, not offered.** Asking `compute_dtype` `fp8` (or `float8...`) gets the reason: FP8 tensor
+  cores need compute capability 8.9 or later, and no FP8 training library is installed. The Training page's label
+  says it too. This GPU (RTX 3070 Laptop) is compute capability 8.6.
+- New option `lora_init`: `pissa` or `olora`, peft's `init_lora_weights` (peft >= 0.11).
+  - PiSSA puts the top singular vectors of each adapted weight into the adapter. OLoRA uses its QR factors. Both
+    train on the residual of the base.
+  - PiSSA needs a 16-bit base: peft refuses a quantised one. So the plan refuses PiSSA when only QLoRA fits, or when
+    a quantised base is asked for. OLoRA also works on a 4-bit or 8-bit base: peft dequantises, factors and
+    quantises the residual again.
+  - Refused with unsloth, with LoftQ (two initialisations), with DoRA (the adapter could not be converted back), with
+    full fine-tuning, and on Apple MPS (no SVD / QR there).
+  - The plan adds the initialisation's peak (the base, the adapter, and the widest adapted weight about four times
+    in fp32) to its VRAM estimate, and refuses the run when that does not fit.
+- The adapter before the first step is saved in `<run>/adapter_init`. A resume initialises again the same way, and
+  then the checkpoint's weights load over it. This was checked through peft: the same logits.
+- The saved adapter is converted for the original base: `W + s (B A - B0 A0)` written as a plain LoRA of rank 2r.
+  The scaling stays the same (alpha x 2, or x sqrt 2 with rank-stabilised LoRA). So the export, the merge and the
+  bf16 evaluation read an ordinary adapter.
+  - The conversion is CarlEgid's own (`scripts/training/lora_variants.py`). It works on the safetensors bytes with
+    numpy only, so it also runs in the engine's Python, which has neither peft nor safetensors.
+  - Exporting a checkpoint of such a run converts it first, into `<run>/export/<checkpoint>/adapter`. The checkpoint
+    folder itself is never written.
+- Defaults are unchanged. Without the two options, the plan, the `LoraConfig` keywords and the saved adapter are
+  the ones of before (unit tests).
+- Tests: `tests/unit/domains/science/mlresearch/training/test_lora_variants.py` (25). It includes a tiny random Llama
+  on the CPU in a training Python, through peft itself:
+  - PiSSA, OLoRA, and PiSSA with rank-stabilised LoRA leave the model unchanged at the start;
+  - the original base plus the converted adapter gives the trained model's logits, and so does an exported
+    checkpoint and a resumed run (difference below 1e-4).
+
+GPU check, queued: OLoRA on the NF4 and int8 bases, PiSSA on the 16-bit base, and fp16 compute on carlegid_triton.
+Each needs a real run on the GPU. Until it is measured, all of them stay opt-in.

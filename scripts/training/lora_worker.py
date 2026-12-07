@@ -161,6 +161,8 @@ def lora_options(plan: dict, hyper: dict) -> dict:
     options.update({name: True for name in ("use_dora", "use_rslora") if hyper.get(name)})
     if hyper.get("layers"):
         options["layers_to_transform"] = list(hyper["layers"])         # FEAT-14: only the chosen layers
+    if hyper.get("lora_init"):
+        options["init_lora_weights"] = hyper["lora_init"]              # FEAT-16: pissa / olora (lora_variants.py)
     return options
 
 
@@ -300,6 +302,8 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     hyper = job.get("hyper") or {}
+    import lora_variants                                                # FEAT-16: the adapter before any step
+    lora_variants.keep_initial(model, run_dir, hyper, main)
     objective = hyper.get("objective") or "sft"
     dpo = objective in ("dpo", "orpo", "simpo", "kto", "grpo")           # a preference objective (FEAT-9, 13, 11)
     if dpo:
@@ -575,7 +579,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         from lora_full import save as save_full
         save_full(model, tokenizer, adapter_dir, job["base_model"], torch)
     else:
-        model.save_pretrained(str(adapter_dir))
+        lora_variants.save(model, adapter_dir, run_dir, hyper)      # PiSSA / OLoRA: for the original base
         processor.save_pretrained(str(adapter_dir))                 # a vision model's whole processor
     print(f"{'Model' if full else 'Adapter'} saved in {adapter_dir}", flush=True)
     if validation and lora_eval_bf16.wanted(plan, distributed, full, vision):
