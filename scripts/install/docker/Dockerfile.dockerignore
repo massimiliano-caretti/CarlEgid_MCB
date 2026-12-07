@@ -17,3 +17,15 @@ bench
 tests
 .pytest_cache
 .ruff_cache
+# Local leftovers that are never part of a release (launch report point 1): copies of the local settings, the agents'
+# worktrees and tool caches, the eval harness state: none of them belongs in the image
+config/*.bak*
+config/*.local.yaml.*
+**/*.bak
+**/*.orig
+.claude
+.githooks
+eval/results/**/harness_state
+unsloth_compiled_cache
+.import_linter_cache
+.mypy_cache

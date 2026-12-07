@@ -6,7 +6,8 @@ scripts/install/winget. Run at each export, in the export's tree (after docs/REL
     python scripts/release/package_manifests.py --repo-url https://github.com/OWNER/REPO --archives
     python scripts/release/package_manifests.py --repo-url URL --tarball dist/carlegid-1.518.tar.gz --zip dist/carlegid-1.518.zip
 
-  --archives        makes the two archives from --commit (default HEAD) with `git archive` (prefix carlegid-<version>/)
+  --archives        makes the two archives from --commit (default HEAD) with `git archive` (prefix carlegid-<version>/);
+                    the version is read from that commit, and RELEASE names the commit beside SHA256SUMS
   --tarball/--zip   archives made earlier (only read: their SHA-256)
   --tree DIR        the release tree (default: this repository); its config/VERSION gives the version
                     (G:001.0518 -> 1.518)
@@ -66,6 +67,12 @@ def sha256_of(path: Path) -> str:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def git_text(tree: Path, *args: str) -> str:
+    """The stripped output of a git command in `tree`; "" when it fails."""
+    done = subprocess.run(["git", "-C", str(tree), *args], capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else ""
 
 
 def make_archives(tree: Path, commit: str, version: str, out: Path) -> tuple[Path, Path]:
@@ -201,10 +208,17 @@ def main(argv: list[str] | None = None) -> int:
     if not args.repo_url.startswith("https://"):
         print("--repo-url must be an https address", file=sys.stderr)
         return 2
-    version = package_version((args.tree / "config" / "VERSION").read_text(encoding="utf-8"))
-    if args.archives:
-        tarball, archive_zip = make_archives(args.tree, args.commit, version, args.out.parent)
+    commit = ""
+    if args.archives:                    # the version and the commit of the archived tree, never the working tree's
+        commit = git_text(args.tree, "rev-parse", "--verify", f"{args.commit}^{{commit}}")
+        version_file = git_text(args.tree, "show", f"{commit}:config/VERSION") if commit else ""
+        if not commit or not version_file:
+            print(f"--commit {args.commit}: not a commit of {args.tree} with config/VERSION", file=sys.stderr)
+            return 2
+        version = package_version(version_file)
+        tarball, archive_zip = make_archives(args.tree, commit, version, args.out.parent)
     elif args.tarball and args.zip:
+        version = package_version((args.tree / "config" / "VERSION").read_text(encoding="utf-8"))
         tarball, archive_zip = args.tarball, args.zip
     else:
         print("give --archives, or both --tarball and --zip", file=sys.stderr)
@@ -229,6 +243,9 @@ def main(argv: list[str] | None = None) -> int:
     sums = args.out / "SHA256SUMS"
     sums.write_text("".join(f"{values[key]}  {path.name}\n" for key, path in
                             (("TARBALL_SHA256", tarball), ("ZIP_SHA256", archive_zip))), encoding="utf-8")
+    if commit:                           # SHA256SUMS stays `sha256sum -c` readable: the commit goes beside it
+        (args.out / "RELEASE").write_text(f"version {version}\ncommit {commit}\n", encoding="utf-8")
+        print(f"wrote {args.out / 'RELEASE'} (commit {commit[:12]})")
     print(f"wrote {sums}\nNext: upload {tarball.name} and {archive_zip.name} to {url(tarball).rsplit('/', 1)[0]}, "
           "then commit the formula to the tap and open the winget pull request (winget validate first).")
     return 0

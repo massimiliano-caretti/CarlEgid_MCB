@@ -144,8 +144,9 @@ class ServerSettings:
     tls_local_authority: bool = True    # the certificate signed by CarlEgid's own local authority, installed once per device (engine/core/platform/tls.py); false = self-signed
     remote_registration: bool = True    # new accounts can be created from the network
     # registration_invites (UNS-22): true = an account from the network needs a valid invite code of the owner
-    # (engine/security/auth/invites.py); false = as before (a code is optional). Sign-in is never affected
-    registration_invites: bool = False
+    # (engine/security/auth/invites.py); false = a code is optional. Sign-in is never affected. True by default since
+    # G:001.0622 (launch report point 5: the LAN is opened to invited colleagues only)
+    registration_invites: bool = True
     # account_required (the owner, 2026-11-06): an account is needed to use CarlEgid from THIS computer too: the
     # interface opens on the sign-in / sign-up dialog, then on the creation of the user's first synthetic person.
     # False = the owner at his computer may use it without one (as before)

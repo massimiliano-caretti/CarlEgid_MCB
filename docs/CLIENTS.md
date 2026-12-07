@@ -41,6 +41,24 @@ needs `pip install openai` with the owner's OK).
 
 > **HTTPS (2026-11-06)**: the engine serves HTTPS signed by CarlEgid's local certificate authority. Node clients (Continue, Cline, OpenCode, Claude Code-compatible) trust it with `NODE_EXTRA_CA_CERTS=<data>/tls/authority/authority.pem`; Python and Rust clients (Aider, Codex) with `SSL_CERT_FILE` in a shell that only talks to CarlEgid, or install the authority system-wide (docs/LOCAL_CERTIFICATE.md). Settings > Integrations prints the exact lines.
 
+## What each client supports
+
+The same engine answers every client; what differs is who can approve an action and what the client can show.
+
+| Client | An action that needs permission | Changing files | The proof of a patch | Inline completion |
+|---|---|---|---|---|
+| Web interface | a dialog in the page | yes; per-hunk Accept / Reject from the delivery report or `/changes` | delivery report; the Run page checks it again against the files now | no |
+| VS Code extension | a dialog in VS Code | yes; live diffs, per-hunk review | Testing view; the Run page | fill-in-the-middle with a small installed model that supports it; without one the status bar says so (owner's computer only) |
+| Zed, JetBrains, Neovim, Emacs (`carlegid acp`) | the editor's dialog; no answer is a refusal | yes | the Run page | no |
+| `carlegid ask` / `run` | the terminal's dialog; a non-interactive run refuses every dialog unless `--yes` (exit code 2) | yes, within `--permission-mode` | `--output-format json`; the Run page | no |
+| `/v1` clients (Continue, Cline, OpenCode, Codex CLI, Claude Code) | no window to ask: refused unless `integrations.openai_api.auto_approve: true` | only what needs no dialog, or everything with `auto_approve` | the Run page in the browser | the client's own (CarlEgid's FIM is the VS Code extension's) |
+| MCP clients (`carlegid mcp-serve`) | the client's elicitation; a client without it, or no answer, is a refusal | read-only by default; a tool that changes something only when named in `allow_modifying` | no | no |
+
+A permission refused once is not asked again in the same turn for the same file or command, whichever tool tries it
+(`agent.denial_memory`). The Run page (`GET /api/runs/<chat>/run/<run>`) compares the proof's files with the files
+as they are when it is read: an edit made after the delivery (by hand, by a partial accept, by a later turn) turns
+"current" into "stale"; `delivered_state` keeps the state at delivery.
+
 ## Two kinds of model
 
 - **`carlegid`**: the full CarlEgid agent answers, with its own tools, memories and models. The

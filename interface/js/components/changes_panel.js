@@ -1,5 +1,6 @@
 /**
- * Changes panel of the web interface ("/changes", the "Review the changes" button of the verification card):
+ * Changes panel of the web interface ("/changes", the "Review the changes" button of the verification card and of the
+ * delivery report):
  * the files changed by the latest turn with their hunks, as the IDE extensions show them.
  *
  *   Accept       marks the hunk as reviewed (nothing changes on disk)

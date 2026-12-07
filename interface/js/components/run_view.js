@@ -311,6 +311,9 @@ export function renderDeliveryReport(card, context = {}) {
     ]),
     cardSection(t("How to try it"), (card.try || []).map((item) => el("pre.run-command", { text: item.command }))),
     card.run_id && context.onOpenRun ? el("button.button.small", { text: t("Run details"), onclick: () => context.onOpenRun({ runId: card.run_id }) }) : null,
+    // Launch report point 6: accept only the wanted hunks / files right from the delivery (the turn's Changes panel)
+    files.length && context.onOpenChanges ? el("button.button.small", { text: t("Review the changes"), title: t("Accept or reject every change of this turn"),
+      onclick: () => context.onOpenChanges() }) : null,
   ].filter(Boolean)));
   return details;
 }

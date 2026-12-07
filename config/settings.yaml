@@ -23,7 +23,7 @@ server:
   https: true                # HTTPS on the local network (needed for the microphone on the other devices)
   tls_local_authority: true  # signed by CarlEgid's own local authority: install data/tls/authority/authority.pem (or /api/tls/authority.crt) once per device and the warning is gone (docs/LOCAL_CERTIFICATE.md); false = self-signed
   remote_registration: true  # false = only the owner creates accounts
-  registration_invites: false  # true = an account from the network needs an invite code (Settings > Users and network)
+  registration_invites: true   # an account from the network needs an invite code (Settings > Users and network); false = open sign-up
   account_required: true     # an account is needed from this computer too: sign in or sign up, then create your person
   allowed_hosts: []          # extra host names of this computer (e.g. a LAN DNS name); others are refused (DNS rebinding)
   vpn_access: true           # with lan_access: peers of this computer's private VPN (Tailscale/WireGuard) may connect (they sign in)
