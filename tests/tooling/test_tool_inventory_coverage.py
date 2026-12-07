@@ -14,6 +14,7 @@ def test_every_runtime_tool_and_agent_has_exactly_one_inventory_row():
     kinds = {entry.kind for entry in entries.values()}
     assert kinds == {"tool", "agent"}
     assert entries["ask_agent"].mcp_export and entries["read_file"].mcp_export
+    assert entries["ask_agent_status"].mcp_export and entries["ask_agent_stop"].mcp_export
     assert not entries["code_mode"].mcp_export              # NEVER_EXPOSED: a turn's own tool
 
 
@@ -50,7 +51,7 @@ def test_census_tools_outside_the_description_lint_are_clean():
     from engine.agents.specialists.project_assistant import RememberForProjectTool
     from engine.domains.framework.registry import all_agents
     from engine.integrations.channels.common import ScheduleReminderTool
-    from engine.integrations.mcp_agents import AskAgentTool
+    from engine.integrations.mcp_agents import AskAgentStatusTool, AskAgentStopTool, AskAgentTool
     from engine.tools.code.helpers import RunHelperTool
     from engine.tools.orchestration.turn_control import ThinkTool
     from engine.tools.personal.chats import ListOpenChatsTool, SendToChatTool
@@ -60,6 +61,6 @@ def test_census_tools_outside_the_description_lint_are_clean():
 
     tools = [ListOpenChatsTool(), SendToChatTool(), RememberWhereTool(), RecallWhereTool(), RunSkillTool(["a_skill"]),
              ScheduleReminderTool(), RememberForProjectTool(), RunHelperTool(), ThinkTool(),
-             AskAgentTool(list(all_agents())[:3], set())]
+             AskAgentTool(list(all_agents())[:3], set()), AskAgentStatusTool(), AskAgentStopTool()]
     found = {tool.name: sorted(findings_of(tool.definition(), _catalogue_args(tool))) for tool in tools}
     assert {name: items for name, items in found.items() if items} == {}

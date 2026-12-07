@@ -278,8 +278,8 @@ class ModernEra:
         else:
             state = CallState()
             state.conversation_id = self._conversation(info)
-            body = {"conversation_id": state.conversation_id, "name": name, "arguments": arguments,
-                    "call_id": state.call_id}
+            body = {"conversation_id": state.conversation_id, "name": name, "call_id": state.call_id,
+                    "arguments": self.tasks.engine_arguments(name, arguments, capabilities)}   # ask_agent: a task
             call = ModernCall(BackgroundStream(self.server.client.stream_chat(body, path="/api/mcp-serve/call")),
                               state, name, arguments)
         from carlegid_cli.mcp_serve import Progress

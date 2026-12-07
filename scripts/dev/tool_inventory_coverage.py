@@ -16,7 +16,8 @@ The census is every descriptor CarlEgid can show a model or an MCP client:
                   run_skill)
   channel         the remote channels' own tool (schedule_reminder, engine/integrations/channels/common.py)
   assistant       the project assistant's tool (remember_for_project, engine/agents/specialists/project_assistant.py)
-  mcp             tools only `carlegid mcp-serve` offers (ask_agent, engine/integrations/mcp_agents.py)
+  mcp             tools only `carlegid mcp-serve` offers (ask_agent and its ask_agent_status / ask_agent_stop,
+                  engine/integrations/mcp_agents.py)
   specialist / domain agent   the agent descriptors (engine/domains/framework/descriptor.py)
 
 The MCP bridge's tools (`mcp__<server>__<tool>`) are the user's servers' descriptors, read at run time: not part of
@@ -93,7 +94,7 @@ def census() -> dict[str, Entry]:
     from engine.agents.specialists.specialists import SPECIALISTS
     from engine.domains.framework.registry import OPTIONAL_MODULES, all_agents
     from engine.integrations.channels.common import ScheduleReminderTool
-    from engine.integrations.mcp_agents import TOOL_NAME as ASK_AGENT
+    from engine.integrations.mcp_agents import COMPANIONS as ASK_AGENT_COMPANIONS, TOOL_NAME as ASK_AGENT
     from engine.integrations.mcp_server import NEVER_EXPOSED
     from engine.tools.framework.registry import default_tools
 
@@ -121,6 +122,8 @@ def census() -> dict[str, Entry]:
     add(ScheduleReminderTool.name, "channel")
     add(RememberForProjectTool.name, "assistant")
     add(ASK_AGENT, "mcp", mcp=True)
+    for companion in ASK_AGENT_COMPANIONS:
+        add(companion, "mcp", mcp=True)
     for name in SPECIALISTS:
         add(name, "specialist", kind="agent")
     for agent in all_agents():
