@@ -100,13 +100,29 @@ async def model_free(residency: Any, model_name: str) -> bool:
     return True
 
 
-async def wait_for_model(services: ModelAccess, model_name: str) -> float:
-    """Waits until the run may use its model; the seconds it waited."""
+def second_slot(residency: Any) -> bool | None:
+    """residency.second_slot_available() for the log (None = not known)."""
+    try:
+        return bool(residency.second_slot_available()) if residency is not None else None
+    except Exception:
+        return None
+
+
+async def wait_for_model(services: ModelAccess, model_name: str, run_id: str = "") -> float:
+    """
+    Waits until the run may use its model; the seconds it waited. A wait before a later step (or before a workflow's
+    sub-agent call) is logged with the second slot's state (P3-20: what a background run pays for one Ollama slot);
+    the wait before a run's first step is logged by the run itself (run_id given), once.
+    """
     started = time.monotonic()
     residency = getattr(services, "residency", None)
     while not await model_free(residency, model_name):
         await asyncio.sleep(POLL_S)
-    return time.monotonic() - started
+    waited = time.monotonic() - started
+    if waited >= POLL_S and not run_id:
+        logger.info("Background run on %s waited %.0f s before a step for the chat's turn (second Ollama slot: %s)",
+                    model_name, waited, second_slot(residency))
+    return waited
 
 
 # --------------------------------------------------------------------------- #
@@ -196,9 +212,9 @@ class BackgroundAgents:
 
             agent_runs.install_background(context.conversation_id, context.user_id)   # outlives the turn: map only
             async with self.slots():             # queued beyond agent.background_agents_max
-                waited = await wait_for_model(self._services, context.model_name)
-                if waited >= POLL_S:
-                    logger.info("Background run %s waited %.0f s for the model", run_id, waited)
+                waited = await wait_for_model(self._services, context.model_name, run_id)
+                logger.info("Background run %s starts on %s after %.0f s of wait (second Ollama slot: %s)", run_id,
+                            context.model_name, waited, second_slot(getattr(self._services, "residency", None)))
                 try:
                     outcome = await work(own)
                 except asyncio.CancelledError:

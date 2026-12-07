@@ -225,7 +225,8 @@ def fake_context(services, plan_mode=False, depth=0):
                            user_updates=None, interactive=True)
 
 
-def test_a_run_waits_while_a_chat_turn_holds_its_model(tmp_path, monkeypatch):
+def test_a_run_waits_while_a_chat_turn_holds_its_model(tmp_path, monkeypatch, caplog):
+    caplog.set_level("INFO", logger=background.__name__)
     monkeypatch.setattr(background, "POLL_S", 0.01)
     residency = FakeResidency(chat_model=MODEL)
     services = fake_services(tmp_path, residency)
@@ -254,6 +255,10 @@ def test_a_run_waits_while_a_chat_turn_holds_its_model(tmp_path, monkeypatch):
     assert run_id.startswith("researcher-") and waiting == [] and paused == ["first step"]
     assert steps == ["first step", "second step"]
     assert task.status == "exited" and task.summary == REPORT
+    logged = [record.getMessage() for record in caplog.records]   # P3-20: the waits name the second slot's state
+    assert any(f"Background run {run_id} starts on" in line and "second Ollama slot: False" in line for line in logged)
+    assert any("waited" in line and "before a step" in line and "second Ollama slot: False" in line
+               for line in logged)
 
 
 def test_queue_limit_stop_and_refusals(tmp_path, monkeypatch):
