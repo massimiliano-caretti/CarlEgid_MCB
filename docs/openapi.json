@@ -6237,6 +6237,22 @@
        }
       ],
       "title": "User Id"
+     },
+     "whole_document_limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whole Document Limit"
+     },
+     "whole_small_documents": {
+      "default": 0,
+      "title": "Whole Small Documents",
+      "type": "integer"
      }
     },
     "required": [
@@ -6293,6 +6309,22 @@
        }
       ],
       "title": "User Id"
+     },
+     "whole_document_limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whole Document Limit"
+     },
+     "whole_small_documents": {
+      "default": 0,
+      "title": "Whole Small Documents",
+      "type": "integer"
      }
     },
     "required": [
@@ -6387,6 +6419,28 @@
        }
       ],
       "title": "Name"
+     },
+     "whole_document_limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whole Document Limit"
+     },
+     "whole_small_documents": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whole Small Documents"
      }
     },
     "title": "CollectionUpdate",
@@ -45101,7 +45155,7 @@
     ]
    },
    "patch": {
-    "description": "Rename, and/or set the description, the standing instructions and the preferred model.",
+    "description": "Rename, and/or set the description, the standing instructions, the preferred model and the whole small\ndocuments switch with its limit (FEAT-6).",
     "operationId": "update_collection_api_knowledge_collections__collection_id__patch",
     "parameters": [
      {

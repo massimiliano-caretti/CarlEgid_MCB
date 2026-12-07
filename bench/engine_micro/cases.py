@@ -103,6 +103,55 @@ def list_messages_1000() -> Callable[[], object]:
     return lambda: store.list_messages(chat["id"])
 
 
+# I217 M1 d: the reads of the chat in one turn (the readers counted in a scripted turn, 2026-12-01: 19 whole-chat
+# reads, with the user message, a tool call, its result and the answer appended between them)
+TURN_READS = (2, "user", 9, "assistant", "tool", 4, "assistant", 4)
+
+
+def _turn_reads_896(snapshot: bool | None) -> Callable[[], object]:
+    from engine.storage.conversation_store import ConversationStore, turn_snapshot
+    from engine.storage.database import Database
+
+    folder = Path(tempfile.mkdtemp(prefix="carlegid-micro-"))
+    store = ConversationStore(Database(folder / "carlegid.db"))
+    chat = store.create_conversation(model="m")["id"]
+    for number in range(896):
+        store.add_message(chat, ("user", "assistant", "tool")[number % 3], _text(300, seed=number),
+                          attachments=[{"id": f"a{number}", "kind": "file", "name": "notes.txt"}] if number % 9 == 0
+                          else None)
+
+    def run():
+        reader, token = turn_snapshot.begin(store, chat) if snapshot else (None, None)
+        read = reader.messages if reader is not None else (lambda: store.list_messages(chat))
+        read = read if snapshot is not None else (lambda: None)            # None: the writes alone (the control)
+        first_added = None
+        for step in TURN_READS:
+            if isinstance(step, int):
+                for _ in range(step):
+                    read()
+            else:
+                added = store.add_message(chat, step, "a message of the turn")
+                first_added = first_added or added["id"]
+        turn_snapshot.end(token)
+        store.delete_messages_from(chat, first_added)              # the next run starts from the same chat
+    return run
+
+
+def turn_reads_896_list() -> Callable[[], object]:
+    """The 19 whole-chat reads of one turn of an 896-message chat as list_messages (a copy of every message each)."""
+    return _turn_reads_896(False)
+
+
+def turn_reads_896_snapshot() -> Callable[[], object]:
+    """The same turn through the turn's read-only snapshot (one read, then only the appended messages)."""
+    return _turn_reads_896(True)
+
+
+def turn_writes_896() -> Callable[[], object]:
+    """The control of the two above: the same turn's writes with no read (subtract it from both)."""
+    return _turn_reads_896(None)
+
+
 def dense_order_500k() -> Callable[[], object]:
     """The 50 best of 500k dense scores (the knowledge search's candidate step; the port dense_order)."""
     import numpy as np
@@ -333,6 +382,8 @@ CASES: dict[str, Callable[[], Callable[[], object]]] = {
     "echo_guard_1500": echo_guard_1500, "echo_guard_6000": echo_guard_6000,
     "echo_guard_different_6000": echo_guard_different_6000, "archive_bm25_1000": archive_bm25_1000,
     "embedding_matrix_2000": embedding_matrix_2000, "list_messages_1000": list_messages_1000,
+    "turn_reads_896_list": turn_reads_896_list, "turn_reads_896_snapshot": turn_reads_896_snapshot,
+    "turn_writes_896": turn_writes_896,
     "dense_order_500k": dense_order_500k,
     "irony_fixed_turn": irony_fixed_turn, "irony_context_turn": irony_context_turn,
     "situation_next_turn_600": situation_next_turn_600, "situation_next_turn_896": situation_next_turn_896,

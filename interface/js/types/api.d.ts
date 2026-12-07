@@ -1471,6 +1471,8 @@ export type Collection = {
   id: string;
   name: string;
   user_id: string | null;
+  whole_document_limit?: number | null;
+  whole_small_documents?: number;
   [key: string]: any;
 };
 
@@ -1485,6 +1487,8 @@ export type CollectionListItem = {
   name: string;
   source_ids: Array<string>;
   user_id: string | null;
+  whole_document_limit?: number | null;
+  whole_small_documents?: number;
   [key: string]: any;
 };
 
@@ -1505,6 +1509,8 @@ export type CollectionUpdate = {
   instructions?: string | null;
   model?: string | null;
   name?: string | null;
+  whole_document_limit?: number | null;
+  whole_small_documents?: boolean | null;
   [key: string]: any;
 };
 

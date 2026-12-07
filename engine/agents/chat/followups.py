@@ -17,6 +17,7 @@ import re
 
 from engine.core.ids import new_id
 from engine.core.service_views import ChatModels
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ async def suggest_followups(services: ChatModels, conversation_id: str) -> list[
     """Suggestions for the last answer of the chat (empty list when it is not appropriate to propose any)."""
     if not services.settings.interface.follow_up_suggestions:
         return []
-    question, answer, turn = _last_turn(services.conversations.list_messages(conversation_id))
+    question, answer, turn = _last_turn(chat_messages(services, conversation_id))
     if not question or not answer or len(answer["content"]) < MIN_ANSWER_CHARS:
         return []
     attachments = [a for m in turn for a in (m.get("attachments") or [])]

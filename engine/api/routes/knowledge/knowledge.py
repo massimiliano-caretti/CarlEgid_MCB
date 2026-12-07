@@ -43,6 +43,8 @@ class CollectionUpdate(BaseModel):
     description: str | None = None
     instructions: str | None = None         # standing instructions for the chats that search this collection
     model: str | None = None                # preferred model of those chats ("" = none)
+    whole_small_documents: bool | None = None   # FEAT-6: small documents go whole into the automatic document context
+    whole_document_limit: int | None = None     # their limit in characters (0 = knowledge.whole_small_document_chars)
 
 
 class CollectionSourcesBody(BaseModel):
@@ -182,7 +184,8 @@ async def create_collection(body: CollectionBody, user_id: str | None = Depends(
 @router.patch("/collections/{collection_id}", **typed(Collection))
 async def update_collection(collection_id: str, body: CollectionUpdate, user_id: str | None = Depends(current_user_id),
                             services: MemoryKnowledge = Depends(get_services)):
-    """Rename, and/or set the description, the standing instructions and the preferred model."""
+    """Rename, and/or set the description, the standing instructions, the preferred model and the whole small
+    documents switch with its limit (FEAT-6)."""
     knowledge = services.knowledge
     collection = None
     try:
@@ -193,7 +196,8 @@ async def update_collection(collection_id: str, body: CollectionUpdate, user_id:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     fields = {key: value for key, value in (("description", body.description), ("instructions", body.instructions),
-                                            ("model", body.model)) if value is not None}
+                                            ("model", body.model), ("whole_small_documents", body.whole_small_documents),
+                                            ("whole_document_limit", body.whole_document_limit)) if value is not None}
     if fields or collection is None:
         collection = knowledge.update_collection(collection_id, user_id, **fields)
     if collection is None:

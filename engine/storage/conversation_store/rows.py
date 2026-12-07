@@ -149,7 +149,8 @@ def _copy_message(message: dict[str, Any]) -> dict[str, Any]:
 
 class _MessageCache:
     """
-    Visible messages of the recently used conversations of ONE database, shared by every store on it.
+    Visible messages of the recently used conversations of ONE database, shared by every store on it, kept frozen
+    (views.FrozenMessage: the turn's read-only views share them; list_messages hands out changeable copies).
     Every write path of the store updates or drops the entry of its conversation AFTER the commit;
     `writes` counts the invalidations, so a read that overlapped a write is returned but not cached.
     """

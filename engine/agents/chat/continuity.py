@@ -40,6 +40,7 @@ from typing import Any
 
 from engine.core.i18n import cue_phrases, mark
 from engine.core.service_views import ConversationStorage, SettingsView
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ def mid_conversation(services: ConversationStorage, conversation_id: str | None)
     try:
         if not conversation_id or getattr(services, "conversations", None) is None:
             return None
-        seconds, text = gap(services.conversations.list_messages(conversation_id))
+        seconds, text = gap(chat_messages(services, conversation_id))
         if seconds is None or seconds >= _threshold_s(services) or opens_with_greeting(text):
             return None
         return seconds

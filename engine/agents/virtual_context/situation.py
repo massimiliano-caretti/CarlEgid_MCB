@@ -59,6 +59,7 @@ from engine.agents.virtual_context.situation_reading import (  # noqa: F401 - re
 )
 from engine.llm.context.context_builder import estimate_text_tokens
 from engine.core.service_views import ConversationStorage
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -415,7 +416,7 @@ def clear_caches() -> None:
 def _messages(services: ConversationStorage, conversation_id: str | None) -> list[dict]:
     if not conversation_id:
         return []
-    return services.conversations.list_messages(conversation_id)
+    return chat_messages(services, conversation_id)
 
 
 def for_turn(services: ConversationStorage, request: Any, conversation_id: str | None, coding: bool, plan: bool) -> str:

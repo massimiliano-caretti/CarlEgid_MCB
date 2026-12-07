@@ -89,9 +89,18 @@ def _baseline(conn) -> None:
         collection_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (collection_id, path))""")
 
 
+def _whole_small_documents(conn) -> None:
+    """Version 2 (FEAT-6): a collection's switch that puts its small documents whole into the automatic document
+    context, and its own size limit (NULL = knowledge.whole_small_document_chars). Off for every existing one; an
+    older engine reads the rows unchanged (SELECT * hands it two more keys it never uses)."""
+    add_columns(conn, {"knowledge_collections": [("whole_small_documents", "INTEGER NOT NULL DEFAULT 0"),
+                                                 ("whole_document_limit", "INTEGER")]})
+
+
 # The index's numbered migration steps (engine/storage/migrations.py): a schema change is a NEW step appended here
 KNOWLEDGE_STEPS = (
     Step(1, "baseline: added columns, collections, import reports, exclusions", _baseline),
+    Step(2, "knowledge_collections.whole_small_documents + whole_document_limit (FEAT-6)", _whole_small_documents),
 )
 
 
@@ -207,8 +216,11 @@ def format_hits_for_prompt(hits: list[SearchHit], max_chars: int = 900) -> str:
     """Excerpts of the documents to show to the agent, with the source to cite."""
     if not hits:
         return ""
-    blocks = [f"[{i}] {hit.citation()} — relevance {hit.score}\n{hit.text[:max_chars]}" for i, hit in enumerate(hits, 1)]
-    return ("## From the user's documents (relevant excerpts; cite them with [n] and the path if you use them)\n"
+    whole = [bool(getattr(hit, "whole", False)) for hit in hits]      # a collection's whole small document: never cut
+    blocks = [f"[{i}] {hit.citation()} — relevance {hit.score}\n{hit.text if whole[i - 1] else hit.text[:max_chars]}"
+              for i, hit in enumerate(hits, 1)]
+    what = "relevant excerpts and whole documents" if any(whole) else "relevant excerpts"
+    return (f"## From the user's documents ({what}; cite them with [n] and the path if you use them)\n"
             + "\n\n".join(blocks))
 
 

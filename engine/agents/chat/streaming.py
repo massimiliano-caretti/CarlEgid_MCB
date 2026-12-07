@@ -20,6 +20,7 @@ from engine.core import log_context, stream_events
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id
 from engine.storage import temporary_chat
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +162,7 @@ class TurnStreamingMixin:
         conversation = self._services.conversations.get_conversation(conversation_id)
         if not scheduler or not conversation:
             return
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         last = next((m for m in reversed(messages) if m["role"] == "assistant" and m.get("content")), None)
         try:
             scheduler.tasks.notify(user_id, msg("✅ Answer ready: {title}", title=conversation["title"]),
@@ -374,6 +375,6 @@ class TurnStreamingMixin:
     def _mark_turn_start(self, conversation_id: str) -> None:
         """Remembers where the output of the turn starts: whoever reconnects redraws the chat up to here, then follows the turn."""
         broadcast = self._broadcasts.get(conversation_id)
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         if broadcast and messages:
             broadcast.start_seq = messages[-1]["seq"]

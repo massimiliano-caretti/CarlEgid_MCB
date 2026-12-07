@@ -1618,6 +1618,8 @@ knowledge:                             # private-document search (Documents pane
   grounding_check: true                # document answers: sentences not backed by a cited excerpt are flagged
   neighbour_chunks: 1                  # search_documents: chunks before/after each excerpt, added while the output fits (0 = off)
   whole_document_chars: 32000          # read_document: one document read whole, this many characters per call (~8k tokens)
+  whole_small_document_chars: 6000     # a collection's "whole small documents" switch: a document up to this long (or the collection's own limit) goes whole into the automatic document context
+  whole_documents_total_chars: 24000   # ...all of them together at most this much (~6k tokens), then the turn's context budget decides
   grounding_regenerate: false          # document check finds unsupported sentences: one more call rewrites the answer (shown after it)
 
 browser_agent:                         # the `browser` tool: open pages, click, fill and submit forms (Playwright, detected)
