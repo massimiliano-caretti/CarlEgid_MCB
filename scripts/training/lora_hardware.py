@@ -140,8 +140,8 @@ def detect_hardware(python: str | None = None, runner: Callable[[list[str]], str
         facts = HardwareFacts(vendor="nvidia" if smi else "none", gpus=smi, ram_mb=_ram_mb(), source="nvidia-smi",
                               os=f"{platform.system()} {platform.release()} ({platform.machine()})")
     else:
-        for gpu, seen in zip(facts.gpus, smi):            # same order: CUDA_DEVICE_ORDER=PCI_BUS_ID is not assumed
-            if gpu.name == seen.name:
+        for gpu, seen in zip(facts.gpus, smi):            # same order: _run sets CUDA_DEVICE_ORDER=PCI_BUS_ID
+            if gpu.name == seen.name:                     # (a CUDA_VISIBLE_DEVICES subset may still differ)
                 gpu.driver = seen.driver
     return facts
 
