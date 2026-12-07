@@ -179,3 +179,46 @@ def test_only_internet_connections_of_marked_work_are_recorded(state):
         assert net_block._open.get(sock) == "u3"
     finally:
         sock.close()
+
+
+def test_a_call_outside_a_turn_is_its_users_work_too(services):
+    """F150 live: an MCP client's call (DirectCall) of a tool with its own sockets is cut like a turn's call."""
+    from engine.agents.loop.direct_call import DirectCall
+    from engine.tools.framework.base import Tool, ToolContext, ToolResult
+
+    seen = []
+
+    class Podcasts(Tool):                     # like play_media: not a web tool, but it searches online in-process
+        name, read_only, group = "podcast_lookup", True, "presentation"
+        description = "Looks a podcast up."
+        input_schema = {"type": "object", "properties": {}}
+
+        async def run(self, arguments, context):
+            seen.append(net_block.current_blocked())
+            return ToolResult("ok")
+
+    async def ignore(event):
+        pass
+
+    tool = Podcasts()
+    chat = services.conversations.create_conversation()
+    context = ToolContext(conversation_id=chat["id"], model_name="", services=services, emit=ignore, user_id=None)
+    services.permissions.set_default_policy(tool.name, "auto")
+
+    async def call():
+        return await DirectCall(services, context, {tool.name: tool})._run_tool_safely(
+            {"id": "c1", "name": tool.name, "arguments": {}})
+
+    async def inside_another_users_turn():
+        with net_block.acting_for("u2"):      # work already marked keeps its mark
+            return await call()
+
+    net_block.set_blocked(None, True)
+    try:
+        asyncio.run(call())
+        asyncio.run(inside_another_users_turn())
+    finally:
+        net_block.set_blocked(None, False)
+    asyncio.run(call())
+    assert seen == [True, False, False]
+    assert net_block.current_blocked() is False
