@@ -73,6 +73,8 @@ NETWORK_REACHABLE = {
         "GET /api/team-channels",                         # FEAT-18: the channels this account is a member of
         "GET /api/team-channels/{channel_id}/messages",   # a member's (403 otherwise)
         "POST /api/team-channels/{channel_id}/messages",  # a member's; @CarlEgid answers with the account's model
+        "POST /api/team-channels/{channel_id}/messages/files",   # a member's, checked before the files are read
+        "GET /api/team-channels/{channel_id}/files/{file_id}",   # a member's (403 otherwise)
     },
     "routes.system.scim": {                  # FEAT-20: the identity provider, with its own bearer token (401 without)
         "GET /scim/v2/ServiceProviderConfig", "GET /scim/v2/ResourceTypes",

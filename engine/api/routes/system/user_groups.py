@@ -3,9 +3,9 @@ FEAT-19: the owner's groups of accounts and what each may use (Settings > Users 
 every route has Depends(require_owner), a network user gets 403 before anything is read.
 
     GET    /api/groups          the groups (members, grants) and the choices: the accounts, the chat models, the tool
-                                groups that can be limited
+                                groups and the shared documents collections that can be limited
     POST   /api/groups          {name}: a new group, empty (no member, no limit)
-    PUT    /api/groups/{id}     {name?, members?, grants?: {model?: [...], tool_group?: [...]}}: each list given
+    PUT    /api/groups/{id}     {name?, members?, grants?: {model?, tool_group?, collection?: [...]}}: each list given
                                 replaces the old one; applied at the next tool call or turn (engine/security/auth/
                                 user_groups.py)
     DELETE /api/groups/{id}     the group, its members and its grants
@@ -49,10 +49,22 @@ async def groups(services: ToolTurn = Depends(get_services)):
         models = []
     tool_groups = sorted({str(getattr(tool, "group", "") or "") for tool in services.tools.all()}
                          - user_groups.ALWAYS_TOOL_GROUPS - {""})
+    names = {user["id"]: user.get("display_name") or user["username"] for user in users}
     return {"groups": await asyncio.to_thread(user_groups.listing, services),
-            "users": [{"id": user["id"], "name": user.get("display_name") or user["username"],
-                       "owner": user.get("role") == "admin"} for user in users],
-            "models": models, "tool_groups": tool_groups}
+            "users": [{"id": user["id"], "name": names[user["id"]], "owner": user.get("role") == "admin"}
+                      for user in users],
+            "models": models, "tool_groups": tool_groups,
+            "collections": await asyncio.to_thread(_shared_collections, services, names)}
+
+
+def _shared_collections(services: ConversationStorage, names: dict) -> list[dict]:
+    """The documents collections shared with at least one account: the ones a group can limit (none without the
+    documents feature)."""
+    knowledge = getattr(services, "knowledge", None)
+    if knowledge is None:
+        return []
+    return [{"id": row["id"], "name": row["name"], "owner": names.get(row["user_id"]) or "owner"}
+            for row in knowledge.shared_collections()]
 
 
 @router.post("", **typed(UserGroup))

@@ -68,7 +68,7 @@ def test_stale_altered_drift_and_old(tmp_path):
     assert stale["charles-darwin"]["newer_sources"] == [{"cited": "bio-one", "latest": "bio-one~2"}]
     assert stale["overview"]["revised_pages"] == [{"page": "evolution", "cited_revision": 1, "now": 2}]
     assert report["altered"] == [{"page": "evolution", "source": "bio-two"}]
-    assert report["drift"] == [{"page": "evolution", "revision": 2}]
+    assert report["drift"] == [{"page": "evolution", "revision": 2, "rewrites": 2}]
     assert check.run(wiki, stale_days=1)["old"] == []
     wiki.pages["evolution"].meta["written"]["at"] = "2020-01-01T00:00:00+00:00"
     assert check.run(wiki, sections=("old",))["old"] == [{"page": "evolution", "written": "2020-01-01T00:00:00+00:00"}]

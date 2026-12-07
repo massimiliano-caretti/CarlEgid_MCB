@@ -106,6 +106,18 @@ class FileStore:
     # Registration
     # ------------------------------------------------------------------ #
 
+    def save_unregistered(self, directory: Path, name: str, data: bytes) -> Path:
+        """Saves bytes under a free, safe name in `directory` without a row in `files` (a file that a feature of its
+        own keeps and serves with its own access check, e.g. a team channel's attachment): the path written."""
+        directory.mkdir(parents=True, exist_ok=True)
+        target = self._reserve_path(directory, name)
+        try:
+            target.write_bytes(data)
+        except BaseException:
+            target.unlink(missing_ok=True)                # only the name reserved just above
+            raise
+        return target
+
     def save_bytes(self, conversation_id: str, name: str, data: bytes, origin: str = "upload") -> dict[str, Any]:
         """Saves binary content (e.g. an upload from the interface)."""
         target = self._reserve_path(self.conversation_dir(conversation_id), name)

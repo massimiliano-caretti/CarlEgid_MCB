@@ -14,8 +14,8 @@ imports.
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 341 | core 329, coding 178, llm 109, tools 98, assistant 52, storage 47, memory 37, security 33, domains 27, integrations 10, sandbox 8, knowledge 7, formats 3, maintenance 2 | 10 |
 | api | 0 | 230 | core 311, security 109, assistant 80, integrations 78, agents 72, formats 51, llm 44, storage 35, tools 33, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
-| app | 0 | 16 | core 41, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
-| assistant | 0 | 235 | core 167, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
+| app | 0 | 16 | core 41, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, security 9, coding 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
+| assistant | 0 | 236 | core 167, tools 30, agents 26, memory 21, storage 21, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
 | coding | 0 | 326 | core 135, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1196 | tools 694, core 437, formats 266, coding 46, storage 36, security 31, sandbox 26, agents 25, integrations 22, llm 19, assistant 10, knowledge 8, memory 2 | 10 |
 | formats | 0 | 361 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
@@ -82,7 +82,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| container | integrations 20, storage 14, llm 13, assistant 12, agents 11, core 9, memory 9, security 7, coding 6, maintenance 3, tools 3, domains 2, formats 2, knowledge 2, sandbox 1 |
+| container | integrations 20, storage 14, llm 13, assistant 12, agents 11, core 9, memory 9, security 8, coding 6, maintenance 3, tools 3, domains 2, formats 2, knowledge 2, sandbox 1 |
 | features | core 2 |
 | idle_restart | core 2 |
 | launch | core 2 |
@@ -109,7 +109,7 @@ imports.
 | scheduler | core 30, agents 10, llm 6, security 6, tools 6, integrations 5, storage 3, memory 2, coding 1, knowledge 1 |
 | speech | core 24, domains 8, tools 7, formats 3, storage 3, llm 2, agents 1, coding 1, integrations 1 |
 | style | core 20, agents 9, memory 4, coding 1, domains 1, storage 1 |
-| team_channels | core 2, security 1 |
+| team_channels | core 2, security 1, storage 1 |
 | vision_service | llm 3, storage 1 |
 
 ## coding

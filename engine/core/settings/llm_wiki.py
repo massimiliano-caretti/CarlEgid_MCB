@@ -4,8 +4,8 @@ model keeps: immutable sources, pages of summaries and concepts with their prove
 answers filed back as pages, deterministic health checks.
 
 OFF by default: off, nothing is registered, read or written (the tool list, the prompts, the MCP server's tool list
-and the start-up are byte-identical). No model is ever called by the wiki itself: the model that writes a page is
-the agent that calls wiki_add.
+and the start-up are byte-identical). The model that writes a page is the agent that calls wiki_add; the one model
+call of the wiki is the rebuild of a page from its sources that a caller asks for (wiki_add kind "rebuild").
 """
 
 from __future__ import annotations

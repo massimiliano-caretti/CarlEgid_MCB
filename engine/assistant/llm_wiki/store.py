@@ -9,8 +9,8 @@ One wiki on disk and in memory (docs/LLM_WIKI.md "Storage"): its folder holds
     index.md, log.md     the catalogue and the event log (catalogue.py)
 
 Every method is synchronous and runs under the wiki's lock: the tools call them through asyncio.to_thread, so
-the event loop never waits on a file. The wiki never calls a model: the writer (an agent, a person, an MCP client)
-brings the text and names its model.
+the event loop never waits on a file. The store never calls a model: the writer (an agent, an account, an MCP client)
+brings the text and names its model (a rebuild from the sources, rebuild.py, gets its text from the caller's model too).
 """
 
 from __future__ import annotations
@@ -155,10 +155,12 @@ class Wiki:
 
     def write_page(self, title: str, body: str, kind: str = "note", sources: list[str] | None = None,
                    pages: list[str] | None = None, model: str = "", by: str = "",
-                   expected_revision: int | None = None, summary: str = "") -> dict:
+                   expected_revision: int | None = None, summary: str = "", rebuilt: dict | None = None) -> dict:
         """
         Writes a page (new, or a new revision kept in history/). Refused: no provenance, an unknown source or page,
-        a revision other than `expected_revision` (another writer got there first), an oversized body.
+        a revision other than `expected_revision` (another writer got there first), an oversized body. `rebuilt`:
+        the record of a rebuild from the sources (rebuild.py); a later ordinary revision keeps the last one, so the
+        drift check counts the rewrites since it.
         """
         self.load()
         body = str(body or "").strip()
@@ -182,6 +184,9 @@ class Wiki:
                     "created": (old.meta.get("created") if old else None) or writer, "written": writer}
             if not meta["summary"]:
                 meta.pop("summary")
+            last_rebuild = rebuilt or (old.meta.get("rebuilt") if old is not None else None)
+            if isinstance(last_rebuild, dict):
+                meta["rebuilt"] = last_rebuild
             if old is not None:
                 self._keep_history(old)
             catalogue.write_text(self.pages_dir / f"{slug}.md", render(meta, body))
