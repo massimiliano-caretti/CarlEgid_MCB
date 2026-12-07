@@ -13,7 +13,7 @@ never the code's (engine/core/legacy_ids.py keeps the ids of the first installat
 holds everything that is hers, so a person is saved, moved or restored by copying that folder. Persons belong to
 users (the owner, 2026-11-06): each user's persons are in a folder of his own, named by user_folder_name (his username and the start of his id):
 
-    <data>/Synthetic_Person/<username>_<id start>/<First>_<Last>_<YYYY-MM-DD of birth>/
+    <data>/accounts/<username>_<id start>/<First>_<Last>_<YYYY-MM-DD of birth>/
         person.json        who she is: id, role, name, surname, birth, gender, former names
         identity/          her self image (self_image/), her grammatical gender (gender.json)
         mind/              her self: the personality store (personality.sqlite3) with every theory of her mind
@@ -26,9 +26,10 @@ users (the owner, 2026-11-06): each user's persons are in a folder of his own, n
         health/            her clinical record (records/: one checkup each, Medical_Synthetic_Person)
         logs/              what her process wrote (a friend's <id>.log, stderr.log)
 
-A person not yet under her user's folder (an installation of before 2026-11-06, the first persons before any account)
-is directly under Synthetic_Person: folders() reads both levels. Before that folder exists (the layout of before
-2026-11-05, and every test that builds a bare data folder) the same names resolve to the LEGACY places
+The accounts' folder is named in engine/core/accounts_folder.py (Synthetic_Person until 2026-12, renamed at the start;
+persons_root() follows it). A person not yet under her user's folder (an installation of before 2026-11-06, the first
+persons before any account) is directly under it: folders() reads both levels. Before that folder exists (the layout
+of before 2026-11-05, and every test that builds a bare data folder) the same names resolve to the LEGACY places
 (<data>/personality/..., <data>/memory, <data>/<friend id>/...); nothing here moves them. Every module asks layout()
 for a person's path; tests/unit/core/test_persons.py fails on a person path built anywhere else.
 """
@@ -43,10 +44,10 @@ import re
 from datetime import date
 from pathlib import Path
 from typing import Any, Callable
-from engine.core import legacy_ids
+from engine.core import accounts_folder, legacy_ids
 from engine.core.service_views import SettingsView
 
-ROOT = "Synthetic_Person"
+ROOT = accounts_folder.NAME              # <data>/accounts (engine/core/accounts_folder.py)
 IDENTITY_FILE = "person.json"
 # the DEFAULT ids (a fresh installation, the legacy layout); configure() binds MAIN / FRIEND to the framework owner's
 # reference person and her friend by their ROLES (engine/core/person_roles.py), so `persons.MAIN` follows his choice
@@ -148,14 +149,15 @@ def default(person_id: str) -> Person:
 
 
 def persons_root(data_dir: Path) -> Path:
-    return Path(data_dir) / ROOT
+    """<data>/accounts, or its old name while only that is there (accounts_folder.root: the rollback reading)."""
+    return accounts_folder.root(data_dir)
 
 
 USER_ID_CHARS = 8                       # the account id's start in its folder's name: unique, readable
 
 
 def user_folder_name(username: str, user_id: str) -> str:
-    """The folder of a user's persons under Synthetic_Person: "<username>_<id start>" (e.g. alex.example_00000000).
+    """The folder of a user's persons under accounts/: "<username>_<id start>" (e.g. alex.example_00000000).
     The id makes it unique and stable (a display name never enters it; a renamed account keeps its folder: persons
     are found by their person.json, never by the folder's name); the username keeps it readable."""
     readable = re.sub(r"[^A-Za-z0-9._-]+", "_", str(username or "").strip()).strip("._-")[:40] or "user"
@@ -203,7 +205,7 @@ def _id_of(folder: Path) -> str | None:
 
 def folders(data_dir: Path) -> dict[str, Path]:
     """id -> folder of every person whose folder holds a person.json (none before the move): under her user's folder
-    (<data>/Synthetic_Person/<user>/<First_Last_date>) or, before move-to-users, directly under Synthetic_Person; a
+    (<data>/accounts/<user>/<First_Last_date>) or, before move-to-users, directly under accounts/; a
     person at both levels (a move interrupted) is the one under her user."""
     found: dict[str, Path] = {}
     for folder in _candidates(persons_root(data_dir)):
@@ -214,7 +216,7 @@ def folders(data_dir: Path) -> dict[str, Path]:
 
 
 def person_dir(data_dir: Path, person_id: str, configured: str | Path = "") -> Path:
-    """The folder of a person: hers under Synthetic_Person once moved, else the legacy one (the main person's legacy
+    """The folder of a person: hers under accounts/ once moved, else the legacy one (the main person's legacy
     folder is the data folder itself, her friend's <data>/<her id> or friend.data_dir). Only the legacy one with
     storage.legacy_persons off."""
     moved = folders(data_dir).get(person_id) if _LEGACY else None
@@ -341,7 +343,7 @@ SYSTEM_ROOT = "CARLEGID_SYSTEM"         # CarlEgid's own chats per user: the sys
 
 def system_conversations_file(data_dir: Path, username: str, user_id: str) -> Path:
     """CarlEgid's chats with one user (his chat space, engine/storage/chat_spaces.py): <data>/CARLEGID_SYSTEM/<user
-    folder>/conversations/conversations.sqlite3, the folder named as under Synthetic_Person; a renamed account keeps
+    folder>/conversations/conversations.sqlite3, the folder named as under accounts/; a renamed account keeps
     the folder its id already has."""
     root, wanted = Path(data_dir) / SYSTEM_ROOT, user_folder_name(username, user_id)
     try:
@@ -359,7 +361,7 @@ def conversations_of(data_dir: Path) -> Path:
 
 def create(data_dir: Path, person: Person, user_folder: str = "") -> Path:
     """A new person's folder with her person.json and the empty parts (never overwrites one that exists): under her
-    user's folder (user_folder_name) when given, else directly under Synthetic_Person (an installation's first persons,
+    user's folder (user_folder_name) when given, else directly under accounts/ (an installation's first persons,
     before any account)."""
     folder = persons_root(data_dir) / user_folder / person.folder_name if user_folder else \
         persons_root(data_dir) / person.folder_name

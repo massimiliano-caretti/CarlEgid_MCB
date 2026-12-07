@@ -37,6 +37,6 @@ comfyui:
 # only as a rollback (engine/core/legacy_ids.py); otherwise their sections here are ignored:
 # storage:
 #   legacy_persons: true
-# legacy_persons:                       # their ids and cards, when data/Synthetic_Person holds no card yet
+# legacy_persons:                       # their ids and cards, when data/accounts holds no card yet
 #   main: {id: <id>, first_name: <name>, last_name: <surname>}
 #   friend: {id: <id>, first_name: <name>, last_name: <surname>}

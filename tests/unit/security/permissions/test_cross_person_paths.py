@@ -1,5 +1,5 @@
 """
-F152: no tool writes a legacy profile folder kept under the data folder (Synthetic_Person/<user>/<profile>). It is
+F152: no tool writes a legacy profile folder kept under the data folder (accounts/<user>/<profile>). It is
 refused through every way of naming it: an absolute path, a relative one climbing out of the working folder, a nested
 subfolder and a link placed in the working folder; by the file tools (engine/coding/workspace/protected_paths.py) and
 by the coding turn's write scope, in `ask` mode too (engine/security/permissions/write_scope.py). A folder outside the
@@ -26,7 +26,7 @@ def setup(services, tmp_path):
         pass
 
     data_dir = Path(services.settings.paths.data_dir).resolve()
-    inside = data_dir / "Synthetic_Person" / "Owner_1234abcd" / "Profile_Test_2026-10-27"
+    inside = data_dir / "accounts" / "Owner_1234abcd" / "Profile_Test_2026-10-27"
     (inside / "mind").mkdir(parents=True)
     conversation = services.conversations.create_conversation()
     services.permissions.set_full_access(conversation["id"], True)      # "approve all" opens nothing of it

@@ -26,12 +26,12 @@ def _module():
 
 def _data(root: Path) -> Path:
     data = root / "data"
-    talks = data / "Synthetic_Person" / "u1" / "Ada_2026-01-01" / "relationships"
+    talks = data / "accounts" / "u1" / "Ada_2026-01-01" / "relationships"
     talks.mkdir(parents=True)
     with sqlite3.connect(talks / "talks_with_bea.sqlite3") as db:
         db.execute("CREATE TABLE lines (talk_id TEXT, seq INT, speaker TEXT, text TEXT, at REAL)")
         db.execute("INSERT INTO lines VALUES ('t', 1, 'ada', ?, 0)", (LIFE,))
-    mind = data / "Synthetic_Person" / "u1" / "Ada_2026-01-01" / "mind"
+    mind = data / "accounts" / "u1" / "Ada_2026-01-01" / "mind"
     mind.mkdir()
     with sqlite3.connect(mind / "personality.sqlite3") as db:
         db.execute("CREATE TABLE state (key TEXT, value TEXT, updated_at REAL)")

@@ -259,7 +259,7 @@ def test_the_data_folder_stays_refused_when_carlegids_repository_is_the_project(
     context = context_for(services, project_root=repo)
     write_file = services.tools.get("write_file")
     assert refusal_for(write_file, {"path": str(repo / "engine_note.md")}, context) is None
-    refusal = refusal_for(write_file, {"path": str(data_dir / "Synthetic_Person" / "mind.sqlite3")}, context)
+    refusal = refusal_for(write_file, {"path": str(data_dir / "accounts" / "mind.sqlite3")}, context)
     assert refusal and "CarlEgid's own folders" in refusal
     assert refusal_for(write_file, {"path": str(context.workspace / "outputs" / "a.md")}, context) is None
     # A project INSIDE the data folder (the chat's own worktree) stays writable

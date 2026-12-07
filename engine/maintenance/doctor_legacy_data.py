@@ -5,17 +5,25 @@ CarlEgid has no persons: only the Entity, named CarlEgid, whose data are the dat
 storage.legacy_persons off (the default) the data an earlier layout left behind are never read; this row says
 whether any is there, so the owner knows before deciding what to do with it. It looks for:
 
-  Synthetic_Person/**/person.json                   a legacy profile's card (the folder also holds the accounts'
+  accounts/**/person.json                           a legacy profile's card (the folder also holds the accounts'
                                                     media, engine/storage/media_accounts.py: not counted)
-  Synthetic_Person/**/conversations/*.sqlite3       a profile's own conversations file (the split layout)
+  accounts/**/conversations/*.sqlite3               a profile's own conversations file (the split layout)
   personality/                                      the legacy profile's self (the layout of before the move)
   <friend id>/                                      a legacy friend's folder: one with talks.sqlite3 or
                                                     personality/personality.sqlite3 at its top
   CARLEGID_SYSTEM/*/conversations/*.sqlite3         the chat spaces' files
   chat_spaces, chat_sides                           rows of the chat-space tables of the database
 
+(accounts/ is engine/core/accounts_folder.py's root: Synthetic_Person/ while only the old name is there, and both
+while both are real folders.)
+
 Read-only: nothing is opened for writing, moved or deleted. WARN when anything is found (INFO with
 storage.legacy_persons on: then it is in use), OK otherwise.
+
+accounts_folder_check is the row of the accounts' folder's rename (engine/core/accounts_folder.py): WARN when both
+the old folder (Synthetic_Person) and accounts/ are real folders (nothing was moved or merged; accounts/ is used),
+INFO when the old folder is still read under its old name (links refused, or the rename failed: tried again at
+each start); no row otherwise.
 """
 
 from __future__ import annotations
@@ -23,12 +31,12 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from engine.core import accounts_folder
 from engine.core.i18n import msg
 from engine.core.service_views import SettingsView
 from engine.maintenance.doctor import INFO, OK, WARN, check
 
 GROUP = "system"
-PERSONS_ROOT = "Synthetic_Person"
 SYSTEM_ROOT = "CARLEGID_SYSTEM"
 LEGACY_SELF = "personality"
 TABLES = ("chat_spaces", "chat_sides")
@@ -59,14 +67,14 @@ def _rows(database, table: str) -> int:
 def found_items(data_dir: Path, database=None) -> list[str]:
     """What of the legacy profiles is in `data_dir` (and its database), one short item each; [] = nothing."""
     data_dir = Path(data_dir)
-    persons = data_dir / PERSONS_ROOT
     items = []
-    cards = _count([*persons.glob("*/person.json"), *persons.glob("*/*/person.json")])
-    if cards:
-        items.append(f"{PERSONS_ROOT}/**/person.json: {cards}")
-    split = _count([*persons.glob("*/conversations/*.sqlite3"), *persons.glob("*/*/conversations/*.sqlite3")])
-    if split:
-        items.append(f"{PERSONS_ROOT}/**/conversations/*.sqlite3: {split}")
+    for persons in accounts_folder.roots(data_dir):     # the old folder too while both are real folders
+        cards = _count([*persons.glob("*/person.json"), *persons.glob("*/*/person.json")])
+        if cards:
+            items.append(f"{persons.name}/**/person.json: {cards}")
+        split = _count([*persons.glob("*/conversations/*.sqlite3"), *persons.glob("*/*/conversations/*.sqlite3")])
+        if split:
+            items.append(f"{persons.name}/**/conversations/*.sqlite3: {split}")
     if (data_dir / LEGACY_SELF).is_dir():
         items.append(f"{LEGACY_SELF}/")
     items += [f"{name}/" for name in _friend_folders(data_dir)]
@@ -94,4 +102,23 @@ def legacy_data_check(services: SettingsView) -> dict:
                      "backup"))
 
 
-__all__ = ["found_items", "legacy_data_check"]
+def accounts_folder_check(services: SettingsView) -> dict | None:
+    """The accounts' folder's rename (module docstring); None when there is nothing to say."""
+    data_dir = Path(services.settings.paths.data_dir)
+    title = msg("Accounts folder")
+    both = accounts_folder.conflict(data_dir)
+    if both is not None:
+        return check("accounts_folder", GROUP, WARN, title,
+                     msg("Two folders hold account data: {old} and {new}. CarlEgid uses {new}; nothing was moved or "
+                         "merged", old=str(both[0]), new=str(both[1])),
+                     msg("Compare the two folders, move what you want to keep from {old} into {new}, then move {old} "
+                         "away yourself after a backup", old=str(both[0]), new=str(both[1])))
+    if accounts_folder.root(data_dir).name == accounts_folder.LEGACY_NAME:
+        return check("accounts_folder", GROUP, INFO, title,
+                     msg("Read under its old name {old}: it could not be renamed (this filesystem refuses links, or "
+                         "the folder was in use); the rename is tried again at each start",
+                         old=str(data_dir / accounts_folder.LEGACY_NAME)))
+    return None
+
+
+__all__ = ["accounts_folder_check", "found_items", "legacy_data_check"]

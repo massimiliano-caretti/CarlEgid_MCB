@@ -21,7 +21,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from engine.core import legacy_ids
+from engine.core import accounts_folder, legacy_ids
 
 MANIFEST_VERSION = 2                     # 1 = the archives before the manifest (fixed list, no manifest.json)
 MANIFEST_NAME = "manifest.json"
@@ -57,11 +57,10 @@ STORES: tuple[Store, ...] = (
     Store("personality", INCLUDE, "the self (personality.sqlite3 by the SQLite backup API, its art and notes)"),
     Store(legacy_ids.FRIEND_ID, INCLUDE, "a legacy profile's friend folder, when one is left (its id: "
           "engine/core/legacy_ids.py): her mind (personality.sqlite3), log and talks"),
-    Store("Synthetic_Person", INCLUDE, "the users' media folders (engine/storage/media_accounts.py) and any legacy "
-                                       "profile left from an earlier layout (engine/core/persons.py; read only with "
-                                       "storage.legacy_persons on): kept as they are (the camera clips, meeting "
-                                       "recordings, slice-viewer and Piper caches left out)",
-          skip_any=LARGE_MEDIA),
+    Store(accounts_folder.NAME, INCLUDE, "the users' account folders and their media (engine/storage/"
+          "media_accounts.py) and any legacy profile left from an earlier layout (engine/core/persons.py; read only "
+          "with storage.legacy_persons on): kept as they are (the camera clips, meeting recordings, slice-viewer and "
+          "Piper caches left out)", skip_any=LARGE_MEDIA),
     Store("CARLEGID_SYSTEM", INCLUDE, "CarlEgid's own chats with each user, one folder per user (storage.chat_spaces: "
                                       "the system's chat space, engine/core/persons.py system_conversations_file), "
                                       "and its media folder (engine/storage/media_home.py; the camera clips, "
@@ -186,9 +185,29 @@ STORES: tuple[Store, ...] = (
 )
 
 BY_NAME: dict[str, Store] = {store.name: store for store in STORES}
+# Stores renamed in the data folder: old name -> store. The old name is not archived (a link to the new folder, or the
+# folder itself read under its old name: BackupManager._store_path follows accounts_folder.root), never listed as
+# unclassified, and an archive that holds it restores it into the new store (renamed_stores)
+RENAMED: dict[str, str] = {accounts_folder.LEGACY_NAME: accounts_folder.NAME}
 # What the archives before the manifest held (and what settings.backup.all_stores = false still archives)
 LEGACY_STORES: tuple[str, ...] = (DATABASE_NAME, "memory", "behavior_profiles.json", "personas.json",
                                   "output_styles.json", "saved_prompts.json")
+
+
+def renamed_stores(extracted: Path, manifest: dict) -> dict:
+    """An extracted archive with its stores of an old name (RENAMED) under their new one: the folder renamed inside
+    the extraction, the manifest's entry too. When the archive holds both names the new one wins and the old one stays
+    out (left as it is in the extraction: reported as skipped)."""
+    entries = manifest.get("stores") if isinstance(manifest.get("stores"), list) else []
+    names = {str(entry.get("name") or "") for entry in entries if isinstance(entry, dict)}
+    for old, new in RENAMED.items():
+        if old not in names or new in names or not (extracted / old).exists() or (extracted / new).exists():
+            continue
+        (extracted / old).rename(extracted / new)
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("name") == old:
+                entry["name"] = new
+    return manifest
 
 
 def is_sqlite(path: Path) -> bool:

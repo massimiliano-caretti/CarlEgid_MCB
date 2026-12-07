@@ -33,6 +33,7 @@ import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from engine.core import accounts_folder
 from engine.core.i18n import msg
 from engine.core.platform.os_support import protect_secret_file
 from engine.core.settings import PROJECT_ROOT, Settings
@@ -40,7 +41,7 @@ from engine.maintenance import backup_manifest as manifest_rules
 from engine.maintenance.backup_crypto import (ENCRYPTED_SUFFIX, BackupCryptoError, decrypt_file, encrypt_file,
                                               passphrase_from, passphrase_source)
 from engine.maintenance.backup_manifest import (BY_NAME, CREDENTIALS, DATABASE_NAME, EXCLUDE, LEGACY_STORES,
-                                                MANIFEST_NAME, MANIFEST_VERSION, STORES, Store)
+                                                MANIFEST_NAME, MANIFEST_VERSION, RENAMED, STORES, Store)
 from engine.storage.database import Database
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,7 @@ def _check_database(path: Path) -> None:
         try:
             (result,) = connection.execute("PRAGMA quick_check").fetchone()
             # the engine's own file: its chats (the single file of before) or its accounts (the persons' chats in
-            # their own files since 2026-11-05, restored with their Synthetic_Person folder)
+            # their own files since 2026-11-05, restored with their accounts/ folder)
             has_chats = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name IN ('conversations', 'users')").fetchone()
         finally:
@@ -163,9 +164,11 @@ class BackupManager:
 
     def _store_path(self, name: str) -> Path:
         paths = self._settings.paths
-        if name == "memory":       # the legacy place; once moved her memories are inside her Synthetic_Person folder
+        if name == "memory":       # the legacy place; once moved her memories are inside her accounts/ folder
             memory_dir = Path(getattr(paths, "memory_dir", None) or paths.data_dir / "memory")
             return memory_dir if memory_dir.parent == Path(paths.data_dir) else Path(paths.data_dir) / "memory"
+        if name == accounts_folder.NAME:     # its old name while only that one is there (a filesystem with no links)
+            return accounts_folder.root(paths.data_dir)
         return Path(paths.data_dir) / name
 
     def _archived_stores(self) -> list[Store]:
@@ -248,7 +251,8 @@ class BackupManager:
                 if data_dir.is_dir():
                     manifest["unclassified"] = sorted(
                         p.name for p in data_dir.iterdir()
-                        if p.name not in BY_NAME and not manifest_rules.is_sidecar(p) and not p.name.startswith("."))
+                        if p.name not in BY_NAME and p.name not in RENAMED and not manifest_rules.is_sidecar(p)
+                        and not p.name.startswith("."))
                 for name in CONFIG_FILES:
                     if (PROJECT_ROOT / "config" / name).exists():
                         archive.write(PROJECT_ROOT / "config" / name, name)
@@ -327,7 +331,8 @@ class BackupManager:
                 raise BackupArchiveError(f"The backup archive is damaged: {exc}") from exc
             # Checked before anything is replaced: a missing or damaged database would otherwise empty the chats
             _check_database(extracted / DATABASE_NAME)
-            stores, skipped = self._restorable(_archive_manifest(extracted), extracted)
+            manifest = manifest_rules.renamed_stores(extracted, _archive_manifest(extracted))   # Synthetic_Person
+            stores, skipped = self._restorable(manifest, extracted)
             safety = self.create_backup(keep=name)
             backup_connection = sqlite3.connect(extracted / DATABASE_NAME)
             try:

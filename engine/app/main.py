@@ -55,6 +55,11 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
     if data_dir is not None:
+        from engine.core import accounts_folder            # Synthetic_Person/ -> accounts/, before anything reads it
+        try:
+            accounts_folder.migrate(data_dir)
+        except Exception:                                  # never blocks the start: the old folder is still read
+            logger.warning("The accounts folder rename failed", exc_info=True)
         from engine.core import persons                    # CarlEgid: no persons, the Entity lives in the data
         legacy = bool(getattr(getattr(settings, "storage", None), "legacy_persons", False))   # folder itself
         if not legacy:                                     # nothing of a person read, created or moved

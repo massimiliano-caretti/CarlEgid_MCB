@@ -15,7 +15,8 @@ not install. Each row says in one plain line what happens and what to do (group 
   signature_check   the release signature: INFO while config/allowed_signers lists no release key (said, never a
                     warning by itself), OK when the updates are checked against a key
 
-The legacy person data row (engine/maintenance/doctor_legacy_data.py, group "system") runs with these quick checks.
+The legacy person data row and the accounts' folder row (engine/maintenance/doctor_legacy_data.py, group "system")
+run with these quick checks.
 
 The fourth blocker, a configured model that is not installed, is the "models" row of doctor.py: it names each missing
 model with its role and the exact `ollama pull` (copied by the owner, never run here).
@@ -223,9 +224,10 @@ def signature_check(root: Path | None = None) -> dict:
 # --------------------------------------------------------------------------- #
 
 def _quick_checks(services: EngineHealth) -> list[dict]:
-    from engine.maintenance.doctor_legacy_data import legacy_data_check     # the legacy profiles' data, if any
+    from engine.maintenance.doctor_legacy_data import accounts_folder_check, legacy_data_check
 
-    found = [denials_check(services), update_check(services), signature_check(), legacy_data_check(services)]
+    found = [denials_check(services), update_check(services), signature_check(), legacy_data_check(services),
+             accounts_folder_check(services)]           # the legacy profiles' data, the accounts' folder rename
     return [item for item in found if item is not None]
 
 

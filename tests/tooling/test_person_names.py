@@ -20,7 +20,7 @@ def _module():
 
 
 def _card(data: Path, folder: str, **card) -> None:
-    path = data / "Synthetic_Person" / folder / "person.json"
+    path = data / "accounts" / folder / "person.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(card), encoding="utf-8")
 

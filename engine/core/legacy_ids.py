@@ -7,15 +7,15 @@ placeholder friend's, whatever the environment, the local settings or the data f
 storage.legacy_persons: true (the rollback to the legacy profiles) reads them exactly as before:
 
 A legacy profile (name, surname, id, studies) belongs to its user, not to CarlEgid: it lives in its card,
-data/Synthetic_Person/<user>/<Name>_<date>/person.json. The first installations, though, wrote two person ids into
-their folders, logs, talk records and settings (the legacy layout, engine/core/persons.py: the default ids, the
-friend's old settings section named by her id). Those ids and the default cards are READ, at import, from local
-sources only, in this order:
+data/accounts/<user>/<Name>_<date>/person.json (Synthetic_Person/ until 2026-12: engine/core/accounts_folder.py).
+The first installations, though, wrote two person ids into their folders, logs, talk records and settings (the
+legacy layout, engine/core/persons.py: the default ids, the friend's old settings section named by her id). Those
+ids and the default cards are READ, at import, from local sources only, in this order:
 
     1. CARLEGID_LEGACY_PERSONS     a JSON file {"main": <card>, "friend": <card>}
     2. the local settings          config/settings.local.yaml (never exported), section `legacy_persons:` with the
                                    same two cards: for an installation of the legacy layout that has no card yet
-    3. the cards under <data>/Synthetic_Person   the oldest card by birth is the main default, the oldest other
+    3. the cards under <data>/accounts   the oldest card by birth is the main default, the oldest other
                                    one (her own user's first) its friend: born first, they stay first for good
     4. neutral placeholders        a fresh installation with no person yet (the user names her when he creates her,
                                    POST /api/persons): ids "main_person" / "friend_person", generic cards
@@ -35,7 +35,7 @@ import json
 import os
 from pathlib import Path
 
-from engine.core import yaml_fast
+from engine.core import accounts_folder, yaml_fast
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]   # as engine/core/settings/config_files.py (not imported: it
                                                     # imports this module, and the settings package would cycle)
@@ -106,7 +106,7 @@ def _local() -> tuple[dict, Path, bool]:
 def _from_cards(data: Path) -> tuple[dict, dict] | None:
     """The two oldest cards of the data folder: the first born is the main default, then her user's next one."""
     cards = []
-    root = Path(data) / "Synthetic_Person"
+    root = accounts_folder.root(data)             # read at import, maybe before the start renamed the old folder
     for path in [*root.glob("*/person.json"), *root.glob("*/*/person.json")]:
         try:
             card = json.loads(path.read_text(encoding="utf-8"))

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Iterator
 
 from engine.agents.runs.turn_cost import PART, TurnCost
+from engine.core import accounts_folder
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 LOOP_DIR = PROJECT_DIR / "engine" / "agents" / "loop"
@@ -160,7 +161,7 @@ def runs(path: Path, copy: Path, names: dict[str, str]) -> Iterator[dict]:
         if not {"task_runs", "task_events"} <= tables:
             return
         answers = _answers(db)
-        person = "Synthetic_Person" in path.parts
+        person = bool({accounts_folder.NAME, accounts_folder.LEGACY_NAME} & set(path.parts))
         parts = dict(db.execute("SELECT run_id, data FROM task_state WHERE part = ?", (PART,)).fetchall()) \
             if "task_state" in tables else {}
         for run_id, conversation, request, status, started, ended, coding in db.execute(
