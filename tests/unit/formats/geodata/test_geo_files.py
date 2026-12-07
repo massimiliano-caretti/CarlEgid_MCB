@@ -311,6 +311,74 @@ def test_map_preview_is_drawn_without_tiles(tmp_path):
         map_preview(from_spec({"type": "FeatureCollection", "features": []}), tmp_path / "empty.png")
 
 
+def _expected_pixel(lon: float, lat: float, box: tuple, width: int) -> tuple[float, float]:
+    """
+    Where render.py's documented projection puts (lon, lat), written out here on its own: the bounding box padded by
+    6% of its larger side, x = longitude x cos(mid latitude), y = latitude, scaled to fit an inner area of the
+    image width minus 46 px margins (height = width x aspect, kept between 0.35 and 1.3 of the width), centred, the
+    title band (20 px) above. In final pixels (the image is drawn at twice the size and halved).
+    """
+    x0, y0, x1, y1 = box
+    pad = max(x1 - x0, y1 - y0) * 0.06
+    x0, x1, y0, y1 = x0 - pad, x1 + pad, y0 - pad, y1 + pad
+    kx = math.cos(math.radians((y0 + y1) / 2))
+    span_x, span_y = (x1 - x0) * kx, y1 - y0
+    inner_w = width - 2 * 46
+    inner_h = min(max(inner_w * span_y / span_x, inner_w * 0.35), inner_w * 1.3)
+    scale = min(inner_w / span_x, inner_h / span_y)
+    left = 46 + (inner_w - span_x * scale) / 2
+    top = 46 + 20 + (inner_h - span_y * scale) / 2
+    return left + (lon - x0) * kx * scale, top + (y1 - lat) * scale
+
+
+def _near(pixels: list[tuple[float, float]], xy: tuple[float, float], radius: float) -> bool:
+    return any(math.hypot(x - xy[0], y - xy[1]) <= radius for x, y in pixels)
+
+
+def test_map_preview_draws_points_and_line_ends_at_their_coordinates(tmp_path):
+    from engine.formats.geodata.render import PALETTE, map_preview
+
+    points = [(9.10, 45.40), (9.30, 45.50), (9.21, 45.46)]              # two of them are bounding-box corners
+    line = [(9.12, 45.48), (9.18, 45.44), (9.28, 45.42)]
+    data = from_spec({"type": "FeatureCollection", "features": [
+        *({"type": "Feature", "geometry": {"type": "Point", "coordinates": list(c)}, "properties": {}} for c in points),
+        {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [list(c) for c in line]}, "properties": {}}]})
+    width = 600
+    target = map_preview(data, tmp_path / "map.png", width)
+    box = (9.10, 45.40, 9.30, 45.50)
+    import numpy as np
+
+    with Image.open(target) as image:
+        rgb = np.asarray(image.convert("RGB"), dtype=np.int16)
+
+    def matching(colour, tolerance=12):                                # the centres of the pixels of that colour
+        ys, xs = np.nonzero((np.abs(rgb - np.array(colour, dtype=np.int16)) <= tolerance).all(axis=2))
+        return [(x + 0.5, y + 0.5) for x, y in zip(xs.tolist(), ys.tolist())]
+
+    dots, strokes = matching((209, 73, 91)), matching(PALETTE[0])
+    expected_dots = [_expected_pixel(lon, lat, box, width) for lon, lat in points]
+    for xy in expected_dots:                                            # a marker sits on every point (radius 5 px)
+        assert _near(dots, xy, 1.0), (xy, len(dots))
+    assert all(_near(expected_dots, xy, 5.5) for xy in dots)                # and nowhere else
+    ends = [_expected_pixel(lon, lat, box, width) for lon, lat in (line[0], line[-1])]
+    for xy in ends:                                                     # the line (3 px) reaches both end vertices
+        assert _near(strokes, xy, 2.0), (xy, len(strokes))
+    vertices = [_expected_pixel(lon, lat, box, width) for lon, lat in line]
+
+    def distance_to_line(xy):
+        best = math.inf
+        for (ax, ay), (bx, by) in zip(vertices, vertices[1:]):
+            t = max(0.0, min(1.0, ((xy[0] - ax) * (bx - ax) + (xy[1] - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+            best = min(best, math.hypot(xy[0] - ax - t * (bx - ax), xy[1] - ay - t * (by - ay)))
+        return best
+
+    assert strokes and max(distance_to_line(xy) for xy in strokes) <= 2.5     # the stroke follows the line only
+    # the projection keeps the shape: west left of east, north above south, 1 degree of longitude = cos(lat) degrees
+    (wx, wy), (ex, ey) = expected_dots[0], expected_dots[1]
+    assert wx < ex and ey < wy
+    assert (ex - wx) / (wy - ey) == pytest.approx(0.2 * math.cos(math.radians(45.45)) / 0.1, rel=1e-3)
+
+
 # --------------------------------------------------------------------------- #
 # Tools
 # --------------------------------------------------------------------------- #
