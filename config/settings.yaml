@@ -24,7 +24,7 @@ server:
   tls_local_authority: true  # signed by CarlEgid's own local authority: install data/tls/authority/authority.pem (or /api/tls/authority.crt) once per device and the warning is gone (docs/LOCAL_CERTIFICATE.md); false = self-signed
   remote_registration: true  # false = only the owner creates accounts
   registration_invites: true   # an account from the network needs an invite code (Settings > Users and network); false = open sign-up
-  account_required: true     # an account is needed from this computer too: sign in or sign up, then create your person
+  account_required: true     # an account is needed from this computer too: sign in or sign up, then start chatting
   allowed_hosts: []          # extra host names of this computer (e.g. a LAN DNS name); others are refused (DNS rebinding)
   vpn_access: true           # with lan_access: peers of this computer's private VPN (Tailscale/WireGuard) may connect (they sign in)
   # Reverse proxy: addresses (or networks, e.g. 127.0.0.1 or 10.0.0.0/24) of the proxies allowed to name the real client
@@ -961,10 +961,8 @@ agent:
                                        # in the interface: <data_dir>/assistant_identity.json wins)
                                        # (her name stays hers); not neutral = one line in the identity of every turn,
                                        # coding included (grammar, not the self). neutral = prompts as before
-  personal_identity: "off"             # off | warm: warm = in your PERSONAL conversations only (never coding, plan,
-                                       # custom agents, automations, network users) she talks as a person - assistant
-                                       # and companion with her own character - not a service reporting actions; never
-                                       # claims to be human. off = prompts as before
+  personal_identity: "off"             # retired, read by nothing (CarlEgid has no persons); kept so older local
+                                       # settings that set it still load; removed in a later version
   present_world_rule: false            # one answer rule in conversation turns (never coding): no fact of NOW about the
                                        # outside world (today's weather, news, prices, opening hours, where the computer
                                        # or you are) unless this turn's context or a tool result says it; the weather is
@@ -1558,10 +1556,9 @@ updates:                               # Settings > Updates (docs/UPDATES.md): u
                                        # interface shows a small notice when a new version is out; false = GitHub is
                                        # asked only when you press "Check for updates"
 
-storage:                               # where the chats are kept (engine/storage/chat_spaces.py)
-  chat_spaces: false                   # keep false: CarlEgid has no persons, its chats live in the main file
-                                       # (data/chat_history.sqlite3), and the chat spaces only route when the default
-                                       # chats are in a separate file (engine/storage/chat_spaces.py, `enabled`)
+storage:                               # where the chats are kept: the main file, data/chat_history.sqlite3
+  chat_spaces: false                   # retired, read by nothing (the chat spaces are gone); kept so older local
+                                       # settings that set it still load; removed in a later version
   legacy_persons: false                # keep false: only the Entity, CarlEgid, whose data are the data folder itself;
                                        # true reads the legacy person profiles as before (a rollback only: their
                                        # cards, names and folders, engine/core/legacy_ids.py). Settings > Health says
@@ -2039,8 +2036,8 @@ speech:
   tts_idle_s: 900                      # a Piper voice is freed after this long unused (0 = kept loaded)
   tts_default_voice: paola
   wake_word_model: ~/vosk-model-small-it-0.22   # Vosk model for the wake word
-  # wake_words: the main person's name said as a call (her name; the owner, 2026-11-05: "ehi <name>", "hey <name>"),
-  #   a phrase: its words in a row; left out here, the default of engine/core/settings/voice.py applies
+  # wake_words: the words that call CarlEgid ("ehi carlegid", "hey carlegid"), a phrase: its words in a row; left
+  #   out here, the default of engine/core/settings/voice.py applies
   voice_python: ""                     # interpreter of the custom-voice environment (Chatterbox); "" = ~/miniforge3/envs/carlegid_voice/bin/python
   whisperspeech_python: ""             # interpreter of the WhisperSpeech environment (second engine of the saved voices); "" = ~/miniforge3/envs/carlegid_whisperspeech/bin/python
   qwen3tts_python: ""                  # interpreter of the Qwen3-TTS environment (default engine of new saved voices); "" = ~/miniforge3/envs/carlegid_qwen3tts/bin/python

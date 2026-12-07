@@ -265,7 +265,7 @@
    "owner_ok": "2026-11-06 owner: T25 exit_worktree keep / merge / discard (new tool, keyword-only)"
   },
   "explore": 188,
-  "extend_video": 410,
+  "extend_video": 400,
   "extract_archive": 140,
   "fab_cam": 1246,
   "fab_compute": 1944,
@@ -369,7 +369,7 @@
   "generate_image": 258,
   "generate_music": 193,
   "generate_sbom": 96,
-  "generate_video": 312,
+  "generate_video": 300,
   "geo_compute": 424,
   "geo_earthquakes": 524,
   "geo_indicators": 309,
@@ -793,7 +793,7 @@
    "tokens": 11751,
    "owner_ok": "2026-11-06 owner: integration of the approved coding-gap items (ask_user v2, T3 full grep, T4/T5 run_shell timeout + fetch_webpage question); \"implementa tutto\""
   },
-  "domain:film": 12325,
+  "domain:film": 12303,
   "domain:finance": 5421,
   "domain:fitness": {
    "tokens": 7621,

@@ -1721,7 +1721,6 @@ export type Conversation = {
   archived: boolean;
   created_at: string;
   id: string;
-  interlocutor?: Interlocutor | null;
   model: string | null;
   pinned: boolean;
   project_id: string | null;
@@ -1729,7 +1728,6 @@ export type Conversation = {
   title: string;
   updated_at: string;
   user_id: string | null;
-  user_label?: string | null;
   [key: string]: any;
 };
 
@@ -1746,7 +1744,6 @@ export type ConversationDetail = {
   archived: boolean;
   created_at: string;
   id: string;
-  interlocutor?: Interlocutor | null;
   messages: Array<Message>;
   model: string | null;
   pinned: boolean;
@@ -1756,7 +1753,6 @@ export type ConversationDetail = {
   title: string;
   updated_at: string;
   user_id: string | null;
-  user_label?: string | null;
   working_memory: any;
   [key: string]: any;
 };
@@ -1765,7 +1761,6 @@ export type ConversationListItem = {
   archived: boolean;
   created_at: string;
   id: string;
-  interlocutor?: Interlocutor | null;
   interrupted: boolean;
   model: string | null;
   owner_name?: string | null;
@@ -1776,7 +1771,6 @@ export type ConversationListItem = {
   title: string;
   updated_at: string;
   user_id: string | null;
-  user_label?: string | null;
   working: boolean;
   [key: string]: any;
 };
@@ -2213,7 +2207,6 @@ export type ForkedConversation = {
   copied: number;
   created_at: string;
   id: string;
-  interlocutor?: Interlocutor | null;
   model: string | null;
   pinned: boolean;
   project_id: string | null;
@@ -2221,7 +2214,6 @@ export type ForkedConversation = {
   title: string;
   updated_at: string;
   user_id: string | null;
-  user_label?: string | null;
   [key: string]: any;
 };
 
@@ -2679,13 +2671,6 @@ export type InterfaceConfig = {
 export type InterjectionBody = {
   attachment_ids?: Array<string>;
   message: string;
-  [key: string]: any;
-};
-
-/** Who a chat talks with (storage.chat_spaces): "carlegid" (CarlEgid.SYSTEM) or "person:<id>" ("<First>.<Last>"). */
-export type Interlocutor = {
-  id: string;
-  label: string;
   [key: string]: any;
 };
 
@@ -3877,7 +3862,7 @@ export type PermissionState = {
   [key: string]: any;
 };
 
-/** A voice persona (engine/assistant/style/personas.py Persona.to_dict); the default one may carry its person. */
+/** A voice persona (engine/assistant/style/personas.py Persona.to_dict): a voice and style preset. */
 export type Persona = {
   avatar: Record<string, any>;
   builtin: boolean;

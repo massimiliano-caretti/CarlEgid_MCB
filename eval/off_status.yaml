@@ -90,8 +90,8 @@ _not_settings:
     where: not built (dropped by its own rule)
 storage.chat_spaces:
   status: off by the owner's decision
-  item: chat spaces, a chat database per interlocutor (owner decision 2026-11-21); phase 1 = the storage layer only
-  on_when: the entry points set the space, cross-chat code visits each space and the existing chats are migrated (phases 2-3)
+  item: retired, read by nothing (the chat spaces were removed in G:001.0626); the key is kept so older local settings load
+  on_when: never; the key is removed in a later version
 storage.legacy_persons:
   status: off by the owner's decision
   item: CarlEgid has no persons, only the Entity (CLAUDE.md); the legacy person profiles are read only as a rollback

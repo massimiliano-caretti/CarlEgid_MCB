@@ -3010,7 +3010,7 @@
       "type": "array"
      },
      "who": {
-      "default": "person",
+      "default": "carlegid",
       "title": "Who",
       "type": "string"
      }
@@ -7296,16 +7296,6 @@
       "title": "Id",
       "type": "string"
      },
-     "interlocutor": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Interlocutor"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "model": {
       "anyOf": [
        {
@@ -7354,17 +7344,6 @@
        }
       ],
       "title": "User Id"
-     },
-     "user_label": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "User Label"
      }
     },
     "required": [
@@ -7452,16 +7431,6 @@
       "title": "Id",
       "type": "string"
      },
-     "interlocutor": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Interlocutor"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "messages": {
       "items": {
        "$ref": "#/components/schemas/Message"
@@ -7529,17 +7498,6 @@
       ],
       "title": "User Id"
      },
-     "user_label": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "User Label"
-     },
      "working_memory": {
       "title": "Working Memory"
      }
@@ -7575,16 +7533,6 @@
      "id": {
       "title": "Id",
       "type": "string"
-     },
-     "interlocutor": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Interlocutor"
-       },
-       {
-        "type": "null"
-       }
-      ]
      },
      "interrupted": {
       "title": "Interrupted",
@@ -7660,17 +7608,6 @@
        }
       ],
       "title": "User Id"
-     },
-     "user_label": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "User Label"
      },
      "working": {
       "title": "Working",
@@ -9598,16 +9535,6 @@
       "title": "Id",
       "type": "string"
      },
-     "interlocutor": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Interlocutor"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "model": {
       "anyOf": [
        {
@@ -9656,17 +9583,6 @@
        }
       ],
       "title": "User Id"
-     },
-     "user_label": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "User Label"
      }
     },
     "required": [
@@ -11490,26 +11406,6 @@
      "message"
     ],
     "title": "InterjectionBody",
-    "type": "object"
-   },
-   "Interlocutor": {
-    "additionalProperties": true,
-    "description": "Who a chat talks with (storage.chat_spaces): \"carlegid\" (CarlEgid.SYSTEM) or \"person:<id>\" (\"<First>.<Last>\").",
-    "properties": {
-     "id": {
-      "title": "Id",
-      "type": "string"
-     },
-     "label": {
-      "title": "Label",
-      "type": "string"
-     }
-    },
-    "required": [
-     "id",
-     "label"
-    ],
-    "title": "Interlocutor",
     "type": "object"
    },
    "Interrupted": {
@@ -16354,7 +16250,7 @@
    },
    "Persona": {
     "additionalProperties": true,
-    "description": "A voice persona (engine/assistant/style/personas.py Persona.to_dict); the default one may carry its person.",
+    "description": "A voice persona (engine/assistant/style/personas.py Persona.to_dict): a voice and style preset.",
     "properties": {
      "avatar": {
       "additionalProperties": true,
@@ -39596,22 +39492,6 @@
        ],
        "title": "Project Id"
       }
-     },
-     {
-      "in": "query",
-      "name": "interlocutor",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Interlocutor"
-      }
      }
     ],
     "responses": {
@@ -39694,7 +39574,7 @@
   },
   "/api/conversations/archive": {
    "get": {
-    "description": "Chat archive: index of the chats (newest created first) with a hybrid search (title, topics, text, meaning)\nand dates in natural language inside q (\"ieri\", \"last week\", \"a marzo\"...). See engine/memory/chat_archive.py.\n`interlocutor` (\"carlegid\" | \"person:<id>\"): only that side's chats (CHS-1: the side the interface is on).",
+    "description": "Chat archive: index of the chats (newest created first) with a hybrid search (title, topics, text, meaning)\nand dates in natural language inside q (\"ieri\", \"last week\", \"a marzo\"...). See engine/memory/chat_archive.py.",
     "operationId": "chat_archive_api_conversations_archive_get",
     "parameters": [
      {
@@ -39869,22 +39749,6 @@
         }
        ],
        "title": "Lang"
-      }
-     },
-     {
-      "in": "query",
-      "name": "interlocutor",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Interlocutor"
       }
      }
     ],
