@@ -39,7 +39,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from engine.api.compat.common import check_api_key, check_raw_model_access, json_object_body
 from engine.api.compat.gpu_admission import caller_access
-from engine.api.compat.v1_shapes import error, invalid, unavailable
+from engine.api.compat.v1_shapes import error, invalid, refusal, unavailable
 from engine.api.dependencies import get_services
 from engine.core.service_views import CompatMedia
 
@@ -51,8 +51,6 @@ DEFAULT_LIMIT, MAX_LIMIT = 20, 100
 VARIANTS = ("video", "thumbnail", "spritesheet")
 VIDEO_ID = re.compile(r"^video_[0-9a-f]{32}$")
 DATA_URL = re.compile(r"^data:image/[\w.+-]+;base64,", re.IGNORECASE)
-CODES = {401: "invalid_api_key", 403: "permission_denied", 413: "file_too_large", 415: "unsupported_media_type",
-         429: "rate_limit_exceeded"}
 CREATE_BODY = {"requestBody": {"required": True, "content": {
     "multipart/form-data": {"schema": {"type": "object", "required": ["prompt"], "properties": {
         "prompt": {"type": "string"}, "model": {"type": "string"},
@@ -64,13 +62,6 @@ CREATE_BODY = {"requestBody": {"required": True, "content": {
         "input_reference": {"type": "string", "description": "a data: URL of an image"}}}}}}}
 REMIX_BODY = {"requestBody": {"required": True, "content": {"application/json": {"schema": {
     "type": "object", "required": ["prompt"], "properties": {"prompt": {"type": "string"}}}}}}}
-
-
-def refusal(exc: HTTPException) -> JSONResponse:
-    """An HTTPException of the shared checks in OpenAI's error body (its Retry-After kept)."""
-    status = exc.status_code
-    kind = "authentication_error" if status == 401 else "server_error" if status >= 500 else "invalid_request_error"
-    return error(str(exc.detail), status, kind, code=CODES.get(status), headers=getattr(exc, "headers", None))
 
 
 def not_found(video_id: str) -> JSONResponse:

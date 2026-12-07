@@ -483,6 +483,8 @@ NETWORK_REACHABLE = {
     # UNS-21: the /v1 key rules (common.check_api_key), raw-model scope check, network limits (network_limits.py)
     "compat.completions": {"POST /v1/completions", "POST /v1/embeddings"},
     "compat.images": {"POST /v1/images/generations"},
+    # colibri C3: the edit_image tool through invoke_tool, the image rules above (multipart, no Origin header)
+    "compat.image_edits": {"POST /v1/images/edits"},
     # proposal item 08: the caller's OWN videos only (another account's id answers 404), the image rules above
     "compat.videos": {"POST /v1/videos", "GET /v1/videos", "GET /v1/videos/{video_id}",
                       "GET /v1/videos/{video_id}/content", "DELETE /v1/videos/{video_id}",

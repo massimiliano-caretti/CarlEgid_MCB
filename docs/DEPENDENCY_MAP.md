@@ -13,7 +13,7 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 340 | core 329, coding 178, llm 109, tools 98, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 10, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
-| api | 0 | 228 | core 307, security 109, assistant 80, integrations 78, agents 71, formats 51, llm 44, storage 35, tools 32, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
+| api | 0 | 229 | core 308, security 109, assistant 80, integrations 78, agents 72, formats 51, llm 44, storage 35, tools 33, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
 | app | 0 | 16 | core 41, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 167, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
 | coding | 0 | 326 | core 131, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
@@ -70,7 +70,7 @@ imports.
 | chat_export | core 3, storage 3, agents 1, formats 1 |
 | chat_export_pdf | assistant 2, core 2, tools 2 |
 | chat_space_scope | core 1, storage 1 |
-| compat | core 32, llm 11, domains 9, agents 7, security 6, storage 6, tools 6, integrations 3, assistant 1 |
+| compat | core 33, llm 11, domains 9, agents 8, tools 7, security 6, storage 6, integrations 3, assistant 1 |
 | dependencies | core 3, agents 1, app 1, integrations 1, security 1, storage 1 |
 | errors | core 1 |
 | media_studio | core 8, tools 3, agents 1, domains 1, security 1, storage 1 |

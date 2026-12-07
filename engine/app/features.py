@@ -110,6 +110,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.knowledge.skill_editor:router"),       # the skills editor (UNS-15)
     ("api", "engine.api.compat.completions:router"),                   # /v1 beyond chat (UNS-21)
     ("api", "engine.api.compat.images:router"), ("api", "engine.api.compat.audio:router"),
+    ("api", "engine.api.compat.image_edits:router"),                   # /v1/images/edits (colibri C3)
     ("finetuning", "engine.api.compat.fine_tuning_files:router"),   # /v1/files for fine-tuning (proposal 07)
     ("finetuning", "engine.api.compat.fine_tuning:router"),         # /v1/fine_tuning/jobs (proposal 07)
     ("api", "engine.api.compat.videos:router"),                        # the Videos API (proposal item 08)

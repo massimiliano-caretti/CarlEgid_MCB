@@ -65,8 +65,8 @@ def check_browser_request(request: Request, allow_form: bool = False) -> None:
     """
     The /v1 APIs are for programs, not web pages. A page can send a "simple" cross-site POST (text/plain, form)
     without a CORS preflight, and without an api_key every local request is trusted: such requests are refused.
-    allow_form (an upload route: /v1/audio/transcriptions): multipart/form-data too, only without an Origin header
-    (a browser sends one with every POST, programs do not).
+    allow_form (an upload route: /v1/audio/transcriptions, /v1/images/edits): multipart/form-data too, only without
+    an Origin header (a browser sends one with every POST, programs do not).
     """
     if request.headers.get("sec-fetch-site") == "cross-site" or request.headers.get("origin") == "null":
         raise HTTPException(status_code=403, detail=msg("Requests from web pages are not accepted by this API"))

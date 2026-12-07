@@ -62944,6 +62944,85 @@
     ]
    }
   },
+  "/v1/images/edits": {
+   "post": {
+    "operationId": "images_edits_v1_images_edits_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "properties": {
+         "image": {
+          "format": "binary",
+          "type": "string"
+         },
+         "mask": {
+          "description": "PNG with an alpha channel, the image's size: transparent = the area to edit",
+          "format": "binary",
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "n": {
+          "maximum": 4.0,
+          "minimum": 1.0,
+          "type": "integer"
+         },
+         "output_format": {
+          "default": "png",
+          "enum": [
+           "png",
+           "jpeg",
+           "webp"
+          ],
+          "type": "string"
+         },
+         "prompt": {
+          "type": "string"
+         },
+         "response_format": {
+          "default": "b64_json",
+          "enum": [
+           "b64_json",
+           "url"
+          ],
+          "type": "string"
+         },
+         "size": {
+          "description": "auto or <width>x<height>, each side 256-1536",
+          "type": "string"
+         },
+         "user": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "image",
+         "prompt"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Images Edits",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   }
+  },
   "/v1/images/generations": {
    "post": {
     "operationId": "images_generations_v1_images_generations_post",

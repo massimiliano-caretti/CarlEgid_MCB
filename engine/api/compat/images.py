@@ -12,6 +12,7 @@ GpuCoordinator.exclusive behind any other one. Before it queues, it waits for th
 There is no file host for the API: a "url" is a data: URL of the picture. The files stay where the tool keeps its
 own (the workspace of the "v1-images" folder), never removed by this route. A network user's key gets one heavy
 request at a time (engine/api/network_limits.py); a project or collection key is refused (agent only).
+POST /v1/images/edits (image_edits.py) shares this module's tool context, sizes and encoding.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ def parse_size(value) -> tuple[int | None, int | None] | None:
     return clamp_dimension(found.group(1)), clamp_dimension(found.group(2))
 
 
-def _encoded(path: Path, output_format: str) -> bytes:
+def picture_bytes(path: Path, output_format: str) -> bytes:
     """The picture's bytes in the asked format (ComfyUI saves PNG; Pillow converts the others)."""
     data = path.read_bytes()
     if output_format == "png" and path.suffix.lower() == ".png":
@@ -70,7 +71,7 @@ def _encoded(path: Path, output_format: str) -> bytes:
         return buffer.getvalue()
 
 
-def _context(services: CompatMedia):
+def tool_context(services: CompatMedia):
     from engine.tools.framework.base import ToolContext
 
     async def emit(_event) -> None:                # no window: the progress lines are not shown
@@ -83,7 +84,7 @@ async def photo_of(services: CompatMedia, prompt: str, width: int | None, height
     """The photo plan of a request (photo_style.py: the prompt is the only request an API client sends), else None."""
     from engine.tools.media import photo_style
 
-    return await photo_style.plan_for(_context(services), prompt, services.settings.comfyui.image_model,
+    return await photo_style.plan_for(tool_context(services), prompt, services.settings.comfyui.image_model,
                                       request=prompt, width=width, height=height)
 
 
@@ -92,7 +93,7 @@ async def generate(services: CompatMedia, prompt: str, count: int, width: int | 
     from engine.integrations.comfyui.workflows import build_text_to_image_workflow
     from engine.tools.media.generation import run_comfy_workflow
 
-    context = _context(services)
+    context = tool_context(services)
     model = services.settings.comfyui.image_model
     if photo is not None:                          # a photo: its prompt, the photo preset's steps and size
         prompt, model, width, height = photo.prompt, photo.config, photo.width, photo.height
@@ -139,7 +140,7 @@ async def images_generations(request: Request, services: CompatMedia = Depends(g
         return files
     if not files:
         return unavailable("ComfyUI produced no images", 502)
-    pictures = [await asyncio.to_thread(_encoded, path, output_format) for path in files]
+    pictures = [await asyncio.to_thread(picture_bytes, path, output_format) for path in files]
     encoded = [base64.b64encode(picture).decode("ascii") for picture in pictures]
     data = [{"b64_json": text} if reply_as == "b64_json" else {"url": f"data:{FORMATS[output_format]};base64,{text}"}
             for text in encoded]
