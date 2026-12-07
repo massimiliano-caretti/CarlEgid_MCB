@@ -221,11 +221,56 @@ def read_stata(path: str, max_rows: int | None = None) -> Table:
     return Table(meta, frame_columns(frame))
 
 
-def read_sas(path: str, max_rows: int | None = None) -> Table:
+# A .sas7bdat whose header names no encoding pandas knows (code 0, "unspecified", is common): pandas would fail with
+# "unknown encoding: infer". The text is then read as UTF-8, else Windows-1252 (SAS's usual wlatin1 default, what
+# ReadStat assumes), else Latin-1 (never fails).
+SAS_FALLBACK_ENCODINGS = ("utf-8", "cp1252", "latin-1")
+
+
+def sas7bdat_encoding_code(path: str) -> int | None:
+    """The encoding code of a .sas7bdat header (byte 70), None when the file is too short to say."""
+    with open(path, "rb") as handle:
+        head = handle.read(71)
+    return head[70] if len(head) > 70 else None
+
+
+def read_sas(path: str, max_rows: int | None = None, encoding: str | None = None) -> Table:
     import pandas as pd
     xport = suffix_of(path) == ".xpt"
+    notes = []
+    if xport:
+        candidates: list = [None]
+    elif encoding:
+        candidates = [encoding]
+    else:
+        try:
+            from pandas.io.sas.sas_constants import encoding_names
+        except ImportError:                       # a pandas that moved its table: let it infer
+            encoding_names = None
+        code = sas7bdat_encoding_code(path)
+        candidates = ["infer"] if encoding_names is None or code in encoding_names else list(SAS_FALLBACK_ENCODINGS)
+    for number, candidate in enumerate(candidates):
+        try:
+            frame, variables, total, used = _read_sas(path, xport, candidate, max_rows)
+            break
+        except UnicodeDecodeError:
+            if number == len(candidates) - 1:
+                raise
+    if not xport and not encoding and candidates[0] != "infer":
+        notes.append(f"the file names no known text encoding (code {code}): text read as {used}")
+    if frame is None:
+        frame = pd.DataFrame(columns=[v["name"] for v in variables])
+    meta = {"format": "SAS XPORT" if xport else "SAS .sas7bdat", "backend": f"pandas {pd.__version__} read_sas",
+            "rows": total, "file_label": "", "weight": None, "encoding": used, "notes": notes, "variables": variables
+            or [variable_meta(str(c)) for c in frame.columns]}
+    return Table(meta, frame_columns(frame))
+
+
+def _read_sas(path: str, xport: bool, encoding: str | None, max_rows: int | None):
+    """(frame, variables, total rows, encoding used) through pandas.read_sas."""
+    import pandas as pd
     reader = pd.read_sas(path, format="xport" if xport else "sas7bdat", iterator=True,
-                         **({} if xport else {"encoding": "infer"}))
+                         **({} if xport else {"encoding": encoding}))
     try:
         frame = reader.read(max_rows) if max_rows else reader.read()
         variables = []
@@ -245,13 +290,8 @@ def read_sas(path: str, max_rows: int | None = None) -> Table:
                                                int(getattr(column, "length", 0) or 0), decode_bytes(column.format)))
     finally:
         reader.close()
-    if frame is None:
-        import pandas as pd
-        frame = pd.DataFrame(columns=[v["name"] for v in variables])
-    meta = {"format": "SAS XPORT" if xport else "SAS .sas7bdat", "backend": f"pandas {pd.__version__} read_sas",
-            "rows": total, "file_label": "", "weight": None, "encoding": None, "notes": [], "variables": variables
-            or [variable_meta(str(c)) for c in frame.columns]}
-    return Table(meta, frame_columns(frame))
+    used = None if xport else getattr(reader, "encoding", None) or encoding
+    return frame, variables, total, used if used != "infer" else None
 
 
 def plain(value):
