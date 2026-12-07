@@ -173,6 +173,8 @@ performance:                           # speed of the local models (every value 
   loop_lag_ms: 200                     # an event-loop stall longer than this is logged once with the blocking code (0 = off)
   gc_freeze: true                      # the start-up's objects leave the garbage collector: shorter full collections
                                        # (false = as before)
+  warm_turn_path: true                 # the first turn's modules, catalogs and agent manifests loaded at start-up in a
+                                       # thread: the first answer after a start waits no longer than the next (false = as before)
 
 telemetry:                             # OPTIONAL OpenTelemetry export of the chat turns (off by default; engine/core/telemetry)
   enabled: false                       # traces + metrics of the turns (no message text) to otlp_endpoint; needs the

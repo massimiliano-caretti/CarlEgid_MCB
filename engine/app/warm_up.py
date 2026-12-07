@@ -6,6 +6,8 @@ At start-up, in the background:
   - the model list is read (the /api/show calls run together);
   - the embeddings of the tool descriptions are loaded from disk or computed once;
   - the location is looked up;
+  - what the first chat turn would load on the event loop (its modules, the interface catalogs, the agent
+    manifests) is loaded in a thread (engine/app/turn_warm_up.py, performance.warm_turn_path);
   - optionally (residency.warm_up_default_model) the default model is loaded with the
     context the first turn will need, so the first answer does not wait for the load.
 
@@ -192,6 +194,11 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         await asyncio.to_thread(compile_all)            # the first turn's Agent Gate never compiles them on the loop
         return ""
 
+    async def turn_path() -> str:
+        from engine.app import turn_warm_up               # the first turn's modules, catalogs, agent manifests
+        await asyncio.to_thread(turn_warm_up.warm, services.settings)
+        return ""
+
     async def avatar_instance() -> str:
         from engine.integrations import avatar_photo
         return await avatar_photo.start(services.settings)   # CarlEgid's own avatar instance, when the photo is on
@@ -218,6 +225,7 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         _guarded("tool embeddings", tool_embeddings(), readiness),
         _guarded("Italian dictionary", italian_words()),
         _guarded("agent triggers", agent_triggers()),
+        _guarded("turn path", turn_path()),
         _guarded("API routes", _routes(app)),
         _guarded("fine-tuning runs", resumable_runs(services)),     # interrupted runs offered once, never restarted
         _guarded("Avatar instance", avatar_instance()),

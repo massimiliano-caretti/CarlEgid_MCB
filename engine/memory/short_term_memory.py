@@ -413,6 +413,8 @@ class ShortTermMemory:
         prompt = SUMMARY_PROMPT.format(previous=previous or "(none)", new_messages=text)
         reply = await self._client.chat(model or self._model, [{"role": "user", "content": prompt}], think=False,
                                         options=options or None)
+        # The check stays in this step on purpose: an await here (a thread, L2.2) let a turn that came meanwhile stop
+        # the side call and throw the model's finished summary away, to be written again after the turn
         source = source_of([previous, *(stored_message_as_text(m) for m in messages)],
                            [m.get("created_at") for m in messages])
         return checked_summary(without_reasoning(reply.get("content") or ""), source)

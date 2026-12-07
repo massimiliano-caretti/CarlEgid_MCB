@@ -76,6 +76,12 @@ def _catalog(code: str) -> dict[str, str]:
     return data if isinstance(data, dict) else {}
 
 
+def load_catalogs() -> int:
+    """Every catalog read into the cache (the start-up's turn-path warm-up, engine/app/turn_warm_up.py: about 700 KB
+    each, they were read on the event loop by the first answer's cue phrases); returns how many are loaded."""
+    return sum(bool(_catalog(code)) for code in catalog_codes())
+
+
 def localized(text: Any, language: str | None) -> str:
     """
     The text in the given interface language, translated on the engine side with the interface's own catalog, for

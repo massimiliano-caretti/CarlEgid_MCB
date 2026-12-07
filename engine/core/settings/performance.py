@@ -53,6 +53,10 @@ class PerformanceSettings:
     loop_lag_ms: int = 200
     # At the end of the start-up the heap is frozen (gc.freeze): full collections stop walking the start-up's objects
     gc_freeze: bool = True
+    # The first chat turn after a start as fast as the next ones: what it would load the first time (the turn's
+    # modules, the interface catalogs, the domain agents' manifests) is loaded at start-up in a thread
+    # (engine/app/turn_warm_up.py). false = loaded by the first turn, on the event loop (as before)
+    warm_turn_path: bool = True
 
 
 @dataclass

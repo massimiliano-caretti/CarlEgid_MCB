@@ -84,6 +84,12 @@ def test_a_quiet_loop_and_the_off_switch_record_nothing():
     assert off["stalls"] == 0 and off["threshold_ms"] == 0
 
 
+def test_the_monitor_keeps_twenty_stalls_unless_a_bench_asks_for_more():
+    assert LoopLagMonitor(threshold_ms=80)._stalls.maxlen == 20
+    assert LoopLagMonitor(threshold_ms=80, keep=10_000)._stalls.maxlen == 10_000
+    assert LoopLagMonitor(threshold_ms=80, keep=0)._stalls.maxlen == 1
+
+
 # --------------------------------------------------------------------------- #
 # The chat turn's phases (real ChatRunner, two turns)
 # --------------------------------------------------------------------------- #

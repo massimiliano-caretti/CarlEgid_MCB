@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**392 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 24 opt-in by design, 2 research only, 7 waiting for a native reader's check, 233 waiting for its A/B, 1 waiting for its GPU run, 9 waiting for its live check.
+**395 settings are off by default**: 2 A/B run, stays off, 111 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 24 opt-in by design, 2 research only, 7 waiting for a native reader's check, 233 waiting for its A/B, 1 waiting for its GPU run, 9 waiting for its live check.
 
 ## server
 
@@ -57,6 +57,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `agent.recover_args_only_calls` | `false` | an answer of a conversation turn holding only a tool's bare arguments as JSON (no tool name; exactly one offered tool fits them, the person did not ask for JSON or code) runs as that tool's call: validated, permissions, audit; the JSON leaves the text | not evaluated yet |  |  |
 | `agent.plain_conversation` | `false` | your personal chats only (never coding, plan, automations, network users): plain spoken words, about as long as your message unless you ask for an explanation, a story or a list, no analogy by default, no image or phrase twice, no ritual "and you?" at the end (removed), your interests never told as hers. false = as before | not evaluated yet |  |  |
 | `agent.answer_language_check` | `false` | the final answer of a conversation turn is in another language than the person's message (or the interface's, for a short one): withdrawn once and asked again in theirs. Never coding, plan or network-user turns | not evaluated yet |  |  |
+| `agent.answer_person_swap_check` | `false` | retired 2026-12-07, read by nothing (see answer_comparison_swap_check) | not evaluated yet |  |  |
 | `agent.one_turn_format_note` | `false` | a fixed reply asked earlier ("reply only with OK") is said to be expired in the next turns | waiting for its A/B | launch report point 4 (docs/research/2026-12-01-t54-client-matrix.md, S1: qwen3.5:4b kept an earlier "reply only OK" in 3 runs of 4) | the T54 client matrix run again with it on shows S1 gone on qwen3.5:4b and no lost format in the turns that ask one again |
 | `agent.enable_named_tools` | `false` | a tool the model calls by name that exists but was not offered in the turn is enabled as find_tools would (same access policy and budget), then validated and permitted as any call; false = the "not available" error | not evaluated yet |  |  |
 | `agent.work_question_first` | `false` | in a coding chat a short question about the work done ("riassumi cosa hai cambiato") skips the pre-act phases and gets one note: answer from what was done, do not resume the task unasked; false = as before | waiting for its live check | TODO.md 3d (live 300 s -> 32-60 s) | L2's whole-request bench confirms it |
@@ -128,6 +129,8 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `memory.label_meanings` | `false` | opt-in: when you define a word of yours ("per «versione leggera» intendo senza test"), a card proposes it as what that word means with you (in the open project); a new definition revises it; saved only when you confirm | waiting for its live check | TODO_PERSONALITY R25.7 |  |
 | `memory.self_statement_rule` | `false` | ...and the same rule written in the extraction prompt (false = prompt as before) | not evaluated yet |  |  |
+| `memory.skip_persons_as_relations` | `false` | retired 2026-12-07 (no persons in CarlEgid): a legacy profile's name never saved as YOUR friend, partner or relative (true = the check as before) | not evaluated yet |  |  |
+| `memory.persons_rule` | `false` | retired 2026-12-07: ...and those names written in the extraction prompt | not evaluated yet |  |  |
 | `memory.labelled_types` | `false` | the memories in the prompt say "[about the user]" instead of "[user]" (which reads as "said by the user"); false = the labels as before | not evaluated yet |  |  |
 | `memory.names_rule` | `false` | the memory index and the memories in the prompt say that their names and [labels] are internal, never written in an answer (false = the prompt as before) | not evaluated yet |  |  |
 | `memory.strip_names` | `false` | the final answer of a personal chat loses the exact memory names and [labels] its prompt carried ("[user-interest-...]"); never other brackets such as [1] | not evaluated yet |  |  |

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 
+from engine.llm.residency.side_calls import SideCalls
 from engine.memory import short_term_memory
 from engine.memory.short_term_memory import ShortTermMemory
 from engine.memory.summary_check import checked_summary, failed_tokens, source_of
@@ -151,3 +152,27 @@ def test_what_the_model_writes_is_checked_against_previous_and_new_messages():
     messages = [{"role": "user", "content": "ho scritto note.md", "created_at": "2026-10-30T10:00:00"}]
     text = asyncio.run(memory._summary_reply("- Da prima a Bologna.", messages))
     assert text == "- Da prima a Bologna.\n- Nuovo: note.md"
+
+
+def test_a_turn_that_comes_during_the_check_does_not_throw_the_summary_away(monkeypatch):
+    """
+    Regression (L2.2): with the check in a thread, a turn that started while it ran stopped the side call, and the
+    model's finished summary was written again after the turn. The check runs in the step that gets the reply.
+    """
+    import time
+
+    real = short_term_memory.checked_summary
+    monkeypatch.setattr(short_term_memory, "checked_summary", lambda *args: time.sleep(0.05) or real(*args))
+    calls = SideCalls()
+
+    class TurnSoonAfter(Client):
+        async def chat(self, *args, **kwargs) -> dict:
+            asyncio.get_running_loop().call_later(0.01, calls.give_way, "m")   # a turn on the model, during the check
+            return {"content": self.reply}
+
+    memory = ShortTermMemory(None, TurnSoonAfter("- Da prima a Bologna."), "m")
+
+    async def run() -> str:
+        return await calls.run("m", lambda: memory._summary_reply("- Da prima a Bologna.", []))
+
+    assert asyncio.run(run()) == "- Da prima a Bologna." and calls.yielded == 0
