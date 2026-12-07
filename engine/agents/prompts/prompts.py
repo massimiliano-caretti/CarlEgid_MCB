@@ -29,7 +29,7 @@ from engine.core.i18n import LANGUAGE_NAMES
 from engine.memory import state_memories
 from engine.memory.plan_dates import INDEX_RULE, plan_label, superseded
 
-# her identity at use time (persons.name()); ASSISTANT_NAME, ORCHESTRATOR_IDENTITY, CODING_IDENTITY stay importable
+# the identity at use time (persons.name()); ASSISTANT_NAME, ORCHESTRATOR_IDENTITY, CODING_IDENTITY stay importable
 from engine.agents.prompts.identity import FRAMEWORK_NAME, coding_identity, orchestrator_identity
 from engine.agents.prompts.identity import __getattr__  # noqa: F401
 
@@ -70,7 +70,8 @@ PRESENT_WORLD_RULE = """- Never state as a fact of NOW something about the outsi
   tool, or ask. A fact the context marks UNCERTAIN (e.g. the city from the IP) is never presented as certain. General
   or habitual statements and opinions ("it often rains in England") stay free."""
 # agent.own_actions_rule (the owner's fix D of 2026-10-16: "I improved the music generator, integrated FTIR analysis,
-# prepared a song for you" with no such work in her records): its sister about her OWN actions, in the same place, in
+# prepared a song for you" with no such work in its records): its sister about CarlEgid's OWN actions, in the same
+# place, in
 # the owner's personal turns only (assistant_identity.prompt_fields)
 OWN_ACTIONS_RULE = """- Never say that you did, prepared, improved, integrated, updated or made something unless you remember
   it (it is in this turn's note of your own state) or it is in a tool result of this conversation; never offer to
@@ -180,8 +181,8 @@ class PromptContext:
     edit_tools: tuple = ()                # coding: edit tools of the chat's sticky edit format; () = as written
     user_actions_note: str = ""           # "To do for you": open items of the user (first turn / "what's left?")
     agent_section: str = ""               # custom agent / recipe of the turn (engine/agents/custom/turn.py); "" = none
-    self_section: str = ""                # CarlEgid's self (P on, a turn with a self note): its fixed rules; "" = none
-    # How she speaks of herself (engine/assistant/style/assistant_identity.py; "" at the versioned defaults = as before)
+    self_section: str = ""                # fixed rules of a turn with a self note (nothing sets it now); "" = none
+    # How it speaks of itself (engine/assistant/style/assistant_identity.py; "" at the versioned defaults = as before)
     gender_line: str = ""                 # agent.assistant_gender: one line after the identity, every turn
     personal_identity: str = ""           # agent.personal_identity: the warm section of the owner's personal turns
     labelled_memory_types: bool = False   # memory.labelled_types: "[about the user]" instead of "[user]"
@@ -469,9 +470,8 @@ def build_orchestrator_prompt(ctx: PromptContext) -> PromptParts:
     if ctx.agent_section:
         stable.append(ctx.agent_section)           # fixed for the turn; absent without an agent (prompt unchanged)
     if ctx.self_section:
-        # The self's title and fixed rules (engine/assistant/personality/workspace.py STABLE_BLOCK): the same text in every turn
-        # that has a self note, so the prefix is reused; its current state stays in the turn note. P off = absent
-        # (the prompt as before); switching P costs one re-read of the prompt
+        # Fixed rules of a turn with a self note: the same text in every such turn, so the prefix is reused. Empty =
+        # absent (the prompt as before)
         stable.append(ctx.self_section)
     if ctx.user_instructions.strip():
         stable.append(f"## Standing instructions of the user [permanent instructions] (always follow them)\n{ctx.user_instructions.strip()}")

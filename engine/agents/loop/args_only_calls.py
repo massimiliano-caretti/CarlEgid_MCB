@@ -1,6 +1,6 @@
 """
 A tool call written as its bare arguments (agent.recover_args_only_calls, off by default). The real case of
-2026-10-16 (qwen3.5:4b): asked whether she had seen today's news, the final answer said it had started a search and
+2026-10-16 (qwen3.5:4b): asked whether it had seen today's news, the final answer said it had started a search and
 went on with a fenced block holding ONLY the arguments (a news query, "kind": "news", "max_results": 20) -- no tool
 name, no native call, so nothing ran and the person saw raw JSON. The text-call recovery of model_call.py
 (tool_call_repair.py) reads only NAMED calls.

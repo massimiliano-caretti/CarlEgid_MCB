@@ -9,7 +9,7 @@ earlier answers. Before a final answer closes the turn, this module looks for it
             temperatura", "il mio contesto", "context window", "la mia memoria" -- that holds a number with a unit:
             a temperature ("98°C", "98 gradi", "98 degrees") or a percentage ("90%", "90-95%"). A sample heated to
             80 °C or "in questo contesto il 70%" is not about itself
-  known     a number of the turn: in the person's message, the turn note (the self's note; not its clock and date), or a tool
+  known     a number of the turn: in the person's message, the turn note (not its clock and date), or a tool
             result of this turn. A claimed number that is not among them is not a reading
 
 The loop then adds ONE step note per turn: read it now with hardware_sensors (when the turn can) or answer without

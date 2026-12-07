@@ -4,8 +4,8 @@ rosso e blocca qualunque accesso alla rete", "solo per chi lo preme", "il carleg
 sistema carlegid assoluto"). Red until that user presses it again, also after a restart.
 
   whose work   acting_for(user) marks the current task (a ContextVar, inherited by the tasks it starts): the chat
-               runner for each turn (its user; a turn without one is the framework owner's), the household for every
-               person's own life (her user). Work nobody marked (the engine's start, the model catalogue, another user's
+               runner for each turn (its user; a turn without one is the framework owner's), a model download
+               (its user). Work nobody marked (the engine's start, the model catalogue, another user's
                turns) is never blocked by someone's button.
   what         for a blocked user's work: every socket connection to a host outside this computer and the home network,
                and every name lookup of such a host, fails (NetworkBlocked: the code sees an unreachable server); this

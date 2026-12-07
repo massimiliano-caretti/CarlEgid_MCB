@@ -1,6 +1,6 @@
 """
-Replacing a final answer that was already streamed (the deterministic last resort of the self-claim check,
-engine/assistant/personality/self_claim_review.py, and the memory-name cleaning of engine/memory/answer_names.py):
+Replacing a final answer that was already streamed (the deterministic last resort of the answer checks, and the
+memory-name cleaning of engine/memory/answer_names.py):
 the streamed copy is withdrawn with the existing "message_withdrawn" event (the web interface, the VS Code chat and
 the browser panel drop its segment; clients that ignore the event get an empty message_end for it), then the new text
 streams under a NEW message id. The loop saves `turn.content` under the returned id right after, so the saved history

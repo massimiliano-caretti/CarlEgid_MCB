@@ -14,9 +14,8 @@ folder, a new HOME, no persons, no ZIM, offline. Each phase is a new process of 
   crash    a turn whose model hangs after a tool call, killed with SIGKILL (as a power cut)
   recover  a new start: sign-in, the cut turn listed as interrupted and resumed, the backup restored
 
-storage.chat_spaces stays off: with no persons every chat of the Entity is in the main file, and the chat spaces need
-a separate conversations file to route to (engine/storage/chat_spaces.py, `enabled`). About a minute in all; `-m "not fresh_install"` (or
-CARLEGID_TESTS_FRESH_INSTALL=0) leaves it out.
+storage.chat_spaces stays off (retired, read by nothing): every chat of the Entity is in the main file. About a
+minute in all; `-m "not fresh_install"` (or CARLEGID_TESTS_FRESH_INSTALL=0) leaves it out.
 """
 
 from __future__ import annotations

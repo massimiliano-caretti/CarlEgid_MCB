@@ -1,8 +1,8 @@
 """
 A rewrite of the person's text that changes what it says (agent.answer_rewrite_fidelity_check, on).
 
-Live 2026-11-23 23:41 (the owner's chat in the main person's space, the local 27B): asked for an original rewrite of a
-paragraph of his thesis, she turned "diversi casi applicativi" into "due principali assi" -- a count the text never
+Live 2026-11-23 23:41 (the owner's chat with CarlEgid, the local 27B): asked for an original rewrite of a
+paragraph of his thesis, it turned "diversi casi applicativi" into "due principali assi" -- a count the text never
 gave -- and the impersonal "è stata sviluppata" into "ho sviluppato". A rewrite keeps the claims, the counts and the
 voice of its source unless the person asks for another.
 
@@ -11,7 +11,7 @@ SOURCE_MIN characters or more; the answer's sentences that rewrite it (OVERLAP c
   numbers    hold a number the source never has (digits, or a count word of COUNT_WORDS: "due", "three"), or
   voice      speak in the first person (singular or plural: "ho sviluppato", "abbiamo", "my") where the source has
              none, or leave out a first person the source speaks in throughout (MIN_FIRST of its forms or more);
-her own words before and after the rewrite are not read; the voice is left alone when the person names one ("in
+the answer's own words before and after the rewrite are not read; the voice is left alone when the person names one ("in
 prima persona", "impersonale"). One rewrite naming the change, never a replacement by code. Without a hit nothing changes.
 """
 
@@ -63,7 +63,7 @@ def source_of(request: str) -> str:
 
 def _rewritten(answer: str, source: str) -> str:
     """The answer's part that rewrites the source: from its first sentence holding OVERLAP content stems of the source
-    to its last one (her own words before and after it, "Ecco una riscrittura...", left out)."""
+    to its last one (its own words before and after it, "Ecco una riscrittura...", left out)."""
     own = _stems(source)
     pieces = [piece.group(0) for piece in SENTENCE.finditer(LIST_MARK.sub(" ", answer or ""))]
     hits = [index for index, piece in enumerate(pieces) if len(_stems(piece) & own) >= OVERLAP]

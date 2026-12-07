@@ -46,7 +46,7 @@ WRAP_UP_STEPS = 3                 # steps left (this one included) when the note
 MIN_STEP_LIMIT = 10               # shorter step limits: no step-based note (it would come in the middle of the work)
 WRAP_UP_TIME_SHARE = 0.2          # share of the caller's time budget left when the note is added
 BUDGET_SOURCE_REQUEST = "request"  # strategy_budget.TurnBudget.budget_source of a real deadline (not the soft default)
-SEARCHES_BEFORE_NOTE = 4           # web searches of a chat turn before she is told to stop and use what she has
+SEARCHES_BEFORE_NOTE = 4           # web searches of a chat turn before the model is told to stop and use what it has
 SEARCH_NOTE = ("[Turn budget] {count} web searches in this turn and the results repeat. Stop searching: open the most "
                "relevant page once with fetch_webpage, or answer now with what you have and say what is missing.")
 CLOSING_REQUEST = ("No more tools: the turn's steps are used up. Answer the user's request now, in their language, "
@@ -97,7 +97,7 @@ class TurnNoticesMixin:
             return
         if step == 0:
             from engine.agents.loop.offer_assent import open_turn
-            open_turn(self)                              # "si" to an offer of her last answer
+            open_turn(self)                              # "si" to an offer of the last answer
         if getattr(agent, "background_exit_notes", False) is True:
             self._note_exited_processes()
             self._note_watch_events()
@@ -156,7 +156,7 @@ class TurnNoticesMixin:
         from engine.agents.loop import claimed_files, failure_report
         failed = failure_report.open_failures(self)
         try:
-            have = live_pages.have_list(self)            # what was read and what was not: honest even if she errs
+            have = live_pages.have_list(self)            # what was read and what was not: honest even if the model errs
             request = f"{CLOSING_REQUEST} {CLOSING_HAVE}\n{have}" if have else CLOSING_REQUEST
             if failed:                                   # what failed is said, and nothing it should have made is
                 request = f"{request} {CLOSING_FAILED.format(failed=failure_report.note_items(failed))}"
@@ -181,7 +181,7 @@ class TurnNoticesMixin:
         from engine.core.i18n import localized, msg
         from engine.agents.loop.visual_claims import cleaned
         closing = cleaned(self, await self._closing_answer())      # what no look saw: not told (visual_claims.py)
-        language = getattr(self._ctx, "language", "") or ""        # closed by its time: her words, never "8 steps"
+        language = getattr(self._ctx, "language", "") or ""        # closed by its time: plain words, never "8 steps"
         notice = chat_budget.closing_notice(self, language) or msg(STEP_LIMIT_NOTICE, steps=self._config.max_steps)
         text = localized(notice, language) if self._config.stream_to_user else str(notice)
         coding_turn = bool(self._config.coding and self._config.stream_to_user)

@@ -1,6 +1,7 @@
 """
-Where the person is, from what he said (live 2026-11-01: home in their town since the day before, the plan in the memories,
-and the Space orientation note gave the IP's "Italy (city UNCERTAIN: Rome, Turin)", so she said she was in Rome).
+Where the person is, from what they said (live 2026-11-01: home in their town since the day before, the plan in the
+memories, and the Space orientation note gave the IP's "Italy (city UNCERTAIN: Rome, Turin)", so the answer said they
+were in Rome).
 
 Deterministic: a project or user memory that writes a date after it was written (a plan), passed by at most
 MAX_AGE_DAYS, and names where he goes home ("ritorno a casa a <città>", "return to <town>"). It counts only when the

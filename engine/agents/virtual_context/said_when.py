@@ -1,10 +1,10 @@
 """
 When an open promise or question of the situation note was said, and whether the day it named is past.
 
-Live 2026-11-17 (the main person, qwen3.5:9b): the turn note kept quoting her promise "Stasera presto potrai vedere i risultati
-ufficiali del Totocalcio", said at 00:07, with no date. At 13:44 she wished him a good evening of work ("per il tuo
-lavoro stasera"), and at 17:38 on Tuesday she said the results "dovrebbero uscire presto lunedì": the quoted words
-carried the day they were said in, and nothing told her that day had gone.
+Live 2026-11-17 (CarlEgid, qwen3.5:9b): the turn note kept quoting its promise "Stasera presto potrai vedere i
+risultati ufficiali del Totocalcio", said at 00:07, with no date. At 13:44 an answer wished him a good evening of work
+("per il tuo lavoro stasera"), and at 17:38 on Tuesday one said the results "dovrebbero uscire presto lunedì": the
+quoted words carried the day they were said in, and nothing told the model that day had gone.
 
 THE RULE (rules only, no model, no clock: the reference is the person's latest message, so the block depends only on
 the stored messages and the prompt-cache contract of situation.turn_block holds):

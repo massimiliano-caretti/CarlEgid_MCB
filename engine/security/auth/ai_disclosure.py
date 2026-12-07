@@ -1,5 +1,5 @@
 """
-The visible AI disclosure for the network users (TODO_PERSONALITY GR11, the owner's answer of 2026-10-14).
+The visible AI disclosure for the network users (the owner's answer of 2026-10-14).
 
 Regulation (EU) 2024/1689 (the AI Act), Art. 50(1), applicable from 2 August 2026: an AI system meant to interact
 with people must inform them that they are interacting with an AI system, at the latest at the first interaction,

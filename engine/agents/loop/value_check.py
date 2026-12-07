@@ -15,7 +15,7 @@ by kind:
 A whole number may round a decimal source ("€3" for 3.40); a value introduced as an example ("es. > 5%") or a total
 ("TOTALE ~£28.620") is not looked at (NOT_READ: one false hit each in the real answers). Known texts: the request, the turn note (memory included),
 the tool results of the turn, the answers before it and the last HISTORY messages of the chat, read only when the rest
-leaves a value unsupported. Any other sum she computed is unsupported too: it gets the rewrite, then the mark.
+leaves a value unsupported. Any other sum the answer computed is unsupported too: it gets the rewrite, then the mark.
 
 One rewrite (NOTE). A second answer with such values keeps its text and each value is marked "not verified" (mark): the
 answer may hold what was read around them, so it is not replaced as live_data_check.fallback does.
@@ -47,7 +47,7 @@ SPAN = re.compile(r"(?<![\w.,])(\d{1,2})\s*(?:h|ore|ora|hours?)\s*(?:e\s+|and\s+
                   r"(?<![\w.,])(\d{1,4})\s*(?:minuti|minutes?|mins?|min)\b", re.IGNORECASE)
 NO_CLAIM = re.compile(r"```.*?```|`[^`\n]*`|\]\([^)]*\)|https?://\S+", re.DOTALL)
 THOUSANDS = re.compile(r"\d{1,3}[.,]\d{3}")               # "£9.960" is 9960, as an Italian answer writes it
-# Multilingual model-output data: a value given as an example, or a total she added up, is no reading
+# Multilingual model-output data: a value given as an example, or a total the answer added up, is no reading
 NOT_READ = re.compile(r"\b(?:es\.|ad esempio|per esempio|e\.g\.|for example|for instance|totale?|in tutto|somma|sum)"
                       r"(?!\w)[^\n]{0,40}$", re.IGNORECASE)
 NOTE = ("[System note] Your answer gives {values}, and nothing read in this turn, in the memory given or in this chat "

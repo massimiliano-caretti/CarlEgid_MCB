@@ -1,11 +1,11 @@
 """
-A request for a PHOTO (the owner, 2026-11-25: a picture of her came out as a "3D realistic portrait"; "una foto" must
+A request for a PHOTO (the owner, 2026-11-25: a self-picture came out as a "3D realistic portrait"; "una foto" must
 be a real photograph, at the best quality the computer allows).
 
   verdict(text)   True = a photo is asked ("una foto", "fotorealistica", "a realistic picture"), False = another
                   medium is asked (a drawing, an illustration, a cartoon, 3D, a render, a painting), None = neither
   wants_photo(request, prompt, of_self)   the decision every image path uses: the person's request first, then a
-                  picture of the person herself (a photo unless another medium is asked), then the model's prompt
+                  self-picture (of_self: a photo unless another medium is asked), then the model's prompt
 
 Deterministic, no model. The cues are user-input data in the nine interface languages (Italian first), matched on
 lower-cased text: whole words for the spaced languages, anywhere for Chinese and Japanese. Three kinds of cue:
@@ -117,7 +117,7 @@ def verdict(text: str) -> bool | None:
 
 
 def wants_photo(request: str, prompt: str = "", of_self: bool = False) -> bool:
-    """A photo: the person's request says so; else a picture of the person herself (unless the request asks for
+    """A photo: the person's request says so; else a self-picture (of_self; unless the request asks for
     another medium); else the model's own prompt says so (a photo prompt without 3D / drawing words)."""
     asked = verdict(request)
     if asked is not None:

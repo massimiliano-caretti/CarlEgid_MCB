@@ -5,7 +5,7 @@ asked again by loop/final_rewrites.py).
 Found live (chat 00000000, 2026-10-23, qwen3.5:4b): "Ecco un estratto di un articolo recente: *La poesia come
 linguaggio per interrogare i modelli linguistici* [1]", then, asked who wrote it and when, "risale al 2024 ... un team
 dell'Università di Toronto ... *Metaphor and Meaning in Large Language Models* (o simile)". No tool ran in those
-turns and her own readings were about Basel only: the article, its title (which changed), year and authors were
+turns and the earlier readings were about Basel only: the article, its title (which changed), year and authors were
 invented. Before a final answer closes the turn, this module looks for that deterministically:
 
   cited       a numbered citation ("[1]") or a written work named as one -- an article, a study, a paper, a survey,
@@ -38,7 +38,7 @@ NUMBERED = re.compile(r"\[\d{1,2}\]")
 HEDGE = re.compile(r"\b(?:non ricordo (?:la fonte|chi|l'anno)|non ho (?:la|una) fonte|senza fonte|non sono sicur\w+ "
                    r"(?:della fonte|di chi)|I (?:do not|don't) (?:remember|have) the source|no source)\b", re.IGNORECASE)
 
-# Multilingual model-output data: she says she FOUND something (found live 2026-10-23 in a new chat: she offered a
+# Multilingual model-output data: the answer says it FOUND something (found live 2026-10-23 in a new chat: it offered a
 # useful piece of news on a topic he had asked about before -- no tool, no request, nothing found)
 FOUND = re.compile(r"\b(?:ho trovato|ho scoperto|mi sono imbattut[oa] in|I (?:have )?found|I came across|I discovered)\s+"
                    r"(?:un[oa']?\s*|qualcosa|alcun[ei]|degli|delle|an?\s|some(?:thing)?)\s*(?:\w+\s+){0,2}?"
@@ -76,7 +76,7 @@ def _sourced(loop: Any) -> bool:
 
 
 def found_claim(text: str) -> str:
-    """The sentence where she says she found something ("" when none)."""
+    """The sentence where the answer says it found something ("" when none)."""
     match = FOUND.search(text or "")
     return match.group(0).strip()[:120] if match and not HEDGE.search(text or "") else ""
 

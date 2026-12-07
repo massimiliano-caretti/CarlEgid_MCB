@@ -57,7 +57,7 @@ class HistoryEvent(TypedDict):
 class MessageStartEvent(TypedDict):
     message_id: str
     model: str
-    speaker: NotRequired[dict]              # a group chat's friend: {kind "speaker", person, name, gender} (GROUP_CHAT.md)
+    speaker: NotRequired[dict]              # retired (group chats are gone): sent by nothing
 
 
 class TextEvent(TypedDict):

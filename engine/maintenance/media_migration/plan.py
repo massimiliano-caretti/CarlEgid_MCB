@@ -114,7 +114,7 @@ def entry(source: Source, attribution: Attribution, digest: str, data_dir: Path,
 
 
 def person_label(data_dir: Path, owner: str) -> str:
-    """A readable name of an owner for the list (the person's name from her person.json, the account's folder)."""
+    """A readable name of an owner for the list (the profile's name from its person.json, the account's folder)."""
     if owner.startswith("account:"):
         from engine.storage import media_accounts
 

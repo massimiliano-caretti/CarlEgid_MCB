@@ -8,8 +8,8 @@ already says "do NOT save generic knowledge"; a small model did.
 
 THE RULE (rules only): the user's message is a QUESTION (a "?" or a question word first) and the item's content
 words come from the ANSWER, not from the question (at most a third of them in the user's message, at least half of
-them in the answer) -> not saved: what she answered is her claim, never something the user told. An item that
-points to a resource (a URL or a path: what "reference" is for) is kept. Measured 2026-11-17 on the memories of her
+them in the answer) -> not saved: what CarlEgid answered is its claim, never something the user told. An item that
+points to a resource (a URL or a path: what "reference" is for) is kept. Measured 2026-11-17 on the memories of the
 chats that could be paired with the exchange they came from (a small sample, 6): 1 hit, this one.
 """
 

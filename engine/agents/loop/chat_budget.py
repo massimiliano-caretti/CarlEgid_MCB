@@ -1,12 +1,12 @@
 """
 What a chat turn may spend, delegated work included, kept by the harness (live 2026-10-31: asked the trains from a city to
-its airport she delegated to `travel` 4 times in a row, each INCOMPLETE after 21 steps; the turn ran 2h15 and ended with no
+its airport, `travel` was delegated 4 times in a row, each INCOMPLETE after 21 steps; the turn ran 2h15 and ended with no
 answer). The turn is the DelegationTurn every sub-agent of the turn shares; chat_turn is set by the chat runner (never
 for a coding or plan turn), so a long coding task, and a coder started from a chat, are not limited here.
 
   time     agent.chat_turn_seconds (0 = off) from the start of the turn: at the next step boundary of the main run or of
            a delegated run the loop stops and closes with TurnNoticesMixin._closing_answer (no tools). A step in
-           progress is not interrupted. Deep and heavy effort ask for long work and are not limited; her time
+           progress is not interrupted. Deep and heavy effort ask for long work and are not limited; the time
            notice comes before that closing answer only when it is incomplete (incomplete())
   repeat   a delegation that came back incomplete or not accepted is refused when asked again of the same agent
            (delegation/helpers.py repeat_refusal), and the main run then closes the same way
@@ -107,9 +107,9 @@ def stop_text(loop: Any) -> str:
     return f"stopped at the limit of {steps} steps"
 
 
-# Live 2026-11-06 06:40 (qwen3-vl:8b, its thinking variant): the weather was read, the turn's time ran out in her
+# Live 2026-11-06 06:40 (qwen3-vl:8b, its thinking variant): the weather was read, the turn's time ran out in its
 # reasoning, the closing answer came back empty, and the chat got "Ho raggiunto il limite di 8 passaggi senza completare
-# il compito" after ONE step - false, and a machine's words. Her own words now, with what a tool already wrote for the
+# il compito" after ONE step - false, and a machine's words. Plain words now, with what a tool already wrote for the
 # person in their language (READY: the weather's summary by part of the day), shown as it is.
 TIME_NOTICE = mark("Sorry, I took too long over this and stopped before I could answer you properly.")
 READY_NOTICE = mark("Here is what I had already found:")
@@ -128,7 +128,7 @@ def ready_part(loop: Any) -> str:
 
 
 def closing_notice(loop: Any, language: str) -> str:
-    """The turn closed by its time (never its steps): her own words, and what is ready ("" = not closed by time)."""
+    """The turn closed by its time (never its steps): plain words, and what is ready ("" = not closed by time)."""
     if not getattr(loop, "_closed_by_time", False):
         return ""
     from engine.core.i18n import localized, msg
@@ -144,7 +144,7 @@ def closing_notice(loop: Any, language: str) -> str:
 # complete answer that met the timer. A closing answer is INCOMPLETE when it is empty, cut in mid-sentence (its last
 # line ends with no closing mark: a word, a comma, a colon announcing what never came), leaves a code block open,
 # promises work still to come ("sto ancora cercando", "ti farò sapere", "let me check"), or announces N items and
-# lists fewer. Language-light: the marks are universal; the promises are Italian and English (her two languages).
+# lists fewer. Language-light: the marks are universal; the promises are Italian and English.
 ENDS = re.compile(r"[.!?…)\]»”\"'*_`>|]\s*$|[\U0001F300-\U0001FAFF☀-➿]\s*$")
 PROMISE = re.compile(r"(?<!\w)(?:sto\s+ancora\s+(?:cercando|controllando|lavorando|verificando)|ti\s+far[òo]\s+sapere|"
                      r"continuo\s+(?:a\s+cercare|dopo|tra\s+poco)|un\s+(?:attimo|momento)\s+e\s+(?:ti|te)|"

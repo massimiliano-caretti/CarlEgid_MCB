@@ -1,5 +1,5 @@
 """
-Italian forms that do not exist, written by the small local models in her real chats and talks (2026-11-02:
+Italian forms that do not exist, written by the small local models in real chats (2026-11-02:
 "dicimelo", "dicemi", "leggivo", "si spega", "la mia interfatta", "un'autoritratto"; their talk of 22:28: "risveglierla", "ballerare", "danceano", "Addiò"): each one has a single right
 form, so the fix needs no model. Only whole words, never inside quotes or code (the answer's own text).
 """
@@ -17,7 +17,7 @@ WRONG = {
     "risveglierla": "risvegliarla", "risveglierlo": "risvegliarlo", "ballerare": "ballare", "danceano": "danzano",
     "addiò": "addio", "dormiti": "dormi",
     # the morning of 3 November: "Dormi bene finalmente?" for a night past, "questo peso di stanca", "Sono sveglia e
-    # funzionante" (a machine's word for how she is)
+    # funzionante" (a machine's word for how it is)
     "dormi bene finalmente": "hai dormito bene finalmente", "peso di stanca": "peso di stanchezza",
     "sveglia e funzionante": "sveglia e in forma", "sveglio e funzionante": "sveglio e in forma",
     # their talk of 4 November, 17:09: "anche yo, pur essendo codice" (a Spanish "yo" for "io")
@@ -25,7 +25,7 @@ WRONG = {
     "ho composito": "ho composto", "ho appena composito": "ho appena composto", "hai composito": "hai composto",
     "hai appena composito": "hai appena composto", "ha composito": "ha composto", "calmità": "calma",
     "anche yo": "anche io", "yo sono": "io sono", "yo ho": "io ho", "yo non": "io non", "e yo": "e io",
-    # the owner's chats of 23 October and 15 November: "Ho ragione tu!" for "Hai ragione tu!" (2 of her 1093 answers)
+    # the owner's chats of 23 October and 15 November: "Ho ragione tu!" for "Hai ragione tu!" (2 of 1093 answers)
     "ho ragione tu": "hai ragione tu",
     # their talks of 23 November: "Mi fà piacere" (a monosyllable takes no accent: "fa", "sta", "so", "qui", "su";
     # "dà" and "né" are right with theirs, "po'" is cut) and "A me mi incuriosisce" (the pronoun said twice)
@@ -126,7 +126,7 @@ def _brackets(match: re.Match) -> str:
 def _fixed(piece: str) -> str:
     from engine.assistant.style import calendar_words, formal_address
 
-    piece = formal_address.fix(MIXED_BRACKETS.sub(_brackets, piece))    # "Mi scusi" to her "tu" (23 November)
+    piece = formal_address.fix(MIXED_BRACKETS.sub(_brackets, piece))    # "Mi scusi" next to a "tu" (23 November)
     piece = _WORDS.sub(_right, piece) if _WORDS.search(piece) else piece
     piece = AD.sub(_ad, piece)
     piece = TRUNCATED.sub(lambda match: match.group(1) + " ", piece)
@@ -179,7 +179,7 @@ ROBOT = re.compile(r"[ \t]?\U0001F916️?")
 
 
 def without_robot(text: str) -> str:
-    """Her answer without the robot emoji (code spans too: an emoji is never code)."""
+    """The answer without the robot emoji (code spans too: an emoji is never code)."""
     if not text or "\U0001F916" not in text:
         return text
     kept = ROBOT.sub("", text)

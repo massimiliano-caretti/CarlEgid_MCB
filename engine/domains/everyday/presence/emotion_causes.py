@@ -1,17 +1,16 @@
 """
-The causes of a person's feelings as their words tell them (TODO_PERSONALITY R16.6, the Pons components applied to the
-person; the self's side, the understanding and its line, is engine/assistant/personality/emotion_understanding.py,
-setting personality.emotion_understanding, OFF by default). Presence owns the reading of the user's words: this module
+The causes of a person's feelings as their words tell them (R16.6, the Pons components applied to the person).
+Presence owns the reading of the user's words: this module
 is pure (no I/O beyond the catalogs, no model, nothing of the text kept) and only says WHAT the message tells in so
-many words; the self relates it to the conversation (a wish told earlier, a fact that changed, a topic that weighed on
-them before) and decides what to tell the model.
+many words; relating it to the conversation (a wish told earlier, a fact that changed, a topic that weighed on them
+before) is the caller's.
 
   causes_of(text) -> {"desire", "reminder", "calm", "mixed", "belief", "fear", "good", "bad", "loss"}
       desire     "met" ("just what I wanted", "finalmente ce l'ho fatta") | "missed" ("I was really hoping",
                  "ci tenevo tanto") | "" -- a desire got or missed in so many words (Pons III)
       reminder   something reminded them of a past event ("reminds me of", "oggi fa un anno che") (Pons V)
       calm       words that say it is fine ("I'm fine", "fa niente", "没事"); a negation right before cancels it
-                 ("non sto bene" is not calm) (Pons VII, hiding: the self needs a cue that says otherwise)
+                 ("non sto bene" is not calm) (Pons VII, hiding: a cue that says otherwise is needed)
       mixed      two feelings at once in so many words ("bittersweet", "agrodolce", "五味杂陈") (Pons VIII)
       belief     a feeling resting on what they believe ("I'm sure that", "sono convinto che") (Pons IV)
       fear       a worry resting on what they believe ("I'm afraid that", "temo che") (Pons IV)

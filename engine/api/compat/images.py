@@ -3,7 +3,7 @@ POST /v1/images/generations (UNS-21), OpenAI API spec 2.3.0 (v1_shapes.py): Carl
 same ComfyUI workflow as the generate_image tool (comfyui.image_model, engine/tools/media/generation.py
 run_comfy_workflow), so the same GPU rules hold: the language models are unloaded first and the generation queues on
 GpuCoordinator.exclusive behind any other one. Before it queues, it waits for the chat turns in progress to end
-(gpu_admission.before_generation): an API client never takes the VRAM from a person in the middle of her answer.
+(gpu_admission.before_generation): an API client never takes the VRAM from a chat answer in progress.
 
   {prompt, n (1-MAX_IMAGES), size ("auto" | "<w>x<h>", each side 256-1536), response_format ("url" | "b64_json"),
    output_format ("png" | "jpeg" | "webp"), model / quality / style / user (accepted, the configured model draws)}

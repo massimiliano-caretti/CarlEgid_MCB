@@ -5,7 +5,7 @@ A length in seconds asked of extend_video becomes a number of segments, told to 
 Segments last what one generation makes (comfyui.video_model.length frames, 49 at 24 fps = about 2 s); when more
 than one call's extensions would be needed, each segment gets longer, up to the model's cap per clip. A length one
 call cannot reach is refused with the limit. The first call with a length answers with the PLAN only (segments,
-seconds, limits) for her to tell the person; the same call again (same video, same length) generates. Pure
+seconds, limits) for CarlEgid to tell the person; the same call again (same video, same length) generates. Pure
 arithmetic, no model.
 """
 

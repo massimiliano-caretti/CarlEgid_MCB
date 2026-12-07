@@ -278,7 +278,7 @@ class ContextBuilder:
     @staticmethod
     def _convert_assistant(stored: dict, model: ModelInfo, preserve_reasoning: bool = False) -> dict | None:
         # An answer the owner took out of the model's sight (stats "out_of_context"): it stays in the chat, the model
-        # never reads it again. The owner, 2026-11-04: her wrong answers of 3 November ("siamo già arrivati a Roma",
+        # never reads it again. The owner, 2026-11-04: the wrong answers of 3 November ("siamo già arrivati a Roma",
         # "tua sorella Paola") were copied by the next turns
         if (stored.get("stats") or {}).get(OUT_OF_CONTEXT):
             return None

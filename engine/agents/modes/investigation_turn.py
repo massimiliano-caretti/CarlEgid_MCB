@@ -32,8 +32,8 @@ STOP_WORDS = ("stop", "close", "end", "chiudi", "basta", "fine")
 IDLE_STEPS = 2                     # steps with no new fact before the code proposes the next item
 WALLS = ("step_limit", "stuck", "strategy_stop")
 GOAL_CHARS = 120
-# a wall in a greeting or a few words is no problem to investigate (live 2026-11-05 06:05: "Buongiorno <her name>" on a model
-# half on the CPU ran out of time, and "/investigate Buongiorno <her name>" was offered)
+# a wall in a greeting or a few words is no problem to investigate (live 2026-11-05 06:05: "Buongiorno <its name>" on a
+# model half on the CPU ran out of time, and "/investigate Buongiorno <its name>" was offered)
 SOCIAL = re.compile(r"^\W*(?:ciao|buongiorno|buon\s?pomeriggio|buonasera|buonanotte|salve|hey|ehi|hi|hello|good\s+"
                     r"(?:morning|evening|night)|grazie|thanks|come\s+stai|how\s+are\s+you)\b", re.IGNORECASE)
 MIN_GOAL_WORDS = 3

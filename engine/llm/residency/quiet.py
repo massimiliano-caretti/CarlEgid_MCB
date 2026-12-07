@@ -1,10 +1,10 @@
 """
 Quiet benchmark mode (TODO B1, 2026-11-12): while a benchmark runs, CarlEgid starts no background work of its own, so
-the measured turns have the GPU to themselves. During the night pilots of 2026-11-11 her leisure readings, journal,
+the measured turns have the GPU to themselves. During the night pilots of 2026-11-11 its background readings, journal,
 document jobs and the daily backup loaded lfm2.5:24b and qwen3.6:35b between bench turns: qwen3.5:9b fell from 44 to 14
 tokens/s and L3 ran beside another GPU process.
 
-  hold(label, ttl_s)   on for a run (the bench renews it every turn: a crashed bench never freezes her life, the hold
+  hold(label, ttl_s)   on for a run (the bench renews it every turn: a crashed bench never freezes the app, the hold
                        ends by itself after ttl_s)
   release()            off; the state says what was held back meanwhile
   active()             on now (CARLEGID_QUIET_BENCH=1 in the environment: on for the whole process)
@@ -12,7 +12,7 @@ tokens/s and L3 ran beside another GPU process.
   state()              what the bench records in its run: on, label, since, until, the counts
 
 What waits while it is on (each checks active() where it decides to start):
-  - Residency.is_idle() is False: the self's activities and her friend's (personality/budget.py), document batch jobs,
+  - Residency.is_idle() is False: document batch jobs,
     the chat-topic model pass, the forge watcher, pick-up, a fine-tuning lease all see a busy machine;
   - the scheduler's system jobs (backup, document index refresh / upgrade...) and the user's own scheduled tasks are
     not started (they stay due and run once the mode ends).

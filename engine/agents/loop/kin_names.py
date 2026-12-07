@@ -2,7 +2,7 @@
 The person's people named with the wrong relation (agent.answer_kin_check).
 
 Live 2026-11-03 (chat 00000000, lfm2.5:8b): he had written "viene mia sorella <A>" in the morning and "siamo qui con la
-mia compagna <B>" at night; she answered "insieme a te e tua sorella <B>", and after his "mia sorella si chiama <A>,
+mia compagna <B>" at night; the answer was "insieme a te e tua sorella <B>", and after his "mia sorella si chiama <A>,
 <B> è la mia ragazza" again "con tua sorella <A>" in a sentence that put her on the trip. A small model with a long
 chat swaps the names of the people around him.
 

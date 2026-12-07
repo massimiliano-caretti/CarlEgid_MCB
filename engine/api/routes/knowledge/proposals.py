@@ -5,9 +5,9 @@ Proposal routes (curated learning): the "Make this a rule?" and project-knowledg
   GET  /api/proposals/{id}                    one proposal (the card reads its state: pending / confirmed / dismissed...)
   POST /api/proposals/{id}/confirm            Save (or Edit + Save with {"text": ...}): a rule becomes a feedback memory
                                               (origin "confirmed"); a knowledge proposal is written into the project;
-                                              a shared label of the self is kept (engine/memory/shared_labels.py);
+                                              a shared label is kept (engine/memory/shared_labels.py);
                                               a recorded workflow writes its SKILL.md (owner only,
-                                              engine/memory/workflow_recording.py); a promise check of the self
+                                              engine/memory/workflow_recording.py); a promise check
                                               is answered ({"text": "kept" | "broken"}: PI22b, PD26)
   POST /api/proposals/{id}/dismiss            Dismiss
   GET  /api/projects/knowledge                knowledge base of the chat's open project (?conversation_id=)
@@ -106,7 +106,7 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
             if access.restricted:
                 raise HTTPException(status_code=403, detail=msg("This feature is reserved for the owner of CarlEgid"))
             return public(await asyncio.to_thread(confirm_recorded_skill, services, proposal_id, user_id, body.text))
-        if is_shared_label(proposal):                          # a label the self shares with the owner (R8.2, GR2)
+        if is_shared_label(proposal):                          # a label shared with the owner (R8.2, GR2)
             if access.restricted:
                 raise HTTPException(status_code=403, detail=msg("This feature is reserved for the owner of CarlEgid"))
             return public(confirm(services, proposal_id, user_id, body.text))

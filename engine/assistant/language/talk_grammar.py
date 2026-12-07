@@ -28,7 +28,7 @@ lost). Italian only, quotes left out, pure text; each hit writes the line again 
   lone_word     a sentence that is one plural noun alone ("Ghetti!", 23 November); the plural cries of Italian
                 ("Complimenti!", "Auguri!") stay. Kind "lone_word".
 
-WIDE (personality.talk_grammar_wide, off until its A/B):
+WIDE (its switch went with the retired personality settings):
   noun_noun     an article and a noun followed by an abstract noun with no preposition ("un bel sentiero chiarezza"
                 for "un sentiero di chiarezza"); the set compounds of Italian ("controllo qualità", "parola chiave") are
                 not of these endings or are listed. Kind "noun_noun".
@@ -117,7 +117,7 @@ VERB_AFTER_POSS = re.compile(rf"(?<![\w'’])(?:{_FEM_DET}|{_MASC_DET})\s+(?:{_F
 VERB_ENDS = ("are", "ere", "ire")
 NOUN_ENDS = ("ine", "one")             # immagine, origine, ragione: never a plural of a noun in -a ("viste", "pitture")
 # nouns in -ina / -ona the dictionary knows only as a verb's form, whose plural looks like such a noun ("la tua
-# macchina": "macchine" is its plural; her chats of October, 3 sentences)
+# macchina": "macchine" is its plural; the chats of October, 3 sentences)
 NOUNS_IN_A = {"macchina", "cucina", "rovina", "disciplina", "persona", "corona", "zona", "colonna", "poltrona", "vetrina"}
 
 

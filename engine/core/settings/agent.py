@@ -430,9 +430,9 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # is sent byte-identical; off = every schema sent as declared
     tool_schema_subset: bool = True
     # The turn's test state (last_test_ok / tests_after_last_edit, engine/agents/loop/progress.py), read by the turn-end
-    # verification and the self's verified coding outcome, counts only run_tests calls that RAN: one refused (denied,
-    # a policy / plan-mode refusal), a protocol error or an invalid_input error leaves it untouched (owner's decision
-    # 2026-10-14, TODO_PERSONALITY TM3); off = every failed run_tests call counts as a failed run, as before
+    # verification, counts only run_tests calls that RAN: one refused (denied, a policy / plan-mode refusal), a
+    # protocol error or an invalid_input error leaves it untouched (owner's decision 2026-10-14); off = every failed
+    # run_tests call counts as a failed run, as before
     test_state_executed_runs_only: bool = True
     # Tool listings cut on a sentence boundary with a pointer to find_tools (the text listing of a model without
     # native tool calls, the find_tools results) instead of mid-word; off = the old 140 / 160 character cut
@@ -496,9 +496,9 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # really help. Never coding turns; an explicit style, a persona or a profile with its own directives win. The
     # same style for every conversation turn of a chat (stable prompt). "" or "default" = as before (byte-identical)
     default_output_style_conversation: str = "conversational"
-    # assistant_gender: neutral | feminine | masculine | machine, the gender CarlEgid uses about herself (the name
-    # stays CarlEgid): not neutral = one line after the identity of every orchestrator turn, coding included (grammar,
-    # not the self). neutral = the prompts as before, byte-identical (engine/assistant/style/assistant_identity.py)
+    # assistant_gender: neutral | feminine | masculine | machine, the grammatical gender CarlEgid uses about itself (the
+    # name stays CarlEgid): not neutral = one line after the identity of every orchestrator turn, coding included
+    # (grammar only). neutral = the prompts as before, byte-identical (engine/assistant/style/assistant_identity.py)
     assistant_gender: str = "neutral"
     # personal_identity: retired 2026-12-07, read by nothing (off since the first commit; its section framed a person,
     # and CarlEgid has no persons). Kept one release so an old local overlay still loads
@@ -510,7 +510,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # filter). False = the prompts as before, byte-identical (engine/agents/prompts/prompts.py PRESENT_WORLD_RULE)
     present_world_rule: bool = False
     # own_actions_rule: its sister in the owner's personal turns (prompts.py OWN_ACTIONS_RULE): never claim to have done,
-    # made or changed something that is not in her records in this turn's note or a tool result. False = as before
+    # made or changed something that is not in its records in this turn's note or a tool result. False = as before
     own_actions_rule: bool = False
     # files_answer: a turn stopped after making a file, or ending with an empty answer, gets a short system-written one
     # (the files made, else the tools plan mode refused / the tools used; loop/file_answer.py; no model call)

@@ -1,9 +1,8 @@
 """
 The continuity of a live conversation (agent.conversation_continuity, agent.trim_repeat_greeting; both off by
-default). The real case of 2026-10-16: in one continuous chat she opened almost every answer with "Ciao
-Alex! ..." as if they had not talked for a long time (two answers two minutes apart both greeted). The
-"They are back after N h: greet them warmly" line of the self (engine/assistant/personality/loops.py) is for real
-returns; nothing told her when they were in the middle of a conversation.
+default). The real case of 2026-10-16: in one continuous chat CarlEgid opened almost every answer with "Ciao
+Alex! ..." as if they had not talked for a long time (two answers two minutes apart both greeted). Nothing
+told it when they were in the middle of a conversation.
 
 The previous exchange is measured on the real timestamps of THIS conversation's messages: the newest message before
 the person's latest message, against that message's own time (a slow answer does not make the gap longer). When it

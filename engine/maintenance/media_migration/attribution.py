@@ -1,28 +1,30 @@
 """
-Whose each file is, with the evidence that says it (evidence.py). An owner is ("person", id), ("account", user id),
-("system", "") or UNATTRIBUTED; a file whose evidence names two different owners is unattributed too (never a guess).
-What a person made is hers, what is a user's own is his account's (engine/storage/media_accounts.py), the rest
-CarlEgid's (the owner, 2026-11-25).
+Whose each file is, with the evidence that says it (evidence.py). An owner is ("person", id) (a legacy profile),
+("account", user id), ("system", "") or UNATTRIBUTED; a file whose evidence names two different owners is unattributed
+too (never a guess). What a legacy profile made is that profile's, what is a user's own is the user's account's
+(engine/storage/media_accounts.py), the rest CarlEgid's (the owner, 2026-11-25).
 
     a chat's folder of before    the chat's database: its person's, or CarlEgid's
     an artifact                  its chat's owner; made outside a chat: CarlEgid's (as a new one is now)
-    a saved voice                named after a person (its name or its record's words): hers; else its account's
+    a saved voice                named after a profile (its name or its record's words): the profile's; else its
+                                 account's
                                  (named after the account holder, or saved by him: its record's user); other folders
                                  of voices/: CarlEgid's. Every file of a voice (its sample, record, engine clips,
                                  the copies in its .trash) goes where its record goes
-    the avatar's material        a file named for a person: hers; CarlEgid's head: his; the rest: the reference person's
+    the avatar's material        a file named for a profile: that profile's; CarlEgid's head: CarlEgid's; the rest: the
+                                 reference profile's
     a route's cache              CarlEgid's; the slice viewer's voxels: their chat's owner (the chat named in its record)
     a meeting recording          the account that recorded it (its meta.json, else its chat's account)
     a photo memory, a wallpaper, a bench copy, the voice-tone readings   their user's account (the bench's and the
                                  readings' "owner": the framework owner's); the guest's, an unknown user's: CarlEgid's
     a camera clip, a FIT copy    the account of the chats that name it; else the framework owner's (his cameras, his
                                  watch: the automatic import)
-    CarlEgid's proposals and test runs   the same content as a person's file or her picture: hers; else CarlEgid's
-    ComfyUI's and stray files    in order: one of her identity pictures; the same content as a file already in a home's
-                                 media folder, or as a chat's file; her name
+    CarlEgid's proposals and test runs   the same content as a profile's file or picture: the profile's; else CarlEgid's
+    ComfyUI's and stray files    in order: one of a profile's identity pictures; the same content as a file already in a
+                                 home's media folder, or as a chat's file; the profile's name
                                  in the picture's prompt (its PNG metadata, ComfyUI's history) or in its path; a picture
-                                 it was made from that is one of hers; the chats that name it; CarlEgid's own test
-                                 runs and folders (SYSTEM_PREFIXES, SYSTEM_FOLDERS); else unattributed
+                                 it was made from that is one of the profile's; the chats that name it; CarlEgid's
+                                 own test runs and folders (SYSTEM_PREFIXES, SYSTEM_FOLDERS); else unattributed
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from engine.maintenance.media_migration.sources import Source
 
 UNATTRIBUTED = ("unattributed", "")
 # CarlEgid's own checks and benchmarks (Claude sessions, the photo preset bench): the system's, unless a picture
-# shows a person (her name in its prompt or path, or made from one of her pictures)
+# shows a legacy profile (its name in the prompt or path, or made from one of its pictures)
 SYSTEM_PREFIXES = ("confronto_flux", "carlegid_check", "carlegid_i76", "photo_preset_bench", "photo_bench_",
                    "music_i76")
 SYSTEM_FOLDERS = ("proposals", "test_runs")     # CarlEgid's own proposals (their screenshots) and measurement runs
@@ -62,7 +64,7 @@ def _person(evidence: Evidence, person_id: str | None, why: str) -> Attribution 
 
 
 def _main(evidence: Evidence) -> tuple[str, str]:
-    """The animated photograph's person: the framework owner's reference person, when she has a folder."""
+    """The animated photograph's profile: the framework owner's reference profile, when it has a folder."""
     found = evidence.reference_person() or persons.MAIN
     return ("person", found) if found in persons.folders(evidence.data_dir) else SYSTEM
 

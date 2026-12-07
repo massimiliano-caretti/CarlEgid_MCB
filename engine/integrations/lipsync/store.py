@@ -1,5 +1,5 @@
 """
-Her last voice clips, kept a short while so the avatar's mouth can be built from them (owner 2026-11-16: her lips
+The last voice clips, kept a short while so the avatar's mouth can be built from them (owner 2026-11-16: the lips
 synced better): the synthesis route remembers each clip it returns (with its text, language and, from
 Kokoro, its phonemes' durations), the companion window names the clip it plays by the SHA-1 of its bytes, and the
 mouth's track (track.build) is made once per clip, in a worker thread, as soon as the clip is remembered.

@@ -1,11 +1,10 @@
 """
-What the person's words say about TALKING of something (TODO_PERSONALITY R15.13 and R15.10; read by the self's
-person_questions.py, setting personality.inquiry.person, and humour.py, setting personality.humour, both OFF by
-default). Presence owns the reading of the user's words: this module is pure (no I/O beyond the catalogs, no model,
-nothing of the text kept) and says only whether a message carries one of two cues:
+What the person's words say about TALKING of something (R15.13 and R15.10). Presence owns the reading of the user's
+words: this module is pure (no I/O beyond the catalogs, no model, nothing of the text kept) and says only whether a
+message carries one of two cues:
 
   declined(text)   they would rather not talk about it ("I'd rather not talk about it", "preferisco non parlarne",
-                   "не хочу об этом говорить", "その話はしたくない"): a question of the self about it is dropped for good
+                   "не хочу об этом говорить", "その話はしたくない"): a question about it is dropped for good
   sensitive(text)  a heavy topic is on the table (illness, a hospital, a death and its anniversary or the things left,
                    a job lost, a separation, debts, a pregnancy...): no personal question and no humour (the stakes
                    are not low)
@@ -18,7 +17,7 @@ SCIENCE
   below are ours.
 
 WHAT IS OURS: one marked English list per cue with its translations in the 8 catalogs (presence/cue_words.py
-syntax); a lower bound (a missed phrase means only that the self falls back on its other rules: the upset cue, the
+syntax); a lower bound (a missed phrase means only a fall back on the other rules: the upset cue, the
 person's distress, R15.5's reading), checked against everyday sentences per language
 (tests/unit/domains/everyday/presence/test_talk_words.py). Idioms are left out on purpose ("dead tired", "stanco
 morto", "累死了", "がんばる" contains "がん"); a heavy word used lightly ("my phone died") only means no question and

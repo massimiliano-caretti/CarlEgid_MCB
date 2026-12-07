@@ -1,5 +1,5 @@
 """
-R26.3: what a friend tells of how SOMEONE ELSE treated her, as a friend really tells it (the owner, 2026-11-13): "è
+R26.3: what a teller says of how SOMEONE ELSE treated them, as people really tell it (the owner, 2026-11-13): "è
 stata sgarbata con me", "mi ha trattata male", "mi ha chiamata stupida", "mi sono sentita ferita da come mi ha
 parlato", and the kind acts alike, "è stato carino con me", "mi ha fatto un regalo". impression_told.split reads only a
 copula and a trait word; this reads the ACT told. Pure rules, no I/O, no model, no text kept.
@@ -7,8 +7,8 @@ copula and a trait word; this reads the ACT told. Pure rules, no I/O, no model, 
     read(sentence, before) -> [{"who", "key", "role", "cues", "w"}]
 
   cues   the labels of the act (impression_words.TRAITS, AXES), each in -1..1
-  w      how much the act would tell had she lived it (Jones & Davis 1965, as impression_words.ACTS): impressions.py
-         gives a told act HALF of it (second-hand weighs below first-hand: Hovland & Weiss 1951)
+  w      how much the act would tell had the listener lived it (Jones & Davis 1965, as impression_words.ACTS):
+         a told act weighs HALF of it (second-hand weighs below first-hand: Hovland & Weiss 1951)
 The good and the bad pass the same way (the owner, 2026-11-13): every unkind act has a kind mirror with the same
 weight and the same strength, no negativity or positivity bias in what is told. A negated act ("non mi ha mai
 trattata male") tells nothing (the absence of an act is no act). The person is the sentence's own referent; without

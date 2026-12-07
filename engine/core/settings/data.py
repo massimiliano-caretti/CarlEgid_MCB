@@ -13,7 +13,7 @@ class BackupSettings:
     encrypt: bool = False
     passphrase_env_var: str = "CARLEGID_BACKUP_PASSPHRASE"   # the passphrase from this environment variable...
     passphrase_file: str = ""                                # ...or from this file (e.g. ~/.config/carlegid/backup.key)
-    # Every store of data/ by the manifest (engine/maintenance/backup_manifest.py: the self, MCP configuration, skills,
+    # Every store of data/ by the manifest (engine/maintenance/backup_manifest.py: MCP configuration, skills,
     # domain records; credentials only in an encrypted archive); false = chats, memories and four JSON files as before
     all_stores: bool = True
 

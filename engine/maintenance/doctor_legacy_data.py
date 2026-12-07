@@ -8,8 +8,8 @@ whether any is there, so the owner knows before deciding what to do with it. It 
   Synthetic_Person/**/person.json                   a legacy profile's card (the folder also holds the accounts'
                                                     media, engine/storage/media_accounts.py: not counted)
   Synthetic_Person/**/conversations/*.sqlite3       a profile's own conversations file (the split layout)
-  personality/                                      the legacy profile's self (the layout of before the move)
-  <friend id>/                                      a legacy friend's folder: one with talks.sqlite3 or
+  personality/                                      the retired personality store (the layout of before the move)
+  <second profile id>/                              a legacy second profile's folder: one with talks.sqlite3 or
                                                     personality/personality.sqlite3 at its top
   CARLEGID_SYSTEM/*/conversations/*.sqlite3         the chat spaces' files
   chat_spaces, chat_sides                           rows of the chat-space tables of the database
@@ -39,7 +39,7 @@ def _count(paths) -> int:
 
 
 def _friend_folders(data_dir: Path) -> list[str]:
-    """Top-level folders shaped as a legacy friend's (her talks file, or her own self's store)."""
+    """Top-level folders shaped as a legacy second profile's (its talks file, or its personality store)."""
     try:
         entries = sorted(entry for entry in data_dir.iterdir() if entry.is_dir() and entry.name != LEGACY_SELF)
     except OSError:

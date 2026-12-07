@@ -190,7 +190,7 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     turn.loop.tool_dialect_standard_only = request.tool_dialect_standard_only
     # scripts for the notebook, result checks (domain_checks.py)
     turn.loop.domain_turn = turn.domain_turn
-    turn.loop.self_note_facts = turn.self_note               # the self note as built: the self-claim review reads it
+    turn.loop.self_note_facts = turn.self_note               # the self note as built (nothing reads it now)
     from engine.agents.runs import activity
     turn.loop.trace.activity = activity.current()   # the turn's waiting and total for its phases (phase_split.py)
     if telemetry.active():          # telemetry.enabled / .prometheus (off: nothing imported, nothing attached)

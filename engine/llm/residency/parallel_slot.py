@@ -4,7 +4,7 @@ NOW on the busy resident model, in a parallel request slot, instead of waiting f
 
 The owner, 2026-10-29: never a second model for light work. RAM and VRAM are always saturated: one model with two
 slots shares the weights and costs only the second slot's KV cache, and the memory a second model would take is better
-spent on a larger main model. This is how CarlEgid and her friend already share one model: the same model name and the
+spent on a larger main model. This is how two chats already share one model: the same model name and the
 same options on the same server, which serves as many requests at once as it has slots (OLLAMA_NUM_PARALLEL for
 Ollama, llamacpp.parallel for CarlEgid's llama-server; residency.second_slot uses the same slots for side calls).
 

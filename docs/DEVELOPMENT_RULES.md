@@ -34,8 +34,8 @@ building it; follow them literally.
   file goes into the folder of its kind, or a new well-named folder is created for it. The tree is organised for
   maintainability, performance, modularity and scalability. tests/test_structure.py enforces it: no tracked file
   directly under scripts/; scripts/ folders only bench, eval, evolve, release, install, launch, training, i18n, dev,
-  ci; the repository root only .gitignore, .importlinter, pytest.ini, ruff.toml, README.md, TODO.md,
-  TODO_PERSONALITY.md (a new folder kind or root entry only with the owner's OK). A script imports a sibling of
+  ci; the repository root only .gitignore, .importlinter, pytest.ini, ruff.toml, README.md, TODO.md
+  (a new folder kind or root entry only with the owner's OK). A script imports a sibling of
   another folder by putting that folder on sys.path (scripts/eval/run_eval.py); a test uses
   tests/support/script_folders.py.
 - Import directions (AR-10): `.importlinter` (checked by tests/test_structure.py, by hand `lint-imports`): engine.core
@@ -139,8 +139,7 @@ building it; follow them literally.
   checkpoint" system job), never `synchronous=OFF` and never a rollback journal. A power cut may lose the last
   commits, never corrupts a database; crash-resume depends on it.
 - SQLite schema changes (AR-16): a NEW numbered, idempotent step appended to the store's list (main database
-  `engine/storage/main_migrations.py` MAIN_STEPS, knowledge index `KNOWLEDGE_STEPS`, the self's store
-  `personality/store.py` STEPS; mechanism `engine/storage/migrations.py`), never an edit of an old step or of the
+  `engine/storage/main_migrations.py` MAIN_STEPS, knowledge index `KNOWLEDGE_STEPS`; mechanism `engine/storage/migrations.py`), never an edit of an old step or of the
   CREATE statements alone; then `python tests/unit/storage/test_store_migrations.py --record`. The test fails when
   a fresh store's schema differs from the one recorded for its last version.
 

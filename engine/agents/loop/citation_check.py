@@ -127,7 +127,7 @@ def _context(loop: Any) -> tuple[str, str]:
     messages = [m for m in (request[0] if request else [])[-RECENT_MESSAGES:] if isinstance(m, dict)]
     tools = " ".join(str(m.get("content") or "") for m in messages if m.get("role") == "tool")
     person = " ".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
-    try:                                                 # her own name is never a name of a source
+    try:                                                 # CarlEgid's own name is never a source
         from engine.core import persons
         person = f"{person} {persons.name(persons.speaker())}"
     except Exception:                                    # noqa: BLE001

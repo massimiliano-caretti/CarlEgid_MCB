@@ -1,15 +1,15 @@
 """
-"Lei" for the person she always calls "tu" (agent.answer_formal_you_check).
+"Lei" for the person always called "tu" (agent.answer_formal_you_check).
 
-Live 2026-11-17 13:40 (the main person, qwen3.5:9b): to "oggi devo lavorare molto purtroppo !" she answered
-"capisco che stia lavorando molto oggi" -- the formal "Lei" form, to the owner she has always called "tu".
+Live 2026-11-17 13:40 (CarlEgid, qwen3.5:9b): to "oggi devo lavorare molto purtroppo !" the answer was
+"capisco che stia lavorando molto oggi" -- the formal "Lei" form, to the owner always called "tu".
 
 THE RULE (rules only, Italian answers): a feeling or knowing verb + "che" + a bare third-person subjunctive of a verb
 that is almost always about a person (stia, debba, possa, voglia, vada, faccia, ti / si senta), with NO subject
 between them ("capisco che tu stia" is right; "capisco che lui stia", "che <name> debba" are a third person) and no
 name or "lui" / "lei" earlier in the sentence (a vocative "Alex," and a plain first word "Va" are not a name).
 "sia" / "abbia" are left out: "spero che sia passato" is about a thing.
-Measured on her 1686 saved answers: 2 hits, both the formal slip ("capisco che stia lavorando", "Mi dispiace che debba
+Measured on its 1686 saved answers: 2 hits, both the formal slip ("capisco che stia lavorando", "Mi dispiace che debba
 partire"); the 15 "che tu stia / sia / abbia" untouched. One rewrite naming the words, never a replacement by code.
 """
 

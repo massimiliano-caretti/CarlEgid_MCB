@@ -1,6 +1,6 @@
 """
 A photo, made as a photo: the one helper every image path calls (generate_image with or without reference images,
-the picture of the person herself, the first frame of a video of her, edit_image, POST /v1/images/generations).
+a self-picture, the first frame of a video of it, edit_image, POST /v1/images/generations).
 
   request_of(context)              the person's request of the turn ("" = none: an API call, a direct tool call)
   plan(request, prompt, config, ...)   a PhotoPlan when a photo is asked (photo_intent.wants_photo), else None: the

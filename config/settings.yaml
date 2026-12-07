@@ -116,7 +116,7 @@ ollama:
   keep_alive: 30m                      # how long Ollama keeps a model loaded after the last request
   cold_drops_past_notes: false         # a turn after keep_alive (model unloaded, all re-read anyway) drops the past turns'
                                        # notes (old time, old state, old memories) at no cost; false = kept until a compaction
-  latest_note_only: true               # every turn drops the past turns' notes (her old states): only the note of now stays (2026-11-05)
+  latest_note_only: true               # every turn drops the past turns' notes (its old states): only the note of now stays (2026-11-05)
   gpu_layers: auto                     # "auto" = Ollama splits the model between VRAM and RAM; a number forces layers onto the GPU
   request_timeout_s: 900
 
@@ -798,7 +798,7 @@ agent:
   tool_schema_subset: true             # keywords a model server drops from tool schemas (Ollama: default, minimum,
                                        # format, oneOf...) are written into the property description instead of lost;
                                        # schemas without them are sent unchanged; off = schemas sent as declared
-  test_state_executed_runs_only: true  # the turn's test state (turn-end verification, the self's verified coding outcome)
+  test_state_executed_runs_only: true  # the turn's test state (turn-end verification, the verified coding outcome)
                                        # counts only run_tests calls that ran: refused, malformed (protocol) or invalid-
                                        # input calls leave it untouched; off = every failed call counts as failed tests
   tool_listing_sentences: true         # tool listings (text-mode tool list, find_tools results) cut on a sentence with
@@ -863,7 +863,7 @@ agent:
   chat_search_limit: 3                 # web searches of a chat turn: a query missing a place of the route is corrected,
                                        # a near-identical one comes from the turn's cache, the next ones are refused.
                                        # 0 = off
-  chat_turn_seconds: 300               # a chat turn, delegated work included: past this she answers with what she has
+  chat_turn_seconds: 300               # a chat turn, delegated work included: past this the turn answers with what it has
                                        # (never a coding turn, nor deep / heavy effort). 0 = off
   wrap_up_note_budgeted: true          # a turn with a time budget from its caller (benchmark, automation) gets the
                                        # wrap-up notes even with wrap_up_note off: one at 20% of the time left, one at
@@ -957,10 +957,10 @@ agent:
   default_output_style_conversation: conversational   # output style of the conversation turns (not coding) when
                                        # none is chosen: prose, tables / lists only when they help; an explicit style,
                                        # a persona or a profile with directives win. "" or default = as before
-  assistant_gender: neutral            # neutral | feminine | masculine | machine: the gender she uses about herself (chosen
+  assistant_gender: neutral            # neutral | feminine | masculine | machine: the grammatical gender CarlEgid uses about itself (chosen
                                        # in the interface: <data_dir>/assistant_identity.json wins)
-                                       # (her name stays hers); not neutral = one line in the identity of every turn,
-                                       # coding included (grammar, not the self). neutral = prompts as before
+                                       # (the name stays); not neutral = one line in the identity of every turn,
+                                       # coding included (grammar only). neutral = prompts as before
   personal_identity: "off"             # retired, read by nothing (CarlEgid has no persons); kept so older local
                                        # settings that set it still load; removed in a later version
   present_world_rule: false            # one answer rule in conversation turns (never coding): no fact of NOW about the
@@ -974,8 +974,8 @@ agent:
                                        # training data, it may have changed)" before the answer is saved; log = only
                                        # the counts are logged, off its path (the answer never changes)
   present_world_check_model: ""        # the model of that check ("" = the chat's own, already loaded)
-  own_actions_rule: false              # one rule in your personal conversations: she never says she did, prepared, improved
-                                       # or made something unless her records in the note or a tool result say so
+  own_actions_rule: false              # one rule in your personal conversations: CarlEgid never says it did, prepared,
+                                       # improved or made anything unless its records in the note or a tool result say so
   conversation_continuity: false       # the previous exchange of THIS chat was less than conversation_continuity_minutes
                                        # before your new message: one line "you are in the middle of a conversation (the
                                        # last exchange was N min ago): do not greet again" (self note or time orientation;
@@ -983,7 +983,7 @@ agent:
   conversation_continuity_minutes: 30  # the threshold of the two switches here (real message timestamps)
   trim_repeat_greeting: false          # in the same case an answer that opens with a greeting ("Ciao Alex! ...")
                                        # loses only that leading greeting, delivered and saved (never coding turns)
-  gender_agreement_fix: false          # with assistant_gender feminine: in an Italian answer of your personal chats, her own
+  gender_agreement_fix: false          # with assistant_gender feminine: in an Italian answer of your personal chats, its own
                                        # masculine self-references ("sono stanco", "me stesso", "mi sono sentito") become feminine;
                                        # a closed list of words, only after sono / mi sento / mi sono, never quotes or code
   recover_args_only_calls: false       # an answer of a conversation turn holding only a tool's bare arguments as JSON (no
@@ -992,7 +992,7 @@ agent:
   plain_conversation: false            # your personal chats only (never coding, plan, automations, network users): plain
                                        # spoken words, about as long as your message unless you ask for an explanation, a
                                        # story or a list, no analogy by default, no image or phrase twice, no ritual "and
-                                       # you?" at the end (removed), your interests never told as hers. false = as before
+                                       # you?" at the end (removed), your interests never told as CarlEgid's. false = as before
   files_answer: true                   # a turn stopped after making a file, or ending with an empty answer, gets a short
                                        # one: the files made, else the tools "Plan first" refused or used (no model call)
   turn_kind_votes: true               # optional thumbs up / down next to the kind of a turn (conversation / coding):
@@ -1035,39 +1035,39 @@ agent:
   coding_claim_rewrite: true           # a coding report claiming what the record contradicts ("all tests pass" after a
                                        # failed run_tests): one rewrite with the facts, then the correction block
   answer_parts_check: true             # a part of a multi-part question left out: one rewrite naming it
-  answer_offer_check: true             # "si" to an offer of her last answer: a note, and the tool when the turn tells it
+  answer_offer_check: true             # "si" to an offer of its last answer: a note, and the tool when the turn tells it
   answer_owner_echo_check: true        # his sentence given back with his pronouns: one rewrite
   answer_words_check: true             # non-words in an Italian answer (the machine's Hunspell it_IT; none = nothing)
   rewrite_keeps_draft: true            # a withdrawn answer asked again: its note shows that answer (else the model has nothing to rewrite)
   named_method_check: true            # a method / model / paper presented as real with no source, no word of yours and no
                                        # offline-Wikipedia page behind it: searched as written, then taken back if nothing
                                        # is found; a question on a field's known problems / state of the art: searched first
-  answer_deeds_check: true             # she goes, comes, accompanies, travels (his plans with the persons swapped): one rewrite
+  answer_deeds_check: true             # CarlEgid said to go, come, accompany, travel (your plans swapped onto it): one rewrite
   answer_kin_check: true               # "tua sorella <B>" when he said <B> is his partner (his own words of the chat): one rewrite
-  answer_personal_table_check: true    # a table to a question about her ("ti piace il mare?"): one rewrite in her own words
+  answer_personal_table_check: true    # a table to a question about CarlEgid ("ti piace il mare?"): one rewrite in its own words
   answer_person_swap_check: false      # retired 2026-12-07, read by nothing (see answer_comparison_swap_check)
-  answer_comparison_swap_check: true   # "io o <X>?" answered "più simpatica di me" (the asker taken for her): one rewrite
+  answer_comparison_swap_check: true   # "io o <X>?" answered "più simpatica di me" (the asker taken for CarlEgid): one rewrite
   answer_stray_english_check: true     # "io resto steady" (English Italian never borrows, in Italian): one rewrite naming them
-  answer_music_check: true             # her music asked to be heard and none played: one rewrite to play one with show_to_user
-  answer_own_name_check: true          # "di me e di <her name>" said by her, or her name / his asked and not said: one rewrite
-  answer_formal_you_check: true        # 2026-11-17: "capisco che stia lavorando" (the formal Lei) to the person she calls
+  answer_music_check: true             # its music asked to be heard and none played: one rewrite to play one with show_to_user
+  answer_own_name_check: true          # "di me e di <its name>" said by CarlEgid, or its name / yours asked and not said: one rewrite
+  answer_formal_you_check: true        # 2026-11-17: "capisco che stia lavorando" (the formal Lei) to the person CarlEgid calls
                                        # tu: one rewrite naming it (false = as before)
   answer_results_check: true           # 2026-11-18: football or Totocalcio results asked and no tool read them: CarlEgid
-                                       # starts the football agent, which reads them, before she answers (false = as before)
+                                       # starts the football agent, which reads them, before it answers (false = as before)
   single_reply: true                   # 2026-11-24: one message, one reply: a reply written again after it was delivered
                                        # (a fix round, a reminder) replaces it, kept as a hidden version (never coding;
                                        # false = as before, both replies under the message)
   answer_deflection_check: true        # a direct question asked back instead of answered: one rewrite
   answer_stale_topic_check: true       # an answer to the message before, not to this one: one rewrite
   one_turn_format_note: false          # a fixed reply asked earlier ("reply only with OK") is said to be expired in the next turns
-  answer_errand_check: true            # a message for her friend said to be passed on already: one rewrite
-  answer_friend_talk_check: true       # her talks with her friend misstated or her words invented: one rewrite with the log
-  answer_art_kind_check: true          # a picture of her told as her drawing (her gallery has none): one rewrite
-  answer_sense_check: true             # she says she heard nothing while her senses' record of the day holds voices or sounds: one rewrite
-  harness_show: true                   # a file of hers written instead of shown, or her music / picture asked and none came: CarlEgid shows it
+  answer_errand_check: true            # retired, read by nothing (its check went with the person features)
+  answer_friend_talk_check: true       # retired, read by nothing (its check went with the person features)
+  answer_art_kind_check: true          # a picture of CarlEgid told as its drawing (its gallery has none): one rewrite
+  answer_sense_check: true             # retired, read by nothing (its check went with the person features)
+  harness_show: true                   # a file of its own written instead of shown, or its music / picture asked and none came: CarlEgid shows it
   answer_date_check: true              # a weekday in a chat answer against the calendar ("venerdì 29" on a Thursday):
                                        # one rewrite with the exact facts, then code swaps the word; the same swap on
-                                       # what she writes to a text file or the working memory. Never coding turns
+                                       # what it writes to a text file or the working memory. Never coding turns
   agent_claim_check: true              # the final answer claims an agent at work ("uso l'agente di matematica") but
                                        # no agent was called: the answer is withdrawn and one step note asks to
                                        # delegate now or drop the claim; a second claim gets a visible flag. Acts only
@@ -1483,7 +1483,7 @@ comfyui:
     width: 768                         # fast default; the user can ask for other sizes
     height: 768
   reference_model: {}                  # FLUX.2 [klein] 4B (Apache-2.0): generate_image keeps the person / object of a
-                                       # reference image (of_yourself: her chosen image). Empty = off (the tool unchanged);
+                                       # reference image (of_yourself: CarlEgid's chosen image). Empty = off (the tool unchanged);
                                        # set unet / clip / vae (+ steps 4, cfg 1.0, sampler euler, width, height,
                                        # clip_type flux2, reference_megapixels 1.0) in settings.local.yaml
   video_model:                         # Wan 2.2 TI2V 5B (GGUF)
@@ -1547,7 +1547,7 @@ backup:                                # daily copy of data/ (database, memories
   encrypt: false                       # true = AES-256-GCM archives (.zip.enc); the passphrase stays outside data/:
   passphrase_env_var: CARLEGID_BACKUP_PASSPHRASE   # from this environment variable...
   passphrase_file: ""                  # ...or from this file, e.g. ~/.config/carlegid/backup.key (never inside data/)
-  all_stores: true                     # every store of data/ by engine/maintenance/backup_manifest.py (the self, MCP
+  all_stores: true                     # every store of data/ by engine/maintenance/backup_manifest.py (MCP
                                        # config, skills, domain records; credentials only when encrypted); false = chats,
                                        # memories and the four JSON files as before
 
@@ -2066,8 +2066,8 @@ speech:
   kokoro_voices:                       # Kokoro-82M voices (Apache 2.0), offered when kokoro is installed in the voice environment
     sara: if_sara                      # Italian, female
     nicola: im_nicola                  # Italian, male
-  carlegid_voice: nicola               # CarlEgid's own male voice, read while her self is off (the Garr button) and the
-                                       # persona has no voice of its own: Kokoro im_nicola (Italian, male, tells its
+  carlegid_voice: nicola               # CarlEgid's own male voice, used when the caller has no persona voice of its own
+                                       # (engine/assistant/speech/answering_voice.py): Kokoro im_nicola (Italian, male, tells its
                                        # phonemes' timings for the lips); "" = the reading voice as before
   carlegid_voice_fallback: riccardo    # when carlegid_voice is not installed here (Piper it_IT-riccardo-x_low, male)
 
@@ -2245,23 +2245,23 @@ integrations:
     head_3d: ""                        # a saved 3D head (.npz of save_avatar_3d) loaded read-only at its start, for
                                        # the 3D button; "" = no 3D head
     embed_path: "/embed"               # its avatar-only page shown in the companion window
-    mode: "2d"                         # "2d" the animated photograph (default, again at every start), "3d" her head;
+    mode: "2d"                         # "2d" the animated photograph (default, again at every start), "3d" its head;
                                        # the buttons under the companion window switch between them
-    gaze: "ahead"                      # where she looks: "ahead" (default), "pointer" or "face" (the speaker's face
+    gaze: "ahead"                      # where it looks: "ahead" (default), "pointer" or "face" (the speaker's face
                                        # from this computer's webcam, released when the window closes); buttons too
     photo: ""                          # the configured frontal photograph's path (set in settings.local.yaml), shown
                                        # while CarlEgid's own is missing; empty = the avatar app's own portrait
-    visemes: true                      # her mouth takes the lips' shapes of what she says (jaw from the phonemes, lips
-                                       # spread / rounded / pressed for m b p / on the teeth for f v), timed by her
+    visemes: true                      # its mouth takes the lips' shapes of what it says (jaw from the phonemes, lips
+                                       # spread / rounded / pressed for m b p / on the teeth for f v), timed by its
                                        # voice: Kokoro and Piper tell their phonemes' timings (a Piper voice through a
                                        # patched copy in <data>/cache/piper_aligned, ~60 MB each, made once);
                                        # engine/integrations/lipsync; false = the loudness alone, as before
     carlegid_photo: "~/facce di CarlEgid/1_frontale.png"   # CarlEgid's own face (frontal, head and shoulders), shown
-                                       # instead of hers while her self is off (the Garr button), by the same instance
-                                       # (engine/integrations/avatar_faces.py); missing = her face, as before
-    carlegid_head_3d: ""               # his saved 3D head for the 3D button; "" = <storage_dir>/carlegid_head.npz when
-                                       # built from his 8 views (scripts/dev/build_carlegid_head.py, the views' names
-                                       # as hers: 1_frontale ... 8_dall_alto .png); none = his photograph only
+                                       # by its own avatar instance (engine/integrations/avatar_faces.py); missing = the
+                                       # configured photo, as before
+    carlegid_head_3d: ""               # CarlEgid's saved 3D head for the 3D button; "" = <storage_dir>/carlegid_head.npz when
+                                       # built from its 8 views (scripts/dev/build_carlegid_head.py, the views' names
+                                       # 1_frontale ... 8_dall_alto .png); none = its photograph only
     visemes_aligned: false             # also for the voices that do not tell their timings (the saved voices):
                                        # the text's phonemes aligned to the audio. Off (2026-11-16, measured): m b p shut
                                        # 28% -> 57%, jitter 0.093 -> 0.026, f v on the teeth 0% -> 97%, but lips shut on

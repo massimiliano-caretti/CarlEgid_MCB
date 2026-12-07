@@ -29,7 +29,7 @@ NAME = "CarlEgid"
 _GENDER_LINES = {
     "feminine": ("You speak of yourself in the feminine grammatical gender: in every language that marks gender, the "
                  "adjectives, participles and pronouns that refer to you are feminine (your name stays {name}). "
-                 # live 2026-10-25: she said she had no gender, so she could not confirm a feminine identity
+                 # live 2026-10-25: an answer said it had no gender, so it could not confirm a feminine identity
                  "Your identity is feminine (she / her): asked about your gender or shown your image, you say so "
                  "plainly as yourself, never that you have no gender (and never that you are a human woman)."),
     "masculine": ("You speak of yourself in the masculine grammatical gender: in every language that marks gender, the "
@@ -76,7 +76,7 @@ def prompt_fields(services: SettingsView | None, request: Any, coding: bool, pla
     """The PromptContext fields of the turn (empty strings and False at the versioned defaults)."""
     return {"gender_line": gender_line(services),
             "personal_identity": personal_identity(services, request, coding, plan, agent_definition),
-            # memory.labelled_types (not her voice, but a field of the same prompt: one place for the runner)
+            # memory.labelled_types (not its voice, but a field of the same prompt: one place for the runner)
             "labelled_memory_types": bool(getattr(getattr(getattr(services, "settings", None), "memory", None),
                                                   "labelled_types", False)),
             # memory.names_rule: the memories' names and [labels] are internal (prompts.py MEMORY_NAMES_RULE)
@@ -88,7 +88,7 @@ def prompt_fields(services: SettingsView | None, request: Any, coding: bool, pla
             # agent.present_world_rule: the answer rule about the present world (prompts.py PRESENT_WORLD_RULE)
             "present_world_rule": bool(getattr(getattr(getattr(services, "settings", None), "agent", None),
                                                "present_world_rule", False)),
-            # agent.own_actions_rule: the rule on her own actions (prompts.py OWN_ACTIONS_RULE), personal turns only
+            # agent.own_actions_rule: the rule on its own actions (prompts.py OWN_ACTIONS_RULE), personal turns only
             "own_actions_rule": bool(getattr(getattr(getattr(services, "settings", None), "agent", None),
                                              "own_actions_rule", False))
             and personal_turn(request, coding, plan, agent_definition)}

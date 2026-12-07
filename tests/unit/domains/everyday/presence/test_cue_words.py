@@ -1,5 +1,5 @@
 """
-The cue lists of the person's words in every language of the interface (TODO_PERSONALITY R15.4;
+The cue lists of the person's words in every language of the interface (R15.4;
 engine/domains/everyday/presence/cue_words.py, tone.py):
 
   - the phrase syntax (optional word, prefix, apostrophes, Chinese / Japanese substrings, the union of the catalogs);

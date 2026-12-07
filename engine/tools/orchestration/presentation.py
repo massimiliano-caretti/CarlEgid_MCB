@@ -413,7 +413,7 @@ class ShowToUserTool(Tool):
             local = local_reference(str(item["url"]), context)
             path = chosen_file(local) if local else None
             if path is not None and path.is_file() and not (mimetypes.guess_type(path.name)[0] or "").startswith("image/"):
-                if len(items) == 1:                   # live 2026-10-24: her poem (.txt) drawn as a broken image
+                if len(items) == 1:                   # live 2026-10-24: a poem (.txt) drawn as a broken image
                     return await self._file({"path": str(path)}, context)
                 problems.append(f"item {number}: {path.name} is not an image (show it with kind=file)")
                 continue

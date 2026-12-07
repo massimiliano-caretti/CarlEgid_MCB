@@ -107,7 +107,7 @@ TRUNCATION_NUDGE = (
     "call it now correctly; otherwise complete the answer."
 )
 # A final answer whose last sentence announces an immediate tool step it never made (live 2026-10-24, three times on the
-# weather: she said she would use a tool for the local forecast right away, and the turn ended). Probe on
+# weather: the answer said it would use a tool for the local forecast right away, and the turn ended). Probe on
 # the owner's 684 saved answers: 15 such last sentences, 12 with the call in the same message (fine), the other 3 are
 # exactly the failures. Multilingual model-output data (Italian, English).
 _NOW = r"(?:ora|adesso|subito|immediatamente|now|right away|right now)"

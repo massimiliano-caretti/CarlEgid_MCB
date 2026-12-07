@@ -4,13 +4,13 @@ search (agent.named_method_check, on since G:001.0391; withdrawn and asked again
 times a turn).
 
 Live 2026-11-18 (a research chat, qwen3.5:9b): asked for "a new GNN architecture that solves the problem every GNN
-model has", she asked the question back, then offered 'un nuovo approccio chiamato "Equitable GNN"'; asked whether
-she had searched, she searched "GNN", found nothing about it, and recommended **Equitable GNN** again. The problems
+model has", the answer asked the question back, then offered 'un nuovo approccio chiamato "Equitable GNN"'; asked
+if it had searched, it searched "GNN", found nothing about it, and recommended **Equitable GNN** again. The problems
 every GNN has are well known (over-smoothing, over-squashing, the 1-WL limit of message passing): a search for the
 field's known limitations brings them, a guess does not. The rules (named_methods.py holds the pure part):
 
   unbacked   a technical name the answer presents as real that no source of the chat, no word of the person and
-             (when configured) no page of the offline Wikipedia holds; also a name of her earlier answers that the
+             (when configured) no page of the offline Wikipedia holds; also a name of its earlier answers that the
              person now asks about ("equitable? non la conoscevo")
   search     with a search tool usable and no search for it yet: search each name EXACTLY as written, then cite what
              was found or say it could not be confirmed
@@ -21,7 +21,7 @@ field's known limitations brings them, a guess does not. The rules (named_method
              established, confirmed alternatives, and never say it does not exist unless a source says so
   research   the person asks about the known problems / limits / state of the art of a technical field, or for a new
              method of it, and no search ran in the turn: search first, give the established problems and methods
-             the sources name, then any idea of her own as hers
+             the sources name, then any idea of its own as such
 
 Without a hit, or with the setting off, nothing changes: the prompts are byte-identical.
 """

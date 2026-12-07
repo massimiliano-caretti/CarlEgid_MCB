@@ -45,8 +45,8 @@ class Database:
         self.person_file = Path(person_file) if person_file and Path(person_file) != Path(db_file) else None
         if self.person_file is not None:
             self.split_moved = person_split.split_legacy(db_file, self.person_file)   # the single file of before
-        # a person file made now, beside a framework file already migrated (a new main person: the first restart
-        # of a new installation, a new reference person): its tables come from SCHEMA, without the steps' columns
+        # a person file made now, beside a framework file already migrated (a new main legacy profile: the first
+        # restart of a new installation): its tables come from SCHEMA, without the steps' columns
         self._new_person_file = self.person_file is not None and not self.person_file.exists()
         self._connection = sqlite3.connect(db_file, check_same_thread=False, factory=person_split.SplitConnection)
         self._connection.row_factory = sqlite3.Row
@@ -138,7 +138,8 @@ class Database:
 
     def backup_to(self, target: Path) -> None:
         """Consistent copy into another file, through its OWN connection (WAL snapshot): never holds the engine's lock.
-        The framework's file only: the person's is copied with her folder (backup_manifest "Synthetic_Person")."""
+        The framework's file only: the person file is copied with its profile's folder (backup_manifest
+        "Synthetic_Person")."""
         with closing(sqlite3.connect(self._file)) as source, closing(sqlite3.connect(target)) as destination:
             source.backup(destination)
 
@@ -150,8 +151,8 @@ class Database:
             source.backup(self._connection)
             if self.person_file is not None:
                 if person_split.has_table(self._connection, "conversations"):
-                    # an archive of the single file of before: its person tables replace hers (the current file is
-                    # kept beside, and the restore made a safety backup of everything before)
+                    # an archive of the single file of before: its person tables replace the current ones (the
+                    # current file is kept beside, and the restore made a safety backup of everything before)
                     self.person_file.replace(self.person_file.with_name(self.person_file.name + ".before_restore"))
                     for suffix in ("-wal", "-shm"):
                         Path(str(self.person_file) + suffix).unlink(missing_ok=True)

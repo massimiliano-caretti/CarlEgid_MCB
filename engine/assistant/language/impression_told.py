@@ -1,6 +1,6 @@
 """
-What a message tells of SOMEONE ELSE (impressions.py's second-hand impressions; the owner, 2026-11-06: the friend knows
-him through the main person, and the other way round): pure rules, no I/O, no model, no text kept.
+What a message tells of SOMEONE ELSE (second-hand impressions; the owner, 2026-11-06): pure rules, no I/O, no
+model, no text kept.
 
     split(text) -> (own_text, told)    told = [{"who", "key", "role", "cues": {label: x}}]
 
@@ -64,7 +64,7 @@ def _labels(adjective: str) -> dict:
 
 def split(text: str, acts: bool = False) -> tuple[str, list[dict]]:
     """The teller's own text (the descriptions of others taken out) and what it tells of each other person; `acts`
-    (personality.impressions_told, R26.3): also the acts told (impression_told_acts.py), the same sentence out."""
+    (R26.3): also the acts told (impression_told_acts.py), the same sentence out."""
     own, told, before = [], [], []
     for sentence in _SENTENCES.findall(str(text or "")):
         if acts:

@@ -1,20 +1,19 @@
 """
-Shared labels of the self (TODO_PERSONALITY R8.2, the owner's GR2): short labels, at most 40 characters, of something
-the owner and CarlEgid share -- a name they gave to something, a running joke, a moment both remember, something it
-already knows of them. The self PROPOSES (engine/assistant/personality/shared_words.py reads the owner's message of a
-personal turn), the OWNER confirms through the proposals flow of engine/memory/proposals.py (the memory panel's card:
-Keep / Edit / Dismiss); only a confirmed label enters the self's state (shared_memory.py syncs it at the next personal
-turn), the one exception to "no conversation text" in the self, by the owner's decision. The owner can archive a
+Shared labels (R8.2, the owner's GR2): short labels, at most 40 characters, of something the owner and CarlEgid
+share -- a name they gave to something, a running joke, a moment both remember, something it already knows of them.
+Candidates (engine/assistant/language/shared_words.py reads the owner's message of a personal turn) become proposals,
+the OWNER confirms through the proposals flow of engine/memory/proposals.py (the memory panel's card: Keep / Edit /
+Dismiss); only a confirmed label is ever read back (synced()). The owner can archive a
 label (never deleted): an archived label is never used again. Never for network users: proposals are made only in the
 owner's personal turns, and confirming one is refused to a restricted account.
 
 Also here: the reader of CarlEgid's CONFIRMED long-term memories by the conversation they come from (memories.confirmed
 = 1, P24: said or confirmed by the user), as REFERENCES (id, type, conversation), never their text; and the topics of a
-chat (chat_topics) for the self's context, as hashes only.
+chat (chat_topics), as hashes only.
 
     kind "shared_label"   text = the label; label_kind = name | joke | moment | known; conversation_id = where it was
                           heard; confirm -> status confirmed (the text may be edited, cut to 40 characters);
-                          archive -> status "archived" (the self stops using it at its next personal turn)
+                          archive -> status "archived" (never used again)
 """
 
 from __future__ import annotations
@@ -54,8 +53,8 @@ def _folded(text: str) -> str:
 def propose(services: MemoryKnowledge, user_id: str | None, conversation_id: str | None, candidates: list[dict],
             known=()) -> list[dict]:
     """
-    The self's candidates (shared_words.read) as pending proposals: none already proposed, confirmed, dismissed or
-    archived with the same words (the owner's no is kept), none already in the self's state (`known` = their
+    The candidates (shared_words.read) as pending proposals: none already proposed, confirmed, dismissed or
+    archived with the same words (the owner's no is kept), none already known (`known` = their
     shared_words.digest), at most PER_TURN per turn and MAX_PENDING waiting.
     """
     from engine.assistant.language import shared_words
@@ -109,8 +108,8 @@ def archive(services: MemoryKnowledge, proposal_id: str, user_id: str | None) ->
 
 def synced(services: MemoryKnowledge, user_id: str | None) -> list[dict]:
     """
-    The owner's label proposals as the self reads them at a personal turn: {id, status, kind, conversation} and the
-    words ONLY of a confirmed one (a pending, dismissed or expired proposal never brings its text into the self).
+    The owner's label proposals as a personal turn reads them: {id, status, kind, conversation} and the
+    words ONLY of a confirmed one (a pending, dismissed or expired proposal never brings its text along).
     """
     found = []
     for item in proposal_store(services).list(user_id, None, KIND_SHARED_LABEL):
@@ -146,7 +145,7 @@ def confirmed_memories(services: ConversationStorage, conversations) -> list[dic
 
 
 def topics(services: ConversationStorage, conversation_id: str | None) -> list[str]:
-    """The chat's topics (chat_topics.py), the first few, for the self's context (hashed by the caller)."""
+    """The chat's topics (chat_topics.py), the first few (hashed by the caller)."""
     database = getattr(services, "database", None)
     if database is None or not conversation_id:
         return []

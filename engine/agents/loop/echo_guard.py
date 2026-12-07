@@ -21,7 +21,7 @@ milliseconds) decides them first; verdicts are unchanged, below the threshold th
 Live 2026-10-24 (seq 9936-9940, the same line three times): the answer still held its "<think>" block, 1 700 characters
 of reasoning next to a line of 80, so the copy never reached the threshold. think_tags now moves the block on Ollama;
 normalised() drops one here too, for any backend. Over the 200 answers since 10-17 no copy passes the threshold after
-that fix, also against her last five answers: the guard stays on the last one (plain_talk's pairs stay a log).
+that fix, also against the last five answers: the guard stays on the last one (plain_talk's pairs stay a log).
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ REPEAT_REQUEST = re.compile(
     r"once more|wiederhol\w*|noch ?mal|r[ée]p[éè]t\w*|de nouveau|repit\w*|otra vez|repet\w*|de novo)\b",
     re.IGNORECASE)
 # The previous answer asked again in another language or form (live 2026-11-04 00:18: "in italiano per favore" after an
-# English weather table: her Italian table was withdrawn as a repetition twice and she wrote an unrelated answer). The
+# English weather table: the Italian table was withdrawn as a repetition twice and an unrelated answer followed). The
 # same content IS the answer: the language check still asks for the language when it is wrong
 REDO_REQUEST = re.compile(
     r"\b(?:tradu\w*|translat\w*|übersetz\w*|tradui\w*|riscriv\w*|rewrite|rephrase|riformul\w*|"

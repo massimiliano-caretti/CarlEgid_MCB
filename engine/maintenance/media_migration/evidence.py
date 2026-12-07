@@ -2,12 +2,14 @@
 What says whose a file is, read from COPIES (every chat database copied by SQLite's backup API from a read-only
 connection into a scratch folder first: a live file is never opened for writing, never by a bare Database()):
 
-    chats       chat id -> owner: a person's conversations file is hers, CarlEgid's file per user is CarlEgid's, a chat
-                of the framework's own file (the default space) is the main person of its account
+    chats       chat id -> owner: a legacy profile's conversations file is the profile's, CarlEgid's file per user
+                is CarlEgid's, a chat of the framework's own file (the default space) is the main profile of its
+                account
     mentions    a file path or file name -> the chats that name it (the files table, the messages: tool results and
                 answers that delivered it, attachments)
     artifacts   artifact id -> its chat and its user (the framework's artifacts table)
-    persons     each person's names (her person.json, read at run time) and the sha256 of her identity pictures
+    persons     each legacy profile's names (its person.json, read at run time) and the sha256 of its identity
+                pictures
     hashes      sha256 -> the chats whose folders hold a file with that content (a ComfyUI copy of a download)
     metadata    a PNG's prompt metadata (ComfyUI's "prompt" / "workflow" text chunks): its words and its LoadImage files
     history     ComfyUI's /history when it answers (read only): the words of each produced file's prompt
@@ -76,11 +78,11 @@ class Evidence:
     chats: dict[str, tuple[str, str]] = field(default_factory=dict)
     mentions: dict[str, set[str]] = field(default_factory=dict)
     artifacts: dict[str, tuple[str, str]] = field(default_factory=dict)       # id -> (chat id, user id)
-    names: dict[str, tuple[str, ...]] = field(default_factory=dict)           # person id -> her names
+    names: dict[str, tuple[str, ...]] = field(default_factory=dict)           # person id -> its names
     identity: dict[str, str] = field(default_factory=dict)                    # sha256 -> person id
     hashes: dict[str, set[str]] = field(default_factory=dict)                 # sha256 -> chat ids
     history: dict[str, str] = field(default_factory=dict)                     # file name -> prompt words
-    main_of_user: dict[str, str] = field(default_factory=dict)                # user id -> his main person id
+    main_of_user: dict[str, str] = field(default_factory=dict)                # user id -> the account's main profile id
     admin: str = ""                                                            # the framework owner's account
     home_hashes: dict[str, set[tuple[str, str]]] = field(default_factory=dict)  # sha256 -> owners whose media hold it
     accounts: dict[str, dict] = field(default_factory=dict)                   # user id -> {username, display_name, role}
@@ -186,7 +188,7 @@ def read_databases(evidence: Evidence, scratch: Path) -> list[str]:
                     for column in ("content", "attachments", "tool_calls"):
                         _mention(evidence, row[column], row["conversation_id"])
         copy.unlink(missing_ok=True)
-    for chat, user in framework_chats:                     # the default space: the main person of its account
+    for chat, user in framework_chats:                     # the default space: the main profile of its account
         main = evidence.main_of_user.get(user) or persons.MAIN
         evidence.chats.setdefault(chat, ("person", main) if main in persons.folders(data_dir) else SYSTEM)
     return problems

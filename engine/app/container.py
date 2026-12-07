@@ -324,7 +324,7 @@ def build_services(settings: Settings) -> EngineServices:
     from engine.sandbox.network.settings import load_saved
     load_saved(settings)          # the limited sandbox network chosen in Settings, over the configuration files
     from engine.assistant.style.gender_choice import load_saved as load_gender
-    load_gender(settings)         # the gender she uses about herself, chosen in the interface
+    load_gender(settings)         # the grammatical gender CarlEgid uses about itself, chosen in the interface
     from engine.integrations import mcp_stats
     mcp_stats.configure(settings.paths.data_dir)   # measured quality of every connector (Settings > Connectors)
     from engine.integrations.mcp_web import load_saved as load_mcp_web

@@ -1,6 +1,5 @@
 """
-Reading the other person (TODO_PERSONALITY R15.5 a-c; the self's side is engine/assistant/personality/
-person_appraisal.py, setting personality.person_appraisal, OFF by default). Presence owns the reading of the user's
+Reading the other person (R15.5 a-c). Presence owns the reading of the user's
 words: this module is pure (no I/O beyond the catalogs, no model, nothing of the text kept) and gives three readings
 and their fusion. Every result is "a cue to adapt the style, not a diagnosis" (tone.DISCLAIMER).
 
@@ -8,8 +7,8 @@ and their fusion. Every result is "a cue to adapt the style, not a diagnosis" (t
       (congruence -1), one that went well (+1), both or none (0) -- and their coping (low / high / "") from cue lists
       in the 8 catalogs (presence/cue_words.py syntax). A question is not a report: a sentence ending in "?" is
       skipped. Within one sentence a bad outcome wins over a good one ("non è andata bene" holds "è andata bene").
-      The sentences found are returned to the caller for the relevance to the person's goals (the self reads the
-      situation model; the sentences are never stored).
+      The sentences found are returned to the caller for the relevance to the person's goals (the
+      sentences are never stored).
   (b) text_features() / text_deviations(): a per-person TEXT baseline, as tone.voice_cues does for the voice --
       length (log words), exclamation marks, an ellipsis, emoji, the hour, the reply latency (log seconds; only a
       reply within LATENCY_MAX_S, a later message is a return, not a reply). A number is different when it is

@@ -7,7 +7,7 @@ uses the online sources.
   search(text)      full-text search (the ZIM's own index) or, when the file has none, title suggestions
   article(title)    the article's text (HTML tags removed), by path or title
   find_entry(title) the entry of an article by path or title (None when missing); entry_html(entry) its HTML
-  random_article()  a random article (redirects followed, only HTML pages): the self's free-time reading
+  random_article()  a random article (redirects followed, only HTML pages)
   links(entry, html) the articles an article links to, inside the same ZIM
 """
 

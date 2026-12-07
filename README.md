@@ -258,7 +258,7 @@ strings to translate.
 | Type | What it contains | Where |
 |---|---|---|
 | Working | plan and state of the task in progress (`update_working_memory` tool) | per chat, in the DB |
-| Short term | full recent messages + progressive summary of the old part (with `personality.situation_model`, off by default: also the key facts, promises and open questions of the old part kept by rules in the user's own words, which a lossy summary may drop) | per chat, in the DB |
+| Short term | full recent messages + progressive summary of the old part (with `virtual_context.situation_model`, off by default: also the key facts, promises and open questions of the old part kept by rules in the user's own words, which a lossy summary may drop) | per chat, in the DB |
 | Long term | lasting facts typed as in Claude: `user`, `feedback`, `project`, `reference`; index always in context, semantic (nomic-embed-text) + text search, deduplication, automatic consolidation in the background | DB + `data/memory/*.md` |
 | Permanent instructions | rules that always apply (like CLAUDE.md) | `data/memory/INSTRUCTIONS.md` |
 
@@ -387,7 +387,7 @@ GGUF, metrics, loss chart, plan) come as resource links that the client opens wi
 are never sent, only their path and size. A full session from Claude Code: `docs/CLIENTS.md`, "Example: fine-tuning
 from Claude Code"; the protocol details: `docs/TOOL_MODEL.md`, "Long-running jobs and their results".
 
-**Backups**: with `backup.all_stores: true` (the default) the daily backup covers every store of `data/` (the self's
+**Backups**: with `backup.all_stores: true` (the default) the daily backup covers every store of `data/` (the
 memory, the MCP configuration, skills, the domain agents' records...); credentials are included only when the backup
 is encrypted (`backup.encrypt`). `false` keeps the older, smaller backup (chats, memories, four JSON files and the
 settings).

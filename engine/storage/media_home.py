@@ -15,13 +15,13 @@ that may hold images, sounds, documents...; each one in the folder of whoever ma
     media/unattributed/                (CarlEgid's only) what the migration could not give to anyone
 
 Whose a piece of work is (owner_home): CarlEgid's when nobody speaks (a check, a system tool, a script); else the
-person the turn or her task speaks as (persons.speaking), when she has a folder of her own (a person still at the
-legacy places: CarlEgid's). A chat's folder stays where it was first made (chat_home): one already on disk, else the
-configured lookup (the person of its account), else whoever works now. Unconfigured, or for another data folder than
-the configured one (a store built alone in a unit test), nothing is redirected: every caller keeps its folder of
-before. A temporary chat keeps its own folder (engine/storage/temporary_chat). Units kept whole (an artifact, a user's
-voices) stay at their place of before until the migration moves them (engine/maintenance/media_migration); a moved
-file is found by its old path (engine/storage/media_moves.py).
+legacy profile the turn or task speaks as (persons.speaking), when it has a folder of its own (a profile still
+at the legacy places: CarlEgid's). A chat's folder stays where it was first made (chat_home): one already on disk,
+else the configured lookup (the profile of its account), else whoever works now. Unconfigured, or for another data
+folder than the configured one (a store built alone in a unit test), nothing is redirected: every caller keeps its
+folder of before. A temporary chat keeps its own folder (engine/storage/temporary_chat). Units kept whole (an artifact,
+a user's voices) stay at their place of before until the migration moves them (engine/maintenance/media_migration); a
+moved file is found by its old path (engine/storage/media_moves.py).
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def system_home(data_dir: Path | str) -> Path:
 
 
 def person_home(data_dir: Path | str, person_id: str | None) -> Path | None:
-    """Her folder when she has one of her own (the legacy places have none)."""
+    """The profile's own folder when it has one (the legacy places have none)."""
     folder = persons.folders(Path(data_dir)).get(person_id) if person_id else None
     return folder if folder is not None and not persons.layout(folder, person_id).legacy else None
 

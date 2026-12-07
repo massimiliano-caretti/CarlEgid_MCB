@@ -1,7 +1,7 @@
 """
 send_to_phone: a message from CarlEgid to the OWNER on his phone, through a paired channel (Telegram first; Discord,
 Matrix, Signal, email when paired). The owner's request (2026-10-23): asked "scrivimi su telegram la posizione del
-pub", she answered she could not send messages anywhere.
+pub", the answer was that it could not send messages anywhere.
 
 The recipient is fixed: the paired account of the owner (engine/integrations/channels: one pairing, owner only), so
 the tool can never write to anybody else; network users and other accounts never get it. Files are those of this
@@ -18,8 +18,7 @@ from engine.tools.framework.definition import ToolAnnotations
 
 MAX_FILES = 5
 def prefix() -> str:
-    """Every message she sends starts with her name (the owner's rule, 2026-10-23; her name since 2026-11-05); from a
-    turn in CarlEgid.SYSTEM's chat, CarlEgid's (CHS-2: prompts.identity follows the chat's side)."""
+    """Every message sent starts with the assistant's name, CarlEgid (the owner's rule, 2026-10-23)."""
     from engine.agents.prompts.identity import assistant_name
     return f"{assistant_name()}: "
 

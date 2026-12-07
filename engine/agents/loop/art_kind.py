@@ -1,14 +1,14 @@
 """
-A picture of her told as her drawing (agent.answer_art_kind_check).
+A generated picture told as CarlEgid's own drawing (agent.answer_art_kind_check).
 
-Live 2026-11-06 (qwen3-vl:8b): asked for a drawing of hers, she offered as her own drawing the self-portrait
-generate_image had made for the owner; on 2026-10-25, asked to show one of her drawings, she gave a photo of herself.
-Her gallery holds no drawing or painting. Pictures OF her, her own art and the photos she takes are three things.
+Live 2026-11-06 (qwen3-vl:8b): asked for a drawing of its own, the answer offered as its own drawing a picture
+generate_image had made for the owner; on 2026-10-25, asked to show one of its drawings, it gave a generated photo.
+There is no gallery of drawings or paintings of its own.
 
-THE RULE: the person asks about drawings or paintings (ASK), the answer says she drew or painted one (DREW) and no
-image was made in this turn (there is no gallery of her own) (a picture asked and drawn now is
-hers to call a drawing: 2026-10-05, "mi disegni un triangolo"). Measured over her answers to the 11 questions about
-drawings: 3 say she drew one, the two live errors above and the triangle drawn in its turn. One rewrite.
+THE RULE: the person asks about drawings or paintings (ASK), the answer says it drew or painted one (DREW) and no
+image was made in this turn (a picture asked and drawn now may be called a drawing: 2026-10-05, "mi disegni un
+triangolo"). Measured over the answers to the 11 questions about drawings: 3 say it drew one, the two live errors
+above and the triangle drawn in its turn. One rewrite.
 """
 
 from __future__ import annotations

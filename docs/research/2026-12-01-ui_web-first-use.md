@@ -45,7 +45,7 @@ Commands:
 ## What the first use found (and what was fixed)
 
 1. **No WebSocket could connect: the wake word was dead.** The app-wide chat-space dependency
-   (`engine/api/chat_space_scope.py`, `enter_request_space(request: Request)`) runs for WebSocket routes too, where
+   (`chat_space_scope.py`, removed with the chat spaces in G:001.0626; `enter_request_space(request: Request)`) runs for WebSocket routes too, where
    FastAPI has no `Request` to give: every handshake failed with a 500 (`TypeError: enter_request_space() missing 1
    required positional argument: 'request'`, "connection rejected"). `/api/speech/wake` is the only WebSocket route,
    so the wake word switch could never work. Fixed: the dependency takes an `HTTPConnection` (both kinds);

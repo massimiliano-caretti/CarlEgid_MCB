@@ -1,14 +1,12 @@
 """
-The sides of a moral trade-off in the person's words (TODO_PERSONALITY R15.11; the self's side, the casebook and its
-line, is engine/assistant/personality/moral_cases.py, setting personality.moral_cases, OFF by default). Presence owns
+The sides of a moral trade-off in the person's words (R15.11). Presence owns
 the reading of the user's words: this module is pure (no I/O beyond the catalogs, no model, nothing of the text kept)
-and only says which SIDES of a known kind of dilemma the message names and whether the person ASKS what to do; the
-self matches them against its casebook.
+and only says which SIDES of a known kind of dilemma the message names and whether the person ASKS what to do.
 
   read(text) -> {"asked": bool, "opinion": bool, "sides": [names]}
       asked     they ask what to do or whether something is right: support_words.ADVICE ("what should I do?", "che
                 faccio?") or MORAL_ASK ("is it wrong to...", "è sbagliato se...", "как мне поступить")
-      opinion   they ask what the self would do ("what would you do?", "tu cosa faresti?", "你会怎么做")
+      opinion   they ask what CarlEgid would do ("what would you do?", "tu cosa faresti?", "你会怎么做")
       sides     the concepts of SIDES named in the message, each a cue list: lie (being asked to say something false
                 for someone), close (a friend, a brother, a partner...), found (money or a wallet found, too much
                 change), need (short of money), credit (someone taking credit for their work), hardship (a divorce, an

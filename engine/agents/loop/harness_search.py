@@ -1,18 +1,18 @@
 """
 Harness-driven search: CarlEgid runs web_search itself when a personal answer says it searched and no search ran.
 
-Found live (2026-10-24, qwen3.5:4b): asked to look up the meaning of two labels of his, she answered that she had
+Found live (2026-10-24, qwen3.5:4b): asked to look up the meaning of two labels of his, the answer said it had
 run the exact search and that the online sources held no definition
-with no tool call in the turn; the self-claim check's note ("no search tool ran: call the tool, or do not say you
-did") was ignored, and the deterministic strip left the other sentences of the same claim. The turn before, the same
-claim passed because a delegation counted as a search although the agent made 0 tool calls (self_claim_review
-evidence_of now drops such a delegation).
+with no tool call in the turn; a note ("no search tool ran: call the tool, or do not say you did") was ignored, and
+a deterministic strip left the other sentences of the same claim. The turn before, the same claim passed because a
+delegation counted as a search although the agent made 0 tool calls (search_tools_ran drops such a delegation).
 
-On the first such claim of a turn (self_claims kind started_action, detail "search"), with web_search offered to the
+On the first such claim of a turn (the search cues of engine/assistant/language/self_claim_words.py), with web_search
+offered to the
 turn, the answer is withdrawn and the call is scheduled (loop.harness_call, run at the next step through the loop's
 normal tool path, like harness_delegation.run_call): the query is the terms the claim names (acronyms, `code` or
 **bold** words), else the person's request without its timestamp. One step note asks for the answer from the results.
-At most once per turn; without web_search offered the self-claim check's own note / strip applies as before.
+At most once per turn; without web_search offered nothing is done here.
 
 The same check runs on the final answer of EVERY loop (final_rewrites.py, delegated agents included; live 2026-10-24
 the mlresearch agent ended "I'll use web_search to find relevant sources" with 0 tool calls, and the main answer then

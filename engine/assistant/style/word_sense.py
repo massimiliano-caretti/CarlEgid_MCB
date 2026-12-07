@@ -1,7 +1,7 @@
 """
-A real word with the wrong meaning (TODO_LIST P36, personality.word_sense, off by default): a talk line placed a
-famous "vignetta" in Basel where the afternoon sun lights the rows of vines (a live talk): "vignetta" is a word, so the
-dictionary check (non_words.py) passes it, but the vineyard ("vigneto") is what the sentence means.
+A real word with the wrong meaning (TODO_LIST P36; its switch went with the retired personality settings): a talk
+line placed a famous "vignetta" in Basel where the afternoon sun lights the rows of vines (a live talk): "vignetta" is
+a word, so the dictionary check (non_words.py) passes it, but the vineyard ("vigneto") is what the sentence means.
 
 Research (real-word errors, "malapropisms"): Hirst & Budanitsky 2005 flag a word that is not cohesive with its context
 while a spelling variant of it would be; Golding & Roth 1999 decide between the words of a confusion set from the

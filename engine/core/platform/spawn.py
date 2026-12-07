@@ -3,7 +3,7 @@ A child program started OFF the event loop, read by the loop (PERF1, 15 November
 
 Under uvloop asyncio.create_subprocess_exec forks the engine inside libuv, on the loop's own thread: copying the page
 tables of a large process held the loop 17 ms at 0.3 GB and 58 ms at 2 GB (measured 15 November), 247-451 ms in the
-engine log under load (cameras/ffmpeg.py, the self's look through a camera). subprocess.Popen in a worker thread
+engine log under load (cameras/ffmpeg.py, a look through a camera). subprocess.Popen in a worker thread
 starts the child with vfork + exec while the loop goes on (its lag 0.4-0.6 ms at either size); its pipes are then read
 on the loop as asyncio streams (bench/engine_micro spawn_child_thread / spawn_child_loop_fork).
 

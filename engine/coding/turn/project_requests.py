@@ -2,7 +2,7 @@
 The person's earlier requests for the project, recalled in a short coding request (agent.project_requests).
 
 Live 2026-11-17/18, FACE_TAG (qwen3.5:9b): the app was specified in a first chat (a long request: modules framed by
-asterisk comments, no stray scripts, every function reachable over MCP, a web GUI) and corrected while she worked
+asterisk comments, no stray scripts, every function reachable over MCP, a web GUI) and corrected while the model worked
 ("basta non usare flask ma solo html e jscript"); the work went on in a second chat on the same folder with "lancia
 l'applicazione voglio vederla nel browser" / "finisci questa app". Each turn saw only its own message: Flask stayed, no
 module had its frame, a script was left at the root. CarlEgid already knows the folder of every chat, so a short

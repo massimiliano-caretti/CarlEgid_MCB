@@ -1,7 +1,7 @@
 """
 R26.5: the person a teller works for, however he is named (the owner, 2026-11-13: "Alex", "Max", "la persona
-per cui lavori", "il tuo proprietario", "chi ti ha creata", and every name his person uses for him). Pure rules, no I/O,
-no model; with personality.impressions_told_names off nothing here runs.
+per cui lavori", "il tuo proprietario", "chi ti ha creata", and every name used for him). Pure rules, no I/O,
+no model; its switch went with the retired personality settings.
 
     learn(text, aliases) -> [form]    the forms of HIS name a teller uses in one message: his account names
                                       (owner_name.owner_aliases) when said, a name set beside a role phrase ("la
@@ -10,7 +10,7 @@ no model; with personality.impressions_told_names off nothing here runs.
     recall(forms) -> regex            what, in a later message, names him again: the role phrases, every form known,
                                       the usual short forms of his first name
 
-Every name kept is a name the teller herself used (her own records, never a guess from outside): a short form counts
+Every name kept is a name the teller used (their own records, never a guess from outside): a short form counts
 only beside a role phrase or as a known hypocorism of his first name followed by no other surname (a second "Max"
 with a surname of his own is someone else). Agnostic: any owner, any teller.
 """

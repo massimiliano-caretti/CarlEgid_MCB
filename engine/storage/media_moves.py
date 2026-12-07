@@ -1,5 +1,5 @@
 """
-Records that keep a path of before (a chat's file row, the image chosen as hers, a gallery record) keep working after
+Records that keep a path of before (a chat's file row, a chosen profile image, a gallery record) keep working after
 the media migration (engine/maintenance/media_migration) moved the file into its home's media folder: current(path)
 is the path itself while it exists, else where the migration moved it (its moves file, <data>/CARLEGID_SYSTEM/media/
 moved.tsv, one "<old path>\t<new path>" per line, written only by the migration), else the path unchanged.

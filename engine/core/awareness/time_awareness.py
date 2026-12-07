@@ -96,7 +96,7 @@ def time_ago(value: str | None, now: datetime | None = None) -> str:
 
 def brief_orientation(location: str | None = None, now: datetime | None = None, language: str | None = None) -> str:
     """The two lines of time and place for a prompt that has no orientation section of its own (a specialist, a side
-    question: the owner, 2026-11-04, "always oriented in time and space at every start, otherwise she gets everything
+    question: the owner, 2026-11-04, "always oriented in time and space at every start, otherwise it gets everything
     wrong"). location: the place's summary, else the one the running CarlEgid knows."""
     from engine.core.awareness.location_awareness import latest_short
 

@@ -3,9 +3,9 @@ The cache cleanup (UNS-25, interface/js/components/cache_cleanup_page.js), owner
 regenerable data take, and freeing what the owner picks into the Trash (engine/maintenance/cache_cleanup/).
 
   GET  /api/cache-cleanup           the catalog (no disk walk: the last sizes measured in this engine's life), why
-                                    nothing can be freed now (a chat turn, a person's free time) and the Trash's days
+                                    nothing can be freed now (a chat turn running) and the Trash's days
   GET  /api/cache-cleanup/sizes     Server-Sent Events: one {"type": "size", "id", bytes, files, ms...} per item as it is
-                                    measured, {"type": "waiting", "reason"} while a chat turn or a person's free time
+                                    measured, {"type": "waiting", "reason"} while a chat turn
                                     runs (the walk waits: it never competes with a turn for the disk), then
                                     {"type": "done", "ms"}; it stops when the page goes away
   POST /api/cache-cleanup/plan      {items: [ids]} -> the exact moves, what is left in use, what is refused, and a

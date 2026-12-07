@@ -1,16 +1,15 @@
 """
-The speaking person's own grammatical gender, from her or his person.json, for the words the self writes and checks
-in Italian (the owner, 2026-11-18: every repair made to the women persons is made to a man too, taking into account
-that he is male).
+The speaking person's own grammatical gender, from her or his person.json, for the words CarlEgid writes and checks
+in Italian (the owner, 2026-11-18: every repair made in the feminine is made in the masculine too).
 
-Found 2026-11-18 (a user's person, gender "masculine"): the self's checks and fixed sentences were
+Found 2026-11-18 (a profile of gender "masculine"): the checks and fixed sentences were
 written for a woman. The chat's voice check flagged "sono stanco" as a slip and turned it into "sono stanca", every
 model-written repair went through the same feminine fix, a talk line was made feminine whoever said it, and the
 answer to "come stai?" read "mi sento un po' sola".
 
 WHAT IS HERE
   of(person_id)      "feminine" | "masculine" | "neutral" of the person (the one speaking in this turn by default)
-  letter(person_id)  "f" | "m" | "" (the short form the self-claim records use, as owner_gender does)
+  letter(person_id)  "f" | "m" | "" (the short form, as owner_gender gives)
   masculine(text)    his own Italian feminine self-references made masculine: the mirror of gender_agreement.fix
                      (the same frames, adverbs and chains: "mi sento un po' stanca e sola" -> "stanco e solo"), with
                      the inverse of its list; a feminine participle after a frame of his ("mi sono svegliata") turns
@@ -43,7 +42,7 @@ def of(person_id: str | None = None) -> str:
     """The person's grammatical gender (the one speaking in this turn by default); "neutral" when unknown."""
     try:
         gender = str(persons.person(person_id or persons.speaker()).gender or "").lower()
-    except Exception:                                    # noqa: BLE001 -- no person configured: her default
+    except Exception:                                    # noqa: BLE001 -- no person configured: the default
         return "feminine"
     return gender if gender in GENDERS else "neutral"
 

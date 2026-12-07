@@ -3,7 +3,7 @@ The cue lists of the corrections' other languages (TODO_LIST R28.5), compiled on
 self-claim cue lists (self_claim_words.py), so a native reader checks one notation everywhere:
 
   phrases separated by "|"; words separated by spaces (any run of white space matches); a final "*" = a word prefix
-  ("enrhumé*"); "{name}" = her friend's name (a phrase with it is skipped when no name is known); matched without
+  ("enrhumé*"); "{name}" = the other speaker's name (a phrase with it is skipped when no name is known); matched without
   case on the normalized text (lower case, typographic apostrophes as ASCII, the same length, so offsets hold); on
   word boundaries for the alphabetic languages, as plain substrings for Chinese and Japanese.
 

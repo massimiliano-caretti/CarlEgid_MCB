@@ -1,5 +1,5 @@
 """
-Single-flight system jobs (engine/assistant/scheduler/scheduler_service.py; TODO_PERSONALITY R11.3, runtime review
+Single-flight system jobs (engine/assistant/scheduler/scheduler_service.py; R11.3, runtime review
 2026-10-13, 3.C): a system job never runs twice at once, a tick that falls due while it runs is skipped and counted
 (late ticks coalesce, never queue); distinct jobs stay independent; per job the metrics (last start, last / max
 duration, runs, skipped ticks, failures, the class of the last error) and the Activity panel's detail.

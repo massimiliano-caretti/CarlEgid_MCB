@@ -11,5 +11,5 @@ RL LoRA adapters: qwen3.8:27b-pi / -opencode / -hermes), and shows the outcome.
   progress.py     the live status line of a run (its output events, throttled)
 
 The tool is engine/tools/code/harness_delegation.py (delegate_to_harness, registered only with
-coding_harnesses.enabled on, false by default); the checkup exam is engine/maintenance/medical_synthetic_person/exams_harnesses.py.
+coding_harnesses.enabled on, false by default).
 """

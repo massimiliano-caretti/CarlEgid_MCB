@@ -2,11 +2,11 @@
 Plain conversation (agent.plain_conversation, off by default; the owner's decisions A and B1-B4 of 2026-10-18: "the
 conversation sounds very fake"). In the owner's personal chats a small model answered in a lyrical register: an
 analogy in almost every answer, the same image again and again, 10-15 lines to one line, a ritual "how are you?" at
-the end, the owner's own interests told as hers. Personal turns only (assistant_identity.personal_turn: never
+the end, the owner's own interests told as its own. Personal turns only (assistant_identity.personal_turn: never
 coding, plan, a custom agent, autonomous or a network user). Off = nothing here runs: prompts, notes, the voice's
 state and its events byte-identical.
 
-  A   the voice line (voice_style.py) of a personal turn: no analogy by default (a concrete example only if it
+  A   the voice line of a personal turn: no analogy by default (a concrete example only if it
       helps; an analogy stays possible when the owner asks for a creative work), the concision from the owner's
       message (asked(): "ample" when he asks for an explanation, a story or a list, or writes >= LONG_WORDS words;
       else "lean", worded "about as long as their message"), no anecdote in a lean answer.
@@ -14,22 +14,22 @@ state and its events byte-identical.
       stable across the turns of a chat, never in a coding prompt): B1 plain words, B2 no image or phrase twice,
       B3 no ritual closing question, B4 his things stay his.
   B2/B3 after the answer, rules only (review(), the loop's hook, after the greeting trim): a repeated turn of phrase
-      (repeated(): a pair of content words, at most GAP words apart, that one of her previous answers in this chat
+      (repeated(): a pair of content words, at most GAP words apart, that one of the previous answers in this chat
       already used and the owner never wrote) is DETECTED and logged; a ritual closing question (ritual_close(): the
       last sentence is only a "how are you? / and you?" of RITUAL_QUESTION, with a lead word or the person's name) is
-      removed when something is left, unless the owner's own message asked how she is (asking back is then natural).
+      removed when something is left, unless the owner's own message asked how it is (asking back is then natural).
       Event "plain.check" {repeated, ritual, action} (counts and kinds only, never a text).
   B2  PREVENTED too (2026-10-19, the cheaper and safer of the two options): used_note() puts in the TURN NOTE (the
       dynamic part of the prompt, never the stable block: the prompt cache holds) of a personal turn one short line
-      naming the few turns of phrase she already used in this chat ("already said: ..."): the pairs of repeated()
-      that appear in two or more of her previous answers first (a habit forming: the owner's "the same image again
-      and again"), then those of her last RECENT answers, most recent first, never a phrase the owner wrote, one
-      phrase per word, at most USED_MAX phrases of at most USED_CHARS characters each (the words as she wrote them,
-      gap words included). Nothing on her first answer of a chat. Removing a repeated sentence after the answer was
+      naming the few turns of phrase already used in this chat ("already said: ..."): the pairs of repeated()
+      that appear in two or more of the previous answers first (a habit forming: the owner's "the same image again
+      and again"), then those of the last RECENT answers, most recent first, never a phrase the owner wrote, one
+      phrase per word, at most USED_MAX phrases of at most USED_CHARS characters each (the words as written,
+      gap words included). Nothing on the first answer of a chat. Removing a repeated sentence after the answer was
       NOT chosen: a near-verbatim sentence may be what he asked for ("say that again", a reminder), and a rewrite
       withdraws an answer he already saw streaming; detection after the answer is unchanged.
-  B4  the self-claim check (self_claims.py kind "owner_interest") reads owner_topics(): the content words of the
-      owner's messages in this chat and of the memories about him in the turn's context, minus her own interests.
+  B4  owner_topics(): the content words of the owner's messages in this chat and of the memories about him in the
+      turn's context, minus CarlEgid's own interests (read by the owner_interest claim kind).
 
   asked(text, services)              -> "lean" | "ample"       the concision of A (the voice's hook); a program
                                                                 request is "ample" (style/program_content.py)
@@ -68,9 +68,9 @@ EVENT = "plain.check"
 LONG_WORDS = 60                       # a message this long gets room to explain (signatures.LONG_MESSAGE)
 GAP = 2                               # words allowed between the two content words of a repeated phrase
 MIN_WORD = 5                          # a content word: at least this many letters and not a FUNCTION word
-PREVIOUS = 30                         # her previous answers of the chat that are compared
+PREVIOUS = 30                         # the previous answers of the chat that are compared
 OWNER_MESSAGES = 40
-RECENT = 2                            # B2 prevention: her last answers whose phrases are named (after the repeated ones)
+RECENT = 2                            # B2 prevention: last answers whose phrases are named (after the repeated ones)
 USED_MAX = 6                          # ...at most this many phrases
 USED_CHARS = 40                       # ...each at most this long
 USED_LINE = ("Turns of phrase you already used in this chat (say it in other words, or leave it out; never reuse "
@@ -99,9 +99,9 @@ FUNCTION = frozenset((
     "nicht immer schon wieder einen einem einer eines haben werden diese dieser dieses "
     "ainda depois entre muito sobre também quando onde porque").split())
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
-# Multilingual model-input data: a sentence of his that speaks to HER ("i tuoi hobby", "your favourite") is about her,
-# so its words are not his topics (found live 2026-10-23: "uno dei tuoi hobby preferito" made "il mio hobby preferito"
-# an owner_interest claim, and she denied her own hobby)
+# Multilingual model-input data: a sentence of his that speaks to CarlEgid ("i tuoi hobby", "your favourite") is about
+# it, so its words are not his topics (found live 2026-10-23: "uno dei tuoi hobby preferito" made "il mio hobby
+# preferito" an owner_interest claim, and the answer denied its own hobby)
 TO_HER = re.compile(r"\b(?:tu|te|ti|tuo|tua|tuoi|tue|you|your|yours|yourself|du|dich|dir|dein\w*|toi|ton|tes|vous|"
                     r"votre|vos|tú|usted|tus?)\b", re.IGNORECASE)
 SENTENCES = safe(re.compile(r"[^.!?\n]+"))
@@ -138,7 +138,7 @@ def asked(text: str, services: SettingsView | None = None) -> str:
 
 # -- B2: a repeated turn of phrase -------------------------------------------------------------------------------------
 
-@functools.lru_cache(maxsize=512)      # a pure function of the text: her previous answers are read again every turn
+@functools.lru_cache(maxsize=512)      # a pure function of the text: the previous answers are read again every turn
 def _pairs(text: str) -> frozenset[tuple[str, str]]:
     """The pairs of content words of a text, at most GAP words apart, inside one sentence."""
     found: set[tuple[str, str]] = set()
@@ -166,7 +166,7 @@ def _spans(text: str) -> dict[tuple[str, str], str]:
 
 
 def used(previous: list[str], owner: list[str]) -> list[str]:
-    """The turns of phrase of her `previous` answers (oldest first) to name in the turn note (see B2 PREVENTED)."""
+    """The turns of phrase of the `previous` answers (oldest first) to name in the turn note (see B2 PREVENTED)."""
     his = set().union(*(_pairs(item) for item in owner)) if owner else set()
     seen: dict[tuple[str, str], list] = {}                # pair -> [answers using it, last index, order, text]
     for index, answer in enumerate(previous):
@@ -208,7 +208,7 @@ def used_note(services: ConversationStorage, request: Any, coding: bool, plan: b
 
 
 def repeated(text: str, previous: list[str], owner: list[str]) -> list[str]:
-    """Her turns of phrase of `text` already used in one of her `previous` answers and never written by the owner."""
+    """The turns of phrase of `text` already used in one of the `previous` answers and never written by the owner."""
     before = set().union(*(_pairs(item) for item in previous)) if previous else set()
     his = set().union(*(_pairs(item) for item in owner)) if owner else set()
     return sorted(f"{first} {second}" for first, second in (_pairs(text) & before) - his)
@@ -240,7 +240,7 @@ def _bare(sentence: str, names: list[str]) -> str:
 
 def ritual_close(text: str, names: list[str] = (), owner_asked: bool = False) -> tuple[str, bool]:
     """(the answer without its ritual closing question, whether it had one). Unchanged when nothing would be left, or
-    when the owner's message itself asked how she is (`owner_asked`: asking back is natural, not a ritual)."""
+    when the owner's message itself asked how it is (`owner_asked`: asking back is natural, not a ritual)."""
     body = TRAILING.sub("", str(text or ""))
     sentences = list(SENTENCE.finditer(body))
     if not sentences or ("?" not in sentences[-1].group(0) and "？" not in sentences[-1].group(0)):
@@ -254,7 +254,7 @@ def ritual_close(text: str, names: list[str] = (), owner_asked: bool = False) ->
     return rest, True
 
 
-# -- B4: the owner's own topics for the self-claim check ---------------------------------------------------------------
+# -- B4: the owner's own topics ----------------------------------------------------------------------------------------
 
 def _messages(loop: Any) -> list[dict]:
     services, context = getattr(loop, "_services", None), getattr(loop, "_ctx", None)
@@ -291,7 +291,7 @@ def topic_words(texts: list[str]) -> set[str]:
 
 
 def owner_topics(loop: Any, mind: Any = None, messages: list[dict] | None = None) -> set[str]:
-    """The owner's words: his messages of this chat and the memories about him in the turn, minus her interests."""
+    """The owner's words: his messages of this chat and the memories about him in the turn, minus its own interests."""
     messages = _messages(loop) if messages is None else messages
     his = [sentence for item in [m for m in messages if m.get("role") == "user"][-OWNER_MESSAGES:]
            for sentence in SENTENCES.findall(str(item.get("content") or "")) if not TO_HER.search(sentence)]

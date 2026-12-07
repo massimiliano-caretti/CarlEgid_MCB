@@ -2,8 +2,8 @@
 An announced tool step that was never made: CarlEgid makes it.
 
 Found live (chat 00000000, 2026-10-24, qwen3.5:4b, fast effort): asked about today's weather with `weather` offered,
-she answered "Attivo ora le ricerche per ottenere dati meteorologici ..." and called nothing; the reminder
-(common.ANNOUNCED_NUDGE) asked her to call the tool and she wrote a weather table she had invented instead, then a
+the answer was "Attivo ora le ricerche per ottenere dati meteorologici ..." and called nothing; the reminder
+(common.ANNOUNCED_NUDGE) asked for the tool call and the model wrote an invented weather table instead, then a
 second, different one when the owner corrected the day. A small model that ignores one reminder ignores the next.
 
 So, before the reminder: when the turn can tell WHICH tool the step means and the call needs no choice of the model,
@@ -97,7 +97,7 @@ def requested(loop: Any) -> tuple[str, dict] | None:
 
 
 def schedule_requested(loop: Any) -> str:
-    """Live 2026-10-24: asked the weather, she said her hot CPU kept her from reading it. CarlEgid reads it."""
+    """Live 2026-10-24: asked the weather, the answer said a hot CPU kept it from reading it. CarlEgid reads it."""
     from engine.core.ids import new_id
 
     if getattr(loop, "harness_call", None) is not None or getattr(getattr(loop, "_config", None), "coding", False):

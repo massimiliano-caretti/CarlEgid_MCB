@@ -1,24 +1,24 @@
 """
-The persons of THIS installation that the code needs before it reads a card, never written in the code.
+The legacy profiles of THIS installation that the code needs before it reads a card, never written in the code.
 
 CarlEgid has no persons: only the Entity, named CarlEgid. With storage.legacy_persons off (the default) nothing below
 is read: the default cards are the Entity's (ENTITY: id "main_person", name "CarlEgid", no body, no studies) and the
-placeholder friend's, whatever the environment, the local settings or the data folder hold; FOUND is "entity".
+placeholder second profile's, whatever the environment, the local settings or the data folder hold; FOUND is "entity".
 storage.legacy_persons: true (the rollback to the legacy profiles) reads them exactly as before:
 
 A legacy profile (name, surname, id, studies) belongs to its user, not to CarlEgid: it lives in its card,
 data/Synthetic_Person/<user>/<Name>_<date>/person.json. The first installations, though, wrote two person ids into
 their folders, logs, talk records and settings (the legacy layout, engine/core/persons.py: the default ids, the
-friend's old settings section named by her id). Those ids and the default cards are READ, at import, from local
+second profile's old settings section named by its id). Those ids and the default cards are READ, at import, from local
 sources only, in this order:
 
     1. CARLEGID_LEGACY_PERSONS     a JSON file {"main": <card>, "friend": <card>}
     2. the local settings          config/settings.local.yaml (never exported), section `legacy_persons:` with the
                                    same two cards: for an installation of the legacy layout that has no card yet
     3. the cards under <data>/Synthetic_Person   the oldest card by birth is the main default, the oldest other
-                                   one (her own user's first) its friend: born first, they stay first for good
-    4. neutral placeholders        a fresh installation with no person yet (the user names her when he creates her,
-                                   POST /api/persons): ids "main_person" / "friend_person", generic cards
+                                   one (its own user's first) the second profile: born first, they stay first for good
+    4. neutral placeholders        a fresh installation with no profile yet: ids "main_person" / "friend_person",
+                                   generic cards
 
     MAIN_ID / FRIEND_ID        the default ids
     MAIN_CARD / FRIEND_CARD    the default cards (the keys of persons.DEFAULTS; no birth, no owner)
@@ -26,7 +26,8 @@ sources only, in this order:
     FOUND                      where they came from: "entity" (the switch off), "env", "local", "cards" or
                                "placeholder"
     ENABLED                    storage.legacy_persons as read at import (enabled_in)
-    migrate_settings(raw)      one configuration file's mapping with the friend's legacy section under `friend:`
+    migrate_settings(raw)      one configuration file's mapping with the second profile's legacy section under
+                               `friend:`
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ ENV = "CARLEGID_LEGACY_PERSONS"
 LOCAL_SECTION = "legacy_persons"                 # settings.local.yaml: {main: <card>, friend: <card>}
 SWITCH = ("storage", "legacy_persons")           # storage.legacy_persons: the legacy profiles read (rollback), off
 CARD_KEYS = ("id", "role", "first_name", "last_name", "gender", "formerly", "height_cm", "human_age", "build",
-             "background", "profile")                 # profile: a friend's written one (friend_personality/persona.py)
+             "background", "profile")                 # profile: a legacy written profile (a mapping kept as read)
 PLACEHOLDERS = {
     "main": {"id": "main_person", "role": "main", "first_name": "CarlEgid", "last_name": "", "gender": "feminine",
              "formerly": []},
@@ -104,7 +105,7 @@ def _local() -> tuple[dict, Path, bool]:
 
 
 def _from_cards(data: Path) -> tuple[dict, dict] | None:
-    """The two oldest cards of the data folder: the first born is the main default, then her user's next one."""
+    """The two oldest cards of the data folder: the first born is the main default, then its user's next one."""
     cards = []
     root = Path(data) / "Synthetic_Person"
     for path in [*root.glob("*/person.json"), *root.glob("*/*/person.json")]:
@@ -113,8 +114,8 @@ def _from_cards(data: Path) -> tuple[dict, dict] | None:
         except (OSError, ValueError):
             continue
         if isinstance(card, dict) and str(card.get("id") or "").strip():
-            # born the same day (a new installation's two default persons, its owner's first person): a main card
-            # first, then the earlier made, never the folder's name alone (the friend became the main default)
+            # born the same day (a new installation's two default profiles, its owner's first one): a main card
+            # first, then the earlier made, never the folder's name alone (the second profile became the main default)
             cards.append((str(card.get("born") or "9999"), card.get("role") != "main", str(card.get("created_at") or ""),
                           path.parent.name, card))
     if len(cards) < 2:
@@ -153,17 +154,17 @@ MAIN_CARD, FRIEND_CARD, FOUND = _resolve()
 ENABLED = FOUND != "entity"
 MAIN_ID, FRIEND_ID = str(MAIN_CARD["id"]), str(FRIEND_CARD["id"])
 MAIN_NAME, FRIEND_NAME = str(MAIN_CARD.get("first_name") or MAIN_ID), str(FRIEND_CARD.get("first_name") or FRIEND_ID)
-FRIEND_SECTION = FRIEND_ID                       # the friend's legacy settings section: her id (now `friend:`)
+FRIEND_SECTION = FRIEND_ID                       # the second profile's legacy settings section: its id
 FRIEND_KEYS = {f"{FRIEND_ID}_calls": "friend_calls", f"{FRIEND_ID}_turns": "friend_turns"}   # its legacy keys
 
 
 def migrate_settings(raw: dict | None) -> dict:
     """
-    One configuration file's mapping (settings.yaml or its local overlay, BEFORE they are merged) with the friend's
-    legacy section folded into `friend:` and its legacy keys renamed; the `legacy_persons` section (read above)
-    removed. Within one file the new name wins; the overlay still wins over the defaults, each migrated on its own.
-    Only with storage.legacy_persons on (engine/core/settings/config_files.py); off, the retired sections are dropped
-    instead (engine/core/settings/retired.py).
+    One configuration file's mapping (settings.yaml or its local overlay, BEFORE they are merged) with the second
+    profile's legacy section folded into `friend:` and its legacy keys renamed; the `legacy_persons` section (read
+    above) removed. Within one file the new name wins; the overlay still wins over the defaults, each migrated on its
+    own. Only with storage.legacy_persons on (engine/core/settings/config_files.py); off, the retired sections are
+    dropped instead (engine/core/settings/retired.py).
     """
     if not isinstance(raw, dict):
         return {}

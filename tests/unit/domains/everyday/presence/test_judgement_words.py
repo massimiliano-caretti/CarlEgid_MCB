@@ -1,5 +1,5 @@
 """
-Presence's reading of what the person says about blame (TODO_PERSONALITY R16.9; engine/domains/everyday/presence/
+Presence's reading of what the person says about blame (R16.9; engine/domains/everyday/presence/
 judgement_words.py; the self's judgement is tested in tests/unit/assistant/personality/test_selfjudgement.py): a check
 the self skipped, "not your fault", their own self-blame in the nine languages, negations of the self-blame (before
 the phrase, and the Chinese / Japanese forms), and everyday sentences per language that say none of them.

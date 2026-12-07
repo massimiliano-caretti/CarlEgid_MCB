@@ -1,5 +1,5 @@
 """
-The "Upcoming" line of the time orientation (memory.upcoming_line): she knows what is coming without being asked.
+The "Upcoming" line of the time orientation (memory.upcoming_line): CarlEgid knows what is coming without being asked.
 
 Audit 2026-10-30: the owner left for Italy on the 31st, the plan was in the memories and in a stale notepad, and the
 assistant did not know it; calendar_events and scheduled_tasks were empty. Computed by code each turn, from the project

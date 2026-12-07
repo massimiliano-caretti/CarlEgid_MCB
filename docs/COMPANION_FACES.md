@@ -1,7 +1,7 @@
 # Companion face: CarlEgid's animated photograph
 
-The companion window shows CarlEgid's own animated photograph / 3D head, moved by the cue of his words, and reads
-aloud with CarlEgid's voice. While his photograph is missing, the configured photograph (`photo`) is shown instead,
+The companion window shows CarlEgid's own animated photograph / 3D head, moved by the cue of its words, and reads
+aloud with CarlEgid's voice. While its photograph is missing, the configured photograph (`photo`) is shown instead,
 as before: nothing fails.
 
 Lip-sync from the audio with visemes (the jaw and lips from the phonemes, `integrations.avatar_photo.visemes`),
@@ -35,16 +35,16 @@ content (a regenerated photo is a new portrait).
 | Key | Default | Meaning |
 |---|---|---|
 | `integrations.avatar_photo.carlegid_photo` | `~/facce di CarlEgid/1_frontale.png` | CarlEgid's frontal head-and-shoulders photo. Missing: the configured photograph stays, as before |
-| `integrations.avatar_photo.carlegid_head_3d` | `""` | his saved 3D head; `""` = `<storage_dir>/carlegid_head.npz` when built |
-| `speech.carlegid_voice` | `nicola` | his voice (Kokoro `im_nicola`, Italian, male); `""` = the reading voice as before |
+| `integrations.avatar_photo.carlegid_head_3d` | `""` | its saved 3D head; `""` = `<storage_dir>/carlegid_head.npz` when built |
+| `speech.carlegid_voice` | `nicola` | its voice (Kokoro `im_nicola`, Italian, male); `""` = the reading voice as before |
 | `speech.carlegid_voice_fallback` | `riccardo` | used when `carlegid_voice` is not installed (Piper `it_IT-riccardo-x_low`) |
 
 The avatar's other keys stay as they are (`photo`, `head_3d`, `mode`, `gaze`, `visemes`...). CarlEgid's face needs
 `photo` to be set: without it the avatar app's own sample portrait could not come back.
 
-## His 3D head
+## Its 3D head
 
-Put his views in his folder with these file names (`1_frontale`, `2_tre_quarti_sinistra`, `3_tre_quarti_destra`,
+Put its views in its folder with these file names (`1_frontale`, `2_tre_quarti_sinistra`, `3_tre_quarti_destra`,
 `4_profilo_sinistro`, `5_profilo_destro`, `6_dal_basso_mento_alzato`, `7_da_dietro`, `8_dall_alto`, `.png`), then,
 while nobody uses CarlEgid:
 
@@ -52,4 +52,4 @@ while nobody uses CarlEgid:
 
 It builds in its own process with a temporary 3D folder (the saved head the instance restores is never touched),
 needs at least three views (`--min-views`), keeps any previous head beside the new one, and the engine loads it the
-next time his face is shown.
+next time its face is shown.

@@ -1,5 +1,5 @@
 """
-The causes of a person's feelings read from their words (TODO_PERSONALITY R16.6; engine/domains/everyday/presence/
+The causes of a person's feelings read from their words (R16.6; engine/domains/everyday/presence/
 emotion_causes.py; the self's side in tests/unit/assistant/personality/test_selfemotion_understanding.py):
 
   - every cue in the nine languages (English and the 8 catalogs): a desire got or missed, a reminder, calm words, mixed

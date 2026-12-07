@@ -1,5 +1,5 @@
 """
-Her mouth's track for one stretch of her voice: the five viseme channels (phonemes.CHANNELS) RATE frames a second.
+The mouth's track for one stretch of the voice: the five viseme channels (phonemes.CHANNELS) RATE frames a second.
 
   FROM THE PHONEMES when they are known: told by the voice (Kokoro: each phoneme's duration), else the text's
   phonemes (espeak-ng) placed on the audio by forced alignment (align.py). Each segment's shape is mixed with its

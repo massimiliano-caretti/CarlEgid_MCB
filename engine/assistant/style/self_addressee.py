@@ -1,7 +1,7 @@
 """
 The person greeted twice as two people (agent.addressee_fix, off by default). The real case of 2026-10-25
-(lfm2.5:24b): the owner told her to have fun and she thanked him and wished a good day "a te, e a <his name>" -- he
-IS that name. A deterministic post-process of the final answer of a personal turn: right after
+(lfm2.5:24b): the owner wished CarlEgid fun and the answer thanked him and wished a good day "a te, e a <his name>"
+-- he IS that name. A deterministic post-process of the final answer of a personal turn: right after
 a wish addressed to the person ("a te", "anche a te", "to you", "you too"), "e a <their name>" / "and to <their name>"
 is removed; nothing else is touched (their name used to address them, "ciao <name>", stays).
 

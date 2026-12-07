@@ -1,13 +1,12 @@
 """
-What the person's words say about BLAME (TODO_PERSONALITY R16.9; the self's side, the judgement, is
-engine/assistant/personality/judgement.py, setting personality.intention_judgement, OFF by default). Presence owns the
+What the person's words say about BLAME (R16.9). Presence owns the
 reading of the user's words: this module is pure (no I/O beyond the catalogs, no model, nothing of the text kept) and
-only says which of three things the message says in so many words; the self weighs them.
+only says which of three things the message says in so many words; the caller weighs them.
 
   read(text) -> {"skipped", "excused", "self_blame"}  (booleans)
-      skipped     they say the self did not check what it could have checked ("you didn't even check", "non hai
+      skipped     they say CarlEgid did not check what it could have checked ("you didn't even check", "non hai
                   controllato", "du hättest nachsehen sollen", "確認しなかった"): a FORESEEABLE error of its own
-      excused     they say it was not the self's fault ("not your fault", "non è colpa tua", "不是你的错")
+      excused     they say it was not CarlEgid's fault ("not your fault", "non è colpa tua", "不是你的错")
       self_blame  they blame THEMSELVES ("it's my fault", "è colpa mia", "我的错"); a negation right before the phrase
                   cancels it ("it's not my fault", "non è colpa mia"; Chinese 不 / 没 in the two characters before
                   it, Japanese じゃない / ではない right after it)
@@ -20,7 +19,7 @@ SCIENCE
   fault it was, is direct evidence of their own judgement. The lists below are ours.
 
 WHAT IS OURS: one marked English list per kind with its translations in the 8 catalogs (presence/cue_words.py
-syntax); a lower bound (a missed phrase only means the self judges the error as before), checked against everyday
+syntax); a lower bound (a missed phrase only means the error is judged as before), checked against everyday
 sentences per language (tests/unit/domains/everyday/presence/test_judgement_words.py).
 """
 

@@ -7,7 +7,7 @@ keyword rules (task_detection.is_coding_request) made it no coding request and t
 turn ran with thinking off, the whole personal history (157 messages, 34k prompt tokens) and the plain-talk length
 rule; one run_python later the answer showed a white canvas of overlapping sand-coloured triangles, never looked at.
 
-A program request is NOT a coding turn: the prompt, the tools and the self note stay those of the chat. Only what makes
+A program request is NOT a coding turn: the prompt and the tools stay those of the chat. Only what makes
 a program well follows it, each part behind its own switch: the coding thinking policy (adaptive_thinking.think_mode,
 agent.program_request_thinking), a compact history (runs/compact_history.py, agent.program_request_compact_context),
 the plain-talk rules leaving its content alone (agent.program_request_free_content) and the visual check of the images

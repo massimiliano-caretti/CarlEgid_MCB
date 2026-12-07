@@ -1,10 +1,10 @@
 """
-A bare "si" after an offer of hers: the offered action is done (agent.answer_offer_check).
+A bare "si" after an offer of CarlEgid's: the offered action is done (agent.answer_offer_check).
 
-Live 2026-10-18: she offered to look the forecast up and asked if he wanted it; the owner said yes, he had asked
-already; she offered again; he said yes again, look it up; she spoke of herself. Three answers, no weather.
+Live 2026-10-18: the answer offered to look the forecast up and asked if he wanted it; the owner said yes, he had
+asked already; it offered again; he said yes again, look it up; it spoke of itself. Three answers, no weather.
 
-open_turn(loop), before the first model call: when her previous answer ends with an offer (OFFER, in its last LAST
+open_turn(loop), before the first model call: when the previous answer ends with an offer (OFFER, in its last LAST
 sentences) and the person's message is an assent (ASSENT: "si", "ok", "vai", "certo" with at most REST_WORDS more
 words), one note names the offered action. schedule(loop), at a final answer with no tool run: when the offer's
 sentences name a tool CarlEgid can call by itself (harness_announced.tool_for: weather, hardware_sensors, locate_me),
@@ -22,7 +22,7 @@ from engine.assistant.style.abbreviations import safe
 
 logger = logging.getLogger(__name__)
 
-LAST = 3                                # sentences of her previous answer that are read
+LAST = 3                                # sentences of the previous answer that are read
 REST_WORDS = 6
 SENTENCE = safe(re.compile(r"[^.!?\n]+[.!?]*"))  # Multilingual model-input data: a first-person offer, never "non posso"
 OFFER = re.compile(r"(?<!non )(?<!\w)(?:posso|potrei|vuoi che|vorresti che|preferisci che|desideri che|vuoi provare|"
@@ -37,7 +37,7 @@ RAN_NOTE = ("[System note] The person said yes to your offer (\"{offer}\"), so C
 
 
 def offered(previous: str) -> str:
-    """Her last sentences from the offer on ("" when her answer does not end with an offer)."""
+    """The last sentences from the offer on ("" when the answer does not end with an offer)."""
     sentences = [item.strip() for item in SENTENCE.findall(str(previous or "")) if item.strip()][-LAST:]
     for index, sentence in enumerate(sentences):
         if OFFER.search(sentence):

@@ -442,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         from engine.core.settings import get_settings
         paths = get_settings().paths
-        database = Path(args.database) if args.database else paths.conversations_file    # her task store
+        database = Path(args.database) if args.database else paths.conversations_file    # its task store
         data_dir = Path(args.data_dir) if args.data_dir else paths.data_dir
     if not database.is_file():
         print(f"Database not found: {database}", file=sys.stderr)

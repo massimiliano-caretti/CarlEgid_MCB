@@ -1,5 +1,5 @@
 """
-Reading the other person, Presence's side (TODO_PERSONALITY R15.5 a-c; engine/domains/everyday/presence/
+Reading the other person, Presence's side (R15.5 a-c; engine/domains/everyday/presence/
 person_reading.py; the self's side is tested in tests/unit/assistant/personality/test_selfperson_appraisal.py):
 
   - (a) what the message reports happened: a bad outcome, a loss, a good outcome and the coping, in the nine

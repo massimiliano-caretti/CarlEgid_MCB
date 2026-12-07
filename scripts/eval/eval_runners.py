@@ -165,7 +165,7 @@ class EngineRunner:
               deadline: float) -> RunOutput:
         body = {"conversation_id": conversation_id, "message": message, "model": self.model, "think": think,
                 "profile": self.profile, "computer_access": False, "full_access": False, "effort": self.effort,
-                "freeze_memory": self.freeze_memory, "self_note": False}   # a test turn: the self untouched
+                "freeze_memory": self.freeze_memory, "self_note": False}   # a test turn: no self note
         out = RunOutput()
         with self.client.stream("POST", f"{self.base}/api/chat", json=body) as response:
             response.raise_for_status()

@@ -1,5 +1,5 @@
 """
-Her mouth's lip-sync measured (engine/integrations/lipsync), against the phoneme timings a Kokoro voice reports for
+The avatar mouth's lip-sync measured (engine/integrations/lipsync), against the phoneme timings a Kokoro voice reports for
 its own audio: the old mouth (the loudness alone, as companion_photo.js levels() computes it) and the three ways the
 new track is built from the same audio: "phonemes" (Kokoro's timings), "aligned" (the text's espeak-ng phonemes placed
 on the audio, Piper and the saved voices), "audio" (no text: the spectrum alone).
@@ -11,7 +11,7 @@ on the audio, Piper and the saved voices), "audio" (no text: the spectrum alone)
                     >= 0.5 with open <= 0.15): the plausibility check, >= 0.8 wanted
   pb_closure_shut   the same on the silent closure of /p b/ in the audio itself (energy < 0.15 near the segment)
   labiodental       share of /f v/ frames with the lower lip on the teeth (teeth >= 0.4)
-  shut_on_vowels    share of loud vowel frames (energy > 0.4) with the lips together: a mouth shut while she sings out
+  shut_on_vowels    share of loud vowel frames (energy > 0.4) with the lips together: a mouth shut while the voice sings out
   jitter            mean |second difference| of the jaw a frame (100 a second): the smaller, the smoother
   lag_ms            the lag maximising the jaw's correlation with Kokoro's phoneme jaw (+ = later than the phonemes)
   r_jaw, r_wide, r_round   correlation of each channel with the phonemes' own track

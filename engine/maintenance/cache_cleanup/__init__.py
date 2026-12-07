@@ -9,5 +9,5 @@ take on the disk, and freeing the ones the owner picks, ONLY through the Trash (
                at the engine's start, only when the page asks
   cleanup.py   plan (the exact list of moves, a one-time consent token) -> free (those moves into the Trash, each target
                checked again: inside its allowed place, never a link, never in a models folder); refused while a chat
-               turn runs or a person is busy with her own free time
+               turn runs
 """

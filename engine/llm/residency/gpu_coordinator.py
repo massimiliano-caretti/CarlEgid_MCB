@@ -16,7 +16,7 @@ A third, PREEMPTIBLE mode is for background GPU jobs of hours (a fine-tuning run
 training/lease_keeper.py): the lease blocks nobody, the chat requests keep running beside it. When a chat turn needs
 the VRAM (its model is not loaded whole) or a generation takes the GPU, preempt_background asks every holder to give
 the VRAM back (the run checkpoints and pauses) and waits at most the holder's own wait; the holder resumes by itself
-later. While a lease is held, background_holders is not empty: the self's GPU activities wait (one GPU job at a time).
+later. While a lease is held, background_holders is not empty: other background GPU work waits (one GPU job at a time).
 A lease names the GPUs its job uses (BackgroundLease.devices, nvidia-smi's indices; None = unknown, every GPU): a chat
 turn whose model can load whole on a GPU no lease uses lets the job run on (FEAT-17, chat_priority.yield_background).
 """
@@ -148,8 +148,8 @@ class GpuCoordinator:
 
     async def release_all(self) -> int:
         """
-        Run every release hook (the other LLM servers free their VRAM): the path a generation takes, also used by the
-        self's emergency unload (engine/assistant/personality/backends.py). Returns how many hooks ran without error.
+        Run every release hook (the other LLM servers free their VRAM): the path a generation takes. Returns how many
+        hooks ran without error.
         """
         released = 0
         for hook in list(self._release_hooks):

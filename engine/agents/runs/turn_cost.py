@@ -4,7 +4,7 @@ owner: the criterion is the time to a CORRECT result, attempts and checks includ
 
 One observer per chat or coding turn (attach), fed by the turn trace (turn_trace.py observers) and by the checks that
 send an answer back (mark): each time a final check withdraws an answer and asks for it again (final_rewrites.py,
-the echo guard, the self-claim review, the coding verification's fix rounds) the turn would have ended there, so
+the echo guard, the coding verification's fix rounds) the turn would have ended there, so
 everything after the mark until the next mark (or the end) is that check's extra cost: model calls, their seconds and
 tokens, and the wall clock (tools included). fallback(loop, check) notes that the check fired again after its rewrite
 and the code applied its own fix: the rewrite did not deliver.
@@ -30,7 +30,7 @@ PART = "turn_cost"
 PS_TIMEOUT_S = 1.0
 MAX_CHARS = 4000                 # of the texts compared (the withdrawn answer is at most a few thousand characters)
 _WORDS = re.compile(r"\w+")
-# The self-claim review's actions (self_claim_review._log): a model call follows, or the code fixed the answer itself
+# The self-claim review's actions (that review is gone): a model call follows, or the code fixed the answer itself
 SELF_CLAIM_REWRITES = {"regenerated": "self_claim", "searched": "self_claim_search"}
 SELF_CLAIM_FALLBACKS = ("stripped", "repaired")
 

@@ -171,7 +171,7 @@ def _spoken(moment: date) -> str:
 
 
 def _masked(text: str) -> str:
-    """The text with what is not hers to judge blanked, the offsets unchanged."""
+    """The text with what is not the answer's own to judge blanked, the offsets unchanged."""
     return PROTECTED.sub(lambda match: re.sub(r"[^\n]", " ", match.group(0)), text)
 
 
@@ -430,7 +430,7 @@ def turn_moment(loop: Any) -> datetime:
 
 
 def _sources(loop: Any) -> list[str]:
-    """What tools of the open world returned this turn: a local file is hers, and repeats her own slip (live: the
+    """What tools of the open world returned this turn: a local file is its own, and repeats its slip (live: the
     checklist with "Sunday 31 October")."""
     registry = getattr(getattr(loop, "_services", None), "tools", None)
     log = list(getattr(loop, "tool_log", []) or [])
@@ -531,7 +531,7 @@ def note_reasoning(loop: Any, turn: Any) -> None:
 def fix_written(loop: Any, call: dict) -> None:
     """
     The same swap on what a chat turn writes (a note or a text file; never code): live 2026-10-25 "departure Sunday 31
-    October 2026" went into a checklist and into the working memory, and she read it back for six days.
+    October 2026" went into a checklist and into the working memory, and it was read back for six days.
     """
     arguments = call.get("arguments")
     if call.get("name") not in WRITE_TOOLS or not isinstance(arguments, dict) or not applies(loop):

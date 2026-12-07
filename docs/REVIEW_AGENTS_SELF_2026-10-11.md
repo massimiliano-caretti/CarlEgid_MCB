@@ -48,7 +48,7 @@ A8 Dead / unreachable: surprises and senses never appraised by affect; ruminatio
    fed back; guilt never named; self.blame never emitted); meta.word, development.zpd, goals.add_intention,
    episodes.recall / restore (restore cannot work after take_archived), values.trait_sample never passed; dominance
    unused; body z unused; FEAR jolt re-applied on every sustained reminder (instincts.py ~264). Either wire or
-   state it in docs/PERSONALITY.md (docs vs code list: 15 claims not implemented as written; 0.67/0.17/0.12 are Daan,
+   state it in docs/PERSONALITY.md (removed in G:001.0626) (docs vs code list: 15 claims not implemented as written; 0.67/0.17/0.12 are Daan,
    Beersma & Borbély 1984; sleep.py "one heartbeat is about a minute" vs tick_s 30).
 A9 Panel: describe() covers phase-1 kinds only; no rules-only daily digest; PD9 controls without routes (values,
    ideals, goal removal, memory delete, archive restore).

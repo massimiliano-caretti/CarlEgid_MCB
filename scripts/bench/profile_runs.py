@@ -7,7 +7,7 @@ Sources (any combination, all read-only):
                         times), run.json (Run page data: task store timeline) and traces/*.jsonl (turn traces with
                         the Ollama durations)
   --dir PATH            one such task folder, or a run folder (every task folder below it)
-  --chat ID             a chat: her task store (read-only) and its traces (data/traces/<chat>/); --data-dir: another
+  --chat ID             a chat: its task store (read-only) and its traces (data/traces/<chat>/); --data-dir: another
 
 What it computes, per turn and in total:
   - wall-clock time per phase (client view, from the activity/status events): queue / waiting for the GPU,

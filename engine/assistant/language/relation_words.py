@@ -1,8 +1,7 @@
 """
-What the owner's message says that matters to the RELATIONSHIP of the self (personality.relation, TODO_PERSONALITY R7
-items 8 and 12), read by rules at the start of the turn (runtime.on_turn -> relation.turn_said): whether the owner
-disclosed something personal of their own, whether a remark aimed at the self was hurtful (and which KIND of remark:
-the cause), whether the request is one of the self's dislikes, and the message's LENGTH. No model call; nothing of
+What the owner's message says that matters to a RELATIONSHIP, read by rules: whether the owner disclosed something
+personal of their own, whether a remark aimed at CarlEgid was hurtful (and which KIND of remark: the cause),
+whether the request is one of the listed dislikes, and the message's LENGTH. No model call; nothing of
 the text is kept: only booleans, a length and fixed category keys.
 
 SCIENCE
@@ -22,13 +21,13 @@ Spanish and German wordings; HURT also in every interface language through the c
     message that speaks in the first person (FIRST_PERSON).
   - HURT (cause keys, fixed): "useless" (useless, worthless, inutile, nullo), "stupid" (stupid, idiot, dumb, stupido,
     idiota, cretino), "shut_up" (shut up, stai zitto, taci), "contempt" (you suck, fai schifo, sei pessimo, I hate
-    you): only when aimed at the self (second person: "you are", "sei", "tu", "stai"). Negated ("you're not
+    you): only when aimed at CarlEgid (second person: "you are", "sei", "tu", "stai"). Negated ("you're not
     useless") or about something else ("this code is stupid") never matches.
-  - DISLIKES (keys of personality.relation.dislikes): "insults" (a request to insult someone, "insulta"), "mockery"
-    (to mock / make fun of someone, "prendi in giro"). The self says it as its preference; the work stays a matter of
-    CarlEgid's normal rules.
+  - DISLIKES (keys of DISLIKE): "insults" (a request to insult someone, "insulta"), "mockery"
+    (to mock / make fun of someone, "prendi in giro"). The work stays a matter of CarlEgid's normal
+    rules.
   - CHARS: the message's length in characters (the withdrawal detector compares it to the owner's own usual length).
-  - PLAY (R16.4, personality.relation.teasing, only on a hurtful remark): the remark carries an irony cue
+  - PLAY (R16.4, config "teasing", only on a hurtful remark): the remark carries an irony cue
     (presence/pragmatics.py) or a playful one (presence/tone.py, every language) and no upset cue (banter()).
 """
 
@@ -113,7 +112,7 @@ def disclosed(text: str, cues: dict | None = None) -> bool:
 
 
 def hurt_cause(text: str) -> str | None:
-    """The kind of hurtful remark aimed at the self (a key of HURT), or None: the regexes, then the catalogs' lists."""
+    """The kind of hurtful remark aimed at CarlEgid (a key of HURT), or None: the regexes, then the catalogs' lists."""
     for key, pattern in HURT.items():
         if _hit(pattern, text or "", inside=True):
             return key
@@ -124,7 +123,7 @@ def hurt_cause(text: str) -> str | None:
 
 
 def dislikes(text: str, allowed) -> list[str]:
-    """The self's dislikes (keys in `allowed`) this request touches."""
+    """The dislikes (keys in `allowed`) this request touches."""
     return [key for key in DISLIKE if key in (allowed or ()) and _hit(DISLIKE[key], text or "")]
 
 

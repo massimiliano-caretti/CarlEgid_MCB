@@ -1,5 +1,5 @@
 """
-The SITUATION MODEL of a personal conversation (TODO_PERSONALITY R15.1, setting virtual_context.situation_model, OFF by
+The SITUATION MODEL of a personal conversation (setting virtual_context.situation_model, OFF by
 default: off, nothing here runs and every prompt, note and saved state is byte-identical).
 
 WHY
@@ -37,7 +37,7 @@ WHERE IT GOES (the prompt-cache contract)
     Its room (PIN_TOKENS) is reserved in the window's budget only while the setting is on.
   - for_turn(): the situation NOW (the current part, goals, open promises and questions, the mood arc) in the TURN
     NOTE, and only on a turn where it changed: the earlier notes stay in the window as they were sent.
-  - counts_for(): numbers and kinds only, for the self (shared_memory.turn_shared, personal turns): never text.
+  - counts_for(): numbers and kinds only (no caller now: its reader, the personality runtime, is gone): never text.
   Personal turns only: never a coding, plan or unattended autonomous turn, never a network user's.
 """
 
@@ -349,7 +349,7 @@ def _clip_lines(lines: list[str], limit: int) -> str:
 
 
 def counts(situation: Situation) -> dict:
-    """For the self: numbers and kinds only, never a word of the conversation."""
+    """Numbers and kinds only, never a word of the conversation."""
     current = situation.segments[-1] if situation.segments else None
     shift = current.shift if current is not None and current.first_seq == situation.last_user_seq \
         and current.shift != "start" else ""
@@ -444,7 +444,7 @@ def for_turn(services: ConversationStorage, request: Any, conversation_id: str |
 
 
 def counts_for(services: ConversationStorage, conversation_id: str | None) -> dict | None:
-    """The self's view of the situation (shared_memory.turn_shared): None when off or on a failure."""
+    """The situation's counts (no caller now): None when off or on a failure."""
     try:
         if not enabled(getattr(services, "settings", None)) or not conversation_id:
             return None
@@ -454,7 +454,7 @@ def counts_for(services: ConversationStorage, conversation_id: str | None) -> di
         return None
 
 
-# R16.3 (personality.relation.situational, the self's rupture.py): a HEAVY DAY known from the situation model -- at
+# A HEAVY DAY known from the situation model (no caller now: its reader, the personality runtime, is gone) -- at
 # least HEAVY_EVENTS different life events (words.EVENTS: an exam, a meeting, a deadline, a funeral...) told by the
 # person in this conversation within HEAVY_S (and in the message of this turn). OUR modelling choice; a missed cue
 # only means no situational cause, so the check-in works as before.

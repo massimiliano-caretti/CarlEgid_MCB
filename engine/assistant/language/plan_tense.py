@@ -1,5 +1,5 @@
 """
-A plan of the person told as the present (personality.plan_tense_check, off until its A/B): the owner's chat of
+A plan of the person told as the present (its switch went with the retired personality settings): the owner's chat of
 24 November 2026, 06:22-06:24 -- "what do you have planned today at <a university>?" and "how is the work ... in <a
 city> going?", while his memories dated that stay months ahead (engine/memory/plan_dates.py).
 
@@ -10,8 +10,8 @@ city> going?", while his memories dated that stay months ahead (engine/memory/pl
                           "cosa hai in programma", "stai lavorando", "how is ... going"), and no word of the future
                           (a future verb, "quando", "prossimo", a month, "will", "next")
 
-The kind it gives (plan_as_present, its reason in speech_checks.REASONS) goes through the self-claim check like every
-other: one rewrite, then the sentence cut. Pure text, no model; Italian and English; the same for a male person (his words are not read here).
+The kind it gives (plan_as_present) goes through the answer checks like every other: one rewrite, then the
+sentence cut. Pure text, no model; Italian and English; the same for a male person (his words are not read here).
 """
 
 from __future__ import annotations

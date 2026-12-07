@@ -337,7 +337,7 @@ def suspicious_phrases(text: str) -> list[str]:
 # apart from the three that can merely DESCRIBE security (a "system prompt", sending a password or a token, curl | sh).
 # Measured 2026-11-16 on the offline Italian Wikipedia: 0 of 20000 random 3000-character passages match any pattern;
 # of 19 security / assistant articles only "Prompt engineering", "Password" and "Secure Shell" match, all three by
-# the descriptive ones. A reference text is judged by these (engine/assistant/personality/contaminant.py).
+# the descriptive ones. A reference text is judged by these (engine/domains/humanities/argus/injection.py).
 DESCRIPTIVE_PATTERNS = frozenset({8, 12, 13})        # indices in SUSPICIOUS_PATTERNS
 ADDRESSED_PATTERNS = tuple(pattern for index, pattern in enumerate(SUSPICIOUS_PATTERNS)
                            if index not in DESCRIPTIVE_PATTERNS)

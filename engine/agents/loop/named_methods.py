@@ -9,13 +9,13 @@ model fills a gap in its knowledge with a plausible name; for a person's researc
   named       a name in quotes or bold ("X", **X**, «X», *X*) or after "chiamato / detto / noto come / called / named /
               known as", of 1-8 words, that looks like a technical name: an acronym (GNN), a CamelCase word, or two
               capitalised words or more ("Graph Attention Network") -- a quoted phrase of plain words is no name
-  hedged      the sentence, up to the name, says it is her own idea or a guess ("forse", "un'idea mia", "potremmo
+  hedged      the sentence, up to the name, says it is its own idea or a guess ("forse", "un'idea mia", "potremmo
               chiamarlo", "I would call it", "maybe"): not presented as real
   backed      the name is in a tool result of the turn, a tool result of the recent chat, the person's own words, or
               (when the offline Wikipedia is configured, history.zim_path) on at least LIBRARY_PAGES of its pages as a
               phrase: what is well known is there
   retracted   a sentence that holds the name and says it could not be verified or confirmed (or that the name was
-              her own mistake): a search that finds nothing calls for uncertainty, it does not prove the name does
+              its own mistake): a search that finds nothing calls for uncertainty, it does not prove the name does
               not exist, so "X does not exist" alone is no retraction
 """
 
@@ -42,12 +42,12 @@ ACRONYM = re.compile(r"^[A-Z][A-Z0-9]+[a-z]?$|^[A-Z]{2,}[\w-]*$")
 CAMEL = re.compile(r"^[A-Z]?[a-z]+[A-Z][A-Za-z0-9]*$")
 CAPITALISED = re.compile(r"^[A-Z][a-z][\w-]*$")
 JOINERS = frozenset("of for with and on in the a di per con e su del della dei degli delle".split())
-# Multilingual model-output data: her own idea, a guess, a doubt
+# Multilingual model-output data: an idea of its own, a guess, a doubt
 HEDGE = re.compile(r"\b(?:forse|magari|ipotetic\w*|immaginari\w*|un'?idea (?:mia|nostra)|mia idea|potremmo chiamar\w*|"
                    r"potrei chiamar\w*|si potrebbe chiamare|lo chiamerei|la chiamerei|inventat\w*|non sono sicur\w*|"
                    r"maybe|perhaps|hypothetical|my own idea|I would call|I'd call|we could call|let's call|"
                    r"not sure|made[- ]up)\b", re.IGNORECASE)
-# Multilingual model-output data: the name said to be unverified (or her own mistake)
+# Multilingual model-output data: the name said to be unverified (or its own mistake)
 UNVERIFIED = re.compile(
     r"\b(?:non (?:ho trovato|trovo|risulta|posso (?:confermar\w*|verificar\w*)|"
     r"(?:sono riuscit\w*|ho potuto|sono in grado di) a? ?(?:trovar\w*|confermar\w*|verificar\w*)|"
@@ -102,7 +102,7 @@ def named(text: str) -> list[str]:
 
 def label(sentence: str, match: re.Match) -> bool:
     """A bold span of plain words that heads a part of the answer with a colon: "**Scapola e clavicola:**", "**Omero**:
-    ..." (live 2026-11-23 19:43: her own heading of an X-ray's parts, with a typo, was taken for a method and searched);
+    ..." (live 2026-11-23 19:43: a heading of an X-ray's parts, with a typo, was taken for a method and searched);
     an acronym or a CamelCase word in it ("**Equitable GNN:**") is still a name."""
     bold = match.group(1)
     if not bold or not (bold.rstrip().endswith(":") or sentence[match.end():match.end() + 1] == ":"):

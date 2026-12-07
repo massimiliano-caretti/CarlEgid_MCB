@@ -1,5 +1,5 @@
 """
-The word rules of the self's way of speaking (voice_style.py; TODO_PERSONALITY R8.5, R7 items 6 and 11): LIWC-type
+The word rules of CarlEgid's way of speaking: LIWC-type
 markers measured on its OWN answers, the style options an answer actually used, the fixed list of expressions it may
 make its own, and what the owner's message says about the situation (the kind of request, a mood cue, the language,
 a coarse profile for the bounded matching). Pure functions; no model; nothing of the owner's text is ever kept (only

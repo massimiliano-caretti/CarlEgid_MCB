@@ -31,5 +31,4 @@ experience_claims).
 
 ## Measured and not adopted
 
-(none recorded in the ledger yet; the earlier measurements live in TODO.md / TODO_PERSONALITY.md until they are
-rerun under a plan)
+(none recorded in the ledger yet; the earlier measurements live in TODO.md until they are rerun under a plan)

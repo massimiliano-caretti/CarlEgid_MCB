@@ -38,11 +38,11 @@ EMBED_BATCH = 16
 LEXICAL_BOOST = 0.04
 SNIPPET_CHARS = 500
 UNANSWERED_GRACE = timedelta(minutes=15)      # a message without an answer is indexed on its own after this time
-FORMER_LABEL = "CarlEgid:"                     # her label until 2026-11-05: rows indexed before keep it
+FORMER_LABEL = "CarlEgid:"                     # the label until 2026-11-05: rows indexed before keep it
 
 
 def answer_label() -> str:
-    """The speaker label of her answer (her name: persons.name()); the text of an exchange indexed without its
+    """The speaker label of the answer (CarlEgid's name: persons.name()); the text of an exchange indexed without its
     answer ends with it."""
     return f"{persons.name(persons.MAIN)}:"
 
@@ -66,7 +66,7 @@ class ConversationRecall:
     def _pending(self, conversation_id: str | None, limit: int) -> list[dict[str, Any]]:
         """User messages not indexed yet, with the final answer that follows them."""
         condition = "AND m.conversation_id = ?" if conversation_id else ""
-        label = answer_label().replace("'", "''")             # an SQL literal (her name from her person.json)
+        label = answer_label().replace("'", "''")             # an SQL literal (the name from persons.name())
         # One query: the final answer of each question (last non-empty assistant message before the next question)
         rows = self._db.query(
             f"""SELECT m.conversation_id, m.seq, m.content, m.created_at, c.user_id,

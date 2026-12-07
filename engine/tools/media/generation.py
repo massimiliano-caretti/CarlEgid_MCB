@@ -222,8 +222,8 @@ class GenerateVideoTool(Tool):
         services: SettingsView = context.services
         config = services.settings.comfyui.video_model
         fps = float(config.get("fps", 24) or 24)
-        # The length asked, checked BEFORE anything runs (live 2026-11-22: "at least 12 s" got a 2 s clip, and she
-        # said so only after generating): over the model's cap nothing is generated and the limit is told
+        # The length asked, checked BEFORE anything runs (live 2026-11-22: "at least 12 s" got a 2 s clip, told
+        # only after generating): over the model's cap nothing is generated and the limit is told
         frames, seconds, too_long = video_frames(arguments, config, video_length_cap(config))
         if too_long:
             most = (video_length_cap(config) - 1) / fps

@@ -1,10 +1,10 @@
 """
-Her music asked to be heard and none played (agent.answer_music_check).
+CarlEgid's music asked to be heard and none played (agent.answer_music_check).
 
-Live 2026-11-05 (lfm2.5:8b): asked to hear a melody of hers - her note listed her pieces with their .wav files, she
-called no tool, denied her own work, and the answer left only offered to try something else. When the person asks to
+Live 2026-11-05 (lfm2.5:8b): asked to hear a melody of its own - the turn note listed its pieces with their .wav
+files, no tool was called, the answer denied the work and only offered to try something else. When the person asks to
 HEAR a piece (ASK: ascoltare/sentire/suonare/play/listen, with a music word or "composto") and the turn put no audio
-file before them (a file shown, made or played), the answer gets one rewrite asking her to play one of her pieces with
+file before them (a file shown, made or played), the answer gets one rewrite asking to play one of its pieces with
 show_to_user.
 """
 

@@ -20,7 +20,7 @@ THE RULES (each a theory; the cue lists are irony_words.py, every language throu
                A good outcome reported in the same message halves it (they may simply mean it).
   echo         R29.3, Sperber & Wilson 1981 / Wilson & Sperber 1992 (irony as echoic mention): the remark repeats
                something said earlier, to dissociate from it -- an echo marker ("dicevi", "you said") or a quotation
-               whose words (at least ECHO_SHARED stems) were said earlier in the chat or today (by them or by her);
+               whose words (at least ECHO_SHARED stems) were said earlier in the chat or today (by them or by CarlEgid);
                dissociation: the situation now failed, a fixed ironic phrase, or the echo is of a forecast with its
                marker (positive words alone are not: warm talk is full of them; a bare quotation needs QUOTE_WORDS) (ECHO_C + ECHO_BONUS when the echoed line was a forecast). A quoted forecast with its marker
                and no earlier line is an attributed thought ("«sarà una passeggiata», dicevi"): ATTRIBUTED_C.

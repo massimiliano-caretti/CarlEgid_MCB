@@ -217,7 +217,7 @@ def drop_cold_notes(pairs: list[tuple[dict, dict]], state: WindowState) -> bool:
     """
     The model was unloaded since the last request of this chat (keep_alive passed): it re-reads the whole prompt
     anyway, so the turn notes and step notes of the past turns go now at no cost (the owner, 2026-10-27: every
-    request carried a past turn's note with its old "Now:", her old state and memories since deleted). Only the
+    request carried a past turn's note with its old "Now:", an old state and memories since deleted). Only the
     notes of the latest request stay. True when something went (counted as a compaction: the archive keeps them).
     """
     requests = _request_seqs(pairs)

@@ -1,11 +1,11 @@
 """
 A live fact is read on a page, by the harness (agent.live_page_reading). Audit of 2026-10-31: 30 web_search and 0
-fetch_webpage since 12 October, no lfm2.5 turn ever fetched; she wrote "let me fetch" and searched again, and on
-10-23 she made percentages out of a list of titles. So what a careful person does is done here, not asked of her:
+fetch_webpage since 12 October, no lfm2.5 turn ever fetched; the model wrote "let me fetch" and searched again, and on
+10-23 it made percentages out of a list of titles. So what a careful reader does is done here, not asked of the model:
 
   read_due    after the searches of a step of a chat turn asking for a live fact (live_data_check.live_fact): the 2-3
               results that fit are opened through the loop's normal tool path (the same permission, SSRF and privacy
-              checks as a call of hers, the same fence, a saved assistant call and its results), at the first search
+              checks as a model's call, the same fence, a saved assistant call and its results), at the first search
               with a result that fits, at the second search with the best there is. fetch_webpage shows the lines about
               the request (page_reading.focus). A round whose pages say nothing gets one more at the next search.
               A page answering 403 goes to view_webpage, a page without text (JavaScript) to the headless render: one

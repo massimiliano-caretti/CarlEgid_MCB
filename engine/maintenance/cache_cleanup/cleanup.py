@@ -8,7 +8,7 @@ Freeing with the owner's consent, through the Trash only.
                    Trash.keep: a rename on the same disk, a copy within safety.deletion_snapshot_max_bytes from
                    another one, never an unlink of something not kept). Each target is checked once more just before
                    it moves; a folder moved whole is made again, empty, for the code that writes into it. It stops at
-                   once when a chat turn starts or a person begins her own free time (busy()).
+                   once when a chat turn starts (busy_reason()).
 The space comes back when the Trash is emptied (or after safety.trash_days); until then every entry can be restored.
 """
 

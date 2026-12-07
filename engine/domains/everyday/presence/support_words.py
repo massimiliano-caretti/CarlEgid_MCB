@@ -1,8 +1,7 @@
 """
-The support a person seeks, read from their words (TODO_PERSONALITY R15.6; the self's side, the plan, is
-engine/assistant/personality/support_planner.py, setting personality.support_planner, OFF by default). Presence owns
+The support a person seeks, read from their words (R15.6). Presence owns
 the reading of the user's words: this module is pure (no I/O beyond the catalogs, no model, nothing of the text kept)
-and only says WHICH kinds of support the message asks for in so many words; the self decides the strategy.
+and only says WHICH kinds of support the message asks for in so many words; the caller decides the strategy.
 
   sought_of(text) -> {"advice", "no_advice", "esteem", "tangible"}  (booleans)
       advice      they ASK for advice or an opinion on what to do ("what should I do?", "che faccio?", "どうしたらいい")
@@ -10,7 +9,7 @@ and only says WHICH kinds of support the message asks for in so many words; the 
       esteem      they run themselves down ("I'm useless", "sono un fallito", "我真没用"); a negation right before
                   the phrase cancels it ("non sono stupido")
       tangible    they ask for a concrete thing done ("can you remind me to...", "mi aiuti a scrivere...")
-  Emotional support has no list of its own: the self reads it from the person's distress (tone.py's words and R15.5's
+  Emotional support has no list of its own: it is read from the person's distress (tone.py's words and R15.5's
   appraisal of what happened to them).
 
 SCIENCE
@@ -19,7 +18,7 @@ SCIENCE
   (optimal matching, Cutrona 1990). ESTABLISHED as a framework; the lists below are ours.
 
 WHAT IS OURS: one marked English list per kind with its translations in the 8 catalogs (presence/cue_words.py
-syntax); a lower bound (a missed phrase means only that the self falls back on the person's distress), checked
+syntax); a lower bound (a missed phrase means only a fall back on the person's distress), checked
 against everyday sentences per language (tests/unit/domains/everyday/presence/test_support_words.py).
 """
 

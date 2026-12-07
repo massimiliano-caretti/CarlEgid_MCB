@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 TEST_TIMEOUT_S = 900
 # The tool's public name (its ToolDefinition name). Code that reads a test run's outcome by the call's name (the agent
-# loop's test state, engine/agents/loop/progress.py, which the self's verified coding outcomes read) imports this
+# loop's test state, engine/agents/loop/progress.py) imports this
 # constant, so a rename cannot silently stop that evidence
 RUN_TESTS_TOOL = "run_tests"
 

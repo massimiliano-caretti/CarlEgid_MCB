@@ -1,9 +1,8 @@
 """
-The cue lists of the person's words in EVERY language of the interface (TODO_PERSONALITY R15.4, "multilingual cues"):
-the one reader that turns a marked English list of phrases plus its translations in every catalog into a matching
-pattern. Presence owns the reading of the user's words (tone.py here; the self's rules in
-engine/assistant/personality -- corrections.py, others_words.py, play_words.py -- read their lists through this
-module too). Pure: no I/O beyond reading the language catalogs once; no model.
+The cue lists of the person's words in EVERY language of the interface (R15.4, "multilingual cues"): the one
+reader that turns a marked English list of phrases plus its translations in every catalog into a matching pattern.
+Presence owns the reading of the user's words (tone.py and the other readers here). Pure: no I/O beyond reading the
+language catalogs once; no model.
 
 A CUE LIST is ONE English string of phrases separated by "|", marked with mark() (scripts/i18n/extract_i18n.py collects it
 into interface/i18n/keys.json); each catalog (interface/i18n/<code>.json, one per language of interface/js/i18n/index.js) translates it into

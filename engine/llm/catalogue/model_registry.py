@@ -190,7 +190,7 @@ class ModelRegistry:
         self._cache = cache
 
     def known_names(self) -> set[str] | None:
-        """The installed models already listed (no call: None before the first list), e.g. the self's catalogue."""
+        """The installed models already listed (no call: None before the first list)."""
         return {name for name, info in self._cache.items() if info.source not in NOT_INSTALLED} if self._cache else None
 
     async def list_models(self, check: bool = False) -> list[ModelInfo]:

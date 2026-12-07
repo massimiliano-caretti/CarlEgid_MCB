@@ -1,13 +1,13 @@
 """
-How a line speaks to its one listener, and Italian forms a dictionary lets through (their talks of 23 November 2026,
-qwen3.5:9b): the friend called by a family word at the end of a question, "il gioco che volevo proporvi" to one
-friend, "lo ringrazio per la fiducia" said to the friend herself, "mi ha trovata io qui" (a verb of "lei" with "io"),
-"mi è venuto in mente ridendo leggendo" (two gerunds side by side), "vedere le idee prenderti forma" (a pronoun on
-the set phrase "prendere forma"). Pure text, Italian only, quotes left out by the caller (speech_slips.kinds); each
+How a line speaks to its one listener, and Italian forms a dictionary lets through (talk lines of 23 November 2026,
+qwen3.5:9b): the listener called by a family word at the end of a question, "il gioco che volevo proporvi" to one
+listener, "lo ringrazio per la fiducia" said to the listener directly, "mi ha trovata io qui" (a verb of "lei" with
+"io"), "mi è venuto in mente ridendo leggendo" (two gerunds side by side), "vedere le idee prenderti forma" (a pronoun
+on the set phrase "prendere forma"). Pure text, Italian only, quotes left out by the caller (speech_slips.kinds); each
 hit is written again once with its note, never replaced by code: the words around it may need to change too.
 
-  kin_address     a family word used to call the listener ("..., nonno?", "Mamma, ...", "zia mia!"): the two
-                  friends and the person they work for are no family of each other. Kind "kin_address".
+  kin_address     a family word used to call the listener ("..., nonno?", "Mamma, ...", "zia mia!"): the
+                  speakers are no family of each other. Kind "kin_address".
   third_you       "lo ringrazio", "la saluto" in a sentence that speaks to the listener as "tu" ("mi hai", "tuo"):
                   the listener is "ti" ("ti ringrazio"). Only with one listener. Kind "third_you".
   plural_you      an infinitive with "vi" to one listener ("proporvi", "lasciarvi immaginare"): "ti" ("proporti");
@@ -20,7 +20,7 @@ hit is written again once with its note, never replaced by code: the words aroun
   set_phrase      a pronoun on the verb of "prendere forma / vita / piede / corpo" ("prenderti forma"): the phrase
                   takes none. Kind speech_slips' "broken_idiom".
 
-Measured on their talk lines, her owner-chat answers and the male person's to 23 November (2811 texts): kin_address
+Measured on talk lines and owner-chat answers to 23 November (2811 texts): kin_address
 1, third_you 1, person_clash 1 ("<friend> e io siamo" is right: "io" with a verb of "noi" is never read), double_gerund
 1, set_phrase 1, the infinitive's "vi" 2 ("proporvi", "lasciarvi immaginare"; "aggiungervi", "esservi" of a place
 left out: PLACE_VERBS), all true.

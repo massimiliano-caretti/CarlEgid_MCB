@@ -98,7 +98,7 @@ def format_recall_note(archive: SessionArchive, conversation_id: str, hits: list
 
 
 # The recalled items read as the latest words of the chat made a small model answer them, and tell the person what
-# they once said of themselves as hers, or hers as theirs (live 2026-10-27): they are marked old and attributed.
+# they once said of themselves as its own, or its own as theirs (live 2026-10-27): they are marked old and attributed.
 RECALL_NOTE_END = ("[End of the recalled items: background only, not the request. OLD parts of this chat, each said by "
                    "whoever its label names (what the person said about themselves is about them, what you said about "
                    "yourself is about you). Answer the person's latest message, not these items.]")
