@@ -19544,6 +19544,16 @@
       "title": "Cards",
       "type": "array"
      },
+     "phases": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TurnPhases"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "proof": {
       "anyOf": [
        {
@@ -23995,6 +24005,37 @@
     "title": "ToolEntry",
     "type": "object"
    },
+   "ToolTime": {
+    "additionalProperties": true,
+    "properties": {
+     "calls": {
+      "title": "Calls",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Seconds"
+     }
+    },
+    "required": [
+     "name",
+     "calls",
+     "seconds"
+    ],
+    "title": "ToolTime",
+    "type": "object"
+   },
    "ToolboxCatalog": {
     "additionalProperties": true,
     "description": "The presets and tool groups a project toolbox can name (engine/agents/tool_choice/toolbox.py catalog).",
@@ -24107,6 +24148,16 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "phases": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TurnPhases"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "records": {
       "items": {
@@ -24889,6 +24940,200 @@
      "votes"
     ],
     "title": "TurnKindVotes",
+    "type": "object"
+   },
+   "TurnPhases": {
+    "additionalProperties": true,
+    "description": "Where a turn's time went (engine/agents/runs/phase_split.py): seconds per phase, null = unknown.",
+    "properties": {
+     "by_tool": {
+      "items": {
+       "$ref": "#/components/schemas/ToolTime"
+      },
+      "title": "By Tool",
+      "type": "array"
+     },
+     "decode_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decode S"
+     },
+     "decode_tokens_per_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decode Tokens Per S"
+     },
+     "decoded_tokens": {
+      "title": "Decoded Tokens",
+      "type": "integer"
+     },
+     "model_calls": {
+      "title": "Model Calls",
+      "type": "integer"
+     },
+     "model_unsplit_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Model Unsplit S"
+     },
+     "overhead_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Overhead S"
+     },
+     "permission_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Permission S"
+     },
+     "prefill_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prefill S"
+     },
+     "prefill_tokens_per_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prefill Tokens Per S"
+     },
+     "prompt_new_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt New Tokens"
+     },
+     "prompt_tokens": {
+      "title": "Prompt Tokens",
+      "type": "integer"
+     },
+     "tools_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Tools S"
+     },
+     "total_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total S"
+     },
+     "unsplit_calls": {
+      "title": "Unsplit Calls",
+      "type": "integer"
+     },
+     "waiting_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Waiting S"
+     }
+    },
+    "required": [
+     "total_s",
+     "waiting_s",
+     "prefill_s",
+     "decode_s",
+     "model_unsplit_s",
+     "tools_s",
+     "permission_s",
+     "overhead_s",
+     "prompt_tokens",
+     "prompt_new_tokens",
+     "decoded_tokens",
+     "prefill_tokens_per_s",
+     "decode_tokens_per_s",
+     "model_calls",
+     "unsplit_calls",
+     "by_tool"
+    ],
+    "title": "TurnPhases",
     "type": "object"
    },
    "UndoBody": {
@@ -60141,7 +60386,7 @@
   },
   "/api/traces/{conversation_id}/{name}/timeline": {
    "get": {
-    "description": "One trace file (\"latest\" = the newest) as its records without the prompts: calls, tools, events, timings.",
+    "description": "One trace file (\"latest\" = the newest) as its records without the prompts: calls, tools, events, timings, and\nits phases (seconds of waiting, prefill, decode, tools, overhead; null when the file has no call).",
     "operationId": "trace_timeline_api_traces__conversation_id___name__timeline_get",
     "parameters": [
      {

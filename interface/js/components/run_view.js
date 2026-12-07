@@ -7,6 +7,7 @@
  *       strategy resets, debugging stages, fix rounds and why), patches (diff per step), tests, errors and the stop
  *       reason; filters; export JSON; download the task state (handoff); Reproduce in a new chat.
  *       Old turns (before the run records) show what the conversation and the trace files still tell.
+ *       Above the timeline, where the turn's time went (turn_phases_bar.js): waiting, prefill, decode, tools, overhead.
  *   renderDeliveryReport(card, context)   collapsible "Delivery report" under the final answer; its repositories
  *       (renderRepositories, also the review dialog) each with branch, status and a diff one can comment line by line
  *   openTraceDialog(client, conversation) per-chat trace mode (chat menu): default / off / errors / always
@@ -19,6 +20,7 @@ import { ICONS } from "../utils/icons.js";
 import { renderDiff } from "./arena_card.js";
 import { confirmDialog, openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
+import { renderTurnPhases } from "./turn_phases_bar.js";
 
 const STATUS_LABELS = {
   running: mark("running"), finished: mark("finished"), step_limit: mark("step limit reached"),
@@ -156,7 +158,7 @@ export async function openRunView(context, { conversationId, messageId, runId })
     return el("label.run-filter", {}, [box, ` ${t(label)} (${count})`]);
   }));
   draw();
-  body.replaceChildren(...[header, stateSection(data.state || {}), filters, list].filter(Boolean));
+  body.replaceChildren(...[header, renderTurnPhases(data.phases), stateSection(data.state || {}), filters, list].filter(Boolean));
 
   const download = (path) => window.open(client.withToken(client.url(path)), "_blank");
   footer.append(

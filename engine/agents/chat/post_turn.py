@@ -21,6 +21,7 @@ from engine.agents.modes.plan_mode import looks_like_plan, plan_attachment
 from engine.agents.chat.title_generator import fallback_title
 from engine.agents.runs.transcripts import SUMMARY_TOKEN_RESERVE
 from engine.agents.runs.turn_journal import turn_options
+from engine.agents.runs.turn_trace import TurnTrace
 from engine.agents.virtual_context import decisions, decisions_why
 from engine.core import stream_events
 from engine.core.ids import new_id
@@ -124,6 +125,9 @@ class PostTurnMixin:
         trace = getattr(loop, "trace", None)
         if trace is not None and getattr(trace, "written", False) and trace.path is not None:
             meta["trace_files"] = [trace.path.name]
+        phases = trace.phases() if isinstance(trace, TurnTrace) else None
+        if phases:                                       # where the time went (phase_split.py): the Run page's bar
+            recorder.set_part("phases", phases)
         recorder.finish(status, detail, loop, error, **meta)
 
     async def _record_turn_outcome(self, request: ChatTurnRequest, recorder, loop, status: str) -> None:

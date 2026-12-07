@@ -38,6 +38,9 @@ Observers (add_observer) receive a compact summary of every model call and every
 the task store builds the timeline of the Run page from them (engine/agents/runs/task_store/ TaskRecorder).
 Tool calls are recorded too (type "tool": name, arguments summary, duration, outcome, output size); observers with
 an on_trace_tool(record) method get each one (the OpenTelemetry export, engine/agents/runs/turn_telemetry.py).
+Every write ends with a {"type": "phases", ...} record: where the turn's time went so far (waiting, prefill, decode,
+tools, overhead: engine/agents/runs/phase_split.py), added up from the calls as they are recorded; the last one of a
+file is the turn's.
 """
 
 from __future__ import annotations
@@ -52,6 +55,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
+from engine.agents.runs.phase_split import PhaseTotals, ledger_times
 from engine.core.ids import digest  # noqa: F401  (moved down: the same function)
 
 logger = logging.getLogger(__name__)
@@ -183,6 +187,8 @@ class TurnTrace:
         self.written = False             # something was written to the file
         self._observers: list[Any] = []
         self._tool_observers: list[Any] = []    # the observers with on_trace_tool (none: a tool call costs nothing)
+        self.totals = PhaseTotals()             # where the time went (phase_split.py): sums, whatever the mode
+        self.activity: Any = None               # the main turn's activity tracker: its waiting, permission and total
 
     def add_observer(self, observer: Any) -> None:
         """
@@ -216,8 +222,9 @@ class TurnTrace:
         prefill_new_tokens: the prompt tokens Ollama really read, the rest came from its cache (None = unknown,
         engine/llm/residency/prefill_cache.py): the first call of a turn with a small value is a warm start.
         """
+        last = final or {}
+        self.totals.add_call(last.get("prompt_eval_count"), last.get("eval_count"), last, wall_s, prefill_new_tokens)
         if self._observers:
-            last = final or {}
             self._notify("on_trace_call", {
                 "kind": kind, "model": model, "num_ctx": (options or {}).get("num_ctx"),
                 "prompt_eval_count": last.get("prompt_eval_count"), "eval_count": last.get("eval_count"),
@@ -283,6 +290,7 @@ class TurnTrace:
     def tool(self, name: str, arguments: Any, ok: bool, duration_s: float | None, output_chars: int,
              denied: bool = False) -> None:
         """One tool call of the turn (written with the model calls; never a "problem" by itself)."""
+        self.totals.add_tool(name, duration_s)
         if self._tool_observers:
             self._notify("on_trace_tool", {"name": name, "arguments": arguments, "ok": ok, "denied": denied,
                                            "duration_s": duration_s, "output_chars": output_chars},
@@ -294,6 +302,10 @@ class TurnTrace:
                               "arguments": text if len(text) <= 600 else text[:600] + "…", "ok": ok, "denied": denied,
                               "duration_s": None if duration_s is None else round(duration_s, 3),
                               "output_chars": output_chars})
+
+    def phases(self) -> dict:
+        """Where the turn's time went so far (engine/agents/runs/phase_split.py)."""
+        return self.totals.summary(**ledger_times(self.activity))
 
     def should_write(self) -> bool:
         return self.enabled and (self.mode == "always" or self.problems > 0 or self.sampled)
@@ -328,6 +340,7 @@ class TurnTrace:
                     handle.write(json.dumps(head) + "\n")
                 for record in self._records[self._written:]:
                     handle.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+                handle.write(json.dumps({"type": "phases", "time": time.time(), **self.phases()}) + "\n")
             self._written = len(self._records)
             # Written records are no longer needed in memory (the last request stays for the diff)
             self._records, self._written = [], 0

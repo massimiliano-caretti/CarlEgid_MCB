@@ -47,3 +47,21 @@
 .turn-kind .icon-button { width: 24px; height: 24px; opacity: .7; }
 .turn-kind .icon-button:hover, .turn-kind .icon-button.active { opacity: 1; color: var(--accent); }
 .turn-kind .error-text { color: var(--danger); }
+/* Where the turn's time went (components/turn_phases_bar.js) */
+.turn-phases { margin: 4px 0 10px; font-size: 12px; }
+.turn-phases-title { margin-bottom: 4px; }
+.turn-phases-bar { display: flex; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-code); }
+.turn-phase { min-width: 2px; cursor: default; }
+.turn-phase:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.turn-phases-detail { min-height: 1.4em; margin-top: 2px; }
+.turn-phases-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; list-style: none; margin: 2px 0; padding: 0; }
+.turn-phases-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.turn-phase-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.turn-phases-note { font-size: 11px; }
+.phase-waiting { background: var(--warning); }
+.phase-prefill { background: color-mix(in srgb, var(--accent) 45%, var(--bg-elevated)); }
+.phase-decode { background: var(--accent); }
+.phase-unsplit { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 45%, var(--bg-elevated)) 4px 8px); }
+.phase-tools { background: color-mix(in srgb, var(--success) 70%, var(--text)); }
+.phase-permission { background: color-mix(in srgb, var(--danger) 55%, var(--bg-elevated)); }
+.phase-overhead { background: var(--text-muted); }
