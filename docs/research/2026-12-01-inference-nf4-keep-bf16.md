@@ -1,4 +1,4 @@
-# NF4 loads that keep some layers in bf16, and fine-tunes evaluated in bf16 (INF-9, 2026-12-01, on by 2026-12-07)
+# NF4 loads that keep some layers in bf16, and fine-tunes evaluated in bf16 (INF-9, 2026-12-01; the evaluation on, the kept layers off until their speed run)
 
 ## The measurement the item cites
 
@@ -13,7 +13,8 @@ below repeats the measurement with the exact load options of this code.
 
 ## What changed
 
-- **`steering.nf4_keep_bf16`** (off | vproj_downproj | edge_layers; **vproj_downproj by default**). A 4-bit model of
+- **`steering.nf4_keep_bf16`** (off | vproj_downproj | edge_layers; **off by default** until the decode-speed run below,
+  `vproj_downproj` once it passes; `v_proj_down_proj` is read as `vproj_downproj`). A 4-bit model of
   the PyTorch path (a steered model, a model of the arena, a fine-tune chatted with through "Chat with it" set to
   4bit) keeps some layers in bf16. `vproj_downproj` keeps every `v_proj` and `down_proj`. `edge_layers` keeps every
   linear layer of the first and the last two decoder layers, built from config.json's `num_hidden_layers`. The list
@@ -33,6 +34,10 @@ below repeats the measurement with the exact load options of this code.
     load needs it, and the extra is then checked again on the freed memory. Otherwise the model loads in plain NF4
     with a log line (`... MB free, the layers kept in bf16 need ... MB more than plain NF4 ...: plain NF4 load`).
     Off (or YAML's bare `off`) sends exactly the load options of before (the worker's spec has no new key).
+  - **What the owner sees.** Settings > Steering shows each GPU model's VRAM: the load's weights, and with a mode on
+    the total with the kept layers (Qwen3-1.7B in 4bit with vproj_downproj, from its 4.06 GB of bf16 weights: `about
+    2024 MB of VRAM, 2605 MB with layers kept in bf16 (only when free)`). The
+    running line says which mode the load used (`layers kept in bf16: vproj_downproj`), plain NF4 saying nothing.
 - **`mlresearch.training_eval_bf16`** (off | auto; **auto by default**). A QLoRA run's last evaluation is run again on
   the bf16 base plus the saved adapter, the same validation set, trainer and collator. That is what an export serves.
   It runs only when the bf16 weights and one evaluation batch fit both in the free VRAM and in the run's planned
@@ -52,9 +57,11 @@ below repeats the measurement with the exact load options of this code.
 
 ## Why these defaults
 
-- `vproj_downproj`: the measurement is in this note and covers Qwen3-1.7B, the base of the fine-tunes and of the arena's
-  PyTorch models. It halves the divergence for about 0.6 GB, and it is applied only when that memory is free, so it
-  never makes a load fail or evicts the chat model that plain NF4 would have left alone.
+- `off` for the kept layers, `vproj_downproj` once measured: the quality measurement is in this note and covers
+  Qwen3-1.7B, the base of the fine-tunes and of the arena's PyTorch models. It halves the divergence for about 0.6 GB,
+  and it is applied only when that memory is free, so it never makes a load fail or evicts the chat model that plain
+  NF4 would have left alone. Its decoding speed is not measured yet, and the off-features rule (R8) keeps a feature
+  off until its evidence is in: eval/off_status.yaml names the run that switches it on (queued below).
 - `auto` for the evaluation: the NF4 loss is not the quality of what ships. The bf16 pass runs only when it fits and
   falls back to NF4 with the reason written down.
 

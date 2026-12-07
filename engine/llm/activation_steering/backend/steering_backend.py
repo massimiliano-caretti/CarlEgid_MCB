@@ -101,17 +101,32 @@ class SteeringBackend(RegistryMixin, LabMixin):
         """cpu or cuda for this model; frees Ollama's VRAM if that makes it fit; SteeringError if it cannot fit."""
         return (await self.plan_load(item))[0]
 
+    def _keep_plan(self, item: SteeredModel, folder: ModelFolder):
+        """INF-9: the nf4_keep KeepPlan of steering.nf4_keep_bf16 for this model (an empty one when not 4-bit)."""
+        from engine.llm.activation_steering import nf4_keep
+        mode = nf4_keep.normalise(getattr(self._settings, "nf4_keep_bf16", "off"))
+        if item.quantization != "4bit" or mode == "off":
+            return nf4_keep.KeepPlan()
+        return nf4_keep.keep_plan(nf4_keep.read_config(folder.path), mode)
+
     def keep_bf16(self, item: SteeredModel, folder: ModelFolder) -> tuple[str, int]:
         """INF-9: (steering.nf4_keep_bf16 mode applied to this 4-bit model, its extra MB); ("off", 0) otherwise."""
-        mode = str(getattr(self._settings, "nf4_keep_bf16", "off") or "off").strip().lower()
-        if item.quantization != "4bit" or mode == "off":
-            return "off", 0
-        from engine.llm.activation_steering import nf4_keep
-        plan = nf4_keep.keep_plan(nf4_keep.read_config(folder.path), mode)
+        plan = self._keep_plan(item, folder)
         if not plan.modules:
-            logger.info("%s: nf4_keep_bf16 %s not applied (%s)", item.name, mode, plan.reason)
+            if plan.reason:
+                logger.info("%s: nf4_keep_bf16 not applied (%s)", item.name, plan.reason)
             return "off", 0
         return plan.mode, plan.extra_mb
+
+    def vram_estimate(self, item: SteeredModel, folder: ModelFolder) -> dict | None:
+        """INF-9: the VRAM the settings page shows for a model (None on the cpu device): the load's weights, and the
+        extra MB of the layers kept in bf16 when steering.nf4_keep_bf16 applies to it (kept only when free)."""
+        if item.device == "cpu":
+            return None
+        plan = self._keep_plan(item, folder)
+        mb = folder.estimated_vram_mb(item.quantization)
+        return {"mb": mb, "kept_bf16": plan.mode if plan.modules else "off", "kept_bf16_extra_mb": plan.extra_mb,
+                "with_kept_mb": mb + plan.extra_mb}
 
     async def plan_load(self, item: SteeredModel) -> tuple[str, str]:
         """(device, nf4_keep_bf16 mode): the layers kept in bf16 only when their extra memory is free too, else the
@@ -237,8 +252,9 @@ class SteeringBackend(RegistryMixin, LabMixin):
 
     def status(self) -> dict:
         worker = self._worker
+        kept = ((worker.loaded or {}).get("nf4_keep_bf16") if worker else None) or "off"   # INF-9: what the load used
         return {"running": bool(worker and worker.alive), "model": self._worker_model,
-                "device": worker.device if worker else None, "active": self._active}
+                "device": worker.device if worker else None, "active": self._active, "kept_bf16": kept}
 
     # ------------------------------------------------------------------ #
     # Chat (Ollama-compatible subset)

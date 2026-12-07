@@ -303,7 +303,8 @@ export async function renderSteeringSettings(body, client) {
         bnb: env.bitsandbytes ? ", bitsandbytes" : t(", no bitsandbytes: 8/4-bit not available") }) })
       : el("p.error-box", { text: t("Steering is not available: {error}", { error: env.error || t("torch and transformers not found") }) }));
     if (status.worker?.running) {
-      section.append(el("p.muted", { text: t("Running: {model} on {device}", { model: status.worker.model, device: status.worker.device }) }));
+      const kept = status.worker.kept_bf16 && status.worker.kept_bf16 !== "off" ? ` · ${t("layers kept in bf16: {mode}", { mode: status.worker.kept_bf16 })}` : "";
+      section.append(el("p.muted", { text: t("Running: {model} on {device}", { model: status.worker.model, device: status.worker.device }) + kept }));
     }
     status.models.forEach((model) => {
       const details = el("div", { hidden: true });
@@ -317,12 +318,15 @@ export async function renderSteeringSettings(body, client) {
       });
       const edit = el("button.button.small", { text: t("Edit"), onclick: () => { details.hidden = !details.hidden; } });
       const folder = model.folder ? t("{layers} layers x {hidden}, {type}", { layers: model.folder.n_layers, hidden: model.folder.hidden, type: model.folder.model_type }) : "";
+      const vram = !model.vram ? "" : model.vram.kept_bf16_extra_mb   // INF-9: the layers kept in bf16 cost more VRAM
+        ? t("about {mb} MB of VRAM, {total} MB with layers kept in bf16 (only when free)", { mb: model.vram.mb, total: model.vram.with_kept_mb })
+        : t("about {mb} MB of VRAM", { mb: model.vram.mb });
       section.append(el("div.memory-item", {}, [
         el("div.memory-item-header", {}, [
           el("strong", { text: model.name }),
           el("span.memory-item-actions", {}, [edit, remove]),
         ]),
-        el("p.muted", { text: [model.path, folder, model.direction ? t("ffn {ffn} · attn {attn}", { ffn: model.ffn_scale, attn: model.attn_scale }) : t("no direction"),
+        el("p.muted", { text: [model.path, folder, vram, model.direction ? t("ffn {ffn} · attn {attn}", { ffn: model.ffn_scale, attn: model.attn_scale }) : t("no direction"),
           model.layers ? t("layers {layers}", { layers: model.layers }) : ""].filter(Boolean).join(" · ") }),
         model.error ? el("p.error-box", { text: model.error }) : null,
         details,
