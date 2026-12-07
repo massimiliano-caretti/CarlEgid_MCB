@@ -74,12 +74,15 @@ class MemorySettings:
     # ...and the same rule written in the extraction prompt (the assistant's self-statements and an IP-based place are
     # never facts about the user). A prompt change: false = the extraction prompt as before
     self_statement_rule: bool = False
-    # The framework's profile names (every user's) are never saved as the user's friend, partner or
-    # relative, and "casa di X" never makes the person X a place (engine/memory/person_memories.py, 2026-11-06): a check
-    # before saving. false = those items saved as before
-    skip_persons_as_relations: bool = True
-    # ...and those names written in the extraction prompt, with the same rules (false = as before)
-    persons_rule: bool = True
+    # Retired 2026-12-07 (CarlEgid has no persons): the legacy profile names were never saved as the user's friend,
+    # partner or relative (engine/memory/person_memories.py, a check before saving). Off; true = the check as before
+    skip_persons_as_relations: bool = False
+    # Retired 2026-12-07: ...and those names written in the extraction prompt. Off; true = the prompt as before
+    persons_rule: bool = False
+    # "casa di X" / "X's home" in the user's message: an extracted "near X" becomes "near X's home" (X stays a person,
+    # never a place) and the extraction prompt says so (engine/memory/home_place.py; before 2026-12-07 part of the
+    # persons check). false = items saved as written and no such line in the prompt
+    home_place: bool = True
     # A request naming a day (domani, venerdì, tra 3 giorni: engine/memory/date_words.py) searches with the absolute
     # date added and brings the memories that write it. false = the search as before
     dated_recall: bool = True

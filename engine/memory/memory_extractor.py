@@ -40,9 +40,10 @@ Dated plans (memory.plan_dates, engine/memory/plan_dates.py): the prompt asks ev
 plan written as a plan; an item that writes no date while a clause of the user's message dates the same thing in the
 future gets those dates written back, in its description and its content (a plan never becomes the present).
 
-The profile names (memory.skip_persons_as_relations, memory.persons_rule; engine/memory/person_memories.py): the
-framework's and every user's profiles are never saved as the user's friend, partner or relative, and "casa di X" never
-turns the person X into a place (live 2026-11-06: "Partner name: <her friend>", "lunch near <a relative>").
+Someone's home (memory.home_place, engine/memory/home_place.py): "casa di X" in the user's message never turns the
+person X into a place (live 2026-11-06: "lunch near <a relative>"); the prompt says so too. The legacy profile names
+(memory.skip_persons_as_relations, memory.persons_rule; engine/memory/person_memories.py) are retired: off since
+2026-12-07, CarlEgid has no persons (true = as before, the home rule then inside the persons rule).
 
 Residency: the extraction model runs only if it does not evict the loaded model
 (engine/llm/residency/residency.py); otherwise the extraction waits until CarlEgid is idle.
@@ -62,7 +63,8 @@ from engine.memory.answer_claims import answer_claim
 from engine.memory.long_term_memory import LongTermMemory, why_from_content
 from engine.memory.long_term_memory.history import ACTOR_EXTRACTOR
 from engine.memory.memory_dates import calendar, fix_weekdays, today_line
-from engine.memory.person_memories import home_place, persons_as_relations, persons_rule
+from engine.memory.home_place import RULE as HOME_RULE, home_place
+from engine.memory.person_memories import persons_as_relations, persons_rule
 from engine.memory.plan_dates import PLAN_RULE, dropped, names_from_answer, restore
 from engine.memory.self_statements import SELF_RULE, self_statement
 
@@ -80,7 +82,7 @@ Read the exchange and identify ONLY lasting facts useful in FUTURE conversations
 
 Do NOT save: occasional questions, generic knowledge, details valid only for this chat,
 things already present among the known memories (to update one, reuse exactly its name).
-Write description and content in the user's language (the language the user writes in).{self_rule}{persons_rule}{plan_rule}
+Write description and content in the user's language (the language the user writes in).{self_rule}{persons_rule}{home_rule}{plan_rule}
 
 Known memories:
 {known}
@@ -240,13 +242,16 @@ class MemoryExtractor:
 
         try:
             known = await self._known_memories(user_text, user_id)
+            persons_on = getattr(self._settings, "persons_rule", False)            # retired (memory.persons_rule)
+            homes_on = getattr(self._settings, "home_place", True)
             prompt = EXTRACTION_PROMPT.format(
                 today=today_line(date.today()), calendar=calendar(date.today()),
                 known="\n".join(f"- {m['name']} [{m['type']}]: {m['description']}" for m in known) or "(none)",
                 user=user_text[:3000],
                 assistant=assistant_text[:3000],
                 self_rule=SELF_RULE if getattr(self._settings, "self_statement_rule", False) else "",
-                persons_rule=persons_rule() if getattr(self._settings, "persons_rule", True) else "",
+                persons_rule=persons_rule() if persons_on else "",
+                home_rule=HOME_RULE if homes_on and not persons_on else "",      # the persons rule holds it already
                 plan_rule=PLAN_RULE if getattr(self._settings, "plan_dates", True) else "",
             )
             reply = await side_chat(self._client, choice or AuxChoice(model, extra_options, "standalone"), prompt,
@@ -278,11 +283,12 @@ class MemoryExtractor:
                 if why_not:                          # her question named it, he did not: never a fact he gave
                     logger.info("Long-term memory: item %r not saved (%s)", str(item.get("name") or "")[:60], why_not)
                     continue
-                if getattr(self._settings, "skip_persons_as_relations", True):
+                if getattr(self._settings, "skip_persons_as_relations", False):       # retired: off since 2026-12-07
                     why_not = persons_as_relations(item, user_text)
                     if why_not:                      # a profile's name: never someone of his life (person_memories)
                         logger.info("Long-term memory: item %r not saved (%s)", str(item.get("name") or "")[:60], why_not)
                         continue
+                if homes_on:                         # "casa di X": X stays a person, never a place (home_place.py)
                     for owner, field in home_place(item, user_text):
                         logger.info("Long-term memory: %s's home kept a home in the %s, not a place", owner, field)
                 for field in ("content", "description"):          # a weekday that contradicts its date (memory_dates)
