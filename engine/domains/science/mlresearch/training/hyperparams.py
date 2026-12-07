@@ -31,8 +31,16 @@ MAX_LAYER = 511                            # FEAT-14: layers_to_transform, numbe
 QUANTIZATIONS = ("nf4_dq", "nf4", "fp4_dq", "fp4", "int8")
 DEFAULT_QUANTIZATION = "nf4_dq"
 LOFTQ_QUANTIZATIONS = ("nf4_dq", "nf4")    # peft's LoftQ initialisation reads NF4 weights only
+# FEAT-16: the compute precision (absent: bf16 when the GPU has it, else fp16) and the adapter's initialisation from
+# the base weights (absent: peft's own, B = 0). PiSSA: the top singular vectors of each adapted weight; OLoRA: its QR
+# factors. Both move that part out of the base, and the saved adapter is converted back (scripts/training/lora_variants.py)
+COMPUTE_DTYPES = ("bf16", "fp16")
+LORA_INITS = ("pissa", "olora")
+FP8_REFUSAL = ("FP8 training is not offered: it needs FP8 tensor cores (compute capability 8.9 or later: Ada, Hopper, "
+               "Blackwell; an RTX 30 series GPU is 8.6) and an FP8 training library (Transformer Engine or torchao), "
+               "which CarlEgid does not install; choose bf16 or fp16")
 # The first peft release with each option (its LoraConfig field / helper)
-PEFT_SINCE = {"use_rslora": (0, 7), "use_dora": (0, 9), "loftq": (0, 10)}
+PEFT_SINCE = {"use_rslora": (0, 7), "use_dora": (0, 9), "loftq": (0, 10), "lora_init": (0, 11)}
 
 
 class Field:
@@ -63,6 +71,11 @@ FIELDS: dict[str, Field] = {
     "quantization": Field("choice", "Quantised base (QLoRA): 4-bit NF4 or FP4, _dq = double quantisation of the "
                           "scales, or 8-bit (int8)", "16-bit when it fits, else nf4_dq",
                           "QLoRA base; absent: 16-bit if it fits, else nf4_dq", choices=QUANTIZATIONS),
+    "compute_dtype": Field("choice", "Compute precision: bf16 or fp16 (FP8 training is not offered: it needs FP8 "
+                           "tensor cores, compute capability 8.9 or later)", "bf16 when the GPU has it, else fp16",
+                           "absent: bf16 if the GPU has it, else fp16; no fp8", choices=COMPUTE_DTYPES),
+    "lora_init": Field("choice", "Adapter initialisation from the base weights: PiSSA (16-bit base only) or OLoRA",
+                       "peft's own (B = 0)", "pissa (16-bit base) | olora; absent: peft's own", choices=LORA_INITS),
     "layers": Field("layers", "Only these decoder layers get an adapter (e.g. 20-27, or 0,4,8)", "every layer",
                     "layer numbers or ranges, absent: all"),
     "lr_scheduler": Field("choice", "Learning-rate schedule", "cosine", "absent cosine", choices=SCHEDULERS),
@@ -135,6 +148,8 @@ def _one(name: str, field: Field, value: Any) -> Any:
     if field.kind == "choice":
         if str(value) in field.choices:
             return str(value)
+        if name == "compute_dtype" and str(value).lower().startswith(("fp8", "float8")):
+            raise ValueError(FP8_REFUSAL)                # FEAT-16: asked for, answered plainly
         raise ValueError(f"one of {', '.join(field.choices)}")
     if field.kind == "modules":
         return _targets(value)
@@ -203,7 +218,7 @@ def compatibility(hyper: dict, method: str, backend: str, packages: dict, accele
         if hyper.get(name) and peft and peft != "unknown" and _version(peft) < since:
             return f"{name} needs peft >= {'.'.join(map(str, since))} (installed: {peft})"
     if backend == "unsloth":
-        for name in ("use_dora", "loftq"):
+        for name in ("use_dora", "loftq", "lora_init"):
             if hyper.get(name):
                 return (f"{name} is not offered by the unsloth backend's loader: choose the carlegid, peft or liger "
                         "backend (mlresearch.training_backend)")
@@ -220,9 +235,20 @@ def compatibility(hyper: dict, method: str, backend: str, packages: dict, accele
         if not has_safetensors:
             return "LoftQ reads the base weights from *.safetensors files: this model folder has none"
     if hyper.get("full_finetune"):                       # FEAT-14: no adapter, so none of its options
-        given = [name for name in ("use_dora", "use_rslora", "loftq", "quantization") if hyper.get(name)]
+        given = [name for name in ("use_dora", "use_rslora", "loftq", "quantization", "lora_init") if hyper.get(name)]
         if given:
             return f"{', '.join(given)}: LoRA options, and full fine-tuning trains no adapter"
+    init = hyper.get("lora_init")                        # FEAT-16: PiSSA / OLoRA
+    if init:
+        if hyper.get("loftq"):
+            return f"lora_init {init} and LoftQ are two initialisations of the adapter: choose one"
+        if hyper.get("use_dora"):
+            return f"lora_init {init} with DoRA: the trained adapter could not be converted back for the original base"
+        if init == "pissa" and method == "qlora":
+            return ("lora_init pissa splits the 16-bit weights, and this plan trains a quantised base (QLoRA): choose "
+                    "olora, which works on a quantised base, or a model whose 16-bit LoRA fits")
+    if hyper.get("compute_dtype") and accelerator == "cpu":
+        return f"compute_dtype {hyper['compute_dtype']}: a CPU run trains in fp32"
     quantization = hyper.get("quantization")             # FEAT-16: the quantised base of a QLoRA run
     if quantization:
         if backend == "unsloth" and quantization != DEFAULT_QUANTIZATION:
@@ -255,7 +281,9 @@ def resolved(plan: dict, hyper: dict) -> dict:
             "max_grad_norm": hyper.get("max_grad_norm", 1.0),
             **({"quantization": hyper.get("quantization", DEFAULT_QUANTIZATION)}
                if plan.get("method") == "qlora" or "quantization" in hyper else {}),
-            **({"full_finetune": True} if hyper.get("full_finetune") else {})}
+            **({"full_finetune": True} if hyper.get("full_finetune") else {}),
+            **({"compute_dtype": plan.get("dtype")} if "compute_dtype" in hyper else {}),
+            **({"lora_init": hyper["lora_init"]} if hyper.get("lora_init") else {})}
 
 
 def describe() -> list[dict]:

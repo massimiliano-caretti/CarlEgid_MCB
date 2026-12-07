@@ -50,6 +50,9 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: i
     refusal = hyperparams.compatibility(hyper, plan.method, plan.backend, getattr(env, "packages", {}) or {},
                                         hardware.accelerator or "cpu",
                                         _has_safetensors(model) if hyper.get("loftq") else True)
+    if not refusal and (hyper.get("compute_dtype") or hyper.get("lora_init")):   # FEAT-16 (lora_variants.py)
+        from lora_variants import adjust as adjust_variants
+        refusal = adjust_variants(plan, hyper, model)
     if refusal:
         plan.ok, plan.reason = False, refusal
     elif hyper.get("objective") == "cpt":                # FEAT-12: full windows of raw text (lora_cpt.py)

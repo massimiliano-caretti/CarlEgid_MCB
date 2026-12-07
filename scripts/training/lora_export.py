@@ -390,7 +390,7 @@ def _imatrix_steps(plan: ExportPlan, imatrix: dict) -> list[str]:
 
 def _source(plan: ExportPlan, adapter: Path, checkpoint: str) -> tuple[Path, Path]:
     """(the adapter folder to export, the run folder): the final adapter, or the checkpoint chosen (UNS-7)."""
-    from lora_checkpoints import resolve
+    from lora_checkpoints import export_path, resolve                  # FEAT-16: PiSSA / OLoRA converted first
 
     run_dir = adapter.parent
     if not checkpoint or str(checkpoint).strip().lower() == "final":
@@ -404,7 +404,7 @@ def _source(plan: ExportPlan, adapter: Path, checkpoint: str) -> tuple[Path, Pat
     folder = run_dir / EXPORT_DIR / row["name"]
     plan.folder, plan.state = str(folder), str(folder / STATE)
     plan.checkpoint = {key: row[key] for key in ("name", "step", "train_loss", "eval_loss", "path")}
-    return Path(row["path"]), run_dir
+    return export_path(row, run_dir, folder), run_dir
 
 
 def _auto_refusal(route: str, llama: LlamaCpp) -> str:
