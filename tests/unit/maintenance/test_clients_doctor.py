@@ -34,7 +34,7 @@ def offline(monkeypatch):
     """Ollama answers with two models, an 8 GB GPU, the interface port closed, the tuning check unknown."""
     from engine.llm.residency import memory_planner, ollama_tuning
     from engine.llm.residency.gpu_memory import GpuMemory
-    from engine.maintenance import doctor
+    from engine.maintenance import doctor, doctor_blockers
 
     async def version(base_url):
         return "0.12.0"
@@ -49,7 +49,12 @@ def offline(monkeypatch):
     monkeypatch.setattr(memory_planner.planner, "query_gpu_memory", gpu)
     monkeypatch.setattr(ollama_tuning, "check", tuning)
     monkeypatch.setattr(doctor, "port_open", lambda host, port, timeout=0.5: False)
+    monkeypatch.setattr(doctor_blockers, "gpu_programs", _no_programs)      # nvidia-smi's compute apps
     return doctor
+
+
+async def _no_programs():
+    return []
 
 
 def _models(*names):
@@ -179,6 +184,21 @@ def test_support_bundle_redacts_secrets(isolated_settings, offline):
     assert isinstance(bundle["settings"]["agent"]["max_steps"], int)          # numbers under *token*/*key* names stay
     assert "bob" not in text                                                  # no user names in a bundle
     assert bundle["doctor"]["checks"] and bundle["operations"]["turns"]["running"] == 0
+
+
+def test_bundle_carries_the_common_blockers_without_the_refused_arguments(isolated_settings, offline):
+    from engine.main import create_app
+
+    with TestClient(create_app(), client=LOCAL) as local:
+        services = local.app.state.services
+        services.audit.record("run_command", {"command": "curl -H 'Authorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789'"},
+                              "denied", "refused", None, None, decided_by="user")
+        bundle = local.get("/api/system/doctor/bundle").json()
+    rows = {row["id"]: row for row in bundle["doctor"]["checks"] if row["group"] == "blockers"}
+    assert {"gpu_busy", "permission_denials", "update_blocked", "update_signature"} <= set(rows)
+    assert rows["permission_denials"]["status"] == "warn" and "run_command 1" in rows["permission_denials"]["detail"]
+    assert rows["update_signature"]["status"] in ("info", "ok")                  # the note never warns by itself
+    assert "ghp_abcdefghij" not in json.dumps(bundle)
 
 
 def test_redact_keeps_numbers_and_empty_values():

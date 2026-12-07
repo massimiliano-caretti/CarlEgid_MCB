@@ -1,15 +1,18 @@
 /**
  * Settings > Health (owner): the deterministic checks of `carlegid doctor` (engine, Ollama, models, GPU/VRAM,
  * sandbox, ports, disk, language servers, MCP connectors, the open project's toolchains / tests / linters / git),
- * the support bundle with the secrets redacted, the model guide, and the operations view: models loaded, GPU,
- * users, turns running and queued, jobs, automations, MCP connectors, backups, recent errors; and "Free idle memory
+ * the common blockers (GPU busy, permissions denied, update blocked: engine/maintenance/doctor_blockers.py), the
+ * support bundle with the secrets redacted (shown in full before it is saved: nothing is downloaded unread), the model
+ * guide, and the operations view: models loaded, GPU, users, turns running and queued, jobs, automations, MCP
+ * connectors, backups, recent errors; and "Free idle memory
  * now" (POST /api/system/release, I217 M4 b): what is loaded but not in use goes, what runs stays.
  * No model is used by any of it. Data: /api/system/doctor, /api/system/doctor/bundle, /api/system/operations.
  */
 
 import { mark, t, tEngine } from "../i18n/index.js";
 import { formatTime } from "../utils/dates.js";
-import { clear, el } from "../utils/dom.js";
+import { clear, downloadBlob, el } from "../utils/dom.js";
+import { openDialog } from "./dialog.js";
 import { openModelGuide } from "./model_guide.js";
 
 const STATUS = {
@@ -18,7 +21,7 @@ const STATUS = {
   fail: { symbol: "✖", color: "var(--danger)", label: mark("failure") },
   info: { symbol: "·", color: "var(--text-muted)", label: mark("information") },
 };
-const GROUP_LABELS = { system: mark("System"), coding: mark("Coding"), connectors: mark("Connectors") };
+const GROUP_LABELS = { system: mark("System"), blockers: mark("Common blockers"), coding: mark("Coding"), connectors: mark("Connectors") };
 // The engine's releasable components (engine/app/release.py), by the names it sends
 const RELEASABLE = {
   "Python kernels": mark("Python kernels"), "Terminals": mark("Terminals"), "Julia sessions": mark("Julia sessions"),
@@ -86,12 +89,63 @@ function operationsView(view) {
   ]);
 }
 
+/** What a support bundle holds, in a few lines (the whole JSON follows it in the preview). */
+function bundleSummary(bundle) {
+  const counts = bundle.doctor?.counts || {};
+  const operations = bundle.operations || {};
+  const platform = bundle.platform || {};
+  const rows = [
+    t("Made on {when}", { when: bundle.generated_at ? formatTime(bundle.generated_at) : "-" }),
+    t("Computer: {system} {release} ({machine}), Python {python}, {cpus} processors", {
+      system: platform.system || "?", release: platform.release || "", machine: platform.machine || "?",
+      python: platform.python || "?", cpus: platform.cpus || "?" }),
+    t("Checks: {ok} ok, {warn} warnings, {fail} failures", { ok: counts.ok || 0, warn: counts.warn || 0, fail: counts.fail || 0 }),
+    t("Operations: {models} models loaded, {jobs} jobs, {automations} automations, {errors} recent lines of the engine log",
+      { models: (operations.models || []).length, jobs: (operations.jobs || []).length,
+        automations: (operations.automations || []).length, errors: (operations.recent_errors || []).length }),
+    t("Users: roles only, no names ({count})", { count: (operations.users || []).length }),
+    t("Settings: {count} sections, the value of every secret-looking key replaced with [redacted]",
+      { count: Object.keys(bundle.settings || {}).length }),
+    t("Secrets found by the scanner and masked: {count}", { count: bundle.secrets_masked || 0 }),
+  ];
+  return el("ul", { style: "margin:4px 0 8px 18px;padding:0" }, rows.map((text) => el("li", { text })));
+}
+
+/**
+ * The support bundle shown before it is saved (launch report point 5): a summary, then the whole redacted JSON;
+ * "Download" saves exactly what is shown (no second request), "Cancel" saves nothing.
+ */
+async function previewBundle(client, path) {
+  const { body, footer, close } = openDialog({ title: t("Support bundle"), wide: true });
+  const save = el("button.button.primary", { text: t("Download"), disabled: true });
+  footer.append(el("button.button", { text: t("Cancel"), onclick: close }), save);
+  body.append(el("p.muted", { text: t("Checking...") }));
+  let bundle;
+  try {
+    bundle = await client.request(path);
+  } catch (error) {
+    body.replaceChildren(el("p.error-box", { text: error.message }));
+    return;
+  }
+  const text = `${JSON.stringify(bundle, null, 2)}\n`;
+  const stamp = String(bundle.generated_at || "").slice(0, 19).replace(/[:-]/g, "");
+  body.replaceChildren(
+    el("p", { text: t("Read what the bundle holds before you share it: nothing leaves this computer until you send the file yourself.") }),
+    bundleSummary(bundle),
+    el("pre", { text, style: "max-height:50vh;overflow:auto;font-size:0.8em;white-space:pre-wrap;word-break:break-all" }),
+  );
+  save.disabled = false;
+  save.addEventListener("click", () => {
+    downloadBlob(new Blob([text], { type: "application/json" }), `carlegid-support-${stamp}.json`);
+    close();
+  });
+}
+
 /** The Health section; runNow: the checks start at once ("/doctor"), otherwise only on request. */
 export function renderHealthSettings(body, client, { runNow = false } = {}) {
   const checks = el("div");
   const operations = el("div");
   const project = el("input", { type: "text", placeholder: t("Project folder (optional: default the most recent one)"), style: "width:100%" });
-  const download = (path) => window.open(client.withToken(client.url(path)), "_blank");
 
   const runChecks = async (mcp = false) => {
     clear(checks);
@@ -152,7 +206,7 @@ export function renderHealthSettings(body, client, { runNow = false } = {}) {
       el("button.button", { text: t("Run the checks"), onclick: () => runChecks(false) }),
       el("button.button", { text: t("Also test the MCP connectors"), title: t("Starts a test instance of every connector (slower)"), onclick: () => runChecks(true) }),
       el("button.button", { text: t("Support bundle"), title: t("Checks, operations and settings with every secret redacted: attach it to a bug report"),
-        onclick: () => download(`/api/system/doctor/bundle${project.value.trim() ? `?project=${encodeURIComponent(project.value.trim())}` : ""}`) }),
+        onclick: () => previewBundle(client, `/api/system/doctor/bundle${project.value.trim() ? `?project=${encodeURIComponent(project.value.trim())}` : ""}`) }),
       el("button.button", { text: t("Model guide"), onclick: () => openModelGuide(client) }),
     ]),
     checks,
