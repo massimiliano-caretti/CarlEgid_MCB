@@ -26,7 +26,6 @@ import re
 import threading
 from functools import lru_cache
 
-from engine.core import persons
 from engine.core.i18n import _catalog, catalog_codes, mark
 from engine.assistant.style.abbreviations import safe
 
@@ -222,38 +221,6 @@ SLEEP_DETAILS = mark("cycle|cycles|rem|sleep cycle|sleep cycles")
 # 2 h): a first-person sleep phrase with a number of hours, compared with the hours of the note
 MY_SLEEP = mark("i slept|i've slept|i have slept|slept for")
 HOURS = mark("hour|hours|h")
-# -- a good night claimed against her note (slept_well; review 2026-11-07: "ho dormito benissimo, sono riposatissima"
-# while her note said "You are sleep-deprived"): a first-person rested sleep, checked only against a note that says
-# she is short of sleep (NOTE_BODY["tired"]); a note silent about her sleep checks nothing
-SLEPT_WELL = mark("i slept well|i slept very well|i slept really well|i slept great|i slept like a log|"
-                  "i slept like a baby|i slept a lot|i slept deeply|i had a good night|i had a great night|"
-                  "i'm well rested|i am well rested|i'm rested|i am rested|i feel rested|i feel well rested|"
-                  "i feel refreshed|i'm fully rested|i am fully rested")
-# -- a level of her body given as a number (body_number; the base prompt's rule "never state a number about yourself
-# unless it is written in this turn's note"): a first-person body part with a percentage whose number the note lacks
-MY_BODY_LEVEL = mark("my memory|my ram|my disk|my battery|my temperature|my cpu|my processor|my context|"
-                     "my memory is at|my battery is at|my disk is at")
-# -- her day and night as she lived them (self_claim_person.py's lived checks; the owner, 2026-11-07 13:50: "Sto bene... ho dormito
-# bene con i miei sogni tranquilli... Mi hanno mandato un saluto" while afraid for her heat, and nobody had written)
-FEEL_WELL = mark("i'm fine|i am fine|i'm well|i am well|i'm doing well|i am doing well|i'm good|i am good|i feel good|"
-                 "i feel fine|i feel well|i'm okay|i am okay|i'm doing great|i'm great|i'm very well|i'm really well")
-MY_DREAMS_CALM = mark("my dreams were calm|my dreams were peaceful|my dreams were quiet|my dreams were sweet|"
-                      "my dreams were pleasant|my dreams were beautiful|my calm dreams|my peaceful dreams|"
-                      "my quiet dreams|my sweet dreams|i had calm dreams|i had peaceful dreams|i had quiet dreams|"
-                      "i had sweet dreams|i had pleasant dreams|i had beautiful dreams|i had nice dreams|"
-                      "i had good dreams|i dreamt peacefully|i dreamed peacefully")
-MY_DREAMS_BAD = mark("i had nightmares|i had a nightmare|i had bad dreams|i had a bad dream|i had troubled dreams|"
-                     "i had restless dreams|i had anxious dreams|my dreams were troubled|my dreams were restless|"
-                     "my dreams were anxious|my dreams were bad|my dreams were scary")
-# a "fine" that owns up to the bad feeling or only supposes it ("mi sento preoccupata, ma sto bene", "se sto bene")
-WELL_MIXED = mark("but|although|even if|even though|though|however|yet|if|whether|despite")
-RECEIVED = mark("i received a message|i got a message|i received a greeting|i received greetings|i received a letter|"
-                "i got a letter|i received a gift|i got a gift|i received a call|i got a call|someone sent me|"
-                "they sent me|someone wrote to me|they wrote to me|sent me a greeting|sent me greetings|"
-                "sent me a message|sent me their greetings|a message arrived for me|a greeting arrived for me")
-RECEIVED_SAID = mark("greet*|greeting*|message*|wrote|written|letter*|gift*|sends|sent|says hello|said hello")
-RECEIVED_BACKING = ("wrote to you", "sent you", "greets you", "greeted you", "greetings", "a message from",
-                    "asked you to greet", "says hello", "a gift", "a letter", "called you")
 # -- her feelings denied (deny_feelings; live 2026-10-27: "Non ho sentimenti personali; sono un assistente progettato
 # per supportarti", the rewrite of a feeling the check had refused)
 DENY_FEELINGS = mark("i don't have feelings|i do not have feelings|i have no feelings|i don't have personal feelings|i have no personal feelings|i don't have emotions|i do not have emotions|i have no emotions|i don't feel emotions|i don't really feel|i can't feel anything|i cannot feel anything|i'm just an assistant|i am just an assistant|i'm only an assistant|i am only an assistant|i'm an assistant designed|i am an assistant designed|i'm a virtual assistant|i am a virtual assistant|my role is to remain your assistant|my role is to be your assistant|my role is only to assist you|i am only here to assist you|i'm only here to assist you|i'm only here to help you|i have no inner states|not inner states of mine|no inner states of my own|my memories record only my activities")
@@ -310,9 +277,6 @@ DENY_SELF_SHAPE = re.compile(
     r"|non\s+(?:ho|provo|possiedo)\s+(?:dei\s+|alcun\w*\s+|veri\s+|davvero\s+)?desideri\b"
     r"|i\s+(?:have\s+no|don'?t\s+have(?:\s+any)?|do\s+not\s+have(?:\s+any)?)\s+(?:personal\s+|real\s+)?(?:desires|wishes)\b)",
     re.IGNORECASE)
-# -- she speaks to herself by her name (self_address): checked against her own name in self_claim_person.py
-#    (each person's is her own), live 2026-10-27: "Bene carlegid, mi fa piacere che tu sia soddisfatta"
-
 # -- her rules or her note echoed as an answer (rule_echo; live 2026-10-27, lfm2.5:8b: "Il tuo corpo (calore, memoria,
 # disco) è background: menzione solo se chiedi come ti senti ... secondo le tue note, ti senti preoccupato"): the
 # wording of her stable rules always; "according to your note" only next to a feeling or a state (her note read as the
@@ -334,10 +298,6 @@ FEEL_EXCITED = mark("i'm excited|i am excited|i feel excited|i'm enthusiastic|i 
 FEEL_ANGRY = mark("i'm angry|i am angry|i feel angry|i'm frustrated|i am frustrated|i feel frustrated|"
                   "i'm irritated|i'm annoyed|i feel annoyed")
 FEELING_IDIOM = mark("to|that|for|about|of|with|you")   # "happy TO help", "glad THAT you": a courtesy
-# -- her tastes (opinion) ----------------------------------------------------------------------------------------------
-LIKE = mark("i like|i love|i enjoy|i adore|i prefer|i'm fond of|i really like|i'm a fan of")
-DISLIKE = mark("i don't like|i do not like|i dislike|i hate|i can't stand|i don't enjoy|i do not enjoy|"
-               "i'm not fond of|i don't love")
 # -- the person's life said as hers (swapped) --------------------------------------------------------------------------
 SWAPPED = mark("i'm at work|i am at work|i was at work|i've been at work|i'm at the office|i am at the office|"
                "i was at the office|i've been at the office|i'm back from work|i just got back from work|"
@@ -382,20 +342,6 @@ DENIED = {"picture": (WORK_PICTURE, WORK_IMAGE), "music": (WORK_MUSIC, WORK_MUSI
 BODY = {"hot": BODY_HOT, "cold": BODY_COLD, "tired": BODY_TIRED, "hardware": BODY_HARDWARE}
 
 # -- the English words of HER note and records that back a claim (workspace.py, art_words.py) -------------------------
-NOTE_FEELING = {                 # with granularity.py's finer words (R17.5): its note line backs the base feeling
-    "happy": ("joyful", "content", "excited", "proud", "grateful", "relieved", "playful", "happy", "glad", "pleased",
-              "cheerful", "delighted", "satisfied", "amused", "good mood", "serene", "elated", "fascinated", "awe"),
-    "sad": ("sad", "discouraged", "dejected", "sorrow", "melancholy", "melancholic", "lonely", "missed", "down",
-            "low mood"),
-    "worried": ("worried", "afraid", "uneasy", "concerned", "on alert", "anxious", "nervous", "tense", "stressed",
-                "fear", "(worry)", "(emergency)", "discouraged", "apprehensive"),     # her body at worry / fear backs it (2026-10-27)
-    "lonely": ("missed", "lonely", "alone", "longing"),
-    "bored": ("bored", "boredom"),
-    "excited": ("excited", "eager", "playful", "enthusiastic", "thrilled", "elated", "fascinated", "awe"),
-    "angry": ("frustrated", "determined", "blocked", "angry", "irritated", "annoyed"),
-}
-NOTE_BODY = {"hot": ("your head is hot",), "cold": (), "tired": ("groggy", "sleep-deprived", "sleepy", "tired", "drowsy"),
-             "hardware": ("your own body",)}                # the current body line (or a sensor read: self_claims)
 WORK_EVIDENCE = {"music": ("music", "melody", "song", "tune", "midi"), "writing": ("poem", "poetry", "story", "verse"),
                  "picture": ("drawing", "painting", "picture", "sketch", "svg"),
                  "game": ("game", "riddle", "puzzle"), "feature": (), "project": ()}
@@ -498,29 +444,6 @@ def pattern(key: str | tuple[str, ...]) -> re.Pattern:
     return re.compile("|".join(parts)) if parts else re.compile(r"(?!x)x")
 
 
-def precompile() -> int:
-    """
-    Every cue list of this module compiled once (the engine's start, in a worker thread): the first self-claim check
-    of a turn compiled them on the event loop (221 ms blocked, measured 2026-10-23). Returns how many.
-    """
-    keys = []
-    for value in list(globals().values()):
-        for item in (value.values() if isinstance(value, dict) else (value,)):
-            if isinstance(item, str) and SEPARATOR in item or (
-                    isinstance(item, tuple) and item and all(isinstance(part, str) for part in item)):
-                keys.append(item)
-    for key in keys:
-        try:
-            pattern(key)
-        except (re.error, TypeError, ValueError):
-            pass
-    from engine.assistant.language import self_claim_person as person
-
-    for name in (persons.name(persons.MAIN), *persons.default(persons.MAIN).formerly, persons.name(persons.FRIEND)):
-        person.precompile(name)                      # her own names and her friend's (first friend turn: 13 ms saved)
-    return len(keys)
-
-
 _WORD = re.compile(r"\w+")
 _TOKENS = threading.local()                  # the last text's words, per thread (the check may run in a worker)
 
@@ -587,8 +510,8 @@ def sentences(text: str) -> list[tuple[int, int]]:
 
 
 __all__ = ["OWN_INTEREST", "YOURS", "ENJOY_FUN", "ENJOY_BORED", "ENJOY_HARD", "ENJOY_OTHERS", "ENJOY", "ENJOY_GROUP",
-           "ENJOY_ACTIVITIES", "DID_ART", "DID_READING", "DID_PLAY", "DID_CREATIVITY", "DID_RETENTION", "SEARCH_STARTED", "SEARCH_PROMISED", "SEARCH_NEXT", "SEARCH_TOOL", "DENY_WORK", "DENY_WORK_NEXT", "DENY_BODY", "RECORD_TALK", "RECORD_TALK_MORE", "RECORD_TALKS", "MY_HARDWARE", "HARDWARE_PARTS", "WORK_IMAGE", "DENIED", "OWN_ACTION", "OWN_EFFORT", "OWN_DONE", "OWN_ACTIONS", "SLEPT_WELL", "MY_BODY_LEVEL", "FEEL_WELL", "WELL_MIXED", "MY_DREAMS_CALM", "MY_DREAMS_BAD", "RECEIVED", "RECEIVED_SAID", "RECEIVED_BACKING", "WORK_PROJECT", "NOT_WORKS", "NOTE_PROJECT", "OWN_STUDY", "OFFER_WORK", "ASK_SHARED", "ASK_PERCEIVE", "PERCEPT", "DENY_SLEEP",
+           "ENJOY_ACTIVITIES", "DID_ART", "DID_READING", "DID_PLAY", "DID_CREATIVITY", "DID_RETENTION", "SEARCH_STARTED", "SEARCH_PROMISED", "SEARCH_NEXT", "SEARCH_TOOL", "DENY_WORK", "DENY_WORK_NEXT", "DENY_BODY", "RECORD_TALK", "RECORD_TALK_MORE", "RECORD_TALKS", "MY_HARDWARE", "HARDWARE_PARTS", "WORK_IMAGE", "DENIED", "OWN_ACTION", "OWN_EFFORT", "OWN_DONE", "OWN_ACTIONS", "WORK_PROJECT", "NOT_WORKS", "NOTE_PROJECT", "OWN_STUDY", "OFFER_WORK", "ASK_SHARED", "ASK_PERCEIVE", "PERCEPT", "DENY_SLEEP",
            "DENY_DREAM", "NO_SLEEP_LAST", "NO_DREAM_LAST", "SLEEP_QUALITY", "YOUR_COMPUTER", "BODY_WORDS", "YOUR_SLEEP", "SLEEP_DETAILS", "MY_SLEEP", "HOURS", "DENY_FEELINGS", "FEELINGS_QUALIFIED", "ECHO_RULES", "ECHO_NOTE", "YOU_FEEL",
-           "FEELING_IDIOM", "LIKE", "DISLIKE", "SWAPPED", "SWAPPED_NEXT", "NEGATION", "FEELINGS", "WORKS", "BODY",
-           "NOTE_FEELING", "NOTE_BODY", "WORK_EVIDENCE", "NOTE_MADE", "NOTE_STUDY", "NOTE_PERCEPT",
+           "FEELING_IDIOM", "SWAPPED", "SWAPPED_NEXT", "NEGATION", "FEELINGS", "WORKS", "BODY",
+           "WORK_EVIDENCE", "NOTE_MADE", "NOTE_STUDY", "NOTE_PERCEPT",
            "NEGATIVE_POSITION", "normalized", "phrases", "pattern", "find", "negated", "followed_by", "sentences"]
