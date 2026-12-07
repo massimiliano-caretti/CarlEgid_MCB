@@ -8,7 +8,7 @@ looked at the PNG its script made, because neither message named a picture or a 
 
   follow_up(text)                         a short message that works on the task: run it, show it, fix or change it,
                                           the file / the image / the script, "again", "more snow"
-  carried(previous, text, turns, person)  the request the task began with when `text` is a follow-up and so is every
+  carried(previous, text, turns)          the request the task began with when `text` is a follow-up and so is every
                                           user message back to a program request at most `turns` messages ago (a chain
                                           of follow-ups); None otherwise: an ordinary turn stays ordinary
   wants_result(text)                      the request asks for a RESULT made by the program (make / draw / build /
@@ -87,13 +87,13 @@ def follow_up(text: str) -> bool:
     return bool(text.strip()) and len(WORD.findall(text)) <= FOLLOW_UP_WORDS and bool(FOLLOW_UP.search(text))
 
 
-def carried(previous: list[str], text: str, turns: int = 3, person: bool = False) -> str | None:
+def carried(previous: list[str], text: str, turns: int = 3) -> str | None:
     """The program request the task began with (oldest last in `previous`: the user's earlier messages, oldest first),
     when `text` and every message after that request are follow-ups; None otherwise."""
     if not follow_up(text):
         return None
     for earlier in list(previous)[::-1][:max(0, int(turns))]:
-        if is_program_request(earlier, person=person):
+        if is_program_request(earlier):
             return earlier
         if not follow_up(earlier):
             return None

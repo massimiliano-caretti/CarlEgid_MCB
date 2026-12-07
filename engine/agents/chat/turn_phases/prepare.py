@@ -27,7 +27,7 @@ from engine.coding.remote import binding as remote_binding
 from engine.coding.workspace import chat_worktree, scratch
 from engine.coding.turn import conversation_detection
 from engine.coding.workspace.added_folders import extra_roots_for
-from engine.coding.turn.work_talk import coding_request
+from engine.coding.turn.task_detection import is_coding_request
 from engine.coding.turn.program_request import is_program_request
 from engine.coding.turn import program_task
 from engine.agents.custom import turn as custom_turn
@@ -80,10 +80,8 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
             return False
     turn.previous_user_at = runner._last_user_message_time(conversation_id)
     turn.user_text = runner._record_user_message(request, conversation_id)
-    turn.person_talk = runner._person_talk(request)          # before every coding decision of the turn
     runner._mark_turn_start(conversation_id)
-    # person_talk: a personal message cut by a restart is answered at the next start even hours late (auto_resume.py)
-    runner.journal.begin(conversation_id, request.user_id, {**turn_options(request), "person_talk": turn.person_talk},
+    runner.journal.begin(conversation_id, request.user_id, turn_options(request),
                          owner=request, request_text=request.resume_request or None,
                          request_seq=request.resume_request_seq)
     git_head = await asyncio.to_thread(runner._git_head, conversation_id)   # git off the event loop (review 2026-10-29)
@@ -148,7 +146,7 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
         await _timed(turn, "yield_background", yield_background(services, turn.model.name))   # a fine-tuning run gives the VRAM back
         await _timed(turn, "make_room", make_room(services, turn.model.name))   # idle llama-server out, a split chat model whole
     if not remote_model:                                 # ... and no local lane
-        signals = {"coding": coding_request(turn.user_text, person=turn.person_talk),
+        signals = {"coding": is_coding_request(turn.user_text),
                    "project": runner._code_folder(turn.conversation) is not None}
         beside = await beside_lane.reroute(services, turn, request, **signals)   # a parallel slot of the busy model
         on_cpu = not beside and await cpu_lane.reroute(services, turn, request, **signals)
@@ -236,14 +234,11 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
         services, runner.task_store, request, conversation_id, turn.user_text, turn.project_root, turn.plan_turn)) \
         if turn.model.has_tools else None
     turn.conversation_turn = turn.turn_kind is not None and turn.turn_kind.kind == conversation_detection.CONVERSATION
-    # In a person's chat telling one's own work is talk, not a code task (engine/coding/turn/work_talk.py)
     turn.coding_task = turn_classes.coding_of(
-        turn.turn_kind, turn.user_text, turn.project_root is not None, turn.model.has_tools,
-        keyword_rules=lambda text, project_open=False: coding_request(text, project_open, turn.person_talk))
+        turn.turn_kind, turn.user_text, turn.project_root is not None, turn.model.has_tools)
     # Made by writing a program, in any chat (engine/coding/turn/program_request.py): not coding mode; the thinking,
     # the plain-talk rules, the history and the visual check follow it, each behind its own switch
-    turn.program_request = turn.coding_task or (turn.model.has_tools and is_program_request(turn.user_text,
-                                                                                             turn.person_talk))
+    turn.program_request = turn.coding_task or (turn.model.has_tools and is_program_request(turn.user_text))
     turn.program_origin = turn.user_text if turn.program_request else _program_follow_up(turn)
     turn.program_request = turn.program_request or bool(turn.program_origin)
     _tell_request_kind(turn)                            # INF-6: n-gram speculation per turn kind (off: nothing)
@@ -312,7 +307,7 @@ def _program_effort(turn: TurnState, request) -> None:
         return
     if not getattr(turn.services.settings.agent, "program_request_min_effort", True):
         return
-    if not (is_program_request(turn.user_text, turn.person_talk) or _program_follow_up(turn, need_tools=False)):
+    if not (is_program_request(turn.user_text) or _program_follow_up(turn, need_tools=False)):
         return
     request.effort = "normal"
     if turn.recorder is not None:
@@ -350,8 +345,7 @@ def _program_follow_up(turn: TurnState, need_tools: bool = True) -> str:
         return ""
     if said and said[-1].strip() == turn.user_text.strip():
         said = said[:-1]                                # the message of this turn itself
-    return program_task.carried(said, turn.user_text, int(getattr(agent, "program_request_follow_up_turns", 3)),
-                                turn.person_talk) or ""
+    return program_task.carried(said, turn.user_text, int(getattr(agent, "program_request_follow_up_turns", 3))) or ""
 
 
 async def _slash_invocation(runner: "ChatRunner", turn: TurnState):

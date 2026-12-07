@@ -77,7 +77,6 @@ class TurnState:
     coding_task: bool = False
     program_request: bool = False            # made by writing a program (engine/coding/turn/program_request.py)
     program_origin: str = ""                 # the request the program task began with (coding/turn/program_task.py)
-    person_talk: bool = False                # a person answers as herself (engine/coding/turn/work_talk.py)
     lean: bool = False
 
     # tool selection: the turn's tools and the independent lookups that ran with them
