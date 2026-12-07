@@ -413,6 +413,7 @@ async def attach_delivery_report(services: TurnReview, loop, context, user_text:
             report["proof"] = await asyncio.to_thread(proof_block.check, proof, _report_root(context))
             if recorder is not None:
                 recorder.set_part("proof", report["proof"])
+                recorder.set_part("proof_root", str(_report_root(context) or ""))   # read again by the Run API
         from engine.agents.review.coordinator import attach_card
         await attach_card(services, context.conversation_id, report, emit)
         if recorder is not None:

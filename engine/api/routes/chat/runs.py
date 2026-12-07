@@ -38,6 +38,7 @@ from pydantic import BaseModel, ValidationError
 from engine.agents.runs import task_store as runs
 from engine.agents.chat.runner import ChatAccessError, ChatRunner, ChatTurnRequest
 from engine.agents.runs import phase_split
+from engine.coding.verification import proof as proof_block
 from engine.agents.runs.turn_trace import normalize_mode, read_records, trace_file, traces_in_window, traces_root
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation, require_owner
 from engine.security.auth.access_policy import Access
@@ -416,6 +417,11 @@ def _view_or_404(services: ChatAgenda, conversation_id: str, run_id: str) -> dic
     return view
 
 
+async def _served(services: ChatAgenda, conversation_id: str, run_id: str) -> dict:
+    """The Run view with its proof checked against the files NOW (CA-3: a later edit never keeps the old green)."""
+    return await asyncio.to_thread(proof_block.served_view, _view_or_404(services, conversation_id, run_id))
+
+
 def _download(data: Any, filename: str) -> JSONResponse:
     return JSONResponse(content=json.loads(json.dumps(data, default=str)),
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
@@ -486,21 +492,21 @@ async def run_of_message(conversation_id: str, message_id: str, access: Access =
     run_id = run_id_for_message(services, conversation_id, message_id)
     if run_id is None:
         raise HTTPException(status_code=404, detail=msg("Run not found"))
-    return _view_or_404(services, conversation_id, run_id)
+    return await _served(services, conversation_id, run_id)
 
 
 @router.get("/{conversation_id}/run/{run_id}", **typed(RunView))
 async def run_route(conversation_id: str, run_id: str, access: Access = Depends(get_access),
                     services: ChatAgenda = Depends(get_services)):
     owned_conversation(services, conversation_id, access.user_id)
-    return _view_or_404(services, conversation_id, run_id)
+    return await _served(services, conversation_id, run_id)
 
 
 @router.get("/{conversation_id}/run/{run_id}/export")
 async def export_run(conversation_id: str, run_id: str, access: Access = Depends(get_access),
                      services: ChatAgenda = Depends(get_services)):
     owned_conversation(services, conversation_id, access.user_id)
-    return _download(_view_or_404(services, conversation_id, run_id), f"run_{run_id[:16]}.json")
+    return _download(await _served(services, conversation_id, run_id), f"run_{run_id[:16]}.json")
 
 
 @router.get("/{conversation_id}/run/{run_id}/bundle")
@@ -510,7 +516,7 @@ async def diagnostic_bundle(conversation_id: str, run_id: str, access: Access = 
     from engine.coding.verification.security.secret_scan import mask_secrets
 
     owned_conversation(services, conversation_id, access.user_id)
-    view = _view_or_404(services, conversation_id, run_id)
+    view = await _served(services, conversation_id, run_id)
     bundle = {"carlegid": "diagnostic bundle", "conversation_id": conversation_id, "generated_at": utc_now_iso(), **view}
     masked, hits = mask_secrets(json.dumps(bundle, ensure_ascii=False, default=str))
     data = json.loads(masked)

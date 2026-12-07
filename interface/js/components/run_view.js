@@ -158,7 +158,8 @@ export async function openRunView(context, { conversationId, messageId, runId })
     return el("label.run-filter", {}, [box, ` ${t(label)} (${count})`]);
   }));
   draw();
-  body.replaceChildren(...[header, renderTurnPhases(data.phases), stateSection(data.state || {}), filters, list].filter(Boolean));
+  const proof = data.proof ? cardSection(t("Proof"), proofRows(data.proof)) : null;    // checked again by this read
+  body.replaceChildren(...[header, renderTurnPhases(data.phases), proof, stateSection(data.state || {}), filters, list].filter(Boolean));
 
   const download = (path) => window.open(client.withToken(client.url(path)), "_blank");
   footer.append(
@@ -231,15 +232,23 @@ export function renderRepositories(repos) {
   return [el("div.verification-row.muted", { text: t("Click a line to comment on it; the comments go with your next message.") }), ...rows];
 }
 
-/** CA-3: the proof of the turn and whether the files are still the ones the checks ran on. */
+/**
+ * CA-3: the proof of the turn and whether the files are still the ones the checks ran on. Only a proof the Run API
+ * checked again when it was read (rechecked) may say "as they are now"; the chat card's copy is the delivery's.
+ */
 function proofRows(proof) {
   if (!proof) return [];
   const tree = String(proof.tree || "").replace(/^(git|files):/, "").slice(0, 10);
+  const unknown = proof.rechecked && proof.delivered_state === "current"
+    ? t("The checks matched the files at delivery; whether they still do cannot be told now")
+    : t("Which files the checks ran on cannot be told for this folder");
   const state = proof.state === "current"
-    ? el("div.verification-row.ok", { text: t("The checks ran on the files as they are now ({tree})", { tree }) })
+    ? el("div.verification-row.ok", { text: proof.rechecked
+      ? t("The checks ran on the files as they are now ({tree})", { tree })
+      : t("At delivery the checks ran on these files ({tree}): Run details checks them again now", { tree }) })
     : proof.state === "stale"
       ? el("div.verification-row.warn", { text: t("The files changed after the checks: run the tests again before accepting") })
-      : el("div.verification-row.muted", { text: t("Which files the checks ran on cannot be told for this folder") });
+      : el("div.verification-row.muted", { text: unknown });
   const redGreen = proof.red_green || {};
   return [state,
     ...(proof.commands || []).filter((row) => row.after_last_edit).map((row) => el(`div.verification-row${row.exit_code === 0 && !row.failed ? ".ok" : row.failed || row.timed_out ? ".bad" : ""}`, {}, [

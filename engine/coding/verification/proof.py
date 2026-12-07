@@ -16,6 +16,11 @@ tree, so a reader (the delivery report, the run API, the CLI, the SDK) can tell 
                          pre_existing, unchecked (skipped steps, uncovered lines, unmet requirements)
   check(proof, root)     the proof with "state": current (the tree is the one proven), stale (it changed since),
                          unknown (no identity to compare)
+  recheck(proof, root)   the same comparison when the proof is READ (the Run API, the IDE, the CLI, the SDK): the state
+                         at delivery stays in "delivered_state", "state" is the tree now, "rechecked" marks it. A file
+                         edited after the turn (by hand, by a partial accept, by a later turn) no longer inherits the
+                         green of the delivered tree. The root comes from the run part "proof_root", never served.
+  served_view(view)      the Run view with its proofs (view, report, state) rechecked and "proof_root" dropped
 """
 
 from __future__ import annotations
@@ -150,6 +155,35 @@ def check(proof: dict, root: Path | str | None) -> dict:
     return checked
 
 
+def recheck(proof: dict | None, root: Path | str | None) -> dict | None:
+    """The proof as it stands now (see the module docstring); no root (a run recorded before 0622) = unknown."""
+    if not proof:
+        return proof
+    checked = dict(proof)
+    checked["delivered_state"] = proof.get("delivered_state") or proof.get("state") or UNKNOWN
+    before = proof.get("tree") or ""
+    now = tree_id(root) if before and root and Path(root).is_dir() else ""
+    checked["state"] = UNKNOWN if not (before and now) else CURRENT if now == before else STALE
+    checked["checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    checked["rechecked"] = True
+    return checked
+
+
+def served_view(view: dict) -> dict:
+    """The Run view with every copy of the proof rechecked once against the tree now (git: call it off the loop)."""
+    state = dict(view.get("state") or {})
+    root = state.pop("proof_root", None)
+    proof = recheck(view.get("proof"), root)
+    if proof and state.get("proof"):
+        state["proof"] = proof
+    report = view.get("report")
+    if proof and isinstance(report, dict) and report.get("proof"):
+        report = {**report, "proof": proof}
+        if isinstance(state.get("report"), dict):
+            state["report"] = report
+    return {**view, "state": state, "proof": proof, "report": report}
+
+
 async def attach_to_card(card: dict, session: Any, context: Any, loop: Any) -> None:
     """The coordinator's step: card["proof"] built off the event loop, and the run part "proof"; a failure leaves the
     card as it was (the proof is an extra)."""
@@ -161,6 +195,7 @@ async def attach_to_card(card: dict, session: Any, context: Any, loop: Any) -> N
     recorder = getattr(loop, "task_recorder", None)
     if recorder is not None and card.get("proof"):
         recorder.set_part("proof", card["proof"])
+        recorder.set_part("proof_root", str(root) if root else "")
 
 
-__all__ = ["CURRENT", "STALE", "UNKNOWN", "attach_to_card", "build", "check", "tree_id"]
+__all__ = ["CURRENT", "STALE", "UNKNOWN", "attach_to_card", "build", "check", "recheck", "served_view", "tree_id"]
