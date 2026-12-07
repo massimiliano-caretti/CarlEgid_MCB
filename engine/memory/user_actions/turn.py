@@ -22,6 +22,7 @@ from engine.memory.user_actions.store import (
 )
 from engine.memory.user_actions.detect import detect_handoffs, is_remind_request, is_todo_question
 from engine.memory.user_actions.probes import KINDS, probe
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 if TYPE_CHECKING:
     from engine.memory.user_actions.store import UserActionStore
@@ -125,7 +126,7 @@ async def after_turn(services: ChatMemory, conversation_id: str, user_id: str | 
         return []                                      # the model recorded the items itself (with their cards)
     store = user_action_store(services)
     remind = is_remind_request(user_text)
-    messages = services.conversations.list_messages(conversation_id)
+    messages = chat_messages(services, conversation_id)
     last_assistant = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
     handoffs = detect_handoffs(final_text)
     source_message = last_assistant

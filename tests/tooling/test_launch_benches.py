@@ -105,6 +105,36 @@ def test_a_failure_is_classified_by_what_the_turn_did(tmp_path):
     assert area_paths.classify(False, area, called, False) == "wrong result"
 
 
+def test_a_budget_stops_the_rounds_and_a_short_run_is_a_pilot():
+    assert area_paths.round_fits(0, 0, 60) and area_paths.round_fits(10_000, 0, 60)     # the first round always runs
+    assert area_paths.round_fits(5_000, 3, 0)                                           # no budget
+    assert area_paths.round_fits(600, 3, 900) and not area_paths.round_fits(700, 3, 900)
+    assert area_paths.run_name("full", "qwen3.5:4b", 20, 20, "20261201-0600") == "full-qwen3.5-4b-20261201-0600"
+    assert area_paths.run_name("full", "qwen3.5:4b", 7, 20, "20261201-0600").endswith("-pilot")
+    assert area_paths.run_name("full", "m", 7, 20, "x", named="mine") == "mine-pilot"      # --run is marked too
+    assert area_paths.run_name("full", "m", 20, 20, "x", named="mine") == "mine"
+
+
+def test_a_folder_the_engine_refuses_is_found_before_any_model_runs(tmp_path):
+    import httpx
+
+    seen = []
+
+    def engine(refuse: bool):
+        def handle(request: httpx.Request) -> httpx.Response:
+            seen.append(request.method)
+            if request.method == "POST":
+                return httpx.Response(200, json={"id": "c1"})
+            if request.method == "PATCH" and refuse:
+                return httpx.Response(400, json={"detail": "Hidden folders cannot be opened as a project"})
+            return httpx.Response(200, json={})
+        return httpx.Client(transport=httpx.MockTransport(handle))
+
+    assert area_paths.folder_refused(engine(False), tmp_path) == ""
+    assert "Hidden folders" in area_paths.folder_refused(engine(True), tmp_path)
+    assert seen.count("DELETE") == 2                                     # the probe chat never stays
+
+
 def test_the_benches_talk_to_the_https_engine_with_its_own_authority():
     chosen = {"CARLEGID_ENGINE", "CARLEGID_ENGINE_URL", "CARLEGID_CONFIG"} & set(__import__("os").environ)
     assert whole_request_bench.ENGINE.startswith("https://") or chosen

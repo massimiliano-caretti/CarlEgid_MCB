@@ -35,6 +35,17 @@ CreateTaskResult to a client that did not include the extension capability on it
                  these methods from a request that does not declare the extension: -32021 (Missing Required Client
                  Capability) with data.requiredCapabilities.
 
+ask_agent (engine/integrations/mcp_agents.py, 2026-12-01) is the second job tool: its mcp_job names no operation
+(every call that answers a job handle is a task) and a `background` argument, which the CLI sets to true itself
+(engine_arguments) when the request declares the extension and the client did not set it; the agent then runs in the
+engine's background and the call answers at once with its handle (aaj_...). tasks/get calls ask_agent_status and
+tasks/cancel ask_agent_stop, both with {"handle"} alone (an empty operation in the jobs table). Their status row
+carries `task_state` (working, completed, failed, cancelled), read first by task_status(), so the agent's own
+`status` (COMPLETE, PARTIAL, ...) stays the agent's: failed -> completed with an isError result, as for a job above.
+The result of a completed task is the status call's CallToolResult: the agent's result as ask_agent gives it
+(structuredContent: agent, status, report, files, refused, plus the task fields). The jobs live in the engine
+process: an engine restart forgets them (tasks/get: Task not found).
+
 Progress notifications are never sent: a call here is open only for an instant, and the task's own status is the
 progress (2026-07-28 has no session to notify outside a call). A dialog the engine raises inside a status call (an
 owner policy "ask" on finetune_read) is denied. Pending confirmations live in this process only: when it ends, the
@@ -60,6 +71,7 @@ TASK_METHODS = ("tasks/get", "tasks/update", "tasks/cancel")
 POLL_INTERVAL_MS = 5000
 ISO = "%Y-%m-%dT%H:%M:%SZ"
 ACTIVE = ("waiting", "running", "paused", "starting")
+TASK_STATES = ("working", "completed", "failed", "cancelled")     # a status row's own task_state (ask_agent)
 ERRORED = ("failed", "refused")
 FIRST_EVENT_S = 5.0                 # how long tasks/cancel waits for the stop call's dialog or result
 
@@ -77,12 +89,21 @@ def declares_tasks(capabilities: dict) -> bool:
     return isinstance(extensions, dict) and isinstance(extensions.get(TASKS_EXTENSION), dict)
 
 
+def target_arguments(target: dict, task_id: str) -> dict:
+    """The arguments of a status / cancel call: {"operation", "args": {"handle"}}, or {"handle"} without operation."""
+    operation = str(target.get("operation") or "")
+    return {"operation": operation, "args": {"handle": task_id}} if operation else {"handle": task_id}
+
+
 def _now() -> str:
     return time.strftime(ISO, time.gmtime())
 
 
 def task_status(structured: dict) -> str:
     """The task status of a job's status row (module docstring)."""
+    state = structured.get("task_state")
+    if state in TASK_STATES:                       # the row says it: the job's own `status` is not read
+        return "completed" if state == "failed" else str(state)
     status = str(structured.get("status") or "")
     if status in ACTIVE:
         return "working"
@@ -110,13 +131,26 @@ class TaskBridge:
 
     # -- tools/call -> CreateTaskResult -------------------------------------------
 
+    def engine_arguments(self, name: str, arguments: dict, capabilities: dict) -> dict:
+        """
+        The arguments a call sends to the engine: for a job tool with a `background` argument (ask_agent) and a
+        request that declares the extension, that argument set to true unless the client set it (module docstring).
+        """
+        if not declares_tasks(capabilities):
+            return arguments
+        flag = (self.jobs().get(name) or {}).get("background")
+        if not isinstance(flag, str) or not flag or flag in arguments:
+            return arguments
+        return {**arguments, flag: True}
+
     def as_task(self, name: str, arguments: dict, event: dict | None, capabilities: dict) -> dict | None:
         """The CreateTaskResult of a call that started a job, None for every other call (an ordinary result)."""
         if event is None or not event.get("ok") or not declares_tasks(capabilities):
             return None
         job = self.jobs().get(name)
         handle = (event.get("job") or {}).get("job")
-        if not job or str(arguments.get("operation") or "") not in job.get("operations", ()) or not handle:
+        operations = job.get("operations") if job else None
+        if not job or not handle or (operations and str(arguments.get("operation") or "") not in operations):
             return None
         info = event["job"]
         structured = event.get("structured") or {}
@@ -124,7 +158,8 @@ class TaskBridge:
         from carlegid_cli.mcp_modern import META_SERVER_INFO, SERVER_INFO
 
         return {"resultType": "task", "taskId": handle, "status": "working",
-                "statusMessage": str(record.get("progress") or structured.get("when") or "started"),
+                "statusMessage": str(record.get("progress") or structured.get("progress") or structured.get("when")
+                                     or "started"),
                 "createdAt": str(info.get("issued_at") or _now()), "lastUpdatedAt": _now(),
                 "ttlMs": int(info.get("ttl_s") or 0) * 1000 or None, "pollIntervalMs": POLL_INTERVAL_MS,
                 "_meta": {META_SERVER_INFO: dict(SERVER_INFO)}}
@@ -168,7 +203,7 @@ class TaskBridge:
             if task_id in self._pending:
                 return                                     # a stop already waits for its confirmation
         body = {"conversation_id": self.era._conversation(info), "name": target["tool"],
-                "arguments": {"operation": target["operation"], "args": {"handle": task_id}}}
+                "arguments": target_arguments(target, task_id)}
         stream = BackgroundStream(self.era.server.client.stream_chat(body, path="/api/mcp-serve/call"))
         from carlegid_cli.mcp_modern import elicitation_allowed
 
@@ -263,7 +298,7 @@ class TaskBridge:
     def _call(self, target: dict, task_id: str, info: dict) -> dict:
         """One engine call (status or cancel) in the modern chat; a dialog it raises is denied (docstring)."""
         body = {"conversation_id": self.era._conversation(info), "name": target["tool"],
-                "arguments": {"operation": target["operation"], "args": {"handle": task_id}}}
+                "arguments": target_arguments(target, task_id)}
         result: dict = {}
         try:
             for event in self.era.server.client.stream_chat(body, path="/api/mcp-serve/call"):
@@ -296,7 +331,9 @@ class TaskBridge:
             task["inputRequests"] = self._input_requests(pending)
         if status == "completed":
             result = self.era.server._call_result(status_call, "2026-07-28")
-            if str(structured.get("status") or "") in ERRORED:
-                result["isError"] = True                   # the job failed: a tool error, never "failed"
+            state = structured.get("task_state")
+            failed = state == "failed" if state in TASK_STATES else str(structured.get("status") or "") in ERRORED
+            if failed:
+                result["isError"] = True                  # the job failed: a tool error, never "failed"
             task["result"] = result
         return task

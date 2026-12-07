@@ -46,6 +46,7 @@ from pathlib import PurePath
 
 from engine.domains.science.bioinformatics import guide as bio_guide
 from engine.core.service_views import ConversationStorage
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -331,7 +332,7 @@ def wants_notebook(text: str) -> bool:
 def attachment_names(services: ConversationStorage, conversation_id: str) -> list[str]:
     """Names of the files attached to the last user message of the chat (the message of this turn)."""
     try:
-        messages = services.conversations.list_messages(conversation_id)
+        messages = chat_messages(services, conversation_id)
     except Exception:
         return []
     last_user = next((m for m in reversed(messages) if m.get("role") == "user"), None)

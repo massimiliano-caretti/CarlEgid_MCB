@@ -24,6 +24,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from engine.core.platform import spawn
 from engine.coding.workspace.paths import IGNORED_DIRS, display_path, resolve_code_path
 from engine.coding.repo_index import semantic as _semantic
 from engine.tools.files.search_fallback import FILE_TYPES, SearchOptions, python_search, unknown_type_problem
@@ -317,7 +318,7 @@ async def run_search(pattern: str, root: Path, glob: str | None, ignore_case: bo
         return [], unknown_type_problem(options.file_type, ripgrep is not None)
     if ripgrep:
         command = _ripgrep_command(ripgrep, pattern, root, glob, ignore_case, mode, options)
-        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        process = await spawn.start(*command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         try:
             output, errors = await asyncio.wait_for(process.communicate(), timeout=SEARCH_TIMEOUT_S)
         except asyncio.TimeoutError:

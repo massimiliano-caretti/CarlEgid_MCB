@@ -24,6 +24,7 @@ from engine.llm.catalogue.model_registry import runs_locally
 from engine.assistant.style.output_styles import conversation_default_style
 from engine.assistant.style.personas import effective_profile
 from engine.core.service_views import ModelAccess
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ class TurnPreparationMixin:
     def _record_user_message(self, request: ChatTurnRequest, conversation_id: str) -> str:
         """Saves (or reuses) the user message; returns the text of the request."""
         store = self._services.conversations
-        messages = store.list_messages(conversation_id)
+        messages = chat_messages(store, conversation_id)
 
         short_term = self._services.short_term_memory
         if request.edit_message_id:
@@ -226,7 +227,7 @@ class TurnPreparationMixin:
                 logger.info("Router: %s (escalation: %s)", agent_model, cause)
                 return (agent_model, msg("Model chosen: {model} ({reason})", model=agent_model, reason=reason),
                         part(agent_model, reason, escalated=cause))
-        messages = services.conversations.list_messages(conversation_id)
+        messages = chat_messages(services, conversation_id)
         last_user = next((m for m in reversed(messages) if m["role"] == "user"), {})
         previous_assistant = next((m for m in reversed(messages) if m["role"] == "assistant" and m.get("model")), {})
         available = {m.name for m in await services.models.list_models() if runs_locally(m)
@@ -285,7 +286,7 @@ class TurnPreparationMixin:
         if ASKED.search(user_text or ""):
             return ""
         try:
-            last_user = next((m for m in reversed(services.conversations.list_messages(conversation_id))
+            last_user = next((m for m in reversed(chat_messages(services, conversation_id))
                               if m["role"] == "user"), {})
             if any(str(a.get("kind") or "") in ("image", "video", "file") or str(a.get("mime") or "").startswith("image")
                    for a in last_user.get("attachments") or []):
@@ -298,7 +299,7 @@ class TurnPreparationMixin:
     def _previous_answer(self, conversation_id: str) -> str:
         """The last assistant answer before the user's current message ("" when there is none)."""
         try:
-            messages = self._services.conversations.list_messages(conversation_id)
+            messages = chat_messages(self._services, conversation_id)
         except Exception as exc:
             logger.debug("Previous answer not read: %s", exc)
             return ""
@@ -321,7 +322,7 @@ class TurnPreparationMixin:
             return None
         services = self._services
         try:
-            messages = services.conversations.list_messages(conversation["id"])
+            messages = chat_messages(services, conversation["id"])
             last_user = next((m for m in reversed(messages) if m["role"] == "user"), None)
             history = messages[:messages.index(last_user)] if last_user else messages
             project_root = None if request.restricted else self._code_folder(conversation)
@@ -377,7 +378,7 @@ class TurnPreparationMixin:
         return [f for f in files if f and f.get("conversation_id") == conversation_id]
 
     def _last_user_message_time(self, conversation_id: str) -> str | None:
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         last_user = next((m for m in reversed(messages) if m["role"] == "user"), None)
         return last_user["created_at"] if last_user else None
 

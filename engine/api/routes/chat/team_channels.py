@@ -13,18 +13,22 @@ them, chooses their members and reads every one.
                                                       the later ones with after (the page polls it)
     POST   /api/team-channels/{id}/messages           {text, thread?}: a message or a reply; @CarlEgid queues the
                                                       Entity's answer in the thread
+    POST   /api/team-channels/{id}/messages/files     multipart: files (1 to 5, at most 25 MB each), text?, thread?:
+                                                      a message with its files (membership checked before reading)
+    GET    /api/team-channels/{id}/files/{file_id}    a file of the channel, for its members only (?inline=1 shows
+                                                      an image in the page; active documents in a sandbox)
 """
 
 from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.team_channels import TeamChannel, TeamChannelRemoved, TeamChannels, TeamMessage, TeamMessages
-from engine.api.dependencies import get_access, get_services, require_owner
+from engine.api.dependencies import get_access, get_services, read_upload, require_owner
 from engine.assistant import team_channels
 from engine.core.service_views import ConversationStorage
 from engine.security.auth.access_policy import Access
@@ -116,3 +120,42 @@ async def write_message(channel_id: str, body: MessageBody, access: Access = Dep
         return team_channels.post(services, channel_id, access.user_id, access.owner, body.text, body.thread)
     except (team_channels.ChannelProblem, PermissionError) as exc:
         raise _problem(exc) from None
+
+
+@router.post("/{channel_id}/messages/files", **typed(TeamMessage))
+async def write_message_with_files(channel_id: str, files: list[UploadFile] = File(...), text: str = Form(""),
+                                   thread: str | None = Form(None), access: Access = Depends(get_access),
+                                   services: team_channels.ChannelServices = Depends(get_services)):
+    _signed_in(access)
+    try:                                                   # a member of an open channel, before any byte is read
+        await asyncio.to_thread(team_channels.writable, services, channel_id, access.user_id, access.owner)
+        if len(files) > team_channels.MAX_FILES:
+            raise team_channels.ChannelProblem(f"at most {team_channels.MAX_FILES} files in a message")
+    except (team_channels.ChannelProblem, PermissionError) as exc:
+        raise _problem(exc) from None
+    uploads = [(upload.filename or "file", await read_upload(upload, team_channels.MAX_FILE_BYTES)) for upload in files]
+    try:
+        saved = await asyncio.to_thread(team_channels.save_files, services, channel_id, access.user_id, access.owner,
+                                        uploads)
+    except (team_channels.ChannelProblem, PermissionError) as exc:
+        raise _problem(exc) from None
+    try:
+        return team_channels.post(services, channel_id, access.user_id, access.owner, text, thread or None, saved)
+    except (team_channels.ChannelProblem, PermissionError) as exc:
+        await asyncio.to_thread(team_channels.discard_files, saved)
+        raise _problem(exc) from None
+
+
+@router.get("/{channel_id}/files/{file_id}")
+async def read_file(channel_id: str, file_id: str, inline: bool = False, access: Access = Depends(get_access),
+                    services: ConversationStorage = Depends(get_services)):
+    from engine.api.routes.files.files import file_response, preview_network
+
+    _signed_in(access)
+    try:
+        info = await asyncio.to_thread(team_channels.file_of, services, channel_id, file_id, access.user_id,
+                                       access.owner)
+    except (team_channels.ChannelProblem, PermissionError) as exc:
+        raise _problem(exc) from None
+    disposition = "inline" if inline and info.get("kind") in ("image", "audio", "video") else "attachment"
+    return file_response(info, disposition, preview_network(services))

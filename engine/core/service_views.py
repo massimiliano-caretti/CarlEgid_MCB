@@ -515,6 +515,12 @@ class BackgroundWork(ModelAccess, Scheduling, ChatActivity, Protocol):
 
 
 @runtime_checkable
+class AgentJobs(BackgroundWork, PermissionsSandbox, Protocol):
+    """An agent run started in the background for an MCP client: the background work and the sandbox that refuses
+    its dialogs."""
+
+
+@runtime_checkable
 class ChatWake(ConversationStorage, Scheduling, ChatActivity, Protocol):
     """A finished background task waking its chat: the chat, the task, the links and the notices of the open chats."""
 

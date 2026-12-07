@@ -94,7 +94,7 @@ NEVER_OFFERED: dict[str, str] = {
     "deletion_snapshots": "the deletion guard's safety net",
     "model_conversions": "a few bytes of measured conversion speeds (UNS-27): nothing worth freeing",
     **dict.fromkeys(("backups", "trash"), "the backups and the Trash themselves"),
-    **dict.fromkeys(("files", "workspace", "recordings"), "the users' own files and media"),
+    **dict.fromkeys(("files", "workspace", "recordings", "team_channels"), "the users' own files and media"),
     **dict.fromkeys(("models", "history", "steering", "secaudit", "biology", "knowledge_mail", "socialscience",
                      "MCP_W"), "downloaded models, data and programs (a new download needs the owner's OK)"),
     **dict.fromkeys(("checkpoints", "worktrees", "chat_worktrees", "arenas", "forge_bot_worktrees", "environments",

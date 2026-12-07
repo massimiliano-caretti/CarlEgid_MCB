@@ -26,6 +26,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from engine.storage.conversation_store.turn_snapshot import chat_messages
+
 logger = logging.getLogger(__name__)
 
 
@@ -59,7 +61,7 @@ async def replace_earlier(loop: Any, turn: Any) -> list[str]:
         conversation_id = getattr(loop._ctx, "conversation_id", None)
         if not conversation_id:
             return []
-        request, ids = earlier_replies(store.list_messages(conversation_id))
+        request, ids = earlier_replies(chat_messages(store, conversation_id))
         if request is None or not ids:
             return []
         store.hide_earlier_replies(conversation_id, request, ids)

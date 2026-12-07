@@ -574,6 +574,7 @@ SYSTEM_JOBS = {
     "Chat topics for the archive": None, "Temporary chat cleanup": None, "Trash retention": None,
     "Learning from feedback": None, "Nightly batch jobs": None, "To-do reminders": None, "Briefing cards": None,
     "Presence": None,
+    "Update check": None,                     # engine/maintenance: off by default, one GitHub read, WEB button
 }
 
 

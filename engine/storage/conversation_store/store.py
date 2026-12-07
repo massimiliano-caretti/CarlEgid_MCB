@@ -9,7 +9,7 @@ from engine.core.ids import new_id, utc_now_iso
 from engine.storage import space_routing, temporary_chat
 from engine.storage.database import Database
 
-from engine.storage.conversation_store import variants
+from engine.storage.conversation_store.views import MessageViewsMixin, freeze_message
 from engine.storage.conversation_store.rows import (
     CLEARED_BY_EMPTY,
     DEFAULT_TITLE,
@@ -21,11 +21,11 @@ from engine.storage.conversation_store.rows import (
     like_literal,
     logger,
 )
-from engine.storage.conversation_store import rows as _rows_module   # patched names: read at call time
+from engine.storage.conversation_store import rows as _rows_module, variants   # rows' patched names: read at call time
 
 
-class ConversationStore:
-    """CRUD operations on conversations and messages."""
+class ConversationStore(MessageViewsMixin):
+    """CRUD operations on conversations and messages (read-only message views: views.py)."""
 
     def __init__(self, database: Database):
         self._db = database
@@ -222,7 +222,7 @@ class ConversationStore:
             if entry is None:
                 return
             if message and message["conversation_id"] == conversation_id and (not entry or entry[-1]["seq"] < message["seq"]):
-                entry.append(_copy_message(message))
+                entry.append(freeze_message(message))
             else:
                 cache.entries.pop(conversation_id, None)
 
@@ -296,7 +296,7 @@ class ConversationStore:
             cache.check_generation(generation)
             # Cached only if no write happened meanwhile (the rows read could already be stale)
             if cache.writes == writes_before and getattr(self._db, "generation", 0) == generation:
-                cache.entries[conversation_id] = [_copy_message(m) for m in messages]
+                cache.entries[conversation_id] = [freeze_message(m) for m in messages]   # shared by the views
                 while len(cache.entries) > _rows_module.MESSAGE_CACHE_CONVERSATIONS:
                     cache.entries.popitem(last=False)
         return messages

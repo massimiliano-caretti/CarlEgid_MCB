@@ -3,7 +3,8 @@ Engine side of the optional directional steering backend (torch-free).
 
 Steered models are Hugging Face folders (safetensors) registered by the owner in Settings > Steering
 (or steering.models in settings.yaml), each with an optional direction file (.f32 ds4-compatible,
-.npy or .safetensors), its scales and the decoder layers it applies to. They appear in the model selector as "<name>:steered". Only chat calls of these models are
+.npy or .safetensors), its scales and the decoder layers it applies to. They appear in the model selector as "<name>:steered", or under their plain
+name when no direction is set (a fine-tuning run's adapter chatted with as it is, FEAT-3). Only chat calls of these models are
 routed here (OllamaClient.backends); every other model, and everything when no steered model is
 registered, stays on Ollama exactly as before.
 
@@ -51,7 +52,7 @@ from engine.llm.activation_steering.model_files import ModelFolder, ModelFolderE
 
 from engine.llm.activation_steering.backend.models import (
     DEVICES, DURATIONS, PROJECT_ROOT, QUANTIZATIONS, SCALE_LIMIT, SUFFIX, SteeredModel, SteeringError, TOKEN_HEADER,
-    logger, steered_name, _NeverRaised, _chunk, _error_text, _stop_quietly,
+    logger, model_name, plain_name, steered_name, _NeverRaised, _chunk, _error_text, _stop_quietly,
 )
 from engine.llm.activation_steering.backend.worker_process import (
     WorkerProcess, find_worker_python, free_port, _transformers_version, _version,

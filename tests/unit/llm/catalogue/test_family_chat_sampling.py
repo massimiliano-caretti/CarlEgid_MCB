@@ -62,6 +62,19 @@ def test_on_never_replaces_what_the_profile_or_the_modelfile_set():
     assert C.fill(full, model("llama3.1:8b"), settings("on"), think=False) is full
 
 
+def test_on_with_llamacpp_serving_fills_the_modelfile_keys_too():
+    # llama-server never reads the Ollama Modelfile: its keys are nobody's, so the card fills them (the profile's
+    # keys still win); with Ollama serving, the Modelfile keeps them as before
+    own = {"temperature": 1.0, "top_k": 20, "top_p": 0.95, "presence_penalty": 1.5}
+    qwen = model("qwen3.5:9b", sampling_defaults=own)
+    assert C.fill({}, qwen, settings("on"), think=False) == {"min_p": 0.0}
+    assert C.fill({}, qwen, settings("on"), think=False, modelfile_applied=False) == {
+        "temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5}
+    assert C.fill({"temperature": 0.2}, qwen, settings("on"), think=True, modelfile_applied=False)["temperature"] == 0.2
+    untouched = {}
+    assert C.fill(untouched, qwen, settings("off"), think=False, modelfile_applied=False) is untouched
+
+
 def test_the_panel_view_shows_both_modes_and_the_kept_keys():
     view = C.panel_view(model("qwen3:8b", sampling_defaults={"top_k": 20}), settings("off"))
     assert view["enabled"] is False and view["family"] == "qwen" and view["model_own"] == {"top_k": 20}

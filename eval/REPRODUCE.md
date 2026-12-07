@@ -35,6 +35,11 @@ commit and model digests; a different machine is fine: the plans' thresholds are
 From a clean checkout, without any model, `python -m pytest tests/tooling/test_reproduce_commands.py` checks that
 every command above exists and that every committed plan has its row.
 
+A result counts for its plan only when it holds the plan's whole sample (`sample.n`). `area_paths.py --budget-min M`
+starts no round that the mean round so far would not finish inside M minutes; a run with fewer rounds than `sample.n`
+is a PILOT: its id ends in `-pilot` and its summary carries `_run: {runs_planned, runs_done, complete: false}`. It
+tells how long the full run takes and where it fails, never whether the plan's threshold is met.
+
 ## Build the package
 
 `python scripts/release/eval_package.py --model NAME=DIGEST` freezes everything a rerun needs into one archive, from

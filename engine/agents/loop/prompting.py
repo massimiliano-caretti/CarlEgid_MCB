@@ -18,6 +18,7 @@ from engine.agents.prompts.prompts import PromptParts
 from engine.core import stream_events
 from engine.core.i18n import msg
 from engine.llm.context.context_builder import estimate_text_tokens, expected_reply_tokens, reply_limit, reply_reserve
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -509,7 +510,7 @@ class PromptMixin:
     def _recent_chat(self) -> tuple[list[dict], list[dict]]:
         """(recent messages before the request of the turn, attachments of the request); empty without a stored chat."""
         try:
-            messages = self._services.conversations.list_messages(self._ctx.conversation_id)
+            messages = chat_messages(self._services, self._ctx.conversation_id)
         except Exception:
             return [], []
         last_user = next((i for i in range(len(messages) - 1, -1, -1) if messages[i].get("role") == "user"), None)

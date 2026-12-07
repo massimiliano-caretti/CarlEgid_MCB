@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from engine.storage.conversation_store.turn_snapshot import chat_messages
+
 GROUPS = {
     "sister": ("sorella", "sister"), "brother": ("fratello", "brother"),
     "mother": ("madre", "mamma", "mother", "mom", "mum"), "father": ("padre", "papà", "babbo", "father", "dad"),
@@ -87,7 +89,7 @@ def note(loop: Any, text: str) -> str:
         return ""
     try:
         conversation = getattr(getattr(loop, "_ctx", None), "conversation_id", None)
-        messages = services.conversations.list_messages(conversation)[-RECENT:] if conversation else []
+        messages = chat_messages(services, conversation)[-RECENT:] if conversation else []
     except Exception:                                   # a help: never a reason to fail the turn
         return ""
     request = clean_user_text(str(getattr(loop, "echo_request", "") or ""))

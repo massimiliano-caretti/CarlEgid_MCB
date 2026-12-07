@@ -22,6 +22,8 @@ from pathlib import Path
 
 import yaml
 
+from engine.core.platform import spawn
+
 DIAGNOSTIC_TIMEOUT_S = 30
 MAX_DIAGNOSTIC_LINES = 15
 # ruff rules that indicate real errors (the same "critical" set used by flake8 in serious projects)
@@ -42,7 +44,7 @@ class DiagnosticsTimeout(Exception):
 
 async def _run(arguments: list[str], cwd: Path) -> tuple[int, str]:
     try:
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(                    # off the loop (PERF1)
             *arguments, cwd=str(cwd), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         )
     except FileNotFoundError as exc:

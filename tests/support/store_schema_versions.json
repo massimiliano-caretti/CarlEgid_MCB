@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 33,
-  "sha256": "b9f41a4b5be8fb70a530c1d531f16816f7519679cdb4af9e2f07c9f9a67c08c1",
+  "version": 34,
+  "sha256": "110a87806b5fc4b9f8515c7e91f8ee6c2ddaeb8def3997171dfd8cfa1f8f152e",
   "schema": [
    "index idx_agent_run_stats_started: CREATE INDEX idx_agent_run_stats_started ON agent_run_stats(started_at, user_id)",
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
@@ -47,6 +47,8 @@
    "index idx_skill_versions_key: CREATE INDEX idx_skill_versions_key ON skill_versions(skill_key, replaced_at)",
    "index idx_skills_user: CREATE INDEX idx_skills_user ON skills(user_id)",
    "index idx_step_notes_conversation: CREATE INDEX idx_step_notes_conversation ON step_notes(conversation_id)",
+   "index idx_team_channel_files_channel: CREATE INDEX idx_team_channel_files_channel ON team_channel_files(channel_id)",
+   "index idx_team_channel_files_message: CREATE INDEX idx_team_channel_files_message ON team_channel_files(message_id)",
    "index idx_team_channel_members_user: CREATE INDEX idx_team_channel_members_user ON team_channel_members(user_id)",
    "index idx_team_channel_messages_channel: CREATE INDEX idx_team_channel_messages_channel ON team_channel_messages(channel_id, parent_id)",
    "index idx_team_channel_messages_parent: CREATE INDEX idx_team_channel_messages_parent ON team_channel_messages(parent_id)",
@@ -118,6 +120,7 @@
    "table skill_versions: actor:TEXT:1:'':0, body:TEXT:1:None:0, description:TEXT:1:None:0, id:TEXT:0:None:1, kind:TEXT:1:None:0, language:TEXT:1:'':0, name:TEXT:1:None:0, path:TEXT:1:'':0, reason:TEXT:1:None:0, replaced_at:TEXT:1:None:0, skill_key:TEXT:1:None:0, text:TEXT:1:'':0, user_id:TEXT:0:None:0, when_to_use:TEXT:1:'':0 | pk:1:id",
    "table skills: code:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, embedding:TEXT:0:None:0, file_path:TEXT:1:None:0, id:TEXT:0:None:1, language:TEXT:1:'python':0, name:TEXT:1:None:0, updated_at:TEXT:1:None:0, use_count:INTEGER:1:0:0, user_id:TEXT:0:None:0, when_to_use:TEXT:1:'':0 | pk:1:id, u:1:name",
    "table step_notes: after_message_id:TEXT:1:None:0, conversation_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:INTEGER:0:None:1, note:TEXT:1:None:0",
+   "table team_channel_files: channel_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, kind:TEXT:0:None:0, message_id:TEXT:1:None:0, mime:TEXT:0:None:0, name:TEXT:1:None:0, path:TEXT:1:None:0, size:INTEGER:1:None:0 | pk:1:id",
    "table team_channel_members: channel_id:TEXT:1:None:1, user_id:TEXT:1:None:2 | pk:1:channel_id+user_id",
    "table team_channel_messages: assistant:INTEGER:1:0:0, channel_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, model:TEXT:0:None:0, parent_id:TEXT:0:None:0, text:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table team_channels: archived:INTEGER:1:0:0, created_at:TEXT:1:None:0, created_by:TEXT:0:None:0, id:TEXT:0:None:1, name:TEXT:1:None:0 | pk:1:id",
@@ -142,8 +145,8 @@
   ]
  },
  "knowledge_index": {
-  "version": 1,
-  "sha256": "29e107776a394b3563594fe1762f23c0415ed61c99ba50f03c069bdf89db86b7",
+  "version": 2,
+  "sha256": "94aed831c9ba50c980b89ed45c40ff6f9e8e73c1ed6f92c4a58a00252877f027",
   "schema": [
    "index idx_knowledge_chunks_file: CREATE INDEX idx_knowledge_chunks_file ON knowledge_chunks(file_id)",
    "index idx_knowledge_chunks_source: CREATE INDEX idx_knowledge_chunks_source ON knowledge_chunks(source_id)",
@@ -156,7 +159,7 @@
    "table knowledge_collection_exclusions: collection_id:TEXT:1:None:1, path:TEXT:1:None:2 | pk:1:collection_id+path",
    "table knowledge_collection_members: added_at:TEXT:1:None:0, collection_id:TEXT:1:None:1, user_id:TEXT:1:None:2 | pk:1:collection_id+user_id",
    "table knowledge_collection_sources: collection_id:TEXT:1:None:1, source_id:TEXT:1:None:2 | pk:1:collection_id+source_id",
-   "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
+   "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, user_id:TEXT:0:None:0, whole_document_limit:INTEGER:0:None:0, whole_small_documents:INTEGER:1:0:0 | pk:1:id",
    "table knowledge_files: author:TEXT:0:None:0, content_hash:TEXT:0:None:0, doc_date:TEXT:0:None:0, extractor:TEXT:0:None:0, id:TEXT:0:None:1, index_version:INTEGER:1:1:0, indexed_at:TEXT:1:None:0, mtime:REAL:1:None:0, ocr_status:TEXT:0:None:0, path:TEXT:1:None:0, quality:TEXT:0:None:0, size:INTEGER:1:None:0, source_id:TEXT:1:None:0, title:TEXT:0:None:0 | pk:1:id",
    "table knowledge_import_reports: detail:TEXT:0:None:0, path:TEXT:1:None:2, source_id:TEXT:1:None:1, status:TEXT:1:None:0, updated_at:TEXT:1:None:0 | pk:1:source_id+path",
    "table knowledge_sources: chunk_count:INTEGER:1:0:0, created_at:TEXT:1:None:0, file_count:INTEGER:1:0:0, id:TEXT:0:None:1, kind:TEXT:0:None:0, last_indexed_at:TEXT:0:None:0, notice:TEXT:0:None:0, path:TEXT:1:None:0, refresh_hours:REAL:0:None:0, remote:TEXT:0:None:0, status:TEXT:1:None:0, sync_enabled:INTEGER:1:1:0, user_id:TEXT:0:None:0 | pk:1:id",

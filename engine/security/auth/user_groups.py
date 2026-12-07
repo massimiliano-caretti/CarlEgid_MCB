@@ -7,6 +7,10 @@ FEAT-19: groups of accounts and what each group may use, set by the owner (Setti
                   tool_group   a group of tools ("web", "documents", "code", ... the tools' `group`); the GENERAL
                                tools and the turn's own controls (find_tools, ask_user, think, load_instructions)
                                are never taken away
+                  collection   a documents collection another account shared (its id): the account's OWN documents
+                               and collections are never limited, only what others share with it; checked where the
+                               collections are listed and searched, with the owner's own share check
+                               (engine/knowledge/index_collections.py collection_gate: discovery and run time)
 The rule, the same for every kind, safe for what exists: an account in no group, or whose groups grant nothing of a
 kind, keeps today's access to that kind (no list = no limit); an account whose groups grant some values of a kind
 may use only the union of them. The owner (an admin account, or this computer with nobody signed in) is never
@@ -16,6 +20,7 @@ before every tool call costs a dictionary lookup.
     allowed(services, user_id, kind)      None = no limit, else the frozenset of allowed values
     tool_refusal(tool, services, user_id) why this account's groups refuse the tool (None = allowed)
     model_gate(services, user_id, model)  the model itself when allowed, else the first allowed one (sorted)
+    collection_allowed(services, user_id, collection)   a collection row this account may use (its own: always)
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from typing import Any
 from engine.core.ids import new_id, utc_now_iso
 from engine.core.service_views import ConversationStorage
 
-KINDS = ("model", "tool_group")
+KINDS = ("model", "tool_group", "collection")
 ALWAYS_TOOL_GROUPS = frozenset({"general"})
 ALWAYS_TOOLS = frozenset({"find_tools", "ask_user", "think", "load_instructions"})   # the turn's own controls
 NAME = re.compile(r"^[\w .'-]{1,60}$", re.UNICODE)
@@ -99,6 +104,21 @@ def model_gate(services: ConversationStorage, user_id: str | None, model: str) -
     if permitted is None or model in permitted:
         return model
     return sorted(permitted)[0]
+
+
+def collection_allowed(services: ConversationStorage, user_id: str | None, collection: dict) -> bool:
+    """A collection shared by another account is usable only when this account's groups list it, or list none."""
+    if collection.get("user_id") == user_id:
+        return True                                      # its own documents are never limited
+    permitted = allowed(services, user_id, "collection")
+    return permitted is None or str(collection.get("id") or "") in permitted
+
+
+def collection_gate(services: ConversationStorage):
+    """The check the knowledge index applies to every shared collection it lists or opens (wired by services)."""
+    def gate(user_id: str | None, collection: dict) -> bool:
+        return collection_allowed(services, user_id, collection)
+    return gate
 
 
 # ------------------------------------------------------------------------------------------------- the owner's edits
@@ -183,5 +203,6 @@ def forget_user(services: ConversationStorage, user_id: str) -> None:
     _changed()
 
 
-__all__ = ["ALWAYS_TOOLS", "ALWAYS_TOOL_GROUPS", "GroupProblem", "KINDS", "account_changed", "allowed", "create",
-           "delete", "forget_user", "listing", "model_gate", "tool_refusal", "update"]
+__all__ = ["ALWAYS_TOOLS", "ALWAYS_TOOL_GROUPS", "GroupProblem", "KINDS", "account_changed", "allowed",
+           "collection_allowed", "collection_gate", "create", "delete", "forget_user", "listing", "model_gate",
+           "tool_refusal", "update"]

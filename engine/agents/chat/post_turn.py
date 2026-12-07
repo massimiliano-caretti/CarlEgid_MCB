@@ -29,6 +29,7 @@ from engine.memory.correction_learner import clean_user_text
 from engine.storage.conversation_store import is_default_title
 from engine.storage.temporary_chat import keeps_nothing
 from engine.tools.orchestration.presentation import automatic_preview
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ class PostTurnMixin:
         caller in a thread (a `git rev-parse` of up to 20 s blocked the event loop here; review 2026-10-29).
         """
         try:
-            messages = self._services.conversations.list_messages(conversation_id)
+            messages = chat_messages(self._services, conversation_id)
             last_user = next((m for m in reversed(messages) if m["role"] == "user"), None)
             options = {**turn_options(request), "verification": request.verification, "think": request.think,
                        "hints": request.hints, "git_head": self._git_head(conversation_id) if git_head is None else git_head}
@@ -183,7 +184,7 @@ class PostTurnMixin:
         self._services.sources.end_turn(conversation_id)
         if not items:
             return
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         last_assistant = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
         if not last_assistant:
             return
@@ -201,7 +202,7 @@ class PostTurnMixin:
         card = evidence_card(registry.take(conversation_id), grounding_summary(grounding_report, documents_only), documents_only)
         if card is None:
             return
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         answer = next((m for m in reversed(messages) if m["role"] == "assistant" and not str(m.get("content") or "").startswith("> **")),
                       None)
         if not answer:
@@ -213,7 +214,7 @@ class PostTurnMixin:
         """Plan mode: the final answer becomes a plan card (approve / edit / discard) attached to it."""
         if not looks_like_plan(final_text):
             return                                       # a question to the user or an error: nothing to approve
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         last_assistant = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
         if not last_assistant:
             return
@@ -228,7 +229,7 @@ class PostTurnMixin:
         preview = automatic_preview(user_text, final_text, loop.tool_outputs)
         if not preview:
             return
-        messages = self._services.conversations.list_messages(conversation_id)
+        messages = chat_messages(self._services, conversation_id)
         last_assistant = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
         if last_assistant:
             self._services.conversations.append_attachment(last_assistant["id"], preview)
@@ -280,7 +281,7 @@ class PostTurnMixin:
             # read in a thread: the chat's messages and notes are a database read (200-280 ms on the loop for a
             # long chat, measured in the loop-stall log 2026-10-26)
             history = await asyncio.to_thread(transcript._history) if hasattr(transcript, "_history") else \
-                await asyncio.to_thread(services.conversations.list_messages, conversation_id)
+                await asyncio.to_thread(chat_messages, services, conversation_id)
             state = builder.window_state(conversation_id, model.name)
             dropped = [m for m in history if m["seq"] < state.cut_seq] if state.initialized else []
             if short_term.needs_update(conversation_id, dropped):

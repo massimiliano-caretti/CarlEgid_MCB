@@ -122,6 +122,8 @@ class KnowledgeSettings:
     grounding_check: bool = True             # document answers: sentences not backed by an excerpt are flagged
     neighbour_chunks: int = 1                # search_documents: chunks before/after each excerpt added while the output fits
     whole_document_chars: int = 32000        # read_document (FEAT-6): characters of one document per call, the rest by `start`
+    whole_small_document_chars: int = 6000   # FEAT-6: a collection's "whole small documents": a document up to this long goes
+    whole_documents_total_chars: int = 24000  # whole into the automatic document context, all of them together at most this
     grounding_regenerate: bool = False       # unsupported sentences found: one more call rewrites the answer (delivered after it)
 
 

@@ -26,7 +26,8 @@ import pytest
 
 from engine.core.settings import SteeringSettings
 from engine.llm.activation_steering import directions as dirfiles
-from engine.llm.activation_steering.backend import SteeredModel, SteeringBackend, find_worker_python, steered_name
+from engine.llm.activation_steering.backend import (SteeredModel, SteeringBackend, find_worker_python, model_name, plain_name,
+                                                    steered_name)
 from engine.llm.activation_steering.chat_format import OutputSplitter, to_template_messages
 from engine.llm.activation_steering.model_files import ModelFolderError, read_model_folder
 from engine.llm.residency.gpu_coordinator import GpuCoordinator
@@ -416,12 +417,45 @@ def test_models_listed_with_badge_source_and_validation(tmp_path):
     async def save_and_delete():
         saved = await backend.save_model({"name": "second", "path": str(tmp_path / "qwen"), "ffn_scale": 0.5})
         names = {m.name for m in backend.models()}
-        deleted = await backend.delete_model("second:steered")
+        deleted = await backend.delete_model("second")
         return saved, names, deleted
 
     saved, names, deleted = asyncio.run(save_and_delete())
-    assert saved.name == "second:steered" and names == {"tiny:steered", "second:steered"} and deleted
+    assert saved.name == "second" and names == {"tiny:steered", "second"} and deleted
     assert json.loads((tmp_path / "data" / "steering_models.json").read_text())["models"] == []
+
+
+def test_plain_model_listed_without_the_steered_suffix(tmp_path):
+    """FEAT-3: no direction = the folder itself, under its plain name; the old ':steered' name still reaches it."""
+    assert model_name("run-7") == "run-7" and model_name("run-7:steered") == "run-7"
+    assert model_name("run-7", "/d.f32") == "run-7:steered" and model_name("run-7:steered", "/d.f32") == "run-7:steered"
+    assert plain_name(" a:steered ") == "a" and plain_name("qwen3:8b") == "qwen3:8b"
+    assert SteeredModel.from_dict({"name": "", "path": "/runs/r1/adapter"}).name == "adapter"
+    folder = str(tmp_path / "qwen")
+    backend, _ = make_backend(tmp_path, models=[])
+    backend._write_store([{"name": "ft:steered", "path": folder}])                       # as stored before G:001.0620
+    backend._reload_models()
+    assert [m.name for m in backend.models()] == ["ft"] and [i.name for i in backend.model_infos()] == ["ft"]
+    assert backend.handles("ft") and backend.handles("ft:steered") and not backend.handles("ft:latest")
+    assert backend.get("ft:steered") is backend.get("ft") and backend.scales("ft:steered")["steered"] is False
+
+    async def edit():
+        both = await backend.save_model({"name": "ft", "path": folder, "direction": str(tmp_path / "dir.f32")},
+                                        previous_name="ft")
+        names = {m.name for m in backend.models()}
+        back = await backend.save_model({"name": "ft:steered", "path": folder}, previous_name="ft:steered")
+        return both.name, names, back.name, {m.name for m in backend.models()}
+
+    steered, names, plain, after = asyncio.run(edit())
+    assert steered == "ft:steered" and names == {"ft:steered"} and plain == "ft" and after == {"ft"}
+    assert asyncio.run(backend.delete_model("ft:steered")) and backend.models() == []      # the old name deletes it
+
+
+def test_plain_name_never_taken_from_another_source():
+    from engine.api.routes.integrations.steering import free_plain_name
+    assert free_plain_name("run-7", {"qwen3:8b"}) == "run-7"
+    assert free_plain_name("qwen3", {"qwen3:latest"}) == "qwen3-hf"
+    assert free_plain_name("moe", {"moe", "moe-hf"}) == "moe-hf2"
 
 
 def test_layers_field_validated_and_sent_to_the_worker(tmp_path):

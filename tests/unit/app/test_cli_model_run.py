@@ -179,3 +179,28 @@ def test_no_ollama_program_and_a_failed_pull_are_errors():
 
 def test_the_ollama_models_folder():
     assert model_run.ollama_models_folder({"OLLAMA_MODELS": str(PROJECT_ROOT)}) == PROJECT_ROOT
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="pseudo-terminals are POSIX")
+def test_tty_prompter_reads_a_real_terminal():
+    """A terminal cannot seek: opened "r+" in text mode it raised, and every consent question was skipped (2026-12-01)."""
+    import os
+
+    from carlegid_cli.turn import tty_prompter
+
+    master, slave = os.openpty()
+    try:
+        prompt = tty_prompter(os.ttyname(slave))
+        assert prompt is not None
+        os.write(master, b"no\n")
+        assert prompt("Download it? Type yes to agree: ").strip() == "no"
+        assert b"Download it?" in os.read(master, 1024)
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_tty_prompter_without_a_terminal_is_none(tmp_path):
+    from carlegid_cli.turn import tty_prompter
+
+    assert tty_prompter(str(tmp_path / "no-such-terminal")) is None

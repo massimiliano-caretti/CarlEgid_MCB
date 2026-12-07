@@ -1,7 +1,7 @@
 """
 Collections of the knowledge index ("Home", "Work", "Papers"...): named groups of sources a chat selects, their
 members and excluded files (a mixin of KnowledgeIndex); the files found by name and their chunks in order for the
-whole-document reading (FEAT-6, whole_document.py).
+whole-document reading, and the small files of a collection that sends them whole (FEAT-6, whole_document.py).
 """
 
 from __future__ import annotations
@@ -11,10 +11,22 @@ from typing import Any
 
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
+from engine.knowledge.text_chunker import OVERLAP_CHARS
+
+# A collection's own limit for its whole small documents (FEAT-6), in characters
+MIN_WHOLE_LIMIT, MAX_WHOLE_LIMIT = 500, 100_000
 
 
 class CollectionsMixin:
     """Collections: named groups of sources, shared with members, with excluded files."""
+
+    # (user id, collection row) -> may this account use this collection another account shared with it: the limit of
+    # its groups (FEAT-19, engine/security/auth/user_groups.collection_gate, wired by services). None: no limit.
+    collection_gate = None
+
+    def _usable(self, user_id: str | None, row: dict) -> bool:
+        gate = self.collection_gate
+        return gate is None or row.get("user_id") == user_id or bool(gate(user_id, row))
 
     # ------------------------------------------------------------------ #
     # Collections ("Home", "Work", "Papers"...): named groups of sources a chat can select
@@ -38,10 +50,17 @@ class CollectionsMixin:
         shared = [dict(row) for row in self._db.query(
             """SELECT c.* FROM knowledge_collections c JOIN knowledge_collection_members m ON m.collection_id = c.id
                WHERE m.user_id = ? ORDER BY c.name COLLATE NOCASE""", (user_id,))] if user_id else []
+        shared = [row for row in shared if self._usable(user_id, row)]          # the account's groups' limit
         sources = self._collection_rows([c["id"] for c in own + shared])
         result = [{**row, "source_ids": sources.get(row["id"], []), "members": self.collection_members(row["id"])} for row in own]
         result += [{**row, "source_ids": sources.get(row["id"], []), "shared_by": row["user_id"]} for row in shared]
         return result
+
+    def shared_collections(self) -> list[dict[str, Any]]:
+        """Every collection shared with at least one other account (id, name, user_id): what a group can limit."""
+        return [dict(row) for row in self._db.query(
+            """SELECT DISTINCT c.id, c.name, c.user_id FROM knowledge_collections c
+               JOIN knowledge_collection_members m ON m.collection_id = c.id ORDER BY c.name COLLATE NOCASE""")]
 
     def get_collection(self, collection_id: str | None, user_id: str | None) -> dict[str, Any] | None:
         if not collection_id:
@@ -50,21 +69,29 @@ class CollectionsMixin:
         return dict(rows[0]) if rows else None
 
     def collection_for_user(self, collection_id: str | None, user_id: str | None) -> dict[str, Any] | None:
-        """A collection the user may search: their own, or one shared with them (its user_id is the owner)."""
+        """A collection the user may search: their own, or one shared with them (its user_id is the owner) that the
+        groups of the user do not leave out (collection_gate)."""
         own = self.get_collection(collection_id, user_id)
         if own or not collection_id or user_id is None:
             return own
         rows = self._db.query(
             """SELECT c.* FROM knowledge_collections c JOIN knowledge_collection_members m ON m.collection_id = c.id
                WHERE c.id = ? AND m.user_id = ?""", (collection_id, user_id))
-        return dict(rows[0]) if rows else None
+        return dict(rows[0]) if rows and self._usable(user_id, dict(rows[0])) else None
 
     def update_collection(self, collection_id: str, user_id: str | None, **fields: Any) -> dict[str, Any] | None:
-        """Description, standing instructions (added to the turns of the chats that select it) and preferred model."""
+        """Description, standing instructions (added to the turns of the chats that select it), preferred model and
+        the whole-small-documents switch with its limit in characters (FEAT-6; 0 / None = the global setting)."""
         if not self.get_collection(collection_id, user_id):
             return None
-        allowed = {key: (str(value or "").strip()[:4000] if key == "instructions" else str(value or "").strip()[:300])
-                   for key, value in fields.items() if key in ("description", "instructions", "model")}
+        allowed: dict[str, Any] = {
+            key: (str(value or "").strip()[:4000] if key == "instructions" else str(value or "").strip()[:300])
+            for key, value in fields.items() if key in ("description", "instructions", "model")}
+        if fields.get("whole_small_documents") is not None:
+            allowed["whole_small_documents"] = int(bool(fields["whole_small_documents"]))
+        if "whole_document_limit" in fields:
+            limit = int(fields["whole_document_limit"] or 0)
+            allowed["whole_document_limit"] = min(max(limit, MIN_WHOLE_LIMIT), MAX_WHOLE_LIMIT) if limit > 0 else None
         if allowed:
             assignments = ", ".join(f"{k} = ?" for k in allowed)
             with self._db.transaction() as conn:
@@ -199,6 +226,32 @@ class CollectionsMixin:
             params += sorted(source_ids)
         return [dict(row) for row in self._db.query(sql + " ORDER BY length(f.path), f.path LIMIT ?",
                                                     (*params, limit))]
+
+    def small_files(self, source_ids: set[str], max_chars: int, limit: int, paths: set[str] | None = None) -> list[dict]:
+        """
+        {id, path, chunks, chars} of the indexed files of `source_ids` (only `paths` when given) whose text can be at
+        most `max_chars` long once the chunker's overlap is removed (a bound from the chunk lengths: the caller checks
+        the joined text), shortest first: the candidates of the whole small documents (FEAT-6). One query; it reads
+        every chunk of the scope (whole_document.small_documents keeps its result until the folders change).
+        """
+        if not source_ids or max_chars <= 0 or (paths is not None and not paths):
+            return []
+        marks = ",".join("?" * len(source_ids))
+        only = f" AND f.path IN ({','.join('?' * len(paths))})" if paths else ""
+        return [dict(row) for row in self._db.query(
+            f"""SELECT f.id, f.path, COUNT(*) AS chunks, SUM(length(c.text)) AS chars FROM knowledge_files f
+                JOIN knowledge_chunks c ON c.file_id = f.id WHERE f.source_id IN ({marks}){only} GROUP BY f.id
+                HAVING SUM(length(c.text)) - (COUNT(*) - 1) * ? <= ? ORDER BY chars, f.path LIMIT ?""",
+            (*sorted(source_ids), *sorted(paths or ()), OVERLAP_CHARS, max_chars, limit))]
+
+    def files_signature(self, source_ids: set[str]) -> tuple:
+        """What changes whenever a file of these folders is indexed, re-indexed or removed (a cache key; one row)."""
+        if not source_ids:
+            return ()
+        marks = ",".join("?" * len(source_ids))
+        row = self._db.query(f"SELECT COUNT(*), MAX(indexed_at), SUM(size), SUM(mtime) FROM knowledge_files "
+                             f"WHERE source_id IN ({marks})", tuple(sorted(source_ids)))[0]
+        return tuple(row)
 
     def file_chunk_texts(self, file_id: str) -> list[str]:
         """The texts of one file's chunks, in order (FEAT-6 whole-document reading)."""

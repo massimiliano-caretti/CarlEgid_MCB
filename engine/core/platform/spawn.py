@@ -11,6 +11,11 @@ on the loop as asyncio streams (bench/engine_micro spawn_child_thread / spawn_ch
             returncode, stdin / stdout / stderr, wait(), communicate(), kill(), terminate(), send_signal()). On
             Windows (the Proactor loop does not read an ordinary pipe; no fork there) it is create_subprocess_exec.
             A start cancelled while the thread spawns the child kills that child as soon as it exists.
+            `limit` (a stream's buffer, like asyncio's) is taken too.
+
+THE EXIT, SEEN AT ONCE (PERF1, 1 December). wait() watches a pidfd of the child (Linux 5.3+): the loop wakes when it
+exits, like asyncio's own child watcher, instead of polling (2 ms, then doubling up to 50 ms: a command that ran 100 ms
+was seen ended up to 50 ms late). Where there is no pidfd (macOS, an old kernel) the poll stays.
 
 ONE CLOSE PER PIPE (FD1, 24 November). uvloop's transport closes a pipe's descriptor in libuv, then closes the file
 object it was given as well: a second close of the same number, which by then can be a file, socket or pipe another
@@ -24,9 +29,11 @@ once, and the copy is closed exactly once: by libuv under uvloop, by the transpo
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
 import os
 import subprocess
+import sys
 
 from engine.core.platform.os_support import is_windows, kill_tree
 
@@ -47,7 +54,11 @@ class Spawned:
         return self._popen.poll()
 
     async def wait(self) -> int:
-        delay = POLL_FIRST_S
+        if (code := self._popen.poll()) is not None:
+            return code
+        if await _exited(self.pid) and (code := self._popen.poll()) is not None:
+            return code
+        delay = POLL_FIRST_S                     # no pidfd here: the exit is polled
         while (code := self._popen.poll()) is None:
             await asyncio.sleep(delay)
             delay = min(delay * 2, POLL_MAX_S)
@@ -57,8 +68,9 @@ class Spawned:
         if input is not None:
             if self.stdin is None:
                 raise ValueError("communicate(input) needs stdin=PIPE")
-            self.stdin.write(input)
-            await self.stdin.drain()
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):     # as asyncio's: a child that
+                self.stdin.write(input)                                        # exits without reading its input
+                await self.stdin.drain()
         if self.stdin is not None:
             self.stdin.close()
 
@@ -76,6 +88,48 @@ class Spawned:
 
     def kill(self) -> None:
         self._popen.kill()
+
+
+SYS_PIDFD_OPEN = 434                               # the same number on every Linux architecture (since 5.3)
+_libc: list = []
+
+
+def pidfd_open(pid: int) -> int:
+    """os.pidfd_open, or the system call itself where Python was built without it (conda's Python 3.12: measured);
+    OSError where there is none (not Linux, a kernel before 5.3, a child already reaped)."""
+    if hasattr(os, "pidfd_open"):
+        return os.pidfd_open(pid)
+    if not sys.platform.startswith("linux"):
+        raise OSError("no pidfd here")
+    import ctypes
+
+    if not _libc:
+        _libc.append(ctypes.CDLL(None, use_errno=True))
+    fd = _libc[0].syscall(ctypes.c_long(SYS_PIDFD_OPEN), ctypes.c_int(pid), ctypes.c_uint(0))
+    if fd < 0:
+        number = ctypes.get_errno()
+        raise OSError(number, os.strerror(number))
+    return fd
+
+
+async def _exited(pid: int) -> bool:
+    """Waits until the child `pid` has exited, woken by its pidfd (True); False where no pidfd can be had."""
+    try:
+        fd = pidfd_open(pid)
+    except (AttributeError, OSError):            # not Linux, a kernel before 5.3, or the child already reaped
+        return False
+    loop = asyncio.get_running_loop()
+    ended = loop.create_future()
+    try:
+        loop.add_reader(fd, lambda: ended.done() or ended.set_result(True))
+    except (NotImplementedError, OSError, ValueError):
+        os.close(fd)
+        return False
+    try:
+        return await ended
+    finally:
+        loop.remove_reader(fd)
+        os.close(fd)
 
 
 def _orphan(future: asyncio.Future) -> None:
@@ -117,23 +171,24 @@ def _handed(loop: asyncio.AbstractEventLoop, pipe) -> _LoopPipe:
     return _LoopPipe(copy, close_here=not libuv_closes(loop))
 
 
-async def _reader(loop: asyncio.AbstractEventLoop, pipe) -> asyncio.StreamReader:
-    reader = asyncio.StreamReader(limit=STREAM_LIMIT, loop=loop)
+async def _reader(loop: asyncio.AbstractEventLoop, pipe, limit: int = STREAM_LIMIT) -> asyncio.StreamReader:
+    reader = asyncio.StreamReader(limit=limit, loop=loop)
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader, loop=loop), _handed(loop, pipe))
     return reader
 
 
-async def _writer(loop: asyncio.AbstractEventLoop, pipe) -> asyncio.StreamWriter:
+async def _writer(loop: asyncio.AbstractEventLoop, pipe, limit: int = STREAM_LIMIT) -> asyncio.StreamWriter:
     transport, protocol = await loop.connect_write_pipe(lambda: asyncio.streams.FlowControlMixin(loop=loop),
                                                         _handed(loop, pipe))
     return asyncio.StreamWriter(transport, protocol, None, loop)
 
 
-async def start(program, *args, stdin=None, stdout=None, stderr=None, **options):
+async def start(program, *args, stdin=None, stdout=None, stderr=None, limit: int | None = None, **options):
     """asyncio.create_subprocess_exec(program, *args, ...), the child spawned in a worker thread (module docstring)."""
     if is_windows():
+        extra = {} if limit is None else {"limit": limit}
         return await asyncio.create_subprocess_exec(program, *args, stdin=stdin, stdout=stdout, stderr=stderr,
-                                                    **options)
+                                                    **extra, **options)
     loop = asyncio.get_running_loop()
     future = loop.run_in_executor(None, functools.partial(subprocess.Popen, [program, *args], stdin=stdin,
                                                           stdout=stdout, stderr=stderr, **options))
@@ -143,7 +198,7 @@ async def start(program, *args, stdin=None, stdout=None, stderr=None, **options)
         future.add_done_callback(_orphan)
         raise
     try:
-        streams = [None if pipe is None else await make(loop, pipe)
+        streams = [None if pipe is None else await make(loop, pipe, limit or STREAM_LIMIT)
                    for pipe, make in ((popen.stdin, _writer), (popen.stdout, _reader), (popen.stderr, _reader))]
     except BaseException:
         _orphan(future)

@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 from engine.agents.intent.readings import stated
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 MIN_WORDS = 3
 CHAT_GAP = 6
@@ -45,7 +46,7 @@ def _on(section: Any, name: str) -> bool:
 
 def _recently_stated(conversations: Any, conversation_id: str) -> bool:
     try:
-        messages = conversations.list_messages(conversation_id) if conversations is not None and conversation_id else []
+        messages = chat_messages(conversations, conversation_id) if conversations is not None and conversation_id else []
     except Exception:                                   # no chat read: as if nothing was said
         return False
     answers = [m.get("content") or "" for m in messages if m.get("role") == "assistant"][-CHAT_GAP:]

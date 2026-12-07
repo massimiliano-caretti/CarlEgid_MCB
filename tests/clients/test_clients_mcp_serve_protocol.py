@@ -313,3 +313,122 @@ def test_prompts_are_listed_and_got_and_a_bad_request_is_invalid_params(version)
                                (5, {"arguments": {}}), (6, {"name": "prompt-review", "arguments": "x"})):
         _rpc(server, request_id, "prompts/get", params)
         assert wire.result(request_id)["error"]["code"] == -32602, params
+
+
+# --------------------------------------------------------------------------- #
+# ask_agent as a 2026-07-28 task (io.modelcontextprotocol/tasks; engine/integrations/mcp_agents.py background runs)
+# --------------------------------------------------------------------------- #
+
+HANDLE = "aaj_" + "x" * 32
+ASK = {"name": "ask_agent", "description": "Asks an agent.", "inputSchema": {"type": "object"},
+       "outputSchema": {"type": "object"}}
+ASK_JOB = {"operations": [], "prefix": "aaj_", "background": "background",
+           "status": {"tool": "ask_agent_status", "operation": ""}, "cancel": {"tool": "ask_agent_stop", "operation": ""}}
+TIMES = {"job_issued_at": "2026-12-01T10:00:00Z", "job_expires_at": "2026-12-02T10:00:00Z"}
+AGENT_STATUS = {"working": "running", "cancelled": "stopped", "completed": "PARTIAL", "failed": "FAILED (model errors)"}
+
+
+class TaskEngine(Engine):
+    """The engine of a session with ask_agent on: background=true answers a job, its status row carries task_state."""
+
+    def __init__(self):
+        super().__init__(tools=[ASK])
+        self.bodies: list[dict] = []
+        self.state = "working"
+
+    def get(self, path):
+        if path == "/api/mcp-serve/tools":
+            return {"tools": self.tools, "revision_2026": True, "jobs": {"ask_agent": ASK_JOB}}
+        return super().get(path)
+
+    def row(self):
+        return {"agent": "triage", "status": AGENT_STATUS[self.state], "report": "half of it", "files": [],
+                "refused": [], "task_state": self.state, "handle": HANDLE, "progress": f"triage: {self.state}", **TIMES}
+
+    def stream_chat(self, body, path="/api/chat"):
+        self.bodies.append(body)
+        name, arguments = body["name"], body["arguments"]
+        if name == "ask_agent" and arguments.get("background"):
+            structured = {"agent": "triage", "status": "started", "report": "", "files": [], "refused": [],
+                          "task_state": "working", "job": HANDLE, "issued_at": TIMES["job_issued_at"],
+                          "expires_at": TIMES["job_expires_at"], "ttl_s": 86400, "progress": "triage is working"}
+            yield {"type": "tool_result", "ok": True, "output": "started", "error_kind": "", "structured": structured,
+                   "job": {"job": HANDLE, "issued_at": TIMES["job_issued_at"], "ttl_s": 86400}}
+        elif name == "ask_agent":
+            yield {"type": "tool_result", "ok": True, "output": "[triage] status: COMPLETE", "error_kind": "",
+                   "structured": {"agent": "triage", "status": "COMPLETE", "report": "done", "files": [],
+                                  "refused": []}}
+        elif arguments != {"handle": HANDLE}:
+            yield {"type": "tool_result", "ok": False, "output": "ERROR: unknown job handle", "error_kind": "execution"}
+        else:
+            if name == "ask_agent_stop" and self.state == "working":
+                self.state = "cancelled"
+            yield {"type": "tool_result", "ok": True, "output": self.row()["progress"], "error_kind": "",
+                   "structured": self.row()}
+
+
+def _modern(server, request_id, method, params=None, tasks=True):
+    from carlegid_cli.mcp_modern import META_CAPABILITIES, META_VERSION, MODERN_VERSION
+    from carlegid_cli.mcp_tasks import TASKS_EXTENSION
+
+    capabilities = {"extensions": {TASKS_EXTENSION: {}}} if tasks else {}
+    _rpc(server, request_id, method, {**(params or {}), "_meta": {META_VERSION: MODERN_VERSION,
+                                                                  META_CAPABILITIES: capabilities}})
+
+
+def test_ask_agent_is_a_task_for_a_client_that_declares_the_extension():
+    engine = TaskEngine()
+    server, wire = _server(engine)
+    _modern(server, 1, "tools/call", {"name": "ask_agent", "arguments": {"agent": "triage", "task": "sort"}})
+    created = wire.result(1)["result"]
+    assert engine.bodies[0]["arguments"] == {"agent": "triage", "task": "sort", "background": True}   # set by the CLI
+    assert created["resultType"] == "task" and created["taskId"] == HANDLE and created["status"] == "working"
+    assert created["statusMessage"] == "triage is working" and created["ttlMs"] == 86400 * 1000
+
+    _modern(server, 2, "tasks/get", {"taskId": HANDLE})
+    task = wire.result(2)["result"]
+    assert engine.bodies[-1]["name"] == "ask_agent_status" and engine.bodies[-1]["arguments"] == {"handle": HANDLE}
+    assert task["status"] == "working" and task["statusMessage"] == "triage: working" and "result" not in task
+    assert task["ttlMs"] == 86400 * 1000 and task["createdAt"] == TIMES["job_issued_at"]
+
+    engine.state = "completed"               # the agent's own status (PARTIAL) is never read as the task's
+    _modern(server, 3, "tasks/get", {"taskId": HANDLE})
+    task = wire.result(3)["result"]
+    assert task["status"] == "completed" and task["result"]["isError"] is False
+    assert task["result"]["structuredContent"]["status"] == "PARTIAL"
+    assert task["result"]["structuredContent"]["task_state"] == "completed"
+
+    engine.state = "failed"                  # a failed run: completed with a tool error, never the "failed" status
+    _modern(server, 4, "tasks/get", {"taskId": HANDLE})
+    task = wire.result(4)["result"]
+    assert task["status"] == "completed" and task["result"]["isError"] is True
+
+    _modern(server, 5, "tasks/get", {"taskId": "aaj_unknown"})
+    assert wire.result(5)["error"]["code"] == -32602 and "not found" in wire.result(5)["error"]["message"]
+
+
+def test_tasks_cancel_stops_the_ask_agent_run():
+    engine = TaskEngine()
+    server, wire = _server(engine)
+    _modern(server, 1, "tools/call", {"name": "ask_agent", "arguments": {"agent": "triage", "task": "sort"}})
+    _modern(server, 2, "tasks/cancel", {"taskId": HANDLE})
+    assert wire.result(2)["result"]["resultType"] == "complete"
+    stops = [body for body in engine.bodies if body["name"] == "ask_agent_stop"]
+    assert stops and stops[0]["arguments"] == {"handle": HANDLE}
+    _modern(server, 3, "tasks/get", {"taskId": HANDLE})
+    assert wire.result(3)["result"]["status"] == "cancelled"
+
+
+def test_ask_agent_stays_an_ordinary_result_without_the_extension_or_when_the_client_says_so():
+    engine = TaskEngine()
+    server, wire = _server(engine)
+    _modern(server, 1, "tools/call", {"name": "ask_agent", "arguments": {"agent": "triage", "task": "sort"}},
+            tasks=False)
+    assert engine.bodies[-1]["arguments"] == {"agent": "triage", "task": "sort"}
+    assert wire.result(1)["result"]["resultType"] == "complete"
+    assert wire.result(1)["result"]["structuredContent"]["status"] == "COMPLETE"
+    arguments = {"agent": "triage", "task": "sort", "background": False}
+    _modern(server, 2, "tools/call", {"name": "ask_agent", "arguments": arguments})
+    assert engine.bodies[-1]["arguments"] == arguments and wire.result(2)["result"]["resultType"] == "complete"
+    _modern(server, 3, "tasks/get", {"taskId": HANDLE}, tasks=False)
+    assert wire.result(3)["error"]["code"] == -32021

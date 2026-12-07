@@ -29,6 +29,7 @@ from engine.agents.intent import stray_message as S
 from engine.agents.intent import stray_notes as N
 from engine.agents.intent.stray_words import IGNORE_ANSWERS
 from engine.core.service_views import ChatAgenda
+from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def for_turn(services: ChatAgenda, task_store: Any, turn: Any, user_text: str) -
     recorder = getattr(turn, "recorder", None)
     run_id = getattr(recorder, "run_id", None)
     previous_run, state = previous_state(task_store, turn.conversation_id, run_id)
-    earlier, current = C.split_messages(services.conversations.list_messages(turn.conversation_id))
+    earlier, current = C.split_messages(chat_messages(services, turn.conversation_id))
     if current is not None and current.get("attachments"):
         return ""                                    # a file or an image gives the message its meaning
     folders = C.folders_to_look_in(turn.project_root, turn.extra_roots)

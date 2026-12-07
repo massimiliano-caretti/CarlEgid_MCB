@@ -27,6 +27,15 @@ class TeamChannels(Contract):
     owner: bool
 
 
+class TeamFile(Contract):
+    id: str
+    name: str
+    mime: str | None
+    kind: str | None                       # image | video | audio | text | file
+    size: int
+    url: str                               # GET it with the session (members only)
+
+
 class TeamMessage(Contract):
     id: str
     channel_id: str
@@ -39,6 +48,7 @@ class TeamMessage(Contract):
     created_at: str
     replies: int = 0
     answering: bool = False                # a mention of @CarlEgid: its answer is coming in the thread
+    files: list[TeamFile] = []             # the files attached to it
 
 
 class TeamMessages(Contract):

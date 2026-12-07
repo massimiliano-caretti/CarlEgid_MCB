@@ -964,6 +964,13 @@ export type BodyUploadFrameApiCameraFramePost = {
   [key: string]: any;
 };
 
+export type BodyWriteMessageWithFilesApiTeamChannelsChannelIdMessagesFilesPost = {
+  files: Array<string>;
+  text?: string;
+  thread?: string | null;
+  [key: string]: any;
+};
+
 export type BranchChanged = {
   changed: boolean;
   [key: string]: any;
@@ -1471,6 +1478,8 @@ export type Collection = {
   id: string;
   name: string;
   user_id: string | null;
+  whole_document_limit?: number | null;
+  whole_small_documents?: number;
   [key: string]: any;
 };
 
@@ -1485,6 +1494,8 @@ export type CollectionListItem = {
   name: string;
   source_ids: Array<string>;
   user_id: string | null;
+  whole_document_limit?: number | null;
+  whole_small_documents?: number;
   [key: string]: any;
 };
 
@@ -1505,6 +1516,8 @@ export type CollectionUpdate = {
   instructions?: string | null;
   model?: string | null;
   name?: string | null;
+  whole_document_limit?: number | null;
+  whole_small_documents?: boolean | null;
   [key: string]: any;
 };
 
@@ -5587,12 +5600,23 @@ export type TeamChannels = {
   [key: string]: any;
 };
 
+export type TeamFile = {
+  id: string;
+  kind: string | null;
+  mime: string | null;
+  name: string;
+  size: number;
+  url: string;
+  [key: string]: any;
+};
+
 export type TeamMessage = {
   answering?: boolean;
   assistant: boolean;
   author: string;
   channel_id: string;
   created_at: string;
+  files?: Array<TeamFile>;
   id: string;
   model: string | null;
   parent_id: string | null;
@@ -6024,12 +6048,20 @@ export type UserGroupAccount = {
   [key: string]: any;
 };
 
+export type UserGroupCollection = {
+  id: string;
+  name: string;
+  owner: string;
+  [key: string]: any;
+};
+
 export type UserGroupRemoved = {
   removed: boolean;
   [key: string]: any;
 };
 
 export type UserGroups = {
+  collections?: Array<UserGroupCollection>;
   groups: Array<UserGroup>;
   models: Array<string>;
   tool_groups: Array<string>;

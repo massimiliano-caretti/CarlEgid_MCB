@@ -97,7 +97,7 @@ def test_the_ripgrep_command_without_options_is_unchanged(tmp_path, monkeypatch)
         return Done()
 
     monkeypatch.setattr(search, "ripgrep_executable", lambda: "rg")
-    monkeypatch.setattr(search.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(search.spawn, "start", fake_exec)               # ripgrep starts off the loop (PERF1)
     asyncio.run(search.run_search("x", tmp_path, "*.py", True, "content", 2))
     ignored = [f"--glob=!{d}" for d in sorted(search.IGNORED_DIRS)]
     assert commands == [["rg", "--no-heading", "--line-number", "--color", "never", "--max-columns", "300",
@@ -196,7 +196,7 @@ def test_offset_and_limit_page_through_the_results(services, tmp_path, monkeypat
 def test_a_page_runs_ripgrep_once(services, tmp_path, monkeypatch):
     if not HAS_RIPGREP:
         pytest.skip("ripgrep not installed")
-    real, calls = search.asyncio.create_subprocess_exec, []
+    real, calls = search.spawn.start, []
 
     async def counting(*command, **kwargs):
         calls.append(command)
@@ -204,7 +204,7 @@ def test_a_page_runs_ripgrep_once(services, tmp_path, monkeypatch):
 
     (tmp_path / "many").mkdir()
     (tmp_path / "many" / "a.txt").write_text("hit\n" * 300, encoding="utf-8")
-    monkeypatch.setattr(search.asyncio, "create_subprocess_exec", counting)
+    monkeypatch.setattr(search.spawn, "start", counting)
     search_code(services, {"pattern": "hit", "path": str(tmp_path / "many"), "offset": 150, "limit": 50})
     assert len(calls) == 1
 

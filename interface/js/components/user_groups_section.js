@@ -2,8 +2,8 @@
 /**
  * FEAT-19: Settings > Users and network > Groups (owner only; engine/api/routes/system/user_groups.py): groups of
  * accounts and what each may use. A group that limits nothing changes nothing; once a group of an account lists some
- * models (or tool groups), that account may use only what its groups list. The owner is never limited. Loaded on the
- * section's first opening.
+ * models (or tool groups, or shared document collections), that account may use only what its groups list (its own
+ * documents are never limited). The owner is never limited. Loaded on the section's first opening.
  */
 
 import { t } from "../i18n/index.js";
@@ -48,10 +48,18 @@ export async function renderUserGroups(box, client) {
         const members = checks(t("Members"), people.map((/** @type {any} */ user) => user.id), group.members, nameOf);
         const models = checks(t("Models it may use"), view.models, group.grants.model || []);
         const tools = checks(t("Tool groups it may use"), view.tool_groups, group.grants.tool_group || []);
+        const shared = view.collections || [];
+        const collectionName = (/** @type {string} */ id) => {
+          const found = shared.find((/** @type {any} */ item) => item.id === id);
+          return found ? `${found.name} (${found.owner})` : id;
+        };
+        const collections = checks(t("Shared document collections it may use"), shared.map((/** @type {any} */ item) => item.id),
+          group.grants.collection || [], collectionName);
         const save = el("button.button.small.primary", { type: "button", text: t("Save"), onclick: async () => {
           try {
             await client.request(`/api/groups/${encodeURIComponent(group.id)}`, { method: "PUT", body: {
-              members: members.value(), grants: { model: models.value(), tool_group: tools.value() } } });
+              members: members.value(), grants: { model: models.value(), tool_group: tools.value(),
+                ...(shared.length ? { collection: collections.value() } : {}) } } });
             showToast(t("Group {name} saved", { name: group.name }));
           } catch (error) { showToast(/** @type {Error} */ (error).message, { error: true }); }
         } });
@@ -61,7 +69,8 @@ export async function renderUserGroups(box, client) {
           catch (error) { showToast(/** @type {Error} */ (error).message, { error: true }); }
         } });
         return el("details.memory-item", {}, [el("summary", { text: `${group.name} · ${t("{count} members", { count: group.members.length })}` }),
-          members.node, models.node, tools.node, el("div.training-buttons", {}, [save, remove])]);
+          members.node, models.node, tools.node, ...(shared.length ? [collections.node] : []),
+          el("div.training-buttons", {}, [save, remove])]);
       }),
       view.groups.length ? null : el("p.muted", { text: t("No group yet.") }),
       el("div.form-row", {}, [name, add]), scimBlock(client));

@@ -470,11 +470,14 @@ def _attach_residency(services: EngineServices) -> None:
     if services.knowledge is not None:
         # IMAP mailbox sources (engine/knowledge/mail_source.py): mirrors under data/knowledge_mail, account of `email`
         from engine.knowledge.mail_source import MailSyncer
+        from engine.security.auth.user_groups import collection_gate
 
         services.knowledge.mail_syncer = MailSyncer(services.settings)
         services.knowledge.mail_dir = services.settings.paths.data_dir / "knowledge_mail"
         # Pages asked about through the browser extension, when the user turned the Browsing memory on
         services.knowledge.browsing_dir = services.settings.paths.data_dir / "knowledge_browsing"
+        # The groups' limit on the collections other accounts share (FEAT-19): listed and searched only when allowed
+        services.knowledge.collection_gate = collection_gate(services)
 
 
 def _chat_database(settings: Settings):

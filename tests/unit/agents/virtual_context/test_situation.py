@@ -248,3 +248,26 @@ def test_the_previous_turns_block_comes_from_the_cache_and_the_notes_are_the_sam
         warm.append(situation.for_turn(services, owner, "c9", False, False))
     assert warm == cold and any(cold)
     assert len(calls) == len(ends)                                   # the previous block was never made again
+
+
+def test_each_message_is_read_once_and_the_model_is_the_same():
+    """PERF1: a message's reading (its cue and fact expressions) is kept: the next turn reads only its new messages,
+    and the turn block and the pinned record are those of a cold reading."""
+    chat = _long_chat(turns=20, head=[_user(WEDDING), _assistant("Me lo segno, te lo ricordo la settimana prima."),
+                                      _user("Mi dici poi come si scrive un discorso?"),
+                                      _assistant("Ci penso e te lo dico domani.")])
+    chat += [{**_user("Domani provo la torta di mele della nonna."), "seq": len(chat) + 1},
+             {**_assistant("Buona idea, con la cannella."), "seq": len(chat) + 2}]
+    ends = range(2, len(chat) + 1, 7)
+    situation.clear_caches()
+    cold = []
+    for end in ends:
+        situation.clear_caches()
+        cold.append((situation.turn_block(chat[:end]), situation.pinned(chat[:end])))
+    situation.clear_caches()
+    situation.build(chat[:-2])
+    before = situation._read.cache_info().misses
+    situation.build(chat)
+    assert situation._read.cache_info().misses - before == 2                # the two new messages only
+    assert [(situation.turn_block(chat[:end]), situation.pinned(chat[:end])) for end in ends] == cold
+    assert any(block for block, _ in cold) and any(pins for _, pins in cold)

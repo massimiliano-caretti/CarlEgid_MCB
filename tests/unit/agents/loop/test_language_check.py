@@ -42,3 +42,42 @@ def test_her_poem_in_its_original_language_is_not_a_wrong_language():
               "A mouse moves silently on the shelf,\nWhile ghosts of exams wait to be told.")
     for answer in (poem, verses):
         assert wrong_language("fammi vedere il testo originale della tua poesia", answer, "it") is None
+
+
+def test_a_short_french_question_is_french_not_the_interface_language():
+    # F009 corpus 2026-12-01: only the "il" of "fera-t-il" was a listed word, so the request counted as Italian and the
+    # right French answer would have been asked again in Italian
+    request = "Quel temps fera-t-il demain à Londres ? Réponds en deux phrases."
+    english = ("Tomorrow in London it will be mostly overcast with a high of 9°C, and there is a chance of showers "
+               "in the evening for the whole city.")
+    french = ("Demain à Londres, le temps sera couvert avec un maximum de 9 °C. Il y a un risque d'averses dans la "
+              "soirée, mais pas plus.")
+    assert wrong_language(request, english, "it") == ("fr", "en")
+    assert wrong_language(request, french, "it") is None
+
+
+RIALTO = ("\"The Rialto Bridge is the oldest of the four bridges spanning the Grand Canal in Venice. It has been "
+          "rebuilt several times since 1173 and is now a significant tourist attraction in the city.\"")
+RIALTO_EN = ("The Rialto Bridge is the oldest of the four bridges over the Grand Canal in Venice; it was first built "
+             "in 1173 and has been rebuilt several times.")
+
+
+def test_a_quoted_english_text_does_not_make_the_request_english():
+    # F009 corpus 2026-12-01: the quoted passage made the request English, so an English summary passed
+    assert wrong_language("Riassumi in italiano questo testo: " + RIALTO, RIALTO_EN, "it") == ("it", "en")
+    assert wrong_language("Riassumi in italiano questo testo: " + RIALTO,
+                          "Il ponte di Rialto è il più antico dei quattro ponti sul Canal Grande ed è stato "
+                          "ricostruito più volte dal 1173.", "it") is None
+    # too few words of the person's own outside the quote: the whole request decides, as before
+    assert wrong_language("Cosa vuol dire " + RIALTO, RIALTO_EN, "it") is None
+
+
+@pytest.mark.parametrize("request_text", [
+    "Scrivimi una breve mail in inglese per spostare la riunione a giovedì",
+    "Traduci questo paragrafo: la riunione è spostata a giovedì alle quindici",
+    "Rispondimi in English, per favore, così la giro al collega",
+])
+def test_an_answer_in_the_language_asked_for_is_not_wrong(request_text):
+    english = ("Hi team, the meeting has been moved to Thursday at 3 pm. Please let me know if this works for you "
+               "and thank you for your patience.")
+    assert wrong_language(request_text, english, "it") is None

@@ -229,3 +229,52 @@ def test_pipes_reach_the_event_loop_only_through_spawn():
     found = [str(path.relative_to(engine)) for path in engine.rglob("*.py")
              if path.name != "spawn.py" and pattern.search(path.read_text(encoding="utf-8", errors="ignore"))]
     assert found == []
+
+
+@posix
+@pytest.mark.parametrize("loop", ["asyncio", "uvloop"])
+def test_the_exit_is_seen_through_a_pidfd_and_no_descriptor_is_left(loop):
+    """PERF1 1 December: wait() is woken by the child's pidfd (the poll saw a 100 ms child end up to 50 ms late)."""
+    try:
+        os.close(spawn.pidfd_open(os.getpid()))
+    except OSError:
+        pytest.skip("no pidfd on this system: the poll stays")
+    run = asyncio.run if loop == "asyncio" else pytest.importorskip("uvloop").run
+    used = []
+
+    async def scenario():
+        real = spawn._exited
+
+        async def counted(pid):
+            used.append(await real(pid))
+            return used[-1]
+        spawn._exited = counted
+        try:
+            before = _open_fds() if os.path.isdir("/proc/self/fd") else 0
+            child = await spawn.start(sys.executable, "-c", "import time; time.sleep(0.3)")
+            waiting = asyncio.create_task(child.wait())
+            await asyncio.sleep(0.05)
+            waiting.cancel()                                  # a cancelled wait closes its pidfd too
+            with pytest.raises(asyncio.CancelledError):
+                await waiting
+            code = await child.wait()
+            for _ in range(3):
+                await asyncio.sleep(0.01)
+            return code, before, _open_fds() if before else 0
+        finally:
+            spawn._exited = real
+    code, before, after = run(scenario())
+    assert code == 0 and used == [True] and after <= before
+
+
+@posix
+def test_input_to_a_child_that_never_reads_it_is_no_error_and_limit_is_taken():
+    async def scenario():
+        deaf = await spawn.start(sys.executable, "-c", "import os; os.close(0)", stdin=PIPE, stdout=PIPE)
+        out = await deaf.communicate(b"x" * (1 << 20))                 # more than a pipe holds: a broken pipe
+        long = await spawn.start(sys.executable, "-c", "print('y' * 200000)", stdout=PIPE, limit=1 << 20)
+        line = await long.stdout.readline()                            # over the 64 KiB default line limit
+        await long.wait()
+        return out, deaf.returncode, len(line)
+    out, code, size = asyncio.run(scenario())
+    assert out == (b"", None) and code == 0 and size == 200001

@@ -55,6 +55,8 @@ class Collection(Contract):
     user_id: str | None
     name: str
     created_at: str
+    whole_small_documents: int = 0            # FEAT-6: 1 = small documents go whole into the automatic context
+    whole_document_limit: int | None = None   # their limit in characters (None = knowledge.whole_small_document_chars)
 
 
 class CollectionListItem(Collection):

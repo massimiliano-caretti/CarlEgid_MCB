@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 from typing import Callable
 
+from engine.core.platform import spawn
 from engine.core.platform.os_support import is_windows, resolve_shell, shell_argv
 from engine.core.platform.processes import terminate_process_group
 
@@ -91,12 +92,14 @@ async def run_process(
     stdout = stdout_file if stdout_file is not None else asyncio.subprocess.PIPE
     stderr = asyncio.subprocess.PIPE if stdout_file is not None else asyncio.subprocess.STDOUT
     common = dict(cwd=cwd, env=env, stdout=stdout, stderr=stderr, start_new_session=True)
-    if shell and not is_windows():
-        process = await asyncio.create_subprocess_shell(command, executable=resolve_shell().program, **common)
+    # POSIX: the child starts from a worker thread (core/platform/spawn.py, PERF1): uvloop's fork on the loop held it
+    # 156 ms at 1 GB of engine (bench/engine_micro spawn_lag_*), on every command of a coding turn
+    if shell and not is_windows():              # Popen(shell=True, executable=...): [shell, "-c", command]
+        process = await spawn.start(command, shell=True, executable=resolve_shell().program, **common)
     elif shell:                                 # Windows: Git Bash / WSL bash / PowerShell, by explicit argv
         process = await asyncio.create_subprocess_exec(*shell_argv(command), **common)
     else:
-        process = await asyncio.create_subprocess_exec(*command, **common)
+        process = await spawn.start(*command, **common)
     captured = CappedOutput()
 
     async def finish() -> None:

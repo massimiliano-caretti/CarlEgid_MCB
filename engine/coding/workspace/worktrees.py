@@ -125,7 +125,9 @@ async def _git(args: list[str], cwd: Path) -> tuple[int, str]:
     from engine.sandbox.git_safety import git_argv_async
 
     # The repository's own config never runs programs (fsmonitor, hooks, filters, textconv...)
-    process = await asyncio.create_subprocess_exec(
+    from engine.core.platform import spawn
+
+    process = await spawn.start(                        # off the loop (PERF1)
         *await git_argv_async(cwd, *args, cwd_option=False), cwd=cwd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
     try:

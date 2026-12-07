@@ -25,7 +25,8 @@ basic/versioning, compatibility matrix "Dual-era | Legacy | Works"). Everything 
                      version (TOOL_FIELDS: annotations from 2025-03-26, title and outputSchema from 2025-06-18). The
                      tools are the ones the engine offers (settings integrations.mcp_serve; default a read-only set, a
                      tool that can change something only when the owner allowed it by name; with
-                     integrations.mcp_serve.ask_agent on, also ask_agent(agent, task))
+                     integrations.mcp_serve.ask_agent on, also ask_agent(agent, task) and, for its background runs,
+                     ask_agent_status / ask_agent_stop)
     tools/call       {name, arguments} -> {content: [{type: text, text}...], structuredContent?, isError}
                        unknown tool, arguments not an object      -> JSON-RPC error -32602 (all versions)
                        arguments that do not match the input schema (the engine's one strict check, always on

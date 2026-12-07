@@ -190,3 +190,29 @@ def test_check_records_contradictions_in_the_corrections_registry_only_when_aske
                               "sources": ["a"]})
         assert "contradictions 1" in run(svc, "wiki_check", {"sections": ["contradictions"]}).output
     assert recorded == [("wiki_contradiction", "wiki")]
+
+
+def test_rebuild_through_wiki_add_with_the_turns_model(tmp_path):
+    asked = []
+
+    class Ollama:
+        async def chat(self, model, messages, tools=None, think=None, *rest, **kwargs):
+            asked.append((model, think, messages[1]["content"]))
+            if model == "down":
+                raise ConnectionError("no server")
+            return {"content": "Rebuilt from the bio. Born in 1809.\n\n## Facts\n- born: 1809"}
+
+    svc = services(tmp_path)
+    svc.ollama = Ollama()
+    svc.settings.ollama = SimpleNamespace(default_model="default:1b")
+    run(svc, "wiki_add", {"kind": "source", "title": "Darwin bio", "text": "Darwin was born in 1809."})
+    run(svc, "wiki_add", {"kind": "entity", "title": "Charles Darwin", "sources": ["darwin-bio"], "text": "Drifted."})
+    assert not run(svc, "wiki_add", {"kind": "entity", "title": "No text"}).ok              # text needed but for rebuild
+    done = run(svc, "wiki_add", {"kind": "rebuild", "title": "Charles Darwin"})
+    assert done.ok and "rebuilt from its sources darwin-bio (revision 2, written by qwen3.5:9b" in done.output
+    assert asked[0][:2] == ("qwen3.5:9b", False) and "Drifted." not in asked[0][2]
+    assert "Rebuilt from the bio" in run(svc, "wiki_read", {"name": "Charles Darwin"}).output
+    assert "written by default:1b" in run(svc, "wiki_add", {"kind": "rebuild", "title": "Charles Darwin"}, model="").output
+    failed = run(svc, "wiki_add", {"kind": "rebuild", "title": "Charles Darwin", "model": "down"})
+    assert not failed.ok and "did not answer (ConnectionError)" in failed.output
+    assert not run(svc, "wiki_add", {"kind": "rebuild", "title": "Missing page"}).ok

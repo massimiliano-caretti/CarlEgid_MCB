@@ -68,6 +68,7 @@ class SearchHit:
     date: str = ""                # document date (YYYY-MM-DD) and author, from the metadata
     author: str = ""
     title: str = ""               # document title (metadata or file name): versions of a document share it
+    whole: bool = False           # the whole document, not an excerpt (a collection's whole small documents, FEAT-6)
 
     def citation(self) -> str:
         return f"{self.path} ({self.location})"
