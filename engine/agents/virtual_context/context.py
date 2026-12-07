@@ -286,11 +286,16 @@ class VirtualContext:
         self._embedding_tasks[conversation_id] = loop.create_task(self.embed_pending(conversation_id))
 
     async def embed_pending(self, conversation_id: str) -> int:
-        """Embeds chunks without embedding, a few batches at a time. Returns how many were embedded."""
+        """
+        Embeds chunks without embedding, a few batches at a time. Returns how many were embedded. Its two database
+        steps run in a thread (L2.2: the lookup of the chunks left, a scan of a long chat's archive, held the event
+        loop 30-80 ms at a time while a turn ran).
+        """
         done = 0
         try:
             for _ in range(MAX_EMBED_BATCHES_PER_RUN):
-                chunks = self.archive.chunks_without_embedding(conversation_id, max(1, int(self.config.embed_batch)))
+                chunks = await asyncio.to_thread(self.archive.chunks_without_embedding, conversation_id,
+                                                 max(1, int(self.config.embed_batch)))
                 if not chunks or not await self._may_embed():
                     break                                  # nothing to do, or it would evict: retried later
                 texts = [f"{c['label']}\n{c['text']}"[:2000] for c in chunks]
@@ -298,7 +303,8 @@ class VirtualContext:
                                                  EMBED_TIMEOUT_S)
                 if not vectors or len(vectors) != len(chunks):
                     break
-                self.archive.save_embeddings([(c["id"], array("f", v).tobytes()) for c, v in zip(chunks, vectors)])
+                await asyncio.to_thread(self.archive.save_embeddings,
+                                        [(c["id"], array("f", v).tobytes()) for c, v in zip(chunks, vectors)])
                 done += len(chunks)
         except asyncio.CancelledError:
             raise

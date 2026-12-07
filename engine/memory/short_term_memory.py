@@ -33,6 +33,7 @@ when it is rewritten: a file deleted between two turns cannot change the system 
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections import OrderedDict
 
@@ -87,6 +88,13 @@ def without_reasoning(summary: str) -> str:
     if CLOSE_TAG in text:
         text = text.rsplit(CLOSE_TAG, 1)[1]
     return text.split(OPEN_TAG, 1)[0].strip()
+
+
+def _checked_reply(reply: str, previous: str, messages: list[dict]) -> str:
+    """The model's summary reply, its reasoning removed, checked against the previous summary and the new messages."""
+    source = source_of([previous, *(stored_message_as_text(m) for m in messages)],
+                       [m.get("created_at") for m in messages])
+    return checked_summary(without_reasoning(reply), source)
 
 
 class ShortTermMemory:
@@ -413,6 +421,6 @@ class ShortTermMemory:
         prompt = SUMMARY_PROMPT.format(previous=previous or "(none)", new_messages=text)
         reply = await self._client.chat(model or self._model, [{"role": "user", "content": prompt}], think=False,
                                         options=options or None)
-        source = source_of([previous, *(stored_message_as_text(m) for m in messages)],
-                           [m.get("created_at") for m in messages])
-        return checked_summary(without_reasoning(reply.get("content") or ""), source)
+        # The check off the event loop (L2.2: its regular expressions over a long chat's chunk, and the paths it
+        # looks up on disk, held the loop up to 66 ms after a turn, while the next one could start)
+        return await asyncio.to_thread(_checked_reply, reply.get("content") or "", previous, messages)

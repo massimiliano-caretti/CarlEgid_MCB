@@ -151,3 +151,20 @@ def test_what_the_model_writes_is_checked_against_previous_and_new_messages():
     messages = [{"role": "user", "content": "ho scritto note.md", "created_at": "2026-10-30T10:00:00"}]
     text = asyncio.run(memory._summary_reply("- Da prima a Bologna.", messages))
     assert text == "- Da prima a Bologna.\n- Nuovo: note.md"
+
+
+def test_the_check_of_a_summary_runs_off_the_event_loop(monkeypatch):
+    """Regression (L2.2): its regular expressions over a long chat's chunk held the loop up to 66 ms after a turn."""
+    import threading
+
+    threads: list[int] = []
+    real = short_term_memory.checked_summary
+    monkeypatch.setattr(short_term_memory, "checked_summary",
+                        lambda *args: threads.append(threading.get_ident()) or real(*args))
+    memory = ShortTermMemory(None, Client("- Da prima a Bologna."), "m")
+
+    async def run() -> tuple[str, int]:
+        return await memory._summary_reply("- Da prima a Bologna.", []), threading.get_ident()
+
+    text, loop_thread = asyncio.run(run())
+    assert text == "- Da prima a Bologna." and threads and threads[0] != loop_thread

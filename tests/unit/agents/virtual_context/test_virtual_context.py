@@ -504,6 +504,41 @@ def test_embeddings_are_deferred_while_they_would_evict_and_then_used(services):
     assert hybrid[0].number == hits[0].number and hybrid[0].score > 0
 
 
+def test_the_archive_steps_of_the_embeddings_run_off_the_event_loop(services):
+    """Regression (L2.2): the lookup of the chunks left to embed (a scan of a long chat's archive) and the saving of
+    their vectors ran on the event loop while a turn ran, 30-80 ms at a time."""
+    import threading
+
+    cid = services.conversations.create_conversation()["id"]
+    vc = vcmod.of(services)
+    vc.config.embeddings = True
+    vc.archive.add(cid, "k-retry", kind="tool", reason="masked", text=config_text("retry_timeout_ms", "4375"),
+                   tool_name="read_file", path="config/retry.toml")
+    seen: dict[str, int] = {}
+    for name in ("chunks_without_embedding", "save_embeddings"):
+        def traced(*args, _real=getattr(vc.archive, name), _name=name):
+            seen.setdefault(_name, threading.get_ident())
+            return _real(*args)
+        setattr(vc.archive, name, traced)
+
+    class Client:
+        async def embed(self, model, texts):
+            return [[1.0, 0.0, 0.0] for _ in texts]
+
+    class Residency:
+        async def fits_alongside(self, model):
+            return True
+
+    services.ollama, services.residency = Client(), Residency()
+
+    async def run() -> tuple[int, int]:
+        return await vc.embed_pending(cid), threading.get_ident()
+
+    done, loop_thread = asyncio.run(run())
+    assert done > 0 and set(seen) == {"chunks_without_embedding", "save_embeddings"}
+    assert loop_thread not in seen.values()
+
+
 def test_plain_words_recall_needs_rare_words_and_a_short_request(services):
     cid = services.conversations.create_conversation()["id"]
     vc = vcmod.of(services)
