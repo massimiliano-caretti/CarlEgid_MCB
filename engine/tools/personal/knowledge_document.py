@@ -14,6 +14,7 @@ from engine.knowledge import whole_document
 from engine.knowledge.knowledge_index import chat_search_scope
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
+from engine.core.service_views import ChatMemory
 
 DEFAULT_CHARS = 32_000                     # about 8,000 tokens: fits a 16k context with the conversation
 
@@ -37,7 +38,7 @@ class ReadDocumentTool(Tool):
     annotations = ToolAnnotations(idempotent_hint=True, open_world_hint=False)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: ChatMemory = context.services
         knowledge = services.knowledge
         conversation = services.conversations.get_conversation(context.conversation_id) if context.conversation_id else None
         owner, only_source, collection_id = chat_search_scope(services, conversation, context.user_id)

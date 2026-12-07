@@ -22,7 +22,7 @@ from engine.knowledge.knowledge_index import SearchHit, chat_search_scope, descr
 from engine.knowledge.retrieval import MAX_SUBQUESTIONS, decompose_query
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, path_list
 from engine.tools.framework.definition import ToolAnnotations
-from engine.core.service_views import MemoryKnowledge
+from engine.core.service_views import ChatAgenda, ChatContext, MemoryKnowledge
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +166,7 @@ class SearchDocumentsTool(Tool):
     annotations = ToolAnnotations(idempotent_hint=True, open_world_hint=False)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: ChatContext = context.services
         knowledge = services.knowledge
         conversation = services.conversations.get_conversation(context.conversation_id) if context.conversation_id else None
         owner, only_source, collection_id = chat_search_scope(services, conversation, context.user_id)
@@ -233,7 +233,7 @@ class AddKnowledgeSourceTool(Tool):
         return msg("Index the documents of the folder: {path}", path=arguments.get("path"))
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: ChatAgenda = context.services
         try:
             source = services.knowledge.add_source(str(arguments.get("path", "")), context.user_id)
         except ValueError as exc:

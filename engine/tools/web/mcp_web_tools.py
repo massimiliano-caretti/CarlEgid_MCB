@@ -16,7 +16,7 @@ import logging
 from typing import Any
 
 from engine.core.i18n import msg
-from engine.core.service_views import SettingsView
+from engine.core.service_views import McpTools, SettingsView
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 
@@ -137,7 +137,7 @@ class AddMcpServerTool(Tool):
             plan = self._last_plan
         if plan.problem:
             return ToolResult.failure(plan.problem)
-        services = context.services
+        services: McpTools = context.services
         if plan.name in services.mcp_config.merged_with(services.settings.mcp_servers):
             return ToolResult.failure(msg("A connector named {name} already exists", name=plan.name))
         await context.status(msg("Adding the MCP server {name}", name=plan.server))

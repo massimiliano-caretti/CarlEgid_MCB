@@ -230,7 +230,7 @@ class RememberForProjectTool(Tool):
     }
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: ConversationStorage = context.services
         conversation = services.conversations.get_conversation(context.conversation_id)
         project = services.projects.get(conversation.get("project_id")) if conversation and conversation.get("project_id") else None
         if not project:

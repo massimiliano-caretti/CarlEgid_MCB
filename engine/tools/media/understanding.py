@@ -30,7 +30,7 @@ from engine.tools.code.execution import run_process
 from engine.tools.media.generation import MAX_TRANSCRIBE_BYTES
 from engine.tools.media.midi import is_midi_file
 from engine.tools.media import video_watch
-from engine.core.service_views import MediaBackends
+from engine.core.service_views import MediaBackends, ModelAccess
 
 MAX_FRAMES = 10
 MIN_FRAMES = 3
@@ -172,7 +172,7 @@ class SummarizeDocumentTool(Tool):
         return await self._read(path, arguments, context)
 
     async def _read(self, path: Path, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: ModelAccess = context.services
         reader = LongDocumentReader(services.ollama, services.settings.memory.summary_model,
                                     services.settings.paths.data_dir / "cache" / "summaries")
         try:

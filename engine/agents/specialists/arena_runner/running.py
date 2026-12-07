@@ -16,6 +16,7 @@ from engine.coding.strategies.arena import (
 from engine.coding.workspace.worktrees import FileChange
 from engine.core.i18n import msg
 from engine.tools.framework.base import ToolContext
+from engine.core.service_views import ModelAccess, PermissionsSandbox
 
 if TYPE_CHECKING:
     pass
@@ -157,7 +158,7 @@ async def verify_and_pick(context: ToolContext, record: ArenaRecord, *, base_cha
     pairwise judge compares only two eligible attempts. Sets record.auto_pick / pick_reason / validated (auto_pick None
     when no attempt changed anything or none is eligible: validated False, pick_reason says why) and returns the pick.
     """
-    services = context.services
+    services: ModelAccess = context.services
     usable = [a for a in record.attempts if a.changes]
     if not usable:
         record.auto_pick, record.pick_reason, record.validated = None, "", None
@@ -216,7 +217,7 @@ async def run_arena(context: ToolContext, task: str, attempts: int = DEFAULT_ATT
     """Runs the attempts one after another and returns the scored record (status ready or failed)."""
     if context.project_root is None:
         raise ValueError("no project open")
-    services = context.services
+    services: PermissionsSandbox = context.services
     store = arena_store(services)
     record = store.create(context.conversation_id, context.project_root, task, kind="arena", agent=agent)
     worktree_manager(services).activate(record.id)
@@ -258,7 +259,7 @@ async def run_isolated_delegation(context: ToolContext, agent: str, task: str) -
     """One specialist in a worktree: its changes come back as a diff to apply or discard (no judge)."""
     if context.project_root is None:
         raise ValueError("no project open")
-    services = context.services
+    services: PermissionsSandbox = context.services
     store = arena_store(services)
     record = store.create(context.conversation_id, context.project_root, task, kind="delegate", agent=agent)
     worktree_manager(services).activate(record.id)

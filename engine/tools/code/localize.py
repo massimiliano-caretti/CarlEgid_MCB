@@ -14,6 +14,7 @@ import logging
 from engine.coding.workspace.paths import display_path, resolve_code_path
 from engine.tools.framework.base import PATH_SCOPE_READ, Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
+from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ class LocalizeTool(Tool):
 def _model_ask(context: ToolContext, question: str):
     """Standalone side question to the resident model (no tools, low temperature, the turn's context size)."""
     async def ask(request: str, max_tokens: int) -> str:
-        services = context.services
+        services: ModelAccess = context.services
         options: dict = {}
         try:
             model = await services.models.get(context.model_name)

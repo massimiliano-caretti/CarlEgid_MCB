@@ -28,7 +28,7 @@ from __future__ import annotations
 import logging
 
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
-from engine.core.service_views import SettingsView, ToolCatalogue
+from engine.core.service_views import AgentTools, SettingsView, ToolCatalogue
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ def custom_lines(context: ToolContext) -> list[str]:
     from engine.domains.framework.descriptor import for_custom
     from engine.domains.framework.registry import domain_names
 
-    services = context.services
+    services: AgentTools = context.services
     if not enabled(services.settings):
         return []
     restricted = bool(context.restricted)
@@ -114,7 +114,7 @@ def describe(name: str, context: ToolContext) -> str:
     from engine.agents.specialists.specialists import SPECIALISTS
     from engine.domains.framework import descriptor, registry
 
-    services = context.services
+    services: AgentTools = context.services
     name = str(name or "").strip().lower().lstrip("@")
     if name in SPECIALISTS:
         return descriptor.for_specialist(SPECIALISTS[name], services).details()

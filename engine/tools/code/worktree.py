@@ -20,7 +20,7 @@ import logging
 from pathlib import Path
 
 from engine.core.i18n import msg
-from engine.core.service_views import ConversationStorage, ToolCatalogue
+from engine.core.service_views import ConversationStorage, PermissionsSandbox, ToolCatalogue, ToolTurn
 from engine.tools.framework.base import PermissionPlan, Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 
@@ -81,7 +81,7 @@ class EnterWorktreeTool(Tool):
 
         if refusal := _refusal(context):
             return ToolResult.failure(refusal)
-        services = context.services
+        services: ToolTurn = context.services
         conversation = _conversation(services, context.conversation_id)
         if conversation is None:
             return ToolResult.failure("this chat was not found")
@@ -178,7 +178,7 @@ class ExitWorktreeTool(Tool):
             return ToolResult.failure(f"unknown action {action!r}: keep, merge or discard")
         if refusal := _refusal(context):
             return ToolResult.failure(refusal)
-        services = context.services
+        services: PermissionsSandbox = context.services
         worktree = chat_worktree.current(services, context.conversation_id)
         if worktree is None or (worktree.left and action == KEEP):
             return ToolResult.failure("this chat is not working in a worktree")

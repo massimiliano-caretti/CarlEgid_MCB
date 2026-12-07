@@ -208,6 +208,13 @@ class WorkflowResumed(Contract):
     run_id: str
 
 
+class TraceFile(Contract):
+    """One turn trace file of a chat (engine/agents/runs/turn_trace.list_traces), read by the SDK's TurnResult."""
+    name: str                            # the JSONL file name (GET /api/traces/{chat}/{name} downloads it)
+    size: int                            # bytes
+    modified: float                      # modification time, seconds since the epoch
+
+
 class TraceTimeline(Contract):
     name: str                            # the trace file
     records: list[dict[str, Any]]        # its records without the prompts (engine/agents/runs/turn_trace.timeline)

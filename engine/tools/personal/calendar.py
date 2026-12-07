@@ -64,7 +64,7 @@ class CalendarAddEventTool(Tool):
         return f"CalDAV {urlsplit(url).hostname or url}" if url else ""
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: Scheduling = context.services
         minutes = arguments.get("remind_minutes_before")
         if minutes not in (None, "", 0):          # validated BEFORE the event exists (no event left without its reminder)
             try:

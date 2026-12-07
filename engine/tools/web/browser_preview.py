@@ -28,6 +28,7 @@ from engine.integrations.browser.safety import UrlPolicy
 from engine.integrations.browser.sessions import preview_key
 from engine.security.guards.url_guard import protected_ports
 from engine.tools.framework.base import ToolContext, ToolResult, truncate
+from engine.core.service_views import MediaBackends
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +98,7 @@ async def preview(arguments: dict, context: ToolContext, config, manager) -> Too
     if problem:
         return ToolResult.failure(f"preview is only for a local development server (http://localhost:PORT): {problem}. "
                                   "Use action=open for web sites.")
-    services = context.services
+    services: MediaBackends = context.services
     request_filter, address_filter = preview_filters(UrlPolicy.from_settings(services.settings))
     options = LaunchOptions(headless=True, request_filter=request_filter, address_filter=address_filter,
                             navigation_timeout_s=float(config.navigation_timeout_s),

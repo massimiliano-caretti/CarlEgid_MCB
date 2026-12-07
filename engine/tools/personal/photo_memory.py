@@ -23,7 +23,7 @@ from engine.memory.long_term_memory import slugify
 from engine.memory.long_term_memory.history import ACTOR_PHOTO_TOOL
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
-from engine.core.service_views import ToolCatalogue
+from engine.core.service_views import MemoryKnowledge, PresenceMedia, ToolCatalogue
 
 GROUP = "memory"
 ITEM_CHARS = 80
@@ -67,7 +67,7 @@ class RememberWhereTool(Tool):
         item = _clean(arguments.get("item"), ITEM_CHARS)
         if not item:
             return ToolResult.failure("say which object to remember (item)")
-        services = context.services
+        services: PresenceMedia = context.services
         frame = photo_memories.latest_camera_frame(services, context.conversation_id)
         if frame is None:
             return ToolResult.failure(
@@ -113,7 +113,7 @@ class RecallWhereTool(Tool):
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         item = _clean(arguments.get("item"), ITEM_CHARS)
-        services = context.services
+        services: MemoryKnowledge = context.services
         store = photo_memories.photo_store(services)
         with_photo = store.memory_ids(context.user_id)
         if not with_photo:

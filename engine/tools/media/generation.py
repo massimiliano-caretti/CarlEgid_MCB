@@ -30,7 +30,7 @@ from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media import photo_style
 from engine.tools.media.video_editing import AUDIO_PARAMETERS, VideoEditingError, ensure_mp4, probe_media
 from engine.core.platform.processes import communicate
-from engine.core.service_views import MediaBackends, SettingsView
+from engine.core.service_views import MediaBackends, ModelMedia, SettingsView
 
 
 # ---------------------------------------------------------------------------
@@ -45,7 +45,7 @@ async def run_comfy_workflow(context: ToolContext, workflow: dict, start_image: 
     No run leaves anything in ComfyUI's folders (engine/integrations/comfyui/run_folders.py); its files go to the
     chat's working folder, in the media folder of its person or of CarlEgid (engine/storage/media_home.py).
     """
-    services = context.services
+    services: ModelMedia = context.services
     await services.comfy_server.ensure_running(on_status=context.status)
     from engine.integrations.comfyui.run_folders import ComfyRun
 
@@ -69,7 +69,7 @@ async def run_comfy_workflow(context: ToolContext, workflow: dict, start_image: 
 
 async def _generate_with_exclusive_gpu(context: ToolContext, workflow: dict, run) -> list[Path]:
     """Part of the generation that holds the GPU on its own (see llm/gpu_coordinator.py)."""
-    services = context.services
+    services: ModelMedia = context.services
     settings = services.settings.comfyui
     if settings.free_llm_vram_before:
         await context.status(msg("Freeing the GPU from the language models"))

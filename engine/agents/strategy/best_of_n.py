@@ -257,7 +257,7 @@ async def run_best_of_n(context: "ToolContext", task: str, attempts: int, base: 
         APPROACH_HINTS, ATTEMPT_TEMPERATURES, run_attempt, verify_and_pick, worktree_manager,
     )
 
-    services = context.services
+    services: PermissionsSandbox = context.services
     store = arena_store(services)
     record = store.create(context.conversation_id, context.project_root, task, kind=BEST_OF_N, agent="coder")
     manager = worktree_manager(services)

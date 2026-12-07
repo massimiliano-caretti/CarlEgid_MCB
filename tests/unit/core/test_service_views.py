@@ -1,13 +1,15 @@
 """
 The narrow service views (AR-11, engine/core/service_views.py): EngineServices satisfies every view structurally,
 each member carries exactly the container's type, every type of the container resolves (no `Any` left), and the
-count of `context.services.` uses and the modules receiving the whole container (per subsystem) only shrink.
+count of `context.services.` uses, of the unannotated `services = context.services` bindings and the modules
+receiving the whole container (per subsystem) only shrink.
 """
 
 from __future__ import annotations
 
 import ast
 import inspect
+import re
 import typing
 from pathlib import Path
 
@@ -18,6 +20,12 @@ from engine.core.service_views import VIEWS
 
 ROOT = Path(__file__).resolve().parents[3]
 CONTEXT_SERVICES_USES = 0
+# `services = context.services` without a view: the whole container under another name. The ones left hand it on whole:
+# a ToolContext or AgentLoop of their own (delegation/fork.py, run_records.py), the IsolatedServices of an attempt
+# (arena_runner/running.py, scoring.py, team_mode.py), the EnvironmentServices of a container task
+# (container_tasks.py) and recipes.runner.check_context (workflows/starter.py command_work).
+BARE_CONTEXT_SERVICES = 7
+BARE_BINDING = re.compile(r"^\s*(self\.)?services\s*=\s*context\.services\s*(#.*)?$", re.MULTILINE)
 
 
 def _namespace(module) -> dict:
@@ -66,6 +74,16 @@ def test_context_services_uses_only_shrink():
     assert uses <= CONTEXT_SERVICES_USES, \
         f"{uses} `context.services.` uses (> {CONTEXT_SERVICES_USES}): pass the narrowest view instead"
     assert uses == CONTEXT_SERVICES_USES, f"{uses} uses now: lower CONTEXT_SERVICES_USES to {uses}"
+
+
+def test_bare_context_services_bindings_only_shrink():
+    found = {str(path.relative_to(ROOT)): len(BARE_BINDING.findall(path.read_text(encoding="utf-8")))
+             for path in (ROOT / "engine").rglob("*.py")}
+    found = {path: count for path, count in found.items() if count}
+    total = sum(found.values())
+    assert total <= BARE_CONTEXT_SERVICES, \
+        f"{total} bare `services = context.services` (> {BARE_CONTEXT_SERVICES}): bind a view instead ({found})"
+    assert total == BARE_CONTEXT_SERVICES, f"{total} now: lower BARE_CONTEXT_SERVICES to {total}"
 
 
 def test_modules_receiving_the_whole_container_only_fall():

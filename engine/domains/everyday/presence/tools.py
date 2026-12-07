@@ -29,7 +29,7 @@ from engine.tools.framework.definition import ToolAnnotations
 from engine.domains.framework.domain_tool import DomainTool, to_json  # noqa: F401
 from engine.domains.everyday.presence.main_tools import (  # noqa: F401  (re-exported: every old name stays here)
     DAY, MAX_RESULT_CHARS, OFFLINE_READ, PresenceDiaryTool, _agent, _day, _json, _path, _PresenceTool)
-from engine.core.service_views import SettingsView
+from engine.core.service_views import Presence, SettingsView
 
 
 class PresenceHereNowTool(_PresenceTool):
@@ -52,7 +52,7 @@ class PresenceHereNowTool(_PresenceTool):
         from engine.domains.everyday.presence import here_now
 
         now = local_now()
-        services = context.services
+        services: Presence = context.services
         lines = here_now.situation(services, context.user_id, now)
         result = {"now": describe_datetime(now), "situation": [line[2:] for line in lines]}
         path = _path(arguments, context, "ics")
@@ -109,7 +109,7 @@ class PresenceNudgesTool(_PresenceTool):
         from engine.domains.everyday.presence.diary import user_key
         from engine.domains.everyday.presence.here_now import settings_of
 
-        services = context.services
+        services: Presence = context.services
         settings = settings_of(services)
         state = proactive.presence_state(services).user(user_key(context.user_id))
         now_ts = time.time()

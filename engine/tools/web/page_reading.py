@@ -18,6 +18,7 @@ from contextvars import ContextVar
 from io import BytesIO
 from typing import Iterator
 from urllib.parse import urlparse
+from engine.core.service_views import ChatWorkspace
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def text_page(title: str, text: str, url: str, context):
     from engine.tools.framework.base import ToolResult, truncate
     from engine.tools.web.web import page_markdown, saved_page_output
 
-    services = context.services
+    services: ChatWorkspace = context.services
     number = services.sources.for_conversation(context.conversation_id).register(url, title, read=True)
     output = saved_page_output(services, context.conversation_id, url, page_markdown(url, title, text),
                                f"SOURCE [{number}]\nTITLE: {title}\nURL: {url}\n\n")

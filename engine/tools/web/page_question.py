@@ -15,6 +15,7 @@ import logging
 import re
 
 from engine.tools.framework.base import ToolContext, ToolResult, truncate
+from engine.core.service_views import ChatWorkspace, ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ async def answered_page(html: str, url: str, question: str, context: ToolContext
     """The page's answer to `question` as the tool result; None when there is none (the caller formats the page)."""
     from engine.tools.web.web import ReadableTextParser, page_markdown, save_page_markdown
 
-    services = context.services
+    services: ChatWorkspace = context.services
 
     def parse():
         parser = ReadableTextParser(url)
@@ -71,7 +72,7 @@ async def answered_page(html: str, url: str, question: str, context: ToolContext
 
 
 async def _ask(context: ToolContext, question: str, url: str, text: str) -> str:
-    services = context.services
+    services: ModelAccess = context.services
     options: dict = {}
     window = 8192
     try:

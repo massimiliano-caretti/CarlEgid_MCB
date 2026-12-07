@@ -40,7 +40,7 @@ from engine.coding.strategies.arena import (
 )
 from engine.coding.workspace.worktrees import FileChange
 from engine.core.i18n import msg
-from engine.core.service_views import ChatWorkspace
+from engine.core.service_views import ChatWorkspace, PermissionsSandbox
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import ToolContext
@@ -231,7 +231,7 @@ async def run_tree_search(context: "ToolContext", task: str, base: list[FileChan
         APPROACH_HINTS, ATTEMPT_TEMPERATURES, run_attempt, verify_and_pick, worktree_manager,
     )
 
-    services = context.services
+    services: PermissionsSandbox = context.services
     store = arena_store(services)
     record = store.create(context.conversation_id, context.project_root, task, kind=TREE_SEARCH, agent="coder")
     manager = worktree_manager(services)

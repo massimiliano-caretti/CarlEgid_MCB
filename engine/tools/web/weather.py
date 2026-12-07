@@ -18,7 +18,7 @@ from pathlib import Path
 from engine.domains.framework.spec import OnlineService
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
-from engine.core.service_views import SettingsView
+from engine.core.service_views import Presence, SettingsView
 
 RESULT_NOTE = ("Report these values as they are (never retype them into a script: for a chart call weather with "
                "chart: true); say which place was used and, if other places share the name, ask which one was meant.")
@@ -190,7 +190,7 @@ async def here(context: ToolContext):
     from engine.domains.science.astronomy import resolve_place
     from engine.integrations.weather import Place
 
-    services = context.services
+    services: Presence = context.services
     resolved = resolve_place({}, services)
     location = getattr(services, "location", None)
     if resolved.data is None and location is not None and getattr(location, "automatic_lookup", False) \
