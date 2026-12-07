@@ -36,6 +36,7 @@ from typing import Any, Awaitable, Callable, Protocol
 from engine.agents.review.evidence_port import TurnEvidence
 from engine.agents.review.findings import Finding, ParsedReview, parse_review
 from engine.core.i18n import msg
+from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -449,7 +450,7 @@ async def choose_review_model(context):
     The resident model of the turn (no swap), unless a reviewer model is configured AND fits next to it.
     Returns a ModelInfo with tool support, or None.
     """
-    services = context.services
+    services: ModelAccess = context.services
     configured = (getattr(services.settings.agent, "specialists", {}) or {}).get(REVIEWER_LABEL, {}) or {}
     name = str(configured.get("model") or "")
     residency = getattr(services, "residency", None)

@@ -30,7 +30,7 @@ from engine.integrations.science_databases.client import ScienceDbError, Session
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.framework.operations import OperationSpec
-from engine.core.service_views import SettingsView
+from engine.core.service_views import ConversationStorage, SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +119,7 @@ class ScienceDbTool(Tool):
         return msg("Query {source}: {query}", source=source, query=str(what)[:300])
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        services = context.services
+        services: ConversationStorage = context.services
         settings = services.settings.science_db
         source = str(arguments.get("source") or "").strip().lower()
         if source not in SOURCES:

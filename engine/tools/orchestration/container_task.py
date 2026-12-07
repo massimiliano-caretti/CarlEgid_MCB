@@ -15,6 +15,7 @@ from __future__ import annotations
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
+from engine.core.service_views import SettingsView
 
 
 class ContainerTaskTool(Tool):
@@ -65,7 +66,7 @@ class ContainerTaskTool(Tool):
         if len(subtasks) > container_tasks.MAX_COPIES:
             return ToolResult.failure(f"at most {container_tasks.MAX_COPIES} sub-tasks at once")
         attempts = _attempts(arguments)
-        services = context.services
+        services: SettingsView = context.services
         try:
             spec = environments.find(context.project_root, str(arguments.get("environment") or "").strip())
             secrets = container_tasks.resolve_secrets(services, spec)

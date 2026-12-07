@@ -305,7 +305,7 @@ async def merge_edit(context: Any, path: Path, original: str, request: ApplyRequ
     (merged file, apply model) when the apply model produced a valid merge; None otherwise (no model, too long,
     timeout, invalid result). Never raises.
     """
-    services = context.services
+    services: ModelAccess = context.services
     try:
         max_lines = int(_setting(services, "apply_model_max_lines", DEFAULT_MAX_LINES) or DEFAULT_MAX_LINES)
         if original.count("\n") + 1 > max_lines:

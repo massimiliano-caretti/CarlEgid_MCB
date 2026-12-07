@@ -91,7 +91,7 @@ def specialist_tuning(agent: str, settings, custom=None) -> tuple[str, bool | No
 
 async def choose_specialist_model(agent: str, context: ToolContext):
     """Model configured for the specialist if it exists and supports tools, otherwise the one of the chat."""
-    services = context.services
+    services: ModelAccess = context.services
     configured = (services.settings.agent.specialists.get(agent) or {}).get("model") or ""
     if configured:
         model = await services.models.get(configured)
@@ -471,7 +471,7 @@ async def choose_explorer_model(context: ToolContext):
     The resident model of the turn (no swap). A model configured for the explorer
     (agent.specialists.explorer.model) is used only when it fits next to the loaded one (engine/llm/residency/residency.py).
     """
-    services = context.services
+    services: ModelAccess = context.services
     configured = (getattr(services.settings.agent, "specialists", {}) or {}).get(EXPLORER_LABEL, {}) or {}
     name = str(configured.get("model") or "")
     if name and name != context.model_name:

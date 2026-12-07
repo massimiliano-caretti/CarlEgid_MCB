@@ -224,7 +224,7 @@ async def ensure_online(context: Any, service: OnlineService, purpose: str = "")
     Declares the online use and, for a consent service, makes sure the user said OK. Returns "" when the call may go
     on, else the refusal text for the model (it tells the user; it never retries silently).
     """
-    services = context.services
+    services: PermissionsSandbox = context.services
     what = purpose or service.purpose
     declared = msg("Online: {service} — {purpose}", service=service.label, purpose=what)
     if not service.consent:

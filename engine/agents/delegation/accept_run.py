@@ -34,6 +34,7 @@ from engine.agents.loop import chat_budget
 from engine.agents.review.verdict import Verdict, could_not_verify, exception_reason, failed, passed
 from engine.core.i18n import msg
 from engine.core.ids import new_id
+from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +112,7 @@ async def _rewrite(outcome: SpecialistOutcome, loop: Any, problems: list[str], c
 async def accept(outcome: SpecialistOutcome, loop: Any, task: str, context: Any, started: float,
                  computing: set[str] | None, model: str, domain: bool, report_check=None) -> SpecialistOutcome:
     """Acceptance check, then ONE retry as a continuation of the same run when it fails and the policy allows it."""
-    services = context.services
+    services: SettingsView = context.services
     turn = getattr(context, "delegation", None)
     criteria = success_criteria(turn.contract()) if turn is not None else []
     effort = turn_effort(context)

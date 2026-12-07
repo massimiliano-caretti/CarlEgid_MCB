@@ -18,6 +18,7 @@ from engine.agents.specialists.deep_research import DeepResearcher, depth_for
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.web.web import page_markdown, save_page_markdown
+from engine.core.service_views import ModelAccess, SettingsView, ToolCatalogue, ToolTurn
 
 if TYPE_CHECKING:
     from engine.tools.web.site_rules import SiteRules
@@ -29,14 +30,14 @@ REVIEW_CLIENTS = ("", "web")          # interfaces that draw the plan card (the 
 
 async def research_model(context: ToolContext) -> str:
     """The agent model when it is installed (never a missing one), else the turn's model."""
-    services = context.services
+    services: ModelAccess = context.services
     if services.router and await services.models.get(services.router.agent_model) is not None:
         return services.router.agent_model
     return context.model_name
 
 
 def make_researcher(context: ToolContext, model: str, depth: str, rules: SiteRules) -> DeepResearcher:
-    services = context.services
+    services: ToolTurn = context.services
 
     def save_page(url: str, title: str, text: str):
         # Every page read is kept whole in the files of the chat (untrusted when read again with read_file)
@@ -52,7 +53,7 @@ async def run_research(context: ToolContext, question: str, depth: str, rules: S
     One research: (tool result, researcher, report). plan = a plan the user reviewed ({queries, edited, source}): its
     searches run as given. A trace file is written next to the report only with a plan or site rules.
     """
-    services = context.services
+    services: ToolCatalogue = context.services
     researcher = make_researcher(context, await research_model(context), depth, rules)
     report, sources = await researcher.run(question, context.status, queries=(plan or {}).get("queries"))
     traced = plan is not None or not rules.empty
@@ -115,7 +116,7 @@ class DeepResearchTool(Tool):
         question = str(arguments.get("question", "")).strip()
         if not question:
             return ToolResult.failure("empty question")
-        services = context.services
+        services: SettingsView = context.services
         settings = services.settings
         depth = depth_for(getattr(context, "effort", "normal"), arguments.get("depth"))
         from engine.agents.specialists import research_plan          # at the first run: nothing at start
@@ -133,7 +134,7 @@ class DeepResearchTool(Tool):
 
         researcher = make_researcher(context, await research_model(context), depth, rules)
         queries = await researcher.plan(question)
-        services = context.services
+        services: SettingsView = context.services
         card = research_plan.plan_card(question, queries, researcher.depth, rules, services.settings)
         return ToolResult(research_plan.plan_text(question, queries), cards=[card], end_turn=True,
                           end_text=f"🔎 {question}")

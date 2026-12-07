@@ -103,7 +103,7 @@ async def _preferred(agent: str, context: Any, domain: Any, custom: Any) -> tupl
 async def choose_run_model(agent: str, context: Any, *, effort: str, domain: Any = None,
                            custom: Any = None) -> RunModel:
     """The model of one sub-agent run: today's preference, or the required model under its fallback."""
-    services = context.services
+    services: ModelAccess = context.services
     need = requirement(services.settings, agent, getattr(custom, "model", "") if custom is not None else "")
     if not need.model:
         model, fixed = await _preferred(agent, context, domain, custom)

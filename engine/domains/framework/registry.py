@@ -40,7 +40,7 @@ from typing import Any
 from engine.domains.framework.agent_files import AgentSpecError
 from engine.domains.framework.spec import KINDS, OSES, DomainAgent
 from engine.core.features import active, feature_blocks, gated
-from engine.core.service_views import ToolTurn
+from engine.core.service_views import ModelAccess, SettingsView, ToolTurn
 
 logger = logging.getLogger(__name__)
 
@@ -527,7 +527,7 @@ def domain_run(name: str, context: Any) -> DomainRun | None:
     from engine.tools.framework.registry import COMPUTER_ACCESS_GROUPS
     from engine.tools.framework.tool_variants import apply_variants
 
-    services = context.services
+    services: SettingsView = context.services
     if enabled(services.settings):
         load_optional(services.settings)                 # an opt-in agent switched on after the start
     agent = get(name)
@@ -578,7 +578,7 @@ async def choose_model(agent: DomainAgent, context: Any):
     Only Ollama models run a domain agent (its tools, its context planning): a model of another backend set by the
     owner is ignored, and the log says so once per agent and model.
     """
-    services = context.services
+    services: ModelAccess = context.services
     configured = ((getattr(services.settings.agent, "specialists", None) or {}).get(agent.name) or {}).get("model")
     for name in ([configured] if configured else []) + list(agent.models):
         try:

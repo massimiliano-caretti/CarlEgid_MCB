@@ -13,6 +13,7 @@ from pathlib import Path
 from engine.domains.framework.domain_tool import DomainTool, to_json
 from engine.tools.framework.base import ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
+from engine.core.service_views import Presence
 
 MAX_RESULT_CHARS = 20_000
 DAY = {"type": "string", "description": "today, yesterday (also 'oggi', 'ieri') or YYYY-MM-DD"}
@@ -92,7 +93,7 @@ class PresenceDiaryTool(_PresenceTool):
         from engine.domains.everyday.presence import diary
         from engine.domains.everyday.presence.here_now import settings_of, vcf_names
 
-        services = context.services
+        services: Presence = context.services
         store = diary.diary_store(services)
         action = str(arguments.get("action") or "recall")
         if not settings_of(services).diary and not store.days(context.user_id):

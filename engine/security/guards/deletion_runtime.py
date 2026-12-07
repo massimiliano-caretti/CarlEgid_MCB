@@ -36,6 +36,7 @@ from engine.core.i18n import mark, msg
 from engine.core.ids import new_id
 from engine.security.guards import deletion_net
 from engine.security.guards.user_files import carlegid_owned, note_created, own_folders, safety_settings
+from engine.core.service_views import PermissionsSandbox
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import Tool, ToolContext, ToolResult
@@ -68,7 +69,7 @@ class NetHandle:
 
     async def _settle(self) -> str:
         context = self.context
-        services = context.services
+        services: PermissionsSandbox = context.services
         conversation_id = context.conversation_id
         workspace = _workspace(context)
 

@@ -15,6 +15,7 @@ from engine.domains.framework.domain_tool import DomainTool
 from engine.domains.everyday.cameras.tool_helpers import (
     GROUP, _ffmpeg, _require, _store, _unknown, settings_of,
 )
+from engine.core.service_views import SettingsView
 
 
 
@@ -73,7 +74,7 @@ class CameraWatchTool(DomainTool):
         without = [c.name for c in cameras if not c.rtsp_url]
         if without:
             return ToolResult.failure(f"no stream URL for {', '.join(without)}: add rtsp_url with camera_configure")
-        services = context.services
+        services: SettingsView = context.services
         config = settings_of(services)
         by_id = {c.id: c for c in cameras}
 

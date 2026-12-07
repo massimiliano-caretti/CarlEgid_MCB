@@ -124,7 +124,7 @@ def agent_work(context: Any, own: Any):
     from engine.agents.delegation.outcome import FINISHED, STATUS_TEXT
     from engine.agents.specialists.specialist_runner import run_specialist_outcome
 
-    services = context.services
+    services: BackgroundWork = context.services
 
     async def run(agent: str, task: str) -> AgentResult:
         async with controller(services).slots():
@@ -161,7 +161,7 @@ def command_work(context: Any):
 def structure_work(context: Any):
     from engine.agents.chat.structured_output import structure_answer
 
-    services = context.services
+    services: BackgroundWork = context.services
 
     async def run(text: str, schema: dict):
         async with controller(services).slots():
@@ -187,7 +187,7 @@ async def start(context: Any, workflow: Workflow, inputs: dict | None = None,
     if unknown:
         from engine.agents.specialists.specialist_runner import available_agents
         raise WorkflowError([f"unknown agent {', '.join(unknown)} (available: {available_agents(context)})"])
-    services = context.services
+    services: BackgroundWork = context.services
     turn = getattr(context, "delegation", None)
     if resume is not None:
         run_id, state = resume.run_id, resume
@@ -310,7 +310,7 @@ async def launch(context: Any, name: str, inputs: dict | None = None, resume_run
     file, starts a new run or resumes resume_run ("last" = the newest failed / stopped run of that workflow)."""
     from engine.agents.workflows import discovery
 
-    services = context.services
+    services: Scheduling = context.services
     if not discovery.enabled(services.settings):
         return False, "workflows are off (agent.workflows)"
     problem = refusal(context)

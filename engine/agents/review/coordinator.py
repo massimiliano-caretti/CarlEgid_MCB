@@ -52,6 +52,7 @@ from engine.core import service_views, stream_events
 from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.llm.context.context_builder import estimate_text_tokens
+from engine.core.service_views import ConversationStorage
 
 logger = logging.getLogger(__name__)
 
@@ -483,7 +484,7 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
     The whole end of a coding turn: review rounds (only when files changed), claim check, correction block,
     verification card. Never raises: a failure of the review layer leaves the answer as it is.
     """
-    services = context.services
+    services: ConversationStorage = context.services
     conversation_id = context.conversation_id
     outcome = TurnReview(final_text, level)
     try:

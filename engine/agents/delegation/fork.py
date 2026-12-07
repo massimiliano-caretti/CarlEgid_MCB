@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.agents.runs.transcripts import EphemeralTranscript
+from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +135,7 @@ async def run_fork(state: ForkState, task: str, context: Any):
     from engine.agents.runs import agent_runs
     from engine.core.i18n import msg
 
-    services = context.services
+    services: SettingsView = context.services
     started = time.monotonic()
     turn = getattr(context, "delegation", None)
     run_id = getattr(context, "run_id_hint", "") or (turn.new_run_id(FORK_LABEL) if turn is not None else "")

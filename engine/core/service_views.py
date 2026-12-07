@@ -503,6 +503,15 @@ class AccountData(ChatMemory, PermissionsSandbox, AgentCatalogue, Protocol):
     """Everything an account holds, for its deletion: chats, memories, sandbox state, agents, personas and styles."""
 
 
+@runtime_checkable
+class AgentTools(AgentCatalogue, ToolCatalogue, Protocol):
+    """The agents the model can call (list_agents): the custom agents and the toolbox each one is given."""
+
+
+@runtime_checkable
+class PresenceMedia(ChatPresence, MediaBackends, Protocol):
+    """A photo remembered: the chat's camera frame, what the vision model sees in it, where the person is, the memory."""
+
 
 @runtime_checkable
 class BackgroundWork(ModelAccess, Scheduling, ChatActivity, Protocol):
@@ -583,4 +592,4 @@ VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, Permis
          ChatPresence, FeedbackTurn, UnattendedRun, AccountData, ModelMemory, ChatMedia, ChatAgents, ModelMedia,
          SandboxJobs, ChatProcesses, SandboxMedia, ProjectSetup, ForgeAccess, BackgroundWork, ChatWake, MemoryTools,
          BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence, ForgeWork,
-         ChatSettings, ModelJobs, CompatMedia)
+         ChatSettings, ModelJobs, CompatMedia, AgentTools, PresenceMedia)

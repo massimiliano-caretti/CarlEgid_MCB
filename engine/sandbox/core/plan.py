@@ -8,6 +8,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
+from engine.core.service_views import ChatWorkspace, SettingsView
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import ToolContext
@@ -163,7 +164,7 @@ def project_network_allowed(context: "ToolContext | None") -> bool:
     """Tests and scripts of this project may use the network (setting per project, or a project grant)."""
     if context is None or context.project_root is None:
         return False
-    services = context.services
+    services: ChatWorkspace = context.services
     agent = services.settings.agent
     project = None
     try:
@@ -274,7 +275,7 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
     no file system isolation, the resource limits still apply, and only the secret variables of its host_reasons
     (HOST_SECRETS keys, from call_sandbox) stay in its environment.
     """
-    services = context.services
+    services: SettingsView = context.services
     agent = services.settings.agent
     environment = getattr(services, "sandbox_environment", None)       # an attempt of a container task
     blocked = net_block.blocked_for(getattr(context, "user_id", None))  # the WEB button: no network for this user

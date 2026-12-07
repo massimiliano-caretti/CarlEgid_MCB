@@ -20,7 +20,7 @@ from engine.tools.framework.base import (PATH_SCOPE_READ, Tool, ToolContext, Too
                                          resolve_target)
 from engine.tools.framework.path_repair import missing_path_hint, repair_read_path
 from engine.tools.files import document_read, visual_read
-from engine.core.service_views import PermissionsSandbox, SettingsView
+from engine.core.service_views import ModelAccess, PermissionsSandbox, SettingsView
 
 MAX_LISTED_ENTRIES = 200
 # Paths that may contain secrets: reading them always requires confirmation
@@ -187,7 +187,7 @@ class ListDirectoryTool(Tool):
 
 def planned_context_tokens(context: ToolContext) -> int:
     """Context window planned for the chat's model (memory planner decision), else the configured num_ctx."""
-    services = context.services
+    services: ModelAccess = context.services
     planner = getattr(services, "memory_planner", None)
     decided = (getattr(planner, "_decisions", None) or {}).get(context.model_name) or {}
     try:

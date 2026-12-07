@@ -235,7 +235,7 @@ async def resumable_run(run_id: str, agent: str, context: ToolContext):
     not, with the chat's resumable runs."""
     from engine.agents.delegation import run_records
 
-    services = context.services
+    services: SettingsView = context.services
     kept = context.delegation.kept_run(run_id)
     reason = ""
     if kept is None:

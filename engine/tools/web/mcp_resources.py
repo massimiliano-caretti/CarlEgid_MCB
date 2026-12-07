@@ -16,6 +16,7 @@ from typing import Any
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
+from engine.core.service_views import McpAccess
 
 ACTIONS = ("list_resources", "list_resource_templates", "read_resource", "list_prompts", "get_prompt")
 MAX_PAGES = 20                   # cursor pages read for one listing (MCP pagination)
@@ -79,7 +80,7 @@ class McpResourcesTool(Tool):
         from engine.core.platform import net_activity
         from engine.integrations.mcp_remote_tool import remote_server_address
 
-        services = context.services
+        services: McpAccess = context.services
         bridge = getattr(services, "mcp", None)
         server, action = str(arguments.get("server") or "").strip(), str(arguments.get("action") or "").strip()
         if action not in ACTIONS:
