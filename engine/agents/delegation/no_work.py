@@ -9,7 +9,11 @@ checked after the status (a real question to the user, ask_user, is status WAITI
     this is judged only where it decides the report (its opening, or a short report): a long report may well say
     "I could not reach this one page";
   - no tool call on a task that cannot be done without one: it asks to search, to fetch, to read a named file or the
-    attached pictures. Reasoning needs no tool: "explain", "compare", "what do you think" with an answer passes.
+    attached pictures. Reasoning needs no tool: "explain", "compare", "what do you think" with an answer passes;
+  - on such a task, EVERY tool call was a read of a source that failed (Q8, 2026-12-01: a denied read of a missing
+    file, then "the file could not be read" or a made-up summary was accepted as COMPLETE: neither words matched, and
+    one call was made). Nothing was read, searched or confirmed, whatever the report says. Only reads count
+    (outcome.SOURCE_TOOLS): a failed run_tests or run_shell is a result in itself ("these 2 tests fail").
 """
 
 from __future__ import annotations
@@ -92,8 +96,11 @@ def needs_tools(task: str, attachments: Iterable[Any] = (), read: bool = False) 
 
 
 def no_work_problems(report: str, tool_calls: int, task: str = "", attachments: Iterable[Any] = (),
-                     read: bool = False) -> list[str]:
-    """Why a finished run is not a result ([] = nothing against it)."""
+                     read: bool = False, failed_reads: int = 0) -> list[str]:
+    """
+    Why a finished run is not a result ([] = nothing against it). failed_reads: how many of the tool calls were reads
+    of a source that failed (outcome.failed_reads).
+    """
     text = (report or "").strip()
     if not text:
         return []                                # "the report is empty" says it already
@@ -103,4 +110,7 @@ def no_work_problems(report: str, tool_calls: int, task: str = "", attachments: 
         return [f'{done} and its report is not a result ("{quoted}"): nothing here was found or confirmed']
     if not tool_calls and needs_tools(task, attachments, read):
         return ["it made no tool call on a task that needs its tools: nothing here was searched, read or confirmed"]
+    if tool_calls and failed_reads >= tool_calls and needs_tools(task, attachments, read):
+        return [f"all its {tool_calls} tool call(s) failed on a task that needs its tools: nothing here was searched, "
+                "read or confirmed"]
     return []

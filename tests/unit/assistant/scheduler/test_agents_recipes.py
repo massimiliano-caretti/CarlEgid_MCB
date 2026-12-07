@@ -136,6 +136,36 @@ def test_extensions_map_only_to_tools_the_engine_has():
     assert rr.agent_definition(rr.render(only_instructions, {}), []).instructions == ""   # they are the message
 
 
+def test_a_goose_model_that_does_not_run_the_recipe_is_said():
+    """T34: settings.goose_model of a goose recipe (a cloud model here) is named in the run, never dropped silently."""
+    definition = rr.agent_definition(rr.render(rr.parse_recipe(GOOSE), {"audience": "managers"}), [])
+
+    async def missing(name):
+        return None
+
+    async def installed(name):
+        return SimpleNamespace(name=name, source="ollama")
+
+    async def fits(services, model):
+        return True, ""
+
+    services = SimpleNamespace(models=SimpleNamespace(get=missing))
+    assert "not installed here" in asyncio.run(rn.model_note(services, definition, None))
+    assert "not installed here" in asyncio.run(rn.model_note(services, definition, "auto"))
+    chosen = asyncio.run(rn.model_note(services, definition, "qwen3.5:4b"))
+    assert "m-small not used" in chosen and "qwen3.5:4b" in chosen
+    services.models.get = installed
+    import engine.agents.custom.model_fit as model_fit
+    original, model_fit.model_fits = model_fit.model_fits, fits
+    try:
+        assert asyncio.run(rn.model_note(services, definition, None)) == ""        # it runs the recipe: nothing to say
+        assert asyncio.run(rn.model_note(services, definition, "m-small")) == ""   # chosen as well: it runs it
+    finally:
+        model_fit.model_fits = original
+    plain = rr.agent_definition(rr.render(rr.parse_recipe("title: t\nprompt: p"), {}), [])
+    assert asyncio.run(rn.model_note(services, plain, None)) == ""
+
+
 # --------------------------------------------------------------------------- #
 # The run through the real ChatRunner
 # --------------------------------------------------------------------------- #
@@ -202,6 +232,21 @@ def test_recipe_run_retries_until_the_check_passes(services, tmp_path, monkeypat
         "search_code", "read_file", "write_file", "run_tests", "update_working_memory", "update_todos", "ask_user",
         "find_files", "file_outline", "list_directory", "code_navigation", "edit_file", "multi_edit", "run_shell",
         *[t.name for t in services.tools.all() if t.group in ("code", "files")]}
+
+
+def test_a_recipe_run_says_what_the_file_asked_and_is_not_used(services):
+    """T34 (staging, 2026-12-01): `carlegid run --recipe` showed nothing of the report the web page's validation shows."""
+    class Silent:
+        async def stream_turn(self, request):
+            return
+            yield
+
+    text = "title: t\nprompt: p\nmystery: 1\nactivities: [a]\nsettings:\n  goose_provider: openai\n"
+    events = run_events(services, Silent(), rr.render(rr.parse_recipe(text), {}), None)
+    statuses = [e["text"] for e in events if e["type"] == "status"]
+    for expected in ("Unknown key mystery", "activities:", "goose_provider ignored"):
+        assert any(expected in status for status in statuses), (expected, statuses)
+    assert next(e for e in events if e["type"] == "recipe_result")["outcome"] == "no_checks"
 
 
 def test_a_check_that_cannot_run_is_never_passed(services, tmp_path):

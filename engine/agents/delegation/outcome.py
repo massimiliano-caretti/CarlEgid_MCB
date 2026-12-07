@@ -44,6 +44,7 @@ class SpecialistOutcome:
     seconds: float = 0.0
     tool_calls: int = 0
     failed_calls: int = 0
+    failed_reads: int = 0                 # failed calls of the tools that read sources (SOURCE_TOOLS): nothing obtained
     computed: bool | None = None          # domain agents: one of their computing tools succeeded (None = not judged)
     sourced: bool = False                 # a tool that reads sources (web, files, documents) succeeded
     run_id: str = ""
@@ -125,6 +126,15 @@ def counts(tool_log: list[tuple[str, bool]]) -> tuple[int, int]:
     return len(tool_log), sum(1 for _, ok in tool_log if not ok)
 
 
+def failed_reads(tool_log: list[tuple[str, bool]]) -> int:
+    """
+    The failed calls of the tools that read sources (a denied or missing file, a page that did not load): such a
+    failure obtained nothing. A failed run_tests / run_shell is not counted: failing tests or an error message are
+    themselves the result a task may ask for.
+    """
+    return sum(1 for name, ok in tool_log if not ok and name in SOURCE_TOOLS)
+
+
 def computed_with(tool_log: list[tuple[str, bool]], computing: set[str] | None) -> bool | None:
     """True when one of the computing tools succeeded; None when the agent has no computing tools to judge by."""
     if not computing:
@@ -158,6 +168,6 @@ def from_loop(agent: str, loop: Any, report: str, files: list[Path], *, seconds:
         agent=agent, report=report or "", files=list(files), steps=int(getattr(loop, "steps", 0) or 0),
         status=_status(loop),
         max_steps=int(getattr(config, "max_steps", 0) or 0), model=model, seconds=seconds, tool_calls=calls,
-        failed_calls=failed, computed=computed_with(tool_log, computing), sourced=sourced_from(tool_log),
+        failed_calls=failed, failed_reads=failed_reads(tool_log), computed=computed_with(tool_log, computing), sourced=sourced_from(tool_log),
         run_id=run_id, kind=kind, question=str(asked.get("text") or ""), choices=list(asked.get("choices") or []),
         choice_previews=asked.get("previews"), choice_questions=asked.get("questions"))
