@@ -88,7 +88,7 @@ def test_an_answer_cut_at_a_colon_is_replaced_by_the_complete_one(services):
     assert _prefix_extensions(fake)
 
 
-def test_a_refused_picture_of_herself_is_withdrawn_and_generate_image_named(services):
+def test_a_refused_picture_is_withdrawn_and_generate_image_named(services):
     """Live 2026-10-23: "non posso generare una foto fotorealistica di me stessa" with generate_image offered."""
     from engine.agents.loop.capability_check import denied_capabilities
 
@@ -99,7 +99,7 @@ def test_a_refused_picture_of_herself_is_withdrawn_and_generate_image_named(serv
     done = {"message": {"content": "Eccomi al pianoforte."}, "done": True}
     events = turn(services, runner, fake, [refusal, done], message="mandami una tua foto mentre suoni")
     notes = [str(m.get("content")) for m in fake.calls[-1] if str(m.get("content") or "").startswith("[System note]")]
-    assert notes and "generate_image" in notes[-1] and "of_yourself" in notes[-1]
+    assert notes and "generate_image" in notes[-1] and "of_yourself" not in notes[-1]
     assert _saved(services, events) == ["Eccomi al pianoforte."]
 
 

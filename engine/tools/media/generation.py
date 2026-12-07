@@ -13,6 +13,7 @@ freed (behaviour configurable in settings.yaml).
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import re
 import shutil
@@ -26,7 +27,7 @@ from engine.core.i18n import msg
 from engine.assistant.speech.transcription_quality import QUALITY_PARAMETER, decide_async, status_text, transcribe_kwargs
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
-from engine.tools.media import photo_style, self_identity
+from engine.tools.media import photo_style
 from engine.tools.media.video_editing import AUDIO_PARAMETERS, VideoEditingError, ensure_mp4, probe_media
 from engine.core.platform.processes import communicate
 from engine.core.service_views import MediaBackends, SettingsView
@@ -131,15 +132,10 @@ class GenerateImageTool(Tool):
     annotations = ToolAnnotations(destructive_hint=False, idempotent_hint=False)
     path_scope = "file_read"
     path_arguments = ("reference_image",)
-    # comfyui.reference_model set (FLUX.2 [klein]): pictures that keep a person / object of reference images, her own
-    # face first (tool_variants.py: off = the class schema and description, byte-identical)
-    REFERENCE_DESCRIPTION = (
-        " PHOTOS OF YOURSELF: set of_yourself=true and the image the owner chose as you is the reference, so the "
-        "picture really shows you (photorealistic, any scene: describe the scene and what you do, not your face; "
-        "turned toward the camera when the person should recognise you); "
-        "never say you cannot. reference_image: a picture whose person or object must appear in the new one.")
+    # comfyui.reference_model set (FLUX.2 [klein]): pictures that keep a person / object of reference images
+    # (tool_variants.py: off = the class schema and description, byte-identical)
+    REFERENCE_DESCRIPTION = " reference_image: a picture whose person or object must appear in the new one."
     REFERENCE_PROPERTIES = {
-        "of_yourself": {"type": "boolean", "description": "true when the picture shows YOU"},
         "reference_image": {"type": "string", "description": "Path of an image whose subject must appear"},
     }
 
@@ -163,16 +159,12 @@ class GenerateImageTool(Tool):
         references = reference_images(arguments, context) if (settings.reference_model or {}).get("unet") else []
         if isinstance(references, str):
             return ToolResult.failure(references)
-        mine = bool(references) and of_herself(arguments, context)
         model = settings.reference_model if references else settings.image_model
         # A photo asked (photo_style.py): a photo prompt, the photo preset's steps and size; else all as before
-        photo = await photo_style.plan_for(context, prompt, model, of_self=mine or of_herself(arguments, context),
-                                           width=width, height=height)
+        photo = await photo_style.plan_for(context, prompt, model, width=width, height=height)
         if photo is not None:
             prompt, model, width, height = photo.prompt, photo.config, photo.width, photo.height
         if references:
-            if mine:                                                         # FLUX.2 names its references "image 1"...
-                prompt = SELF_PREFIX + prompt                              # measured live: the face is kept with it
             workflow = build_reference_image_workflow(model, prompt, len(references), width=width,
                                                       height=height, seed=arguments.get("seed"))
             files = await run_comfy_workflow(context, workflow, uploads=dict(zip(REFERENCE_UPLOAD_NODES, references)))
@@ -189,22 +181,9 @@ class GenerateImageTool(Tool):
         return ToolResult(text, files=files)
 
 
-SELF_PREFIX = "The person from image 1, with exactly the same face, eyes, hair and features: "
-# A picture of HER, even when the model left of_yourself out (live 2026-11-05 and 2026-11-06: "<her name>
-# cycling on a countryside road..." and "photorealistic self-portrait of <her name>..." both called without it, so her chosen image was
-# never the reference and the owner said she looked nothing like herself): her name or a self-portrait in the prompt.
-# The name and the face are those of the person SERVING the turn (self_identity.py: an account's own person, his own)
-of_herself = self_identity.of_the_person
-
-
 def reference_images(arguments: dict, context: ToolContext) -> list[Path] | str:
-    """The reference files of a call: her own face (of_yourself), then reference_image; a reason when missing."""
+    """The reference files of a call (reference_image); a reason when missing."""
     found: list[Path] = []
-    if of_herself(arguments, context):
-        mine = self_identity.portrait(context)
-        if mine is None:
-            return self_identity.NO_PORTRAIT
-        found.append(mine)
     if arguments.get("reference_image"):
         path = Path(os.path.expanduser(str(arguments["reference_image"]))).resolve()
         if not path.is_file():
@@ -228,7 +207,6 @@ class GenerateVideoTool(Tool):
         "properties": {
             "prompt": {"type": "string", "description": "Scene and motion, English"},
             "start_image_path": {"type": "string", "description": "Image to animate"},
-            "of_yourself": {"type": "boolean", "description": "Of YOU"},
             "duration_seconds": {"type": "number", "description": "Seconds asked"},
             "length_frames": {"type": "integer", "description": "Frames"},
             **AUDIO_PARAMETERS,
@@ -246,7 +224,7 @@ class GenerateVideoTool(Tool):
         fps = float(config.get("fps", 24) or 24)
         # The length asked, checked BEFORE anything runs (live 2026-11-22: "at least 12 s" got a 2 s clip, and she
         # said so only after generating): over the model's cap nothing is generated and the limit is told
-        frames, seconds, too_long = self_identity.video_frames(arguments, config, video_length_cap(config))
+        frames, seconds, too_long = video_frames(arguments, config, video_length_cap(config))
         if too_long:
             most = (video_length_cap(config) - 1) / fps
             return ToolResult.failure(TOO_LONG.format(asked=seconds, most=most, fps=fps))
@@ -255,11 +233,6 @@ class GenerateVideoTool(Tool):
             start_image = Path(os.path.expanduser(arguments["start_image_path"])).resolve()
             if not start_image.is_file():
                 return ToolResult.failure(f"start image not found: {start_image}")
-        elif of_herself(arguments, context):
-            # A video of HER starts from her own face (live 2026-11-11 and 2026-11-22: text only, a stranger's face)
-            start_image = await self_start_image(context, str(arguments.get("prompt", "")), config)
-            if start_image is None:
-                return ToolResult.failure(self_identity.NO_PORTRAIT)
         workflow = build_video_workflow(
             config, str(arguments.get("prompt", "")),
             start_image_name="placeholder" if start_image else None, length=frames,
@@ -321,24 +294,25 @@ def video_length_cap(config: dict) -> int:
         return MAX_VIDEO_FRAMES
 
 
-async def self_start_image(context: ToolContext, prompt: str, video_config: dict) -> Path | None:
-    """The first frame of a video of her: her face in the scene (comfyui.reference_model: a still made with her own
-    image as the reference, at the video's size), else her own image itself; None = no image of her exists."""
-    face = self_identity.portrait(context)
-    if face is None:
+def video_frames(arguments: dict, config: dict, cap: int) -> tuple[int | None, float | None, bool]:
+    """(frames asked, seconds asked, over the cap): duration_seconds first (at the model's fps), else length_frames;
+    (None, None, False) when neither was given (the model's default length)."""
+    fps = float(config.get("fps", 24) or 24)
+    seconds = _number(arguments.get("duration_seconds"))
+    if seconds is not None and seconds > 0:
+        frames = int(math.ceil(seconds * fps)) + 1
+        return frames, seconds, frames > cap
+    frames = _number(arguments.get("length_frames"))
+    if frames is not None and frames > 0:
+        return int(frames), frames / fps, int(frames) > cap
+    return None, None, False
+
+
+def _number(value) -> float | None:
+    try:
+        return float(str(value).replace(",", ".")) if value not in (None, "") else None
+    except (TypeError, ValueError):
         return None
-    services: SettingsView = context.services
-    reference = services.settings.comfyui.reference_model or {}
-    if not reference.get("unet"):
-        return face
-    photo = await photo_style.plan_for(context, prompt, reference, of_self=True, width=video_config.get("width"),
-                                       height=video_config.get("height"))     # her still, as a photo of her
-    if photo is not None:
-        prompt, reference = photo.prompt, photo.config
-    workflow = build_reference_image_workflow(reference, SELF_PREFIX + prompt, 1,
-                                              width=video_config.get("width"), height=video_config.get("height"))
-    stills = await run_comfy_workflow(context, workflow, uploads={REFERENCE_UPLOAD_NODES[0]: face})
-    return stills[0] if stills else face
 
 
 async def convert_webp_to_mp4(path: Path, fps: float = 24.0) -> Path:
