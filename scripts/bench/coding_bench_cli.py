@@ -48,6 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--blueprints", choices=("on", "off"),
                         help="blueprints A/B: agent.blueprints on or off in every turn (engine/agents/modes/blueprint_turn.py); "
                              "the paired runs and their report: scripts/bench/blueprints_ab.py (default: the setting)")
+    parser.add_argument("--evidence-ledger", choices=("on", "off"),
+                        help="I220 A/B: agent.evidence_ledger on or off in every turn (default: the setting)")
+    parser.add_argument("--task-ledger", choices=("on", "off"),
+                        help="I220 A/B: agent.task_ledger on or off in every turn (default: the setting)")
+    parser.add_argument("--debug-experiment-gate", choices=("off", "note"),
+                        help="I220 A/B: agent.debug_experiment_gate of every turn (default: the setting); the paired "
+                             "arms and their report: scripts/bench/harness_compare.py --arms ledger_off,...")
     parser.add_argument("--harness-profile", choices=("full", "lean"),
                         help="harness profile of every turn (engine/agents/harness_profile.py): full = every layer, "
                              "lean = few model calls, context prepared by code (default: the engine's agent.harness)")
@@ -101,7 +108,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="swebench / polyglot: run the test commands without CarlEgid's sandbox")
     parser.add_argument("--plan", metavar="ID", help="a block of a paired comparison plan (scripts/bench/harness_compare.py): "
                              "the rows carry plan id, arm and seed for the paired report")
-    parser.add_argument("--plan-arm", choices=("minimal", "lean", "full", "blueprints_off", "blueprints_on"),
+    parser.add_argument("--plan-arm", choices=("minimal", "lean", "full", "blueprints_off", "blueprints_on", "ledger_off",
+                                               "evidence_ledger", "task_ledger", "debug_gate"),
                         help="with --plan: the arm of this block")
     parser.add_argument("--plan-seed", type=int, help="with --plan: the seed (repetition) of this block")
     parser.add_argument("--raw", action="store_true", help="baseline: the same model through Ollama WITHOUT CarlEgid "
@@ -114,3 +122,15 @@ def build_parser() -> argparse.ArgumentParser:
                                                                "copy or a patch per task, or SWE-bench predictions JSONL)")
     parser.add_argument("--tool-name", help="--compare-tool: name recorded in the results (default: the folder name)")
     return parser
+
+
+def turn_switches(args) -> dict:
+    """The I220 agent switches of every turn of the run (the chat request's fields): {} = the engine's settings."""
+    switches: dict = {}
+    if getattr(args, "evidence_ledger", None):
+        switches["evidence_ledger"] = args.evidence_ledger == "on"
+    if getattr(args, "task_ledger", None):
+        switches["task_ledger"] = args.task_ledger == "on"
+    if getattr(args, "debug_experiment_gate", None):
+        switches["debug_experiment_gate"] = args.debug_experiment_gate
+    return switches

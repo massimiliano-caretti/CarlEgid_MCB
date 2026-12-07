@@ -70,6 +70,11 @@ class ChatBody(BaseModel):
     time_budget_s: float | None = None    # caller's time budget of the turn (benchmark): engine/agents/strategy/strategy_budget/
     constrained_recovery: bool | None = None   # A/B of the coding bench (None = setting; engine/agents/loop/constrained_recovery.py)
     blueprints: bool | None = None        # A/B of the coding bench (None = agent.blueprints; engine/agents/modes/blueprint_turn.py)
+    # A/B of the coding bench (scripts/bench/harness_compare.py): these agent switches for this turn only
+    # (None = the setting; engine/core/settings/agent_coding.py TURN_SWITCHES)
+    evidence_ledger: bool | None = None
+    task_ledger: bool | None = None
+    debug_experiment_gate: Literal["off", "note"] | None = None
     harness: str | None = None            # coding: full | lean for this turn (None = agent.harness; agents/harness_profile.py)
     # coding: the tool dialect of this turn only (None = agent.tool_dialect / tool_dialect_standard_only; the harness
     # A/B's arms, scripts/eval/harness_ab.py). The owner on this computer only

@@ -1298,9 +1298,11 @@ export type ChatBody = {
   computer_access?: boolean;
   constrained_recovery?: boolean | null;
   conversation_id?: string | null;
+  debug_experiment_gate?: "off" | "note" | null;
   documents_only?: boolean;
   edit_message_id?: string | null;
   effort?: string;
+  evidence_ledger?: boolean | null;
   freeze_memory?: boolean;
   full_access?: boolean;
   harness?: string | null;
@@ -1328,6 +1330,7 @@ export type ChatBody = {
   seed?: number | null;
   self_note?: boolean;
   system_prompt_append?: string | null;
+  task_ledger?: boolean | null;
   temporary?: boolean;
   think?: boolean;
   time_budget_s?: number | null;

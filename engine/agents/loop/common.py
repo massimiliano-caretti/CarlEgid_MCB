@@ -300,6 +300,9 @@ class AgentConfig:
     lean: bool = False                   # lean harness profile of a coding turn (engine/agents/strategy/harness_profile.py)
     fixed_tools: bool = False            # the tool set is an allowlist (custom agent / assistant / fixed request): the loop
                                          # adds no turn tools of its own (run_helper, code_mode, think)
+    # agent.<switch> values of this turn only (engine/core/settings/agent_coding.py TURN_SWITCHES and turn_setting:
+    # the coding bench's paired arms); empty = every switch from the settings, as before
+    agent_overrides: dict = field(default_factory=dict)
 
 
 @dataclass

@@ -212,6 +212,24 @@ def save_trace(artifacts: Path, name: str, content: bytes) -> None:
     (folder / name).write_bytes(content)
 
 
+def switch_activity(state: dict, decisions: list[dict]) -> dict:
+    """What the I220 switches did in the turn, from the Run page: task-ledger entries (agent.task_ledger), debugging
+    experiments and gate notes (agent.debug_experiment_gate), evidence claims (agent.evidence_ledger: at most 10, the
+    Run page's decision keeps the first ten); {} = nothing."""
+    activity: dict = {}
+    ledger = state.get("ledger") if isinstance(state.get("ledger"), dict) else {}
+    if ledger.get("entries"):
+        activity["task_ledger_entries"] = len(ledger["entries"])
+    board = state.get("debug_board") if isinstance(state.get("debug_board"), dict) else {}
+    if board.get("experiments") or board.get("notes_given"):
+        activity["debug_experiments"] = len(board.get("experiments") or [])
+        activity["debug_gate_notes"] = len(board.get("notes_given") or [])
+    evidence = [d for d in decisions if d.get("type") == "evidence"]
+    if evidence:
+        activity["evidence_claims"] = len(evidence[-1].get("entries") or [])
+    return activity
+
+
 def numbers_from_view(view: dict | None, artifacts: Path | None) -> dict:
     """The numbers of the result row from the Run page (EMPTY_NUMBERS without one); the page saved as run.json."""
     numbers = dict(hygiene.EMPTY_NUMBERS)
@@ -239,6 +257,9 @@ def numbers_from_view(view: dict | None, artifacts: Path | None) -> dict:
         if drafted:
             numbers["blueprint"] = {key: drafted[-1].get(key) for key in ("size", "calls", "prompt_tokens",
                                                                             "eval_tokens")}
+        activity = switch_activity(state, decisions)     # I220 A/B: whether the arm's switch acted at all
+        if activity:
+            numbers["switch_activity"] = activity
         claims = state.get("claims") if isinstance(state.get("claims"), dict) else None
         if claims is not None:                            # claim check of the final report (review/coordinator.py)
             numbers["claimed_done"] = bool(claims.get("claimed_done"))
@@ -339,6 +360,7 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
         body["harness"] = options.harness_profile
     if options.blueprints is not None:
         body["blueprints"] = options.blueprints          # blueprints A/B (scripts/bench/blueprints_ab.py)
+    body.update(options.switches)                        # I220 A/B: the agent switches of the arm (harness_compare.py)
     if options.language:
         body["language"] = options.language
     budget = options.timeout_s or task.time_budget_s * options.timeout_scale

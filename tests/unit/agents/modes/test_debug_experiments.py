@@ -75,3 +75,18 @@ def test_subsystem_of_a_path():
     assert dx.subsystem("src/pkg/cache/store.py") == "pkg/cache"
     assert dx.subsystem("engine/workers/pool.py") == "engine/workers"
     assert dx.subsystem("main.py") == "(root)"
+
+
+def test_the_turns_own_value_wins_over_the_setting():
+    """The coding bench's paired arms set the gate per request (engine/core/settings/agent_coding.turn_setting)."""
+    loop, protocol, notes = _loop("off")
+    loop._config = SimpleNamespace(agent_overrides={"debug_experiment_gate": "note"})
+    assert dx.loop_mode(loop) == dx.MODE_NOTE and dx.mode(loop._services.settings) == dx.MODE_OFF
+    _edit(loop, protocol, "engine/cache/store.py")
+    _edit(loop, protocol, "engine/workers/pool.py")
+    assert loop.debug_board is not None and len(notes) == 1
+    loop, protocol, notes = _loop("note")
+    loop._config = SimpleNamespace(agent_overrides={"debug_experiment_gate": "off"})
+    _edit(loop, protocol, "engine/cache/store.py")
+    _edit(loop, protocol, "engine/workers/pool.py")
+    assert loop.debug_board is None and notes == []

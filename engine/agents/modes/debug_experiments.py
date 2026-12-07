@@ -26,6 +26,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
+from engine.core.settings.agent_coding import turn_setting
+
 logger = logging.getLogger(__name__)
 
 MODE_OFF, MODE_NOTE = "off", "note"
@@ -58,7 +60,16 @@ PREDICTION_NOTE = (
 
 def mode(settings) -> str:
     agent = getattr(settings, "agent", None)
-    value = str(getattr(agent, "debug_experiment_gate", MODE_OFF) or MODE_OFF).strip().lower()
+    return _mode_of(getattr(agent, "debug_experiment_gate", MODE_OFF))
+
+
+def loop_mode(loop) -> str:
+    """mode() of this loop: the turn's own value (the coding bench's paired arms) or the setting."""
+    return _mode_of(turn_setting(loop, "debug_experiment_gate", MODE_OFF))
+
+
+def _mode_of(value) -> str:
+    value = str(value or MODE_OFF).strip().lower()
     return MODE_NOTE if value in (MODE_NOTE, "on", "true") else MODE_OFF
 
 
@@ -202,7 +213,7 @@ def board_for(loop) -> DebugBoard | None:
     if board is not None:
         return board
     session = getattr(loop, "debug", None)
-    if session is None or not session.active or mode(getattr(loop._services, "settings", None)) == MODE_OFF:
+    if session is None or not session.active or loop_mode(loop) == MODE_OFF:
         return None
     loop.debug_board = DebugBoard()
     return loop.debug_board
@@ -215,7 +226,7 @@ def observe_text(loop, content: str) -> None:
             return
         board.sync_hypotheses(list(loop.debug.protocol.hypotheses))
         board.observe_text(content)
-        note = board.prediction_note(mode(loop._services.settings))
+        note = board.prediction_note(loop_mode(loop))
         if note:
             loop.add_note(note)
     except Exception as exc:
@@ -233,7 +244,7 @@ def observe(loop, call: dict, result, fixed_before: set[str]) -> None:
         if call["name"] in EXPERIMENT_TOOLS and protocol.hypotheses and not fixed_before:
             from engine.agents.modes.debug_mode import _call_label
             board.observe_experiment(_call_label(call), bool(result.ok), str(result.output or ""))
-        gate = mode(loop._services.settings)
+        gate = loop_mode(loop)
         for path in sorted(set(protocol.fixed_files) - set(fixed_before)):
             note = board.observe_fix(path, gate)
             if note:
