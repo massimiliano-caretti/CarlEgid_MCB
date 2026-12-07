@@ -2,7 +2,8 @@
 Settings > Updates, owner only (docs/UPDATES.md): CarlEgid asks its own GitHub repository what is new and, on a click,
 updates this copy (engine/app/updates.py the check, engine/app/update_apply.py the update).
 
-  GET    /api/system/updates          this version, the last check and the last update (no network)
+  GET    /api/system/updates          this version, the last check and the last update (no network); signature_note
+                                      while config/allowed_signers lists no release key (shown, blocks nothing)
   POST   /api/system/updates/check    asks GitHub now (git fetch origin main): what is new, what blocks it
   POST   /api/system/updates/apply    {target}: checks again (the commit must still be the one the owner saw), takes a
                                       safety backup of the data folder, then the update starts: it waits until nobody
@@ -36,7 +37,8 @@ async def update_status(services: BackupAccess = Depends(get_services)):
     from engine.core import version
 
     data_dir = services.settings.paths.data_dir
-    return {"version": version.current(), "check": updates.last_check(data_dir), "apply": update_apply.status(data_dir)}
+    return {"version": version.current(), "check": updates.last_check(data_dir), "apply": update_apply.status(data_dir),
+            "signature_note": updates.signature_note()}
 
 
 @router.post("/updates/check", **typed(UpdateCheck))

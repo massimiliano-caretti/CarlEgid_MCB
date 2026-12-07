@@ -24897,6 +24897,18 @@
       "title": "Check",
       "type": "object"
      },
+     "signature_note": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signature Note"
+     },
      "version": {
       "title": "Version",
       "type": "string"

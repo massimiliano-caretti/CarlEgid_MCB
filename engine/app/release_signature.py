@@ -8,6 +8,9 @@ SSH signature of the owner's release key, and the copies check it before they ta
   verify(root, commit)     the commit's signature checked against the file (git verify-commit, OpenSSH): a dict
                            {required, verified, reason, principal, fingerprint, commit, detail}
 
+NOT_CHECKED: the one line the installer, Settings > Updates and `carlegid update` show while the file lists no key (a
+signature that is not checked is never silent).
+
 reason: "off" (no key in the file), "verified", "unsigned" (no signature), "unknown_key" (signed, not by a listed
 key), "invalid" (a signature that does not verify) or "error" (git or ssh-keygen could not check it). The file used is
 always the one of THIS copy, never the incoming one: an update cannot bring its own key. The minimum trust is "fully"
@@ -36,6 +39,8 @@ GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "LANG": "C"}
 KEY_TYPES = re.compile(r"^(ssh-(ed25519|rsa|dss)|ecdsa-sha2-\S+|sk-\S+@openssh\.com)$")
 GOOD = re.compile(r'Good "git" signature for (?P<principal>.+?) with \S+ key (?P<fingerprint>SHA256:\S+)')
 ANY_GOOD = re.compile(r'Good "git" signature with \S+ key (?P<fingerprint>SHA256:\S+)')
+NOT_CHECKED = ("Release signature: not checked (config/allowed_signers has no release key yet; docs/UPDATES.md, "
+               "Signed releases)")
 
 
 def signers_path(root: Path) -> Path:
@@ -132,5 +137,5 @@ def verify(root: Path, commit: str, signers: Path | None = None) -> dict:
     return {**answer, "reason": INVALID, "detail": detail}
 
 
-__all__ = ["ALLOWED_SIGNERS", "ERROR", "INVALID", "NAMESPACE", "OFF", "UNKNOWN_KEY", "UNSIGNED", "VERIFIED",
-           "fingerprints", "key_lines", "required", "signers_path", "verify"]
+__all__ = ["ALLOWED_SIGNERS", "ERROR", "INVALID", "NAMESPACE", "NOT_CHECKED", "OFF", "UNKNOWN_KEY", "UNSIGNED",
+           "VERIFIED", "fingerprints", "key_lines", "required", "signers_path", "verify"]

@@ -5911,6 +5911,7 @@ export type UpdateRequest = {
 export type UpdateStatus = {
   apply: Record<string, any>;
   check: Record<string, any>;
+  signature_note?: Record<string, any> | null;
   version: string;
   [key: string]: any;
 };

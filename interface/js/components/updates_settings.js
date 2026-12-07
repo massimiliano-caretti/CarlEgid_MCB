@@ -3,7 +3,7 @@
  * click, updates this copy. Loaded with its translations (i18n/pages/updates) when Settings opens: nothing at start-up;
  * GitHub is asked only when the button is pressed, and the page polls only while an update is under way.
  *
- *   GET    /api/system/updates          this version, the last check, the last update
+ *   GET    /api/system/updates          this version, the last check, the last update, signature_note (no release key)
  *   POST   /api/system/updates/check    asks GitHub now
  *   POST   /api/system/updates/apply    {target}: the update (safety backup, waits until nobody chats, restarts,
  *                                       undoes itself when the new version does not start)
@@ -142,6 +142,8 @@ function render(container, client, status, followingUpdate = false) {
   if (applying) { button.disabled = true; button.setAttribute("disabled", ""); }
   container.append(...[
     el("p.muted", { text: t("Version {version}. CarlEgid asks its GitHub repository for new versions only when you press the button.", { version: status.version || "?" }) }),
+    // no release key in config/allowed_signers: the signature is not checked, said here (a note, it blocks nothing)
+    status.signature_note ? el("p.muted", { text: said(status.signature_note) }) : null,
     el("div.form-row", { style: "gap:8px" }, [button]),
     progress,
     applying ? null : checkBlock(lastCheck, apply),

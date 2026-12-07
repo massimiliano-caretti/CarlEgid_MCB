@@ -223,3 +223,6 @@ class UpdateStatus(Contract):
     version: str
     check: dict[str, Any]
     apply: dict[str, Any]
+    # {text, key, params} while config/allowed_signers lists no release key: the signature is not checked (a note,
+    # never a blocker); None once a key is listed (engine/app/updates.py signature_note)
+    signature_note: dict[str, Any] | None = None
