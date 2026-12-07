@@ -1,9 +1,13 @@
 """
-The `subtitles` tool: SRT / WebVTT files written from a transcription or edited, each one validated (engine/formats/subtitles).
+The `subtitles` tool: SRT / WebVTT / ASS / SSA files written from a transcription or edited, each one validated
+(engine/formats/subtitles). An edited ASS / SSA script stays a script (styles, Comment events and each line's style,
+actor, layer and margins kept); convert turns it into SRT / VTT (italic / bold / underline / strike overrides become
+tags, the others are dropped) and SRT / VTT into a script with a Default style (engine/formats/subtitles/ass.py).
 
 Actions:
   transcribe   an audio or video file -> timed speech segments (faster-whisper, the same engine as transcribe_audio and
-               analyze_video) -> cues split and wrapped to the limits of the `subtitles` settings -> .srt or .vtt
+               analyze_video) -> cues split and wrapped to the limits of the `subtitles` settings -> .srt, .vtt,
+               .ass or .ssa
   shift        every time (or those from `from` on) moved by shift_ms (negative = earlier)
   retime       times scaled: factor, or from_fps -> to_fps (a frame-rate change), or two sync points [[old, new], ...]
                ("00:01:02,000" or milliseconds) that fix a drift and an offset at once
@@ -11,13 +15,13 @@ Actions:
   merge        short consecutive cues joined; with other_path, two subtitle files combined into one (other_offset_ms
                moves the second one, e.g. by the length of part one)
   renumber     cues sorted by start time and numbered again
-  convert      SRT <-> VTT (format)
+  convert      between SRT, VTT, ASS and SSA (format)
   validate     only the report (nothing written)
 The original file is never changed: the result goes into the chat's outputs folder with a name that does not
 replace an existing file, and the report of validate() follows every written file.
 
 It is NOT one of the core tools: engine/agents/tool_choice/tool_selector/ offers it only when the request mentions subtitles /
-captions / .srt / .vtt (several languages), so the prompt of unrelated turns stays byte-identical.
+captions / .srt / .vtt / .ass / .ssa (several languages), so the prompt of unrelated turns stays byte-identical.
 """
 
 from __future__ import annotations
@@ -36,26 +40,28 @@ from engine.tools.framework.operations import OperationSpec, brief_properties
 from engine.formats.common.budget import check_size
 from engine.core.service_views import MediaBackends, SettingsView
 
-SUBTITLE_SUFFIXES = (".srt", ".vtt")
+SUBTITLE_SUFFIXES = (".srt", ".vtt", ".ass", ".ssa")
+OUTPUT_FORMATS = ("srt", "vtt", "ass", "ssa")
 ACTIONS = ("transcribe", "shift", "retime", "split", "merge", "renumber", "convert", "validate")
 MAX_SUBTITLE_BYTES = 20 * 1024 * 1024
 MAX_LISTED_ISSUES = 40
 
 
 DESCRIPTION = (
-    "Writes or edits subtitles (.srt / .vtt) and checks them. action: transcribe (path = audio / video: local "
-    "faster-whisper speech recognition), shift, retime (factor, fps change or two sync points), split, merge (short "
-    "cues, or a second file), renumber, convert (SRT <-> VTT), validate (report only). Arguments: find_tools "
+    "Writes or edits subtitles (.srt / .vtt / .ass / .ssa) and checks them. action: transcribe (path = audio / "
+    "video: local faster-whisper speech recognition), shift, retime (factor, fps change or two sync points), split, merge (short "
+    "cues, or a second file), renumber, convert (SRT, VTT, ASS, SSA), validate (report only). Arguments: find_tools "
     "'subtitles <action>'. Results are new validated files in the outputs folder; the original is not changed. "
     "transcribe may first ask fast or accurate. Plain transcript: transcribe_audio; who speaks when: speakers."
 )
 _TIME = {"type": ["string", "number"], "description": "A time: \"00:01:02,000\" (or 00:01:02.000) or milliseconds"}
 _FORMAT = {"type": "string",
-           "description": "Output format, srt or vtt (omitted or other: the input file's format; srt for transcribe)"}
+           "description": "Output format, srt, vtt, ass or ssa (omitted or other: the input file's format; srt for "
+                          "transcribe)"}
 PROPERTIES = {
     "action": {"type": "string", "enum": list(ACTIONS), "description": "What to do (see the description)"},
-    "path": {"type": "string", "description": "The .srt / .vtt file, or the audio / video file for transcribe "
-                                              "(relative paths: the open project / working folder)"},
+    "path": {"type": "string", "description": "The .srt / .vtt / .ass / .ssa file, or the audio / video file for "
+                                              "transcribe (relative paths: the open project / working folder)"},
     "format": _FORMAT,
     "shift_ms": {"type": "integer", "description": "shift: milliseconds (negative = earlier; cues moved before 0 "
                                                    "are dropped)"},
@@ -69,7 +75,7 @@ PROPERTIES = {
              "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": _TIME,
                        "description": "[old time, new time]"},
              "description": "retime: two sync points [[old, new], [old, new]] fixing drift and offset at once"},
-    "other_path": {"type": "string", "description": "merge: a second .srt / .vtt appended to the first"},
+    "other_path": {"type": "string", "description": "merge: a second subtitle file appended to the first"},
     "other_offset_ms": {"type": "integer", "default": 0,
                         "description": "merge with other_path: milliseconds added to the second file's times "
                                        "(e.g. the length of part one)"},
@@ -86,7 +92,8 @@ INPUT_SCHEMA = {
     "properties": {
         **brief_properties({key: spec for key, spec in PROPERTIES.items() if key != "sync"}, {
             "action": "Action", "path": "Subtitle file (transcribe: audio / video; over 1 GB: refused)",
-            "format": "srt or vtt", "shift_ms": "shift: ms (negative = earlier)", "from": "shift: from this time",
+            "format": "srt, vtt, ass or ssa", "shift_ms": "shift: ms (negative = earlier)",
+            "from": "shift: from this time",
             "factor": "retime: multiplier", "from_fps": "retime: source fps", "to_fps": "retime: target fps",
             "other_path": "merge: second file", "other_offset_ms": "merge: ms added to other_path",
             "language": "transcribe: code or auto", "quality": "transcribe: only the user's choice",
@@ -116,7 +123,8 @@ OPERATIONS = {
     "merge": _spec("Join short consecutive cues, or append a second file (other_path)", "other_path",
                    "other_offset_ms", "format", "filename"),
     "renumber": _spec("Sort the cues by start time and number them again", "format", "filename"),
-    "convert": _spec("SRT <-> VTT", "format", "filename"),
+    "convert": _spec("Between SRT, VTT, ASS and SSA (style overrides become tags and back)", "format",
+                     "filename"),
     "validate": _spec("Only the validation report (nothing written)"),
 }
 
@@ -160,9 +168,11 @@ def read_subtitle_file(path: Path):
     from engine.formats.subtitles import SubtitleError, parse_subtitles
 
     if path.suffix.lower() not in SUBTITLE_SUFFIXES:
-        raise SubtitleError(f"{path.name}: only .srt and .vtt files can be edited")
+        raise SubtitleError(f"{path.name}: only .srt, .vtt, .ass and .ssa files can be edited")
     check_size(path, MAX_SUBTITLE_BYTES, SubtitleError, "{name} is larger than {mb} MB")
-    return parse_subtitles(read_text_guess(path), "vtt" if path.suffix.lower() == ".vtt" else None)
+    suffix = path.suffix.lower()
+    fmt = "vtt" if suffix == ".vtt" else "ass" if suffix in (".ass", ".ssa") else None    # ass: the dialect is read
+    return parse_subtitles(read_text_guess(path), fmt)
 
 
 def report(cues, limits, problems=None) -> str:
@@ -241,7 +251,7 @@ class SubtitlesTool(Tool):
             return ToolResult.failure("no speech recognised in the file")
         cues = cues_from_segments(segments, limits)
         fmt = str(arguments.get("format") or "srt").lower()
-        fmt = fmt if fmt in ("srt", "vtt") else "srt"
+        fmt = fmt if fmt in OUTPUT_FORMATS else "srt"
         target = unique_output(context.workspace / "outputs", str(arguments.get("filename") or path.stem), f".{fmt}")
         target.write_text(write_subtitles(cues, fmt), encoding="utf-8")
         note = f"\n({decision.note})" if decision.note else ""
@@ -251,6 +261,7 @@ class SubtitlesTool(Tool):
     def _edit(self, action: str, path: Path, arguments: dict, context: ToolContext, limits) -> ToolResult:
         from engine.formats.subtitles import (merge_cues, merge_files, renumber, retime, shift, split_long_cues,
                                       write_subtitles)
+        from engine.formats.subtitles.ass import convert_cues
         from engine.formats.subtitles.cues import sync_factor
 
         source = read_subtitle_file(path)
@@ -286,7 +297,8 @@ class SubtitlesTool(Tool):
                 if not other_path.is_file():
                     raise ValueError(f"file not found: {other_path}")
                 other = read_subtitle_file(other_path)
-                cues = merge_files(cues, other.cues, int(arguments.get("other_offset_ms") or 0))
+                cues = merge_files(cues, convert_cues(other.cues, other.format, source.format),
+                                   int(arguments.get("other_offset_ms") or 0))
                 note = f"Combined with {other_path.name} ({len(other.cues)} cues)"
             else:
                 cues, joined = merge_cues(cues, limits)
@@ -295,12 +307,16 @@ class SubtitlesTool(Tool):
             cues = renumber(cues)
             note = "Sorted by start time and renumbered"
         fmt = str(arguments.get("format") or source.format).lower()
-        fmt = fmt if fmt in ("srt", "vtt") else source.format
+        fmt = fmt if fmt in OUTPUT_FORMATS else source.format
         if action == "convert":
             note = f"Converted {source.format.upper()} -> {fmt.upper()}"
-        header = source.header if fmt == "vtt" and source.format == "vtt" else None
+            if {source.format, fmt} == {"ass", "ssa"}:
+                note += " (the text kept; styles and each line's fields reset to the Default style)"
+        cues = convert_cues(cues, source.format, fmt)
+        header = source.header if fmt == source.format and fmt != "srt" else None
         stem = str(arguments.get("filename") or f"{path.stem}_{action}")
-        target = unique_output(context.workspace / "outputs", stem, f".{fmt}")
+        same_script = fmt == source.format and path.suffix.lower() in (".ass", ".ssa")
+        target = unique_output(context.workspace / "outputs", stem, path.suffix.lower() if same_script else f".{fmt}")
         target.write_text(write_subtitles(cues, fmt, header), encoding="utf-8")
         text = f"{note}. Written: {target} (the original {path.name} is unchanged)\n{report(cues, limits)}"
         services: SettingsView = context.services

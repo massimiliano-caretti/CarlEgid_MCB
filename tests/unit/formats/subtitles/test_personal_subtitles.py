@@ -4,8 +4,8 @@ I44: subtitles written from a transcription or edited (shift, retime, split, mer
 engine/formats/subtitles/cues.py (parse / write / validate / edits), the `subtitles` tool (engine/tools/media/subtitles.py)
 with a mocked speech engine, keyword-only selection (unrelated prompts byte-identical) and a ChatRunner turn.
 External parse (F100): ffprobe / ffmpeg read the written SRT and VTT with the same cue count, the same times to the
-millisecond and the same text (skipped without ffmpeg); ASS / SSA stay undeclared (ffmpeg's ASS output is only a third
-reader here).
+millisecond and the same text (skipped without ffmpeg); ffmpeg's ASS output read by the ASS parser gives the same cues.
+ASS / SSA scripts themselves: test_ass_subtitles.py.
 """
 
 from __future__ import annotations
@@ -235,7 +235,7 @@ def test_tool_validate_and_errors(services, tmp_path):
     assert not run_tool(services, {"action": "nope", "path": str(bad)})[0].ok
     text = tmp_path / "notes.txt"
     text.write_text("x")
-    assert "only .srt and .vtt" in run_tool(services, {"action": "split", "path": str(text)})[0].output
+    assert "only .srt, .vtt, .ass and .ssa" in run_tool(services, {"action": "split", "path": str(text)})[0].output
 
 
 def test_tool_transcribe_uses_the_timed_segments(services, tmp_path):
@@ -419,8 +419,14 @@ def test_ffmpeg_reads_the_written_files_with_the_same_cues(tmp_path, fmt):
     back = parse_subtitles(ffmpeg_convert(path, "srt"))
     assert not back.problems
     assert [(c.start, c.end, c.text) for c in back.cues] == [(c.start, c.end, c.text) for c in cues]
-    # ASS (not a format CarlEgid declares, only a third reader): one Dialogue line per cue, centisecond times
+    # ffmpeg's ASS output, read by CarlEgid's ASS parser: one cue per cue, the same plain text, times within a
+    # centisecond (ffmpeg truncates start and duration separately; the scripts themselves: test_ass_subtitles.py)
     dialogues = [line for line in ffmpeg_convert(path, "ass").splitlines() if line.startswith("Dialogue:")]
     assert len(dialogues) == len(cues)
     first = dialogues[0].split(",")
     assert parse_time(first[1] + "0") // 10 == cues[0].start // 10
+    script = parse_subtitles(ffmpeg_convert(path, "ass"))
+    assert script.format == "ass" and not script.problems and len(script.cues) == len(cues)
+    for theirs, mine in zip(sorted(script.cues, key=lambda c: c.start), cues):
+        assert theirs.plain == mine.plain
+        assert abs(theirs.start - mine.start) < 10 and abs(theirs.end - mine.end) < 20
