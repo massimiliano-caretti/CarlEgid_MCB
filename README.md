@@ -6,13 +6,12 @@ images/video/audio, works on the desktop and handles email, asking for permissio
 
 This page says what CarlEgid does, never how well: every statement about quality or speed is a line of
 [docs/CLAIMS.md](docs/CLAIMS.md) with its recorded result (none yet: the launch plan's measurements have not run).
-The synthetic persons are described in functional terms only (docs/CLAIMS.md, "Words for the synthetic persons").
 
 ## Quick start
 
 ```bash
 scripts/launch/start_carlegid.sh          # starts engine + interface and opens the browser on http://127.0.0.1:8781
-scripts/launch/stop_carlegid.sh           # stops everything (refused while a chat runs or a person sleeps: --force)
+scripts/launch/stop_carlegid.sh           # stops everything (refused while a chat runs: --force)
 scripts/launch/stop_chats.sh              # stops every chat turn running now (every user's); CarlEgid keeps running
 carlegid start | stop | open | status     # the same from anywhere, once scripts/install/install_cli.sh has run
 ```
@@ -118,7 +117,7 @@ Project folder: `~/PYTHON CODE/CarlEgid_MCB`, a local Git repository.
 ## Intelligence
 
 - **Model router** ("Auto" model, the default): conversation and simple questions go to `qwen3.5:4b`
-  (fast, sees images); multi-step tasks (code, documents, research, files) go to `qwen3-coder:30b`
+  (the small one, sees images); multi-step tasks (code, documents, research, files) go to `qwen3-coder:30b`
   (MoE, chosen for tool use). Configurable in the `router` section.
 - **Plan -> execute -> verify**: in complex tasks the agent writes a plan in the working memory and an
   automatic reviewer checks files and results before delivery (with one chance to correct).
@@ -136,7 +135,7 @@ Project folder: `~/PYTHON CODE/CarlEgid_MCB`, a local Git repository.
 | Data | `python_session`: persistent Python session per chat (variables and charts), in addition to single scripts |
 | Images | generation, guided editing or editing of an area, variants, 4x upscaling (Real-ESRGAN) |
 | Audio | standard Piper voice, custom voices from a sample (Chatterbox, with consent), music with lyrics (ACE-Step) |
-| Text from images | `ocr_document`: accurate mode (vision model) or fast mode (RapidOCR), scanned PDFs too |
+| Text from images | `ocr_document`: `accurate` mode (vision model) or `fast` mode (RapidOCR), scanned PDFs too |
 | Code | Git (status, diffs, history; commit/branches/clone with permission) |
 | Organisation | local calendar (+ optional CalDAV, .ics export) and contacts address book |
 | Extensions | MCP client: the servers configured in `mcp_servers` add their tools |
@@ -258,7 +257,7 @@ strings to translate.
 | Type | What it contains | Where |
 |---|---|---|
 | Working | plan and state of the task in progress (`update_working_memory` tool) | per chat, in the DB |
-| Short term | full recent messages + progressive summary of the old part (with `personality.situation_model`, off by default: also the key facts, promises and open questions of the old part kept by rules in the person's own words, which a lossy summary may drop) | per chat, in the DB |
+| Short term | full recent messages + progressive summary of the old part (with `personality.situation_model`, off by default: also the key facts, promises and open questions of the old part kept by rules in the user's own words, which a lossy summary may drop) | per chat, in the DB |
 | Long term | lasting facts typed as in Claude: `user`, `feedback`, `project`, `reference`; index always in context, semantic (nomic-embed-text) + text search, deduplication, automatic consolidation in the background | DB + `data/memory/*.md` |
 | Permanent instructions | rules that always apply (like CLAUDE.md) | `data/memory/INSTRUCTIONS.md` |
 
@@ -378,6 +377,14 @@ strictly against the tool's schema, whatever `tool_argument_validation` says (th
 through the same permissions, dialogs and action log as a chat. Protocol revisions 2024-11-05 to 2025-11-25 are
 served, and 2026-07-28 too while `revision_2026` is `true` (the default). The old `validate_input` option was removed:
 the check can no longer be turned off.
+
+A fine-tuning run is a long job: `finetune_run start` / `resume` answer at once with an opaque job handle (`ftj_...`,
+valid 30 days, kept across restarts), which `finetune_read status` and `finetune_run stop` take. A 2026-07-28 client
+that declares the tasks extension (`io.modelcontextprotocol/tasks`) gets `start` as a task instead: `tasks/get` polls
+it, `tasks/update` answers its permission question and `tasks/cancel` is `stop`. The results (adapter folder, merged
+GGUF, metrics, loss chart, plan) come as resource links that the client opens with `resources/read`; model weights
+are never sent, only their path and size. A full session from Claude Code: `docs/CLIENTS.md`, "Example: fine-tuning
+from Claude Code"; the protocol details: `docs/TOOL_MODEL.md`, "Long-running jobs and their results".
 
 **Backups**: with `backup.all_stores: true` (the default) the daily backup covers every store of `data/` (the self's
 memory, the MCP configuration, skills, the domain agents' records...); credentials are included only when the backup
@@ -551,7 +558,7 @@ For coding requests CarlEgid works like a programming assistant:
   review cases (`eval/`, see `eval/README.md`) through the engine or `--raw` through Ollama (results in `data/eval/`).
   Manual release checklist: `docs/QA.md`.
 - **Verification pipeline** (local, versioned; no hosted CI): `scripts/ci/verify.sh` (Windows:
-  `scripts\ci\verify.ps1`) runs stage 1, the fast offline gate (ruff, `tests/test_structure.py`, the description lint,
+  `scripts\ci\verify.ps1`) runs stage 1 (`fast`), the offline gate (ruff, `tests/test_structure.py`, the description lint,
   the schema-token and other ratchets), then stage 2, the whole suite in shards (`--shards 10`, `--jobs N` at once,
   the network guard on) compared case by case with the last recorded run: a test that passed there and fails now
   fails the run. `--stage fast|suite|bench` runs one stage; `bench` (the release gate, GPU) only when named. Every
