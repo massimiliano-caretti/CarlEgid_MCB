@@ -88,7 +88,6 @@ def _setup(services, tmp_path, monkeypatch, fix=True, gender="feminine"):
     project, runner, fake, seen = setup(services, tmp_path, monkeypatch)
     services.settings.agent.domain_agents = False
     services.settings.agent.assistant_gender = gender
-    services.settings.agent.personal_identity = "warm"
     services.settings.agent.gender_agreement_fix = fix
     return project, runner, fake, seen
 

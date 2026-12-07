@@ -29,10 +29,10 @@ needs_dictionary = pytest.mark.skipif(not italian_words.available(), reason="no 
 
 @pytest.fixture
 def male_person(monkeypatch):
-    him = dataclasses.replace(persons.default(persons.MAIN), id="male_person", first_name="Leo", last_name="Rossi",
-                              gender="masculine")
+    him = dataclasses.replace(persons.default(persons.MAIN), id="male_person", first_name="CarlEgid", last_name="",
+                              gender="masculine")                 # the Entity, speaking in the masculine
     monkeypatch.setitem(persons._PEOPLE, "male_person", him)
-    monkeypatch.setitem(persons._NAMES, "male_person", "Leo")
+    monkeypatch.setitem(persons._NAMES, "male_person", "CarlEgid")
     persons.speak_as("male_person")
     yield him
     persons.speak_as(None)

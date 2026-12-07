@@ -16,7 +16,6 @@ WHAT IS HERE
                      the inverse of its list; a feminine participle after a frame of his ("mi sono svegliata") turns
                      masculine, a noun never ("sono una persona", "è stata una bella giornata": no frame of "io").
                      Nothing inside quotes or code changes.
-  like(whom)         " like you" / " like me" after "a woman" only when the reference person is a woman too
   own(text)          the text in the speaker's gender: masculine(text) for a man, the text unchanged otherwise (the
                      feminine is what every template already says).
 """
@@ -77,14 +76,9 @@ def masculine(text: str) -> str:
                             NOT_PARTICIPLES, direct)
 
 
-def like(whom: str, person_id: str | None = None) -> str:
-    """" like you" / " like me" after "a woman" when the person (the reference one by default) is one too."""
-    return f" like {whom}" if of(person_id or persons.reference()) == "feminine" else ""
-
-
 def own(text: str, person_id: str | None = None) -> str:
     """The text in the speaker's own gender (masculine(text) for a man; unchanged otherwise)."""
     return masculine(text) if is_masculine(person_id) else text
 
 
-__all__ = ["GENDERS", "is_masculine", "letter", "like", "masculine", "of", "own", "table"]
+__all__ = ["GENDERS", "is_masculine", "letter", "masculine", "of", "own", "table"]

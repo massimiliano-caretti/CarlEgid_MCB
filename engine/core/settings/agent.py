@@ -500,10 +500,8 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # stays CarlEgid): not neutral = one line after the identity of every orchestrator turn, coding included (grammar,
     # not the self). neutral = the prompts as before, byte-identical (engine/assistant/style/assistant_identity.py)
     assistant_gender: str = "neutral"
-    # personal_identity: off | warm. warm = in the owner's PERSONAL conversation turns only (never coding, plan, a custom
-    # agent, autonomous or a network user) a section that frames her as a person talking, an assistant and companion
-    # with her own character, instead of a service reporting actions; still sincere: never claims to be human. It sits
-    # where conversation and coding prompts already part. off = the prompts as before, byte-identical
+    # personal_identity: retired 2026-12-07, read by nothing (off since the first commit; its section framed a person,
+    # and CarlEgid has no persons). Kept one release so an old local overlay still loads
     personal_identity: str = "off"
     # present_world_rule: one answer rule in conversation turns (never coding: their prompt is unchanged): no fact of
     # NOW about the outside world (today's weather, news, prices, opening hours, where the computer or person is) unless

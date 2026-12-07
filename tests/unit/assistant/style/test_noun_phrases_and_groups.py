@@ -83,3 +83,12 @@ def test_the_date_check_notes_follow_the_turn_language():
         calendar_names.dates_in(None)
     hits = date_check.check("Il 22 novembre è lunedì.", friday)
     assert "Sunday" in " ".join(hit.fact for hit in hits)                  # no turn language: English, as before
+
+
+def test_the_pronoun_of_a_named_person_follows_the_names_given_and_no_persons_are_looked_up():
+    from engine.assistant.style import named_pronoun
+
+    said = "Passerò io il messaggio a Nonna e gli dirò che arrivi domani."
+    assert named_pronoun.fix(said, {"nonna": "feminine"}) == "Passerò io il messaggio a Nonna e le dirò che arrivi domani."
+    assert named_pronoun.fix(said) == said                     # no names: CarlEgid has no persons to look up
+    assert not hasattr(named_pronoun, "genders")

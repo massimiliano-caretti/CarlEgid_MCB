@@ -111,7 +111,7 @@ def test_a_long_personal_message_is_not_a_complex_task():
     """#8 live 2026-11-06: 64 words about a birthday lunch got the complex-task mode (plan, verification)."""
     from engine.agents.strategy import difficulty, turn_classification
 
-    decision = difficulty.estimate_difficulty("abbiamo pranzato in un piccolo locale vicino casa di Someone e "
+    decision = difficulty.estimate_difficulty("abbiamo pranzato in un piccolo locale vicino casa di mia zia e "
                                               "festeggiato li con dolci, dopo pranzo, io ho mangiato un po troppo e "
                                               "mi sento pieno " + LIVE)
     assert decision.reason == "long_message" and decision.effort == "normal"

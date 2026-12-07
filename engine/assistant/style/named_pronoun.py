@@ -1,14 +1,13 @@
 """
 The pronoun of a person named in the same sentence, in that person's gender (owner chat of 24 November 2026, 23:12:
-"la passerò io il messaggio a <the friend> e gli dirò che ..." of a woman). In Italian the indirect pronoun of a woman
-is "le", of a man "gli": a sentence that names exactly one person of the framework (persons.everyone(), her gender
-from person.json) before "gli" / "le" followed by a verb of telling or giving ("dirò", "ho detto", "porterò",
-"augurerò"...) gets the person's own form. "gli" as an article ("gli amici"), "le" as one ("le sue parole"), "glielo"
-and every other word stay; quotes and code are never touched; a person of no known gender, or a woman and a man
-named in it, leave it.
+"la passerò io il messaggio a <a woman> e gli dirò che ..."). In Italian the indirect pronoun of a woman is "le", of a
+man "gli": a sentence that names exactly one of the given names before "gli" / "le" followed by a verb of telling or
+giving ("dirò", "ho detto", "porterò", "augurerò"...) gets that person's form. "gli" as an article ("gli amici"), "le"
+as one ("le sue parole"), "glielo" and every other word stay; quotes and code are never touched; a woman and a man
+named in it leave it.
 
-fix(text, genders) -> the text; genders() -> {first name, lower case: "feminine" | "masculine"} of the framework's
-persons. Pure text; a male person or a male friend gets "gli" the same way.
+fix(text, names) -> the text; names = {first name, lower case: "feminine" | "masculine"}. Until 2026-12-07 the names
+came from the framework's persons (persons.everyone()); CarlEgid has none, so without names nothing changes. Pure text.
 """
 
 from __future__ import annotations
@@ -25,18 +24,6 @@ PROTECTED = re.compile(r"`[^`]*`|«[^»]*»|\"[^\"]*\"|“[^”]*”")
 FORM = {"feminine": "le", "masculine": "gli"}
 
 
-def genders() -> dict[str, str]:
-    """The framework's persons by first name (lower case) with their grammatical gender, when known."""
-    from engine.core import persons
-
-    found = {}
-    for who in persons.everyone():
-        name, gender = str(getattr(who, "name", "") or "").split(" ")[0].lower(), getattr(who, "gender", "")
-        if name and gender in FORM:
-            found[name] = gender
-    return found
-
-
 def _named(sentence: str, names: dict[str, str]) -> list[tuple[int, str]]:
     return [(hit.start(), gender) for name, gender in names.items()
             for hit in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", sentence, re.IGNORECASE)]
@@ -44,7 +31,7 @@ def _named(sentence: str, names: dict[str, str]) -> list[tuple[int, str]]:
 
 def fix(text: str, names: dict[str, str] | None = None) -> str:
     """The text with each such pronoun in the gender of the one person its sentence names before it."""
-    names = genders() if names is None else names
+    names = names or {}
     if not text or not names or not PRONOUN.search(text):
         return text
     spans = [(hit.start(), hit.end()) for hit in PROTECTED.finditer(text)]
@@ -69,4 +56,4 @@ def fix(text: str, names: dict[str, str] | None = None) -> str:
     return "".join(out)
 
 
-__all__ = ["FORM", "PRONOUN", "fix", "genders"]
+__all__ = ["FORM", "PRONOUN", "fix"]
