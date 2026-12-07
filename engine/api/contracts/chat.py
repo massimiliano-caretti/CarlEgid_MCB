@@ -130,6 +130,26 @@ class TurnPhases(Contract):
     by_tool: list[ToolTime]              # the slowest tools, by name
 
 
+class ResumeStep(Contract):
+    action: str                          # continue | resume | allow_and_continue
+    message: str                         # the exact text to send in the same chat
+
+
+class ResumeSection(Contract):
+    """A turn that did not finish (engine/agents/review/resume_report.py): what is missing, the next step."""
+
+    status: str
+    reason: str                          # a run status, or tests_failing | requirements_unmet | permission_denied
+    detail: str
+    latest: bool                         # the chat's last turn (Continue applies to it)
+    requirements: list[dict[str, Any]]
+    todos: list[dict[str, Any]]
+    failing: dict[str, Any] | None
+    denied: list[dict[str, Any]]
+    pending: list[dict[str, Any]]
+    next_step: ResumeStep
+
+
 class RunView(Contract):
     """The Run page of a turn (engine/api/routes/chat/runs.py run_view)."""
 
@@ -140,6 +160,7 @@ class RunView(Contract):
     available: dict[str, bool]
     proof: dict[str, Any] | None = None   # CA-3 (engine/coding/verification/proof.py): tree, commands, red_green...
     phases: TurnPhases | None = None     # C4: where the turn's time went (null: nothing recorded)
+    resume: ResumeSection | None = None  # what is missing and how to resume (null: the turn completed)
 
 
 class BackgroundTaskInfo(Contract):

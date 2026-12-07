@@ -38,6 +38,7 @@ from pydantic import BaseModel, ValidationError
 from engine.agents.runs import task_store as runs
 from engine.agents.chat.runner import ChatAccessError, ChatRunner, ChatTurnRequest
 from engine.agents.runs import phase_split
+from engine.agents.review import resume_report
 from engine.coding.verification import proof as proof_block
 from engine.agents.runs.turn_trace import normalize_mode, read_records, trace_file, traces_in_window, traces_root
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation, require_owner
@@ -294,6 +295,7 @@ def run_view(services: ChatAgenda, conversation_id: str, run_id: str) -> dict | 
                "checkpoint": (state.get("checkpoint") or {}).get("id"), "resumed_from": stored.get("resumed_from")}
     timeline.sort(key=lambda e: (e.get("at") or 0, e.get("seq", 0)))
     report = state.get("report") or next((c for c in cards if c.get("kind") == "delivery_report"), None)
+    latest = [m["id"] for m in _turn_starts(messages)][-1:] == [run.get("request_message_id")]   # Continue: the last turn
     return {
         "run": run, "timeline": timeline, "state": state, "summary": _summary(timeline), "traces": traces,
         "cards": cards, "report": report,
@@ -301,6 +303,7 @@ def run_view(services: ChatAgenda, conversation_id: str, run_id: str) -> dict | 
         "proof": state.get("proof") or (report or {}).get("proof"),
         "available": {"store": run["source"] == "store", "trace": bool(traces), "transcript": True},
         "phases": _phases(services, conversation_id, state, traces, timeline),
+        "resume": resume_report.build(run, state, timeline, (report or {}).get("tests"), latest=latest),   # point 6
         "notes": [str(n) for n in notes],
     }
 

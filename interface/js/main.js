@@ -381,7 +381,7 @@ async function main() {
     onOpenChanges: () => panels.changes && panels.changes.open(),
     // Run page of a turn (timeline, task state, Reproduce): from the turn footer, verification and delivery cards
     onOpenRun: ({ messageId, runId }) => openRunView({ client, onOpenCanvas: (code, language) => canvas.open(code, language),
-      onOpenConversation: (id) => controller.openConversation(id) }, { conversationId: appState.get("currentConversationId"), messageId, runId }),
+      onOpenConversation: (id) => controller.openConversation(id), onSend: (text) => controller.send({ text }) }, { conversationId: appState.get("currentConversationId"), messageId, runId }),
   };
   // Name of a fork of the open chat ("Budget (fork)"); null for an untitled chat (the engine keeps it untitled)
   const forkTitle = () => {
