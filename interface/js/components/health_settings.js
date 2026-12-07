@@ -6,6 +6,9 @@
  * guide, and the operations view: models loaded, GPU, users, turns running and queued, jobs, automations, MCP
  * connectors, backups, recent errors; and "Free idle memory
  * now" (POST /api/system/release, I217 M4 b): what is loaded but not in use goes, what runs stays.
+ * Every check also shows how far its evidence goes (F163 / E006: off, configured, executed, checked, verified, not
+ * checked), with the legend of the levels present: the report's `level` and `evidence_levels`
+ * (engine/maintenance/doctor_evidence.py).
  * No model is used by any of it. Data: /api/system/doctor, /api/system/doctor/bundle, /api/system/operations.
  */
 
@@ -38,14 +41,45 @@ function releasedText(rows) {
     Array.isArray(row.freed) ? row.freed.join(", ") : row.freed})`).join(", ") });
 }
 
-function checkRow(row) {
+/** The report's levels by name: { verified: { label, meaning } }, translated (engine/maintenance/doctor_evidence.py). */
+function evidenceLevels(report) {
+  return new Map((report.evidence_levels || []).map((row) => [row.level, {
+    label: tEngine(row.label, row.label_key, row.label_params),
+    meaning: tEngine(row.meaning, row.meaning_key, row.meaning_params),
+  }]));
+}
+
+/** A check's evidence level as a small tag, its meaning on hover. */
+function levelTag(level, levels) {
+  if (!level) return null;
+  const known = levels.get(level);
+  return el("span.muted", { text: known?.label || level, title: known ? `${known.label}: ${known.meaning}` : "",
+    "data-evidence-level": level,
+    style: "font-size:0.85em;border:1px solid var(--border);border-radius:4px;padding:0 4px;margin-left:6px;white-space:nowrap" });
+}
+
+/** How many checks are at each level, then what each level present means. */
+function evidenceLegend(report, levels) {
+  const counts = Object.entries(report.levels || {}).filter(([, count]) => count > 0);
+  if (!counts.length) return null;
+  const label = (level) => levels.get(level)?.label || level;
+  return el("div", { "data-evidence-legend": "" }, [
+    el("h4", { text: t("Evidence levels") }),
+    el("p.muted", { text: t("How far each check's evidence goes: {levels}",
+      { levels: counts.map(([level, count]) => `${label(level)} ${count}`).join(", ") }) }),
+    el("ul", { style: "margin:4px 0 8px 18px;padding:0" }, counts.filter(([level]) => levels.has(level)).map(([level]) =>
+      el("li", {}, [el("strong", { text: label(level) }), `: ${levels.get(level).meaning}`]))),
+  ]);
+}
+
+function checkRow(row, levels = new Map()) {
   const status = STATUS[row.status] || STATUS.info;
   const title = tEngine(row.title, row.title_key, row.title_params);
   const detail = tEngine(row.detail, row.detail_key, row.detail_params);
   return el("div", { style: "display:flex;gap:8px;align-items:flex-start;padding:3px 0" }, [
     el("span", { text: status.symbol, title: t(status.label), style: `color:${status.color};font-weight:700;min-width:1em` }),
     el("div", {}, [
-      el("span", {}, [el("strong", { text: title }), detail ? `: ${detail}` : ""]),
+      el("span", {}, [el("strong", { text: title }), detail ? `: ${detail}` : "", levelTag(row.level, levels)]),
       row.hint && (row.status === "warn" || row.status === "fail")
         ? el("div", {}, [el("code", { text: row.hint, style: "user-select:all;word-break:break-all" })]) : null,
     ]),
@@ -166,14 +200,17 @@ export function renderHealthSettings(body, client, { runNow = false } = {}) {
     clear(checks);
     // one heading per group, in the order the groups first appear (a later row of an earlier group joins it)
     const groups = new Map();
+    const levels = evidenceLevels(report);
     for (const row of report.checks) groups.set(row.group, [...(groups.get(row.group) || []), row]);
     for (const [group, rows] of groups) {
       checks.append(el("h4", { text: t(GROUP_LABELS[group] || group) }));
-      for (const row of rows) checks.append(checkRow(row));
+      for (const row of rows) checks.append(checkRow(row, levels));
     }
     const counts = report.counts || {};
     checks.append(el("p.muted", { text: t("{ok} ok, {warn} warnings, {fail} failures · no model was used · {ms} ms",
       { ok: counts.ok || 0, warn: counts.warn || 0, fail: counts.fail || 0, ms: report.elapsed_ms }) }));
+    const legend = evidenceLegend(report, levels);
+    if (legend) checks.append(legend);
   };
 
   const released = el("p.muted");

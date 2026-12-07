@@ -5,11 +5,11 @@ Every check is DETERMINISTIC: it reads the state of this machine and of the engi
 nvidia-smi, the file system, `git`, the language-server and MCP registries); no model is asked anything and
 nothing is installed, downloaded or changed. A check is a dict:
 
-    {"id", "group", "status": ok | warn | fail | info, "title", "detail", "hint"}
+    {"id", "group", "status": ok | warn | fail | info, "title", "detail", "hint", "level"}
 
 with the localization fields of title and detail (title_key/params, detail_key/params: engine/core/i18n.py),
 so the web interface translates them and the CLI can (--lang). `hint` is a command or a setting to copy,
-never translated.
+never translated. `level`: how far the check's evidence goes (off ... verified: doctor_evidence.py, F163 / E006).
 
 Groups: system (engine, Ollama, models, GPU, RAM, Ollama tuning, model precision, sandbox, ports, disk, the domain agents'
 optional backends: doctor_capabilities.py; telemetry, remote models: doctor_remote.py), blockers (GPU busy, permissions
@@ -40,6 +40,7 @@ from typing import Any
 
 from engine.core.i18n import localization_fields, msg
 from engine.maintenance.doctor_container import container_check
+from engine.maintenance.doctor_evidence import evidence_summary
 from engine.core.service_views import EngineHealth, McpAccess, ModelAccess, SettingsView
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ def check(check_id: str, group: str, status: str, title: str, detail: str = "", 
 def summary_of(checks: list[dict]) -> dict[str, Any]:
     counts = {status: sum(1 for item in checks if item["status"] == status) for status in (OK, WARN, FAIL, INFO)}
     worst = min((item["status"] for item in checks), key=lambda s: STATUS_ORDER.get(s, 9), default=OK)
-    return {"status": worst if worst in (FAIL, WARN) else OK, "counts": counts}
+    return {"status": worst if worst in (FAIL, WARN) else OK, "counts": counts, **evidence_summary(checks)}
 
 
 # --------------------------------------------------------------------------- #
@@ -224,8 +225,7 @@ def port_open(host: str, port: int, timeout: float = PORT_PROBE_TIMEOUT_S) -> bo
 
 async def port_checks(services: SettingsView) -> list[dict]:
     server = services.settings.server
-    host = "127.0.0.1"
-    interface_up = await asyncio.to_thread(port_open, host, server.interface_port)
+    interface_up = await asyncio.to_thread(port_open, "127.0.0.1", server.interface_port)
     checks = [check("port_engine", "system", OK, msg("Engine"),
                     msg("Listening on port {port} ({scope})", port=server.engine_port,
                         scope="local network" if server.lan_access else "this computer only"))]

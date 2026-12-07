@@ -2005,6 +2005,7 @@ export type DoctorCheck = {
   group: string;
   hint: any;
   id: string;
+  level?: string | null;
   status: string;
   title: string;
   [key: string]: any;
@@ -2014,6 +2015,8 @@ export type DoctorReport = {
   checks: Array<DoctorCheck>;
   counts?: Record<string, any> | null;
   elapsed_ms?: number | null;
+  evidence_levels?: Array<EvidenceLevel> | null;
+  levels?: Record<string, any> | null;
   project?: string | null;
   status: string;
   [key: string]: any;
@@ -2117,6 +2120,14 @@ export type Evidence = {
   runs: Array<any>;
   summary: Record<string, any> | null;
   tests: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** One evidence level of the checks: its short label and what it means (both localizable). */
+export type EvidenceLevel = {
+  label: string;
+  level: string;
+  meaning: string;
   [key: string]: any;
 };
 

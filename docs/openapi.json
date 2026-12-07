@@ -8658,6 +8658,17 @@
       "title": "Id",
       "type": "string"
      },
+     "level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Level"
+     },
      "status": {
       "title": "Status",
       "type": "string"
@@ -8712,6 +8723,34 @@
        }
       ],
       "title": "Elapsed Ms"
+     },
+     "evidence_levels": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/EvidenceLevel"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Levels"
+     },
+     "levels": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Levels"
      },
      "project": {
       "anyOf": [
@@ -9193,6 +9232,31 @@
      "summary"
     ],
     "title": "Evidence",
+    "type": "object"
+   },
+   "EvidenceLevel": {
+    "additionalProperties": true,
+    "description": "One evidence level of the checks: its short label and what it means (both localizable).",
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "level": {
+      "title": "Level",
+      "type": "string"
+     },
+     "meaning": {
+      "title": "Meaning",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "label",
+     "meaning"
+    ],
+    "title": "EvidenceLevel",
     "type": "object"
    },
    "Exclusions": {
