@@ -14,7 +14,9 @@ note(loop, text) -> the step note, or "" when:
     no language stands out ("quella sei tu") counts as the interface language; a request that is a system message
     ("[Callback ...]", "[Camera] ...") is never judged;
   - the answer's language is the request's, or the answer has at least half as many of the request language's own
-    words (a quotation, a title or a term in English inside an Italian answer is fine).
+    words (a quotation, a title or a term in English inside an Italian answer is fine);
+  - the request asks for a translation, or names the answer's language ("una mail in inglese": NAMED_LANGUAGE).
+The request's language is read outside the passages it quotes when four words or more are left.
 One note per turn (final_rewrites); the answer it replaces is never saved.
 """
 
@@ -37,7 +39,10 @@ OWN_WORDS = {
     "es": {"el", "los", "las", "está", "estoy", "por", "cómo", "qué", "y", "hola", "pero", "muy", "tengo", "tiene",
            "esto", "ya", "para", "usted", "gracias", "puedes", "hoy"},
     "fr": {"les", "est", "des", "pas", "pour", "je", "et", "bonjour", "suis", "vous", "nous", "avec", "dans", "cette",
-           "qui", "mais", "très", "être", "avoir", "merci", "c'est", "j'ai"},
+           "qui", "mais", "très", "être", "avoir", "merci", "c'est", "j'ai",
+           # a short question (F009 corpus 2026-12-01: "Quel temps fera-t-il demain à Londres ? Réponds en deux
+           # phrases." had only the "il" of "fera-t-il", Italian, and its French answer was taken for a wrong one)
+           "quel", "quelle", "quels", "quelles", "où", "pourquoi", "combien", "demain", "aujourd'hui", "réponds", "moi"},
     "de": {"der", "die", "das", "und", "ist", "nicht", "ich", "du", "ein", "eine", "mit", "für", "auf", "wie", "was",
            "auch", "sie", "zu", "danke", "bitte"},
     "pt": {"os", "não", "você", "estou", "muito", "obrigado", "obrigada", "também", "isso", "está", "olá", "tudo"},
@@ -49,6 +54,19 @@ INTERJECTION = "[Message sent while you were working]"     # the person's words 
 QUOTED = re.compile(r"```.*?(?:```|$)|~~~.*?(?:~~~|$)|^\s*>.*$|\"[^\"\n]{0,400}\"|“[^”\n]{0,400}”|«[^»\n]{0,400}»",
                     re.DOTALL | re.MULTILINE)
 VERSE_LINE = 60
+# Multilingual user-input data: a language the person names for the answer ("in inglese", "auf Englisch"): an answer
+# in it is what was asked, and so is any language of a translation the person asks for
+NAMED = {
+    "en": r"inglese|english|anglais|englisch|ingl[ée]s|ingl[êe]s",
+    "it": r"italiano|italian|italien|italienisch",
+    "fr": r"francese|french|fran[çc]ais|franz[öo]sisch|franc[ée]s|franc[êe]s",
+    "de": r"tedesco|german|allemand|deutsch|alem[áa]n|alem[ãa]o",
+    "es": r"spagnolo|spanish|espagnol|spanisch|espa[ñn]ol|espanhol",
+    "pt": r"portoghese|portuguese|portugais|portugiesisch|portugu[ée]s|portugu[êe]s",
+}
+NAMED_LANGUAGE = {code: re.compile(rf"(?<!\w)(?:in|en|em|auf|into|to|ins)\s+(?:{names})(?!\w)", re.IGNORECASE)
+                  for code, names in NAMED.items()}
+TRANSLATION = re.compile(r"(?<!\w)(?:tradu\w*|translat\w*|[üu]bersetz\w*)(?!\w)", re.IGNORECASE)
 NOTE = ("[System note] The person wrote in {asked}; your answer is in {answered}. Write the same answer again, "
         "entirely in {asked} (names, titles and quotations may stay as they are).")
 # in the person's own language, asking the question again (measured 2026-11-05 on lfm2.5:8b, 5 runs each, the
@@ -126,6 +144,13 @@ def wrong_language(request: str, answer: str, interface: str = "") -> tuple[str,
         request = request[len(INTERJECTION):].strip()
     if len(WORD.findall(answer or "")) < MIN_WORDS or request.startswith("["):
         return None                                   # a callback / camera frame: no words of the person's
+    # the person's own words, without a passage they quote (F009 corpus 2026-12-01: "Riassumi in italiano questo
+    # testo: "The Rialto Bridge is..."" counted as English, so an English summary passed), when enough are left
+    own = QUOTED.sub(" ", request)
+    if len(WORD.findall(own)) >= MIN_WORDS:
+        request = own
+    if TRANSLATION.search(request):
+        return None                                   # a translation asked: its language is the person's choice
     said = _scores(request)
     # one own word and none of another language is enough: "quali sono i tuoi hobby ?" (live 2026-10-27, seq 10409)
     told = _clear(said, 1) if len(WORD.findall(request)) >= MIN_WORDS else ""
@@ -136,6 +161,8 @@ def wrong_language(request: str, answer: str, interface: str = "") -> tuple[str,
     answered = _clear(scores, CLEAR)
     if not asked or not answered or asked == answered or 2 * scores.get(asked, 0) > scores[answered]:
         return None
+    if answered in NAMED_LANGUAGE and NAMED_LANGUAGE[answered].search(request):
+        return None                                   # "scrivimi una mail in inglese": the language asked for
     return asked, answered
 
 

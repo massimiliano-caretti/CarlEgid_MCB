@@ -40,7 +40,9 @@ FIRST = re.compile(r"(?<![\w'’])(?:(?i:io|ho\s+(?:\w+\s+)?\w+(?:at|ut|it|tt|st
                    r"mia|miei|mie|abbiamo|nostr[oaie]|my|we|our)|I['’](?:ve|m|d|ll)|I\s+(?:am|was|have|had|will|"
                    r"would|can|could|did|developed|built|made|wrote|designed|created|implemented|proposed?|showed|"
                    r"presented|used|found|think|believe))(?![\w'’])")      # "i dati" an article, "I anno" a numeral
-SENTENCE = safe(re.compile(r"[^.!?\n]+[.!?]*"))
+# A dot between two digits ends no sentence: "1.250 campioni", "91.4%" split there read as the numbers "1" and "91"
+# (F009 corpus 2026-12-01: every faithful rewrite of a text with such a number was noted)
+SENTENCE = safe(re.compile(r"(?:\d\.(?=\d)|[^.!?\n])+[.!?]*"))
 WORD = re.compile(r"[a-zà-ÿ]{5,}")
 NOTE = ("[System note] This is a rewrite of the person's text: keep its claims, its counts and its voice unless they "
         "asked for another. Your rewrite {problems}. Write the same rewrite again with only that fixed.")

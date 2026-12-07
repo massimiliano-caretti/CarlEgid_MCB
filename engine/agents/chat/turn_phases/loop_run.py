@@ -76,7 +76,10 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         # agent.family_sampling_chat on: the model card's sampling for the keys nobody set (off: not even loaded)
         from engine.llm.catalogue import family_chat_sampling
 
-        options = family_chat_sampling.fill(options, turn.model, services.settings, bool(request.think or turn.deep))
+        llamacpp = getattr(services, "llamacpp", None)       # llama-server never reads the Ollama Modelfile
+        on_llamacpp = bool(llamacpp is not None and llamacpp.handles(turn.model.name))
+        options = family_chat_sampling.fill(options, turn.model, services.settings, bool(request.think or turn.deep),
+                                            modelfile_applied=not on_llamacpp)
     options = model_families.apply_stops(options, turn.model, services.settings)   # family stops (none by default)
     # agent.work_question_first: a question about the work done skips the pre-act phases, runs read-only and short
     question = turn.work_question

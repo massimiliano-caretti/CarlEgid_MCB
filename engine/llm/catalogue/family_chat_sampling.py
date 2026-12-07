@@ -6,7 +6,10 @@ With it on, a conversation turn (not coding: agent.family_sampling covers those)
 card recommends for the model, ONLY for the keys nobody set:
   - a key of the turn's options (the behaviour profile, the persona, a custom agent) is never replaced;
   - a key the model's own Modelfile sets (ModelInfo.sampling_defaults: Ollama packages the vendor's values there) is
-    not sent, so the package keeps it;
+    not sent when Ollama serves the turn, so the package keeps it; when llama-server serves the Ollama model's GGUF
+    (llamacpp.models) the Modelfile is never read, so its keys get the card's values like any other (measured
+    2026-12-01: the Modelfile-skip left llama.cpp turns of qwen3.5:9b with llama-server's generic defaults and only
+    min_p added, docs/research/2026-12-01-chat_memory-live-checks.md);
   - what is left is filled from the row below: a GGUF imported without PARAMETER lines, or one llama.cpp serves
     (whose built-in defaults are generic), gets the vendor's values instead of the backend's.
 The values depend on whether the turn thinks (the hybrid Qwen3 models have one set for each mode); a model without a
@@ -68,13 +71,15 @@ def card_sampling(model: Any, think: bool) -> tuple[dict[str, Any], str]:
     return _row(model_families.SAMPLING, family, base) or ({}, "")
 
 
-def fill(options: dict, model: Any, settings: Any, think: bool) -> dict:
-    """The turn's options with the card's values for the keys nobody set (the same object when off or nothing to add)."""
+def fill(options: dict, model: Any, settings: Any, think: bool, modelfile_applied: bool = True) -> dict:
+    """The turn's options with the card's values for the keys nobody set (the same object when off or nothing to add).
+    modelfile_applied False: the backend of the turn (llama-server) does not apply the model's Modelfile, so its keys
+    are not "set" by anybody."""
     try:
         if settings is None or not chat_enabled(settings):
             return options
         recommended, source = card_sampling(model, think)
-        own = getattr(model, "sampling_defaults", None) or {}
+        own = (getattr(model, "sampling_defaults", None) or {}) if modelfile_applied else {}
         added = {key: value for key, value in recommended.items() if key not in options and key not in own}
     except Exception as exc:                      # a help: never breaks the turn
         logger.debug("Chat family sampling not computed: %s", exc)
