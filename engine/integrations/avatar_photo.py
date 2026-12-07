@@ -7,20 +7,10 @@ installed the drawn character stays, nothing fails.
   goes to a private, muted avatar app that CarlEgid starts and stops (engine/integrations/avatar_instance.py, port
   8786 by default), never to the owner's own studio (8765); an explicit url only on purpose.
 
-  FACE FROM HER STATE (not from the answer's words, as companion_mood.js guesses): her named emotion and its intensity
-  (affect.name_emotion, Barrett / OCC) become a blend of the avatar's prototype expressions (neutral, happy, sad,
-  surprise, angry, and her own faces below), each emotion's blend after the prototypes of the facial-expression
-  literature (Ekman & Friesen 1978 FACS; Ekman 1992: happiness, sadness, surprise, fear, anger); the weights and the
-  emotions without a prototype of their own (worry, dejection, unease, guilt...) are OURS. Without a named emotion,
-  core affect alone (Russell 1980): valence > 0 a smile, < 0 sadness, scaled. Intensity is capped (MAX_WEIGHT): a
-  face never more extreme than her state, and anger only for an emotion that is never aimed at the person (her
-  frustration with the world; affect.py's bounds). Asleep: neutral.
-  HER OWN FACES (FACES, defined on the avatar with define_expression, again at every view: the avatar app keeps them in
-  memory only), landmark offsets after the FACS action units (Ekman & Friesen 1978; magnitudes OURS, on the scale of
-  the avatar app's own built-ins): fear (AU 1+2+4+5+20), tenderness (a soft smile, lids a little lowered), tired (AU 43
-  lids drooping, brows down) and fever (heavy lids, the inner brows raised in discomfort, lips apart: the owner's
-  rule, a hot body is a FEVER). Tired follows her alertness (clock.alertness, groggy); fever her body's need to cool.
-  MOUTH FROM HER VOICE: the interface measures the loudness of her voice's audio (levels 0..1, RATE a second) and the
+  ITS EXPRESSION: CarlEgid has no felt state; its face follows the cue of the words it says (avatar_faces.py). FACES
+  holds the one expression of its own the avatar app does not have built in (thoughtful), defined with
+  define_expression again at every view (the avatar app keeps it in memory only).
+  MOUTH FROM ITS VOICE: the interface measures the loudness of the voice's audio (levels 0..1, RATE a second) and the
   avatar's lip_sync follows it without playing anything; without levels the procedural mouth (set_talking).
   VISEMES (owner 2026-11-16: "sincronizza meglio il labiale ... non regredire"; settings visemes, on): the interface
   also names the clip it plays (its SHA-1) and where in it the levels start; the clip's track of the lips' shapes,
@@ -35,29 +25,23 @@ installed the drawn character stays, nothing fails.
                 carlegid_photo: "~/facce di CarlEgid/1_frontale.png", carlegid_head_3d: "" (<storage>/carlegid_head.npz)}
   ready(...)    CarlEgid's own instance answers (started when needed); start(...) the same at engine start
   view(...)     what the interface needs: enabled, reachable, the embed page's URL
-  CarlEgid'S OWN FACE (owner 2026-11-16): with her self off (the Garr button) the same instance shows CarlEgid's
-                photograph (carlegid_photo) and 3D head (carlegid_head_3d) instead of hers: avatar_faces.py
-  weights(...)  {expression: weight} for her current state
-  faces(...)    her own faces defined on the avatar (fear, tenderness, tired, fever)
-  lip_sync(...) the mouth following her voice's levels (and its visemes), else the procedural mouth
-  HER PHOTOGRAPH (owner 2026-11-11: the talking photograph must be hers): the avatar app starts with its own
-  bundled sample portrait, so the photograph shown is hers only when she is loaded: settings photo (the path of her
-  frontal photo) is set on the avatar whenever it shows another one (the avatar app's state tells which photo it shows,
-  image.source), checked when the window opens and then at most every PHOTO_EVERY_S with her faces.
-  keep_photo(...) her photograph on the avatar (loaded only when it shows another)
+  CarlEgid'S OWN FACE (owner 2026-11-16): the instance shows CarlEgid's photograph (carlegid_photo, else the
+                configured photo) and 3D head (carlegid_head_3d): avatar_faces.py
+  faces(...)    its own expressions defined on the avatar (FACES)
+  lip_sync(...) the mouth following the voice's levels (and its visemes), else the procedural mouth
+  THE PHOTOGRAPH: the avatar app starts with its own bundled sample portrait (or settings photo), so the photograph
+  shown is set on the avatar whenever it shows another one (the avatar app's state tells which photo it shows,
+  image.source), checked when the window opens and then at most every PHOTO_EVERY_S.
+  keep_photo(...) a photograph on the avatar (loaded only when it shows another)
   PHOTO OR 3D HEAD (owner 2026-11-11): the animated photograph by default (settings mode "2d", again at every engine
   start), the 3D head only when the owner presses its button under the companion window (choose).
   keep_mode(...) the chosen presentation: the avatar app's mode is one for all its clients (its Studio may switch it), so
                  it is set again at every face sent
   choose(...)   the owner's button: "2d" or "3d"
-  WHERE SHE LOOKS (owner 2026-11-11): ahead by default; two more buttons make her eyes follow the pointer (the
+  WHERE IT LOOKS (owner 2026-11-11): ahead by default; two more buttons make its eyes follow the pointer (the
   interface sends where it is, look_at) or the face of whoever speaks in front of this computer's webcam (the avatar app's
   own eye contact, its default camera; released whenever the companion window closes).
   gaze(...)     the owner's gaze button: "ahead", "pointer" or "face"; look(...) one pointer position
-  ON PURPOSE (engine/assistant/personality/face.py, personality.face): pose(...) holds an expression she chose for a
-  few seconds (posed() wins over her state meanwhile), then her felt face comes back by itself; seen(...) reads what
-  the avatar really shows (the feedback of her own movement); shown() whether the companion window shows her now
-  (it asks for her face every REFRESH_S while open, mark_shown).
   webcams()     this computer's webcams {device, name} (Linux: video4linux capture nodes, the metadata nodes left
                 out); with more than one the interface offers a choice, the eye contact then reads that one
   send(...)     one avatar operation over its HTTP API (POST /api/operations/<name>), short timeout, never raises
@@ -69,7 +53,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -88,52 +71,17 @@ MODES = ("2d", "3d")                  # the animated photograph, the reconstruct
 _chosen: dict[str, str] = {}          # the owner's button choice until the engine restarts (then the default again)
 TIMEOUT_S = 2.0
 LOAD_TIMEOUT_S = 20.0                 # loading a portrait reads and analyses the photo
-PHOTO_EVERY_S = 20.0                  # her photograph is checked at most this often (the avatar app may have restarted)
+PHOTO_EVERY_S = 20.0                  # the photograph is checked at most this often (the avatar app may have restarted)
 _photo_checked: dict[str, float] = {}  # when it was last checked
-MAX_WEIGHT = 0.9
-MIN_SHOWN = 0.25                      # a named emotion's face is visible from this weight (OURS)
-# Her named emotions (affect.py) as blends of the avatar's prototypes (see the module docstring)
-BLENDS: dict[str, dict[str, float]] = {
-    "joy": {"happy": 1.0}, "excitement": {"happy": 0.8, "surprise": 0.4}, "content": {"happy": 0.45},
-    "pride": {"happy": 0.8}, "gratitude": {"happy": 0.5, "tenderness": 0.45}, "relief": {"happy": 0.6},
-    "interest": {"surprise": 0.35, "happy": 0.25},
-    "worry": {"sad": 0.4, "fear": 0.3}, "fear": {"fear": 0.8, "surprise": 0.2},
-    "frustration": {"angry": 0.55, "sad": 0.15}, "displeasure": {"angry": 0.4, "sad": 0.2},
-    "dejection": {"sad": 0.8}, "sadness": {"sad": 1.0}, "disappointment": {"sad": 0.7},
-    "loneliness": {"sad": 0.6, "tenderness": 0.2}, "unease": {"fear": 0.35, "sad": 0.2}, "guilt": {"sad": 0.65},
-    "concern": {"sad": 0.35, "tenderness": 0.35}, "embarrassment": {"sad": 0.3, "happy": 0.25},
-    "calm": {}, "": {},
-}
 FACES: dict[str, dict[str, list[float]]] = {
-    "fear": {"brow_l_inner": [0.004, -0.02], "brow_r_inner": [-0.004, -0.02], "brow_l_mid": [0.0, -0.016],
-             "brow_r_mid": [0.0, -0.016], "brow_l_outer": [0.0, -0.01], "brow_r_outer": [0.0, -0.01],
-             "eye_l_top": [0.0, -0.005], "eye_r_top": [0.0, -0.005], "mouth_l": [-0.008, 0.004],
-             "mouth_r": [0.008, 0.004], "mouth_bottom": [0.0, 0.008]},
-    "tenderness": {"mouth_l": [-0.003, -0.006], "mouth_r": [0.003, -0.006], "eye_l_top": [0.0, 0.002],
-                   "eye_r_top": [0.0, 0.002], "brow_l_inner": [0.0, -0.004], "brow_r_inner": [0.0, -0.004]},
-    "tired": {"eye_l_top": [0.0, 0.006], "eye_r_top": [0.0, 0.006], "brow_l_outer": [0.0, 0.006],
-              "brow_r_outer": [0.0, 0.006], "mouth_l": [0.0, 0.004], "mouth_r": [0.0, 0.004]},
-    # a smile of the mouth alone (AU 12 without AU 6, the cheek raiser): the social, voluntary smile (Ekman, Davidson
-    # & Friesen 1990: the Duchenne marker AU 6 goes with felt enjoyment; the built-in "happy" moves the eyes too).
-    # Renders of 2026-11-11 (the owner: "non ha fatto il sorriso che gli avevo chiesto"): at 0.004 / 0.008 the
-    # corners did not visibly move; 0.010 / 0.018 is a smile one sees
-    "social_smile": {"mouth_l": [-0.010, -0.018], "mouth_r": [0.010, -0.018], "mouth_bottom": [0.0, -0.002]},
-    "fever": {"eye_l_top": [0.0, 0.005], "eye_r_top": [0.0, 0.005], "brow_l_inner": [0.0, -0.009],
-              "brow_r_inner": [0.0, -0.009], "mouth_bottom": [0.0, 0.006], "mouth_l": [0.0, 0.006],
-              "mouth_r": [0.0, 0.006]},
     # CarlEgid's concentration (avatar_faces.CUES "thoughtful"): the brow lowerer, light (AU 4: brows down and drawn
     # together, the face of mental effort; Rozin & Cohen 2003), the lips a little pressed (AU 24); magnitudes OURS
     "thoughtful": {"brow_l_inner": [0.004, 0.006], "brow_r_inner": [-0.004, 0.006], "brow_l_mid": [0.0, 0.003],
                    "brow_r_mid": [0.0, 0.003], "mouth_l": [0.002, 0.0], "mouth_r": [-0.002, 0.0]},
 }
 VIDEO4LINUX = Path("/sys/class/video4linux")
-REFRESH_S = 30                        # the companion window asks for her face this often while open (companion_photo.js)
-SHOWN_S = 2.5 * REFRESH_S             # no request for this long: the window is closed (or the browser asleep)
-_posed: dict[str, Any] = {}           # {weights, until}: an expression she makes on purpose, held until `until`
-_shown: dict[str, float] = {}         # {at}: the last time the companion window asked for her face
 RATE = 100                            # lip-sync levels a second
-LIPSYNC_WAIT_S = 0.4                  # her clip's track is waited for this long at most (built when it was synthesized)
-TIRED_BELOW, FEVER_ABOVE = 0.4, 0.5   # alertness under which she looks tired, cooling need over which a fever shows
+LIPSYNC_WAIT_S = 0.4                  # a clip's track is waited for this long at most (built when it was synthesized)
 
 
 def options(settings: Any) -> dict:
@@ -180,44 +128,6 @@ def mode(settings: Any) -> str:
     return found if found in MODES else "2d"
 
 
-def weights(status: dict) -> dict[str, float]:
-    """{expression: weight} for her state (runtime.status()): her emotion's face plus how tired or feverish her
-    body is; {"neutral": 1.0} when nothing shows."""
-    if not status.get("on") or (status.get("clock") or {}).get("asleep"):
-        return {"neutral": 1.0}
-    found = _emotion(status)
-    body = _body(status)
-    if body:
-        found = {**{key: value for key, value in found.items() if key != "neutral"}, **body}
-    return found or {"neutral": 1.0}
-
-
-def _body(status: dict) -> dict[str, float]:
-    clock = status.get("clock") or {}
-    alertness = clock.get("alertness")
-    tired = 0.6 if clock.get("groggy") else (TIRED_BELOW - float(alertness)) / TIRED_BELOW * 0.8 \
-        if isinstance(alertness, (int, float)) and alertness < TIRED_BELOW else 0.0
-    cooling = float(((status.get("body") or {}).get("needs") or {}).get("cooling") or 0.0)
-    fever = min(MAX_WEIGHT, (cooling - FEVER_ABOVE) * 2) if cooling > FEVER_ABOVE else 0.0
-    return {key: round(value, 3) for key, value in (("tired", tired), ("fever", fever)) if value > 0}
-
-
-def _emotion(status: dict) -> dict[str, float]:
-    affect = (status.get("mind") or {}).get("affect") or {}
-    emotion = affect.get("emotion") or {}
-    name, intensity = str(emotion.get("name") or ""), float(emotion.get("intensity") or 0.0)
-    if name and name in BLENDS:
-        blend = BLENDS[name]
-        if not blend:                                         # calm: her resting face
-            return {"neutral": 1.0}
-        scale = min(MAX_WEIGHT, max(MIN_SHOWN, intensity))
-        return {key: round(min(MAX_WEIGHT, value * scale), 3) for key, value in blend.items()}
-    valence = float(affect.get("valence") or 0.0)            # no category: core affect alone (Russell 1980)
-    if abs(valence) < 0.1:
-        return {"neutral": 1.0}
-    return {"happy" if valence > 0 else "sad": round(min(MAX_WEIGHT, abs(valence)), 3)}
-
-
 async def send(settings: Any, operation: str, arguments: dict, timeout: float = TIMEOUT_S) -> dict | None:
     """The operation's reply, or None when the avatar app does not answer (never raises)."""
     if not await ready(settings):
@@ -233,7 +143,7 @@ async def send(settings: Any, operation: str, arguments: dict, timeout: float = 
 
 
 def photo_path(settings: Any) -> Path | None:
-    """Her photograph's file (settings photo, ~ expanded), or None when unset or missing."""
+    """The configured photograph's file (settings photo, ~ expanded), or None when unset or missing."""
     found = str(options(settings).get("photo") or "").strip()
     if not found:
         return None
@@ -242,7 +152,7 @@ def photo_path(settings: Any) -> Path | None:
 
 
 async def keep_photo(settings: Any, force: bool = False, path: Path | None = None) -> bool:
-    """Her photograph (or `path`: CarlEgid's, avatar_faces.py) on the avatar: loaded when the avatar app shows another (its
+    """The configured photograph (or `path`: CarlEgid's, avatar_faces.py) on the avatar: loaded when the avatar app shows another (its
     bundled sample after a start, or a photo another client loaded). At most every PHOTO_EVERY_S unless force. True
     when that photograph is shown."""
     path = path or photo_path(settings)
@@ -260,7 +170,7 @@ async def keep_photo(settings: Any, force: bool = False, path: Path | None = Non
     loaded = bool(reply and reply.get("ok", True))
     if not loaded:
         _photo_checked.pop(str(path), None)                 # try again with the next face
-        logger.info("The avatar app did not load her photograph %s: %s", path, (reply or {}).get("error"))
+        logger.info("The avatar app did not load the photograph %s: %s", path, (reply or {}).get("error"))
     return loaded
 
 
@@ -306,7 +216,7 @@ async def faces(settings: Any) -> None:
 
 
 def visemes_on(settings: Any) -> bool:
-    """Her mouth takes the lips' shapes from what she says (integrations.avatar_photo.visemes), not only her loudness."""
+    """The mouth takes the lips' shapes from what is said (integrations.avatar_photo.visemes), not only the loudness."""
     found = options(settings)
     return bool(found["enabled"]) and bool(found.get("visemes"))
 
@@ -319,9 +229,9 @@ def visemes_aligned(settings: Any) -> bool:
 
 def _shaped(settings: Any, levels: list[float], audio_id: str | None, at: float | None,
             started: float) -> tuple[list[float], dict | None]:
-    """The levels and her clip's viseme channels from the same moment of her voice: `at` (where the levels start, s)
+    """The levels and the clip's viseme channels from the same moment of the voice: `at` (where the levels start, s)
     plus the time spent here plus the lead (lipsync_lead_s: what the request and the picture take to reach the screen,
-    measured), so the mouth shows what she is saying when it is seen. Without a track: the levels as they came."""
+    measured), so the mouth shows what is being said when it is seen. Without a track: the levels as they came."""
     from engine.integrations.lipsync import store
 
     found = store.track_for(audio_id, LIPSYNC_WAIT_S) if audio_id and at is not None else None
@@ -337,8 +247,8 @@ def _shaped(settings: Any, levels: list[float], audio_id: str | None, at: float 
 
 async def lip_sync(settings: Any, active: bool, levels: list[float] | None = None, delay: float = 0.0,
                    audio_id: str | None = None, at: float | None = None) -> bool:
-    """The mouth follows her voice's levels (lip_sync) and, with visemes on and her clip known (audio_id: the SHA-1
-    of the clip, at: where in it the levels start), the lips' shapes; else talks procedurally; stopped when her voice
+    """The mouth follows the voice's levels (lip_sync) and, with visemes on and the clip known (audio_id: the SHA-1
+    of the clip, at: where in it the levels start), the lips' shapes; else talks procedurally; stopped when the voice
     ends. An avatar app without viseme channels is sent the levels alone."""
     started = time.perf_counter()
     if not active:
@@ -404,61 +314,3 @@ async def look(settings: Any, x: float, y: float) -> bool:
     """One pointer position, [-1, 1] each way from the picture's centre (negative x: image left; positive y: down)."""
     reply = await send(settings, "look_at", {"x": round(max(-1.0, min(1.0, x)), 3), "y": round(max(-1.0, min(1.0, y)), 3)})
     return bool(reply and reply.get("ok", True))
-
-
-def mark_shown(now: float | None = None) -> None:
-    _shown["at"] = time.time() if now is None else now
-
-
-def shown(now: float | None = None) -> bool:
-    """The companion window showed her face lately (it asks for it every REFRESH_S while open)."""
-    return (time.time() if now is None else now) - _shown.get("at", float("-inf")) < SHOWN_S
-
-
-def posed(now: float | None = None) -> dict[str, float] | None:
-    """The expression she holds on purpose, while it lasts (else None: her felt face)."""
-    if _posed and (time.time() if now is None else now) < _posed["until"]:
-        return dict(_posed["weights"])
-    return None
-
-
-async def pose(settings: Any, blend: dict[str, float], seconds: float, felt: Callable[[], dict[str, float]]) -> bool:
-    """Her face makes `blend` now and holds it `seconds`; then her felt face (felt(), read at that moment) comes back."""
-    until = time.time() + seconds
-    _posed.update(weights=dict(blend), until=until)
-    reply = await send(settings, "blend_expressions", {"weights": blend})
-    if reply is not None and reply.get("ok") is False:        # the avatar app restarted: the faces defined again
-        await faces(settings)
-        reply = await send(settings, "blend_expressions", {"weights": blend})
-
-    async def release() -> None:
-        await asyncio.sleep(seconds)
-        if _posed.get("until") == until:                      # no newer pose meanwhile
-            _posed.clear()
-            await send(settings, "blend_expressions", {"weights": felt()})
-    asyncio.get_running_loop().create_task(release())
-    return bool(reply and reply.get("ok", True))
-
-
-ACTIONS = ("laugh", "sneeze", "cough")   # the avatar app's movements in time (perform), added to the face of the moment
-
-
-async def act(settings: Any, action: str, seconds: float | None = None, count: int = 1, strength: float = 1.0) -> float:
-    """Her face and head act out `action` now (a laugh of `seconds`, a sneeze, `count` coughs); its length in seconds,
-    0.0 when the avatar did not do it."""
-    arguments: dict = {"action": action, "strength": round(max(0.0, min(1.5, strength)), 2),
-                       "count": max(1, min(5, int(count)))}
-    if action == "laugh" and seconds:
-        arguments["duration"] = round(max(0.8, min(20.0, float(seconds))), 1)
-    reply = await send(settings, "perform", arguments)
-    if not reply or reply.get("ok") is False:
-        return 0.0
-    return float(((reply.get("data") or {}).get("seconds")) or 0.0)
-
-
-async def seen(settings: Any) -> dict[str, float]:
-    """What her face really shows now ({expression: weight}, from the avatar's own state; {} when unknown)."""
-    reply = await send(settings, "get_state", {})
-    data = (reply or {}).get("data") or {}
-    weights = (data.get("expression") or {}).get("weights") or {}
-    return {str(name): round(float(value), 2) for name, value in weights.items() if float(value) >= 0.05}

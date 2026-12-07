@@ -48,15 +48,17 @@ def test_avatar_photo_routes_answer_unchanged_while_on(isolated_settings, monkey
     monkeypatch.setattr(avatar_photo, "send", send)
     for name in ("keep_photo", "keep_mode", "faces"):
         monkeypatch.setattr(avatar_photo, name, nothing)
-    monkeypatch.setattr(avatar_photo, "posed", lambda: {"happy": 0.5, "neutral": 1})
     with _client() as client:
-        assert _ok(client.post("/api/avatar-photo/expression")) == {"weights": {"happy": 0.5, "neutral": 1}, "sent": True}
+        assert _ok(client.post("/api/avatar-photo/expression", json={"cue": "happy"})) == {"weights": {"happy": 0.5},
+                                                                                         "sent": True}
         assert _ok(client.post("/api/avatar-photo/speech", json={"active": True, "levels": [0.1, 0.4]})) == {"sent": True}
         assert _ok(client.post("/api/avatar-photo/mode", json={"mode": "3d"})) == {"mode": "3d", "ok": True}
         assert _ok(client.post("/api/avatar-photo/gaze", json={"gaze": "pointer"})) == {"gaze": "pointer", "ok": True}
         assert _ok(client.post("/api/avatar-photo/look", json={"x": 0.2, "y": -0.1})) == {"sent": True}
     assert "blend_expressions" in sent and "lip_sync" in sent and "look_at" in sent
     avatar_photo._chosen.clear()                                           # the owner's buttons, back to the default
+    from engine.integrations import avatar_faces
+    avatar_faces._cue.clear()                                              # the cue of the words, back to rest
 
 
 def test_calendar_deletes_and_contacts_answer_unchanged(isolated_settings):

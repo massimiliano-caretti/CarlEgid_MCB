@@ -112,19 +112,21 @@ def test_his_watch_cameras_readings_recordings_and_photos_go_to_his_account(data
     assert media_places.user_file(media_places.PRESENCE_VOICE, legacy, "u.json", USER) == legacy / "u.json"
 
 
-def test_her_restored_head_is_used_from_the_old_place_until_it_is_in_her_media(data, monkeypatch):
+def test_the_restored_head_is_used_from_the_old_place_until_it_is_in_carlegids_media(data, monkeypatch):
     from engine.integrations import avatar_faces, avatar_instance
 
-    monkeypatch.setattr(persons, "MAIN", PERSON)
+    monkeypatch.setattr(persons, "MAIN", PERSON)                  # a person's folder exists: the avatar stays CarlEgid's
     settings = SimpleNamespace(paths=SimpleNamespace(data_dir=data), integrations={"avatar_photo": {"enabled": True}})
-    heads = (persons.folders(data)[PERSON] / "media" / "avatar" / "heads").resolve()
+    heads = (data / "CARLEGID_SYSTEM" / "media" / "avatar" / "heads").resolve()
     old = (data / "avatar_photo" / "heads").resolve()
     old.mkdir(parents=True)
-    (old / avatar_faces.RESTORED_HEAD).write_bytes(b"her head")
+    (old / avatar_faces.RESTORED_HEAD).write_bytes(b"head")
+    (old / avatar_faces.HEAD_FILE).write_bytes(b"his head")
     assert avatar_instance.folders({}, data)["storage"] == old                   # the avatar app restores it at its start
-    assert avatar_faces.head_file(settings, avatar_faces.PERSON) == old / avatar_faces.RESTORED_HEAD
+    assert avatar_faces.head_file(settings) == old / avatar_faces.HEAD_FILE
     heads.mkdir(parents=True)
-    (heads / avatar_faces.RESTORED_HEAD).write_bytes(b"her head")                # as the migration moves it
-    (old / avatar_faces.RESTORED_HEAD).unlink()
+    for name in (avatar_faces.RESTORED_HEAD, avatar_faces.HEAD_FILE):           # as the migration moves them
+        (heads / name).write_bytes((old / name).read_bytes())
+        (old / name).unlink()
     assert avatar_instance.folders({}, data)["storage"] == heads
-    assert avatar_faces.head_file(settings, avatar_faces.PERSON) == heads / avatar_faces.RESTORED_HEAD
+    assert avatar_faces.head_file(settings) == heads / avatar_faces.HEAD_FILE
