@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0629 - 2026-12-08
+- Training page > Parameters: the compute precision (bf16 or fp16) and two LoRA initialisations, PiSSA and OLoRA. The
+  adapter of such a run is converted back to a plain LoRA for the original model, so export, merge and evaluation work
+  as before. Asking for FP8 training gets the reason it is not offered (this GPU generation has no FP8 units). All
+  opt-in; without them a run is exactly as before.
+- Settings > Steering shows how much VRAM a steered model takes, also with the layers kept in bf16
+  (`steering.nf4_keep_bf16`, still off until its speed is measured).
+- Settings > Health shows how far each check's evidence goes (off, configured, executed, checked, verified, not
+  checked), with a legend and the counts.
+- Converting a photo writes only the metadata it decided: the orientation is applied to the pixels, GPS only with
+  `keep_gps`, the profile kept when it matches; the decoder's XMP and comments are no longer copied by mistake.
+- Subtitles: ASS and SSA files are read, written, shifted, merged and converted to and from SRT / VTT.
+- Camera frame labels (`interface.camera_frame_labels`, off): the frame of now also says how old the earlier frames
+  are; the A/B that decides is planned in eval/plans/f061-frame-labels.yaml.
+- The list of a chat's turn traces has a typed response; 58 internal code paths now take only the services they use.
+- The Python SDK (`carlegid-sdk`) declares the MIT license in its metadata; building it needs setuptools 77 or newer
+  (pip fetches it on its own).
+
 ## G:001.0628 - 2026-12-07
 - The GitHub page (README.md) is rewritten: what CarlEgid does with an example for each function, quick start, how
   it is reached (Python library, MCP server, HTTP API, optional web interface: each claim checked in the code), its
