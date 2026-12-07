@@ -5990,6 +5990,7 @@ export type UpdateBody = {
 /** POST /api/system/updates/check (engine/app/updates.py): what an update from GitHub brings and what blocks it. */
 export type UpdateCheck = {
   can_update?: boolean;
+  rewritten?: boolean;
   state: string;
   [key: string]: any;
 };

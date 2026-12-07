@@ -133,7 +133,8 @@ def refusal(state: dict, require_signed: bool, folder: Path, git: Runner = _git,
         return "tracked files have local changes: commit or stash them first (nothing is ever overwritten)"
     if state["ahead"]:
         return (f"{state['branch']} has {state['ahead']} commit(s) of its own that {state['upstream']} does not: "
-                "the update only fast-forwards, it never merges")
+                "the update only fast-forwards, it never merges (when GitHub's history was rewritten, Settings > "
+                "Updates follows it: docs/UPDATES.md, A rewritten history)")
     if allow_unsigned:
         return ""
     if verdict is not None and not verdict.get("verified"):

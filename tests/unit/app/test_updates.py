@@ -73,6 +73,7 @@ def test_up_to_date_then_available_with_its_notes(github):
     sha = release(github["dev"])
     found = updates.inspect(copy)
     assert found["state"] == updates.AVAILABLE and found["can_update"] and found["remote_head"] == sha
+    assert not found["rewritten"] and "rewrite" not in found                 # a plain fast-forward
     assert (found["version"], found["remote_version"], found["behind"]) == ("G:001.0001", "G:001.0002", 1)
     assert found["commits"][0]["subject"] == "Version two"
     assert found["notes"] == [{"version": "G:001.0002", "title": "2026-11-29", "lines": ["A new button"],

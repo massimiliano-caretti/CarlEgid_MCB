@@ -4,6 +4,10 @@ under it, waits until nobody chats (stop_guard.reasons, as the guarded restart),
 copy to EXACTLY the commit the owner saw in the check, starts the new code and asks it its version. When the new code
 does not start (or answers with another version) the copy goes back to the commit it had (`git reset --keep`, which
 never overwrites a local change) and the old code is started again: the update is undone, its reason kept.
+When GitHub's history was rewritten and this copy has no commit of its own (engine/app/updates_rewrite.py, read again
+here on the same commits), the fast-forward is replaced by: a safety ref keeping the old history
+(refs/carlegid/before-rewrite/<old head>), then `git reset --keep <target>`; the start check and the way back are the
+same (the state then carries rewritten and safety_ref).
 
   python -m engine.app.update_apply --target <sha> [--version G:001.0002]
 
@@ -176,7 +180,7 @@ def run(config: dict, target: str, version: str = "", root: Path | None = None,
         check_every_s: float = CHECK_EVERY_S, max_wait_s: float = MAX_WAIT_S,
         sleep: Callable[[float], None] = time.sleep, reasons: Callable | None = None, stop: Callable | None = None,
         start: Callable | None = None, running: Callable | None = None, answered: Callable | None = None) -> int:
-    from engine.app import launch, stop_guard
+    from engine.app import launch, stop_guard, updates_rewrite
     from engine.app.updates import git, local_blockers
 
     root = Path(root or launch.PROJECT_DIR)
@@ -196,9 +200,14 @@ def run(config: dict, target: str, version: str = "", root: Path | None = None,
         return 1
     base["previous"] = previous
     code, _ = git(root, "merge-base", "--is-ancestor", "HEAD", target)
-    if code != 0:
-        note(FAILED, error=said(msg("The checked version is no longer a step forward from this copy: check again.")))
-        return 1
+    rewritten = None
+    if code != 0:                                 # not a step forward: GitHub's history rewritten (the check's rule)?
+        rewritten = updates_rewrite.rewrite(root, previous, target)
+        if not rewritten:
+            note(FAILED, error=said(msg("The checked version is no longer a step forward from this copy: check "
+                                        "again.")))
+            return 1
+        base.update(rewritten=True, safety_ref=updates_rewrite.safety_ref(previous))
     deadline = time.monotonic() + max_wait_s
     while True:
         found = reasons(config)
@@ -222,7 +231,15 @@ def run(config: dict, target: str, version: str = "", root: Path | None = None,
             continue
         break
     note(UPDATING)
-    code, text = git(root, "merge", "--ff-only", "--no-edit", target, timeout=120.0)
+    if rewritten:                                 # the old history kept under the safety ref, then reset --keep
+        code, text = updates_rewrite.follow(root, previous, target)
+        if code != 0:
+            start(root)
+            note(FAILED, error=said(msg("GitHub's rewritten history could not be followed (git reset --keep): "
+                                        "{reason}. CarlEgid was started again as it was.", reason=text)))
+            return 1
+    else:
+        code, text = git(root, "merge", "--ff-only", "--no-edit", target, timeout=120.0)
     if code != 0:
         start(root)
         note(FAILED, error=said(msg("The update could not be applied (git merge --ff-only): {reason}. CarlEgid was "
