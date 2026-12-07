@@ -118,6 +118,34 @@ def test_make_archives_with_git_archive(manifests, tmp_path):
     assert "carlegid-1.518/config/VERSION" in zipfile.ZipFile(archive).namelist()
 
 
+def test_archives_carry_the_version_and_the_commit_they_were_made_from(manifests, tmp_path):
+    """Launch report point 1: the version is the archived commit's (never the work tree's), RELEASE names the commit."""
+    if not shutil.which("git"):
+        pytest.skip("git is not installed")
+    repo = tmp_path / "repo"
+    (repo / "config").mkdir(parents=True)
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@example.org"}
+    git = lambda *command: subprocess.run(["git", "-C", str(repo), *command], check=True, env=env,  # noqa: E731
+                                          capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    for version in ("G:001.0518", "G:001.0519"):
+        (repo / "config" / "VERSION").write_text(version + "\n")
+        git("add", ".")
+        git("commit", "-q", "-m", version)
+    older = git("rev-parse", "HEAD~1")
+    (repo / "config" / "VERSION").write_text("G:001.0999\n")                  # an uncommitted work-tree value
+    out = tmp_path / "dist" / "packaging"
+    assert manifests.main(["--repo-url", "https://example.org/carlegid", "--tree", str(repo), "--commit", "HEAD~1",
+                           "--archives", "--out", str(out)]) == 0
+    assert (tmp_path / "dist" / "carlegid-1.518.tar.gz").is_file()
+    assert (out / "RELEASE").read_text() == f"version 1.518\ncommit {older}\n"
+    sums = (out / "SHA256SUMS").read_text().split()
+    assert sums[1::2] == ["carlegid-1.518.tar.gz", "carlegid-1.518.zip"]       # still `sha256sum -c` readable
+    assert manifests.main(["--repo-url", "https://example.org/carlegid", "--tree", str(repo), "--commit", "nope",
+                           "--archives", "--out", str(out)]) == 2
+
+
 def test_check_formula_catches_broken_ones(manifests):
     good = ('class CarlEgid < Formula\n  url "https://e.org/a.tar.gz"\n  sha256 "' + "a" * 64 + '"\n'
             '  def install\n    x\n  end\n  test do\n    y\n  end\nend\n')

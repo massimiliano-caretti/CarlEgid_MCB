@@ -115,3 +115,49 @@ def test_the_delivery_report_carries_the_checked_proof(tmp_path, monkeypatch):
     result = asyncio.run(delivery.attach_delivery_report(None, loop, context, "fix it", None, recorder))
     assert result["proof"]["state"] == proof.STALE and parts["proof"]["state"] == proof.STALE
     assert attached and attached[0]["proof"]["tree"] == block["tree"]
+    assert parts["proof_root"] == str(root)                    # where the Run API checks it again
+
+
+# --------------------------------------------------------------------------- #
+# Launch report point 3: the proof checked again when it is READ
+# --------------------------------------------------------------------------- #
+
+def _view(block: dict, root: Path | None) -> dict:
+    state = {"proof": block, "report": {"proof": block, "files": []}}
+    if root is not None:
+        state["proof_root"] = str(root)
+    return {"run": {"id": "r1"}, "state": state, "proof": block, "report": state["report"], "cards": []}
+
+
+def test_the_served_view_says_current_while_the_files_are_the_proven_ones(tmp_path):
+    root = _repo(tmp_path / "p")
+    block = proof.build(CARD, _session(), root)
+    served = proof.served_view(_view(block, root))
+    assert served["proof"]["state"] == proof.CURRENT and served["proof"]["rechecked"] is True
+    assert served["proof"]["delivered_state"] == proof.CURRENT
+    assert served["report"]["proof"]["state"] == proof.CURRENT and served["state"]["proof"]["state"] == proof.CURRENT
+    assert "proof_root" not in served["state"]                 # the folder is never served
+
+
+def test_an_edit_after_the_delivery_never_keeps_the_green(tmp_path):
+    root = _repo(tmp_path / "p")
+    block = proof.check(proof.build(CARD, _session(), root), root)          # current at delivery
+    (root / "app.py").write_text("def add(a, b):\n    return b + a\n")      # a rejected hunk, a hand edit...
+    served = proof.served_view(_view(block, root))
+    assert served["proof"]["state"] == proof.STALE and served["proof"]["delivered_state"] == proof.CURRENT
+    assert served["report"]["proof"]["state"] == proof.STALE
+
+
+def test_a_run_recorded_without_its_folder_is_unknown_now(tmp_path):
+    root = _repo(tmp_path / "p")
+    block = proof.build(CARD, _session(), root)
+    served = proof.served_view(_view(block, None))
+    assert served["proof"]["state"] == proof.UNKNOWN and served["proof"]["delivered_state"] == proof.CURRENT
+    gone = proof.served_view(_view(block, tmp_path / "removed"))
+    assert gone["proof"]["state"] == proof.UNKNOWN
+
+
+def test_a_view_without_a_proof_is_served_as_it_is():
+    view = {"run": {"id": "r1"}, "state": {"proof_root": "/x"}, "proof": None, "report": None}
+    served = proof.served_view(view)
+    assert served["proof"] is None and served["report"] is None and "proof_root" not in served["state"]
