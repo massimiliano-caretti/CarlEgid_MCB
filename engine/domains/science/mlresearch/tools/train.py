@@ -180,18 +180,47 @@ class MlTrainTool(DomainTool):
         return ToolResult.failure("action: start, status, stop or list")
 
     async def _vram_refusal(self, args: dict, context: ToolContext) -> str:
+        """'' when the run fits the usable free VRAM now. needed_mb against the free VRAM of every GPU summed; a run
+        with `devices` (a plan on a computer with several GPUs, FEAT-17) needs per_gpu_mb on EACH of its GPUs and
+        chat_room_mb (the chat model's room when it is not loaded) in what it leaves on all of them."""
         needed = float(args.get("needed_mb") or 0)
         if not needed:
             return ""
+        share = float(_settings(context).vram_usable_share)
+        per_gpu = await self._devices_refusal(args, share)
+        if per_gpu is not None:
+            return per_gpu and self._vram_advice(per_gpu, await measured_vram(context))
         vram = await measured_vram(context)
         if not vram["measured"]:
             return ""
-        usable = vram["free_mb"] * float(_settings(context).vram_usable_share)
+        usable = vram["free_mb"] * share
         if needed <= usable:
             return ""
+        return self._vram_advice(f"the run needs about {needed:.0f} MB, {usable:.0f} MB of VRAM are usable now "
+                                 f"({vram['free_mb']} MB free of {vram['total_mb']} MB)", vram)
+
+    @staticmethod
+    async def _devices_refusal(args: dict, share: float) -> str | None:
+        """The check on each of the run's GPUs ('' = it fits); None when the run names no GPUs or they cannot be
+        read one by one (then the summed check decides, as with one GPU)."""
+        from engine.domains.science.mlresearch.training import ddp_launch
+        from engine.llm.residency.gpu_memory import devices_shortfall, query_gpu_devices
+
+        run = ddp_launch.physical(list(args.get("devices") or []))
+        if not run:
+            return None
+        found = await query_gpu_devices()
+        if not found:
+            return None
+        per_gpu = float(args.get("per_gpu_mb") or args.get("needed_mb") or 0)
+        short = devices_shortfall(found, run, per_gpu, share, float(args.get("chat_room_mb") or 0))
+        return (f"the run needs about {per_gpu:.0f} MB on each of GPUs {', '.join(str(index) for index in run)}: "
+                + "; ".join(short)) if short else ""
+
+    @staticmethod
+    def _vram_advice(shortage: str, vram: dict) -> str:
         held = ", ".join(f"{m['model']} ({m['vram_mb']} MB)" for m in vram["ollama_models"])
-        return (f"not started: the run needs about {needed:.0f} MB, {usable:.0f} MB of VRAM are usable now "
-                f"({vram['free_mb']} MB free of {vram['total_mb']} MB)."
+        return (f"not started: {shortage}."
                 + (f" Ollama holds {held}: ask the user whether to unload them (ml_free_vram asks), never on your own."
                    if held else " Reduce the batch / use checkpointing (ml_budget savings)."))
 

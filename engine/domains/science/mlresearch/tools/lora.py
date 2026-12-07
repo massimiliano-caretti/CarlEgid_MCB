@@ -262,7 +262,8 @@ async def start(tool: Any, args: dict, context: ToolContext) -> ToolResult:
     if log_refusal(facts["logs"]):
         return ToolResult.failure(f"LoRA not started: {log_refusal(facts['logs'])}")
     chat_model, room = await chat_room_mb(context.services)
-    refusal = await tool._vram_refusal({"needed_mb": plan_.estimated_mb + room}, context)
+    refusal = await tool._vram_refusal({"needed_mb": plan_.estimated_mb + room, "per_gpu_mb": plan_.estimated_mb,
+                                        "chat_room_mb": room, "devices": getattr(plan_, "devices", None)}, context)
     if refusal:
         kept = f" (with {room:.0f} MB kept for the chat model {chat_model}, not loaded now)" if room else ""
         return ToolResult.failure(refusal + kept)

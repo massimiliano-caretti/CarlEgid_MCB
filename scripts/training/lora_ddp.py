@@ -33,14 +33,22 @@ USABLE_SHARE = 0.90
 def choose(plan: Any, hardware: Any, wanted: int, own_accumulation: bool = False) -> None:
     """The GPUs the run uses: up to `wanted` (0 = all) of the computer's GPUs where the plan's memory fits; one GPU
     (the plan of before) unless at least two fit. own_accumulation: the owner's gradient accumulation is kept (the
-    effective batch then grows N times)."""
-    if wanted == 1 or not getattr(plan, "ok", False) or plan.device != "cuda":
+    effective batch then grows N times).
+    plan.devices: the GPUs' positions in hardware.gpus (PCI bus order, lora_hardware), set only on a computer with
+    several GPUs: the one the plan was sized on (the most free memory) for one GPU, the chosen ones for several; the
+    launcher shows the worker only them and the engine checks the VRAM of each (ddp_launch)."""
+    if not getattr(plan, "ok", False) or plan.device != "cuda":
         return
-    gpus = [gpu for gpu in getattr(hardware, "gpus", None) or [] if gpu.free_mb * USABLE_SHARE >= plan.estimated_mb]
+    every = list(getattr(hardware, "gpus", None) or [])
+    if len(every) > 1:                                # one GPU: the one the plan's budget was read on (best_gpu)
+        plan.devices = [max(range(len(every)), key=lambda index: every[index].free_mb)]
+    if wanted == 1:
+        return
+    gpus = [index for index, gpu in enumerate(every) if gpu.free_mb * USABLE_SHARE >= plan.estimated_mb]
     count = len(gpus) if wanted <= 0 else min(wanted, len(gpus))
     notes = list(getattr(plan, "notes", []))
     if count < 2:
-        if len(getattr(hardware, "gpus", None) or []) > 1:
+        if len(every) > 1:
             notes.append("several GPUs, but the plan's memory fits on fewer than two: one GPU")
             plan.notes = notes
         return
@@ -48,6 +56,7 @@ def choose(plan: Any, hardware: Any, wanted: int, own_accumulation: bool = False
         notes.append("the unsloth backend trains on one GPU here: one GPU")
         plan.notes = notes
         return
+    plan.devices = sorted(sorted(gpus, key=lambda index: -every[index].free_mb)[:count])   # the roomiest ones
     plan.world_size = count
     if not own_accumulation:
         plan.grad_accum = max(1, math.ceil(plan.grad_accum / count))

@@ -9,6 +9,8 @@ The engine's side of a fine-tuning run: its preemptible GPU lease (D113) and the
   preemption      a turn whose model is not loaded whole (chat_priority.yield_background) or a generation asks the
                   lease for the VRAM: lease.json says "pause", the supervisor's worker checkpoints and exits, run.json
                   says holds_gpu false and the lease gives way; it resumes when the owner is away again
+  GPUs           FEAT-17: the lease names the run's GPUs (plan.json's devices, nvidia-smi's indices) once the plan is
+                written, so a turn whose model fits whole on another GPU lets the run go on; one GPU: unnamed (all)
 UNS-7: an export's importance-matrix pass is kept the same way (record gpu.json, lease.json in its export folder:
 keep_lease's names).
 """
@@ -67,6 +69,7 @@ class LeaseKeeper:
         self.gated = self.only_when_away             # the next start waits for the owner to be away
         self._quiet_since: float | None = None
         self._written: dict | None = None
+        self._devices_read = False
 
     def _gpu(self):
         return getattr(self.services, "gpu", None) or getattr(getattr(self.services, "ollama", None), "gpu", None)
@@ -89,8 +92,23 @@ class LeaseKeeper:
             files.write_json(self.run_dir / self.lease, data)
             self._written = data
 
+    def _name_devices(self, lease: Any) -> None:
+        """The run's GPUs on the lease, read once from its plan (none named: the lease stands for every GPU)."""
+        if self._devices_read:
+            return
+        job = files.read_json(self.run_dir / files.PLAN)
+        if not job:                                   # not written yet (or half): the next look reads it
+            return
+        from engine.domains.science.mlresearch.training import ddp_launch
+
+        self._devices_read = True
+        run = ddp_launch.physical(ddp_launch.plan_devices(job.get("plan") or {}))
+        if run:
+            lease.devices = frozenset(run)
+
     def tick(self, lease: Any, gpu: Any) -> bool:
         """One look; False when the run is over (the keeper ends and the lease is released)."""
+        self._name_devices(lease)
         record = files.read_json(self.run_dir / self.record)
         if record.get("status") and record["status"] not in files.ACTIVE:
             return False
