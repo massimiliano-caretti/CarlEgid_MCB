@@ -7,6 +7,8 @@ it never changes a file of the project.
                            check (<data_dir>/run/update_check.json)
   last_check(data_dir)     the saved one ({} before the first), no network
   inspect(root, fetch)     the same without saving (fetch=False: the origin/main this copy already has)
+  NoticeCheck(settings)    updates.notify (off by default, FEAT-2): check() in the background at most once a day
+  notice(data_dir, ver)    what the interface's update notice shows, from the saved check (no network)
 
 The answer: state (up_to_date | available | ahead | diverged | unavailable), version and remote_version, head and
 remote_head, behind / ahead (commits), commits (the new ones, newest first), notes (CHANGELOG.md's sections newer than
@@ -36,6 +38,8 @@ REPOSITORY = "CarlEgid_MCB"                     # the last part of origin's URL 
 CHECK_FILE = "update_check.json"
 FETCH_TIMEOUT_S, GIT_TIMEOUT_S = 90.0, 20.0
 MAX_COMMITS, MAX_NOTES, MAX_NOTE_LINES = 60, 30, 40
+NOTICE_INTERVAL_S = 24 * 3600                   # updates.notify: GitHub asked at most once a day (looked at every
+                                                # 15 minutes: engine/app/main.py UPDATE_NOTICE_TICK_S)
 UP_TO_DATE, AVAILABLE, AHEAD, DIVERGED, UNAVAILABLE = "up_to_date", "available", "ahead", "diverged", "unavailable"
 ENGINE_REQUIREMENTS = "requirements/engine.txt"   # the environment this engine runs in (the others: listed only)
 NOTE_HEADING = re.compile(r"^## +(G:\d{3}\.\d{4})\b[\s\u2014\u2013-]*(.*)$")
@@ -323,5 +327,82 @@ def last_check(data_dir: Path) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-__all__ = ["AHEAD", "AVAILABLE", "DIVERGED", "UNAVAILABLE", "UP_TO_DATE", "check", "inspect", "last_check",
-           "local_blockers", "notes", "said", "signature_problem", "unmet"]
+# --------------------------------------------------------------------------- #
+# The update notice (updates.notify, off by default: it contacts GitHub)
+# --------------------------------------------------------------------------- #
+
+def notify_on(settings) -> bool:
+    return getattr(getattr(settings, "updates", None), "notify", False) is True
+
+
+def notice_due(last: dict, now: float, interval_s: float = NOTICE_INTERVAL_S) -> bool:
+    """The daily throttle: due when no check was saved yet or the last one (the button's or the notice's, answered
+    or failed) is a day old. A check dated in the future (the clock moved back) is due too, once: it is saved again
+    with the new time."""
+    try:
+        checked = float(last.get("checked_at"))
+    except (TypeError, ValueError):
+        return True
+    return not 0 <= now - checked < interval_s
+
+
+class NoticeCheck:
+    """
+    The background check of updates.notify, run by a system job of the engine (engine/app/main.py) every
+    UPDATE_NOTICE_TICK_S: when on and due, the same check as the button (git fetch origin main, saved as the last check);
+    never when the owner's WEB button blocks the Internet. A check that could not even be saved (a full disk) is not
+    tried again for a day either: the attempt is remembered in memory.
+    """
+
+    def __init__(self, settings, clock=time.time, run=None):
+        self.settings, self.clock, self.run = settings, clock, run or check
+        self.attempted_at: float | None = None
+
+    def due(self) -> bool:
+        if not notify_on(self.settings):
+            return False
+        now = self.clock()
+        if self.attempted_at is not None and 0 <= now - self.attempted_at < NOTICE_INTERVAL_S:
+            return False
+        return notice_due(last_check(self.settings.paths.data_dir), now)
+
+    def run_if_due(self) -> bool:
+        """Blocking (git): called in a worker thread. True when GitHub was asked."""
+        if not self.due():
+            return False
+        from engine.core.platform import net_block
+
+        if net_block.blocked_for(None):                  # the owner blocked the Internet for his CarlEgid
+            return False
+        self.attempted_at = self.clock()
+        self.run(self.settings.paths.data_dir)
+        return True
+
+
+_notice_cache: dict = {}
+
+
+def notice(data_dir: Path, current_version: str) -> dict | None:
+    """What the interface's notice shows (GET /api/config, the owner with updates.notify on), from the saved check,
+    no network: {version, head, behind} when GitHub had a newer version for THIS version, else None. The file is read
+    again only when it changed."""
+    path = check_path(data_dir)
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if _notice_cache.get("key") != key:
+        found = last_check(data_dir)
+        _notice_cache.update(key=key, found={k: found.get(k) for k in ("state", "version", "remote_version",
+                                                                         "remote_head", "behind")})
+    found = _notice_cache["found"]
+    if found.get("state") != AVAILABLE or found.get("version") != current_version or not found.get("remote_head"):
+        return None
+    return {"version": str(found.get("remote_version") or ""), "head": str(found["remote_head"]),
+            "behind": int(found.get("behind") or 0)}
+
+
+__all__ = ["AHEAD", "AVAILABLE", "DIVERGED", "UNAVAILABLE", "UP_TO_DATE", "NoticeCheck", "check", "inspect",
+           "last_check", "local_blockers", "notes", "notice", "notice_due", "notify_on", "said",
+           "signature_problem", "unmet"]

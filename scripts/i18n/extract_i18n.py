@@ -48,7 +48,8 @@ def interface_languages() -> list[dict[str, str]]:
 LANGUAGES = tuple(language["code"] for language in interface_languages() if language["code"] != "en")
 # page -> the files whose strings, when used nowhere else, live in the page's own catalog (loaded when it opens)
 PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
-                 "updates": ("interface/js/components/updates_settings", "engine/app/updates",
+                 "updates": ("interface/js/components/updates_settings", "interface/js/components/update_notice",
+                             "engine/app/updates",
                              "engine/app/update_apply", "engine/api/routes/system/updates.py"),   # Settings > Updates
                  "model_arena": ("interface/js/components/model_arena_", "engine/llm/model_arena/",
                                  "engine/api/routes/system/model_arena.py"),

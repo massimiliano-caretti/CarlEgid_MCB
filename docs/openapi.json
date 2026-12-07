@@ -11338,6 +11338,18 @@
       ],
       "title": "Router"
      },
+     "update_notice": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Update Notice"
+     },
      "version": {
       "title": "Version",
       "type": "string"
@@ -14870,6 +14882,19 @@
      "read"
     ],
     "title": "Notification",
+    "type": "object"
+   },
+   "NotifyBody": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "NotifyBody",
     "type": "object"
    },
    "OAuthAuthorizeBody": {
@@ -24976,6 +25001,11 @@
       "additionalProperties": true,
       "title": "Check",
       "type": "object"
+     },
+     "notify": {
+      "default": false,
+      "title": "Notify",
+      "type": "boolean"
      },
      "version": {
       "title": "Version",
@@ -59622,6 +59652,48 @@
      }
     },
     "summary": "Update Check",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/updates/notify": {
+   "put": {
+    "description": "updates.notify on or off: the owner's settings.local.yaml (a copy of the old file kept), applied at once.",
+    "operationId": "update_notify_api_system_updates_notify_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NotifyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UpdateStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Update Notify",
     "tags": [
      "system"
     ]
