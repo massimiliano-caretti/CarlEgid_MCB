@@ -12,6 +12,8 @@ Each store has an ordered list of steps, numbered 1, 2, 3...: a step brings the 
     the knowledge index shares the main file, so its version is a row of the main `meta` table (META_VERSION_KEY);
   - a database written by a NEWER engine (a version above the last known step) is opened as it is, never downgraded
     or reset, with a warning in the log;
+  - before the first step applied to a store that already has data (version above 0), its files are copied to
+    <data dir>/backups/pre_migration/ (migration_snapshot.py): a copy that fails stops the migration;
   - version 1 of every store is the set of open-time checks it had before numbered steps existed (databases from
     before AR-16 have user_version 0 and are adopted by step 1). A schema change from now on is a NEW step, never an
     edit of an old one; tests/unit/storage/test_store_migrations.py fails when a fresh store's schema differs from
@@ -26,6 +28,8 @@ import logging
 import sqlite3
 from dataclasses import dataclass
 from typing import Callable
+
+from engine.storage import migration_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +91,8 @@ def migrate(connection: sqlite3.Connection, steps: tuple[Step, ...] | list[Step]
         logger.warning("%s store: schema version %d is newer than this engine's %d: opened as it is", store, current,
                        latest)
         return current
+    if 0 < current < latest:                 # data an older version wrote: a way back first (migration_snapshot.py)
+        migration_snapshot.take(connection, store, current, latest)
     for step in steps[current:]:
         connection.execute("BEGIN IMMEDIATE")
         try:
