@@ -28,8 +28,8 @@ The interface can also be installed from the browser as an app (PWA), or added t
 | More > System | API monitor, Cache cleanup, Command palette (Ctrl+P / Cmd+P) |
 | Settings | models, permissions, connectors, integrations and API keys, users and network, appearance, Health |
 
-Languages of the interface: English, Italian, French, Spanish, German, Portuguese, Russian, Chinese, Japanese, Korean
-and Dutch (`interface/i18n/`), chosen in Settings.
+Languages of the interface: English, Italian, French, Spanish, German, Portuguese, Russian, Chinese, Japanese, Korean,
+Dutch, Polish, Swedish, Greek, Romanian, Czech, Hungarian and Ukrainian (`interface/i18n/`), chosen in Settings.
 
 ## Several users on the local network
 

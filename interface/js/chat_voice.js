@@ -7,7 +7,6 @@
 import { t } from "./i18n/index.js";
 import { appState } from "./state/app_state.js";
 import { showToast } from "./components/toast.js";
-import { parseSpeechCommand, parseTurnCommand } from "./components/voice_commands.js";
 
 export class ChatVoiceMethods {
   /** speak_replies card (live only): answers read aloud for the next `count` turns, or until turned off. */
@@ -216,6 +215,8 @@ export class ChatVoiceMethods {
    */
   async voiceCommand(text) {
     if (!appState.get("preferences").voiceCommands) return false;
+    // Loaded on the first spoken message with voice commands on (its phrases in every language stay off the first load)
+    const { parseSpeechCommand, parseTurnCommand } = await import("./components/voice_commands.js");
     const turnCommand = parseTurnCommand(text);              // "stop", "continue", "fammi vedere il diff"
     if (turnCommand) {
       await this.applyTurnCommand(turnCommand);

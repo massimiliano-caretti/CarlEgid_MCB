@@ -28,6 +28,13 @@ export const LANGUAGES = [
   { code: "zh", name: "中文", locale: "zh-CN" },
   { code: "ja", name: "日本語", locale: "ja-JP" },
   { code: "ko", name: "한국어", locale: "ko-KR" },
+  { code: "pl", name: "Polski", locale: "pl-PL" },
+  { code: "sv", name: "Svenska", locale: "sv-SE" },
+  { code: "el", name: "Ελληνικά", locale: "el-GR" },
+  { code: "ro", name: "Română", locale: "ro-RO" },
+  { code: "cs", name: "Čeština", locale: "cs-CZ" },
+  { code: "hu", name: "Magyar", locale: "hu-HU" },
+  { code: "uk", name: "Українська", locale: "uk-UA" },
 ];
 export const DEFAULT_LANGUAGE = "en";
 const KEYBOARD_TIMEOUT_MS = 800;
@@ -122,6 +129,12 @@ export async function detectKeyboardLanguage() {
   if (/[Ѐ-ӿ]/.test(key("KeyQ"))) return "ru";               // Cyrillic letters
   if (/[Ͱ-Ͽ]/.test(key("KeyE"))) return listed("el");       // Greek letters (KeyQ is ";" there)
   if (key("KeyQ") === "a" && key("KeyW") === "z") return "fr";         // AZERTY
+  // Before QWERTZ, the QWERTZ layouts of other languages, by a letter only theirs (LANG-1). Not told apart, so not
+  // here: Swedish (the Finnish layout is the same) and the US layout most Polish, Czech and Romanian users type on
+  if (key("Digit2") === "ě" || key("Digit5") === "ř") return "cs";    // Czech (Slovak: ľ, ť)
+  if (key("BracketLeft") === "ő" || key("Backslash") === "ű") return "hu";
+  if (key("Semicolon") === "ł") return "pl";                           // Polish 214
+  if (key("BracketLeft") === "ă") return "ro";                         // Romanian standard
   if (key("KeyY") === "z" && key("KeyZ") === "y") return "de";         // QWERTZ
   if (key("Semicolon") === "ñ") return "es";
   if (key("Semicolon") === "ò") return "it";

@@ -27,7 +27,7 @@ import re
 import threading
 from functools import lru_cache
 
-from engine.core.i18n import _catalog, catalog_codes, mark
+from engine.core.i18n import catalog_codes, cue_list, mark
 from engine.assistant.style.abbreviations import safe
 
 SEPARATOR = "|"
@@ -368,7 +368,7 @@ def phrases(key: str | tuple[str, ...]) -> tuple[str, ...]:
     """The phrases of one cue list (or of a tuple of them): the English ones and every catalog's translation."""
     found: list[str] = []
     for one in key if isinstance(key, tuple) else (key,):
-        for source in (one, *(_catalog(code).get(one, "") for code in catalog_codes())):
+        for source in (one, *(cue_list(code, one) for code in catalog_codes())):
             for phrase in str(source or "").split(SEPARATOR):
                 phrase = " ".join(normalized(phrase).split())
                 if phrase and phrase not in found:

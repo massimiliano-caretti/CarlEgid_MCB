@@ -57,10 +57,10 @@ def test_a_module_that_fails_is_skipped(monkeypatch):
 def test_warm_loads_the_modules_the_catalogs_and_says_what_it_did(monkeypatch):
     asked = []
     monkeypatch.setattr(turn_warm_up, "import_all", lambda names: asked.append(names) or len(names))
-    i18n._catalog.cache_clear()
+    i18n._cues.cache_clear()
     done = turn_warm_up.warm(settings())
     assert asked == [turn_warm_up.CHAT_TURN_MODULES + turn_warm_up.CODING_TURN_MODULES]
-    assert i18n._catalog.cache_info().currsize == len(i18n.catalog_codes())     # the first answer reads none of them
+    assert i18n._cues.cache_info().currsize == len(i18n.catalog_codes())        # the first answer reads none of them
     assert f"{len(asked[0])} modules, {len(i18n.catalog_codes())} catalogs" in done
 
 
@@ -71,11 +71,22 @@ def test_off_nothing_is_loaded(monkeypatch):
 
 
 def test_load_catalogs_reads_every_catalog_once():
-    i18n._catalog.cache_clear()
+    i18n._cues.cache_clear()
     assert i18n.load_catalogs() == len(i18n.catalog_codes()) > 0
-    hits = i18n._catalog.cache_info().hits
+    hits = i18n._cues.cache_info().hits
     i18n.load_catalogs()
-    assert i18n._catalog.cache_info().hits == hits + len(i18n.catalog_codes())
+    assert i18n._cues.cache_info().hits == hits + len(i18n.catalog_codes())
+
+
+def test_the_warm_up_keeps_only_the_cue_lists():
+    """LANG-1: the cue lists of every catalog stay in memory, the whole catalogs only once a text is shown in them."""
+    i18n._cues.cache_clear()
+    i18n._catalog.cache_clear()
+    i18n.load_catalogs()
+    assert i18n._catalog.cache_info().currsize == 0
+    cues = i18n._cues("it")
+    assert cues and all("|" in key for key in cues) and len(cues) < len(i18n._read("it")) / 20
+    assert i18n.cue_list("it", "Delete") == i18n._read("it").get("Delete")      # a one-phrase list: the whole catalog
 
 
 def test_the_background_start_up_warms_the_turn_path_off_the_event_loop(services, monkeypatch):

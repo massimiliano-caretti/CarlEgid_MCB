@@ -73,13 +73,34 @@ loaded (load average about 47), so the numbers are noisy.
 Scripts: `measure.py`, `catalogs.py` and `timing.py` in the session scratchpad (not versioned). The tests are in
 `tests/tooling/test_language_cues.py`.
 
+## The catalogs (2026-12-08)
+
+The seven catalogs landed (8 326 strings each, start-up and page catalogs) and the seven languages are listed in
+index.js. With them:
+
+- **Cue collisions.** Every one-word "|" phrase of the seven was checked against the words of every other catalog and
+  the English source, then against typical sentences of 15 languages (`tests/tooling/test_language_cues.py`). 37
+  phrases were dropped or lengthened where they are everyday words elsewhere with another meaning: sv het (nl the),
+  din (ro from), dog (en), operation (en / de), typ, vers, mall, låt (sv "let"); pl / cs ani (ro years); pl chemi*
+  (fr chemin); pl / sv / cs / hu kompon* (de Komponente); cs skic* (sv skicka), her (en), nota (it), track* (en
+  tracking), jj (fr AAAA-MM-JJ); hu vers, fest* (de fest), mese (it month); ro poza (pl except), vers, diagnostic, memori* (en
+  memories); uk год (ru year), до (ru until). Kept because they mean the same there: pl nie (de never), hu nem (pt
+  nor), cs ti (it "felice ti sia utile"); cognates (json, gpu, kód, lista...) need no change.
+- **Register.** pl, sv, ro, cs and hu joined `LATIN` after their common words shared with another language were left
+  out (pl / cs jak, sv kan and som, ro este and meu). Over every catalog string the older languages' guesses are the
+  same as before but for two (an Italian and a French "/btw" string, from a wrong "en" to none); pl 1 318, sv 2 970, ro 1 597,
+  cs 450, hu 1 467 strings are now told (before: 0). The Latin scoring keeps its word sets and compiled address forms
+  once: 158 µs per text with 11 languages against 312 µs with 6 before.
+- **Start-up.** The warm-up keeps only each catalog's cue lists (its ~140 "|" keys), found without parsing the whole
+  file: `load_catalogs` 42-68 ms and +8.6 MB for 17 catalogs, against 87-100 ms and +16.5 MB for 10 before (5 runs
+  each, interleaved). The whole catalog is read only for a text shown in its language.
+- **Interface.** A catalog is fetched only when its language is chosen; the voice commands (now in every listed
+  language) load on the first spoken message, so the first load for English is 6 KB smaller than before.
+- **Keyboard.** Czech (ě, ř), Hungarian (ő, ű), Polish 214 (ł) and Romanian (ă) layouts say their language before
+  QWERTZ; Swedish says nothing (the Finnish layout is the same).
+
 ## Still open
 
-- The seven catalogs: `language_tools.py --new / --todo / --fill`, about 14 batches of about 26 000 characters per
-  language, translated in parallel. This needs agent fan-out, which this step did not have.
-- A native reader checks the ko and nl cue lists, and these new word lists. They were written without a native
-  speaker and are a lower bound.
-- Once a catalog lands: add the language to `LANGUAGES` in index.js; add it to the register's `LATIN` tuple only after
-  checking that catalog's common-word list against the other languages (the nl list still holds "de", "je", "en",
-  "is", so nl is not in `LATIN`); and add keyboard cues for cs, hu, ro and Polish 214, whose layouts can also be told
-  apart (today cs and hu QWERTZ layouts read as de).
+- A native reader checks the ko and nl cue lists, and the seven new catalogs' lists. They were written without a
+  native speaker and are a lower bound.
+- nl is not in the register's `LATIN` (its list holds "de", "je", "en", "is").

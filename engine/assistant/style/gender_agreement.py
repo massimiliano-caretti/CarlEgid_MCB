@@ -52,7 +52,7 @@ import re
 from functools import lru_cache
 from typing import Any
 
-from engine.core.i18n import _catalog, mark
+from engine.core.i18n import cue_list, mark
 from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
@@ -139,7 +139,7 @@ DENIAL_NOTE = ("[System note] Your answer says you have no gender. Your identity
 def pairs() -> dict[str, str]:
     """masculine -> feminine: the source list and the Italian catalog's (the owner may extend it there)."""
     found: dict[str, str] = {}
-    for text in (PAIRS, _catalog("it").get(PAIRS, "")):
+    for text in (PAIRS, cue_list("it", PAIRS)):
         for pair in str(text or "").split("|"):
             masculine, _, feminine = pair.partition(">")
             masculine, feminine = masculine.strip().lower(), feminine.strip().lower()

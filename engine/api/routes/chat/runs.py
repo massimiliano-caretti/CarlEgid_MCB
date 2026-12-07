@@ -114,10 +114,9 @@ def list_runs(services: ChatAgenda, conversation_id: str) -> list[dict]:
 @lru_cache(maxsize=1)
 def _step_limit_prefixes() -> tuple[str, ...]:
     from engine.agents.loop.common import STEP_LIMIT_NOTICE
-    from engine.core.i18n import _catalog, catalog_codes
+    from engine.core.i18n import translations
 
-    return tuple(text.split("{steps}")[0] for text in (_catalog(c).get(STEP_LIMIT_NOTICE, "") for c in catalog_codes())
-                 if "{steps}" in text)
+    return tuple(text.split("{steps}")[0] for text in translations(STEP_LIMIT_NOTICE) if "{steps}" in text)
 
 
 def _derived_status(turn: list[dict]) -> str:

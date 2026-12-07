@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from json.decoder import scanstring
 from pathlib import Path
 from typing import Any
 
@@ -67,8 +68,8 @@ def catalog_codes() -> tuple[str, ...]:
     return tuple(sorted(path.stem for path in CATALOG_DIR.glob("*.json") if path.stem != "keys"))
 
 
-@lru_cache(maxsize=32)
-def _catalog(code: str) -> dict[str, str]:
+def _read(code: str) -> dict[str, str]:
+    """A start-up catalog as it is on disk ({} when missing or broken), read now and not kept."""
     try:
         data = json.loads((CATALOG_DIR / f"{code}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -76,10 +77,90 @@ def _catalog(code: str) -> dict[str, str]:
     return data if isinstance(data, dict) else {}
 
 
+@lru_cache(maxsize=32)
+def _catalog(code: str) -> dict[str, str]:
+    """A whole catalog, kept once read: for the texts shown in one language (localized())."""
+    return _read(code)
+
+
+@lru_cache(maxsize=64)
+def _cues(code: str) -> dict[str, str]:
+    """Only the cue lists of a catalog (its keys holding "|", about 140 of its 8 000 strings): what the readers of
+    every language need on each turn (cue_phrases, presence/cue_words.py, self_claim_words.py), kept without the rest
+    (LANG-1: 17 whole catalogs held about 29 MB), and found without parsing the whole file (see _cue_entries)."""
+    try:
+        text = (CATALOG_DIR / f"{code}.json").read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    found = _cue_entries(text)
+    if found is None:                                 # not the flat {"text": "text"} shape: the whole parse decides
+        found = {key: value for key, value in _read(code).items() if "|" in key}
+    return found
+
+
+def _escaped(text: str, at: int) -> bool:
+    """The character at `at` follows an odd number of backslashes."""
+    count = 0
+    while at - count - 1 >= 0 and text[at - count - 1] == "\\":
+        count += 1
+    return count % 2 == 1
+
+
+def _cue_entries(text: str) -> dict[str, str] | None:
+    """
+    The entries of a catalog's JSON text whose key holds "|", None when the text is not a flat object of strings.
+    A "|" can only stand inside a JSON string, whose opening quote is the nearest unescaped quote before it: so each
+    "|" leads to its string, a key when a ":" follows it (then its value is read), else a value (skipped). About 150
+    strings of a catalog's 8 000 are visited, so 17 catalogs take a few milliseconds instead of a 130 ms parse
+    (tests/unit/core/test_i18n_cues.py: the same entries as the whole parse, for every catalog).
+    """
+    found: dict[str, str] = {}
+    at = text.find("|")
+    while at != -1:
+        start = text.rfind('"', 0, at)
+        while start > 0 and _escaped(text, start):
+            start = text.rfind('"', 0, start)
+        try:
+            string, end = scanstring(text, start + 1)
+        except ValueError:
+            return None
+        if start < 0 or end <= at:
+            return None
+        colon = end
+        while colon < len(text) and text[colon] in " \t\r\n":
+            colon += 1
+        if colon < len(text) and text[colon] == ":":     # a key: its value follows
+            quote = colon + 1
+            while quote < len(text) and text[quote] in " \t\r\n":
+                quote += 1
+            if quote >= len(text) or text[quote] != '"':
+                return None
+            try:
+                value, end = scanstring(text, quote + 1)
+            except ValueError:
+                return None
+            found[string] = value
+        at = text.find("|", end)
+    return found
+
+
+def cue_list(code: str, key: str) -> str:
+    """A catalog's translation of a cue list ("" when it lacks it); a list of one phrase (no "|") is looked up in the
+    whole catalog."""
+    return (_cues(code) if "|" in key else _catalog(code)).get(key, "")
+
+
+def translations(key: str) -> tuple[str, ...]:
+    """The translation of one key in every catalog (the missing ones left out), the catalogs read now and not kept:
+    for a caller that matches one text in any language and keeps the result itself."""
+    return tuple(text for text in (_read(code).get(key, "") for code in catalog_codes()) if text)
+
+
 def load_catalogs() -> int:
-    """Every catalog read into the cache (the start-up's turn-path warm-up, engine/app/turn_warm_up.py: about 700 KB
-    each, they were read on the event loop by the first answer's cue phrases); returns how many are loaded."""
-    return sum(bool(_catalog(code)) for code in catalog_codes())
+    """Every catalog's cue lists read into the cache (the start-up's turn-path warm-up, engine/app/turn_warm_up.py:
+    the files are about 700 KB each, and the first answer's cue phrases read them all on the event loop); returns how
+    many catalogs have them. The whole catalogs are read only when a text is shown in their language."""
+    return sum(bool(_cues(code)) for code in catalog_codes())
 
 
 def localized(text: Any, language: str | None) -> str:
@@ -109,7 +190,7 @@ def cue_phrases(template: str) -> tuple[str, ...]:
     engine itself, never shown); a catalog that lacks the key adds nothing.
     """
     found: list[str] = []
-    for text in (template, *(_catalog(code).get(template, "") for code in catalog_codes())):
+    for text in (template, *(cue_list(code, template) for code in catalog_codes())):
         for phrase in str(text or "").split("|"):
             phrase = " ".join(phrase.replace("’", "'").lower().split())
             if phrase and phrase not in found:
