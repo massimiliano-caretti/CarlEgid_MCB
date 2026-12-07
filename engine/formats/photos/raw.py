@@ -70,17 +70,19 @@ def preview_jpeg(path: Path, max_bytes: int) -> tuple[bytes, RawInfo]:
 
 
 @guarded
-def container_exif(path: Path, max_bytes: int, size: tuple[int, int] | None = None) -> bytes | None:
+def container_exif(path: Path, max_bytes: int, size: tuple[int, int] | None = None, *,
+                   keep_gps: bool = False) -> bytes | None:
     """
     The camera's EXIF from the RAW container as a portable block for a converted image (tiff.portable_exif):
     IFD0 / EXIF / GPS IFDs of a TIFF container, the CMT1 / CMT2 / CMT4 blocks of a CR3, the APP1 of the RAF's JPEG.
-    None when the file has none.
+    The GPS IFD only with keep_gps=True. None when the file has none.
     """
     with mapped(path, max_bytes) as data:
         head = bytes(data[:16])
         if is_tiff_header(head):
             tiff = parse_tiff(data)
-            return portable_exif([(data, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")], size)
+            return portable_exif([(data, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")], size,
+                                 keep_gps=keep_gps)
         if head[4:8] == b"ftyp":
             roles = {b"CMT1": "ifd0", b"CMT2": "exif", b"CMT4": "gps"}
             sources = []
@@ -96,13 +98,14 @@ def container_exif(path: Path, max_bytes: int, size: tuple[int, int] | None = No
                                     sources.append((block, parse_tiff(block), "ifd0", roles[part.type]))
                                 except (PhotoError, struct.error):
                                     continue
-            return portable_exif(sources, size)
+            return portable_exif(sources, size, keep_gps=keep_gps)
         if head.startswith(b"FUJIFILMCCD-RAW") and len(data) >= 108:
             offset, length = struct.unpack(">II", data[84:92])
             block = exif_block(bytes(data[offset:offset + min(length, 256 * 1024)]))
             if block:
                 tiff = parse_tiff(block)
-                return portable_exif([(block, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")], size)
+                return portable_exif([(block, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")], size,
+                                     keep_gps=keep_gps)
     return None
 
 

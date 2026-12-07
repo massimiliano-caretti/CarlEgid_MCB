@@ -131,23 +131,35 @@ def test_convert_photo_container_exif_big_endian_psd_and_icc_checks(tmp_path):
         assert saved.size == (64, 96) and saved.getexif()[0x0112] == 1
         assert saved.getexif().get_ifd(0x8769)[0x9003] == "2026:10:09 12:30:00"
 
-    # PSD with a big-endian EXIF resource and an sRGB profile: values byte-swapped exactly, GPS kept, the maker
-    # note dropped; the profile kept
+    # PSD with a big-endian EXIF resource and an sRGB profile: values byte-swapped exactly, the maker note dropped,
+    # the profile kept; the GPS position dropped by default (converted files can be shared), kept with keep_gps=true
     psd = tmp_path / "edited.psd"
     psd.write_bytes(with_resources(build_psd(gradient()), {0x040F: srgb_profile(), 0x0422: big_endian_exif()}))
     text, target = convert(psd, "png", tmp_path)
-    assert "EXIF kept" in text and "ICC profile kept" in text
+    assert "EXIF kept" in text and "ICC profile kept" in text and "GPS position not kept" in text
     with Image.open(target) as saved:
         exif = saved.getexif()
         assert (exif[0x010F], exif[0x0110], exif[0x0112]) == ("Nikon", "NIKON Z6", 1)
         details = exif.get_ifd(0x8769)
         assert details[0x829A] == pytest.approx(1 / 125) and details[0x829D] == pytest.approx(5.6)
         assert details[0x8827] == 200 and 0x927C not in details
-        gps = exif.get_ifd(0x8825)
-        assert gps[1] == "N" and tuple(float(v) for v in gps[2]) == (45.0, 30.0, 0.0) and gps[3] == "E"
+        assert 0x8825 not in exif and not exif.get_ifd(0x8825)
         assert saved.info.get("icc_profile") == srgb_profile()
     raw = target.read_bytes()
     assert parse_tiff(raw[raw.index(b"eXIf") + 4:]).endian == "<"
+    text, target = convert(psd, "png", tmp_path, keep_gps=True)
+    assert "GPS position not kept" not in text
+    with Image.open(target) as saved:
+        gps = saved.getexif().get_ifd(0x8825)
+        assert gps[1] == "N" and tuple(float(v) for v in gps[2]) == (45.0, 30.0, 0.0) and gps[3] == "E"
+    # A RAW container's GPS IFD follows the same rule
+    from engine.formats.photos.raw import container_exif
+    from engine.formats.photos.tiff import has_gps
+
+    tiff_raw = tmp_path / "gps.dng"
+    tiff_raw.write_bytes(big_endian_exif())
+    assert not has_gps([container_exif(tiff_raw, 1 << 20)])
+    assert has_gps([container_exif(tiff_raw, 1 << 20, keep_gps=True)])
 
     # A CMYK document: its pixels become RGB, so its CMYK profile is left out (a wrong profile is worse than none)
     cmyk_profile = bytearray(srgb_profile())

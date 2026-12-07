@@ -240,7 +240,8 @@ MAX_PORTABLE_VALUE = 64 * 1024        # longer values (a huge UserComment) are l
 _UNITS = {3: 2, 8: 2, 4: 4, 9: 4, 11: 4, 13: 4, 5: 4, 10: 4, 12: 8}       # bytes swapped per element
 
 
-def portable_exif(sources: list[tuple[bytes, TiffFile, str, str]], size: tuple[int, int] | None = None) -> bytes | None:
+def portable_exif(sources: list[tuple[bytes, TiffFile, str, str]], size: tuple[int, int] | None = None, *,
+                  keep_gps: bool = False) -> bytes | None:
     """
     "Exif\\0\\0" + a little-endian TIFF block with the photo's EXIF, ready for Pillow's save(exif=...) of JPEG / PNG /
     TIFF / WebP; None when no source has a tag worth keeping.
@@ -250,11 +251,13 @@ def portable_exif(sources: list[tuple[bytes, TiffFile, str, str]], size: tuple[i
     The value bytes are copied as they are (rationals stay exact), byte-swapped when the source is big endian.
     Orientation is written as 1: convert_photo saves upright pixels. With `size`, PixelXDimension / PixelYDimension
     (when the source has them) give the size of the new image.
+    The GPS IFD (the place where the photo was taken) is copied only with keep_gps=True: converted files can end up
+    in shared artifacts, so the position is never passed on unless asked for.
     """
     roles: dict[str, dict[int, tuple[int, int, bytes]]] = {"ifd0": {}, "exif": {}, "gps": {}}
     for data, tiff, kind, role in sources:
         ifd = next((i for i in tiff.ifds if i.kind == kind), None)
-        if ifd is None:
+        if ifd is None or (role == "gps" and not keep_gps):
             continue
         for tag, entry in ifd.tags.items():
             if tag in roles[role] or tag in SUBIFD_TAGS:
@@ -291,9 +294,21 @@ def portable_exif(sources: list[tuple[bytes, TiffFile, str, str]], size: tuple[i
     return b"Exif\x00\x00" + block
 
 
-def portable_exif_from_blocks(blocks: list[bytes], size: tuple[int, int] | None = None) -> bytes | None:
+def portable_exif_from_blocks(blocks: list[bytes], size: tuple[int, int] | None = None, *,
+                              keep_gps: bool = False) -> bytes | None:
     """portable_exif() of EXIF blocks (a TIFF structure, "Exif\\0\\0" first or not), the first block's tags first;
     blocks that do not parse are skipped."""
+    sources = _block_sources(blocks)
+    return portable_exif(sources, size, keep_gps=keep_gps) if sources else None
+
+
+def has_gps(blocks: list[bytes]) -> bool:
+    """True when one of the EXIF blocks has a GPS IFD with at least one tag (convert_photo's note when it drops it)."""
+    return any(ifd.kind == "gps" and ifd.tags for _block, tiff, _kind, _role in _block_sources(blocks)[::3]
+               for ifd in tiff.ifds)          # [::3]: each block once (it gives three sources)
+
+
+def _block_sources(blocks: list[bytes]) -> list[tuple[bytes, TiffFile, str, str]]:
     sources = []
     for block in blocks:
         block = bytes(block[6:]) if block[:6] == b"Exif\x00\x00" else bytes(block)
@@ -302,7 +317,7 @@ def portable_exif_from_blocks(blocks: list[bytes], size: tuple[int, int] | None 
         except (PhotoError, struct.error, IndexError, ValueError):
             continue
         sources += [(block, tiff, kind, kind) for kind in ("ifd0", "exif", "gps")]
-    return portable_exif(sources, size) if sources else None
+    return sources
 
 
 def _ifd_size(entries: dict[int, tuple[int, int, bytes]]) -> int:
