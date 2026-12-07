@@ -317,12 +317,6 @@ async def _log(loop: Any, event: dict) -> None:
     if trace is not None:
         trace.event("plain_conversation", f"{event['action']}: repeated {event['repeated']}, ritual {event['ritual']}",
                     problem=bool(event["repeated"]))
-    runtime = getattr(getattr(loop, "_services", None), "personality", None)
-    if runtime is not None and getattr(runtime, "active", False):
-        try:
-            await runtime.log_events([event], event["at"])   # the runtime's saves (drained by the stop)
-        except Exception as exc:                         # the measure is an extra: the answer never waits on it
-            logger.warning("Plain-conversation event not saved: %s", exc)
 
 
 async def review(loop: Any, turn: Any, message_id: str) -> str:

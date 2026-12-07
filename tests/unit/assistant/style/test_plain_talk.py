@@ -29,8 +29,7 @@ RULES = plain_talk.RULES
 def fake_services(plain=True, identity="off", messages=()):
     store = SimpleNamespace(list_messages=lambda conversation: list(messages))
     return SimpleNamespace(settings=SimpleNamespace(agent=SimpleNamespace(
-        plain_conversation=plain, personal_identity=identity, assistant_gender="neutral")), conversations=store,
-        personality=None)
+        plain_conversation=plain, personal_identity=identity, assistant_gender="neutral")), conversations=store)
 
 
 def request(**fields):

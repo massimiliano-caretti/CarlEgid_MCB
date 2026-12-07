@@ -76,13 +76,7 @@ def carlegid_roots(services: SettingsView) -> list[Path]:
     data_dir = getattr(paths, "data_dir", None)
     if data_dir:
         roots.append(Path(os.path.realpath(data_dir)))
-    return roots + person_folders(services)
-
-
-def person_folders(services: SettingsView) -> list[Path]:
-    """A legacy profile folder configured outside the data folder (friend.data_dir), real path."""
-    folder = getattr(getattr(getattr(services, "settings", None), "friend", None), "data_dir", "")
-    return [Path(os.path.realpath(os.path.expanduser(folder)))] if str(folder or "").strip() else []
+    return roots
 
 
 def _under_any(path: Path, roots: list[Path]) -> bool:
@@ -162,10 +156,6 @@ def refusal_for(tool: "Tool", arguments: dict, context: "ToolContext", impact: A
             real = Path(os.path.realpath(path))
             if _under_any(real, [data_dir]) and not _under_any(real, working):
                 return OWN_FOLDER_REFUSAL.format(path=path, root=root, outputs=outputs)
-    persons_elsewhere = person_folders(context.services)       # another person's memory: never, even in `ask` mode
-    for path in paths:
-        if _under_any(Path(os.path.realpath(path)), persons_elsewhere):
-            return OWN_FOLDER_REFUSAL.format(path=path, root=root, outputs=outputs)
     zone = zone_for(context)
     outside = [p for p in paths if not zone.writable(p)]
     if not outside:

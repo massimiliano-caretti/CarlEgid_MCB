@@ -25,8 +25,7 @@ import pytest
 from engine.llm.backends.openai_compatible import OpenAICompatibleBackend, errors
 from engine.llm.backends.openai_compatible import anthropic_wire as wire
 from engine.llm.backends.openai_compatible.endpoints import endpoints
-from engine.llm.backends.openai_compatible.providers import (PRESETS, assigned_to_a_person, not_a_panel_model,
-                                                             preset_endpoints)
+from engine.llm.backends.openai_compatible.providers import PRESETS, preset_endpoints
 
 KEY = "sk-ant-test-0123456789"
 
@@ -213,14 +212,6 @@ def test_non_streamed_answer():
     assert "stream" not in server.bodies()[0] and server.bodies()[0]["max_tokens"] == wire.WHOLE_MAX_TOKENS
 
 
-def test_persons_never_fall_back_to_a_panel_model():
-    assert not_a_panel_model("claude-x@anthropic") == "" and not_a_panel_model("qwen3.5:9b") == "qwen3.5:9b"
-    assert not_a_panel_model("gpt@work") == "gpt@work"                  # the owner's own endpoint: as before
-    settings = SimpleNamespace(personality=SimpleNamespace(model="", reading=SimpleNamespace(model="claude-x@anthropic")),
-                               friend=SimpleNamespace(model=""))
-    assert assigned_to_a_person(settings, "claude-x@anthropic") and not assigned_to_a_person(settings, "other@anthropic")
-
-
 def _gate(context, remote, settings=None, conversation=None):
     from engine.agents.loop import remote_gate
     from engine.llm.residency import warm_state
@@ -240,7 +231,7 @@ def test_gate_owner_only():
 
     remote = backend(FakeAnthropic())
     users = SimpleNamespace(get=lambda user_id: {"admin1": {"role": "admin"}, "u2": {"role": "user"}}.get(user_id))
-    settings = SimpleNamespace(personality=SimpleNamespace(reading=SimpleNamespace(model="")), friend=None)
+    settings = SimpleNamespace()
     services = SimpleNamespace(remote_models=remote, users=users, settings=settings, permissions=None)
 
     def context(**fields):
@@ -255,10 +246,8 @@ def test_gate_owner_only():
     from engine.agents.loop import remote_gate
 
     remote_gate.attach_settings(settings)
-    with pytest.raises(RemoteModelRefused):                             # a background call, not assigned
-        _gate(None, remote)
-    settings.personality.reading.model = "claude-x@anthropic"           # the owner assigned it to a person
-    _gate(None, remote)
-    with pytest.raises(RemoteModelRefused):                             # ... but not inside someone's chat
-        _gate(None, remote, conversation="c9")
+    for conversation in (None, "c9"):                                   # outside a turn: always refused
+        with pytest.raises(RemoteModelRefused) as refused:
+            _gate(None, remote, conversation=conversation)
+        assert "only in the owner's chats" in str(refused.value)
     remote_gate.attach_settings(None)

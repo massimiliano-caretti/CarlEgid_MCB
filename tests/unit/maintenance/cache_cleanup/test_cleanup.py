@@ -149,7 +149,7 @@ def test_free_stops_when_a_turn_starts(setup):
     assert len(result["moved"]) == 1 and result["stopped"] and result["left"] == 2
 
 
-def test_busy_reason_sees_turns_and_free_time():
+def test_busy_reason_sees_only_running_turns():
     class Runner:
         def __init__(self, active):
             self.active = active
@@ -157,12 +157,9 @@ def test_busy_reason_sees_turns_and_free_time():
         def active_conversations(self):
             return self.active
 
-    resting = SimpleNamespace(leisure=SimpleNamespace(running=False))
-    playing = SimpleNamespace(leisure=SimpleNamespace(running=True))
-    household = SimpleNamespace(selves=lambda: [resting, playing])
-    assert cleanup.busy_reason(Runner(["c1"]), SimpleNamespace(household=None, personality=None))
-    assert cleanup.busy_reason(Runner([]), SimpleNamespace(household=household))
-    assert cleanup.busy_reason(Runner([]), SimpleNamespace(household=None, personality=resting)) == ""
+    services = SimpleNamespace(settings=None)
+    assert cleanup.busy_reason(Runner(["c1"]), services)
+    assert cleanup.busy_reason(Runner([]), services) == "" and cleanup.busy_reason(None, services) == ""
 
 
 def test_the_measurement_counts_hard_links_once_and_follows_no_link(tmp_path):
