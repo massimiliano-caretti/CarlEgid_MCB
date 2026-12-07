@@ -1,18 +1,18 @@
 """
-The chats of a new installation's first session, kept when its owner's own person takes over. Only with
+The chats of a new installation's first session, kept when its owner's own legacy profile takes over. Only with
 storage.legacy_persons on (the rollback to the legacy profiles): engine/app/main.py and the backup restore call it then;
 off, the Entity's chats stay in the data folder's own file and nothing is moved.
 
-A legacy installation started on the neutral default person (legacy_ids.PLACEHOLDERS: owned by nobody, a stand-in,
-its folder made by the earlier person setup), so every chat of its first session (the sign-up, the owner's first
-person, his first turns) is written to the stand-in's conversations file. The owner's own reference person binds at the next start
-(person_roles.resolve) and her conversations file is new: the whole first session was out of sight (found by the
+A legacy installation started on the neutral default profile (legacy_ids.PLACEHOLDERS: owned by nobody, a
+stand-in, its folder made by the earlier profile setup), so every chat of its first session (the sign-up, the owner's
+first turns) is written to the stand-in's conversations file. The owner's own reference profile binds at the next
+start (person_roles.resolve) and its conversations file is new: the whole first session was out of sight (found by the
 fresh-installation check, tests/integration/fresh_install).
 
-adopt(data_dir, main_id) moves the stand-in's file to the new main person's place, once: only from the unowned
-stand-in, only to an owned person whose file does not exist yet, never the framework's own file. Nothing is deleted.
+adopt(data_dir, main_id) moves the stand-in's file to the new main profile's place, once: only from the unowned
+stand-in, only to an owned profile whose file does not exist yet, never the framework's own file. Nothing is deleted.
 restore_into_main(data_dir, main_id, archive) does the same for a backup made before that move (its chats are in the
-stand-in's file of the archive): they are written into the main person's file, as the restore of every other file.
+stand-in's file of the archive): they are written into the main profile's file, as the restore of every other file.
 """
 
 from __future__ import annotations
@@ -41,7 +41,8 @@ def _holds_chats(path: Path) -> bool:
 
 
 def _pair(data_dir: Path, main_id: str) -> tuple[Path, Path] | None:
-    """(the stand-in's conversations file, the main person's) when the main person is an owned one and the stand-in
+    """(the stand-in's conversations file, the main profile's) when the main profile is an owned one and the
+    stand-in
     is nobody's, else None."""
     if main_id == STAND_IN:
         return None
@@ -49,7 +50,7 @@ def _pair(data_dir: Path, main_id: str) -> tuple[Path, Path] | None:
     if STAND_IN not in found or main_id not in found:
         return None
     if persons.identity(found[STAND_IN], STAND_IN).owner or not persons.identity(found[main_id], main_id).owner:
-        return None                                    # a real person's chats, or a main person nobody owns
+        return None                                    # an owned profile's chats, or a main nobody owns
     source = persons.layout(found[STAND_IN], STAND_IN).conversations_file
     target = persons.layout(found[main_id], main_id).conversations_file
     framework = Path(data_dir) / "chat_history.sqlite3"
@@ -79,14 +80,14 @@ def adopt(data_dir: Path, main_id: str) -> Path | None:
 
 def restore_into_main(data_dir: Path, main_id: str, archive: Path) -> Path | None:
     """A restored archive (extracted in `archive`, the data folder's layout) made before the move: its stand-in's
-    chats written into the main person's file (open connections stay valid). Returns that file, or None."""
+    chats written into the main profile's file (open connections stay valid). Returns that file, or None."""
     data_dir = Path(data_dir)
     pair = _pair(data_dir, main_id)
     if pair is None:
         return None
     source, target = (Path(archive) / path.relative_to(data_dir) for path in pair)
     if target.exists() or not source.is_file() or not _holds_chats(source):
-        return None                                    # the archive holds her own file, or no first-session chat
+        return None                                    # the archive holds its own file, or no first-session chat
     with closing(sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)) as snapshot, \
             closing(sqlite3.connect(pair[1])) as destination:
         snapshot.backup(destination)               # through the backup API, as every restored SQLite file

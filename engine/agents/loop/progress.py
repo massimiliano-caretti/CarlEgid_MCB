@@ -273,9 +273,9 @@ class ProgressMixin:
                     self.modified_files.append(path)
             self.tests_after_last_edit = False
         elif call["name"] == RUN_TESTS_TOOL:
-            # The turn-end verification and the self's verified coding outcome (personality runtime.coding_outcome)
-            # read these two fields: only a call that RAN counts (agent.test_state_executed_runs_only); off = every
-            # failed call, whatever its ToolResult.error_kind, counts as a failed run (as before the kinds existed)
+            # The turn-end verification reads these two fields: only a call that RAN counts
+            # (agent.test_state_executed_runs_only); off = every failed call, whatever its ToolResult.error_kind, counts
+            # as a failed run (as before the kinds existed)
             if not tests_ran(getattr(self, "_services", None), result, denied):
                 return
             self.last_test_ok = result.ok

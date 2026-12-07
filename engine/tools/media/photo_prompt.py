@@ -87,7 +87,7 @@ def cleaned(prompt: str) -> str:
 
 def photo_prompt(prompt: str, edit: bool = False, person: bool = False) -> str:
     """The photo prompt (see the module docstring); person=True: a person is in it even when no word says so (a
-    picture of the person herself: her face comes from image 1)."""
+    self-picture: the face comes from image 1)."""
     text = cleaned(prompt)
     missing = []
     if not edit and not LENS.search(text):

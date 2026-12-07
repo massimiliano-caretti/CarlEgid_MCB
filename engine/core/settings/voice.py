@@ -24,8 +24,8 @@ class SpeechSettings:
     # Kokoro-82M voices (engine/assistant/speech/kokoro_voice.py): name -> Kokoro voice code, spoken in the voice
     # environment; offered next to the Piper ones when Kokoro is installed there (nothing is installed by CarlEgid)
     kokoro_voices: dict[str, str] = field(default_factory=lambda: {"sara": "if_sara", "nicola": "im_nicola"})
-    # CarlEgid's own voice (owner 2026-11-16): read with her self off (the Garr button) when the persona has no voice of
-    # its own; the fallback when it is not installed here; "" = the reading voice as before
+    # CarlEgid's own voice (owner 2026-11-16): read when the persona has no voice of its own; the fallback when it is
+    # not installed here; "" = the reading voice as before
     carlegid_voice: str = "nicola"
     carlegid_voice_fallback: str = "riccardo"
     wake_word_model: Path = Path.home() / "vosk-model-small-it-0.22"

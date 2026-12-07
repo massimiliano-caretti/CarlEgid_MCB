@@ -50,7 +50,7 @@ OWN_WORDS = {
 CLEAR = 3                        # an answer's language needs this many of its own words, twice the person's
 INTERJECTION = "[Message sent while you were working]"     # the person's words follow it
 # What may be in another language inside a right answer: fenced blocks, quote lines, quoted passages, a poem's short
-# lines (her English poem asked "in the original" in an Italian chat)
+# lines (an English poem asked "in the original" in an Italian chat)
 QUOTED = re.compile(r"```.*?(?:```|$)|~~~.*?(?:~~~|$)|^\s*>.*$|\"[^\"\n]{0,400}\"|“[^”\n]{0,400}”|«[^»\n]{0,400}»",
                     re.DOTALL | re.MULTILINE)
 VERSE_LINE = 60

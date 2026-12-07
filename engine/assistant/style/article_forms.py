@@ -16,7 +16,7 @@ word of the person's own message nor a word of grammar ("dai un consiglio"). Nev
 pronoun, "lo so"; a number), "ai" / "dai" / "dagli" (also "hai", "dai!", "dagli tempo"), and "gli" unless a plural
 noun in -i follows that is no verb form ("gli dici", "gli porti", "gli fu detto": the pronoun); "gli dei" is right.
 A feminine article is only elided before a vowel ("la idea" -> "l'idea", "una amica" -> "un'amica": ELIDED). Quotes and code are left as written.
-Measured on her 1305 saved answers and their 2062 talk lines (2026-11-18): 18 mended, all wrong before.
+Measured on 1305 saved answers and 2062 talk lines (2026-11-18): 18 mended, all wrong before.
 """
 
 from __future__ import annotations

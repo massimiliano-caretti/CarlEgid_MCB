@@ -105,7 +105,7 @@ ASKS_FOR_AGENT = re.compile(r"\b(?:agent[ei]?|agents?|specialist\w*|espert[oaie]
 
 # Multilingual user-text data: a short follow-up about something already in the chat (found live 2026-10-23: "Che idea
 # vedi?" / "descrivi l'idea compreso le sigle" about whiteboard photos of a graph neural network; the topic was in the
-# pictures and in her previous answer, so no agent was offered and she invented what the acronyms meant)
+# pictures and in the previous answer, so no agent was offered and the answer invented what the acronyms meant)
 FOLLOW_UP = re.compile(r"\b(?:idea|immagin\w*|foto\w*|schem\w*|lavagna|disegn\w*|sigl\w*|spieg\w*|descriv\w*|"
                        r"dettagl\w*|approfond\w*|picture\w*|photo\w*|image\w*|diagram\w*|sketch\w*|whiteboard|"
                        r"explain\w*|describ\w*|detail\w*|acronym\w*)\b", re.IGNORECASE)      # never a bare "this" / "that"

@@ -144,7 +144,7 @@ def _stray_note(runner: "ChatRunner", turn: TurnState) -> str:
 
 
 def _unanswered_note(turn: TurnState) -> str:
-    """The person's messages left unanswered, in a personal turn of hers only (chat/unanswered.py; else "")."""
+    """The person's messages left unanswered, in a personal turn only (chat/unanswered.py; else "")."""
     if not turn.self_note or turn.coding_task or turn.plan_turn:
         return ""
     from engine.agents.chat import unanswered
@@ -311,7 +311,7 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
 
 
 def _name_note(conversations, long_term_memory, request, conversation_id) -> str:
-    """Her last answers said the person's name: not in this one (engine/assistant/style/name_use.py)."""
+    """The last answers said the person's name: not in this one (engine/assistant/style/name_use.py)."""
     from engine.assistant.style import name_use
     try:
         index = long_term_memory.index_text(request.user_id) if request.use_memory else ""
@@ -378,7 +378,7 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
                 if turn.agent_def is not None else ""),
                                                                  request.system_prompt_append),
                                              services.settings, turn.model.name),
-            # her voice
+            # how CarlEgid speaks of itself
             **assistant_identity.prompt_fields(services, request, turn.coding_task, turn.plan_turn, turn.agent_def),
         )
 

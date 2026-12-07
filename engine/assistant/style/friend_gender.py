@@ -1,8 +1,8 @@
 """
-The friend a talk line speaks TO, and the two of them, in their own grammatical gender (their talks of 20 November
-2026, qwen3.5:9b: a woman asked her woman friend if she wanted "restare sveglio" with her, and called her "come
-amico"). gender_agreement.between_women made "tu" and "noi" feminine only when both friends are women, from a short
-list of frames; a man spoken to by a woman, or two friends of whom one is a man, got nothing, and an infinitive whose
+The listener a line speaks TO, and the two of them, in their own grammatical gender (talk lines of 20 November
+2026, qwen3.5:9b: a feminine speaker asked a feminine listener if she wanted "restare sveglio" together, and
+called her "come amico"). gender_agreement.between_women made "tu" and "noi" feminine only when both speakers are
+women, from a short list of frames; a man spoken to by a woman, or two speakers of whom one is a man, got nothing, and an infinitive whose
 subject is "tu" ("hai voglia di restare", "te la senti di restare") was no frame at all.
 
   to_friend(text, own, friend, names)
@@ -14,10 +14,10 @@ subject is "tu" ("hai voglia di restare", "te la senti di restare") was no frame
                 ("siamo stanche" -> "stanchi", "entrambe" -> "entrambi"); a neutral speaker or friend leaves "noi"
       A neutral friend leaves the line as it is. Quotes and code never change (gender_agreement._protected).
 
-22 November 2026: "Bravo! Hai indovinato" to a woman friend (their talk, 13:50) and "Dormi tranquilla" to the owner,
+22 November 2026: "Bravo! Hai indovinato" to a woman (a talk line, 13:50) and "Dormi tranquilla" to the owner,
 a man (his chat, 21:39): a word praising or calling the one spoken to (VOCATIVE: "Bravo!", "Brava,", "..., caro.") and
 the state an imperative wishes them ("dormi tranquillo", "riposati sereno", "stai calmo": YOU_IMPERATIVES) agree
-with them too. The same call serves her chat: `friend` is then the account's gender (users.gender).
+with them too. The same call serves the owner's chat: `friend` is then the account's gender (users.gender).
 """
 
 from __future__ import annotations

@@ -23,7 +23,8 @@ class ProgramRequestSettings:
     program_turn_seconds: int = 900
     # program_context_one_system (off until its A/B; owner 2026-11-26 accepted the proposal): a program turn's messages
     # with one leading system message, the turn's context and the other later system messages as user-side
-    # "[System note]" (engine/assistant/personality/prompt_voice.one_system). False = note_apart's shape, as before
+    # "[System note]". Read by nothing since the module that applied it was removed (2026-12); kept so older
+    # settings files still load. False = note_apart's shape, as before
     program_context_one_system: bool = False
     # program_request_follow_ups (a repair, on): a short follow-up of a program request ("eseguilo e fammi vedere",
     # "mostrami il file png creato"), a chain of at most program_request_follow_up_turns messages back to it, is a

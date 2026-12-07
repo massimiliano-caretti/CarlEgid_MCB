@@ -1,5 +1,5 @@
 """
-Shared meanings that evolve (TODO_PERSONALITY R25.7; memory.label_meanings, off by default): when the user defines a
+Shared meanings that evolve (R25.7; memory.label_meanings, off by default): when the user defines a
 label of theirs ("by 'light version' I mean no tests and no docs", "per «versione leggera» intendo..."), the agreed
 meaning is PROPOSED as a rule through the correction learner's own flow (Save / Edit / Dismiss: memory/proposals.py),
 scoped to the open project when there is one, and saved only when the user confirms it. A later definition of the

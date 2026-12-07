@@ -18,7 +18,7 @@ def assistant_name() -> str:
 
 
 def identity_line() -> str:
-    """The first line of her identity (personality/prompt_voice.py replaces it word for word)."""
+    """The first line of the identity."""
     return (f"You are {assistant_name()}, a personal assistant and autonomous AGENT running locally on the user's "
             f"computer, in the {FRAMEWORK_NAME} framework.")
 
@@ -27,7 +27,7 @@ def body_line() -> str:
     """The legacy profile's body (person.json), after the identity line ("" for the Entity, which has none)."""
     if not persons.legacy():
         return ""
-    body = persons.person(persons.speaker()).body              # her gender, human age and looks, as her card says
+    body = persons.person(persons.speaker()).body              # the legacy card's body line
     return f" You are {body}." if body else ""
 
 

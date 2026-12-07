@@ -147,7 +147,8 @@ normal path (argument check, permissions, hooks, audit) and the loop continues, 
 0 or 2+ matching tools, a person who asked for JSON or code (`CONTENT_REQUEST`, every catalog language, or a `{` /
 code fence in the message) = unchanged. At most 3 a turn; recorded as the trace event `args_only_call` and the
 telemetry outcome `text_format` / `args_only`. The answer's claim "I started a search" with no search tool run is the
-self-claim kind `started_action` (docs/PERSONALITY.md).
+claim kind `started_action`, read by `engine/agents/loop/harness_search.py` (cue words in
+`engine/assistant/language/self_claim_words.py`).
 
 ## Arguments and errors
 

@@ -164,7 +164,7 @@ class BackupManager:
 
     def _store_path(self, name: str) -> Path:
         paths = self._settings.paths
-        if name == "memory":       # the legacy place; once moved her memories are inside her accounts/ folder
+        if name == "memory":       # the legacy place (a moved legacy profile keeps its memories in its own folder)
             memory_dir = Path(getattr(paths, "memory_dir", None) or paths.data_dir / "memory")
             return memory_dir if memory_dir.parent == Path(paths.data_dir) else Path(paths.data_dir) / "memory"
         if name == accounts_folder.NAME:     # its old name while only that one is there (a filesystem with no links)

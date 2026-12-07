@@ -1,12 +1,12 @@
 """
 A direct question answered by asking it back (agent.answer_deflection_check).
 
-Live 2026-11-05 (lfm2.5:8b), three answers in a row: a request to explain herself, a question about her own name
-and a question about her friend each got the same ask-back ("which part of your life would you like me to explore?",
+Live 2026-11-05 (lfm2.5:8b), three answers in a row: a request to explain itself, a question about its own name
+and a question about a friend each got the same ask-back ("which part of your life would you like me to explore?",
 "tell me what you would like to share"): each answer copied the last one's ask-back and answered nothing.
 
 THE RULE: the person asks (a question mark at the end, or "dimmi / raccontami / parlami / spiegami") and at least
-SHARE of the answer's sentences ask them back what they want (ASK_BACK, Italian and English). Measured on her 896
+SHARE of the answer's sentences ask them back what they want (ASK_BACK, Italian and English). Measured on its 896
 saved answers: 5 with an ask-back, the 3 live ones at 0.40-0.67 of their sentences, the 2 others (task answers of
 October offering more) at 0.08-0.20. One rewrite.
 """

@@ -345,7 +345,7 @@ class Smoke:
         payload = {"conversation_id": conversation_id, "message": message, "attachment_ids": [], "model": self.o.model,
                    "think": False, "effort": self.o.effort, "language": self.o.language, "computer_access": True,
                    "full_access": False, "plan_mode": False, "regenerate": False, "edit_message_id": None,
-                   # Throw-away projects and secrets never become memories; the self's tell-once lines stay untold
+                   # Throw-away projects and secrets never become memories; the tell-once lines stay untold
                    "freeze_memory": True, "self_note": False}
         payload.update(extra)
         return payload

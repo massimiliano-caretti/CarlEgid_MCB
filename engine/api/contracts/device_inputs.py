@@ -72,4 +72,4 @@ class SpeechOverride(Contract):
 
 
 class SpeechTempo(Contract):
-    tempo: float                         # her pace chosen by this user, 0.5-2.0 (1 = natural; voice_tempo.py)
+    tempo: float                         # the reading pace chosen by this user, 0.5-2.0 (1 = natural; voice_tempo.py)

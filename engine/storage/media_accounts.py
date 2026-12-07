@@ -1,9 +1,9 @@
 """
 A user account's own media home (the owner, 2026-11-25): what is the user's own (his saved voice, his watch's files,
 his cameras, his voice-tone readings, his wallpaper, his meeting recordings, his bench copies) goes to his account;
-what a person made, to her; the rest, to CarlEgid.
+what a legacy profile made, to that profile; the rest, to CarlEgid.
 
-    <data>/accounts/<user folder>/          the account's folder (a legacy profile below it: persons.py)
+    <data>/accounts/<user folder>/          the account's folder: its legacy profiles below it (persons.py)
     <data>/accounts/<user folder>/media/    the account's own media (never a person: no person.json)
 
 The folder's name is engine/core/accounts_folder.py's (Synthetic_Person until 2026-12, renamed at the engine's start;

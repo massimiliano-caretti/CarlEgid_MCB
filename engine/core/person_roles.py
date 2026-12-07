@@ -1,14 +1,14 @@
 """
-Roles, not ids, of the legacy person profiles: read only with storage.legacy_persons on (the rollback;
-engine/core/persons.py configure). Each user account had exactly ONE reference person (role "main" in her
-person.json) and any number of secondary ones (role "friend"). The framework's own profile was the reference person
-of its OWNER (the admin account), and her friend one of his secondary persons; persons.configure binds persons.MAIN /
-persons.FRIEND to them at start. The ids of the first installation (engine/core/legacy_ids.py) stay the DEFAULT ids
-(a fresh installation, the legacy layout, back-compat imports).
+Roles, not ids, of the legacy profiles: read only with storage.legacy_persons on (the rollback;
+engine/core/persons.py configure). Each user account had exactly ONE reference profile (role "main" in its
+person.json) and any number of secondary ones (role "friend"). The framework's own profile was the reference profile
+of its OWNER (the admin account), the second one one of the owner's secondary profiles; persons.configure binds
+persons.MAIN / persons.FRIEND to them at start. The ids of the first installation (engine/core/legacy_ids.py) stay the
+DEFAULT ids (a fresh installation, the legacy layout, back-compat imports).
 
     owner_of_framework(data_dir, owner)   the admin account given at start, else the owner written in the default
-                                          reference person's card, else the one owner of every reference person
-    resolve(data_dir, owner, friend)      (main id, friend id) for that owner; the defaults when he has none
+                                          reference profile's card, else the one owner of every reference profile
+    resolve(data_dir, owner, friend)      (main id, friend id) for that owner; the defaults when it has none
 """
 
 from __future__ import annotations
@@ -61,8 +61,9 @@ def _order(who) -> tuple:
 
 
 def resolve(data_dir: Path, owner: str | None = None, friend: str = DEFAULT_FRIEND) -> tuple[str, str]:
-    """(the owner's reference person, her friend): the friend kept when still one of his secondary persons, else his
-    oldest secondary one; the defaults where nothing is known (a fresh or legacy installation, a bare test folder)."""
+    """(the owner's reference profile, the second one): the second kept when still one of the owner's secondary
+    profiles, else the oldest secondary one; the defaults where nothing is known (a fresh or legacy installation, a
+    bare test folder)."""
     cards = _cards(data_dir)
     account = owner_of_framework(data_dir, owner)
     if not account:
@@ -77,7 +78,7 @@ def resolve(data_dir: Path, owner: str | None = None, friend: str = DEFAULT_FRIE
         return main, friend
     if secondary:
         return main, secondary[0].id
-    # his friend may be a person with no owner yet (the first friend before 2026-11-06): kept as she was
+    # the second profile may have no owner yet (one made before 2026-11-06): kept as it was
     return main, friend if friend in cards and not cards[friend][1].owner else DEFAULT_FRIEND
 
 

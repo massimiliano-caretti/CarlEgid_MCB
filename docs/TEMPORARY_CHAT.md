@@ -10,8 +10,8 @@ Code: `engine/storage/temporary_chat/` (layout, registry, guards, manifest, remo
 `engine/core/temporary_log_filter.py`, `engine/tools/framework/temporary_refusal.py`,
 `engine/integrations/comfyui/temporary_run.py`. The checkup's exam `memory.temporary_chat_leaves_nothing` (active)
 runs a temporary chat that makes a picture and music on the running engine, deletes it and passes only when nothing
-is left in ComfyUI's folders, the data folder, the logs or the engine's own check
-(`engine/maintenance/medical_synthetic_person/temporary_drill.py`).
+is left in ComfyUI's folders, the data folder, the logs or the engine's own check (its drill module went with the
+synthetic-person checkup code in G:001.0626).
 
 ## CANC: deleting it at once
 

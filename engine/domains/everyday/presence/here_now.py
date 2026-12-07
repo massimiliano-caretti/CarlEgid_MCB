@@ -161,9 +161,8 @@ def situation(services: Presence, user_id: str | None, now: datetime | None = No
 def note(services: Presence, user_id: str | None, user_text: str = "", voice: bool = False,
          now: datetime | None = None, self_active: bool = False, conversation: str | None = None) -> str:
     """
-    The whole "here and now" section of a turn (see the module docstring). With CarlEgid's self active in the turn
-    (engine/assistant/personality, the owner's P button) the HONESTY line is left out: the self note carries its own rule
-    (speak of its states as a person; their machine nature only on an explicit question). R29.1-R29.4
+    The whole "here and now" section of a turn (see the module docstring). With `self_active` (the turn's self_note
+    flag) the HONESTY line is left out. R29.1-R29.4
     (presence.irony_context, off: as before): the fixed irony cue becomes one reading from its context.
     """
     from engine.domains.everyday.presence import irony_context, pragmatics, reflection, tone

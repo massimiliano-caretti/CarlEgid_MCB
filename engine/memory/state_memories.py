@@ -1,9 +1,9 @@
 """
-Memories of a passing state, about the user (live 2026-11-01: "ciao come va hai dormito?", asked of HER, got "Hai
+Memories of a passing state, about the user (live 2026-11-01: "ciao come va hai dormito?", asked of CarlEgid, got "Hai
 dormito poco e con intrusi pensieri" from user-sleep-pattern-2026-10-18: a memory of his, two weeks old, told as today's
-and as the answer to a question about her).
+and as the answer to a question about CarlEgid).
 
-  for_turn   a request addressing her (ASKS_HER: her sleep, her dreams, how she is) does not recall his sleep,
+  for_turn   a request addressing CarlEgid (ASKS_HER: its sleep, dreams, how it is) does not recall his sleep,
              tiredness, mood or body. "ho dormito male" is about him: the memories stay
   stale      kept in any other turn, such a memory older than STALE_DAYS says so in its label (prompts.memory_label)
 """
@@ -47,7 +47,7 @@ def stale(memory: dict, today: date) -> bool:
 
 
 def for_turn(memories: list[dict], message: str) -> list[dict]:
-    """The memories of a turn, without his states when the request addresses her."""
+    """The memories of a turn, without his states when the request addresses CarlEgid."""
     if not memories or not addresses_her(message):
         return memories
     return [memory for memory in memories if not about_his_state(memory)]

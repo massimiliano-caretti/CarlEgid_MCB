@@ -1,13 +1,13 @@
 """
 One part of a multi-part question left unanswered (agent.answer_parts_check, part of the final rewrites).
 
-Live 2026-10-30 (lfm2.5:8b): one message asked four things (how she was, what she had done, today's date, what
-happens tomorrow); the answer said how she was, what she did and the date, and "tomorrow" was never touched; the owner
+Live 2026-10-30 (lfm2.5:8b): one message asked four things (how it was, what it had done, today's date, what
+happens tomorrow); the answer said how it was, what it did and the date, and "tomorrow" was never touched; the owner
 had to ask it again.
 
 missed(request, answer): the person's message is cut at its question marks; a clause is checked when it has a content
 word (WORD_MIN letters, no function word, no infinitive), and missed when NONE of its content words appears in the
-answer, compared by a shared stem so "conosciuto" meets "conosco" and "parlate" meets "parli". Clauses about her mood or tastes
+answer, compared by a shared stem so "conosciuto" meets "conosco" and "parlate" meets "parli". Clauses about its mood, tastes
 (GREETING: "ciao", "come stai", "ti senti", "ti piace") are never checked: they are answered with other words. A turn
 with a tool stays unchecked too (the answer speaks from a result). One rewrite naming the missed clause, never a
 replacement. Measured 2026-10-31 over the 200 final answers of that chat since 10-17: 25 multi-part messages, 5 hits,

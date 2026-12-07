@@ -99,12 +99,12 @@ class ChatTurnRequest:
     fixed_tools: list | None = None
     # Remote channel the message was written on (engine/integrations/channels): shown on the PC, never mirrored back
     channel: str | None = None
-    # The self (engine/assistant/personality) recognises the owner in this restricted turn: a remote channel PAIRED to the
-    # owner (set by the channel bridge only, never by a client; personality.owner.paired_channels). It changes nothing
-    # else: the turn stays restricted for tools, files and permissions
+    # The owner is recognised in this restricted turn (engine/assistant/language/turn_owner.py): a remote channel PAIRED
+    # to the owner (set by the channel bridge only, never by a client). It changes nothing else: the turn stays
+    # restricted for tools, files and permissions
     self_owner: bool = False
     # The turn comes from another host than this computer (set by the server from the connection, never by a client's
-    # body): the person may be away from the self's senses (personality.presence_awareness). Nothing else reads it
+    # body): the person may be away from this computer. Nothing else reads it
     remote: bool = False
     # File-less cards attached to the user message (a shared location); validated by channels/cards.py
     cards: list[dict] = field(default_factory=list)
@@ -124,9 +124,8 @@ class ChatTurnRequest:
     # Background tasks that finished while this chat was idle and woke it (engine/agents/chat/background_wake.py; set
     # by the engine only, never by a client): the card of the request message ("Background task finished ...")
     background_task: dict | None = None
-    # A test turn (scripts/release/smoke_live.py and the evaluation clients send false): the self (engine/assistant/personality)
-    # gives it no note and takes no part in it, so a smoke run never consumes what the self tells only once (its
-    # dreams, readings, news). True = as before
+    # A test turn (scripts/release/smoke_live.py and the evaluation clients send false): the turn gets no self note, so
+    # a smoke run never consumes what that note tells only once. True = as before
     self_note: bool = True
     # Headless clients (carlegid --allowed-tools / --disallowed-tools / --permission-mode accept_edits): rules of this
     # request ({allow, deny, ask}, engine/security/permissions/request_rules.py), instructions for the stable prompt

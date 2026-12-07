@@ -4,7 +4,7 @@ ran out after a script failed, and its closing answer said "Faccio un ripasso ve
 stesso script." - the turn ended there, nothing was corrected or run again). Anything announced is done in the same turn
 or asked as a question:
 
-  promised(text)          the sentences announcing a step of hers in the first person, present or future, as the
+  promised(text)          the sentences announcing a step of its own in the first person, present or future, as the
                           first word of a clause ("correggo l'import e ricorro allo stesso script", "lo rifaccio",
                           "proverò di nuovo", "I'll fix it", "let me run it"); never a question, an offer ("se vuoi lo
                           rifaccio", "posso..."), a negation or a past ("ho corretto")
@@ -15,7 +15,7 @@ or asked as a question:
                           (common._TOOLISH): common.announced_step names it, so the loop's one nudge asks for the call
                           (final_rewrites.announced_first, unchanged) even with no "ora" / "subito" in it
 
-Pure text, Italian and English (her two languages); the same for a male person (no gendered word is read).
+Pure text, Italian and English; the same for any grammatical gender (no gendered word is read).
 """
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ def announced(text: str) -> str:
 
 
 def _step_words(sentence: str) -> str:
-    """The announced step in her words: the last part of the sentence that announces one (after a colon), from its
+    """The announced step in its words: the last part of the sentence that announces one (after a colon), from its
     first verb, without the closing mark; "Correggo" written "correggo" (it follows "The step left:")."""
     part = next((piece.strip() for piece in reversed(sentence.split(":")) if STEP.search(piece.strip())), sentence)
     found = STEP.search(part)

@@ -4,11 +4,11 @@ owner chats only, claim "stale_answer": the answer is written once again aimed a
 turn; a second answer is delivered whatever it holds).
 
 Live 22 November 2026, 21:08 (qwen3.5:9b): after a day of silence the person wrote only a greeting and "how are you?",
-and the answer thanked them for the free time they had left her, asked how they balanced their busy days and hoped
-they had rested: the message of the day before answered a second time, with phrases of her own reply to it. The
+and the answer thanked them for the time they had left it, asked how they balanced their busy days and hoped
+they had rested: the message of the day before answered a second time, with phrases of its own reply to it. The
 older gate (engine/agents/loop/stale_topic.py) needs a capitalised name of the previous message; that answer had none.
 
-THE RULE: the person's last messages (every message since her last answer) open an exchange on their own -- a greeting
+THE RULE: the person's last messages (every message since the last answer) open an exchange on their own -- a greeting
 or a "how are you" (OPENER) with at most OWN_WORDS content words of their own -- and nothing in them follows up on the
 earlier ones (AGAIN: stale_topic.FOLLOW_UP, BACK -- "sì", "ok", "e tu?", "quello che ti ho chiesto" -- and a request
 for the last answer again, echo_guard's); the answer carries CARRIED content words or more of the person's EARLIER
@@ -16,9 +16,9 @@ messages (the last EXCHANGES exchanges) that the last ones do not hold, the spea
 tiredness, sleep, dreams, a fever, a feeling are the very answer to "how are you"). Content words are 5-letter stems
 without their last vowel (stale_topic's).
 
-Measured on her chat space (4 October - 23 November 2026): of her 546 answers of personal owner turns (52 to an
+Measured on the owner's chats (4 October - 23 November 2026): of 546 answers of personal owner turns (52 to an
 opener), 2 hits, both true -- the live one (6 words carried) and "what are you doing?" answered with the trip of the
-message before (03/11, 9 words; the name gate catches it too); the next opener carries 3. Over all her 706 answers
+message before (03/11, 9 words; the name gate catches it too); the next opener carries 3. Over all 706 answers
 (technical turns too, 64 to an opener) one more hit, true as well ("how do you feel?" answered with a project the person had just
 dismissed). A new subject answered with the old one was tried as a second arm and dropped: an errand going on ("when
 you are ready, launch the run") carries the earlier words by right. Pure text, no model; Italian and English; the
@@ -68,8 +68,8 @@ OPENER_STEMS = stems(OPENER_WORDS)
 
 
 def plain(message: str) -> str:
-    """The person's messages without the system's prefixes (sent while she worked, from another channel), line by
-    line: the messages since her last answer come joined."""
+    """The person's messages without the system's prefixes (sent while it worked, from another channel), line by
+    line: the messages since the last answer come joined."""
     return "\n".join(SYSTEM_PREFIX.sub("", line).strip() for line in (message or "").splitlines()).strip()
 
 
@@ -88,8 +88,8 @@ def carried(answer: str, latest: str, before: list[tuple[str, str]], own: str = 
 
 
 def aimed_earlier(answer: str, latest: str, before: list[tuple[str, str]], own: str = "") -> bool:
-    """The answer replies to the person's earlier messages (`before`: (theirs, hers) of the exchanges before, oldest
-    first), not to `latest` (every message of theirs since her last answer); see the module docstring."""
+    """The answer replies to the person's earlier messages (`before`: (theirs, the answer) of the exchanges before,
+    oldest first), not to `latest` (every message of theirs since the last answer); see the module docstring."""
     own = (own or "").lower()
     if not answer or not before or not opener(latest, own):
         return False
@@ -97,7 +97,7 @@ def aimed_earlier(answer: str, latest: str, before: list[tuple[str, str]], own: 
 
 
 def turns(rows: list[tuple[str, str]]) -> tuple[str, list[tuple[str, str]]]:
-    """(the person's messages since her last answer, the (theirs, hers) exchanges before, oldest first) of a chat's
+    """(the person's messages since the last answer, the (theirs, answer) exchanges before, oldest first) of a chat's
     last rows ((role, text), oldest first: "user" / "assistant")."""
     exchanges: list[tuple[str, str]] = []
     his: list[str] = []

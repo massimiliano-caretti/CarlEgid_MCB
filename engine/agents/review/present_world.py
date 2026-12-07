@@ -24,7 +24,7 @@ MODES (agent.present_world_check):
   log     the measure only: the answer is delivered unchanged; AFTER it, off its path (a tracked background task), the
           model labels it and one INFO line + a "present_world_check" trace event record the counts (sentences,
           claims; the indexes of the claims, never a text): the live false-alarm measure
-Withdrawing and regenerating (as the self-claim check does) and stripping the sentence were rejected by the owner
+Withdrawing and regenerating (as the retired self-claim check did) and stripping the sentence were rejected by the owner
 (2026-10-29) for the caveat. The check stays off until its A/B: scripts/eval/present_world_judge.py on the labelled
 set, switched on only if the model beats the word rule's 84 % false alarms with no claim missed (item 40).
 The model: agent.present_world_check_model ("" = the turn's own model, already loaded: nothing evicted).

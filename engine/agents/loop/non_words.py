@@ -12,7 +12,7 @@ At most one rewrite naming the words, never a replacement by code. Measured 2026
 that chat since 10-17: 21 hits in no-tool answers, 19 true by hand (false: "venturine", a rare word; "taggare", a
 neologism). A turn with a tool is checked too (live 2026-11-17 18:51: "preferisci che continuamo a lavorare" after
 show_expression went out unread): the names and results of its tools count as the person's words, and a word ending
-in a consonant is a technical term there ("matplotlib", "dataset": 19 of the 56 tool turns hit on her 1305 answers to
+in a consonant is a technical term there ("matplotlib", "dataset": 19 of the 56 tool turns hit on its 1305 answers to
 2026-11-17 by such terms alone). With it 37 tool turns hit, 30 true by hand ("continuamo", "grafiica", "verficati",
 "arrivaranno"; false: "renderato" 3, "luccese", "taggare", "sonificazione", "convoluzioni"). "annoyo" is lost to FOREIGN.
 
@@ -43,7 +43,7 @@ FIRST = re.compile(r"(?:^|(?<=[.!?]\s)|(?<=\n))[\s*_]*([A-ZÀÈÉÌÒÙ][a-zàè
 FOREIGN = re.compile(r"[kwxyj]")
 TERM_END = re.compile(r"[^aeiouàèéìòù]$")      # Italian words end in a vowel: "reportlab", "frontend" are terms
 # "ri" explains only a long rest: "riacquisisco" is a word, "riposso" (live 2026-11-17, for "riposi") and "rilenta"
-# are not -- a short real ri- word ("rifare") is in the dictionary anyway (measured on her 1897 saved answers: those 2)
+# are not -- a short real ri- word ("rifare") is in the dictionary anyway (measured on its 1897 saved answers: those 2)
 COMPOUND = re.compile(r"^(?:(?:auto|bio|foto|geo|iper|macro|meta|micro|multi|neuro|post|pre|super|tele)(?=.{4})|"
                       r"ri(?=.{7}))")
 NOTE = ("[System note] These are not Italian words: {words}. Write the same answer again with correct Italian words "

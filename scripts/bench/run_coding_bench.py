@@ -399,7 +399,7 @@ def main() -> None:
                 print(f"--> {task.key}{f' (attempt {attempt}/{args.repeat})' if args.repeat > 1 else ''} ...", flush=True)
                 pause = guard.task_started()                     # waits while someone chats on the live CarlEgid
                 quiet = hygiene.quiet(client, base, True, f"coding bench {run_dir.name}") \
-                    if base and not args.no_quiet else None                # B1: her background work waits
+                    if base and not args.no_quiet else None                # B1: CarlEgid's background work waits
                 # grading another tool's answers uses no model: the machine state is not relevant
                 facts = {"gpu_busy": False} if answers is not None else environment_facts(ollama_url=ollama_url)
                 if facts["gpu_busy"]:

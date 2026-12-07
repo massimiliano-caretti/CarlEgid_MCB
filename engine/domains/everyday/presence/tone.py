@@ -6,10 +6,9 @@ and of tiredness ("sono stanco", "ho sonno", "exhausted"), plus the hour (late n
 tiredness words, never on its own). A score 0..1 per state from fixed rule weights and the style it suggests
 ("short answers, the essential first" / "gentle, one thing at a time").
 
-affect_cues(text) (used by CarlEgid's self, engine/assistant/personality, never by the style rules above): words of distress
-("sono triste", "mi sento giù", "I'm worried", "stressed") and of playfulness or joy ("ahah", "lol", "just
-kidding", "che bello", "great news"), scored the same way. The self's CARE and PLAY instincts respond to them; the
-answers' style rules (text_cues, note_lines) are unchanged.
+affect_cues(text) (never used by the style rules above): words of distress ("sono triste", "mi sento giù", "I'm
+worried", "stressed") and of playfulness or joy ("ahah", "lol", "just kidding", "che bello", "great news"), scored the
+same way; the answers' style rules (text_cues, note_lines) are unchanged.
 
 voice_measures(path) (presence.tone_from_voice; needs parselmouth = Praat): pitch mean and spread, loudness,
 voiced share, voiced onsets per second (a speaking-rate proxy) COMPUTED from the recording. voice_cues() compares

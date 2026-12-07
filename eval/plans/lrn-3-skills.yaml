@@ -2,8 +2,8 @@
 # s.3 T5, "skills as code plus a fast loop"). Pre-registered BEFORE any run (rule R1): the task, the arms, the sizes,
 # the metrics and the decision rule for personality.learning_skills. Harness: scripts/eval/learning_ab.py (runs S1,
 # S2; the skill arm with --arm-module learning_tasks.t5_arm), the task scripts/eval/learning_tasks/t5_driving.py,
-# the fixture eval/learning/t5_driving.yaml, the simulator engine/assistant/personality/learning/motor/sim. Nothing has
-# been run; every live run waits for the owner's explicit OK.
+# the fixture eval/learning/t5_driving.yaml, the simulator of the personality runtime (removed in G:001.0626).
+# Nothing has been run; every live run waits for the owner's explicit OK.
 id: lrn-3-skills
 item: TODO_LIST LRN-3 (skills as code plus a fast loop; the 2D driving simulator first)
 fixed_at: "2026-11-26T23:00:00+01:00"

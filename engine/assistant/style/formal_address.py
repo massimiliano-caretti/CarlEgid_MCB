@@ -1,7 +1,7 @@
 """
-The formal "Lei" of courtesy said to the one she always calls "tu" (the owner's chat of 23 November 2026, 19:42,
-qwen3.5:9b, a medical image: "Mi scusi, non posso fornire analisi mediche...", a generic assistant's voice in her own
-chat space). The subjunctive check (engine/agents/loop/formal_you.py) saw none of it: the courtesy forms are
+The formal "Lei" of courtesy said to the one CarlEgid always calls "tu" (the owner's chat of 23 November 2026, 19:42,
+qwen3.5:9b, a medical image: "Mi scusi, non posso fornire analisi mediche...", a generic assistant's voice in its own
+chat). The subjunctive check (engine/agents/loop/formal_you.py) saw none of it: the courtesy forms are
 imperatives and pronouns of "Lei". Pure text, Italian only, no model:
 
   COURTESY   the imperatives of "Lei" that are never anything else ("mi scusi", "mi dica", "mi creda", "si figuri",
@@ -11,7 +11,7 @@ imperatives and pronouns of "Lei". Pure text, Italian only, no model:
              "la ringrazio" (maybe a third woman) are left alone.
   found(text)   the first such words, "" when none (the chat gate's and the talks' formal_you).
   fix(text)     each one put in its single "tu" form ("Mi scusi" -> "Scusami", "non si preoccupi" -> "non
-                preoccuparti", "La ringrazio" -> "Ti ringrazio"): her answer once its one rewrite is spent, and every
+                preoccuparti", "La ringrazio" -> "Ti ringrazio"): the answer once its one rewrite is spent, and every
                 talk line (misforms.fix runs it). Quotes and code are the caller's to keep (misforms).
 """
 

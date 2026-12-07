@@ -1,11 +1,11 @@
 """
-The person's conversations in a database of her own, attached to the framework's (2026-11-05, the owner: her chats
-and her memories go with her; accounts and keys stay with the framework).
+A legacy profile's conversations in a database of their own, attached to the framework's (2026-11-05: the chats
+and the memories go with the profile; accounts and keys stay with the framework).
 
 The framework's file (chat_history.sqlite3) keeps accounts, sessions, API keys, scheduled tasks, notifications, the
-audit log, knowledge, statistics. The person's file (<her folder>/conversations/conversations.sqlite3, persons.py) is
-ATTACHed to the same connection AS "person" and holds PERSON_TABLES: her conversations and everything tied to them by
-a foreign key (SQLite never links two files), and her long-term memories. Queries name tables without a schema and
+audit log, knowledge, statistics. The profile's file (<its folder>/conversations/conversations.sqlite3, persons.py) is
+ATTACHed to the same connection AS "person" and holds PERSON_TABLES: the conversations and everything tied to them by
+a foreign key (SQLite never links two files), and the long-term memories. Queries name tables without a schema and
 SQLite finds each in the one file that has it, so no store changes; only the statements that CREATE a person table,
 its index or its trigger are given the "person." schema here (SplitConnection), and a table's existence is asked of
 both files (has_table). Without a person file nothing is rewritten: one file, as before.
@@ -21,12 +21,12 @@ from engine.core import temporary_scope
 SKIPPED = "SELECT 0 WHERE 0"           # a write a temporary chat does not keep: an empty cursor in its place
 SCHEMA_NAME = "person"
 PERSON_TABLES = frozenset({
-    # her conversations and what a foreign key ties to them
+    # the conversations and what a foreign key ties to them
     "conversations", "messages", "messages_fts", "files", "turn_notes", "step_notes", "conversation_summaries",
     "working_memory", "investigations", "sensitive_chats", "shared_links", "canvas_documents", "canvas_versions",
     "chat_topics", "conversation_exchanges", "turn_journal", "task_chat_settings", "task_runs", "task_events",
     "task_state", "vc_blocks", "vc_items", "vc_chunks", "conversation_imports", "workflow_examples",
-    # her long-term memories (and the table a migration rebuilds them in), with their history (P32)
+    # the long-term memories (and the table a migration rebuilds them in), with their history (P32)
     "memories", "memories_fts", "memories_rebuilt", "messages_fts_vocab", "memory_versions",
 })
 _NAME = r'["`\[]?(\w+)["`\]]?'
@@ -89,7 +89,7 @@ def _objects(connection: sqlite3.Connection) -> list[tuple[str, str, str]]:
 
 
 def _person_owned(name: str, objects: list[tuple[str, str, str]]) -> bool:
-    """A person table, or a shadow table of one of her full-text indexes (messages_fts_data...)."""
+    """A person table, or a shadow table of one of its full-text indexes (messages_fts_data...)."""
     if name in PERSON_TABLES:
         return True
     return any(name.startswith(f"{table}_") for table in PERSON_TABLES
@@ -106,10 +106,10 @@ def _drop(connection: sqlite3.Connection, names: list[str]) -> None:
 
 def split_legacy(db_file, person_file) -> dict | None:
     """
-    The first open of a person file beside a framework file that still holds her tables (the single file of before
+    The first open of a person file beside a framework file that still holds its tables (the single file of before
     2026-11-05): the whole file is copied by the SQLite backup API, then each copy keeps only what is its own, both
-    checked (integrity_check) before the framework's loses her tables. Returns the rows moved per table, or None when
-    nothing was to move (her file already holds her tables, or the framework's has none).
+    checked (integrity_check) before the framework's loses those tables. Returns the rows moved per table, or None
+    when nothing was to move (the person file already holds its tables, or the framework's has none).
     """
     from contextlib import closing
     from pathlib import Path
@@ -121,8 +121,8 @@ def split_legacy(db_file, person_file) -> dict | None:
         objects = _objects(framework)
         hers = [name for _, name, _ in objects if _person_owned(name, objects)]
         if "conversations" not in hers:
-            # not the single file of before (that always holds her conversations): at most a person table a later
-            # release moved to her file (conversation_imports), which its own numbered step moves
+            # not the single file of before (that always holds the conversations): at most a person table a later
+            # release moved to the person file (conversation_imports), which its own numbered step moves
             return None
         if person_file.exists():
             with closing(sqlite3.connect(person_file)) as existing:

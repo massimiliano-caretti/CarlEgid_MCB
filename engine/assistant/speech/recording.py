@@ -256,7 +256,7 @@ class RecordingStore:
 
 
 def _lease_microphone(recording: dict) -> None:
-    """While it records, the microphone is the user's: the self's senses skip it (cameras/lease.py, R11.14)."""
+    """While it records, the microphone is the user's: other readers skip it (cameras/lease.py)."""
     lease.hold("microphone", f"recording:{recording['id']}", 3 * float(recording.get("chunk_s") or 30))
 
 

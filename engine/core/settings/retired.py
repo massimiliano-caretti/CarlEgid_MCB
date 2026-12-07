@@ -7,11 +7,11 @@ sections and keys are dropped here, silently, so an update never stops the engin
 
     RETIRED_SECTIONS   whole sections of the overlay that nothing reads any more:
                          legacy_persons   the cards of the legacy person profiles (engine/core/legacy_ids.py)
-                         friend           the legacy friend profile's settings
-                         personality      the legacy profile's self
-                       and the friend's section of before, named by her id (FRIEND_KEY_SUFFIXES: a section whose
-                       own keys are "<its name>_calls" / "<its name>_turns", or the id of the overlay's legacy
-                       friend card)
+                         friend           the legacy second profile's settings
+                         personality      the retired personality runtime's settings
+                       and the second profile's section of before, named by its id (FRIEND_KEY_SUFFIXES: a section
+                       whose own keys are "<its name>_calls" / "<its name>_turns", or the id of the overlay's legacy
+                       second card)
     RETIRED_KEYS       section -> keys removed from a section that stays (a release sets a key to its off value
                        first, marked "retired"; the next one deletes the field and lists the key here)
 
@@ -31,7 +31,8 @@ FRIEND_KEY_SUFFIXES = ("_calls", "_turns")
 
 
 def _friend_sections(raw: dict, known: set[str]) -> set[str]:
-    """The friend's section of before: the placeholder's id, the overlay's own friend card's id, or a section that
+    """The second profile's section of before: the placeholder's id, the overlay's own second card's id, or a
+    section that
     is not one of the configuration (known) and holds "<its name>_calls" / "<its name>_turns"."""
     found = {str(legacy_ids.PLACEHOLDERS["friend"]["id"])}
     cards = raw.get(legacy_ids.LOCAL_SECTION)
@@ -46,7 +47,7 @@ def _friend_sections(raw: dict, known: set[str]) -> set[str]:
 
 def without_retired(raw: Any, known: Iterable[str] = ()) -> dict:
     """One configuration file's mapping without the retired sections and keys. `known`: the sections of the versioned
-    configuration (a friend's section of before is never one of them)."""
+    configuration (a second profile's section of before is never one of them)."""
     if not isinstance(raw, dict):
         return {}
     drop = set(RETIRED_SECTIONS) | _friend_sections(raw, set(known))

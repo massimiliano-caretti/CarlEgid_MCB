@@ -129,7 +129,7 @@ def previous_request(loop: Any) -> str:
 def previous_exchange(loop: Any) -> str:
     """
     The person's messages of the exchange before this one: those between the two answers before this message (live
-    2026-11-06 15:24: "how is it going with <friend>?" then, while she worked, "cosa vi siete dette" - both one exchange), the
+    2026-11-06 15:24: "how is it going with <friend>?" then, mid-turn, "cosa vi siete dette" - both one exchange), the
     note of a message sent meanwhile left out. "" without one.
     """
     from engine.agents.loop.language_check import INTERJECTION

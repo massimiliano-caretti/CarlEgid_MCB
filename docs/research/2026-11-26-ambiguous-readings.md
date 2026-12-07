@@ -34,7 +34,7 @@ when a wrong pick is costly. The same attention in a person's chat with her user
 2. **A person's chat** (`personality.readings_chat`): the same standing line in her voice (`CHAT_LINE`, about 98
    tokens), only for a message that asks or requests something, and never when one of her last six answers already
    said how she took a message.
-3. **Talks** (`personality.readings_talk`, `engine/assistant/friend_personality/talk_readings.py`): a deterministic
+3. **Talks** (`personality.readings_talk`, `talk_readings.py` of the friend runtime, removed in G:001.0626): a deterministic
    trouble-source finder on the line just heard (a bare pronoun as the object of a question or proposal with two
    titles said before it and none in its own sentence; a "domani" asked after midnight) gives the listener an
    instruction naming the two candidates; the model asks only if they would change her answer. The speaker of the

@@ -1,5 +1,5 @@
 """
-How CarlEgid speaks of herself (engine/assistant/style/gender_choice.py). Owner only.
+The grammatical gender CarlEgid speaks of itself in (engine/assistant/style/gender_choice.py). Owner only.
 
   GET /api/assistant/gender   {gender, chosen, choices}: the gender in use, whether it was chosen in the interface
   PUT /api/assistant/gender   {gender: feminine | masculine | machine}: saved and applied at once (next turn)

@@ -33,7 +33,7 @@ about itself (its alertness, feelings, body, sleep) and a place found from the c
 about the user; an item without a valid type is never saved as "user" by default. memory.self_statement_rule writes
 the same rule in the extraction prompt (off: the prompt as before).
 Nor is its own ANSWER to a question of the user (memory.skip_answer_claims, engine/memory/answer_claims.py), nor a
-fact whose names only its own words hold (memory.skip_answer_names, engine/memory/plan_dates.py: live 2026-11-17, her
+fact whose names only its own words hold (memory.skip_answer_names, engine/memory/plan_dates.py: live 2026-11-17, its
 question "your research at <a university>?" became "The user works at <the university>").
 
 Dated plans (memory.plan_dates, engine/memory/plan_dates.py): the prompt asks every date the user gave to be kept and a
@@ -275,12 +275,12 @@ class MemoryExtractor:
                     continue
                 why_not = answer_claim(item, user_text, assistant_text) if getattr(
                     self._settings, "skip_answer_claims", True) else ""
-                if why_not:                          # her answer to his question: her claim, never a fact he gave
+                if why_not:                          # its answer to the user's question: its claim, never a user's fact
                     logger.info("Long-term memory: item %r not saved (%s)", str(item.get("name") or "")[:60], why_not)
                     continue
                 why_not = names_from_answer(item, user_text, assistant_text) if getattr(
                     self._settings, "skip_answer_names", True) else ""
-                if why_not:                          # her question named it, he did not: never a fact he gave
+                if why_not:                          # its question named it, the user did not: never a user's fact
                     logger.info("Long-term memory: item %r not saved (%s)", str(item.get("name") or "")[:60], why_not)
                     continue
                 if getattr(self._settings, "skip_persons_as_relations", False):       # retired: off since 2026-12-07

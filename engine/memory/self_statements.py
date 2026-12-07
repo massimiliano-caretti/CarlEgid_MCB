@@ -3,14 +3,15 @@ What the memory extractor must never store as a fact about the USER (the fix of 
 and memory.self_statement_rule): the ASSISTANT's statements about itself, and a place found from the computer's IP.
 
 Found live: the assistant said "my alertness dropped to 47%, I feel tired and afraid for my body" and the extractor
-saved "the user's alertness dropped to 47%"; the self's own state ("CarlEgid's alertness is at 62%", "CarlEgid is located
-in ...") was saved as type "user"; an IP geolocation could become "the user's address". Those memories came back in
-the next turns as if the owner had said them.
+saved "the user's alertness dropped to 47%"; the assistant's own state ("CarlEgid's alertness is at 62%", "CarlEgid is
+located in ...") was saved as type "user"; an IP geolocation could become "the user's address". Those memories came back
+in the next turns as if the owner had said them.
 
 THE CHECK (self_statement, deterministic, before saving; no prompt change)
   An extracted item is dropped (and logged) when:
     - its type is missing or unknown: an ambiguous item is never saved as "user" by default;
-    - it carries the self note's own phrases ("Alertness 63%", "You feel ... (about your body)", "switched off for ...");
+    - it carries the former self note's phrases ("Alertness 63%", "You feel ... (about your body)", "switched off
+      for ...");
     - a "user" item names the assistant as its subject (CarlEgid, the assistant, l'assistente, the AI ...);
     - it states a self-state (alertness, sleep inertia, its body running hot, a temperature in °C, a percentage)
       whose marker words appear in the ASSISTANT's reply and not in the user's message;
@@ -19,24 +20,24 @@ THE CHECK (self_statement, deterministic, before saving; no prompt change)
     - a "user" item is about a location or an address whose names (capitalised words, numbers) the user's message never says:
       the place came from the assistant (a locate_me / IP geolocation result), never from the user;
     - a "user" item about a dream, sleep or a feeling when the ASSISTANT's reply tells its own ("ho sognato", "I
-      dreamt", "ho dormito") and the user's message tells none (found live 2026-10-23: she said "Ho sognato una mappa
-      di carta ... su un fiume dorato"; the extractor saved "User dreamed of a paper map..." -- translated, so no
-      words in a row matched -- and for days she told the owner it was HIS dream);
+      dreamt", "ho dormito") and the user's message tells none (found live 2026-10-23: the assistant said "Ho sognato
+      una mappa di carta ... su un fiume dorato"; the extractor saved "User dreamed of a paper map..." -- translated, so
+      no words in a row matched -- and for days it told the owner it was HIS dream);
     - a "user" item about how the user feels (anxious, tired, stressed, sad ...) that the message never says in the
-      first person ("sono stanco", "I feel anxious"): found live 2026-10-24, "perchè ansiosa ?" asked about HER and
-      her "Ti sento stanco e ansioso" became "L'utente è ansioso e stanco a causa dello stress lavorativo";
+      first person ("sono stanco", "I feel anxious"): found live 2026-10-24, "perchè ansiosa ?" asked about the
+      ASSISTANT and its "Ti sento stanco e ansioso" became "L'utente è ansioso e stanco a causa dello stress
+      lavorativo";
     - a "user" item whose only words from the user's message come from his sentences addressed to the assistant
       ("una tua foto mentre fai uno dei tuoi hobby" -> "the user's favorite hobby is photography", 2026-10-23): a
-      question about HER is not a fact about him;
+      question about the ASSISTANT is not a fact about him;
     - for the last two checks a QUESTION of the user counts as addressed to the assistant, with or without "tu"
-      (live 2026-10-27: "sei felice? hai dei desideri ? hobby ? interessi ?" and her answer became "the user feels
+      (live 2026-10-27: "sei felice? hai dei desideri ? hobby ? interessi ?" and its answer became "the user feels
       balanced ... loves reading, making art"): only his statements support a fact about him.
-    - an item of ANY type whose subject is the assistant and that states a passing state of hers (TRANSIENT: heat, a
-      thermal state, a temperature, her context or memory filling up, being asleep or unwell): found live
-      2026-10-28, a critical thermal state of hers and a nearly full context saved as project / user memories,
-      and for days she spoke of a 96 °C CPU that had long cooled. Her passing
-      states live in her own mind (the personality engine), which updates them; a memory froze them. Kept whoever
-      said it: even the owner's words about her heat that day are not a lasting fact.
+    - an item of ANY type whose subject is the assistant and that states a passing state of its own (TRANSIENT: heat,
+      a thermal state, a temperature, its context or memory filling up, being asleep or unwell): found live
+      2026-10-28, a critical thermal state and a nearly full context saved as project / user memories, and for days
+      the assistant spoke of a 96 °C CPU that had long cooled. A passing state is read live; a memory froze it. Kept
+      whoever said it: even the owner's words about the machine's heat that day are not a lasting fact.
   Items the user's own words support are kept: the check reads the user's message first.
 
 THE RULE (SELF_RULE, memory.self_statement_rule; a prompt change, off by default) says the same to the model.
@@ -49,8 +50,8 @@ from functools import lru_cache
 
 from engine.core import persons
 
-# her names: the one of her person.json ({names}) and carlegid, hers until 2026-11-05 (the owner may still call her so,
-# and her old memories do): built at use time, cached per name
+# the assistant's names: persons.name() ({names}) and carlegid (the owner may still use it, and old memories do):
+# built at use time, cached per name
 NAMES_PATTERN = (r"\b({names}|the assistant|assistant's|l'assistente|assistente|the ai|l'ia|"
                  r"the self|il sé|the computer's self)\b")
 NOTE_PHRASES = re.compile(r"\balertness\s+\d{1,3}\s*%|\byou feel [\w\s]+\(about your body\)|"
@@ -141,7 +142,8 @@ def _own_sentences(user_text: str) -> tuple[list[str], list[str]]:
     """
     The user's sentences split in two: those addressed to the assistant or asking something, and his own statements.
     A question is never a fact about him, with or without "tu" (live 2026-10-27: "sei felice? hai dei desideri ?
-    hobby ? interessi ?" asked HER, Italian drops the pronoun, and her answer became "the user ... loves reading").
+    hobby ? interessi ?" asked the ASSISTANT, Italian drops the pronoun, and its answer became "the user ... loves
+    reading").
     """
     to_it, his = [], []
     for match in QUESTION_OR_SENTENCE.finditer(user_text or ""):
@@ -172,7 +174,7 @@ def _stems(text: str) -> set[str]:
 def _reply_only_fact(text: str, user_text: str, assistant_text: str) -> bool:
     """
     An item about the user whose distinctive words come from the assistant's reply and none from the user's message
-    (live 2026-10-25: "l'utente ha richiesto un tutorial di chitarra" from her own invented "ricordo che hai chiesto un
+    (live 2026-10-25: "l'utente ha richiesto un tutorial di chitarra" from its own invented "ricordo che hai chiesto un
     tutorial per la chitarra" to "hai mai cantato una canzone?"). An item in another language than both shares
     nothing with either and is kept, as before.
     """
@@ -180,7 +182,7 @@ def _reply_only_fact(text: str, user_text: str, assistant_text: str) -> bool:
     return len(stems & _stems(assistant_text)) >= REPLY_ONLY_MIN and not stems & _stems(" ".join(_own_sentences(user_text)[1]))
 
 
-# her state NOW (a verb of being + a passing state, close after her name), never a preference, a feature or a project
+# its state NOW (a verb of being + a passing state, close after its name), never a preference, a feature or a project
 # (review 2026-10-28: "l'utente vuole che l'assistente indichi la temperatura in gradi Celsius", "il modulo thermal_guard
 # di CarlEgid sospende i job GPU sopra 90 °C" are lasting facts)
 TRANSIENT_PATTERN = (
@@ -199,7 +201,7 @@ def _patterns(name: str) -> tuple[re.Pattern, re.Pattern]:
 
 
 def assistant_names() -> re.Pattern:
-    """Her names and the words that name the assistant (ASSISTANT_NAMES of before)."""
+    """The assistant's names and the words that name it (ASSISTANT_NAMES of before)."""
     return _patterns(persons.name(persons.MAIN))[0]
 
 

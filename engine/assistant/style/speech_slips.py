@@ -20,14 +20,14 @@ note (NOTES), never replaced by code.
   confused_verb   "mentre legavi tu" in a talk about reading: a form of "legare" where "leggere" is meant ("leggevi"),
                   when the line or the talk speaks of reading and nothing is tied ("con", "a", an object).
   bare_participle "Sono qui, riposa": a first-person "sono" before a present of an -are verb whose participle is
-                  meant ("riposata"), alone or chained to her next clause; the adjectives and nouns of the same
+                  meant ("riposata"), alone or chained to the next clause; the adjectives and nouns of the same
                   letters ("libera", "calma") and an imperative to the other ("Sono qui, ascolta.") stay.
   stare_state     "oggi sta davvero stanchissimo": "stare" with a state that takes "essere" ("è stanco",
                   "sono felice"); "stai tranquillo", "sta zitto", "sto bene" are Italian and stay.
   (address_slips) the listener called by a family word, thanked as "lo", spoken to with an infinitive's "vi"; "io"
                   with a verb of another person; two gerunds side by side; "prenderti forma" (23 November).
 
-Measured on their 2527 talk lines and her 155 answers of the owner's chat space to 22 November: each kind hit only
+Measured on 2527 talk lines and 155 answers of the owner's chats to 22 November: each kind hit only
 the slips above (verb_order 1, stare_finite 1, plural_you 2 -- "raccontatelo", "ditemi" --, wrong_preposition 1,
 broken_idiom 1, confused_verb 1, bare_participle 1, stare_state 1), none else.
 

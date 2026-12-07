@@ -1,6 +1,6 @@
 """
-Whose a chat is, for media_home when only its id is known (a route, a job, a deletion): the person of its account
-(persons.speaker_of: her account's own, else the reference person), as its turns are. None when the chat is not
+Whose a chat is, for media_home when only its id is known (a route, a job, a deletion): the legacy profile of its
+account (persons.speaker_of: the account's own, else the reference profile), as its turns are. None when the chat is not
 found (the work running now decides).
 """
 

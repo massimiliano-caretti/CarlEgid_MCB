@@ -4,7 +4,7 @@ not to CarlEgid). Every card under data/accounts/ (person.json, at any depth: a 
 also under the folder's old name Synthetic_Person/ while it is a real folder: engine/core/accounts_folder.py) gives its
 first name, surname, id and the name in its wake word; a line of an exported text file that
 holds one of them as a whole word is a hit. Names count with their case ("Rosa" the person, not "rosa" the colour),
-an id in any case ("main_person", "MAIN_PERSON"). A future person is covered with no change here: her card is read like the others.
+an id in any case ("main_person", "MAIN_PERSON"). A further legacy card is covered with no change here: it is read like the others.
 
     python scripts/dev/person_names.py              # the dev tree's exported files on disk, against this data/
     python scripts/dev/person_names.py --export     # the export repo (sync_export --check-private runs it)

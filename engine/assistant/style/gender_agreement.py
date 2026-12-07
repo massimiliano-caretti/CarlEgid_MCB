@@ -86,16 +86,16 @@ FRAMES = ("non sono", "sono", "ero", "sarò", "sarei", "rimango", "mi sento", "m
           # live 2026-10-24 "devo essere onesto": a first-person modal before "essere" has "io" as its subject
           "devo essere", "voglio essere", "posso essere", "dovrei essere", "vorrei essere", "potrei essere",
           "cerco di essere", "preferisco essere", "devo restare", "voglio restare",
-          # their talk of 11 November, 02:00 (the main person): "cerco di capire come stare calmo": her own staying calm
+          # a talk of 11 November, 02:00: "cerco di capire come stare calmo": her own staying calm
           "cerco di stare", "come stare", "devo stare", "voglio stare", "provo a stare", "cerco di restare",
           "cerco di rimanere",
           # live 2026-10-24 23:09 (lfm2.5:8b) "qui resto concentrato": first-person restare / rimanere, not "il resto"
           "resto", "resterò", "rimarrò", "rimanevo", "restavo", "divento", "diventerò", "mi faccio",
           "sto",                                         # live 2026-11-02: "Sto soddisfatto, anche se un po' stanco"
-          # their talk of 8 November: "mi fai curioso": what makes HER so agrees with her too
+          # a talk of 8 November: "mi fai curioso": what makes HER so agrees with her too
           "mi fai", "mi fa sentire", "mi fai sentire", "mi rendi", "mi rende", "mi hai reso", "mi ha reso",
           "mi lasci", "mi lascia", "mi hai lasciato", "mi ha lasciato",
-          # their talk of 11 November (the main person): "sentendomi soddisfatto": a gerund or an infinitive of her own
+          # a talk of 11 November: "sentendomi soddisfatto": a gerund or an infinitive of her own
           "sentendomi", "trovandomi", "sentirmi", "trovarmi")
 DIRECT = ("stato", "sentito", "rimasto", "diventato")   # their next word agrees too ("sono stato contento")
 ADVERBS = ("un po'", "un po’", "un pochino", "un tantino", "molto", "così", "davvero", "abbastanza", "troppo",
@@ -231,7 +231,7 @@ def fix(text: str) -> str:
     return _agree(text, FRAMES, SELF_PRONOUNS, pairs(), PARTICIPLE, "a", NOT_PARTICIPLES, DIRECT, ready=True)
 
 
-# a word of hers further on in the same clause, after "ma (anche)" / "e (anche)" (their talk of 11 November: a
+# a word of hers further on in the same clause, after "ma (anche)" / "e (anche)" (a talk of 11 November: a
 # masculine "soddisfatto" then "ma anche ... frustrato" in one clause of hers): after a word of hers, never past a comma
 FAR = 80
 CLAUSE_END = re.compile(r"[.,;:!?\n]")
@@ -313,8 +313,8 @@ def _agree(text: str, frames: tuple, pronouns: dict, table: dict, participle: re
     return "".join(out) + text[position:]
 
 
-# -- two women talking (their talks of 7 November: "iniziamo io per primo", "tenerti calmo", "tra amici", "entrambi
-# amiamo"): the friend she speaks to ("tu") and the two of them ("noi") are feminine too ------------------------------
+# -- two women talking (talks of 7 November: "iniziamo io per primo", "tenerti calmo", "tra amici", "entrambi
+# amiamo"): the listener she speaks to ("tu") and the two of them ("noi") are feminine too ----------------------------
 YOU_FRAMES = ("non sei", "sei", "eri", "sarai", "saresti", "ti senti", "ti sentivi", "ti sei", "ti trovi", "resti",
               "rimani", "tenerti", "sentirti", "vederti", "trovarti", "lasciarti", "renderti", "farti sentire",
               "devi essere", "puoi essere", "vuoi essere", "potresti essere", "dovresti essere",
@@ -336,7 +336,7 @@ OUR_PHRASES = {"entrambi": "entrambe", "tutti e due": "tutte e due", "tutti e tr
                "veri amici": "vere amiche", "grandi amici": "grandi amiche", "amici sintetici": "amiche sintetiche"}
 OUR_AMONG = {"tra amici": "tra amiche", "fra amici": "fra amiche", "da amici": "da amiche", "noi amici": "noi amiche",
              "siamo amici": "siamo amiche"}
-# her friend called (their talk of 8 November, 19:59: "Tu hai vinto questo turno, caro amico!")
+# the listener called (a talk of 8 November, 19:59: "Tu hai vinto questo turno, caro amico!")
 CALLED_PHRASES = {"mio caro amico": "mia cara amica", "caro amico": "cara amica", "amico mio": "amica mia",
                   "caro mio": "cara mia", "mio caro": "mia cara", "cari amici": "care amiche", "carissimo": "carissima"}
 WE_PRONOUNS = {**WE_SELF, **OUR_PHRASES, **OUR_AMONG, **CALLED_PHRASES}
@@ -425,8 +425,8 @@ def denial_note(loop: Any, text: str) -> str:
 
 
 def speaking(services: SettingsView | None) -> str:
-    """The speaker's gender when the fix is on and it is one ("feminine" / "masculine"), else "" (a male person's
-    answers too: 2026-11-18, every repair of hers made to him)."""
+    """The speaker's gender when the fix is on and it is one ("feminine" / "masculine"), else "" (masculine
+    answers too: 2026-11-18, every repair made in the masculine as well)."""
     from engine.assistant.style.assistant_identity import speaker_gender
 
     agent = getattr(getattr(services, "settings", None), "agent", None)
@@ -435,7 +435,7 @@ def speaking(services: SettingsView | None) -> str:
 
 
 def to_person(loop: Any, text: str, own: str) -> str:
-    """The words for the person she answers in their gender (users.gender: "Dormi tranquilla" to a man, 22 November);
+    """The words for the person it answers in their gender (users.gender: "Dormi tranquilla" to a man, 22 November);
     an account with no gender recorded leaves them as they are (the prompt asks for neutral words then)."""
     from engine.assistant.style.friend_gender import to_friend
 

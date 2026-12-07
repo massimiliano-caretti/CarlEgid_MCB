@@ -1,5 +1,5 @@
 /**
- * The visible AI disclosure for the network users (engine/security/auth/ai_disclosure.py; TODO_PERSONALITY GR11,
+ * The visible AI disclosure for the network users (engine/security/auth/ai_disclosure.py; the owner's decision GR11,
  * EU AI Act Art. 50(1)). Shown only when /api/config says access.ai_disclosure: an account connected from another
  * device that is not the owner's, with server.network_ai_disclosure on (the default). The owner sees nothing new.
  *   - a line under the message box, visible in every chat;

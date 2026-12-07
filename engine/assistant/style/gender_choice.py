@@ -1,5 +1,5 @@
 """
-The grammatical gender CarlEgid uses about herself, chosen in the interface (the owner's request of 2026-10-23: at the
+The grammatical gender CarlEgid uses about itself, chosen in the interface (the owner's request of 2026-10-23: at the
 first start choose Masculine, Feminine or Neutral-machine; his own is feminine).
 
 The choice is saved in <data_dir>/assistant_identity.json (0600, atomically) and laid over the configuration at start

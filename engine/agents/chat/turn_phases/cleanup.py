@@ -3,8 +3,8 @@ Phase 6 of a chat turn: how it ended and the cleanup (engine/agents/chat/turn_ph
 
 interrupted / failed record a stop (the user's, or the engine shutting down) or an error and tell the client;
 cleanup ALWAYS runs, whatever phase the turn stopped in: the delegation record, the run's end, the model ticket, the
-turn outcome, the turn slot and the residency, the usage, the workflow example of a verified coding turn, the self's
-view of the outcome, the strategy overrides' end, and the final "done" event.
+turn outcome, the turn slot and the residency, the usage, the workflow example of a verified coding turn, the
+strategy overrides' end, and the final "done" event.
 """
 
 from __future__ import annotations

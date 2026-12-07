@@ -1,9 +1,10 @@
 """
 Football and Totocalcio results are read, never told from nothing (agent.answer_results_check).
 
-Live 2026-11-17 17:38-17:39 (the main person, qwen3.5:9b, the owner's chat): she said the results "dovrebbero uscire presto
-lunedì" on a Tuesday; he answered "sono usciti ieri" and she wrote "gli risultati del Totocalcio sono usciti ieri
-[16 novembre] ... ora li puoi consultare subito" and spoke of "la schedina <her name> del 13 novembre", with no tool called:
+Live 2026-11-17 17:38-17:39 (CarlEgid, qwen3.5:9b, the owner's chat): an answer said the results "dovrebbero uscire
+presto lunedì" on a Tuesday; he answered "sono usciti ieri" and the next answer was "gli risultati del Totocalcio sono
+usciti ieri [16 novembre] ... ora li puoi consultare subito" and spoke of "la schedina <its name> del 13 novembre",
+with no tool called:
 the football agent reads every played contest from the Totocalcio site (football_pools with `results`), and the turn
 never used it.
 
@@ -29,7 +30,7 @@ RESULTS = re.compile(r"(?<!\w)(?:risultat\w*|(?:sono|è|e')\s+(?:uscit[oiae]|usc
                      r"(?:quanti|che)\s+punti|colonna\s+vincente|esit[oi]|results?|scores?|who\s+won|did\s+(?:we|i|you)"
                      r"\s+win)(?!\w)", re.IGNORECASE)
 READING_TOOLS = re.compile(r"delegate|football|web_search|fetch|brows|news|search")
-SHORT_WORDS = 12                 # a follow-up this short takes its topic from her answer before it
+SHORT_WORDS = 12                 # a follow-up this short takes its topic from the answer before it
 TASK = ("Read the RESULTS of the latest played Totocalcio contest with football_pools (results: true), and of the "
         "football matches the person asks about, and report them exactly as read, with the contest's number and "
         "days. The person's message: {request}")
@@ -45,7 +46,7 @@ def enabled(loop: Any) -> bool:
 
 
 def asked(request: str, previous: str = "") -> bool:
-    """The message asks about football or Totocalcio results (the topic named in it, or in her answer before it
+    """The message asks about football or Totocalcio results (the topic named in it, or in the answer before it
     when the message is a short follow-up)."""
     text = str(request or "").strip()
     if text.startswith("[") or not RESULTS.search(text):     # "[Background agent finished] ...": an engine notice

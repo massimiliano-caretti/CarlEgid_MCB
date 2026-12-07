@@ -29,7 +29,7 @@ MESSAGE_FTS_SQL = (
 # History of the long-term memories (P32, engine/memory/long_term_memory/history.py): one row per change of a memory,
 # the whole memory as it was after the change (a deleted one: as it was before), with who / what changed it. No
 # foreign key: the history outlives a deleted memory (it can be restored); a person table (person_split.py), beside
-# her memories. Bounded per memory and per user (history.py MAX_VERSIONS_PER_MEMORY, MAX_DELETED_KEPT).
+# the memories. Bounded per memory and per user (history.py MAX_VERSIONS_PER_MEMORY, MAX_DELETED_KEPT).
 MEMORY_VERSIONS_SQL = """
 CREATE TABLE IF NOT EXISTS memory_versions (
     memory_id              TEXT NOT NULL,             -- memories.id

@@ -236,7 +236,7 @@ class TurnStreamingMixin:
             user_delivered = 0                       # the person's own messages taken in at the last safe point
             rule_notes: list = []                    # the notes of the rules they stated (saved already)
             taken: tuple = ()                        # every message of the person taken in during this turn
-            person_heard = None                      # set by loop_run when a person answers: she acts on them too
+            person_heard = None                      # a hook for a message taken in mid-turn (nothing sets it now)
 
             async def __call__(self) -> bool:
                 pending = runner._inboxes.pop(conversation_id, [])
@@ -257,7 +257,7 @@ class TurnStreamingMixin:
                     if not item.get("framed"):
                         self.taken = (*self.taken, item["text"])
                         note = await self.person_heard(item["text"]) if self.person_heard is not None else ""
-                        if note:                     # a friend woken, his message kept for her (interjection_acts)
+                        if note:                     # the hook's note, kept with the rule notes
                             self.rule_notes.append(note)
                 return bool(pending)
 

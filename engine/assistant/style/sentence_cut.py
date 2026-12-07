@@ -1,6 +1,6 @@
 """
 Cuts on whole sentences, and the final pass of a line that lost some (the owner's chat of 22 November 2026, 21:08:
-a sentence of hers holding "... 96 °C... quasi!)" was split at its ellipsis and at its "!" inside the brackets, the
+a sentence of an answer holding "... 96 °C... quasi!)" was split at its ellipsis and at its "!" inside the brackets, the
 voice repair removed the first piece only, and " quasi!). Ho bisogno di ..." went out as a paragraph of its own).
 
   whole(text, spans)  the sentence spans of a text joined while a bracket opened in one is still open (never across

@@ -1,6 +1,6 @@
 """
 What an answer actually EXPRESSED, read by rules from its text after it exists (R8.1): the traits it showed, the
-style of the self note it followed, whether it carried out a repair, greeted the person back or followed up on
+style of the turn note it followed, whether it carried out a repair, greeted the person back or followed up on
 something they had told. No model call, nothing of the text kept: only the verdicts (numbers and names).
 
 SCIENCE
@@ -17,9 +17,9 @@ SCIENCE
   demonstrations): words the answer QUOTES are another voice. ESTABLISHED. Hence R12.2 below.
 
 WHAT IS OURS (modelling choices, documented as such)
-  - THE SELF'S OWN WORDS (own_text, R12.2): before every detector, quoted and reported text (« », " ", “ ”, „ “,
+  - THE ANSWER'S OWN WORDS (own_text, R12.2): before every detector, quoted and reported text (« », " ", “ ”, „ “,
     '> ' lines), code (fenced blocks and `inline`) and example lines ("Example:", "Esempio:"...) are removed: a
-    character's «Ho paura» or a quoted "hai ragione" is not the self's fear or the self's acknowledgement.
+    character's «Ho paura» or a quoted "hai ragione" is not the answer's own fear or acknowledgement.
   - EVIDENCE per dimension in {+1, -1, 0}: +1 when the text carries a marker of the HIGH pole (MARKERS), -1 a marker
     of the LOW pole, 0 none or both ("not observed" is a valid verdict). Markers are multilingual data (English,
     Italian and the main European languages, as corrections.py), checked on the answer's own words:
@@ -40,10 +40,10 @@ WHAT IS OURS (modelling choices, documented as such)
     state is consistent with the text). expressed = sample + EVIDENCE_WEIGHT * (t - sample): the rules are weak
     evidence (half the weight), so one answer never moves the record far from the sample. Every dimension is
     recorded (traits.consolidate averages over every recorded state).
-  - THE NOTE STYLE expressed (style_of): "open" when the answer speaks of the self's own state in the first person
+  - THE NOTE STYLE expressed (style_of): "open" when the answer speaks of its own state in the first person
     (SELF_STATE markers: "I feel", "mi sento", "I'm a bit"...), else "brief".
   - THE REQUEST (R12.2): the person's message the answer replied to. A format the person asked for is their choice,
-    not the self's trait: a list asked for ("elenca", "list", "quali sono"...) is no conscientiousness; a short
+    not a trait of the answer: a list asked for ("elenca", "list", "quali sono"...) is no conscientiousness; a short
     factual request (at most SHORT_REQUEST_WORDS words and no OPEN marker: "why", "come stai", "cosa ne pensi",
     "explain"...) makes a short answer the right one, not a sign of low extraversion. Without the request (None)
     the rules are as before.
@@ -144,7 +144,7 @@ def own_text(text: str) -> str:
 
 
 def asked_list(request: str | None) -> bool:
-    """The person asked for a list (their format, not the self's trait)."""
+    """The person asked for a list (their format, not a trait of the answer)."""
     return _any(ASKED_LIST, own_text(request))
 
 

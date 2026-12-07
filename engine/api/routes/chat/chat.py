@@ -89,7 +89,7 @@ class ChatBody(BaseModel):
     agent: str | None = None              # custom agent of the turn (engine/agents/custom; "@name" in the message works too)
     turn_kind: str | None = None          # "coding": "Redo as coding" of a Conversation turn (coding/turn_kind_votes.py)
     client: str | None = None             # interface sending the turn: "vscode" (no camera in the panel) | None (web)
-    self_note: bool = True                # false = a test turn: no self note, the self untouched (smoke / eval clients)
+    self_note: bool = True                # false = a test turn (smoke / eval clients)
     # Headless clients (`carlegid --allowed-tools / --disallowed-tools / --system-prompt / --max-turns`): rules of
     # this request only (engine/security/permissions/request_rules.py: they restrict, or allow within the policy),
     # instructions appended to the stable prompt (engine/agents/prompts/caller_instructions.py), a lower step limit
@@ -163,7 +163,7 @@ async def chat(body: ChatBody, access: Access = Depends(get_access), runner: Cha
         user_id=access.user_id,
         user_display_name=access.user["display_name"] if access.user else None,
         restricted=access.restricted,
-        remote=not access.local,                  # from another host: the self's senses are not the person's
+        remote=not access.local,                  # from another host: this computer's devices are not the person's
     )
     try:
         runner.validate(request)

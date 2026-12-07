@@ -1,6 +1,6 @@
 """
-listen_here: one short listen through the microphone of THIS computer, when the user asks what she hears (live
-2026-11-02: from Telegram he asked her to use the camera and the microphone, and she had no tool for either).
+listen_here: one short listen through the microphone of THIS computer, when the user asks what it hears (live
+2026-11-02: from Telegram the owner asked to use the camera and the microphone, and there was no tool for either).
 
 The listen is engine/assistant/speech/microphone.py capture: about a second of audio, kept in memory and dropped;
 the answer is its level in dBFS. Never a recording, never a transcription. The user's request is his consent.

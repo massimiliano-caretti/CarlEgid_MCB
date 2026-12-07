@@ -12,9 +12,9 @@ It persists per chat: reopening a conversation the agent finds its state again.
 
 A finished task's notepad is not carried on (active, found live 2026-10-23): a plan written on 10-18 ("introspection on
 who I truly want to be ... monitor the temperature, 96 °C") was injected into every turn and every delegated agent
-for five days: she checked the temperature unasked, answered "who would you like me to be" to an unrelated question,
-and the agents she called said their task was confused. The prompts and the agents read it only while it is in use:
-updated within the last STALE_TURNS messages of the person (time is not the measure: a task taken up the next day
+for five days: CarlEgid checked the temperature unasked, answered "who would you like me to be" to an unrelated
+question, and the agents it called said their task was confused. The prompts and the agents read it only while it is in
+use: updated within the last STALE_TURNS messages of the person (time is not the measure: a task taken up the next day
 keeps its plan). The notepad itself stays (the interface, update_working_memory read it with get()).
 
 A notepad is also left out of a turn whose request clearly changes topic (changes_topic; live 2026-10-23..25: "hai mai

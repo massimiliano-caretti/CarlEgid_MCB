@@ -1,5 +1,5 @@
 """
-The situation model of a personal conversation (TODO_PERSONALITY R15.1; engine/agents/virtual_context/situation.py,
+The situation model of a personal conversation (R15.1; engine/agents/virtual_context/situation.py,
 situation_words.py; virtual_context.situation_model, off by default). Pure rules, no model:
 
   - key facts told by the person are kept in their own words (the wedding of the Wave 0 pilot, a pet's medicine, an

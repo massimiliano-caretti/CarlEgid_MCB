@@ -224,7 +224,7 @@ class PathSettings:
     data_dir: Path = PROJECT_ROOT / "data"
     models_dir: Path = Path.home() / "models"
     person_id: str = field(default_factory=lambda: legacy_ids.MAIN_ID)   # the person these settings serve (persons.py)
-    person_dir: Path | None = None           # her folder; None = found from data_dir (persons.person_dir)
+    person_dir: Path | None = None           # its folder; None = found from data_dir (persons.person_dir)
 
     @property
     def person(self):
@@ -248,7 +248,7 @@ class PathSettings:
 
     @property
     def conversations_file(self) -> Path:
-        """The person's conversations (the same file as database_file until her folder exists)."""
+        """The profile's conversations (the same file as database_file until its own folder exists)."""
         return self.person.conversations_file
 
     @property

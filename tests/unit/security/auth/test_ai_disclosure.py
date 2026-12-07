@@ -1,5 +1,5 @@
 """
-The visible AI disclosure for the network users (TODO_PERSONALITY GR11, the owner's answer of 2026-10-14; EU AI Act
+The visible AI disclosure for the network users (GR11, the owner's answer of 2026-10-14; EU AI Act
 Art. 50(1)): /api/config tells the interface to show it to a network user only (never to the owner, on this computer
 or with an admin account), behind server.network_ai_disclosure (on by default); a messaging channel paired with an
 account that is not the owner's starts the first answer of a chat with the notice, translated; the owner's channel

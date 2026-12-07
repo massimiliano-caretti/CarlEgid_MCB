@@ -1,5 +1,5 @@
 """
-No ffmpeg child outlives a cancelled capture (TODO_PERSONALITY R11.5; runtime review 2026-10-13, 3.E): cameras'
+No ffmpeg child outlives a cancelled capture (R11.5; runtime review 2026-10-13, 3.E): cameras'
 ffmpeg.run and local_webcam._run start the child in its own session and, on a timeout AND on a cancellation (engine
 stop, a deadline, a scheduler stop, an interruption), kill its process group and reap it exactly once
 (engine/core/platform/processes.terminate_process_group, moved from engine/tools/code/execution.py: the old import

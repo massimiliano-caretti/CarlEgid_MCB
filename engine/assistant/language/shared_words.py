@@ -1,11 +1,11 @@
 """
-The rules of shared_memory.py (R8.2, GR2) on the words of the OWNER's message in a personal turn: what may become a
-SHARED LABEL (a name the two gave to something, a running joke, a moment both remember, something the self already
+The rules on the words of the OWNER's message in a personal turn: what may become a
+SHARED LABEL (a name the two gave to something, a running joke, a moment both remember, something CarlEgid already
 knows of them), which confirmed labels the owner just used, and a laugh. Rules only, no model; nothing here is kept:
-a candidate goes to the owner as a PROPOSAL (engine/memory/shared_labels.py) and enters the self's state only once
+a candidate goes to the owner as a PROPOSAL (engine/memory/shared_labels.py) and is kept only once
 the owner confirms it; a quoted phrase is remembered only as a short hash (to notice its second use).
 
-SCIENCE (docs/PERSONALITY_GAP_REVIEW_2026-10-13.md 3.2)
+SCIENCE
   Conceptual pacts (Brennan & Clark 1996): partners converge on names for things and keep them with that partner.
   Shared humour, not one partner being funny, tracks relationship satisfaction (Hall 2017, meta-analysis).
   ESTABLISHED (correlational for humour).
@@ -81,7 +81,7 @@ def read(text: str, seen=()) -> dict:
     for pattern, kind in ((NAME, "name"), (MOMENT, "moment"), (KNOWN, "known")):
         for match in pattern.finditer(text):
             if kind == "known" and text[match.end():match.end() + 1] in ("?", "？"):
-                continue           # "come sai che...?" asks how she knows: nothing known (review 2026-10-29)
+                continue           # "come sai che...?" asks how it knows: nothing known (review 2026-10-29)
             found.append({"label": label(match.group("label")), "kind": kind})
     quoted = []
     for match in QUOTED.finditer(text):

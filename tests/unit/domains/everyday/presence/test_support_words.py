@@ -1,5 +1,5 @@
 """
-Presence's reading of the support a person asks for (TODO_PERSONALITY R15.6; engine/domains/everyday/presence/
+Presence's reading of the support a person asks for (R15.6; engine/domains/everyday/presence/
 support_words.py; the self's plan is tested in tests/unit/assistant/personality/test_selfsupport_planner.py):
 advice, to be heard (no advice), esteem and tangible help in the nine languages, a negation cancelling a self-put-down,
 and a corpus of everyday sentences per language that asks for nothing.

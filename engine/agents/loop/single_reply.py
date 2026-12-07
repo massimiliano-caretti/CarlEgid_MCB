@@ -1,10 +1,10 @@
 """
 One message of the person, one final reply (agent.single_reply).
 
-Live 2026-11-24, the owner's chat with his main person: the result check of a complex turn found an invented detail
-after her reply was delivered and saved, and the fix round ran the loop again (a working-memory call, then a new
+Live 2026-11-24, the owner's chat with CarlEgid: the result check of a complex turn found an invented detail
+after the reply was delivered and saved, and the fix round ran the loop again (a working-memory call, then a new
 reply). The new reply went out as a SECOND one under the same message, and the repeat checks read the first as one of
-her earlier answers: they cut five of its sentences as a repeat, and what was left was debris (an emoji alone, then
+the earlier answers: they cut five of its sentences as a repeat, and what was left was debris (an emoji alone, then
 fragments). G:001.0458 kept work talk out of the fix round, but any run of the loop after a delivered reply (a fix
 round, the unfinished-todos reminder) split the turn the same way.
 

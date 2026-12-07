@@ -3,18 +3,18 @@ The framework's profile names are never people of the USER's life, and a person'
 (memory.skip_persons_as_relations, memory.persons_rule; the owner, 2026-11-06). Retired 2026-12-07: both off, CarlEgid
 has no persons; kept one release for rollback.
 
-Found live 2026-11-06 (chat 00000000, the main person's database): the owner asked her to call her friend now and
-chat with her a little, and the extractor saved that the user has a friend of that name he wants to call, and "Partner
-name: <her friend>" (type user); for days they came back as his friend and his partner. The same afternoon a lunch
-"vicino casa di <a relative>" became "User had lunch at a small restaurant near <the relative>": a person turned into
-a place.
+Found live 2026-11-06 (chat 00000000, a legacy profile's database): the owner asked the assistant to call another
+profile now and chat a little, and the extractor saved that the user has a friend of that name he wants to call,
+and "Partner name: <the profile>" (type user); for days they came back as his friend and his partner. The same afternoon
+a lunch "vicino casa di <a relative>" became "User had lunch at a small restaurant near <the relative>": a person turned
+into a place.
 
 THE CHECK (persons_as_relations, deterministic, before saving)
   An item is dropped when it names a profile of the framework (every user's: engine/core/persons.py, by first
   or full name) next to a relation word of a person's life (friend, partner, girlfriend, sister, amica, fidanzata,
-  moglie ... within RELATION_WORDS words), unless the relation is hers: framed as another person's ("amica di <N>",
-  "<N>'s friend", "her friend", "la sua amica") or as the assistant's. The user's own words keep it ("la mia amica
-  <N>": a human of his life who shares the name).
+  moglie ... within RELATION_WORDS words), unless the relation is the profile's own: framed as another person's ("amica
+  di <N>", "<N>'s friend", "her friend", "la sua amica") or as the assistant's. The user's own words keep it ("la mia
+  amica <N>": a human of his life who shares the name).
 THE REWRITE (home_place): moved to engine/memory/home_place.py behind memory.home_place (2026-12-07); re-exported.
 THE RULE (persons_rule, the prompt): the profile names, and the same two rules.
 """

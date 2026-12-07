@@ -1,17 +1,17 @@
 """
-The register of a message (TODO_PERSONALITY R15.2, register accommodation): deterministic style metrics of the
+The register of a message (R15.2, register accommodation): deterministic style metrics of the
 person's OWN words -- length, the formal or familiar address (Lei / tu, vous / tu, Sie / du, usted / tú, вы / ты,
 您 / 你, です・ます / plain), emoji, exclamation marks, a casual way of writing (no capital at the start, no final
-stop) and the language. Presence owns the reading of the user's words; the self (engine/assistant/personality/
-accommodation.py) keeps each person's baseline of these numbers and asks for a PARTIAL convergence. Pure: no I/O
-beyond the catalogs, no model; nothing of the text is kept, only these features.
+stop) and the language. Presence owns the reading of the user's words; a caller may keep each person's baseline of these
+numbers and ask for a PARTIAL convergence. Pure: no I/O beyond the catalogs, no model; nothing of the text is kept, only
+these features.
 
 SCIENCE: Communication Accommodation Theory (Giles, Coupland & Coupland 1991): people converge towards the style of
 the person they talk to, and a moderate convergence is liked while over-accommodation reads as patronising;
 Linguistic Style Matching (Ireland & Pennebaker 2010): the match is in function words and style, not in content.
 WHAT IS OURS: the cue lists of the address (marked English lists, each catalog's own forms, presence/cue_words.py),
 the script-first language guess (Cyrillic -> ru, or uk by its own letters and words, Greek -> el, kana -> ja,
-Hangul -> ko, Han -> zh, else the most common-word hits among the Latin languages), the thresholds of the self's line.
+Hangul -> ko, Han -> zh, else the most common-word hits among the Latin languages), the thresholds.
 """
 
 from __future__ import annotations

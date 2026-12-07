@@ -85,7 +85,7 @@ async def _sources(ffmpeg: str) -> list[list[str]]:
 
 async def capture(target: Path) -> Path:
     """Writes one sharp frame of the webcam to `target` (JPEG). Raises WebcamError with the reason. The webcam is
-    leased to this photo (lease.py): a reading of the self's senses in progress gives way first."""
+    leased to this photo (lease.py): a background reading in progress gives way first."""
     async with lease.user("camera"):
         return await _capture(target)
 

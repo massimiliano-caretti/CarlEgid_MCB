@@ -32,7 +32,7 @@ agent.evidence_ledger: {status: waiting for its A/B, item: "TODO.md I220 P1 f (v
 agent.task_ledger: {status: waiting for its A/B, item: "TODO.md I220 P1 g (persistent task state)", on_when: "L3 paired coding benchmark on long multi-requirement tasks (compactions included) shows fewer dropped requirements and no lower pass rate, at a negligible step cost"}
 agent.debug_experiment_gate: {status: waiting for its A/B, item: "TODO.md I220 P1 g (debugging as checkable steps)", on_when: "L3 paired benchmark on bug tasks shows fewer edits to the wrong subsystem and no lower pass rate"}
 agent.impasse_rule: {status: waiting for its A/B, item: "TODO_LIST item 158, I212 / R20.13 (owner 2026-12-01: failed commands, red test runs, rejected / undone edits; three identical repeats = impasse)", on_when: "L3 paired coding benchmark shows no lower pass rate and fewer steps (or time) spent on repeated failures"}
-memory.label_meanings: {status: waiting for its live check, item: TODO_PERSONALITY R25.7}
+memory.label_meanings: {status: waiting for its live check, item: R25.7 of the retired personality roadmap}
 
 server.light_lane: {status: waiting for its live check, item: TODO.md 3a / LAUNCH PLAN L2.2 (the CPU lane), on_when: L2's whole-request bench shows p90 of a light question with the GPU busy <= 3x its idle time}
 server.light_lane_beside: {status: waiting for its A/B, item: "TODO.md 3a / LAUNCH PLAN L2.2 (the beside lane: slot = a parallel slot of the busy model, needs OLLAMA_NUM_PARALLEL >= 2; model = a second small model, off by the owner's decision 2026-10-29)", on_when: "the concurrent scenario, three arms: off vs slot on Ollama with OLLAMA_NUM_PARALLEL=2 (KV doubled: the doctor's Light lane row) vs slot on llama-server with llamacpp.parallel 2 + llamacpp.kv_unified (one pool, context + light reserve): p90 latency of light questions while a long turn runs <= 3x their idle time, the long turn's generation tokens/s with the second slot busy within 10 % of it alone, and no reload of the busy model (log: no 'Context of ... raised' during a light turn)"}
@@ -84,9 +84,9 @@ _not_settings:
     result: learning_bench.CHOICE_VERDICT (0.85 vs 0.96 learning from every record)
     where: learning_bench._choices mode "fictive" (kept)
   - name: feeling of knowing before recall (R25.8)
-    what: a metamemory signal before searching her memories
+    what: a metamemory signal before searching CarlEgid's memories
     status: measured, not adopted
-    result: TODO_PERSONALITY R25.8 (the turn's single embedding already serves recall)
+    result: R25.8 of the retired personality roadmap (the turn's single embedding already serves recall)
     where: not built (dropped by its own rule)
 storage.chat_spaces:
   status: off by the owner's decision

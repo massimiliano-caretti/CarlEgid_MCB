@@ -83,7 +83,7 @@ def _person_of(settings, access: Access) -> dict:
                                                      "first_name": main.first_name, "last_name": main.last_name,
                                                      "gender": main.gender,
                                                      # the default portrait (assets/person-192.png) is the default
-                                                     # main person's (engine/core/legacy_ids.py), others get a shield
+                                                     # legacy profile's (engine/core/legacy_ids.py), others a shield
                                                      "default_portrait": main.id == persons.DEFAULT_MAIN}}
 
 

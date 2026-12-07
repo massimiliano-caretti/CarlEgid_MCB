@@ -108,8 +108,8 @@ class RecallMixin:
             self._recall_notes += 1
             self._trace.event("auto_recall", f"{len(note)} characters recalled", problem=False)
             # at the turn's start the recalled items go BEFORE the person's message: appended after it, a small
-            # model answered the old items instead of the request (live 2026-10-27: an old message of hers answered
-            # in place of "make me a statue as an STL file", her own sleep told as the person's)
+            # model answered the old items instead of the request (live 2026-10-27: an old message of its own answered
+            # in place of "make me a statue as an STL file")
             # Never after it: with nowhere to go before it, the note is left out (the model has recall_context)
             if first:
                 before = getattr(self._transcript, "add_step_note_before_request", None)

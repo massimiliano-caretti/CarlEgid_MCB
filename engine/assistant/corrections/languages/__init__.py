@@ -1,5 +1,5 @@
 """
-The persons' corrections in the other interface languages (TODO_LIST R28.5; the owner, 2026-11-10): Italian and
+The answer corrections in the other interface languages (TODO_LIST R28.5; the owner, 2026-11-10): Italian and
 English are written inside each check; French, Spanish, German, Portuguese, Russian, Chinese and Japanese have their
 words here, one module per language (fr.py ... ja.py), written by me and each waiting for a native reader's check
 (docs/review/R28.5-<code>.md, as R15.13). Until that check a language is OFF: agent.correction_languages lists
@@ -18,13 +18,14 @@ the languages switched on, none by default, so every check reads exactly what it
 
 What the words of a module are (one key, one cue list: phrases.py's notation):
   formal_you, illness, heat_body, machine_body, ending, name_talk    a sentence of that kind (talk.py)
-  introduced      introducing herself again; with her friend's name after it, "wrong_name"
-  denied, charged a denial or an apology nobody asked for ("unasked"), unless her friend's last line charged her
-  note_reply      a rewritten line that answers its correction instead of her friend (dropped, as in Italian)
-  attributed, attributed_after, attributed_framed    words put in her friend's mouth ("misquote": their content
-                  must be in what the friend said); framed = a pattern whose group 1 is the content (German "du hast
+  introduced      introducing itself again; with the other speaker's name after it, "wrong_name"
+  denied, charged a denial or an apology nobody asked for ("unasked"), unless the other's last line charged it
+  note_reply      a rewritten line that answers its correction instead of the other speaker (dropped, as in
+                  Italian)
+  attributed, attributed_after, attributed_framed    words put in the other's mouth ("misquote": their content
+                  must be in what the other said); framed = a pattern whose group 1 is the content (German "du hast
                   ... erwähnt")
-  ask_back, asked the chat's deflection check; heard_nothing: the chat's denial of what her senses registered
+  ask_back, asked the chat's deflection check; heard_nothing: the chat's denial of what its sensors registered
 EXCEPT holds what a cue list must not catch ("mourir de rire"), NOTES the notes whose English examples are Italian
 (formal_you, heat_body), STOP the common words a quotation's content leaves out, EXAMPLES and KEEP the invented
 sentences of the tests and sheets (CONTEXT: the talk they are said in), REMARKS a word to the native reader.

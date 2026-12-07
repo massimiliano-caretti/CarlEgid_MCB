@@ -1,12 +1,12 @@
 """
 A message of the person that no answer ever reached, carried into the next personal turn's note.
 
-Live 2026-11-24 00:20-00:32 (the owner's chat in the main person's space, on the model he picked): his 00:19 message
+Live 2026-11-24 00:20-00:32 (the owner's chat with CarlEgid, on the model he picked): his 00:19 message
 was answered, the answer held non-words and was withdrawn for its one rewrite, and his goodnight at 00:32 interrupted
 the rewrite: nothing was saved, and the next answer, with both messages in its history, answered only the goodnight.
 The history alone does not say that an answer was lost; the note does.
 
-  for_turn(store, conversation_id, message)   in a personal turn: the person's messages since her last answer other
+  for_turn(store, conversation_id, message)   in a personal turn: the person's messages since the last answer other
       than this one (store.last_turns, a few rows), quoted; "" when there are none. Each is to be answered in this
       reply too, together with the latest. The model the person picked for the chat is never changed here.
 """
@@ -25,7 +25,7 @@ NOTE = ("[System note] Your answer to an earlier message of the person never rea
 
 
 def unanswered(rows: list[tuple[str, str]], message: str) -> list[str]:
-    """The person's messages after her last answer (rows: (role, text), oldest first), this one left out."""
+    """The person's messages after the last answer (rows: (role, text), oldest first), this one left out."""
     from engine.assistant.language.latest_turn import plain
 
     his: list[str] = []

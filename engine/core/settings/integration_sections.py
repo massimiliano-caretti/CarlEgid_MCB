@@ -304,14 +304,14 @@ class AvatarPhotoSection:                      # engine/integrations/avatar_phot
     storage_dir: str = ""                      # its 3D state; "" = the media folder's avatar/heads
     head_3d: str = ""                          # a saved 3D head loaded read-only into it (the 3D button)
     embed_path: str = "/embed"
-    mode: str = "2d"                           # "2d" the animated photograph, "3d" her head
+    mode: str = "2d"                           # "2d" the animated photograph, "3d" the 3D head
     gaze: str = "ahead"                        # "ahead", "pointer" or "face" (the speaker's face, webcam)
     photo: str = ""                            # the configured frontal photograph (empty: the avatar app's own portrait)
-    visemes: bool = True                       # the lips' shapes of what she says (lipsync/); false = loudness only
+    visemes: bool = True                       # the lips' shapes of what is said (lipsync/); false = loudness only
     visemes_aligned: bool = False              # ...also for voices without phoneme timings (the saved voices)
-    lipsync_lead_s: float = 0.03               # her mouth's track this much earlier (request + picture latency)
-    carlegid_photo: str = "~/facce di CarlEgid/1_frontale.png"   # CarlEgid's own face, shown with her self off
-    carlegid_head_3d: str = ""                 # his saved 3D head; "" = <storage_dir>/carlegid_head.npz if built
+    lipsync_lead_s: float = 0.03               # the mouth's track this much earlier (request + picture latency)
+    carlegid_photo: str = "~/facce di CarlEgid/1_frontale.png"   # CarlEgid's own face
+    carlegid_head_3d: str = ""                 # CarlEgid's saved 3D head; "" = <storage_dir>/carlegid_head.npz if built
 
 
 @dataclass

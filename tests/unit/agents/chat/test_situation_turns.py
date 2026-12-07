@@ -1,5 +1,5 @@
 """
-The situation model through the real ChatRunner (TODO_PERSONALITY R15.1; engine/agents/virtual_context/situation.py,
+The situation model through the real ChatRunner (R15.1; engine/agents/virtual_context/situation.py,
 transcripts.prepare_summary, turn_phases/context.py; virtual_context.situation_model, off by default), with a fake model
 and a FAKE SUMMARISER THAT DROPS the key fact, as the product's qwen3.5:4b summary did in the Wave 0 pilot
 (2026-10-19: a 466-turn chat, the sister's wedding date and place told at the start were lost, the model answered

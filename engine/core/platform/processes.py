@@ -20,7 +20,7 @@ running, sometimes for hours, holding CPU / GPU. This module closes that gap:
   tracked()      registers a Popen the caller manages itself (archive extraction watched for its size).
 
 Async code that starts programs directly uses engine/tools/code/execution.run_process, which already kills the tree on
-timeout and cancellation; code with its own asyncio subprocess (the cameras' ffmpeg, the self's senses) starts it in
+timeout and cancellation; code with its own asyncio subprocess (the cameras' ffmpeg) starts it in
 its own session (new_session_options) and ends it with terminate_process_group() on a timeout or a cancellation
 (shielded, then the cancellation re-raised).
 """

@@ -1,23 +1,21 @@
 """
-Her own name spoken of as someone else's (agent.answer_own_name_check).
+CarlEgid's own name spoken of as someone else's (agent.answer_own_name_check).
 
-Live 2026-11-05 (lfm2.5:8b), asked by her own name what she thought of him and of herself, she answered as if he
-wanted to understand "me e <her name>" better. She IS that name: the "te stessa" of the question became a third
-person and her "me" became his. The talks with her friend had the rule
-(talk_voice self_third, "Forse CarlEgid lo apprezzerebbe"); the chat answers did not.
+Live 2026-11-05 (lfm2.5:8b), asked by its own name what it thought of him and of itself, the answer read as if he
+wanted to understand "me e <N>" better. CarlEgid IS that name: the "te stessa" of the question became a third person
+and its "me" became his.
 
-THE RULE (rules only, every name the person has: persons.name of the main person): a sentence of the answer names her
-as a third person --
+THE RULE (rules only, every name the Entity has: persons.name): a sentence of the answer names CarlEgid as a third
+person --
   - after a preposition or a conjunction with a pronoun: "di <N>", "con <N>", "a <N>", "me e <N>", "tu ed <N>",
-    "about <N>", "you and <N>" (<N>: her name);
+    "about <N>", "you and <N>" (<N>: its name);
   - as the subject of a verb: "<N> è stanca", "<N> pensa", "<N> has";
-never her name said as hers ("sono <N>", "mi chiamo <N>", "io, <N>", "I am <N>"), a vocative ("<N>, ..."), a quote,
-a path or a file name ("<N>_001.png"), nor the title of a work of hers ("l'autoritratto di <N>": WORK). Measured on
-her 893 saved answers: 6 hits, 5 of them titles of her self-portraits (now WORK), 1 the live case. One rewrite.
-Live 2026-11-17 14:03: "In sintesi, cosa direbbe <N>?" in her answer -- the verb BEFORE the name (ASKED_OF: "cosa
+never its name said as its own ("sono <N>", "mi chiamo <N>", "io, <N>", "I am <N>"), a vocative ("<N>, ..."), a
+quote, a path or a file name ("<N>_001.png"), nor the title of a work ("l'autoritratto di <N>": WORK). Measured on
+its 893 saved answers: 6 hits, 5 of them titles of generated portraits (now WORK), 1 the live case. One rewrite.
+Live 2026-11-17 14:03: "In sintesi, cosa direbbe <N>?" in its answer -- the verb BEFORE the name (ASKED_OF: "cosa
 direbbe / ne pensa <N>", "secondo <N>", "what would <N>") and conditionals or "si sente" after it are caught too
-(talk_voice self_third widened the same way in G:001.0338). Measured on her 1686 saved answers: 2 hits, the case of
-11-05 and this one.
+(widened in G:001.0338). Measured on its 1686 saved answers: 2 hits, the case of 11-05 and this one.
 """
 
 from __future__ import annotations
@@ -29,7 +27,7 @@ from typing import Any
 VERBS = (r"(?:ha|è|e'|sta|stava|aveva|era|dice|diceva|vuole|voleva|parla|pensa|sa|sente|prova|vive|legge|ama|"
          r"preferisce|crede|fa|può|ricorda|vede|osserva|[a-zà-ù]{2,}rebbe(?:ro)?|si\s+[a-zà-ù]{3,}|ti\s+\w+|mi\s+\w+|"
          r"is|has|was|thinks|feels|says|said|wants|likes|loves|can|would|could)")
-# the verb BEFORE her name, in a question or a quote of hers (live 2026-11-17: "In sintesi, cosa direbbe <N>?"):
+# the verb BEFORE its name, in a question or a quote of its own (live 2026-11-17: "In sintesi, cosa direbbe <N>?"):
 # "cosa ne pensa <N>", "che direbbe <N>", "secondo <N>", "what would <N> say", "according to <N>"
 ASKED_OF = (r"(?:(?:cosa|che|come|quello\s+che|ecco\s+cosa)\s+(?:ne\s+)?(?:[a-zà-ù]{2,}rebbe|dice|pensa|sa|farebbe|"
             r"consiglia|sceglie|direbbe)|secondo|according\s+to|what\s+would|what\s+does|how\s+would)\s+")
@@ -73,8 +71,8 @@ def third_person(text: str, name: str) -> list[str]:
     return found
 
 
-# Live 2026-11-05: asked her name and then his, she gave neither (she said she had never recorded his name, with his
-# name in her memory): a fact the system knows for sure
+# Live 2026-11-05: asked its name and then his, the answers gave neither (they said his name was never recorded,
+# with his name in the memory): a fact the system knows for sure
 HER_NAME_ASKED = re.compile(r"\b(?:come\s+ti\s+chiami|il\s+tuo\s+nome|qual\s+[èe]\s+il\s+tuo\s+nome|chi\s+sei|"
                             r"what(?:'s|\s+is)\s+your\s+name|who\s+are\s+you)\b", re.IGNORECASE)
 HIS_NAME_ASKED = re.compile(r"\b(?:come\s+mi\s+chiamo|il\s+mio\s+nome|qual\s+[èe]\s+il\s+mio\s+nome|chi\s+sono\s+io|"
@@ -85,12 +83,12 @@ HIS_NAME_NOTE = ("[System note] Your answer says or implies you do not know the 
                  "{owner} (your long-term memory). Never say you do not know it; answer their message again.")
 
 
-# Live 2026-11-05: asked about her friend, she said she did not know his name (his name in her memory)
+# Live 2026-11-05: an answer said it did not know the person's name (his name in the memory)
 DENIES_HIS_NAME = re.compile(r"\bnon\s+(?:conosco|so|ricordo)\s+(?:ancora\s+)?(?:il\s+)?(?:tuo\s+)?nome|\bnon\s+ho\s+(?:mai\s+)?"
                              r"registrato\s+(?:il\s+)?tuo\s+nome|\btuo\s+nome\s+personale|\bdon'?t\s+know\s+your\s+name",
                              re.IGNORECASE)
-# Live 2026-11-05 19:44: "parlami di te, di come ti vedi" got "<her friend> mi vede come una persona gentile...": asked
-# about HER, the answer opens on someone else (measured: 8 such questions in her chats, 1 hit, that one)
+# Live 2026-11-05 19:44: "parlami di te, di come ti vedi" got "<another name> mi vede come una persona gentile...":
+# asked about CarlEgid, the answer opens on someone else (measured: 8 such questions in its chats, 1 hit, that one)
 ABOUT_HER = re.compile(r"\b(?:(?:parlami|raccontami|dimmi)\s+(?:un\s+po[\s']*)?di\s+te|come\s+ti\s+vedi|chi\s+sei|"
                        r"cosa\s+pensi\s+di\s+te|descriviti|tell\s+me\s+about\s+yourself|who\s+are\s+you)\b", re.IGNORECASE)
 OPENING_NAME = re.compile(r"^\W*([A-ZÀ-Ý][a-zà-ÿ]{2,})\s+(?:mi|ti|è|ha|dice|pensa|vede|sa|is|has|says|thinks|sees)\b")
@@ -100,7 +98,7 @@ ABOUT_HER_NOTE = ("[System note] The person asked about YOU, and your answer ope
 
 
 def opens_on_another(answer: str, request: str, own: str) -> str:
-    """The other person the answer opens on, when the person asked about her ("" otherwise)."""
+    """The other person the answer opens on, when the person asked about CarlEgid ("" otherwise)."""
     if not ABOUT_HER.search(request or ""):
         return ""
     found = OPENING_NAME.match((answer or "").strip())

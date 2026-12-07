@@ -158,7 +158,7 @@ def _files(data: Path, ids: list[str]) -> list[str]:
 
 
 def _stores(database: Any, data: Path, ids: list[str]) -> list[str]:
-    """Every other SQLite file of the data folder (a domain's own store, the self's mind), read only."""
+    """Every other SQLite file of the data folder (a domain's own store, a legacy store), read only."""
     try:
         with database.transaction() as conn:                     # searched as rows already
             engine_files = {os.path.realpath(row[2]) for row in conn.execute("PRAGMA database_list") if row[2]}

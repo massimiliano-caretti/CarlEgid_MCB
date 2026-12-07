@@ -2,7 +2,7 @@
 An announced work that is not there (agent.deliver_announced, like loop/capability_check.py; the owner's fix B of
 2026-10-18).
 
-Found live (2026-10-18): the final answer presented a complete poem she said she had written herself and went on
+Found live (2026-10-18): the final answer presented a complete poem it said it had written itself and went on
 about the temperature; no poem was in it and the card the tool showed held only a
 one-line summary, so the owner never saw the poem. Before a final answer closes the turn, this module looks for that
 deterministically (no model call):
@@ -160,7 +160,7 @@ def missing_files(text: str) -> list[str]:
 
 def _shown_embeds(loop: Any, text: str) -> bool:
     """An embedded image the person sees: a served URL, or a local file this turn showed with its tool (the interface
-    serves a local path only when it is a registered file of the chat: her self-portrait linked in Markdown never
+    serves a local path only when it is a registered file of the chat: a generated portrait linked in Markdown never
     appeared, live 2026-11-05 15:43)."""
     shown = {str(item.get("path") or "") for item in getattr(loop, "produced_files", []) or [] if isinstance(item, dict)}
     files = getattr(getattr(loop, "_services", None), "files", None)

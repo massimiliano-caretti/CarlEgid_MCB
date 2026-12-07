@@ -8,7 +8,7 @@ offered bioinformatics, chemistry, mlresearch in that order: bioinformatics was 
 
   without context   mentions, files, named, topics, triggers (more distinct triggers first), similarity, as before
   with context      the offers the request ITSELF supports first, in that same order; then the ones only the context
-                    supports, by their trigger hits in the context (a topic word of her own answer is one weak hint)
+                    supports, by their trigger hits in the context (a topic word of the last answer is one weak hint)
 """
 
 from __future__ import annotations

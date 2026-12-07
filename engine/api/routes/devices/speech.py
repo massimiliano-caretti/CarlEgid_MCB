@@ -4,14 +4,14 @@ Speech routes: transcription from the microphone and speech synthesis of the ans
 Per-chat speech override ("speak slower / faster / shorter", engine/assistant/speech/speech_override.py):
   POST /override      applies a command to a chat of the user and returns the new override
   /synthesize with the chat's id reads at the chat's speed (no override = the persona's speed, as before)
-Her pace chosen by the listener (engine/assistant/speech/voice_tempo.py): GET / POST /tempo, applied on top of every
-reading of /synthesize (a saved voice's clip time-stretched); a preview with explicit values is never changed.
-With her animated photograph's visemes on (integrations.avatar_photo.visemes, owner only), /synthesize also keeps the
-clip for her mouth (engine/integrations/lipsync/store.py; a Kokoro voice tells its phonemes' timings too).
+The reading pace chosen by the listener (engine/assistant/speech/voice_tempo.py): GET / POST /tempo, applied on top of
+every reading of /synthesize (a saved voice's clip time-stretched); a preview with explicit values is never changed.
+With the avatar photograph's visemes on (integrations.avatar_photo.visemes, owner only), /synthesize also keeps the
+clip for the avatar's mouth (engine/integrations/lipsync/store.py; a Kokoro voice tells its phonemes' timings too).
 The pronunciation dictionary (UNS-24, engine/assistant/speech/pronunciation.py) applies to every reading: the shared
 entries and the reader's own; `pronunciation` carries the editor's unsaved entries for its "listen".
 Speaker "carlegid" asks for the Entity's own voice (speech.carlegid_voice, engine/assistant/speech/answering_voice.py;
-his companion window for VS Code, interface/companion.html), unless the persona has a voice of its own; any other
+the companion window for VS Code, interface/companion.html), unless the persona has a voice of its own; any other
 reading uses the persona's or the requested voice.
 
 Dictation for coding: /transcribe with the chat's conversation_id fixes the text to the user's custom words and, in a
@@ -60,12 +60,12 @@ class SynthesisRequest(BaseModel):
     pitch: float | None = None
     expressiveness: float | None = None
     conversation_id: str | None = None  # the chat being read: its speech override applies (speech_override.py)
-    speaker: str | None = None          # "carlegid": CarlEgid's own voice whatever the self (his companion window)
+    speaker: str | None = None          # "carlegid": CarlEgid's own voice (the companion window)
     pronunciation: dict | None = None   # the dictionary editor's unsaved entries {scope, entries} (its "listen")
 
 
 class TempoRequest(BaseModel):
-    tempo: float                        # her pace, 0.5-2.0 (1 = natural)
+    tempo: float                        # the reading pace, 0.5-2.0 (1 = natural)
 
 
 class OverrideRequest(BaseModel):
@@ -161,7 +161,7 @@ async def synthesize(body: SynthesisRequest, user_id: str | None = Depends(curre
 
 
 def _for_lips(settings, wav: bytes, text: str, language: str | None) -> None:
-    """Her clip kept for the avatar's mouth (engine/integrations/lipsync/store.py: its track built meanwhile); a
+    """The clip kept for the avatar's mouth (engine/integrations/lipsync/store.py: its track built meanwhile); a
     voice that does not tell its phonemes' timings only with visemes_aligned on (the text aligned to the audio)."""
     from engine.integrations.lipsync import store
 

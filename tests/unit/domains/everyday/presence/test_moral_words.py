@@ -1,5 +1,5 @@
 """
-Presence's reading of the sides of a moral trade-off (TODO_PERSONALITY R15.11; engine/domains/everyday/presence/
+Presence's reading of the sides of a moral trade-off (R15.11; engine/domains/everyday/presence/
 moral_words.py; the self's casebook is tested in tests/unit/assistant/personality/test_selfmoral_cases.py): each
 paradigm dilemma named and asked in the nine languages, "what would you do?" told apart, everyday sentences per
 language that name no dilemma or ask nothing, and every catalog translating every list.

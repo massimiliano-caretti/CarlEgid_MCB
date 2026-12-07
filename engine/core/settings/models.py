@@ -22,7 +22,7 @@ class OllamaSettings:
     num_ctx: int = 16384                # context when the adaptive window cannot decide (model size unknown)
     keep_alive: str = "30m"             # how long Ollama keeps a model loaded after the last request
     # A turn that starts after keep_alive since the chat's last request (the model was unloaded: the whole prompt is
-    # re-read anyway) drops the past turns' notes, with their old time, her old state and old memories, at no cost
+    # re-read anyway) drops the past turns' notes, with their old time, state and memories, at no cost
     # (engine/llm/context/context_builder/window.drop_cold_notes). false = they stay until a compaction (as before)
     cold_drops_past_notes: bool = False
     # latest_note_only (the owner, 2026-11-05): EVERY turn drops the past turns' notes, not only a cold one. Measured

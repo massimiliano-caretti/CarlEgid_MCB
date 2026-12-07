@@ -161,7 +161,7 @@ class ConversationStorage(SettingsView, Protocol):
 @runtime_checkable
 class MemoryKnowledge(SettingsView, Protocol):
     """What the assistant remembers and knows: the memories, instructions, recall, knowledge index, skills, and what
-    she learned from the user's labels (the kind of a turn, the agent gate's misses)."""
+    it learned from the user's labels (the kind of a turn, the agent gate's misses)."""
     working_memory: WorkingMemory
     investigations: Investigations
     short_term_memory: ShortTermMemory
@@ -253,8 +253,8 @@ class AgentCatalogue(SettingsView, Protocol):
 
 @runtime_checkable
 class Presence(Scheduling, Protocol):
-    """The person's here and now: her day (the diary), her last activity and nudges, the running batch jobs, the
-    live workout session, where she is (the location) and what to pick up again, with her time (scheduler,
+    """The user's here and now: the day (the diary), the last activity and nudges, the running batch jobs, the
+    live workout session, where the user is (the location) and what to pick up again, with the time (scheduler,
     calendar)."""
     location: LocationAwareness
     presence_diary: DiaryStore | None
@@ -321,7 +321,7 @@ class ModelTools(ModelAccess, ToolCatalogue, Protocol):
 
 @runtime_checkable
 class ChatMemory(ConversationStorage, MemoryKnowledge, Protocol):
-    """A chat and what she remembers: proposal cards on the last answer, the user's actions, the archive."""
+    """A chat and what CarlEgid remembers: proposal cards on the last answer, the user's actions, the archive."""
 
 
 @runtime_checkable
@@ -336,7 +336,7 @@ class ChatContext(ConversationStorage, ModelAccess, MemoryKnowledge, Protocol):
 
 @runtime_checkable
 class ChatAgenda(ConversationStorage, MemoryKnowledge, Scheduling, Protocol):
-    """A chat, her memories and her time: work in progress, due reminders, the calendar, the interrupted turns."""
+    """A chat, the memories and the time: work in progress, due reminders, the calendar, the interrupted turns."""
 
 
 @runtime_checkable
@@ -371,7 +371,7 @@ class GateTurn(ChatAgenda, ModelAccess, AgentCatalogue, Protocol):
 
 @runtime_checkable
 class TurnReview(ConversationStorage, MemoryKnowledge, PermissionsSandbox, Protocol):
-    """A chat, her memories and the sandbox: the delivery report of a turn (its plan, its changes and their undo)."""
+    """A chat, the memories and the sandbox: the delivery report of a turn (its plan, its changes and their undo)."""
 
 
 @runtime_checkable
@@ -414,7 +414,8 @@ class ChannelBridges(Channels, ChannelChats, Protocol):
 
 @runtime_checkable
 class ModelMemory(ModelAccess, MemoryKnowledge, Protocol):
-    """The models and what she remembers: the user's actions, detected in what he writes and kept up to date."""
+    """The models and what CarlEgid remembers: the user's actions, detected in what the user writes and kept up to
+    date."""
 
 
 @runtime_checkable
@@ -477,7 +478,8 @@ class SandboxMedia(PermissionsSandbox, MediaBackends, Protocol):
 
 @runtime_checkable
 class ChatPresence(ConversationStorage, PresenceMemory, Protocol):
-    """A chat, her memories and the person's day: what she read in the browser, the cards of work to pick up again."""
+    """A chat, the memories and the user's day: what the user read in the browser, the cards of work to pick up
+    again."""
 
 
 @runtime_checkable
@@ -488,7 +490,7 @@ class FeedbackTurn(ChatPresence, Protocol):
 @runtime_checkable
 class UnattendedRun(ChatPresence, ToolCatalogue, PermissionsSandbox, Protocol):
     """Work started outside the chat page (an automation, its trigger or test, a reproduction run, a question asked
-    from the browser): the chat, her memories and her day, the tools and the sandbox they run in."""
+    from the browser): the chat, the memories and the user's day, the tools and the sandbox they run in."""
 
 
 @runtime_checkable

@@ -57,8 +57,8 @@ def user_section(ctx: Any) -> str:
                 f"{gender_line(ctx) or UNKNOWN_GENDER} The long-term memory and the instructions below are THEIRS "
                 "(personal).")
     if not ctx.restricted:
-        # live 2026-11-05 18:58: the owner at his own computer, not signed in, was told to her as a "Guest user" and
-        # asked his own name, she said she had never recorded it, with his name in her memory
+        # live 2026-11-05 18:58: the owner at his own computer, not signed in, was presented as a "Guest user" and,
+        # asked his own name, the answer said it had never been recorded, with his name in the memory
         name = owner_name(ctx.memory_index)
         named = f": {name}. {SPARING.rstrip('.')}" if name else \
             " (their name, when they told it, is in the long-term memory)"

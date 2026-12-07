@@ -1,9 +1,12 @@
 """
 The cheap checks on a chat answer that share ONE rewrite (final_rewrites.py): the parts of a multi-part question
 (multi_part.py), the owner's sentence given back (owner_echo.py), non-words (non_words.py), deeds in the world told
-as hers (own_deeds.py), his people with the wrong name (kin_names.py), a table to a question about her
-(personal_table.py), the person set against someone answered as her (person_swap.py), English words left in an
-Italian answer (stray_english.py), a rewrite that changes the person's numbers or voice (rewrite_fidelity.py), the formal Lei to the person she calls tu (formal_you.py), her gender denied (gender_agreement.gender_denied), Italian slips a dictionary cannot see (grammar_slips.py). First hit wins; a second answer is saved whatever it holds.
+as CarlEgid's own (own_deeds.py), the person's people with the wrong name (kin_names.py), a table to a question about
+CarlEgid (personal_table.py), the person set against someone answered as CarlEgid (person_swap.py), English words
+left in an Italian answer (stray_english.py), a rewrite that changes the person's numbers or voice
+(rewrite_fidelity.py), the formal Lei to a person always called tu (formal_you.py), its grammatical gender denied
+(gender_agreement.gender_denied), Italian slips a dictionary cannot see (grammar_slips.py). First hit wins; a second
+answer is saved whatever it holds.
 """
 
 from __future__ import annotations

@@ -37,7 +37,7 @@ The checks are the loop's existing one-per-turn reminders, in their order:
   delivery     an announced work that is not there (delivery_check.note)
   reading      a phrase with two readings recorded by the Intent Contract, acted on and never said: one rewrite
                asking for the line (reading_line.py, agent.readings)
-  one gate     a part of the question left out, her gender denied, the person's sentence given back, non-words: the
+  one gate     a part of the question left out, its gender denied, the person's sentence given back, non-words: the
                first hit, one rewrite for all of them (answer_gates.py)
   artifact     an artifact asked for by name, an answer with no artifact_publish and nothing CarlEgid can publish
                from it (answer_fallback.reminder): one reminder with the call to make
@@ -146,9 +146,9 @@ async def _live_demand(loop: Any, turn: Any, message_id: str) -> tuple[bool, str
 async def announced_first(loop: Any, turn: Any, message_id: str) -> tuple[bool, str]:
     """
     An answer that announces a tool step it never made, when CarlEgid can tell which tool: the call is made at the
-    next step (harness_announced.py). Run BEFORE the self-claim check (live 2026-10-24: "Attivo ora le ricerche per
-    aggiornare la previsione meteo" was taken for a false claim and rewritten "without it": she then apologised
-    instead of reading the weather). (True, id): withdrawn, the call scheduled; (False, id): nothing done.
+    next step (harness_announced.py). Run BEFORE the other claim checks (live 2026-10-24: "Attivo ora le ricerche
+    per aggiornare la previsione meteo" was taken for a false claim and rewritten "without it": the answer then
+    apologised instead of reading the weather). (True, id): withdrawn, the call scheduled; (False, id): nothing done.
     """
     from engine.agents.loop.common import announced_step
     from engine.agents.loop.harness_announced import schedule as run_announced, schedule_requested
@@ -172,7 +172,7 @@ async def announced_first(loop: Any, turn: Any, message_id: str) -> tuple[bool, 
     if loop._nudge_used or turn.done_reason == "length":
         return False, message_id
     from engine.agents.loop.offer_assent import schedule as run_offered
-    if run_offered(loop):                                # "si" to her offer of the weather, and she talked instead
+    if run_offered(loop):                                # "si" to an offer of the weather, then talk instead
         loop._nudge_used = True
         turn_cost.mark(loop, "offer_assent")
         if loop._config.stream_to_user:

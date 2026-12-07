@@ -206,7 +206,7 @@ async def background_startup(services: "EngineServices", app=None) -> None:
     async def aligned_voices() -> str:
         from engine.integrations import avatar_photo
         tts = getattr(services, "tts", None)
-        if tts is not None and avatar_photo.visemes_on(services.settings):   # her lips: the Piper copies made ahead
+        if tts is not None and avatar_photo.visemes_on(services.settings):   # lips: the Piper copies made ahead
             await asyncio.to_thread(tts.prepare_aligned)   # only starts its own low-priority thread
         return ""
 

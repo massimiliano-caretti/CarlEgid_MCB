@@ -37,7 +37,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 DEFAULT_OUT = ROOT / "data" / "training" / "tuning.json"
 CarlEgid = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")      # TLS or not, as server.tls set it
-WORRY_HEADROOM_C, FEAR_HEADROOM_C = 5, 2          # engine/assistant/personality/reflexes.py HEAT_HEADROOM_C
+WORRY_HEADROOM_C, FEAR_HEADROOM_C = 5, 2          # as the retired personality runtime's HEAT_HEADROOM_C
 WAIT_S, MAX_WAIT_S = 15, 1800
 OPTIMIZERS = ("adamw", "8bit", "paged_8bit")     # lora_bench_child.py --optimizer
 ALLOCATORS = ("expandable", "default")

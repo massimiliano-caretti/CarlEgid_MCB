@@ -1,13 +1,13 @@
 """
 English words left inside an Italian answer (agent.answer_stray_english_check).
 
-Live 2026-11-03 (lfm2.5:8b): an Italian sentence about her friend's company ended with "io resto steady". The
+Live 2026-11-03 (lfm2.5:8b): an Italian sentence about a friend's company ended with "io resto steady". The
 words technical Italian borrows (chat, script, web, feedback, pipeline...) are Italian too, so no dictionary can
 tell them: WORDS holds only English words Italian never borrows - function words, feelings, states, everyday
 adverbs. A hit is a lone one: a word of WORDS, lower case, not joined by a hyphen ("production-ready"), outside
 quotes, code, links, formulas and brackets, in a line of an answer that is clearly Italian, gets one rewrite naming
 the words. Measured over the 742 Italian answers of the chats: 2 hits, that one and an "is" inside a broken sentence. "night" and "last" since
-the owner's chat of 12 November ("solo 5 ore last night"): over her 1093 answers they add that one hit, no other.
+the owner's chat of 12 November ("solo 5 ore last night"): over its 1093 answers they add that one hit, no other.
 """
 
 from __future__ import annotations

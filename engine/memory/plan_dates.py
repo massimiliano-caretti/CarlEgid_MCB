@@ -2,11 +2,12 @@
 Dated plans in the long-term memory (memory.plan_dates): a plan keeps its dates and is never the present before it
 starts.
 
-Live 2026-11-24, the owner's chat with his main person: she asked "what do you have planned today at <a university>?"
-and how his work "in <a city>" was going. His memories held that stay as a plan, three months a few months away, but
-one memory said "The user conducts research at <the university>": a plan stored as a present fact, written from HER
-question of 17/11 (he had not named the place in that message), and the memory index showed only the descriptions,
-none of which carried the dates. A second memory of the plan kept its topic but not its dates in the description.
+Live 2026-11-24, the owner's chat: the assistant asked "what do you have planned today at <a university>?" and how
+his work "in <a city>" was going. His memories held that stay as a plan, three months a few months away, but one
+memory said "The user conducts research at <the university>": a plan stored as a present fact, written from the
+ASSISTANT's question of 17/11 (he had not named the place in that message), and the memory index showed only the
+descriptions, none of which carried the dates. A second memory of the plan kept its topic but not its dates in the
+description.
 
   PLAN_RULE              the extraction prompt's rule: every date or period the user gave stays in the description
                          and the content, a plan is written as a plan, only the user's own words become facts
@@ -23,7 +24,7 @@ none of which carried the dates. A second memory of the plan kept its topic but 
                          the message holding a date after today shares two words (or one name) with an item that
                          writes no date; restore(item, dates, today) writes them back, in description and content
   names_from_answer(item, user_text, assistant_text)  why an item is the assistant's words, not the user's: names it
-                         holds (capitalised, four letters or more) that only the assistant's text says, a name she
+                         holds (capitalised, four letters or more) that only the assistant's text says, a name it
                          calls the person by aside ("" otherwise; a short reply of the user, a confirmation, keeps the
                          rule out)
   SUPERSEDED             the mark of a memory a plan made wrong (engine/maintenance/plan_memories.py): such a memory is
@@ -60,7 +61,7 @@ STOP = {"user", "utente", "the", "that", "this", "with", "from", "will", "sarà"
         "alla", "sono", "anche", "come", "dove", "quando", "how", "apply"}
 STEM = 5
 SHORT_REPLY_WORDS = 8
-# a name said to the person ("Max, ...", "..., Max!"): how she addresses him, never a fact she gave
+# a name said to the person ("Max, ...", "..., Max!"): how the assistant addresses them, never a fact it gave
 VOCATIVE = re.compile(r"(?:^|(?<=[.!?\n])\s*|,\s*)[A-ZÀ-Ý][^\W\d_]{3,}(?=\s*[,!?.])")
 SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 

@@ -1,20 +1,20 @@
 """
-A shared lease of THIS computer's webcam and microphone between the user's features and the self's senses
-(TODO_PERSONALITY R11.14; docs/PERSONALITY_RUNTIME_REVIEW_2026-10-13.md 4.G). One process-wide table, no I/O.
+A shared lease of THIS computer's webcam and microphone between the user's features and background readings
+(run_as_self). One process-wide table, no I/O.
 
   the user's features   always get the device: `async with lease.user("camera")` around a capture (the engine's
                         webcam photo, local_webcam.capture), or hold(device, holder, ttl_s) / release(device,
                         holder) for something long (a meeting recording: renewed by each chunk, so a recording that
-                        is abandoned without its end frees the device by itself after ttl_s). A reading of the self
+                        is abandoned without its end frees the device by itself after ttl_s). A background reading
                         in progress on that device is CANCELLED first (its ffmpeg killed and reaped by the capture's
                         own cancellation path) and waited for at most PREEMPT_WAIT_S: the user never waits longer
-                        and never gets "busy" because of the self.
-  the self's senses     `run_as_self(device, coroutine)`: while a user's feature holds the device the coroutine is
+                        and never gets "busy" because of a background reading.
+  background readings   `run_as_self(device, coroutine)`: while a user's feature holds the device the coroutine is
                         not started at all (DeviceBusy: the channel's health says "busy", its backoff applies, no
                         ffmpeg is spawned); else it runs as the device's self holder, cancellable by a user's feature
                         (DeviceBusy too: it gave way).
-Only the self's senses check the lease, and only with personality.perception.device_lease on: off, the self behaves
-exactly as before and the user's features are unchanged (holding a lease nobody checks costs nothing).
+Only background readings check the lease; the user's features are unchanged (holding a lease nobody checks costs
+nothing).
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Awaitable
 
 DEVICES = ("camera", "microphone")
-PREEMPT_WAIT_S = 3.0          # a user's feature waits at most this long for a reading of the self to give way
+PREEMPT_WAIT_S = 3.0          # a user's feature waits at most this long for a background reading to give way
 
 _holds: dict[str, dict[str, float | None]] = {name: {} for name in DEVICES}   # device -> holder -> expiry (None: held)
 _self: dict[str, dict[str, Any]] = {}                                           # device -> {"task", "preempted"}
@@ -33,7 +33,7 @@ _seq = 0
 
 
 class DeviceBusy(RuntimeError):
-    """The device is used by one of the user's features: the self skips this reading."""
+    """The device is used by one of the user's features: the background reading is skipped."""
 
 
 def _clean(device: str, now: float | None = None) -> dict:
@@ -54,7 +54,7 @@ def holders(device: str) -> list[str]:
 
 
 def _give_way(device: str) -> asyncio.Task | None:
-    """A reading of the self on the device is told to give way (cancelled); its task, to wait for, or None."""
+    """A background reading on the device is told to give way (cancelled); its task, to wait for, or None."""
     found = _self.get(device)
     task = (found or {}).get("task")
     if task is None or task.done():
@@ -66,13 +66,13 @@ def _give_way(device: str) -> asyncio.Task | None:
 
 def hold(device: str, holder: str, ttl_s: float | None = None) -> None:
     """A user's feature takes the device (again: renewed) without waiting (a sync caller: a recording's start or
-    chunk); `ttl_s` = the hold lapses by itself unless renewed. A reading of the self in progress is cancelled."""
+    chunk); `ttl_s` = the hold lapses by itself unless renewed. A background reading in progress is cancelled."""
     _clean(device)[holder] = None if ttl_s is None else time.monotonic() + max(0.1, float(ttl_s))
     _give_way(device)
 
 
 async def acquire(device: str, holder: str, ttl_s: float | None = None) -> None:
-    """hold(), then wait (at most PREEMPT_WAIT_S) until a reading of the self in progress has given the device back."""
+    """hold(), then wait (at most PREEMPT_WAIT_S) until a background reading in progress has given the device back."""
     hold(device, holder, ttl_s)
     task = _self.get(device, {}).get("task")
     if task is not None and not task.done():
@@ -85,7 +85,8 @@ def release(device: str, holder: str) -> None:
 
 @asynccontextmanager
 async def user(device: str) -> AsyncIterator[None]:
-    """A short use of the device by a user's feature (a photo): held for the block, the self given way first."""
+    """A short use of the device by a user's feature (a photo): held for the block, a background reading gives way
+    first."""
     global _seq
     _seq += 1
     holder = f"use-{_seq}"
@@ -97,7 +98,7 @@ async def user(device: str) -> AsyncIterator[None]:
 
 
 async def run_as_self(device: str, work: Awaitable) -> Any:
-    """Run the self's capture on the device unless a user's feature holds it (DeviceBusy; see the docstring)."""
+    """Run a background capture on the device unless a user's feature holds it (DeviceBusy; see the docstring)."""
     if in_use(device):
         close = getattr(work, "close", None)
         if close is not None:

@@ -25,7 +25,7 @@ used) was measured afterwards, on 2026-12-01: section 8.
 | Path metadata declared, not guessed: `path_arguments` per tool and per operation, `path_objects` for nested objects; census test | `call_paths.py`, `test_path_census.py` | every path a call touches reaches the permission checks and the network-user guard (TM-2) |
 | Ratchets that only shrink: description lint, schema tokens (+2% tolerance, `owner_ok` for approved growth), structure | `tests/support/*.json` | regressions in description quality or prompt size fail the suite |
 | MCP 2026-07-28 served and consumed alongside the handshake revisions (dual era) | `mcp_modern.py`, `mcp_client_era.py` | the current revision is stateless; old clients and servers keep working |
-| SE-Personality stays a native runtime, not tools (section 6) | `engine/assistant/personality/` | it is a state machine driven by time and turns, one instance per store |
+| SE-Personality stays a native runtime, not tools (section 6) | `engine/assistant/personality/` (removed in G:001.0626) | it is a state machine driven by time and turns, one instance per store |
 | No internal JSON-RPC: local calls stay Python calls | the loop | no transport cost inside the engine |
 
 ## 2. Changes implemented (main, merged in this order)
@@ -35,7 +35,7 @@ used) was measured afterwards, on 2026-12-01: section 8.
 | Canonical model + `parameters` -> `input_schema` | 8d8a975c (in `tools-integrate`) | 586 declarations renamed, readers moved to `definition()`, no alias |
 | Strict validation, catalogues, schema subset | f03cca5a | `check_arguments`, `operations.py`, `schema_subset.py` |
 | MCP protocol export/import | 5814f3b9 `mcp-protocol` | per-revision descriptors, `isError` vs -32602, pagination, `list_changed`, annotations from the remote kept as hints |
-| SE-Personality boundary | dbbbad4d `personality-tool-boundary` | sensors in `engine/core/platform/sensors.py`; `run_tests` outcome by name constant; TM1-TM4 of TODO_PERSONALITY |
+| SE-Personality boundary | dbbbad4d `personality-tool-boundary` | sensors in `engine/core/platform/sensors.py`; `run_tests` outcome by name constant; TM1-TM4 of TODO_PERSONALITY (removed in G:001.0626) |
 | Description reviews: humanities (61), arts + everyday (137), engineering + science (134) | 8f2e89fc, 27300f73, 99bf0bd0 | descriptions, schemas, annotations, catalogues checked against `run()` |
 | TM-1 integration | 06cf5db0 `tools-integrate` | the branches above on one main; full suite 14,742 passed |
 | AR-3 / AR-5 | 699e35b9 `ar-3-5-invocation` | one normalised argument dict; `invoke_tool` |
@@ -152,15 +152,16 @@ HMAC-protected `requestState`, no "always allow" across requests. Connectors: `s
 
 ## 6. SE-Personality
 
-The self (`engine/assistant/personality/`, [PERSONALITY.md](PERSONALITY.md)) stays a native runtime: it registers no
-tool, calls no registered tool, reads no tool definition; its model calls are structured output, never tool calling;
+The self (`engine/assistant/personality/` and docs/PERSONALITY.md, both removed in G:001.0626) stays a native
+runtime: it registers no tool, calls no registered tool, reads no tool definition; its model calls are structured
+output, never tool calling;
 it is one instance per engine on one store, driven by the scheduler and the chat runner's hooks. Its internal
 functions were not turned into tools and no MCP export of its memories, events, sensors or controls was added
 (rules in [TOOL_MODEL.md](TOOL_MODEL.md) "SE-Personality and the tool model"). Shared code lives in neutral modules
 (`engine/core/platform/sensors.py` for the `hardware_sensors` tool and the self's body sense); it reads tool outcomes
 through the tool's name constant and `ToolResult` (`RUN_TESTS_TOOL`, `ok`, `error_kind`).
 
-Owner decisions of 2026-10-14 (TODO_PERSONALITY "Found during the tool-model migration"; each behind a setting whose
+Owner decisions of 2026-10-14 (TODO_PERSONALITY, removed in G:001.0626, "Found during the tool-model migration"; each behind a setting whose
 default is the decision): TM1 a channel paired to the owner is the owner for the self only
 (`personality.owner.paired_channels`); TM2 only the owner's coding turns are evidence
 (`personality.owner.coding_evidence_only`); TM3 only a test run that ran counts (`agent.test_state_executed_runs_only`:

@@ -8,7 +8,7 @@ Each store has an ordered list of steps, numbered 1, 2, 3...: a step brings the 
     without a rewrite;
   - each step runs in ITS OWN transaction (BEGIN IMMEDIATE ... COMMIT) together with the version it reaches: a crash
     between two steps leaves the database at the last completed version and the next open resumes from there;
-  - the version is kept in PRAGMA user_version for a store that owns its file (the main database, the self's store);
+  - the version is kept in PRAGMA user_version for a store that owns its file (the main database, a store of its own);
     the knowledge index shares the main file, so its version is a row of the main `meta` table (META_VERSION_KEY);
   - a database written by a NEWER engine (a version above the last known step) is opened as it is, never downgraded
     or reset, with a warning in the log;

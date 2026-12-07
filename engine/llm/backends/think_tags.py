@@ -13,7 +13,7 @@ split_chunk(splitter, chunk): the same on an Ollama /api/chat chunk (message.con
 the done chunk; split_message(message): a whole answer.
 
 THE REASONING NEVER WRITTEN (measured 2026-10-28, lfm2.5:8b, Ollama 0.40.8, think false): the model reasons anyway,
-296 tokens in 7.7 s for a two-sentence answer (1 000-1 800 tokens, 25-46 s, for a line of a talk with her friend); with
+296 tokens in 7.7 s for a two-sentence answer (1 000-1 800 tokens, 25-46 s, for one line of a long chat); with
 the answer begun as an empty reasoning block ("<think>\n</think>\n" as a final assistant message, which Ollama
 continues) it answers at once: 41-56 tokens in about 1 s, the same answer. learn() marks a model seen reasoning in its
 content with think false; closed() then begins its answers so, only on a call with no tools and no format (with tools

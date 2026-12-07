@@ -1,7 +1,8 @@
 """
-Settings of the continuity of a live conversation (2026-10-16): she must not greet again at every answer of a chat
-that is still going on; her own grammatical gender in an Italian answer (gender_agreement_fix); and a tool call
-written as its bare arguments (recover_args_only_calls); plain talk in personal chats (plain_conversation). A base class of AgentSettings (agent.py), so they are read as
+Settings of the continuity of a live conversation (2026-10-16): no greeting again at every answer of a chat that is
+still going on; CarlEgid's configured grammatical gender in an Italian answer (gender_agreement_fix); a tool call
+written as its bare arguments (recover_args_only_calls); plain talk in personal chats (plain_conversation). A base
+class of AgentSettings (agent.py), so they are read as
 `settings.agent.<name>` like every other agent setting (engine/agents/chat/continuity.py).
 """
 
@@ -15,7 +16,7 @@ class ConversationContinuitySettings:
     # conversation_continuity: when the previous exchange of THIS conversation was less than
     # conversation_continuity_minutes before the person's new message (the real timestamps of the messages), the turn
     # gets one line "You are in the middle of a conversation (the last exchange was N min ago): do not greet again,
-    # just continue." -- in the self note of a personal turn, else in the time orientation of the turn note (the
+    # just continue." -- in the time orientation of the turn note (the
     # cached prefix is untouched). Never coding or plan turns; a message that itself opens with a greeting gets no
     # line. False = the prompts as before, byte-identical
     conversation_continuity: bool = False
@@ -28,7 +29,7 @@ class ConversationContinuitySettings:
     # the delivered and saved answer are the trimmed one (engine/agents/loop/answer_rewrite.py). False = as before
     trim_repeat_greeting: bool = False
     # gender_agreement_fix: with assistant_gender feminine, the final answer of a personal conversation turn (never
-    # coding, plan or a delegated run) gets her own Italian masculine self-references made feminine, conservatively:
+    # coding, plan or a delegated run) gets CarlEgid's Italian masculine self-references made feminine, conservatively:
     # a closed list of adjectives / participles right after "sono", "mi sento", "mi sono" (and "me stesso"), never in
     # quotes or code (engine/assistant/style/gender_agreement.py). False = as before
     gender_agreement_fix: bool = False
@@ -41,15 +42,15 @@ class ConversationContinuitySettings:
     recover_args_only_calls: bool = False
     # plain_conversation (the owner's decisions A and B1-B4 of 2026-10-18): in the owner's PERSONAL conversation turns
     # only (never coding, plan, a custom agent, autonomous or a network user) plain spoken words, about as long as his
-    # message, no analogy by default (the voice line of personality.voice), no image or phrase twice, no ritual closing
-    # question (a trailing "how are you? / and you?" is removed), his interests never told as hers (the self-claim
-    # check's owner_interest). Adds RULES (engine/assistant/style/plain_talk.py) to the stable prompt of those turns.
+    # message, no analogy by default, no image or phrase twice, no ritual closing question (a trailing "how are you?
+    # / and you?" is removed), the user's interests never told as CarlEgid's (the self-claim check's owner_interest).
+    # Adds RULES (engine/assistant/style/plain_talk.py) to the stable prompt of those turns.
     # False = prompts, notes and answers as before, byte-identical
     plain_conversation: bool = False
     # answer_language_check (2026-10-25): the final answer of a conversation turn at the window written in another
     # language than the person's message (or, for a message too short to tell, the interface language) is withdrawn
-    # once and asked again in theirs (engine/agents/loop/language_check.py; live: "The self-portrait of CarlEgid has
-    # been shown to you..." to an Italian chat). False = as before
+    # once and asked again in theirs (engine/agents/loop/language_check.py; live: an English answer to an Italian
+    # chat). False = as before
     answer_language_check: bool = False
     # coding_answer_language (2026-11-06, T10): the final report of a coding turn in another language than the
     # person's: its prose translated (code, `references` and URLs kept), never asked again (engine/agents/loop/
@@ -61,12 +62,12 @@ class ConversationContinuitySettings:
     coding_claim_rewrite: bool = True
     # answer_date_check (2026-10-31): a weekday in a chat answer against the calendar ("venerdì 29" on a Thursday,
     # "Domani (sabato)" on a Saturday) gets one rewrite with the exact facts, then code swaps the word; the same swap
-    # on a text file or the working memory she writes (engine/agents/loop/date_check.py). False = as before
+    # on a text file or the working memory CarlEgid writes (engine/agents/loop/date_check.py). False = as before
     answer_date_check: bool = True
     # The one-rewrite gates of 2026-10-31 (engine/agents/loop/answer_gates.py, offer_assent.py): rules only, conversation
     # turns at the window. answer_parts_check: a part of a multi-part question left out (multi_part.py);
-    # answer_offer_check: a "si" to her offer gets a note and, when the turn can tell the tool, the call;
-    # answer_owner_echo_check: his sentence given back with his pronouns (owner_echo.py);
+    # answer_offer_check: a "si" to CarlEgid's offer gets a note and, when the turn can tell the tool, the call;
+    # answer_owner_echo_check: the user's sentence given back with the user's pronouns (owner_echo.py);
     # answer_words_check: non-words, with the machine's Italian Hunspell dictionary (non_words.py; none = nothing).
     # False = as before
     answer_parts_check: bool = True
@@ -85,9 +86,9 @@ class ConversationContinuitySettings:
     # without a search: one rewrite to search first and give the established ones
     # (engine/agents/loop/named_method_check.py). On since 2026-11-21 (the owner). False = as before, byte-identical
     named_method_check: bool = True
-    # answer_deeds_check (2026-11-03): she says she goes, comes, accompanies or travels, as if she had a place in the
-    # world, often the person's plans told back with the persons swapped ("Sì, la accompagnerò in stazione"): one rewrite
-    # (own_deeds.py)
+    # answer_deeds_check (2026-11-03): the answer says CarlEgid goes, comes, accompanies or travels, as if it had a
+    # place in the world, often the user's plans told back with the speakers swapped ("Sì, la accompagnerò in
+    # stazione"): one rewrite (own_deeds.py)
     answer_deeds_check: bool = True
     # answer_kin_check (2026-11-03): "tua sorella <B>" when he said <B> is his partner: one rewrite (kin_names.py)
     answer_kin_check: bool = True
@@ -103,17 +104,19 @@ class ConversationContinuitySettings:
     # an Italian answer: one rewrite naming them (stray_english.py)
     answer_stray_english_check: bool = True
     # answer_music_check (2026-11-05): "mi fai ascoltare una melodia che hai composto?" with no piece played: one
-    # rewrite asking her to play one of hers with show_to_user (music_asked.py)
+    # rewrite asking to play one of CarlEgid's pieces with show_to_user (music_asked.py)
     answer_music_check: bool = True
-    # harness_show (2026-11-05): a local media file of hers or of the chat written in the answer instead of shown (JSON,
-    # a call written as text, Markdown, a bare path), or her music / her picture asked for and none reached the person:
+    # harness_show (2026-11-05): a local media file of CarlEgid's or of the chat written in the answer instead of
+    # shown (JSON, a call written as text, Markdown, a bare path), or its music / picture asked for and none reached
+    # the user:
     # CarlEgid calls show_to_user itself at the next step (harness_show.py). False = as before
     harness_show: bool = True
-    # answer_own_name_check (2026-11-05): "di me e di <her name>" said by her, her name or his asked and not said: one rewrite
+    # answer_own_name_check (2026-11-05): CarlEgid's own name spoken of as someone else's, its name or the user's
+    # asked and not said: one rewrite
     # (own_name.py); answer_deflection_check: a direct question asked back ("quale aspetto vorresti approfondire?")
     # instead of answered: one rewrite (deflection.py). False = as before
     answer_own_name_check: bool = True
-    # answer_formal_you_check (2026-11-17): "capisco che stia lavorando" (Lei) to the person she calls tu: one rewrite
+    # answer_formal_you_check (2026-11-17): "capisco che stia lavorando" (Lei) to a user addressed with tu: one rewrite
     # (formal_you.py). False = as before
     answer_formal_you_check: bool = True
     # answer_rewrite_fidelity_check (2026-11-24): a rewrite of the person's text that changes its numbers ("diversi
@@ -129,24 +132,23 @@ class ConversationContinuitySettings:
     # False = as before
     answer_results_check: bool = True
     answer_deflection_check: bool = True
-    # answer_stale_topic_check (2026-11-05): "sai costruirmi oggetti 3d in stl?" answered about her friend, the topic of
-    # the message before: one rewrite naming this message (stale_topic.py). False = as before
+    # answer_stale_topic_check (2026-11-05): "sai costruirmi oggetti 3d in stl?" answered about the topic of the
+    # message before: one rewrite naming this message (stale_topic.py). False = as before
     answer_stale_topic_check: bool = True
     # one_turn_format_note (launch report point 4, T54 S1): a fixed reply asked in an earlier message ("reply only with
     # OK") is said to have expired in the turn note (engine/agents/intent/one_turn_format.py). False = as before
     one_turn_format_note: bool = False
-    # answer_errand_check (2026-11-06): a message for her friend said to be passed on already ("Ho passato il messaggio a
-    # <friend>") when it is kept for their next talk: one rewrite (errand_claim.py). False = as before
+    # answer_errand_check: retired, read by nothing (its check went with the person features); kept so older
+    # settings files still load
     answer_errand_check: bool = True
-    # answer_friend_talk_check (2026-11-06): her talks with her friend told against their talk log - an invented
-    # transcript of her lines, words of hers not in the log, "non ho ancora parlato con lei oggi" after two talks, a
-    # journey to her or her phone: one rewrite with the true record (friend_talk.py). False = as before
+    # answer_friend_talk_check: retired, read by nothing (its check went with the person features); kept so older
+    # settings files still load
     answer_friend_talk_check: bool = True
-    # answer_art_kind_check (2026-11-06): asked for her drawings (her gallery has none) she called her self-portrait "un
+    # answer_art_kind_check (2026-11-06): asked for drawings (the gallery has none) the answer called a portrait "un
     # ritratto mio che ho disegnato": one rewrite (art_kind.py). False = as before
     answer_art_kind_check: bool = True
-    # answer_sense_check (2026-11-06): "non ho sentito suoni o frasi oggi" with a day of voices in her senses' record:
-    # one rewrite with the record (sense_denial.py). False = as before
+    # answer_sense_check: retired, read by nothing (its check went with the person features); kept so older
+    # settings files still load
     answer_sense_check: bool = True
     # enable_named_tools (2026-10-25): a tool the model calls by name that exists but was not offered in the turn is
     # enabled as find_tools would (same availability policy and context budget), then validated and permitted as any

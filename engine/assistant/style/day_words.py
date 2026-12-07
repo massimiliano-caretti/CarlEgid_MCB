@@ -153,10 +153,10 @@ DATED = re.compile(rf"(?i)\b(?P<day>{_DAY[1:-1]}),?\s+(?P<date>\d{{1,2}})(?:°|�
                    rf"{'|'.join(MONTHS_IT + MONTHS_EN)})\b")
 
 
-# A date of the month said as today's (their talk of 11 November: "qui oggi, il 1° novembre", "è ora sera del 13
-# novembre", "questa serata tranquilla del 13 novembre" on the 11th; the friend then said the wrong date back): made
-# the calendar's, as a weekday is. Only the date right after a word of now ("oggi", "stasera", "questa sera"...), with
-# at most a part of the day and one word of how it is between: "oggi ripenso al 1° novembre" stays
+# A date of the month said as today's (a talk of 11 November: "qui oggi, il 1° novembre", "è ora sera del 13 novembre",
+# "questa serata tranquilla del 13 novembre" on the 11th; the other speaker then said the wrong date back): made the
+# calendar's, as a weekday is. Only the date right after a word of now ("oggi", "stasera", "questa sera"...), with at
+# most a part of the day and one word of how it is between: "oggi ripenso al 1° novembre" stays
 NOW_WORD = (r"(?:oggi|stasera|stamattina|stamani|stanotte|adesso|ora|quest[ao]\s+(?:sera|serata|mattina|mattinata|"
             r"notte|nottata|giornata|pomeriggio)|today|tonight|this\s+(?:evening|morning|afternoon))")
 NOW_DATE = re.compile(
@@ -341,12 +341,12 @@ FINE_PARTS = (
 SAYS_NOW = SAYS_NOW + FINE_PARTS
 PARTS_IT = {"morning": "mattina", "afternoon": "pomeriggio", "evening": "sera", "night": "notte"}
 
-# The part of the day lived now in more words (their talks of 13 November, both speakers, all in the early
-# afternoon: asked how she spends "questa sera", greeted "Buonasera" with an evening calm, thanked for "questa
-# serata", a loud sound "di stasera" that broke her sleep; and "in questo pomeriggio" at 19:34). A part named with a word of now: thanked for, lived in, being
-# spent, this one with a word of how it is, an adjective of it on something of now, a greeting opening a sentence,
-# "stasera" with a past verb; never one of another day ("ieri sera", "la serata di ieri", "domani mattina", "ogni
-# sera"): NOT_NOW near it leaves it alone.
+# The part of the day lived now in more words (talks of 13 November, both speakers, all in the early afternoon: asked
+# how one spends "questa sera", greeted "Buonasera" with an evening calm, thanked for "questa serata", a loud sound "di
+# stasera" that broke a sleep; and "in questo pomeriggio" at 19:34). A part named with a word of now: thanked for, lived
+# in, being spent, this one with a word of how it is, an adjective of it on something of now, a greeting opening a
+# sentence, "stasera" with a past verb; never one of another day ("ieri sera", "la serata di ieri", "domani mattina",
+# "ogni sera"): NOT_NOW near it leaves it alone.
 _HOW = (r"(?:bell|splendid|dolc|seren|tranquill|lung|piacevol|magnific|meraviglios|calm|quiet|lovely|nice|"
         r"wonderful|beautiful|peaceful)\w*")
 _ADJ = rf"(?:{_HOW}\s+)?"

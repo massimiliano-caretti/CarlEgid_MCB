@@ -1,12 +1,12 @@
 """
 Where a user's saved voices are (the samples cloned with a declaration of consent, their transcripts and engine
-caches; the owner, 2026-11-25: his own voice is his account's, a person's voice is hers):
+caches; the owner, 2026-11-25: a user's own voice is their account's):
 
     folder(data_dir, user)          where a NEW voice of the user goes: <his account's folder>/media/voices/<user id>
                                     (engine/storage/media_accounts.py); a guest's: CarlEgid's media/voices
     folders(data_dir, user)         every folder that may hold his voices, in the order they are looked at: his
-                                    account's, then each person's media/voices/<user id> (a voice named after a
-                                    person and moved to her), then the place of before (<data>/voices/<user id>,
+                                    account's, then each legacy profile's media/voices/<user id> (a voice
+                                    moved there before), then the place of before (<data>/voices/<user id>,
                                     until the migration moves it)
     folder_of(data_dir, user, name) the folder that holds the voice `name` (the first of folders()), else folder()
     names(data_dir, user)           every saved voice's name (the first folder holding a name wins)

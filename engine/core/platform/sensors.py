@@ -1,9 +1,8 @@
 """
 Hardware sensor readings of this computer (temperatures, NVIDIA GPU state, thermal throttling): only reads.
 
-Shared by the `hardware_sensors` tool (engine/tools/desktop/hardware_sensors.py, which formats them for the model)
-and the self's body (engine/assistant/personality/body.py, which reads them as interoception). Neither depends on
-the other: this module knows nothing of tools or of the self. Sources (free, already installed with the system or
+Read by the `hardware_sensors` tool (engine/tools/desktop/hardware_sensors.py, which formats them for the model);
+this module knows nothing of tools. Sources (free, already installed with the system or
 the driver):
 
   Linux    /sys/class/hwmon (coretemp, k10temp, amdgpu, nvme, acpitz...), /sys/class/thermal as a fallback,
@@ -204,7 +203,7 @@ def cpu_throttle_time_ms(root: Path = Path("/sys/devices/system/cpu")) -> float 
     """
     Linux: the milliseconds the CPU packages spent throttled for heat since boot, per package on average
     (thermal_throttle/package_throttle_total_time_ms), None when the kernel does not expose it. Its growth over an
-    interval / the interval = the share of the time the hardware was throttling (the self's adaptive rule, body.py).
+    interval / the interval = the share of the time the hardware was throttling.
     """
     total, packages = _package_counters("package_throttle_total_time_ms", root)
     return total / packages if packages else None

@@ -1,5 +1,5 @@
 """
-Presence's reading of what the person says about TALKING of something (TODO_PERSONALITY R15.13, R15.10;
+Presence's reading of what the person says about TALKING of something (R15.13, R15.10;
 engine/domains/everyday/presence/talk_words.py; the self's side in tests/unit/assistant/personality/
 test_selfperson_questions.py and test_selfhumour.py): a refusal to talk about it and a heavy topic, in the nine
 languages, with a corpus of everyday sentences per language that carries neither (idioms such as "dead tired"

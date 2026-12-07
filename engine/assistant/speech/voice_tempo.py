@@ -2,14 +2,15 @@
 How fast the reading voice speaks, chosen by the listener (the owner, 2026-11-17: a slider to vary the voice's
 speed).
 
-One multiplier per user (1 = her natural pace), kept in data/voice_tempo.json and set from the slider of her window
+One multiplier per user (1 = the voice's natural pace), kept in data/voice_tempo.json and set from the slider of
+the companion window
 (interface/js/components/companion_tempo.js, GET / POST /api/speech/tempo). It applies on top of everything else
-(the persona's speed, the chat's "speak slower" override, her feeling's rate) to every reading of /synthesize:
+(the persona's speed, the chat's "speak slower" override) to every reading of /synthesize:
   Piper / Kokoro   their own speed (Piper's length scale, Kokoro's speed): the words are spoken faster, not shifted
   saved (cloned)   the clone has no pace of its own: the finished clip is time-stretched with FFmpeg's atempo
-                   (WSOLA: the pitch stays her own); without FFmpeg the clip plays at its own pace
-Her lips follow: their levels and visemes are taken from the clip as played. A preview with explicit values (the
-persona editor) is never changed. 1 = no file read beyond the cached value, every clip byte-identical.
+                   (WSOLA: the pitch stays the same); without FFmpeg the clip plays at its own pace
+The avatar's lips follow: their levels and visemes are taken from the clip as played. A preview with explicit values
+(the persona editor) is never changed. 1 = no file read beyond the cached value, every clip byte-identical.
 """
 
 from __future__ import annotations

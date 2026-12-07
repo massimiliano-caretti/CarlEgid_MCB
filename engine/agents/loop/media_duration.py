@@ -1,6 +1,6 @@
 """
 The length the person asked for a video reaches the tool (live 2026-11-22: "I wanted it to last at least 12 seconds";
-generate_video was called with no length, the clip lasted about 2 s, and she said so only afterwards).
+generate_video was called with no length, the clip lasted about 2 s, and the answer said so only afterwards).
 
 fill() runs before a generate_video / extend_video call: when the call names no length (duration_seconds,
 length_frames) and the person's request of the turn says one ("almeno 12 secondi", "un video di 30 s", "half a

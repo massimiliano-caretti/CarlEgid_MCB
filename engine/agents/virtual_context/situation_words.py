@@ -1,5 +1,5 @@
 """
-The cue words of the situation model (situation.py, TODO_PERSONALITY R15.1), in the nine languages of the interface
+The cue words of the situation model (situation.py), in the nine languages of the interface
 (English and the eight catalogs: it, de, es, fr, pt, ru, ja, zh). Rules only: a cue is a word or a phrase, never a
 model call. The Latin-script languages match whole words (case-insensitive); Russian matches word STEMS (its endings
 change with the case); Japanese and Chinese match substrings (no spaces between words).
@@ -298,13 +298,13 @@ GOALS_RE, PROMISES_RE, ASKED_RE, DEFERRALS_RE = (compile_cues(GOALS), compile_cu
 LEFT_OPEN_RE, DONE_RE, SHIFTS_RE, FIRST_PERSON_RE = (compile_cues(LEFT_OPEN), compile_cues(DONE),
                                                      compile_cues(SHIFTS), compile_cues(FIRST_PERSON))
 PAST_RE = compile_cues(PAST)
-# "segnato" is her "noted", never someone else's past tense: "chi ha segnato" is who scored a goal (live 2026-11-17:
-# "potrai vedere chi ha segnato e quanti gol" kept as her open promise for two days)
+# "segnato" is the answer's own "noted", never someone else's past tense: "chi ha segnato" is who scored a goal (live
+# 2026-11-17: "potrai vedere chi ha segnato e quanti gol" kept as an open promise for two days)
 NOT_PROMISES_RE = re.compile(r"(?<![\w'-])(?:ha|hanno|aveva|avevano|abbia|abbiano|avrà|avranno|avesse|avessero)\s+"
                              r"(?:\w+\s+)?segnat[oaie](?![\w-])", re.IGNORECASE)
 
 
 def promised(sentence: str) -> bool:
-    """A promise cue of hers in the sentence that is not a third person's "ha segnato" (NOT_PROMISES_RE)."""
+    """A promise cue of the answer in the sentence that is not a third person's "ha segnato" (NOT_PROMISES_RE)."""
     shown = NOT_PROMISES_RE.sub(lambda match: " " * len(match.group(0)), sentence)
     return bool(PROMISES_RE.search(shown))

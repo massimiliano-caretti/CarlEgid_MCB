@@ -18,8 +18,8 @@ What the media migration looks at. Each Source is one file with the place it com
 
 Never looked at: a file in a Trash (in_trash: CarlEgid's data/trash, the desktop's Trash folders), whatever it is.
 
-Already in their home, never looked at: everything under a person's folder (her identity faces, her works) and under
-data/CARLEGID_SYSTEM (CarlEgid's faces, which the settings and the owner's links name where they are).
+Already in their home, never looked at: everything under a legacy profile's folder (its identity faces, its works)
+and under data/CARLEGID_SYSTEM (CarlEgid's faces, which the settings and the owner's links name where they are).
 """
 
 from __future__ import annotations

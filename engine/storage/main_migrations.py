@@ -189,7 +189,7 @@ def remote_workspace(connection: sqlite3.Connection) -> None:
 
 
 def participants(connection: sqlite3.Connection) -> None:
-    """Version 9: the participants of a group chat (docs/GROUP_CHAT.md, personality.group_chat), a JSON list of
+    """Version 9: the participants of a group chat (retired: the column stays, read by nothing), a JSON list of
     profile ids (NULL = an ordinary chat)."""
     add_columns(connection, {"conversations": [("participants", "TEXT")]})
 
@@ -220,8 +220,8 @@ def hook_chat_decisions(connection: sqlite3.Connection) -> None:
 
 def memory_versions(connection: sqlite3.Connection) -> None:
     """Version 13 (P32): the history of the long-term memories, one row per change with who / what made it
-    (engine/memory/long_term_memory/history.py). A person table: with her file attached it is created there, beside
-    her memories (person_split.SplitConnection); the memories of before get their first row at their next change."""
+    (engine/memory/long_term_memory/history.py). A person table: with a person file attached it is made there,
+    beside the memories (person_split.SplitConnection); older memories get their first row at their next change."""
     from engine.storage.schema import MEMORY_VERSIONS_SQL
 
     for statement in (part.strip() for part in MEMORY_VERSIONS_SQL.split(";")):
@@ -357,17 +357,17 @@ def artifact_grants(connection: sqlite3.Connection) -> None:
 
 
 def conversation_imports_with_chats(connection: sqlite3.Connection) -> None:
-    """Version 20: conversation_imports is a person table (person_split.PERSON_TABLES): its foreign key names her
-    conversations, which a split database keeps in her file, so step 10 had made it in the framework's file where
-    every insert failed (no such table main.conversations). With her file attached it is made there and the rows of
-    the framework's table (none can exist, kept anyway) go with it; one file: nothing to move."""
+    """Version 20: conversation_imports is a person table (person_split.PERSON_TABLES): its foreign key names the
+    conversations, which a split database keeps in the person file, so step 10 had made it in the framework's file
+    where every insert failed (no such table main.conversations). With the person file attached it is made there
+    and the rows of the framework's table (none can exist, kept anyway) go with it; one file: nothing to move."""
     from engine.storage import person_split
 
     if not person_split.attached(connection):
         return
     misplaced = connection.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND "
                                    "name = 'conversation_imports'").fetchone()
-    conversation_imports(connection)                      # in her file now (SplitConnection)
+    conversation_imports(connection)                      # in the person file now (SplitConnection)
     if misplaced:
         connection.execute("INSERT OR IGNORE INTO person.conversation_imports (source, original_id, conversation_id, "
                            "imported_at) SELECT source, original_id, conversation_id, imported_at FROM "
@@ -390,9 +390,9 @@ def chat_spaces(connection: sqlite3.Connection) -> None:
 
 def workflow_examples_with_chats(connection: sqlite3.Connection) -> None:
     """Version 22: workflow_examples (engine/agents/tool_choice/workflow_examples.py, made by its store on first use)
-    is a person table too: its foreign key names her conversations, so made in the framework's file every insert
-    failed like conversation_imports' (step 20). With her file attached a misplaced table is made again in hers from
-    its own statements (the table and its indexes) and its rows go with it; one file or none made yet: nothing."""
+    is a person table too: its foreign key names the conversations, so made in the framework's file every insert
+    failed like conversation_imports' (step 20). With the person file attached a misplaced table is made again there
+    from its own statements (the table and its indexes) and its rows go with it; one file or none made yet: nothing."""
     from engine.storage import person_split
 
     if not person_split.attached(connection):
@@ -403,7 +403,7 @@ def workflow_examples_with_chats(connection: sqlite3.Connection) -> None:
         return
     if not connection.execute("SELECT 1 FROM person.sqlite_master WHERE name = 'workflow_examples'").fetchone():
         for _, sql in found:
-            connection.execute(sql)                          # SplitConnection: in her file (PERSON_TABLES)
+            connection.execute(sql)                          # SplitConnection: in the person file (PERSON_TABLES)
     connection.execute("INSERT OR IGNORE INTO person.workflow_examples SELECT * FROM main.workflow_examples WHERE "
                        "conversation_id IS NULL OR conversation_id IN (SELECT id FROM person.conversations)")
     connection.execute("DROP TABLE main.workflow_examples")

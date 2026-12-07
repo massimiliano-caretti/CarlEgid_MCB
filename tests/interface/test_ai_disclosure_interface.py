@@ -1,5 +1,5 @@
 """
-The visible AI disclosure of the web interface (interface/js/components/ai_disclosure.js; TODO_PERSONALITY GR11,
+The visible AI disclosure of the web interface (interface/js/components/ai_disclosure.js; GR11,
 EU AI Act Art. 50(1)), with the small fake DOM of the r11 review:
 
   - the owner (access.ai_disclosure false or missing): nothing is added, no dialog;
