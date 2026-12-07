@@ -97,6 +97,10 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
         for key in ("chat_messaging_tools", "chat_messaging_wake", "chat_messaging_max_hops"):
             if key in (versioned.get("server") or {}):
                 config["server"][key] = versioned["server"][key]
+    # Network sign-up needs the owner's invite code by default (server.registration_invites, G:001.0622). The route
+    # tests make their network accounts with a plain sign-up to check who may do what, so they run with invites off;
+    # the invite rules have their own tests (tests/unit/api/test_invite_routes.py), which turn them on
+    config["server"] = {**(config.get("server") or {}), "registration_invites": False}
     # the domain agents ship OFF (owner, 2026-11-28: kept to be improved later): the tests keep checking their code
     if isinstance(config.get("agent"), dict):
         config["agent"]["domain_agents"] = True

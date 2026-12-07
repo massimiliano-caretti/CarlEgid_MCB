@@ -7,7 +7,7 @@ UNS-22: invite codes and the phone set-up through the API (engine/api/routes/sys
   - with registration_invites a network sign-up needs a valid code (this computer is not affected); a wrong code is
     refused, audited and rate limited per address; a used-up, revoked or expired code is refused; a name already
     taken gives the use back; with remote_registration off a code does not open registration;
-  - the default (off) keeps today's behaviour: a network sign-up without a code works;
+  - invites ship on (the tests' settings turn them off: tests/conftest.py); off, a network sign-up needs no code;
   - the QR codes carry the LAN address (+ the code), drawn locally; the page shows the certificate fingerprints;
   - the mode switch writes config/settings.local.yaml (old copy kept) and applies at once.
 """
@@ -163,3 +163,13 @@ def test_the_mode_switch_is_written_and_applied_at_once(app, server):
     assert local.put("/api/invites/mode", json={"mode": "admin"}).status_code == 400
     assert local.put("/api/invites/mode", json={"mode": "open"}).json()["mode"] == "open"
     assert [e["event"] for e in local.get("/api/invites").json()["events"]][:3] == ["mode", "mode", "mode"]
+
+
+def test_invites_ship_on():
+    """Launch rule (G:001.0622): an account from the network needs the owner's invite code unless the owner opens it."""
+    import yaml
+    from engine.core.settings.root import ServerSettings
+    from pathlib import Path
+
+    shipped = yaml.safe_load((Path(__file__).resolve().parents[3] / "config" / "settings.yaml").read_text(encoding="utf-8"))
+    assert ServerSettings().registration_invites is True and shipped["server"]["registration_invites"] is True

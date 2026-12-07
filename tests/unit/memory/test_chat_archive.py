@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -265,7 +265,8 @@ def test_index_order_filters_and_date_from_query(offline):
     assert [i["id"] for i in search(offline, pinned=True)["items"]] == [old]
     assert [i["id"] for i in search(offline, archived=True)["items"]] == [new]
     with db.transaction() as conn:
-        conn.execute("UPDATE conversations SET updated_at = '2026-12-01T00:00:00+00:00' WHERE id = ?", (old,))
+        later = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()   # after any other chat's activity
+        conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (later, old))
     assert [i["id"] for i in search(offline, sort="activity")["items"]] == [old, new]          # last activity first
     assert [i["id"] for i in search(offline, sort="created")["items"]] == [new, old]
     page = search(offline, limit=1, offset=1)

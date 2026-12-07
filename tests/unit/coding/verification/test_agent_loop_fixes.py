@@ -407,10 +407,10 @@ def test_dirsteer_start_cancelled_stops_the_worker(tmp_path, monkeypatch):
     async def probe():
         return {"ok": True, "python": sys.executable}
 
-    async def plan_device(item):
-        return "cpu"
+    async def plan_load(item):
+        return "cpu", "off"                               # (device, steering.nf4_keep_bf16 mode)
 
-    backend.probe, backend.plan_device = probe, plan_device
+    backend.probe, backend.plan_load = probe, plan_load
     item = SimpleNamespace(name="steered", worker_spec=lambda device: {})
 
     async def scenario():
