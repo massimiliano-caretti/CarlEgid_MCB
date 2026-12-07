@@ -1562,6 +1562,10 @@ storage:                               # where the chats are kept (engine/storag
   chat_spaces: false                   # keep false: CarlEgid has no persons, its chats live in the main file
                                        # (data/chat_history.sqlite3), and the chat spaces only route when the default
                                        # chats are in a separate file (engine/storage/chat_spaces.py, `enabled`)
+  legacy_persons: false                # keep false: only the Entity, CarlEgid, whose data are the data folder itself;
+                                       # true reads the legacy person profiles as before (a rollback only: their
+                                       # cards, names and folders, engine/core/legacy_ids.py). Settings > Health says
+                                       # when such data are in the data folder; nothing is moved or deleted
 
 memory:
   embedding_model: bge-m3              # multilingual embedding (Italian) for memory, skills and documents

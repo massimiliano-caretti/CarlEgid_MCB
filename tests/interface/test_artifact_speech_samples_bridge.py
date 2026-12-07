@@ -14,13 +14,13 @@ globalThis.FormData = class { constructor() { this.data = {}; } append(key, valu
 const fetched = [];
 globalThis.fetch = async (url, options) => { fetched.push({ url, auth: options.headers.Authorization });
   return { ok: true, blob: async () => new Blob(["RIFFxxxxWAVE"], { type: "audio/wav" }),
-           headers: { get: () => 'attachment; filename="main_profile.wav"' } }; };
+           headers: { get: () => 'attachment; filename="sample.wav"' } }; };
 const { speechCall } = await import("__JS__/components/artifact_speech_bridge.js");
 const sent = [];
 const bridge = { artifactId: "a1", client: { authHeaders: () => ({ Authorization: "Bearer t" }) },
   call: async (url, options) => { sent.push({ url, method: options && options.method }); return { samples: [], total: 0 }; } };
 const listed = await speechCall(bridge, "speech.samples", {});
-const file = await speechCall(bridge, "speech.sample", { id: "voice:main_profile" });
+const file = await speechCall(bridge, "speech.sample", { id: "voice:sample" });
 let refused = null;
 try { await speechCall(bridge, "speech.sample", { id: "voice:../other/secret" }); } catch (error) { refused = error.status; }
 console.log(JSON.stringify({ listed, sent, fetched, name: file.name, type: file.type, isFile: file instanceof File,
@@ -33,8 +33,8 @@ def test_samples_and_one_sample_go_to_the_owners_routes():
     out = run_node(SCRIPT)
     assert out["listed"] == {"samples": [], "total": 0}
     assert out["sent"] == [{"url": "/api/artifacts/a1/runtime/speech/samples"}]          # a GET
-    assert out["fetched"] == [{"url": "/api/artifacts/a1/runtime/speech/samples/voice%3Apmain", "auth": "Bearer t"}]
-    assert out["isFile"] and out["name"] == "main_profile.wav" and out["type"] == "audio/wav" and out["size"] == 12
+    assert out["fetched"] == [{"url": "/api/artifacts/a1/runtime/speech/samples/voice%3Asample", "auth": "Bearer t"}]
+    assert out["isFile"] and out["name"] == "sample.wav" and out["type"] == "audio/wav" and out["size"] == 12
     assert out["refused"] == 404 and len(out["fetched"]) == 1
 
 

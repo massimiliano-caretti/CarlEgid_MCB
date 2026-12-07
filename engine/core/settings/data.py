@@ -132,10 +132,13 @@ class KnowledgeSettings:
 
 @dataclass
 class StorageSettings:
-    """Where the chats are kept (engine/storage/chat_spaces.py)."""
+    """Where the chats and the Entity's data are kept (engine/storage/chat_spaces.py, engine/core/persons.py)."""
     # A chat database per interlocutor (the owner, 2026-11-21): each person's chats in her own folder, CarlEgid's
     # with each user in data/CARLEGID_SYSTEM; false = every chat in the main person's file, as before
     chat_spaces: bool = False
+    # The legacy person profiles (engine/core/legacy_ids.py, persons.py): false = only the Entity, CarlEgid, in the
+    # data folder itself (no card, body or studies read, nothing moved); true = read as before (the rollback)
+    legacy_persons: bool = False
 
 
 @dataclass

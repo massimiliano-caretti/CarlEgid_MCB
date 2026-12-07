@@ -31,9 +31,11 @@ FILE_NAME = "assistant_identity.json"
 CHOICES = ("feminine", "masculine", "machine")
 
 
-def settings_file(person_folder: Path) -> Path:
-    from engine.core import persons
-    return persons.layout(Path(person_folder), persons.MAIN).gender_file
+def settings_file(data_dir: Path) -> Path:
+    """<data>/assistant_identity.json (with storage.legacy_persons on: the reference profile's own file, as before)."""
+    if persons.legacy():
+        return persons.layout(Path(data_dir), persons.MAIN).gender_file
+    return Path(data_dir) / FILE_NAME
 
 
 def apply(agent: Any, gender: str) -> None:

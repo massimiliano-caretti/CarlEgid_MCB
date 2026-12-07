@@ -92,6 +92,10 @@ storage.chat_spaces:
   status: off by the owner's decision
   item: chat spaces, a chat database per interlocutor (owner decision 2026-11-21); phase 1 = the storage layer only
   on_when: the entry points set the space, cross-chat code visits each space and the existing chats are migrated (phases 2-3)
+storage.legacy_persons:
+  status: off by the owner's decision
+  item: CarlEgid has no persons, only the Entity (CLAUDE.md); the legacy person profiles are read only as a rollback
+  on_when: never by default; a rollback only, until their code is deleted
 integrations.huggingface.token_enabled:
   status: off by the owner's decision
   item: TODO_LIST UNS-D1 ("lo prevedi ma per ora non lo attivi", 2026-11-25); built (setting, secret, gated downloads only)

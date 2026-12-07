@@ -55,12 +55,12 @@ STORES: tuple[Store, ...] = (
     Store("memory", INCLUDE, "long-term memories and INSTRUCTIONS.md"),
     Store("memory_photos", INCLUDE, "the images of the photo memories"),
     Store("personality", INCLUDE, "the self (personality.sqlite3 by the SQLite backup API, its art and notes)"),
-    Store(legacy_ids.FRIEND_ID, INCLUDE, "the main person's friend (legacy folder): her own mind (personality.sqlite3), "
-          "log and talks"),
-    Store("Synthetic_Person", INCLUDE, "the legacy profiles, one folder each (engine/core/persons.py): mind, memories, "
-                                       "conversations, relationships, works, body, health, media (media_home.py; "
-                                       "the camera clips, meeting recordings, slice-viewer and Piper caches "
-                                       "left out)",
+    Store(legacy_ids.FRIEND_ID, INCLUDE, "a legacy profile's friend folder, when one is left (its id: "
+          "engine/core/legacy_ids.py): her mind (personality.sqlite3), log and talks"),
+    Store("Synthetic_Person", INCLUDE, "the users' media folders (engine/storage/media_accounts.py) and any legacy "
+                                       "profile left from an earlier layout (engine/core/persons.py; read only with "
+                                       "storage.legacy_persons on): kept as they are (the camera clips, meeting "
+                                       "recordings, slice-viewer and Piper caches left out)",
           skip_any=LARGE_MEDIA),
     Store("CARLEGID_SYSTEM", INCLUDE, "CarlEgid's own chats with each user, one folder per user (storage.chat_spaces: "
                                       "the system's chat space, engine/core/persons.py system_conversations_file), "

@@ -90,7 +90,7 @@ class Probe:
             # relative to the project folder, as the engine resolves it (engine/core/settings/ resolve_path)
             from engine.core import persons
             root = data_dir if data_dir.is_absolute() else PROJECT_DIR / data_dir
-            return persons.layout(persons.person_dir(root, persons.MAIN), persons.MAIN).conversations_file
+            return persons.conversations_of(root)       # the data folder's own file (the Entity's)
         return None
 
     def turn(self, conversation_id: str, text: str) -> dict:

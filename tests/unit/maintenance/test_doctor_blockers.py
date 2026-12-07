@@ -210,4 +210,4 @@ def test_blocker_checks_gathers_every_row(copy, monkeypatch):
         "update_signature", "blockers", "info", "Release signature"))
     services = SimpleNamespace(**vars(_gpu_services()), database=None, settings=copy.services.settings)
     ids = [row["id"] for row in asyncio.run(blockers.blocker_checks(services))]
-    assert ids == ["gpu_busy", "update_blocked", "update_signature"]
+    assert ids == ["gpu_busy", "update_blocked", "update_signature", "legacy_person_data"]

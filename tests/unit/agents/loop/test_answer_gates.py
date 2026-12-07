@@ -36,7 +36,7 @@ def test_the_part_left_out_is_named():
 @pytest.mark.parametrize("request_text, answer", [
     ("hai conosciuto qualcuno ? chi è ?", "Non conosco alcuno, chi è non lo so."),   # a stem, two question words
     ("come stai ? ti senti bene ?", "Sono stanca."),                                 # her mood: other words
-    ("cosa ne pensi di SecondProfile ? è simpaticva ? cosa fa ?", "SecondProfile è simpatica e ama i giardini."),
+    ("cosa ne pensi di Trieste ? è simpaticva ? cosa fa ?", "Trieste è simpatica e ama il mare."),
     ("che tempo fa domani?", "Non lo so."),                                          # one question
 ])
 def test_what_is_not_a_part_left_out(request_text, answer):

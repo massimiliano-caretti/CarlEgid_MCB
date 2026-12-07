@@ -339,8 +339,9 @@ class BackupManager:
                     # Replaced only when the safety backup holds the current state of the store (credentials: only
                     # an encrypted one; all_stores off: only the fixed list), otherwise only missing files are added
                     self._restore_store(store, extracted / store.name, replace=store.name in safety["stores"])
-            from engine.core import stand_in_chats          # an archive of a new installation's first session
-            stand_in_chats.restore_into_main(self._settings.paths.data_dir, self._settings.paths.person_id, extracted)
+            from engine.core import persons, stand_in_chats   # storage.legacy_persons: a first session's archive
+            if persons.legacy():
+                stand_in_chats.restore_into_main(self._settings.paths.data_dir, self._settings.paths.person_id, extracted)
         if skipped:
             logger.warning("Backup %s: entries not restored (unknown or never restored by this version): %s",
                            name, ", ".join(skipped))

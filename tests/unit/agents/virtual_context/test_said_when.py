@@ -1,7 +1,7 @@
 """
 The open promises of the situation note say when they were said and whether the day they named is past
 (engine/agents/virtual_context/said_when.py). Live 2026-11-17: "Stasera presto potrai vedere i risultati ufficiali",
-said at 00:07, was quoted undated all Tuesday; at 13:44 MainProfile wished him a good evening of work, at 17:38 she said the
+said at 00:07, was quoted undated all Tuesday; at 13:44 CarlEgid wished him a good evening of work, at 17:38 she said the
 results would come out "presto lunedì".
 """
 
@@ -27,7 +27,7 @@ LIVE = ("😊 Stasera presto potrai vedere i risultati ufficiali del Totocalcio 
 def _chat(promise_at: datetime, latest_at: datetime) -> list[dict]:
     return [{"role": "user", "content": "Come va la schedina?", "created_at": _utc(promise_at)},
             {"role": "assistant", "content": PROMISE, "created_at": _utc(promise_at + timedelta(seconds=20))},
-            {"role": "user", "content": "ciao MainProfile, sono rientrato", "created_at": _utc(latest_at)}]
+            {"role": "user", "content": "ciao CarlEgid, sono rientrato", "created_at": _utc(latest_at)}]
 
 
 def test_an_old_promise_says_when_it_was_said_and_that_its_evening_is_past():

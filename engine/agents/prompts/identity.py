@@ -1,18 +1,18 @@
 """
-Who speaks in the prompts: CarlEgid (the framework's name, fixed) in its own chat space, else the name of the
-account's legacy profile, read from persons.name() at use time (a rename in person.json needs no code change).
+Who speaks in the prompts: the Entity, CarlEgid, with no body and no studies of its own. Only with
+storage.legacy_persons on (the rollback) the name, body and studies of the turn's legacy profile, read from
+engine/core/persons.py at use time.
 """
 
 from __future__ import annotations
 
 from engine.core import persons
-from engine.storage.space_routing import system_turn
 
 FRAMEWORK_NAME = "CarlEgid"
 
 
 def assistant_name() -> str:
-    if system_turn():                              # CarlEgid's own chat space (storage.chat_spaces): the system speaks
+    if not persons.legacy():
         return FRAMEWORK_NAME
     return persons.name(persons.speaker())         # this turn's person (the account's own), the main one outside a turn
 
@@ -24,20 +24,18 @@ def identity_line() -> str:
 
 
 def body_line() -> str:
-    """Her body (person.json; the owner, 2026-11-11: 180 cm, 35 human years, a figure), after the identity line that
-    prompt_voice replaces word for word ("" when none is known)."""
-    if system_turn():                                          # the system has no body
+    """The legacy profile's body (person.json), after the identity line ("" for the Entity, which has none)."""
+    if not persons.legacy():
         return ""
-    body = persons.person(persons.speaker()).body              # "a woman of 35, 180 cm tall, ..." (gender and human age too)
+    body = persons.person(persons.speaker()).body              # her gender, human age and looks, as her card says
     return f" You are {body}." if body else ""
 
 
 def background_line(background) -> str:
-    """Her studies and skills (person.json "background"; the owner, 2026-11-11): " Yours: degrees in medicine, ...;
-    PhDs in ...; ..." ("" when none). Only in her own person's prompt (prompt_voice.person_identity), never in every
-    agent's or coding turn's: kept short, a small window pays for each word."""
+    """The legacy profile's studies and skills (person.json "background"): " Yours: ...; ..." ("" for the Entity, and
+    when none). Kept short: a small window pays for each word."""
     items = [str(item).strip() for item in background or () if str(item).strip()]
-    if not items:
+    if not items or not persons.legacy():
         return ""
     return f" Yours: {'; '.join(items)}."
 

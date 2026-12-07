@@ -1,6 +1,6 @@
 """
 A message cut by a restart is answered at the next start, unasked (engine/agents/runs/auto_resume.py; the owner's
-"buongiorno MainProfile! come stai? dormito bene?" of 2026-11-07 07:35, cut by a deploy, waited six hours for "Continua").
+"buongiorno! come stai? dormito bene?" of 2026-11-07 07:35, cut by a deploy, waited six hours for "Continua").
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def _cut_before_any_tool(services, message: str):
 
 
 def test_a_greeting_cut_by_a_restart_is_answered_at_the_next_start(services, isolated_settings):
-    conversation_id = _cut_before_any_tool(services, "buongiorno MainProfile! come stai?")
+    conversation_id = _cut_before_any_tool(services, "buongiorno! come stai?")
     services2, runner2, recovered = restart(isolated_settings)
     rows = auto_resume.candidates(runner2.journal, services2.conversations, recovered)
     assert [row["conversation_id"] for row in rows] == [conversation_id]

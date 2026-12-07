@@ -72,8 +72,8 @@ async def features(services: SettingsView = Depends(get_services)):
 
 
 def _person_of(settings, access: Access) -> dict:
-    """The name the interface shows (the owner, 2026-11-06: whoever connects sees CarlEgid) and the account's legacy
-    profile when one exists."""
+    """The name the interface shows: CarlEgid, person null; with storage.legacy_persons on, the account's legacy
+    profile when one exists (persons.main_of is None otherwise)."""
     from engine.core import persons
 
     main = persons.main_of(settings.paths.data_dir, access.user_id)
@@ -88,8 +88,9 @@ def _person_of(settings, access: Access) -> dict:
 
 
 def _reading_voice(services: MediaBackends, access: Access) -> str:
-    """The voice the interface reads with: the user's own person's (person.json "voice") when it can speak here, else
-    speech.tts_default_voice. A saved voice needs its declaration of consent and the voice environment."""
+    """The voice the interface reads with: speech.tts_default_voice; with storage.legacy_persons on, the user's own
+    legacy profile's (person.json "voice") when it can speak here. A saved voice needs its declaration of consent and
+    the voice environment."""
     from engine.core import persons
 
     default = services.settings.speech.tts_default_voice
@@ -198,12 +199,10 @@ def open_code_roots(services: ConversationStorage) -> list[str]:
     """Code folders of the projects and of the recent chats that still exist (newest first, a few at most)."""
     import os
 
-    from engine.storage.space_routing import gather
-
-    rows = [row for part in gather(services.database, lambda: services.database.query(     # every chat space
+    rows = services.database.query(
         "SELECT folder AS path FROM projects WHERE folder IS NOT NULL AND folder != '' UNION ALL SELECT code_folder "
         "AS path FROM (SELECT code_folder FROM conversations WHERE code_folder IS NOT NULL AND code_folder != '' "
-        "ORDER BY updated_at DESC LIMIT 50)")) for row in part]
+        "ORDER BY updated_at DESC LIMIT 50)")
     roots: list[str] = []
     for row in rows:
         path = str(row["path"])

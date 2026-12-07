@@ -53,5 +53,5 @@ def test_a_table_to_a_question_about_her():
 
 def test_a_greeting_answered_with_a_table_is_written_again():
     from engine.agents.loop.personal_table import table_for_her
-    assert table_for_her(TABLE, "Buongiorno MainProfile")
+    assert table_for_her(TABLE, "Buongiorno CarlEgid")
     assert not table_for_her(TABLE, "Buongiorno, mi fai una tabella del meteo?")

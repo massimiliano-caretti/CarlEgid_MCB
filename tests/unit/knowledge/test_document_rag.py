@@ -498,7 +498,7 @@ def test_excerpts_are_parsed_from_tool_results_and_the_context_section():
 # --------------------------------------------------------------------------- #
 
 MODEL = "rag-test"
-MAIN_SYSTEM_START = "You are MainProfile"
+MAIN_SYSTEM_START = "You are CarlEgid"
 
 
 def call_chunk(name, arguments):

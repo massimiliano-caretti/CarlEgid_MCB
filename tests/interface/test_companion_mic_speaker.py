@@ -48,11 +48,11 @@ async () => {
     return new Blob([view.buffer], { type: "audio/wav" });
   };
   const client = {
-    personas: async () => [{ id: "assistant", person: "MainProfile", person_full: "MainProfile Test", builtin: true,
+    personas: async () => [{ id: "assistant", person: "CarlEgid", person_full: "CarlEgid", builtin: true,
                              label: "Assistant", avatar: { character: "orb" } }],
     request: async () => { throw new Error("no engine"); },
     synthesize: async () => { log.synth += 1; return wav(3); },
-    transcribe: async () => { log.transcribed += 1; return { text: "ciao MainProfile" }; },
+    transcribe: async () => { log.transcribed += 1; return { text: "ciao CarlEgid" }; },
   };
   const voiceOutput = new VoiceOutput(client, () => null);
   const voiceInput = new VoiceInput(client);

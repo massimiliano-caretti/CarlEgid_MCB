@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import httpx
 
 MODEL = "channels-test"
-MAIN_SYSTEM_START = "You are MainProfile, a personal assistant"
+MAIN_SYSTEM_START = "You are CarlEgid, a personal assistant"
 TOKEN = "123456789:AAEfakeTokenForTestsOnly_abcdefghijk"
 OWNER_TG = 1001
 

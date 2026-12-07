@@ -376,7 +376,7 @@ def test_routes_lifecycle_and_isolation(isolated_settings):
 # --------------------------------------------------------------------------- #
 
 MODEL = "ua-test"
-MAIN_SYSTEM_START = ("You are MainProfile, a personal assistant", "You are MainProfile, an autonomous coding AGENT")   # chat / coding
+MAIN_SYSTEM_START = ("You are CarlEgid, a personal assistant", "You are CarlEgid, an autonomous coding AGENT")   # chat / coding
 
 
 class FakeModel:

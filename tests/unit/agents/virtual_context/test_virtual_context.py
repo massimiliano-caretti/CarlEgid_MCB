@@ -34,7 +34,7 @@ from engine.llm.catalogue.model_registry import ModelInfo
 from engine.tools.framework.base import ToolResult
 
 MODEL = "vc-test"
-MAIN_SYSTEM_START = "You are MainProfile"
+MAIN_SYSTEM_START = "You are CarlEgid"
 
 # Facts planted early in the session, each needed much later by an error that mentions its key
 FACTS = {

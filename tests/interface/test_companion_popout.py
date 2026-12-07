@@ -34,7 +34,7 @@ async ({ pip, blocked }) => {
   const { appState } = await import("/js/state/app_state.js");
   const { CompanionController } = await import("/js/components/companion_panel.js");
   const client = {
-    personas: async () => [{ id: "assistant", person: "MainProfile", person_full: "MainProfile Test", builtin: true,
+    personas: async () => [{ id: "assistant", person: "CarlEgid", person_full: "CarlEgid", builtin: true,
                              label: "Assistant", avatar: { character: "orb" } }],
     request: async () => { throw new Error("no engine"); },
   };

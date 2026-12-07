@@ -33,9 +33,10 @@ comfyui:
 #   local_sources:                      # your local newspapers (RSS / Atom), added to the default sources as local ones
 #     - {name: My local paper, url: "https://example.com/feed/"}
 
-# The default persons of an installation of the legacy layout that has no card yet (engine/core/legacy_ids.py):
-# their ids and cards, read only from this local file. Not needed once data/Synthetic_Person holds their cards
-# (the two oldest are read from there), nor on a fresh installation (you name your person when you create her).
-# legacy_persons:
-#   main: {id: <her id>, first_name: <her name>, last_name: <her surname>, gender: feminine, formerly: [CarlEgid]}
-#   friend: {id: <her friend's id>, first_name: <name>, last_name: <surname>, gender: feminine}
+# CarlEgid has no persons: only the Entity, named CarlEgid. The legacy person profiles of an earlier layout are read
+# only as a rollback (engine/core/legacy_ids.py); otherwise their sections here are ignored:
+# storage:
+#   legacy_persons: true
+# legacy_persons:                       # their ids and cards, when data/Synthetic_Person holds no card yet
+#   main: {id: <id>, first_name: <name>, last_name: <surname>}
+#   friend: {id: <id>, first_name: <name>, last_name: <surname>}

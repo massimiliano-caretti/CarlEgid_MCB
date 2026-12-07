@@ -286,7 +286,7 @@ def test_a_greeting_at_a_wall_gets_no_suggestion(services):
         written.append(text)
 
     loop = SimpleNamespace(_config=SimpleNamespace(stream_to_user=True), stop_reason="step_limit", _finish_with=finish)
-    for said in ("Buongiorno MainProfile", "come stai?", "ok"):
+    for said in ("Buongiorno CarlEgid", "come stai?", "ok"):
         turn = SimpleNamespace(loop=loop, conversation_id=chat["id"], investigation=None, plan_turn=False,
                                user_text=said, request=SimpleNamespace(language="it", autonomous=False))
         asyncio.run(after_turn(services, turn))

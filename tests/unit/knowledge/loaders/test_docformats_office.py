@@ -23,7 +23,7 @@ from engine.formats.common.safety import FormatUnavailable, UnsafeDocument
 NS = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
       'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
       'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/"')
-META = (f'<?xml version="1.0"?><office:document-meta {NS}><office:meta><dc:title>Budget</dc:title><dc:creator>MainProfile</dc:creator>'
+META = (f'<?xml version="1.0"?><office:document-meta {NS}><office:meta><dc:title>Budget</dc:title><dc:creator>CarlEgid</dc:creator>'
         '<dc:date>2024-06-07T10:00:00</dc:date></office:meta></office:document-meta>')
 
 
@@ -51,7 +51,7 @@ SHEET = ('<office:spreadsheet><table:table table:name="Costs"><table:table-row><
 
 def test_ods_sheets_repeats_bounded_and_metadata(tmp_path):
     document = load_document_full(make_odf(tmp_path / "budget.ods", SHEET, "application/vnd.oasis.opendocument.spreadsheet"))
-    assert document.extractor == "odf-xml" and document.title == "Budget" and document.author == "MainProfile" and document.date == "2024-06-07"
+    assert document.extractor == "odf-xml" and document.title == "Budget" and document.author == "CarlEgid" and document.date == "2024-06-07"
     assert [s.location for s in document.sections] == ["sheet 'Costs'"]
     assert document.sections[0].text.splitlines() == ["| Item | Euro |", "|---|---|", "| Seeds | 12,50 |", "| Seeds | 12,50 |"]
 

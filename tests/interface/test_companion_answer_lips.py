@@ -1,10 +1,10 @@
 """
-Every answer reaches her lips (REGRESSION 17/11: "perché l'avatar di MainProfile, la foto animata, non vocalizza più?"), in
+Every answer reaches the avatar's lips (REGRESSION 17/11: "perché l'avatar, la foto animata, non vocalizza più?"), in
 headless Chrome on the REAL page (index.html + main.js) against a stand-in engine (tests/support/stub_engine_web.py,
 her photo avatar reachable, a fake microphone that 'speaks'); skipped without a browser.
 
 With her window shown, whatever her speaker says, an answer must reach POST /api/avatar-photo/speech (speaker green:
-her voice too, /api/speech/synthesize; grey: her lips only, no synthesis), for the four speaker / microphone
+the avatar's voice too, /api/speech/synthesize; grey: the lips only, no synthesis), for the four speaker / microphone
 combinations, her window in the page and out of the browser, an answer to a typed message, to a spoken one (the
 microphone's voice conversation) and around the composer's voice conversation button. And the three live causes:
   - her microphone turned grey while she was still thinking ended the voice conversation with voiceOutput.stop(),
@@ -28,7 +28,7 @@ playwright = pytest.importorskip("playwright.sync_api")
 
 ARGS = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"]
 COMBOS = [(True, True), (True, False), (False, True), (False, False)]        # (speaker green, microphone green)
-HEARD = "ciao MainProfile come stai"
+HEARD = "ciao CarlEgid come stai"
 
 
 class Session:
@@ -87,13 +87,13 @@ class Session:
                 time.monotonic() - lips[-1]["at"] > 1.2 and idle
         self.wait_for(quiet, seconds)
 
-    def type(self, text: str = "ciao MainProfile") -> None:
+    def type(self, text: str = "ciao CarlEgid") -> None:
         box = self.page.locator("#composer textarea").first
         box.fill(text)
         box.press("Enter")
 
     def answered(self, mark: int, speaker: bool, what: str) -> None:
-        """The answer after `mark` reached her lips; her voice only with the speaker green."""
+        """The answer after `mark` reached the avatar's lips; its voice only with the speaker green."""
         assert self.wait_for(lambda: self.since(mark, "/api/chat")), f"{what}: nothing was sent"
         reached = self.wait_for(lambda: any(r["body"].get("active") for r in self.since(mark, "/api/avatar-photo/speech")))
         assert reached, f"{what}: the answer never reached /api/avatar-photo/speech"
@@ -183,7 +183,7 @@ def test_a_chat_reopened_while_she_answers_is_read(speaker, tmp_path):
         session.page.evaluate("location.hash = '#/c/c1'")         # back while she still answers (12:20:48, 17/11)
         assert session.wait_for(lambda: session.since(mark, "/api/chat/c1/stream"))
         reached = session.wait_for(lambda: any(r["body"].get("active") for r in session.since(mark, "/api/avatar-photo/speech")))
-        assert reached, "the reattached answer never reached her lips"
+        assert reached, "the reattached answer never reached the avatar's lips"
         session.settle(mark)
         spoken = " ".join(r["body"]["text"] for r in session.since(mark, "/api/speech/synthesize"))
         assert (ANSWER.split(".")[0] in spoken) is speaker

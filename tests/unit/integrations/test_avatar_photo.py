@@ -138,7 +138,7 @@ def test_with_more_webcams_the_chosen_one_follows_the_speaker(monkeypatch, tmp_p
 
 
 def test_her_photograph_is_loaded_only_when_another_is_shown(monkeypatch, tmp_path):
-    photo = tmp_path / "main_profile.png"
+    photo = tmp_path / "carlegid.png"
     photo.write_bytes(b"png")
     calls, shown = [], {"source": "sample"}
 

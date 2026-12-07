@@ -72,7 +72,7 @@ def test_the_tool_sends_to_the_owner_only(tmp_path):
     telegram = Adapter("telegram")
     manager = _manager(telegram)
     result = asyncio.run(SendToPhoneTool().run({"message": "Ecco la posizione"}, _context(tmp_path, manager)))
-    assert result.ok and "Telegram" in result.output and telegram.sent == [(42, "MainProfile: Ecco la posizione")]
+    assert result.ok and "Telegram" in result.output and telegram.sent == [(42, "CarlEgid: Ecco la posizione")]
     refused = asyncio.run(SendToPhoneTool().run({"message": "x"}, _context(tmp_path, manager, restricted=True)))
     other = asyncio.run(SendToPhoneTool().run({"message": "x"},
                                               _context(tmp_path, manager, user={"role": "user"})))

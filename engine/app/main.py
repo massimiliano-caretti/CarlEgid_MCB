@@ -56,13 +56,15 @@ async def lifespan(app: FastAPI):
     data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
     if data_dir is not None:
         from engine.core import persons                    # CarlEgid: no persons, the Entity lives in the data
-        from engine.core import person_roles               # folder itself (persons.layout legacy)
-        # the Entity's home and the owner's account (engine/core/persons.py)
-        persons.configure(data_dir, person_roles.admin_account(settings.paths.database_file) or None)
-        if getattr(settings.paths, "person_dir", None) is None:
-            settings.paths.person_id = persons.MAIN
-            from engine.core import stand_in_chats
-            stand_in_chats.adopt(data_dir, persons.MAIN)   # a new installation's first chats follow its owner's person
+        legacy = bool(getattr(getattr(settings, "storage", None), "legacy_persons", False))   # folder itself
+        if not legacy:                                     # nothing of a person read, created or moved
+            persons.configure(data_dir, legacy=False)
+        else:                                              # the rollback: the legacy profiles, as before
+            from engine.core import person_roles, stand_in_chats
+            persons.configure(data_dir, person_roles.admin_account(settings.paths.database_file) or None, legacy=True)
+            if getattr(settings.paths, "person_dir", None) is None:
+                settings.paths.person_id = persons.MAIN
+                stand_in_chats.adopt(data_dir, persons.MAIN)   # a new installation's first chats follow its owner
     services = build_services(settings)
     app.state.services = services
     chat_runner: ChatRunner | None = None

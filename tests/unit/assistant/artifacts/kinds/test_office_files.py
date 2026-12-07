@@ -48,7 +48,7 @@ def roi(gain, cost):
 
 | Phase | Start | Who |
 |---|:-:|--:|
-| Research | 3 March | MainProfile |
+| Research | 3 March | CarlEgid |
 | Build | **17** March | Max |
 
 $$

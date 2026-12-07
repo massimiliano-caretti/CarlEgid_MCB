@@ -366,7 +366,7 @@ def test_multi_turn_chat_redecides_between_turns_only(services, tmp_path, monkey
         events = asyncio.run(drain(ChatRunner(services).stream_turn(request)))
         assert events[-1]["type"] == "done", events[-3:]
         assert not [e for e in events if e["type"] == "error"]
-    steps = [r for r in fake.requests if str(r["messages"][0].get("content") or "").startswith("You are MainProfile")]
+    steps = [r for r in fake.requests if str(r["messages"][0].get("content") or "").startswith("You are CarlEgid")]
     by_turn = {n: [r for r in steps if r["turn"] == n] for n in (1, 2, 3)}
     assert all(len(requests) >= 2 for requests in by_turn.values())
     contexts = {n: {r["options"]["num_ctx"] for r in requests} for n, requests in by_turn.items()}

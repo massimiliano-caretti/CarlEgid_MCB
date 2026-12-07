@@ -628,7 +628,7 @@ def test_multi_turn_bug_fix_with_localization_and_reproduction(services, tmp_pat
     assert any(text.startswith("[Reproduction test first]") for text in sent)
     assert any(text.startswith("[Reproduction confirmed]") for text in sent)
     # Prefix-cache contract: the side questions extend the turn's prefix, every step extends the previous one
-    steps = [m for m in fake.calls[:calls_before] if str(m[0].get("content")).startswith("You are MainProfile")
+    steps = [m for m in fake.calls[:calls_before] if str(m[0].get("content")).startswith("You are CarlEgid")
              and not str(m[-1].get("content")).startswith("[Before using the tools]")]
     assert len(steps) >= 6
     assert all(steps[k][:len(steps[k - 1])] == steps[k - 1] for k in range(1, len(steps)))

@@ -1,13 +1,18 @@
 """
 The persons of THIS installation that the code needs before it reads a card, never written in the code.
 
+CarlEgid has no persons: only the Entity, named CarlEgid. With storage.legacy_persons off (the default) nothing below
+is read: the default cards are the Entity's (ENTITY: id "main_person", name "CarlEgid", no body, no studies) and the
+placeholder friend's, whatever the environment, the local settings or the data folder hold; FOUND is "entity".
+storage.legacy_persons: true (the rollback to the legacy profiles) reads them exactly as before:
+
 A legacy profile (name, surname, id, studies) belongs to its user, not to CarlEgid: it lives in its card,
 data/Synthetic_Person/<user>/<Name>_<date>/person.json. The first installations, though, wrote two person ids into
 their folders, logs, talk records and settings (the legacy layout, engine/core/persons.py: the default ids, the
 friend's old settings section named by her id). Those ids and the default cards are READ, at import, from local
 sources only, in this order:
 
-    1. CARLEGID_LEGACY_PERSONS     a JSON file {"main": <card>, "friend": <card>} (the tests' fixture)
+    1. CARLEGID_LEGACY_PERSONS     a JSON file {"main": <card>, "friend": <card>}
     2. the local settings          config/settings.local.yaml (never exported), section `legacy_persons:` with the
                                    same two cards: for an installation of the legacy layout that has no card yet
     3. the cards under <data>/Synthetic_Person   the oldest card by birth is the main default, the oldest other
@@ -18,7 +23,9 @@ sources only, in this order:
     MAIN_ID / FRIEND_ID        the default ids
     MAIN_CARD / FRIEND_CARD    the default cards (the keys of persons.DEFAULTS; no birth, no owner)
     MAIN_NAME / FRIEND_NAME    their first names
-    FOUND                      where they came from: "env", "local", "cards" or "placeholder"
+    FOUND                      where they came from: "entity" (the switch off), "env", "local", "cards" or
+                               "placeholder"
+    ENABLED                    storage.legacy_persons as read at import (enabled_in)
     migrate_settings(raw)      one configuration file's mapping with the friend's legacy section under `friend:`
 """
 
@@ -35,6 +42,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]   # as engine/core/settings/c
 
 ENV = "CARLEGID_LEGACY_PERSONS"
 LOCAL_SECTION = "legacy_persons"                 # settings.local.yaml: {main: <card>, friend: <card>}
+SWITCH = ("storage", "legacy_persons")           # storage.legacy_persons: the legacy profiles read (rollback), off
 CARD_KEYS = ("id", "role", "first_name", "last_name", "gender", "formerly", "height_cm", "human_age", "build",
              "background", "profile")                 # profile: a friend's written one (friend_personality/persona.py)
 PLACEHOLDERS = {
@@ -43,6 +51,19 @@ PLACEHOLDERS = {
     "friend": {"id": "friend_person", "role": "friend", "first_name": "Friend", "last_name": "", "gender": "feminine",
                "formerly": []},
 }
+# the Entity's card: its name, no body, no studies, no voice; its grammatical gender stays the one of before (own_gender
+# reads it; the owner's choice of how CarlEgid speaks of itself is assistant_identity.json, gender_choice.py)
+ENTITY = PLACEHOLDERS["main"]
+
+
+def enabled_in(versioned: object, local: object = None) -> bool:
+    """storage.legacy_persons of one configuration (the local overlay wins): True only when set to true."""
+    section, key = SWITCH
+    for raw in (local, versioned):
+        storage = raw.get(section) if isinstance(raw, dict) else None
+        if isinstance(storage, dict) and key in storage:
+            return storage[key] is True
+    return False
 
 
 def _card(card: object, role: str) -> dict | None:
@@ -69,15 +90,17 @@ def _yaml(path: Path) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-def _local() -> tuple[dict, Path]:
-    """(the local section, the data folder) of the configuration the engine reads (CARLEGID_CONFIG or the default)."""
+def _local() -> tuple[dict, Path, bool]:
+    """(the local section, the data folder, storage.legacy_persons) of the configuration the engine reads
+    (CARLEGID_CONFIG or the default)."""
     config = Path(os.environ.get("CARLEGID_CONFIG") or PROJECT_ROOT / "config" / "settings.yaml")
     overlay = os.environ.get("CARLEGID_LOCAL_CONFIG")
     local_path = Path(os.path.expanduser(overlay)) if overlay else config.with_name(f"{config.stem}.local{config.suffix}")
     versioned, local = _yaml(config), _yaml(local_path)
     data = ((local.get("paths") or {}).get("data_dir") or (versioned.get("paths") or {}).get("data_dir") or "data")
     data_dir = Path(os.path.expanduser(str(data)))
-    return local.get(LOCAL_SECTION) or {}, data_dir if data_dir.is_absolute() else (PROJECT_ROOT / data_dir).resolve()
+    return (local.get(LOCAL_SECTION) or {}, data_dir if data_dir.is_absolute() else (PROJECT_ROOT / data_dir).resolve(),
+            enabled_in(versioned, local))
 
 
 def _from_cards(data: Path) -> tuple[dict, dict] | None:
@@ -106,6 +129,9 @@ def _from_cards(data: Path) -> tuple[dict, dict] | None:
 
 
 def _resolve() -> tuple[dict, dict, str]:
+    local, data, enabled = _local()
+    if not enabled:                              # the Entity: no card, setting or variable of a person is read
+        return dict(ENTITY), dict(PLACEHOLDERS["friend"]), "entity"
     path = os.environ.get(ENV)
     if path:
         try:
@@ -114,7 +140,6 @@ def _resolve() -> tuple[dict, dict, str]:
             pair = None
         if pair:
             return (*pair, "env")
-    local, data = _local()
     pair = _pair(local)
     if pair:
         return (*pair, "local")
@@ -125,6 +150,7 @@ def _resolve() -> tuple[dict, dict, str]:
 
 
 MAIN_CARD, FRIEND_CARD, FOUND = _resolve()
+ENABLED = FOUND != "entity"
 MAIN_ID, FRIEND_ID = str(MAIN_CARD["id"]), str(FRIEND_CARD["id"])
 MAIN_NAME, FRIEND_NAME = str(MAIN_CARD.get("first_name") or MAIN_ID), str(FRIEND_CARD.get("first_name") or FRIEND_ID)
 FRIEND_SECTION = FRIEND_ID                       # the friend's legacy settings section: her id (now `friend:`)
@@ -136,6 +162,8 @@ def migrate_settings(raw: dict | None) -> dict:
     One configuration file's mapping (settings.yaml or its local overlay, BEFORE they are merged) with the friend's
     legacy section folded into `friend:` and its legacy keys renamed; the `legacy_persons` section (read above)
     removed. Within one file the new name wins; the overlay still wins over the defaults, each migrated on its own.
+    Only with storage.legacy_persons on (engine/core/settings/config_files.py); off, the retired sections are dropped
+    instead (engine/core/settings/retired.py).
     """
     if not isinstance(raw, dict):
         return {}
@@ -153,5 +181,5 @@ def migrate_settings(raw: dict | None) -> dict:
     return out
 
 
-__all__ = ["ENV", "FOUND", "FRIEND_CARD", "FRIEND_ID", "FRIEND_KEYS", "FRIEND_NAME", "FRIEND_SECTION", "MAIN_CARD",
-           "MAIN_ID", "MAIN_NAME", "migrate_settings"]
+__all__ = ["ENABLED", "ENTITY", "ENV", "FOUND", "FRIEND_CARD", "FRIEND_ID", "FRIEND_KEYS", "FRIEND_NAME", "FRIEND_SECTION", "MAIN_CARD",
+           "MAIN_ID", "MAIN_NAME", "PLACEHOLDERS", "SWITCH", "enabled_in", "migrate_settings"]

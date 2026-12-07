@@ -21,7 +21,7 @@ from tests.unit.integrations.channels.test_channels import FakeDiscord, FakeRunn
 
 LOCAL = ("127.0.0.1", 50000)
 LAN = ("192.168.1.50", 50001)
-NOTICE = ai_disclosure.NOTICE.replace("{assistant}", "MainProfile")      # her name (persons.py) in the notice
+NOTICE = ai_disclosure.SYSTEM_NOTICE                              # the Entity, CarlEgid, speaks
 
 
 def _services(answers: int | None, on: bool = True):
@@ -56,7 +56,7 @@ def test_the_first_channel_answer_to_a_network_user_carries_the_notice():
 def test_the_notice_is_translated_in_the_channels_language():
     italian = ai_disclosure.channel_answer(_services(1), "c1", "Ciao.", False, "it-IT")
     assert italian.endswith("\n\nCiao.") and not italian.startswith("You are talking")
-    assert "Stai parlando con MainProfile in CarlEgid" in italian
+    assert "Stai parlando con CarlEgid, un sistema" in italian
 
 
 def _channel_turn(services, owner_user_id):

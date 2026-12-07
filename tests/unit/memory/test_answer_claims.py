@@ -1,7 +1,7 @@
 """
 The assistant's own answer to a question is never saved as a fact the user gave (engine/memory/answer_claims.py).
 Live 2026-11-16 23:07: "sai chi è alberto ferlini ?" got "a footballer of Verona, Roma, Empoli, Brescia" from nothing
-(he is a motorsport driver); the extractor saved it, and the next day MainProfile opened "come stai spiegami bene" with it.
+(he is a motorsport driver); the extractor saved it, and the next day the assistant opened "come stai spiegami bene" with it.
 """
 
 from __future__ import annotations
