@@ -17,7 +17,7 @@ from engine.integrations.mcp_oauth import uses_oauth
 from engine.llm.residency import ollama_tuning as ollama_tuning_check
 from engine.api.contracts.engine_admin import (
     InterfaceConfig, LanguageServers, McpCatalogEntry, McpDiagnosis, OAuthCompleted, OAuthStarted, OllamaTuning, ToolEntry,
-    UsageStatistics,
+    UsagePrices, UsageStatistics,
 )
 from engine.api.contracts.system import Health, McpServerEntry, Resources
 from engine.api.contracts import typed
@@ -216,9 +216,10 @@ async def language_servers(services: ConversationStorage = Depends(get_services)
 
 
 @router.get("/stats", **typed(UsageStatistics))
-async def usage_statistics(days: int = 30, scope: str = "mine", access: Access = Depends(get_access),
+async def usage_statistics(days: int = 30, scope: str = "mine", group: str = "", access: Access = Depends(get_access),
                            services: ChatActivity = Depends(get_services)):
-    """Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history."""
+    """Usage statistics of the user; with scope=all (owner only) of every user, plus the benchmark history and the
+    groups of accounts; `group` (scope=all) keeps the members of one group."""
     import asyncio
 
     from engine.core.settings import integration_options
@@ -226,7 +227,43 @@ async def usage_statistics(days: int = 30, scope: str = "mine", access: Access =
     everyone = scope == "all" and access.owner
     prices = integration_options(services.settings, "usage_prices").get("models") or {}
     return await asyncio.to_thread(services.usage.summary, access.user_id, days, everyone,
-                                   prices if isinstance(prices, dict) else {})
+                                   prices if isinstance(prices, dict) else {}, group[:64] or None)
+
+
+class UsagePricesBody(BaseModel):
+    models: dict[str, list[float]] = Field(default_factory=dict)   # pattern -> [USD per M input, per M output]
+
+
+@router.get("/stats/prices", dependencies=[Depends(require_owner)], **typed(UsagePrices))
+async def usage_prices(services: SettingsView = Depends(get_services)):
+    """The owner's prices of remote models (integrations.usage_prices.models), the valid entries in their order."""
+    from engine.core.settings import integration_options
+    from engine.maintenance.usage_stats import valid_prices
+
+    return {"models": valid_prices(integration_options(services.settings, "usage_prices").get("models"))}
+
+
+@router.put("/stats/prices", dependencies=[Depends(require_owner)], **typed(UsagePrices))
+async def set_usage_prices(body: UsagePricesBody, services: SettingsView = Depends(get_services)):
+    """Saves the owner's prices into config/settings.local.yaml (the old file kept in data/settings_backups); they
+    apply at once: the next statistics are priced with them. An empty map removes every price."""
+    import asyncio
+
+    from engine.app.launch import config_file
+    from engine.core.settings.config_files import local_config_path
+    from engine.core.settings.local_edit import write_local_values
+    from engine.maintenance.usage_stats import checked_prices
+
+    try:
+        models = checked_prices(body.models)
+        await asyncio.to_thread(write_local_values, [(("integrations", "usage_prices", "models"), models)],
+                                local_config_path(config_file()), services.settings.paths.data_dir / "settings_backups",
+                                "usage-prices")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=exc.args[0]) from None
+    section = services.settings.integrations.get("usage_prices")
+    services.settings.integrations["usage_prices"] = {**(section if isinstance(section, dict) else {}), "models": models}
+    return {"models": models}
 
 
 # --------------------------------------------------------------------------- #

@@ -68,9 +68,18 @@ class UsageStatistics(Contract):
     per_day: list[dict[str, Any]]
     per_model: list[dict[str, Any]]    # model, turns, prompt / output tokens, tokens per second, cost (null: no price)
     per_user: list[dict[str, Any]] = []   # FEAT-21, scope=all (owner): one row per account with its tokens and cost
+    per_group: list[dict[str, Any]] = []  # scope=all: one row per group of accounts (a shared member counts in each)
+    groups: list[dict[str, Any]] = []     # scope=all: every group (id, name), for the group filter
+    group: str | None = None              # the group the figures are restricted to (scope=all&group=...)
     per_agent: list[dict[str, Any]] = []  # the sub-agents' telemetry: runs, share completed, seconds, steps, tokens
     tools: list[dict[str, Any]]
     benchmark: list[dict[str, Any]]
+
+
+class UsagePrices(Contract):
+    """GET / PUT /api/stats/prices: the owner's prices, {model pattern: [USD per million input, per million output]}."""
+
+    models: dict[str, list[float]]
 
 
 class McpCatalogEntry(Contract):

@@ -6,8 +6,9 @@ body of engine/api/errors.py and the response-contract guard of the suite (tests
     change: `python tests/unit/api/test_openapi_contract.py --record`);
   - every path literal of a client matches a route; every JSON operation an external client calls has a response model
     (the untyped ones are files, streams and the caller's own schema, listed with the reason, a list that only shrinks);
-  - the operations only the web interface calls that have no response model yet are listed in
-    tests/support/untyped_web_operations.json (a list that only shrinks: a new web route is typed from the start);
+  - the operations only the web interface calls that have no response model are listed in
+    tests/support/untyped_web_operations.json with the reason, files and streams only (a list that only shrinks: a
+    new web route is typed from the start);
   - every response model lets undeclared fields through; a model that would change an answer is caught by the guard;
   - errors: "detail" as before plus "error": {"code", "message"}, from routes, validation and the network gate;
   - serialisation cost of the conversation list and history, typed vs untyped.
@@ -57,8 +58,9 @@ UNTYPED_EXTERNAL = {
 }
 
 
-# Operations only the web interface calls that have no response model yet (files and streams among them)
+# Operations only the web interface calls that have no response model: {operation: reason}, files and streams only
 UNTYPED_WEB_PATH = Path(__file__).resolve().parents[2] / "support" / "untyped_web_operations.json"
+UNTYPED_WEB_KINDS = ("a file (", "Server-Sent Events", "a stream (")
 
 
 @pytest.fixture(scope="module")
@@ -113,9 +115,12 @@ def test_web_only_untyped_operations_only_shrink(app):
     untyped = {key for key, operation in _operations(spec).items()
                if key.split(" ", 1)[1] in web_only and not _typed(operation)}
     listed = json.loads(UNTYPED_WEB_PATH.read_text(encoding="utf-8"))
-    assert listed == sorted(set(listed)), "keep tests/support/untyped_web_operations.json sorted, without repeats"
+    assert list(listed) == sorted(listed), "keep tests/support/untyped_web_operations.json sorted"
     assert not untyped - set(listed), "a new web route without a response model: type it (engine/api/contracts)"
     assert not set(listed) - untyped, "typed or gone: remove it from tests/support/untyped_web_operations.json"
+    # only what cannot have a JSON response model stays listed: a plain JSON answer is typed, never listed
+    plain = {key: reason for key, reason in listed.items() if not reason.startswith(UNTYPED_WEB_KINDS)}
+    assert not plain, f"each entry is a file or a stream, with its reason: {plain}"
 
 
 def test_x_clients_name_the_callers(app):
