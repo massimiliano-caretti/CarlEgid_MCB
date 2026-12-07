@@ -235,10 +235,18 @@ class ToolSelector:
         # Where each tool comes from (engine/agents/strategy/turn_classification.py; read with provenance(), never sent anywhere)
         sources = {name: "base" if index < base_count else "keyword" if index < keyword_count else "semantic"
                    for index, name in enumerate(chosen)}
+        # MCP tools doing the same job as a built-in or as another connector's (engine/integrations/mcp_duplicates.py):
+        # the request's list ranked, the chat's sticky list kept as it is (rank=False)
+        permits = None if toolbox is None else (lambda tool: toolbox.permits(tool))
+        replaced: dict[str, str] = {}
+        chosen = self._duplicates(chosen, computer_access, True, permits, replaced)
+        sources.update({new: sources.get(old, "semantic") for new, old in replaced.items() if new not in sources})
         if conversation_id:
+            essential = self._essential_tools(lowered, coding, coding_base, keyword_names) | set(optional)
             chosen = self._sticky_selection(conversation_id, chosen,
-                                            essential=self._essential_tools(lowered, coding, coding_base, keyword_names) | set(optional),
+                                            essential=set(self._duplicates(sorted(essential), computer_access, True, permits)),
                                             base_size=len(coding_base if coding else core_tools()))
+            chosen = self._duplicates(chosen, computer_access, False, permits)
             self.__dict__.setdefault("_provenance", {})[conversation_id] = {
                 name: sources.get(name, "sticky") for name in chosen}
         if not coding and ARTIFACT_INTENT.search(lowered):      # an artifact by name: no file-making rival
@@ -258,6 +266,17 @@ class ToolSelector:
             chosen = [name for name in chosen if name not in ARTIFACT_RIVALS]
         selected = self._registry.select(chosen, computer_access=computer_access)
         return selected if toolbox is None else toolbox.filter(selected)
+
+    def _duplicates(self, names: list[str], computer_access: bool, rank: bool, permits=None,
+                    replaced: dict | None = None, present=()) -> list[str]:
+        """names with the built-in vs MCP and connector-vs-connector switches applied (as given when none applies)."""
+        try:
+            from engine.integrations.mcp_duplicates import resolve
+            return resolve(names, self._registry, computer_access=computer_access, rank=rank, permits=permits,
+                           present=present, replaced=replaced)
+        except Exception as exc:                       # a guard: the list as it was, never a failed turn
+            logger.warning("MCP duplicate choice skipped: %s", exc)
+            return names
 
     def provenance(self, conversation_id: str | None) -> dict[str, str]:
         """{tool: base | keyword | semantic | sticky} of the chat's last selection ({} when unknown)."""
@@ -385,4 +404,8 @@ class ToolSelector:
         except Exception:                               # the embedding model is not there: the lexical rankings alone
             similarity = {}
         names = tool_search.search(self._lexical[1], query, allowed, keyword_tool_names(query.lower()), similarity)
-        return [allowed[name] for name in names]
+        # the active tools (exclude) count as offered: a job one connector already does in this turn is not offered
+        # again through another connector's copy (the slower one, ranked among the results alone)
+        names = self._duplicates(names, computer_access, True, lambda tool: tool.name in allowed or tool.name in exclude,
+                                 present=exclude)
+        return [allowed[name] for name in names if name in allowed]

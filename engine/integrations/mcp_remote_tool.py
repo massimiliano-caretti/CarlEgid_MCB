@@ -194,6 +194,20 @@ class McpTool(Tool):
                                     and self._delete_kind is None)
 
     @property
+    def server_name(self) -> str:
+        """The connector (MCP server) this tool belongs to."""
+        return self._connection.name
+
+    @property
+    def remote_name(self) -> str:
+        """The tool's own name on its server."""
+        return self._remote_name
+
+    @property
+    def connection(self) -> "McpServerConnection":
+        return self._connection
+
+    @property
     def saves_beyond_chat(self) -> bool:
         """
         A temporary chat (engine/tools/framework/temporary_refusal.py): the server writes from its own process, where

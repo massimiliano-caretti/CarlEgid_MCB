@@ -253,6 +253,8 @@ class McpBridgeSection:
     sampling: str = "ask"           # ask | auto | off (engine/integrations/mcp_client_features.py)
     elicitation: str = "ask"        # ask | off
     pin_tools: bool = True          # a tool whose definition changed since its approval asks again (mcp_pinning.py)
+    builtin_duplicates: str = "both"    # both | builtin | mcp (engine/integrations/mcp_duplicates.py)
+    duplicate_ranking: str = "latency"  # latency | off
 
 
 @dataclass
@@ -382,6 +384,8 @@ class McpServerSection:
     cwd: str = ""                         # command: its working folder (an MCP-W install: MCP_W/<name>)
     sandbox: bool = False                 # command: run inside the task sandbox (engine/integrations/mcp_sandbox.py)
     agents: list[str] = field(default_factory=list)   # delegated agents that also get its tools ("*" = every agent)
+    builtin_duplicates: str = ""          # both | builtin | mcp for this connector ("" = integrations.mcp_bridge's)
+    duplicate_group: str = ""             # connectors with the same value offer interchangeable tools (mcp_duplicates.py)
     source: str = ""                      # mcp_registry = added by MCP-W from the official registry
     registry_name: str = ""
     version: str = ""

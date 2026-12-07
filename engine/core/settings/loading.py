@@ -169,10 +169,13 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # server may ask back during a call of its tools (engine/integrations/mcp_client_features.py): ask (the user
     # approves every request in the permission dialog) | auto (sampling only: answered by the chat model without asking)
     # | off (not declared); also per server (`sampling:` / `elicitation:`), with `roots: [folders]` it may work in
+    # builtin_duplicates = an MCP tool doing a built-in's job: both offered | builtin only | mcp only (also per server);
+    # duplicate_ranking = latency: of the connectors offering the same job only the best measured one is offered
+    # (mcp_stats; one that fails often comes last) | off (engine/integrations/mcp_duplicates.py)
     "mcp_bridge": {"reconnect": True, "reconnect_attempts": 6, "reconnect_max_s": 60, "follow_list_changed": True,
                    "description_chars": 600, "destructive_hint_confirms": False, "discover_probe": True,
                    "http_check_s": 30, "timeout_s": 300, "parallel_reads": True, "sampling": "ask", "elicitation": "ask",
-                   "pin_tools": True},
+                   "pin_tools": True, "builtin_duplicates": "both", "duplicate_ranking": "latency"},
     # MCP-W, the MCP servers of the Internet (engine/integrations/mcp_web.py; the MCP-W chip of the interface):
     # enabled = CarlEgid may use them (the free Parallel Search for web_search, the official registry to find
     # servers, installing one the owner asked for into install_dir, default <data_dir>/MCP_W); search = auto
