@@ -13,9 +13,9 @@ scripts/i18n/extract_i18n.py collects them into interface/i18n/<code>.json like 
 from __future__ import annotations
 
 import json
-from functools import cache
+from functools import lru_cache
 
-from engine.core.i18n import CATALOG_DIR, catalog_codes, mark
+from engine.core.i18n import _read, catalog_codes, mark
 from engine.assistant.artifacts.kinds.theme import json_island
 
 COMMON = (
@@ -26,19 +26,16 @@ COMMON = (
 )
 
 
-@cache
-def _catalog(code: str) -> dict[str, str]:
-    try:
-        value = json.loads((CATALOG_DIR / f"{code}.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
-
-
+@lru_cache(maxsize=32)
 def translations(labels: tuple[str, ...], common: bool = True) -> dict[str, dict[str, str]]:
+    """{language: {label: translation}} of the labels (and COMMON's), read once per set of labels; the catalogs are not
+    kept (LANG-1: 17 of them, about 29 MB)."""
     wanted = tuple(dict.fromkeys((COMMON if common else ()) + tuple(labels)))
-    return {code: {label: _catalog(code)[label] for label in wanted if _catalog(code).get(label)}
-            for code in catalog_codes()}
+    found: dict[str, dict[str, str]] = {}
+    for code in catalog_codes():
+        catalog = _read(code)
+        found[code] = {label: catalog[label] for label in wanted if catalog.get(label)}
+    return found
 
 
 def island(labels: tuple[str, ...], common: bool = True) -> str:

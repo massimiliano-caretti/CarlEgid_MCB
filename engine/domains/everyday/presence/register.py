@@ -17,6 +17,7 @@ Hangul -> ko, Han -> zh, else the most common-word hits among the Latin language
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from engine.core.i18n import mark
 from engine.domains.everyday.presence import cue_words
@@ -28,7 +29,10 @@ FORMAL_ADDRESS = mark("would you kindly|could you kindly|i would be grateful|i'd
 FAMILIAR_ADDRESS = mark("hey|hiya|gonna|wanna|gotta|btw|thx")
 # The commonest words of each language (the language of a message by its hits)
 COMMON_WORDS = mark("the|and|is|you|what|how|it|to|of|can|do|my|this|that|with|for")
-LATIN = ("en", "it", "fr", "es", "de", "pt")
+# LANG-1: pl, sv, ro, cs and hu once their catalogs' lists were checked against the others (a word shared with another
+# language left out: pl / cs "jak", sv "kan" nl and "som" pt, ro "este" es / pt and "meu" pt); nl not yet (its list
+# holds "de", "en", "is", "je")
+LATIN = ("en", "it", "fr", "es", "de", "pt", "pl", "sv", "ro", "cs", "hu")
 WORD = re.compile(r"\w+(?:['’]\w+)?")
 CJK_CHAR = re.compile(r"[⺀-鿿]")
 KANA = re.compile(r"[぀-ヿ]")
@@ -42,6 +46,19 @@ GREEK_MIN_LETTERS = 4
 HANGUL = re.compile(r"[가-힯ᄀ-ᇿ]")
 EMOJI = re.compile(r"[\U0001F300-\U0001FAFF☀-➿]")
 CJK_CHARS_PER_WORD = 2                  # a rough word count for scripts without spaces
+
+
+@lru_cache(maxsize=4)
+def _latin_cues(latin: tuple[str, ...]) -> tuple[dict[str, frozenset[str]], dict[str, tuple[re.Pattern, ...]]]:
+    """Per Latin language: its common words and its compiled address forms (read once from the catalogs)."""
+    lists = cue_words.by_language(COMMON_WORDS)
+    address = {code: [] for code in latin}
+    for key in (FORMAL_ADDRESS, FAMILIAR_ADDRESS):
+        for code, phrases in cue_words.by_language(key).items():
+            if code in address:
+                address[code] += [re.compile(cue_words.alternative(phrase), re.IGNORECASE) for phrase in phrases]
+    return ({code: frozenset(lists.get(code, ())) for code in latin},
+            {code: tuple(found) for code, found in address.items()})
 
 
 def language_of(text: str) -> str:
@@ -60,13 +77,9 @@ def language_of(text: str) -> str:
     if sum(map(len, GREEK_WORD.findall(text))) >= GREEK_MIN_LETTERS:
         return "el"
     tokens = [token.lower().replace("’", "'") for token in WORD.findall(text)]
-    lists = cue_words.by_language(COMMON_WORDS)
-    scores = {code: sum(token in set(lists.get(code, ())) for token in tokens) for code in LATIN}
-    for key in (FORMAL_ADDRESS, FAMILIAR_ADDRESS):        # a language's own address forms count too
-        for code, phrases in cue_words.by_language(key).items():
-            if code in scores:
-                scores[code] += sum(bool(re.search(cue_words.alternative(phrase), text, re.IGNORECASE))
-                                    for phrase in phrases)
+    common, address = _latin_cues(LATIN)
+    scores = {code: sum(token in common[code] for token in tokens)    # a language's own address forms count too
+              + sum(bool(found.search(text)) for found in address[code]) for code in LATIN}
     best = max(LATIN, key=lambda code: scores[code])
     ties = [code for code in LATIN if scores[code] == scores[best]]
     return best if scores[best] and len(ties) == 1 else ""

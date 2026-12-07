@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from engine.core.i18n import _catalog, catalog_codes
+from engine.core.i18n import catalog_codes, cue_list
 
 SEPARATOR = "|"
 NEVER = r"(?!x)x"
@@ -51,7 +51,7 @@ def by_language(key: str) -> dict[str, tuple[str, ...]]:
     """The phrases of a cue list per language: {"en": the source's, <code>: that catalog's} (empty ones left out)."""
     found = {"en": tuple(_split(key))}
     for code in codes():
-        phrases_of = tuple(_split(_catalog(code).get(key, "")))
+        phrases_of = tuple(_split(cue_list(code, key)))
         if phrases_of:
             found[code] = phrases_of
     return found
