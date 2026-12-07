@@ -1057,6 +1057,7 @@ agent:
                                        # false = as before, both replies under the message)
   answer_deflection_check: true        # a direct question asked back instead of answered: one rewrite
   answer_stale_topic_check: true       # an answer to the message before, not to this one: one rewrite
+  one_turn_format_note: false          # a fixed reply asked earlier ("reply only with OK") is said to be expired in the next turns
   answer_errand_check: true            # a message for her friend said to be passed on already: one rewrite
   answer_friend_talk_check: true       # her talks with her friend misstated or her words invented: one rewrite with the log
   answer_art_kind_check: true          # a picture of her told as her drawing (her gallery has none): one rewrite

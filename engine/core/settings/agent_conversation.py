@@ -129,6 +129,9 @@ class ConversationContinuitySettings:
     # answer_stale_topic_check (2026-11-05): "sai costruirmi oggetti 3d in stl?" answered about her friend, the topic of
     # the message before: one rewrite naming this message (stale_topic.py). False = as before
     answer_stale_topic_check: bool = True
+    # one_turn_format_note (launch report point 4, T54 S1): a fixed reply asked in an earlier message ("reply only with
+    # OK") is said to have expired in the turn note (engine/agents/intent/one_turn_format.py). False = as before
+    one_turn_format_note: bool = False
     # answer_errand_check (2026-11-06): a message for her friend said to be passed on already ("Ho passato il messaggio a
     # <friend>") when it is kept for their next talk: one rewrite (errand_claim.py). False = as before
     answer_errand_check: bool = True

@@ -58,7 +58,7 @@ from engine.memory.skill_library import skills_prompt_section
 from engine.assistant.style import assistant_identity, plain_talk, program_content
 from engine.coding.turn import program_task
 from engine.agents.prompts import program_steering
-from engine.agents.intent import readings_note
+from engine.agents.intent import one_turn_format, readings_note
 from engine.agents.chat.turn_phases.state import TurnState
 from engine.agents.chat.request import frozen_index
 from engine.core.service_views import ConversationStorage, Presence, SettingsView
@@ -267,7 +267,10 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
                                                         services.settings, request, turn, services.conversations,
                                                         conversation_id),
                                                     compact_history.NOTE
-                                                    if getattr(turn.transcript, "compact_history", None) else "")
+                                                    if getattr(turn.transcript, "compact_history", None) else "",
+                                                    one_turn_format.note(   # launch report 4 (off: "")
+                                                        services.settings, request, turn.user_text,
+                                                        services.conversations, conversation_id))
                                if note)
     # Coding on a project: installed versions / package managers, in the turn note once per chat (prefix stable)
     turn.environment_note = await runner._environment_note(conversation_id, turn.project_root, turn.language_pack) \
