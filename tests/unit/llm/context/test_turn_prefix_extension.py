@@ -34,7 +34,7 @@ from engine.llm.catalogue.model_registry import ModelInfo
 from engine.llm.backends.ollama_client import OllamaError
 
 MODEL = "coder-test"
-MAIN_SYSTEM_START = ("You are MainProfile, a personal assistant", "You are MainProfile, an autonomous coding AGENT")   # chat / coding
+MAIN_SYSTEM_START = ("You are CarlEgid, a personal assistant", "You are CarlEgid, an autonomous coding AGENT")   # chat / coding
 PARSE_ERROR = "XML syntax error on line 3: element <function> closed by </parameter>"
 
 REQUEST = ("tests/test_slug.py::test_accented_titles fails: slugify drops the accented letters instead of "

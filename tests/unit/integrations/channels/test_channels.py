@@ -220,7 +220,7 @@ def test_discord_gateway_pairing_and_direct_messages_only(services):
     state = channel.load_state()
     assert state.paired and state.peer_id == OWNER_DC and state.address == DM_CHANNEL and state.peer_name == "Max"
     assert all(m["channel"] == DM_CHANNEL for m in fake.messages)                 # nobody else got an answer
-    assert "Paired with MainProfile" in fake.messages[0]["content"] and "/chats" in fake.messages[0]["content"]
+    assert "Paired with CarlEgid" in fake.messages[0]["content"] and "/chats" in fake.messages[0]["content"]
     first, photo = runner.requests
     assert first.computer_access is False and first.restricted is True and first.channel == "discord"
     assert first.message.startswith("[Message sent from Discord") and first.message.endswith("what is new?")
@@ -519,7 +519,7 @@ def test_email_channel_pairing_threaded_replies_and_spoofing(services, monkeypat
     state = channel.load_state()
     assert state.peer_id == OWNER_MAIL and state.address == OWNER_MAIL
     assert transport.seen == [103, 104] and {s["to"] for s in transport.sent} == {OWNER_MAIL}
-    assert "Paired with MainProfile" in transport.sent[0]["body"]
+    assert "Paired with CarlEgid" in transport.sent[0]["body"]
     (request,) = runner.requests
     assert request.channel == "email" and request.message.endswith("Any idea for dinner?") and "old answer" not in request.message
     assert len(request.attachment_ids) == 1

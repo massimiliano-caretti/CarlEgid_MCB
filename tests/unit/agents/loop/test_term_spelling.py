@@ -36,7 +36,7 @@ def test_the_terms_of_the_live_requests():
     assert term_spelling.terms(REQUEST, "it") == ["drag discovery"]
     assert term_spelling.terms("quale architettura per usarla in drag discoveri ?", "it") == ["drag discoveri"]
     assert term_spelling.terms("what is the best architecture for drug discoveri", "en") == ["drug discoveri"]
-    assert term_spelling.terms("ciao MainProfile, sono rientrato", "it") == []
+    assert term_spelling.terms("ciao CarlEgid, sono rientrato", "it") == []
     assert term_spelling.terms("oggi devo lavorare molto purtroppo !", "it") == []
 
 

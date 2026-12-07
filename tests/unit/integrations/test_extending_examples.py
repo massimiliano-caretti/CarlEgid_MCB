@@ -217,7 +217,7 @@ def test_channel_configure_pair_answer_only_the_owner_and_stop(services):
     state = adapter.load_state()
     assert state.paired and state.peer_id == "max" and state.peer_name == "Max"
     assert {address for address, _ in mailbox.sent} == {"max"}  # the stranger never got anything
-    assert "Paired with MainProfile" in mailbox.sent[0][1]
+    assert "Paired with CarlEgid" in mailbox.sent[0][1]
     assert "**Done**: here it is." in mailbox.sent[-1][1]
     (request,) = runner.requests
     assert request.channel == "loopback" and request.restricted is True and request.computer_access is False

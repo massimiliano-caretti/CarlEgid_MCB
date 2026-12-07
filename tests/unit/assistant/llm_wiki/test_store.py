@@ -50,12 +50,12 @@ def test_a_page_needs_its_provenance(wiki):
 def test_page_record_revisions_history_and_concurrent_writers(wiki):
     wiki.add_source("Notes", "Charles Darwin, born 1809.")
     done = wiki.write_page("Charles Darwin", "A naturalist, see [[Evolution]].", "entity", ["notes"],
-                           model="qwen3.5:9b", by="MainProfile/u1")
+                           model="qwen3.5:9b", by="CarlEgid/u1")
     assert done == {"slug": "charles-darwin", "revision": 1, "status": "added", "links": ["evolution"],
                     "missing_links": ["evolution"]}
     record = pages.parse("charles-darwin", (wiki.pages_dir / "charles-darwin.md").read_text())
     assert record.meta["sources"] == [{"id": "notes", "sha256": pages.digest("Charles Darwin, born 1809.")}]
-    assert record.meta["written"]["model"] == "qwen3.5:9b" and record.meta["written"]["by"] == "MainProfile/u1"
+    assert record.meta["written"]["model"] == "qwen3.5:9b" and record.meta["written"]["by"] == "CarlEgid/u1"
     with pytest.raises(WikiError, match="revision 1, not 0"):
         wiki.write_page("Charles Darwin", "x", "entity", ["notes"], expected_revision=0)
     for number in range(2, 7):

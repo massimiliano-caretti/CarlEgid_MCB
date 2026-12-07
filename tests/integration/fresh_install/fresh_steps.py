@@ -65,7 +65,7 @@ def _tool_results(events: list[dict]) -> dict[str, dict]:
 
 
 # --------------------------------------------------------------------------- #
-# Accounts and persons
+# Accounts and the Entity
 # --------------------------------------------------------------------------- #
 
 def _sign_up(browser, report) -> None:
@@ -74,6 +74,9 @@ def _sign_up(browser, report) -> None:
     config = browser.ok(browser.get("/api/config"), "the interface's configuration")
     report.check((config.get("access") or {}).get("login_required"), "a new installation does not ask for an account",
                  config.get("access"))
+    report.check(config.get("assistant_name") == "CarlEgid" and config.get("person") is None,
+                 "a new installation does not speak as the Entity, CarlEgid, with no person",
+                 {key: config.get(key) for key in ("assistant_name", "person")})
     signed = browser.ok(browser.post("/api/auth/register", {"username": USERNAME, "password": PASSWORD,
                                                             "display_name": "Nuovo Utente", "gender": "masculine"}),
                         "sign up")
@@ -159,6 +162,8 @@ def _storage(state, report, chats: dict) -> None:
     from engine.core.settings import get_settings
 
     data_dir = get_settings().paths.data_dir
+    cards = sorted(str(path.relative_to(data_dir)) for path in (data_dir / "Synthetic_Person").rglob("person.json"))
+    report.check(not cards, "a new installation made a person's card (storage.legacy_persons is off)", cards)
     files = chat_files(data_dir)
     report.notes.append(f"chat files: { {name: {k: v for k, v in info.items() if k != 'conversations'} for name, info in files.items()} }")
     where = {chat: [name for name, info in files.items() if chat in info.get("conversations", [])]

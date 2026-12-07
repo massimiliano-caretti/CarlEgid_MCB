@@ -627,7 +627,7 @@ def test_multi_turn_chat_with_the_adaptive_window(services, tmp_path):
         events = asyncio.run(drain(ChatRunner(services).stream_turn(request)))
         assert events[-1]["type"] == "done", events[-3:]
         assert not [e for e in events if e["type"] == "error"]
-    steps = [r for r in fake.requests if str(r["messages"][0].get("content") or "").startswith("You are MainProfile")]
+    steps = [r for r in fake.requests if str(r["messages"][0].get("content") or "").startswith("You are CarlEgid")]
     assert len({r["turn"] for r in steps}) == 3
     # One context for the whole chat: decided at the first call, adopted while loaded
     assert {r["options"]["num_ctx"] for r in steps} == {45056}

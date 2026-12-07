@@ -1,14 +1,14 @@
 """
 A stand-in engine for the real web interface (index.html + main.js) in a headless browser: the interface's static
 files, runtime-config.json pointing at itself, and the /api routes the page calls at load with harmless answers. The
-owner is signed in, MainProfile's photo avatar is reachable (a blank page stands for the avatar app), the voice is a short tone.
+owner is signed in, CarlEgid's photo avatar is reachable (a blank page stands for the avatar app), the voice is a short tone.
 
 A chat turn plays the shape of a real one (17/11 live turn): a tool step after a slow prefill, an answer written and
 withdrawn (message_withdrawn), then the answer; /api/chat/<id>/busy and /api/chat/<id>/stream let a reopened chat
 follow it again. Every /api request is recorded: GET /__log returns them, POST /__state changes the knobs (prefill,
 token delay, the words the microphone "hears" next).
 
-    with StubEngine(interface_dir) as engine:  engine.url, engine.log(), engine.set(heard="ciao MainProfile")
+    with StubEngine(interface_dir) as engine:  engine.url, engine.log(), engine.set(heard="ciao CarlEgid")
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ANSWER = "Ciao Alex, sono contenta di sentirti oggi. Come stai? Io bene, grazie."
 WITHDRAWN = "Una prima risposta che viene ritirata subito. resto"
-PERSONAS = [{"id": "assistant", "person": "MainProfile", "person_full": "MainProfile Test", "builtin": True, "label": "Assistant",
+PERSONAS = [{"id": "assistant", "person": "CarlEgid", "person_full": "CarlEgid", "builtin": True, "label": "Assistant",
              "avatar": {"character": "orb"}, "voice": "it"}]
 LISTS = ("/api/conversations", "/api/models", "/api/profiles", "/api/prompts", "/api/agents", "/api/notifications",
          "/api/inbox", "/api/jobs", "/api/artifacts", "/api/projects", "/api/channels", "/api/chat-active",
@@ -186,7 +186,7 @@ class StubEngine:
                     "/api/health": {"status": "ok", "ollama": True, "comfyui": False},
                     "/api/system/resources": {"gpu": {"available": False}, "ram": {"total_mb": 0}, "models": []},
                     "/api/config": {"features": ["memory", "knowledge", "voice", "self", "media"], "default_voice": "it",
-                                    "assistant_name": "MainProfile", "default_model": "m"},
+                                    "assistant_name": "CarlEgid", "default_model": "m"},
                     "/api/personas": PERSONAS,
                     "/api/auth/me": {"id": "u1", "username": "alex.example", "role": "admin", "is_owner": True},
                     "/api/avatar-photo": {"enabled": True, "reachable": True, "embed_url": f"{engine.url}/__avatar.html",

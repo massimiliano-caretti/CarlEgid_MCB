@@ -34,9 +34,9 @@ def test_recordings_are_kept_and_listed_with_the_voices_newest_first(isolated_se
         voices = services.settings.paths.data_dir / "voices"
         mine = voices / alice["id"]
         mine.mkdir(parents=True)
-        (mine / "main_profile.wav").write_bytes(tone(7.0))
-        os.utime(mine / "main_profile.wav", (1_000_000, 1_000_000))                       # the oldest
-        (mine / "main_profile.qwen3tts.wav").write_bytes(tone(1.0))                        # an engine's cache: not a sample
+        (mine / "sample.wav").write_bytes(tone(7.0))
+        os.utime(mine / "sample.wav", (1_000_000, 1_000_000))                       # the oldest
+        (mine / "sample.qwen3tts.wav").write_bytes(tone(1.0))                        # an engine's cache: not a sample
         (mine / ".trash").mkdir()
         (mine / ".trash" / "old.wav").write_bytes(tone(6.0))
         (voices / "someone-else").mkdir()
@@ -48,16 +48,16 @@ def test_recordings_are_kept_and_listed_with_the_voices_newest_first(isolated_se
         saved = list((voice_store.folder(services.settings.paths.data_dir, alice["id"]) / "recordings").glob("*.wav"))
         assert len(saved) == 1 and saved[0].read_bytes().startswith(b"RIFF")
         listed = _ok(local.get(f"{BASE.format('art1')}/speech/samples", headers=as_alice))
-        assert [row["id"] for row in listed["samples"]] == [kept["id"], "voice:main_profile"] and listed["total"] == 2
-        main_profile = listed["samples"][1]
-        assert main_profile["kind"] == "voice" and main_profile["name"] == "MainProfile" and main_profile["seconds"] == 7.0 and main_profile["created"]
+        assert [row["id"] for row in listed["samples"]] == [kept["id"], "voice:sample"] and listed["total"] == 2
+        sample = listed["samples"][1]
+        assert sample["kind"] == "voice" and sample["name"] == "Sample" and sample["seconds"] == 7.0 and sample["created"]
         # reading one: its WAV; anything outside his folder is unknown
-        read = local.get(f"{BASE.format('art1')}/speech/samples/voice:main_profile", headers=as_alice)
-        assert read.status_code == 200 and read.content == (mine / "main_profile.wav").read_bytes()
+        read = local.get(f"{BASE.format('art1')}/speech/samples/voice:sample", headers=as_alice)
+        assert read.status_code == 200 and read.content == (mine / "sample.wav").read_bytes()
         assert read.headers["content-type"].startswith("audio/wav")
         again = local.get(f"{BASE.format('art1')}/speech/samples/{kept['id']}", headers=as_alice)
         assert again.status_code == 200 and again.content == saved[0].read_bytes()
-        for odd in ("voice:secret", "voice:..%2Fsomeone-else%2Fsecret", "voice:main_profile.qwen3tts", "trash:old", "main_profile",
+        for odd in ("voice:secret", "voice:..%2Fsomeone-else%2Fsecret", "voice:sample.qwen3tts", "trash:old", "sample",
                     "recording:missing"):
             assert local.get(f"{BASE.format('art1')}/speech/samples/{odd}", headers=as_alice).status_code == 404, odd
 
@@ -70,11 +70,11 @@ def test_samples_are_the_owners_only(isolated_settings, tmp_path, monkeypatch):
         core.add("shared", alice["id"], {"speech": True}, visibility="shared", share_token="tok-123")
         mine = services.settings.paths.data_dir / "voices" / alice["id"]
         mine.mkdir(parents=True)
-        (mine / "main_profile.wav").write_bytes(tone(7.0))
+        (mine / "sample.wav").write_bytes(tone(7.0))
         assert local.get(f"{BASE.format('plain')}/speech/samples", headers=as_alice).status_code == 403
         assert network.get(f"{BASE.format('private')}/speech/samples").status_code == 404
         assert network.get(f"{BASE.format('shared')}/speech/samples", headers=SHARE).status_code == 403
-        assert network.get(f"{BASE.format('shared')}/speech/samples/voice:main_profile", headers=SHARE).status_code == 403
+        assert network.get(f"{BASE.format('shared')}/speech/samples/voice:sample", headers=SHARE).status_code == 403
         assert _keep(network, "shared", SHARE).status_code == 403
         assert not (mine / "recordings").exists()
 

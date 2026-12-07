@@ -24,9 +24,6 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
-# The default persons (engine/core/legacy_ids.py) of every test: the fixture's cards, never this machine's data/ (set
-# before the engine is imported: the default ids are read at import)
-os.environ.setdefault("CARLEGID_LEGACY_PERSONS", str(PROJECT_ROOT / "tests" / "support" / "legacy_persons.json"))
 from tests.support import network_guard, response_contract_guard  # noqa: E402  (the project folder is on the path)
 # Repository indexes built by the tests (engine/coding/repo_index) go to a temporary folder, never to data/
 if "CARLEGID_REPO_INDEX_DIR" not in os.environ:
@@ -107,10 +104,8 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     # the owner's offline Wikipedia (settings.local.yaml): the versioned default (not set up), as on any other machine
     if isinstance(config.get("history"), dict):
         config["history"]["zim_path"] = (versioned.get("history") or {}).get("zim_path", "")
-    # the owner's friend SecondProfile, video analysis and cold notes (settings.local.yaml, 2026-10-27): the versioned
-    # defaults, or a heartbeat test would start SecondProfile's real MCP process
-    for section in ("second_profile", "video"):
-        config[section] = versioned.get(section) or {}
+    # video analysis (settings.local.yaml, 2026-10-27): the versioned defaults
+    config["video"] = versioned.get("video") or {}
     # the owner's personality switches (settings.local.yaml: the functions he turned on, 2026-11-07 review): the
     # versioned defaults, so no result depends on what this machine's persons happen to have on (a minimal engine
     # loaded 17 personality modules here and 10 elsewhere); tests of a switch turn it on themselves
@@ -375,28 +370,25 @@ def _person_split_database(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _persons_as_they_were():
-    """The process-wide state a test may set, restored after every test: the persons' names, looks, cards and roles
-    (persons.configure), the turn's serving self, speaker and friend, and the last place found
-    (location_awareness._LATEST): the delegation golden changed with test order."""
+def _entity_as_it_was():
+    """The process-wide state a test may set, restored after every test: the Entity's binding (persons.configure: the
+    storage.legacy_persons switch, the ids, the legacy cards a test of the switch read), the turn's speaker, and the
+    last place found (location_awareness._LATEST): the delegation golden changed with test order."""
     from engine.core import persons
     from engine.core.awareness import location_awareness
 
-    names, looks, place = dict(persons._NAMES), dict(persons._LOOKS), list(location_awareness._LATEST)
-    people, roles = dict(persons._PEOPLE), (persons.MAIN, persons.FRIEND, persons._BOUND)
-    # the turn's ContextVars set by a sync test outside a copied context (serve_with, speak_as, friend_scope) stay in
-    # the main thread's context for every later test: a stale serving self made 40 later tests fail (G:001.0483)
-    turn_vars = [(var, var.get()) for var in (persons._SELF, persons._SPEAKER, persons._FRIEND_SCOPE)]
+    names, people, place = dict(persons._NAMES), dict(persons._PEOPLE), list(location_awareness._LATEST)
+    bound = (persons.MAIN, persons.FRIEND, persons._LEGACY)
+    # the turn's speaker set by a sync test outside a copied context stays in the main thread's context for every
+    # later test (G:001.0483)
+    speaker = persons._SPEAKER.get()
     yield
     persons._NAMES.clear()
     persons._NAMES.update(names)
-    persons._LOOKS.clear()
-    persons._LOOKS.update(looks)
     persons._PEOPLE.clear()
     persons._PEOPLE.update(people)
-    persons.MAIN, persons.FRIEND, persons._BOUND = roles
-    for var, value in turn_vars:
-        var.set(value)
+    persons.MAIN, persons.FRIEND, persons._LEGACY = bound
+    persons._SPEAKER.set(speaker)
     location_awareness._LATEST[:] = place          # the place a location test found never reaches a later prompt
 
 

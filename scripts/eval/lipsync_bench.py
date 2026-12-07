@@ -17,7 +17,7 @@ on the audio, Piper and the saved voices), "audio" (no text: the spectrum alone)
   r_jaw, r_wide, r_round   correlation of each channel with the phonemes' own track
 The jaw scored is the one the avatar shows (open x (1 - closed), as the avatar app's talk layer couples them). The
 rendered mouth (that layer's easing on top) and the live pipeline latency were measured on the avatar app side (its
-own instance on another port, never the owner's), 2026-11-16 (branch main_profile-lipsync's commit message).
+own instance on another port, never the owner's), 2026-11-16 (the lip-sync branch's commit message).
 """
 
 from __future__ import annotations

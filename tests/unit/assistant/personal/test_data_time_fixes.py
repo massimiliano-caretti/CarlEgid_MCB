@@ -261,7 +261,7 @@ def test_late_answer_replaces_the_empty_exchange(tmp_path):
         recall = ConversationRecall(database, _Embeddings(4), "m")
         assert asyncio.run(recall.index_pending()) == 1
         (row,) = database.query("SELECT text FROM conversation_exchanges")
-        assert row["text"].endswith("MainProfile:")
+        assert row["text"].endswith("CarlEgid:")
         assert asyncio.run(recall.index_pending()) == 0                # still no answer: not indexed again
         store.add_message(conversation_id, "assistant", "the late answer")
         assert asyncio.run(recall.index_pending()) == 1

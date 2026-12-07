@@ -158,11 +158,11 @@ def test_add_search_read_answer_and_check(tmp_path):
     refused = run(svc, "wiki_add", {"kind": "entity", "title": "Charles Darwin", "text": "x"})
     assert not refused.ok and "rests on" in refused.output
     page = run(svc, "wiki_add", {"kind": "entity", "title": "Charles Darwin", "sources": ["darwin-bio"],
-                                 "text": "Naturalist, born in 1809. See [[Evolution]].", "author": "MainProfile"})
+                                 "text": "Naturalist, born in 1809. See [[Evolution]].", "author": "CarlEgid"})
     assert page.ok and "revision 1, written by qwen3.5:9b" in page.output and "evolution" in page.output
     assert run(svc, "wiki_search", {"query": "naturalist"}).output.startswith("1 pages")
     read = run(svc, "wiki_read", {"name": "Charles Darwin"}).output
-    assert "model: qwen3.5:9b" in read and "by: MainProfile/u1" in read
+    assert "model: qwen3.5:9b" in read and "by: CarlEgid/u1" in read
     conflict = run(svc, "wiki_add", {"kind": "entity", "title": "Charles Darwin", "sources": ["darwin-bio"],
                                      "text": "Rewritten.", "expected_revision": 0})
     assert not conflict.ok and "revision 1" in conflict.output

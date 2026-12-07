@@ -240,7 +240,7 @@ def test_plus_menu_tools_menu_pills_and_classic_controls():
     assert tools["think"] == "true" and tools["effort"] == "deep"
     assert tools["pillsAfterThink"] == [] and tools["effortChip"] == "High" and tools["effortBack"] == "auto"
     assert tools["web"] == "false" and tools["ollama"] == "false"
-    assert tools["pills"] == ["Internet blocked"]          # "Model off" is the grey button before MainProfile, not a pill
+    assert tools["pills"] == ["Internet blocked"]          # "Model off" is the grey button before CarlEgid, not a pill
     assert tools["selectorInRow"] and tools["classic"] == [True, True]
     assert kind["none"] == "{}"
     assert kind["kinds"] == ["Document", "Spreadsheet", "Presentation", "Dashboard", "Whiteboard", "Page", "React",

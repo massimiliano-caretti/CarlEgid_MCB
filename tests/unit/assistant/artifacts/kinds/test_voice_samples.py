@@ -53,7 +53,7 @@ function iconButton(cls, icon, label, onClick) {
 const rows = [
   { id: "recording:20261116-101500-000001", kind: "recording", name: "20261116-101500-000001",
     created: "2026-11-16T09:15:00+00:00", seconds: 8.4, size: 400000 },
-  { id: "voice:main_profile", kind: "voice", name: "MainProfile", created: "2026-10-01T08:00:00+00:00", seconds: 30, size: 1440044 },
+  { id: "voice:sample", kind: "voice", name: "Sample", created: "2026-10-01T08:00:00+00:00", seconds: 30, size: 1440044 },
 ];
 const asked = [], chosen = [];
 const g = { speech: { samples: async () => ({ samples: rows, total: 2 }),
@@ -99,8 +99,8 @@ def test_the_chooser_lists_plays_chooses_and_falls_back_to_the_computer(tmp_path
                           timeout=60)
     assert done.returncode == 0, done.stderr
     out = json.loads(done.stdout.strip().splitlines()[-1])
-    assert [row["id"] for row in out["shown"]] == ["recording:20261116-101500-000001", "voice:main_profile"]
-    assert [row["label"] for row in out["shown"]] == ["Recording", "Sample of MainProfile"]
+    assert [row["id"] for row in out["shown"]] == ["recording:20261116-101500-000001", "voice:sample"]
+    assert [row["label"] for row in out["shown"]] == ["Recording", "Sample of Sample"]
     assert out["shown"][0]["meta"].endswith(" · 0:08") and out["shown"][1]["meta"].endswith(" · 0:30")
     assert {row["play"] for row in out["shown"]} == {"play"}
     assert out["open"] == {"hidden": False, "expanded": "true", "role": "dialog", "focused": True, "empty": True}

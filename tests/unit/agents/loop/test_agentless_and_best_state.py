@@ -321,7 +321,7 @@ def test_multi_turn_safe_mode_through_the_chat_runner(services, tmp_path):
     assert "return a + b" in (project / "calc.py").read_text()
     sent = [str(m.get("content")) for messages in fake.calls[:calls_before] for m in messages]
     assert any(text.startswith("[Safe mode: a validated fix was applied]") for text in sent)
-    steps = [m for m in fake.calls[:calls_before] if str(m[0].get("content")).startswith("You are MainProfile")
+    steps = [m for m in fake.calls[:calls_before] if str(m[0].get("content")).startswith("You are CarlEgid")
              and not str(m[-1].get("content")).startswith("[Before using the tools]")]
     assert steps and all(steps[k][:len(steps[k - 1])] == steps[k - 1] for k in range(1, len(steps)))
     stored = services.conversations.list_messages(conversation_id)

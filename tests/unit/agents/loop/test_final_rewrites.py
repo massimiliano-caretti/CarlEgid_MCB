@@ -70,7 +70,7 @@ def test_an_existing_embedded_image_is_delivered(services, tmp_path):
 def test_a_local_image_no_chat_holds_is_not_delivered(services, tmp_path):
     """Live 2026-11-05 15:43: her self-portrait linked in Markdown (a file of her folder, no chat's): never seen."""
     services.settings.agent.deliver_announced = True
-    image = tmp_path / "Pmain_001.png"
+    image = tmp_path / "portrait_001.png"
     image.write_bytes(b"\x89PNG\r\n")
     runner, fake = offline_runner(services, [services.tools.get("show_to_user")])
     linked = {"message": {"content": f"Ecco l'immagine:\n\n![me]({image})"}, "done": True}

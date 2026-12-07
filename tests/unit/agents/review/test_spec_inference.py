@@ -246,7 +246,7 @@ def test_multi_turn_bug_fix_with_spec_note(services, tmp_path, index_dir):
     spec_note = next(text for text in sent if S.NOTE_TITLE in text)
     assert "- rate 0 returns amount unchanged" in spec_note
     # Prefix contract: the spec side question extends the turn's prefix; the steps extend each other
-    steps = [m for m in fake.calls[:calls_before] if str(m[0].get("content")).startswith("You are MainProfile")
+    steps = [m for m in fake.calls[:calls_before] if str(m[0].get("content")).startswith("You are CarlEgid")
              and not str(m[-1].get("content")).startswith("[Before using the tools]")]
     assert len(steps) >= 4 and all(steps[k][:len(steps[k - 1])] == steps[k - 1] for k in range(1, len(steps)))
     spec_request = next(r for r in fake.side_requests if str(r[-1]["content"]).startswith("[Specification before"))

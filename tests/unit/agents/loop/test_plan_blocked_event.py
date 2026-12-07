@@ -3,7 +3,7 @@ A change refused by the chat's "Plan first" switch is marked on its tool_result 
 clients offer to turn the mode off and go on (the VS Code card "Plan mode is on", integrations/vscode-carlegid).
 
 The real case of 2026-11-17 (chat 00000000..., trace 20261117-104759_1a00ac): the switch was left on, the owner asked
-"make the app work", MainProfile tried install_package then edit_file, both refused, and the turn ended with nothing changed;
+"make the app work", the agent tried install_package then edit_file, both refused, and the turn ended with nothing changed;
 nothing on screen said why or how to get out of plan mode.
 
 Through the real ChatRunner with a scripted model and a fake writing tool:

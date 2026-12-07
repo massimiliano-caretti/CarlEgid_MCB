@@ -229,7 +229,7 @@ def test_a_pc_turn_is_replicated_live_and_the_channel_follows_that_chat(services
     sent_before = asyncio.run(scenario())
     texts = [m["text"] for m in fake.sent[sent_before:]]
     assert texts[0].startswith("💻 Sul PC (Bilancio):") and texts[0].endswith("Quanto ho speso?")
-    assert any(t.startswith("⏳ MainProfile sta lavorando") for t in texts)
+    assert any(t.startswith("⏳ CarlEgid sta lavorando") for t in texts)
     assert any("🔧 read_file: /home/max/spese.csv" in e["text"] for e in fake.edits + fake.sent[sent_before:])
     assert any(t.startswith("⚠️ In attesa della tua approvazione sul PC") for t in texts)
     assert fake.edits[-1]["text"].startswith("✅ Fatto in")

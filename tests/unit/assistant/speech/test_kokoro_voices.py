@@ -51,8 +51,8 @@ def _tts(installed=True):
 def test_kokoro_voices_are_offered_and_spoken_when_installed():
     tts, worker = _tts()
     assert tts.available_voices() == ["sara"] and tts.resolve_voice("sara") == "sara"
-    wav = tts.synthesize("Ciao **MainProfile**, vuoi la schedina?", "sara")
-    assert worker.calls == [("Ciao MainProfile, vuoi la schedina?", "if_sara", 1.0)]        # Markdown cleaned
+    wav = tts.synthesize("Ciao **CarlEgid**, vuoi la schedina?", "sara")
+    assert worker.calls == [("Ciao CarlEgid, vuoi la schedina?", "if_sara", 1.0)]        # Markdown cleaned
     assert tts._voice_language("sara") == "it"
     higher = tts.synthesize("Più acuta.", "sara", speed=1.2, pitch=1.1)
     with wave.open(io.BytesIO(higher)) as w:

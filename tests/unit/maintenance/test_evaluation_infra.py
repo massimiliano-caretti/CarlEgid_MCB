@@ -113,7 +113,7 @@ def test_no_public_page_claims_experience(tmp_path):
     """L4.4: functional states only (docs/CLAIMS.md "Words for inner states")."""
     assert claims.experience_claims() == []
     page = tmp_path / "README.md"
-    page.write_text("MainProfile has a mood variable.\nEva truly feels joy.\nPenelope è cosciente.\nA psychologically valid mind.\n")
+    page.write_text("CarlEgid has a mood variable.\nThe model truly feels joy.\nIl modello è cosciente.\nA psychologically valid mind.\n")
     assert [line.split(": ", 1)[0] for line in claims.experience_claims((page,))] == [
         "README.md:2", "README.md:3", "README.md:4"]
 
