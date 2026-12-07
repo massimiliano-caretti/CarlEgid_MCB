@@ -4584,6 +4584,27 @@ export type RestoredFiles = {
   [key: string]: any;
 };
 
+/** A turn that did not finish (engine/agents/review/resume_report.py): what is missing, the next step. */
+export type ResumeSection = {
+  denied: Array<Record<string, any>>;
+  detail: string;
+  failing: Record<string, any> | null;
+  latest: boolean;
+  next_step: ResumeStep;
+  pending: Array<Record<string, any>>;
+  reason: string;
+  requirements: Array<Record<string, any>>;
+  status: string;
+  todos: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+export type ResumeStep = {
+  action: string;
+  message: string;
+  [key: string]: any;
+};
+
 /** "Review my diff" (one reviewer) or the review panel (target, reviewers, dismissed, security). */
 export type Review = {
   diagnostics: Array<Record<string, any>>;
@@ -4656,6 +4677,7 @@ export type RunView = {
   cards: Array<any>;
   phases?: TurnPhases | null;
   proof?: Record<string, any> | null;
+  resume?: ResumeSection | null;
   run: RunInfo;
   state: Record<string, any>;
   timeline: Array<any>;

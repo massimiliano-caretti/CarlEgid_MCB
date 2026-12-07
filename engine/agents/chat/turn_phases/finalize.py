@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from engine.agents.chat import turn_hooks
 from engine.agents.modes import investigation_turn
 from engine.agents.strategy.heavy_mode import HEAVY_EFFORT, heavy_applies
+from engine.agents.review import resume_report
 from engine.agents.review.coordinator import remind_unfinished_todos
 from engine.coding.workspace import scratch
 from engine.coding.turn.work_state import update_code_state
@@ -100,8 +101,10 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
         from engine.agents.loop.task_ledger_hooks import persist as persist_ledger
         persist_ledger(services, conversation_id, loop)
     await investigation_turn.after_turn(services, turn)   # the report at its end or at a wall; the suggestion, once
-    if not turn.plan_turn and loop.modified_files:
-        # Engineer-style delivery report card (goal, files, decisions, tests, undo, how to try it)
+    if not turn.plan_turn and (loop.modified_files
+                               or (turn.coding_task and resume_report.for_turn(loop, turn.recorder))):
+        # Engineer-style delivery report card (goal, files, decisions, tests, undo, how to try it); a coding turn that
+        # changed nothing gets it only when it did not finish (what is missing and how to resume)
         from engine.agents.review.delivery import attach_delivery_report
         await attach_delivery_report(services, loop, tool_context, user_text, emit, recorder=turn.recorder)
     if turn.coding_task and not turn.plan_turn and tool_context.project_root is not None and turn.learn:

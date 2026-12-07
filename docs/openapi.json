@@ -19387,6 +19387,108 @@
     "title": "RestoredFiles",
     "type": "object"
    },
+   "ResumeSection": {
+    "additionalProperties": true,
+    "description": "A turn that did not finish (engine/agents/review/resume_report.py): what is missing, the next step.",
+    "properties": {
+     "denied": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Denied",
+      "type": "array"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "failing": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failing"
+     },
+     "latest": {
+      "title": "Latest",
+      "type": "boolean"
+     },
+     "next_step": {
+      "$ref": "#/components/schemas/ResumeStep"
+     },
+     "pending": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Pending",
+      "type": "array"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "requirements": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Requirements",
+      "type": "array"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "todos": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Todos",
+      "type": "array"
+     }
+    },
+    "required": [
+     "status",
+     "reason",
+     "detail",
+     "latest",
+     "requirements",
+     "todos",
+     "failing",
+     "denied",
+     "pending",
+     "next_step"
+    ],
+    "title": "ResumeSection",
+    "type": "object"
+   },
+   "ResumeStep": {
+    "additionalProperties": true,
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action",
+     "message"
+    ],
+    "title": "ResumeStep",
+    "type": "object"
+   },
    "Review": {
     "additionalProperties": true,
     "description": "\"Review my diff\" (one reviewer) or the review panel (target, reviewers, dismissed, security).",
@@ -19759,6 +19861,16 @@
        }
       ],
       "title": "Proof"
+     },
+     "resume": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResumeSection"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "run": {
       "$ref": "#/components/schemas/RunInfo"

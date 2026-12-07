@@ -18,6 +18,8 @@ turn recorded, never from what the model says:
              status and the diff (engine/coding/workspace/repo_changes.py)
   undo       the restore point of the turn (Undo button / undo_changes) and git commands per repository
   try        run/test commands detected from the project
+  resume     when the turn did not finish: what is missing and how to resume (engine/agents/review/resume_report.py);
+             a coding turn that changed no file but did not finish gets the card for this section alone
 
 Attachment shape (kind "delivery_report"):
 { "id", "kind": "delivery_report", "name": "delivery_report", "run_id",
@@ -31,7 +33,8 @@ Attachment shape (kind "delivery_report"):
   "repos": [{"root", "name", "git", "project", "branch", "status", "prefix", "files", "added", "removed", "diff",
              "truncated"}],
   "undo": {"checkpoint": n | None, "git": bool, "commands": [...]},
-  "try": [{"kind": "test|run", "command"}] }
+  "try": [{"kind": "test|run", "command"}],
+  "resume": {...} | None }
 Labels are translated by the interface (interface/js/components/run_view.js renderDeliveryReport).
 """
 
@@ -384,6 +387,7 @@ def build_report(services: TurnReview, loop, context, user_text: str, recorder=N
     checkpoint = None
     if recorder is not None:
         checkpoint = (getattr(recorder, "_extra", {}).get("checkpoint") or {}).get("id")
+    from engine.agents.review import resume_report
     return {
         "id": f"delivery-{new_id()}", "kind": "delivery_report", "name": "delivery_report",
         "run_id": getattr(recorder, "run_id", None),
@@ -397,15 +401,20 @@ def build_report(services: TurnReview, loop, context, user_text: str, recorder=N
         "repos": repos,
         "undo": undo_section(services, conversation_id, root, files, checkpoint, repos),
         "try": try_commands(root, files),
+        "resume": resume_report.for_turn(loop, recorder, tests),       # launch report point 6 (None: finished)
     }
 
 
 async def attach_delivery_report(services: TurnReview, loop, context, user_text: str, emit, recorder=None) -> dict | None:
-    """Builds the report and attaches it to the last answer of the turn. Never raises."""
+    """
+    Builds the report and attaches it to the last answer of the turn: when files changed, or when the turn did not
+    finish (the "what is missing and how to resume" section, even with no file changed; the caller asks
+    resume_report.for_turn first for a turn that changed nothing). Never raises.
+    """
     try:
         repos = await asyncio.to_thread(turn_repos, services, context)      # git status / branch: off the loop
         report = build_report(services, loop, context, user_text, recorder, repos=repos)
-        if not report["files"]:
+        if not report["files"] and not report.get("resume"):
             return None
         proof = (getattr(getattr(loop, "turn_review", None), "card", None) or {}).get("proof")
         if proof:                                  # CA-3: still the tree the checks ran on? (best-of-N, expert...)

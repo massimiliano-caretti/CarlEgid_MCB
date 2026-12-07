@@ -8,6 +8,7 @@
  *       reason; filters; export JSON; download the task state (handoff); Reproduce in a new chat.
  *       Old turns (before the run records) show what the conversation and the trace files still tell.
  *       Above the timeline, where the turn's time went (turn_phases_bar.js): waiting, prefill, decode, tools, overhead.
+ *       A turn that did not finish: what is missing and how to resume (resume_section.js), Continue in the same chat.
  *   renderDeliveryReport(card, context)   collapsible "Delivery report" under the final answer; its repositories
  *       (renderRepositories, also the review dialog) each with branch, status and a diff one can comment line by line
  *   openTraceDialog(client, conversation) per-chat trace mode (chat menu): default / off / errors / always
@@ -19,15 +20,11 @@ import { el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
 import { renderDiff } from "./arena_card.js";
 import { confirmDialog, openDialog } from "./dialog.js";
+import { appState } from "../state/app_state.js";
+import { renderResumeSection, STATUS_LABELS, taskStateDownload } from "./resume_section.js";
 import { showToast } from "./toast.js";
 import { renderTurnPhases } from "./turn_phases_bar.js";
 
-const STATUS_LABELS = {
-  running: mark("running"), finished: mark("finished"), step_limit: mark("step limit reached"),
-  user_stop: mark("stopped by the user"), stuck: mark("stopped: no progress"), strategy_stop: mark("stopped: strategy resets did not help"),
-  question: mark("waiting for the user's answer"), error: mark("error"), crash: mark("interrupted by a crash"),
-  interrupted: mark("interrupted by a shutdown"), imported: mark("imported task state"), unknown: mark("unknown"),
-};
 const FILTERS = [
   ["model_call", mark("Model calls")], ["tool", mark("Tools")], ["decision", mark("Decisions")],
   ["patch", mark("Patches")], ["test", mark("Tests")], ["error", mark("Errors")],
@@ -116,7 +113,7 @@ function stateSection(state) {
 }
 
 /**
- * @param {{client, onOpenCanvas?: Function, onOpenConversation?: Function}} context
+ * @param {{client, onOpenCanvas?: Function, onOpenConversation?: Function, onSend?: (text: string) => void}} context
  * @param {{conversationId: string, messageId?: string, runId?: string}} target
  */
 export async function openRunView(context, { conversationId, messageId, runId }) {
@@ -159,7 +156,9 @@ export async function openRunView(context, { conversationId, messageId, runId })
   }));
   draw();
   const proof = data.proof ? cardSection(t("Proof"), proofRows(data.proof)) : null;    // checked again by this read
-  body.replaceChildren(...[header, renderTurnPhases(data.phases), proof, stateSection(data.state || {}), filters, list].filter(Boolean));
+  const resume = renderResumeSection(data.resume, { send: context.onSend ? (text) => { close(); context.onSend(text); } : null,
+    download: run.source === "store" ? taskStateDownload(client, conversationId, run.id) : null });
+  body.replaceChildren(...[header, resume, renderTurnPhases(data.phases), proof, stateSection(data.state || {}), filters, list].filter(Boolean));
 
   const download = (path) => window.open(client.withToken(client.url(path)), "_blank");
   footer.append(
@@ -268,7 +267,7 @@ function cardSection(title, children) {
 
 /**
  * @param {object} card attachment of kind "delivery_report"
- * @param {{onOpenCanvas?: Function, onOpenRun?: Function}} context
+ * @param {{client?, onOpenCanvas?: Function, onOpenRun?: Function, onChoice?: (text: string) => void}} context
  */
 export function renderDeliveryReport(card, context = {}) {
   const files = card.files || [];
@@ -276,9 +275,10 @@ export function renderDeliveryReport(card, context = {}) {
   const removed = files.reduce((sum, file) => sum + (file.removed || 0), 0);
   const tests = card.tests || {};
   const [tone, testLabel] = TEST_STATUS[tests.status === "passed" && tests.scope === "targeted" ? "targeted" : tests.status] || TEST_STATUS.not_run;
-  const details = el("details.verification-card.delivery-report");
+  const details = el("details.verification-card.delivery-report", { open: Boolean(card.resume) && !files.length });
   details.append(el("summary", {}, [
     icon(ICONS.file), el("strong", { text: t("Delivery report") }),
+    card.resume ? el("span.run-badge.warn", { text: t("not finished") }) : null,
     el("span.verification-summary.muted", { text: `${t("{count} files", { count: files.length })} · +${added} −${removed} · ${t(testLabel)}` }),
   ]));
   const fileRow = (file) => {
@@ -292,6 +292,9 @@ export function renderDeliveryReport(card, context = {}) {
   };
   const undo = card.undo || {};
   details.append(el("div.verification-body", {}, [
+    // Launch report point 6: a turn that did not finish says what is missing and how to go on
+    renderResumeSection(card.resume, { send: context.onChoice || null,
+      download: taskStateDownload(context.client, appState.get("currentConversationId"), card.run_id) }),
     cardSection(t("Goal"), [card.goal?.request ? el("div.verification-row", { text: card.goal.request }) : null,
       ...(card.goal?.requirements || []).map((item) => el(`div.verification-row${item.status === "met" ? ".ok" : item.status === "unmet" ? ".bad" : ".muted"}`, { text: `${item.id}. ${item.text}` }))]),
     cardSection(t("Files changed"), files.map(fileRow)),
