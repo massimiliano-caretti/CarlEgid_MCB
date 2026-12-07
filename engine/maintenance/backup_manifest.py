@@ -57,7 +57,7 @@ STORES: tuple[Store, ...] = (
     Store("personality", INCLUDE, "the self (personality.sqlite3 by the SQLite backup API, its art and notes)"),
     Store(legacy_ids.FRIEND_ID, INCLUDE, "the main person's friend (legacy folder): her own mind (personality.sqlite3), "
           "log and talks"),
-    Store("Synthetic_Person", INCLUDE, "the synthetic persons, one folder each (engine/core/persons.py): mind, memories, "
+    Store("Synthetic_Person", INCLUDE, "the legacy profiles, one folder each (engine/core/persons.py): mind, memories, "
                                        "conversations, relationships, works, body, health, media (media_home.py; "
                                        "the camera clips, meeting recordings, slice-viewer and Piper caches "
                                        "left out)",
@@ -67,7 +67,7 @@ STORES: tuple[Store, ...] = (
                                       "and its media folder (engine/storage/media_home.py; the camera clips, "
                                       "meeting recordings, slice-viewer and Piper caches left out)",
           skip_any=LARGE_MEDIA),
-    Store("voice_tempo.json", INCLUDE, "how fast the synthetic person speaks, per user (her window's slider)"),
+    Store("voice_tempo.json", INCLUDE, "how fast the reading voice speaks, per user (the companion window's slider)"),
     Store("assistant_identity.json", INCLUDE, "the assistant's gender chosen by the owner (Settings)"),
     Store("mcp_web.json", INCLUDE, "MCP-W switched on or off by the owner"),
     Store("corrections", INCLUDE, "the registry of the persons' corrected errors (counts kept for ever, the last lines "
@@ -121,7 +121,7 @@ STORES: tuple[Store, ...] = (
     *_stores(INCLUDE, "records of a domain agent (registers, logs, diaries, term bases)", "agriculture", "business",
              "cooking", "electronics", "fabrication", "fitness", "garmin", "health", "homeassistant", "music",
              "presence", "psychology", "society", "teaching", "translation", "travel", "vehicles"),
-    Store("avatar_photo", INCLUDE, "CarlEgid's own animated photograph (AvaSynPer): the person's 3D heads (a few MB, "
+    Store("avatar_photo", INCLUDE, "CarlEgid's own animated photograph (the avatar app): the person's 3D heads (a few MB, "
           "built from her photos); its program folder (venv, xdg) is re-installable", skip=("venv", "xdg")),
     Store("cameras", INCLUDE, "the cameras the owner added (the clip archive is large media)", skip=("archive",)),
     *_stores(INCLUDE, "voices and voiceprints the user made (small, not re-creatable)", "voices", "voiceprints"),

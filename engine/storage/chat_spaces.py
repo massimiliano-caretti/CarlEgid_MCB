@@ -1,7 +1,7 @@
 """
 Chat spaces: a chat database per interlocutor (the owner, 2026-11-21; storage.chat_spaces, off by default).
 
-Each synthetic person keeps her chats in her own folder, CarlEgid (the system) keeps his with each user in
+Each legacy profile keeps its chats in its own folder, CarlEgid (the system) keeps his with each user in
 data/CARLEGID_SYSTEM (space ids: engine/storage/space_ids.py). ChatSpaces is a router with Database's API that the
 container passes where it passed the Database: every statement goes to the CURRENT space's Database, the one named
 by the context variable CHAT_SPACE (None = the default space: the main person's file, every chat of before).

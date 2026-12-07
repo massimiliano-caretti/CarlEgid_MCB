@@ -1,7 +1,6 @@
 """
-Who speaks in the prompts: the main synthetic person (the first one was called CarlEgid until 2026-11-05) and the framework
-she lives in (CarlEgid). Her name comes from persons.name() at use time, so a rename in her person.json needs no code
-change; the framework's name is fixed.
+Who speaks in the prompts: CarlEgid (the framework's name, fixed) in its own chat space, else the name of the
+account's legacy profile, read from persons.name() at use time (a rename in person.json needs no code change).
 """
 
 from __future__ import annotations

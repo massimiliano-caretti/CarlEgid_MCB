@@ -43,7 +43,7 @@ building it; follow them literally.
   A new upward import fails: move the code down; its ignore_imports list only shrinks.
 - Service views (AR-11): a function that needs a few engine services declares the narrowest view of
   engine/core/service_views.py (ModelAccess, ConversationStorage, MemoryKnowledge, PermissionsSandbox, MediaBackends,
-  ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, LivingSelves, BrowserAccess, EditorAccess,
+  ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, BrowserAccess, EditorAccess,
   BackupAccess, ChatActivity, MessagingChannels, ForgeAccess, SettingsView, or a union such as ChatMemory, ChatModels, ChatContext,
   ChatAgenda, ToolTurn, ChatWorkspace, McpTools, Channels, UserExtensions, PresenceMemory, ModelTools, TurnReview,
   GateTurn, CompatApi, EngineReadiness, ChatPresence, UnattendedRun, ... when it reads several groups), not

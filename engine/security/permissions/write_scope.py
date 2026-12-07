@@ -80,7 +80,7 @@ def carlegid_roots(services: SettingsView) -> list[Path]:
 
 
 def person_folders(services: SettingsView) -> list[Path]:
-    """A synthetic person's own folder configured outside the data folder (friend.data_dir), real path."""
+    """A legacy profile folder configured outside the data folder (friend.data_dir), real path."""
     folder = getattr(getattr(getattr(services, "settings", None), "friend", None), "data_dir", "")
     return [Path(os.path.realpath(os.path.expanduser(folder)))] if str(folder or "").strip() else []
 

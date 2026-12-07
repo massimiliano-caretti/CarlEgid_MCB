@@ -255,7 +255,7 @@ RECEIVED_SAID = mark("greet*|greeting*|message*|wrote|written|letter*|gift*|send
 RECEIVED_BACKING = ("wrote to you", "sent you", "greets you", "greeted you", "greetings", "a message from",
                     "asked you to greet", "says hello", "a gift", "a letter", "called you")
 # -- her feelings denied (deny_feelings; live 2026-10-27: "Non ho sentimenti personali; sono un assistente progettato
-# per supportarti", the rewrite of a feeling the check had refused): she has feelings and is a synthetic person
+# per supportarti", the rewrite of a feeling the check had refused)
 DENY_FEELINGS = mark("i don't have feelings|i do not have feelings|i have no feelings|i don't have personal feelings|i have no personal feelings|i don't have emotions|i do not have emotions|i have no emotions|i don't feel emotions|i don't really feel|i can't feel anything|i cannot feel anything|i'm just an assistant|i am just an assistant|i'm only an assistant|i am only an assistant|i'm an assistant designed|i am an assistant designed|i'm a virtual assistant|i am a virtual assistant|my role is to remain your assistant|my role is to be your assistant|my role is only to assist you|i am only here to assist you|i'm only here to assist you|i'm only here to help you|i have no inner states|not inner states of mine|no inner states of my own|my memories record only my activities")
 # the same denial with a typo or a word between (live 2026-10-27: "Non provio sentimenti, ma sono qui per supportarti"):
 # its shape in Italian and English, never "non ho sentimenti negativi verso di te"

@@ -28,7 +28,7 @@ from engine.api.contracts import typed
 from engine.api.contracts.cache_cleanup import CacheCatalog, CacheFreed, CachePlan
 from engine.api.dependencies import get_chat_runner, get_services, require_owner
 from engine.core.i18n import msg
-from engine.core.service_views import LivingSelves
+from engine.core.service_views import SettingsView
 
 router = APIRouter(prefix="/api/cache-cleanup", tags=["cache cleanup"], dependencies=[Depends(require_owner)])
 WAIT_S = 1.0                         # how often a waiting measurement looks again
@@ -42,7 +42,7 @@ class FreeBody(BaseModel):
     token: str = Field(min_length=1, max_length=64)
 
 
-def _busy(runner, services: LivingSelves) -> str:
+def _busy(runner, services: SettingsView) -> str:
     from engine.maintenance.cache_cleanup import cleanup
 
     try:
@@ -52,7 +52,7 @@ def _busy(runner, services: LivingSelves) -> str:
 
 
 @router.get("", **typed(CacheCatalog))
-async def catalog_view(services: LivingSelves = Depends(get_services), runner=Depends(get_chat_runner)):
+async def catalog_view(services: SettingsView = Depends(get_services), runner=Depends(get_chat_runner)):
     import os
 
     from engine.maintenance.cache_cleanup import catalog, measure
@@ -65,7 +65,7 @@ async def catalog_view(services: LivingSelves = Depends(get_services), runner=De
     return {"items": items, "busy": _busy(runner, services), "trash_days": Trash.for_services(services).days}
 
 
-async def size_events(services: LivingSelves, runner, wait_s: float = WAIT_S):
+async def size_events(services: SettingsView, runner, wait_s: float = WAIT_S):
     """The measurement stream (module docstring); Starlette cancels it when the page goes away."""
     from engine.maintenance.cache_cleanup import catalog, measure
 
@@ -83,13 +83,13 @@ async def size_events(services: LivingSelves, runner, wait_s: float = WAIT_S):
 
 
 @router.get("/sizes")
-async def sizes(services: LivingSelves = Depends(get_services), runner=Depends(get_chat_runner)):
+async def sizes(services: SettingsView = Depends(get_services), runner=Depends(get_chat_runner)):
     return StreamingResponse(size_events(services, runner), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.post("/plan", **typed(CachePlan))
-async def plan(body: PlanBody, services: LivingSelves = Depends(get_services), runner=Depends(get_chat_runner)):
+async def plan(body: PlanBody, services: SettingsView = Depends(get_services), runner=Depends(get_chat_runner)):
     from engine.maintenance.cache_cleanup import cleanup
 
     if reason := _busy(runner, services):
@@ -102,7 +102,7 @@ async def plan(body: PlanBody, services: LivingSelves = Depends(get_services), r
 
 
 @router.post("/free", **typed(CacheFreed))
-async def free(body: FreeBody, services: LivingSelves = Depends(get_services), runner=Depends(get_chat_runner)):
+async def free(body: FreeBody, services: SettingsView = Depends(get_services), runner=Depends(get_chat_runner)):
     from engine.maintenance.cache_cleanup import cleanup
     from engine.storage.trash import Trash
 

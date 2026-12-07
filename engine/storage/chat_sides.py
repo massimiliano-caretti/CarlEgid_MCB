@@ -1,5 +1,5 @@
 """
-The side a chat belongs to (CHS-1, the owner 2026-11-25): CarlEgid.SYSTEM or one synthetic person, never both.
+The side a chat belongs to (CHS-1, the owner 2026-11-25): CarlEgid.SYSTEM or one legacy profile, never both.
 
     "carlegid"            CarlEgid's own chats with a user (a space carlegid:<user id>)
     "person:<person id>"  a person's chats (her space, or the default space: the main person's file)

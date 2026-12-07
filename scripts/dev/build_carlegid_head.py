@@ -4,12 +4,12 @@ engine/integrations/avatar_faces.py). Run it when his photographs are ready:
 
     ~/miniforge3/envs/chatbot_llm/bin/python scripts/dev/build_carlegid_head.py [--views DIR] [--min-views 3]
 
-  - the views: the files of his folder named as hers (1_frontale, 2_tre_quarti_sinistra, 3_tre_quarti_destra,
+  - the views: the files of his folder named (1_frontale, 2_tre_quarti_sinistra, 3_tre_quarti_destra,
     4_profilo_sinistro, 5_profilo_destro, 6_dal_basso_mento_alzato, 7_da_dietro, 8_dall_alto; .png / .jpg), the ones
-    that exist; fewer than --min-views: nothing is built (one frontal photo works in AvaSynPer, but its depth is a
+    that exist; fewer than --min-views: nothing is built (one frontal photo works in the avatar app, but its depth is a
     template, so the photograph alone is kept by default)
   - built by `<command> call create_avatar_3d` in its own process, its 3D state in a temporary folder: the running
-    instance and HER saved head (<storage>/current.npz) are never touched; body "male"
+    instance and the saved head it restores (<storage>/current.npz) are never touched; body "male"
   - written to <storage>/carlegid_head.npz (integrations.avatar_photo.storage_dir, "" = CarlEgid's media folder avatar/heads)
     or --out; an existing file is kept beside it as carlegid_head.<time>.npz, never deleted
   - the engine loads it read-only the next time his face is shown (no restart needed)
@@ -53,7 +53,7 @@ def views_in(folder: Path) -> list[Path]:
 
 
 def defaults() -> tuple[str, Path]:
-    """The AvaSynPer command and the head's file from CarlEgid's settings."""
+    """The avatar app's command and the head's file from CarlEgid's settings."""
     from engine.core.settings.loading import get_settings
     from engine.integrations import avatar_faces, avatar_instance, avatar_photo
 
@@ -88,8 +88,10 @@ def build(command: str, photos: list[Path], target: Path) -> int:
         return 1
     arguments = json.dumps({"photos": [str(path) for path in photos], "body": "male"})
     with tempfile.TemporaryDirectory(prefix="carlegid_head_") as scratch:
-        environment = {**os.environ, "AVASYNPER_MCB__HEAD3D__STORAGE_DIR": scratch}
-        environment.pop("AVASYNPER_MCB_CONFIG", None)
+        from engine.integrations import avatar_instance
+
+        environment = {**os.environ, avatar_instance.STORAGE_ENV: scratch}
+        environment.pop(avatar_instance.CONFIG_ENV, None)
         started = time.monotonic()
         done = subprocess.run([program, *words[1:], "call", "create_avatar_3d", arguments], cwd=scratch,
                               env=environment, capture_output=True, text=True, timeout=TIMEOUT_S)

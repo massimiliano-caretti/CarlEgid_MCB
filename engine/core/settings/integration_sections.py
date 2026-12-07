@@ -296,17 +296,17 @@ class ConnectorServiceSection:
 
 
 @dataclass
-class AvatarPhotoSection:                      # engine/integrations/avatar_photo.py (AvaSynPer_MCB)
-    enabled: bool = False                      # her animated photograph (or 3D head) beside the chat; off = none
-    url: str = ""                              # "" = CarlEgid's own instance; set: an AvaSynPer it does not start
+class AvatarPhotoSection:                      # engine/integrations/avatar_photo.py (the avatar app)
+    enabled: bool = False                      # the animated photograph (or 3D head) beside the chat; off = none
+    url: str = ""                              # "" = CarlEgid's own instance; set: an avatar app it does not start
     port: int = 8786                           # CarlEgid's own instance (never the owner's studio, 8765)
-    command: str = "avasynper_mcb"             # the program started as `<command> serve ...`
-    storage_dir: str = ""                      # its 3D state; "" = the person's media folder avatar/heads
+    command: str = ""                          # the avatar app's program ("" = its own, avatar_instance.COMMAND)
+    storage_dir: str = ""                      # its 3D state; "" = the media folder's avatar/heads
     head_3d: str = ""                          # a saved 3D head loaded read-only into it (the 3D button)
     embed_path: str = "/embed"
     mode: str = "2d"                           # "2d" the animated photograph, "3d" her head
     gaze: str = "ahead"                        # "ahead", "pointer" or "face" (the speaker's face, webcam)
-    photo: str = ""                            # her frontal photograph's path (empty: AvaSynPer's own portrait)
+    photo: str = ""                            # the configured frontal photograph (empty: the avatar app's own portrait)
     visemes: bool = True                       # the lips' shapes of what she says (lipsync/); false = loudness only
     visemes_aligned: bool = False              # ...also for voices without phoneme timings (the saved voices)
     lipsync_lead_s: float = 0.03               # her mouth's track this much earlier (request + picture latency)

@@ -100,7 +100,7 @@ def test_two_voice_switches_speaker_and_microphone_green_on_grey_off():
 
 
 def test_she_never_follows_the_pointer_unless_its_button_is_pressed():
-    """The owner, 2026-11-12: AvaSynPer's own page follows the pointer by itself while it moves over the picture
+    """The owner, 2026-11-12: the avatar app's own page follows the pointer by itself while it moves over the picture
     (its motion panel's "Follow pointer", on by default): the picture never receives the pointer; only her Pointer
     button sends where it is."""
     css = (ROOT / "interface" / "css" / "companion.css").read_text(encoding="utf-8")

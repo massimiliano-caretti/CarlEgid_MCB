@@ -189,4 +189,3 @@ the cold load is paid once per engine, in a worker thread, at the first wiki cal
 3. Done 2026-12-01 on the staging copy: `carlegid mcp-serve` with a scripted MCP client (initialize, tools/list,
    wiki_add source and page, wiki_search, wiki_read, wiki_check, a refused rebuild):
    docs/research/2026-12-01-chat_memory-channels-groups-wiki.md.
-4. Dropped: the synthetic persons' readings as sources (CarlEgid has no synthetic persons).

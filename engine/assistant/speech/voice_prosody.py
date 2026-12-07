@@ -1,7 +1,7 @@
 """
 A voice that follows a feeling, and a turn that starts without a gap of the machine's own (TODO R15.14,
-`personality.voice_prosody`, off by default: off = every synthesis byte-identical). CarlEgid has no synthetic person
-and so no mood of the moment: for_request is always the neutral path (None, the natural voice); the mapping
+`personality.voice_prosody`, off by default: off = every synthesis byte-identical). CarlEgid has no mood of the
+moment: for_request is always the neutral path (None, the natural voice); the mapping
 (from_affect) and the clip shaping (shape) stay for a caller that brings its own affect.
 
 SCIENCE

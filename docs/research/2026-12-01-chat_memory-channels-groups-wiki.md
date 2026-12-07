@@ -124,6 +124,3 @@ to run when the GPU is free:
       --model qwen3.5:4b --docs 10 --rewrites 2 --max-minutes 28 --out /tmp/llm_wiki_ab.json
 
 It waits while a chat runs on the live CarlEgid and stops at the time limit with what it measured.
-
-(d) The synthetic persons' readings as sources: dropped (CarlEgid has no synthetic persons); the mentions of
-synthetic persons in the wiki's texts were removed.

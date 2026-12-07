@@ -11,8 +11,7 @@ registry (registry.py) knows the rule behind each kind it counts and the caseboo
     by_name(name)    the entry of a registry kind, None for an unknown one
 
 Sources, read at call time: the chat answer gates (answer_gates.first: their module and reason) and the in-place fixes
-of every line (FIXES). CarlEgid has no synthetic persons: the corrections of their talks, dreams and claims about
-themselves are gone with them.
+of every line (FIXES).
 """
 
 from __future__ import annotations

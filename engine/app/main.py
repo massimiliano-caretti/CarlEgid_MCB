@@ -172,9 +172,9 @@ async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | 
 
     async def stop_avatar() -> None:
         from engine.integrations.avatar_instance import INSTANCE
-        await INSTANCE.stop()                   # CarlEgid's own AvaSynPer (only if this engine started it)
+        await INSTANCE.stop()                   # CarlEgid's own avatar instance (only if this engine started it)
 
-    await step("AvaSynPer instance", stop_avatar)
+    await step("Avatar instance", stop_avatar)
     await step("llama.cpp server", method(services.llamacpp, "shutdown"))  # optional llama.cpp server (only if CarlEgid started one)
     await step("steering worker", method(services.steering, "shutdown"))   # optional steering worker (only if a steered model was used)
     await step("Ollama client", method(services.ollama, "aclose"))            # pooled HTTP connections to Ollama

@@ -1,4 +1,4 @@
-"""The friend (engine/assistant/friend_personality): CarlEgid's friend, a second synthetic person served over MCP."""
+"""The friend section (engine/assistant/friend_personality): a second profile served over MCP (legacy, off)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 @dataclass
 class FriendSettings:
     """
-    CarlEgid's friend (the owner, 2026-10-27): a synthetic person with a whole mind of her own (the same
-    personality engine as CarlEgid, her own data folder: her own log, memory and talks), an MCP agent that only
-    CarlEgid reaches, privately. She never talks with the owner. Off = nothing runs and nothing changes.
+    The friend profile (the owner, 2026-10-27; off): its own personality store and data folder (log, memory and
+    talks), an MCP agent that only CarlEgid reaches, privately, never the owner. Off = nothing runs and nothing
+    changes.
     """
     enabled: bool = False
     model: str = ""                          # the model her words come from; "" = personality.reading.model, else

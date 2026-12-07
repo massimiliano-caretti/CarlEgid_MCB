@@ -5,7 +5,7 @@
 #  Waits for each process to exit (CARLEGID_STOP_TIMEOUT seconds, default 30),
 #  then forces it: `stop && start` never runs two engines at the same time.
 #  CARLEGID_CONFIG selects another configuration (e.g. a staging copy with its own data folder).
-#  Refused (exit 3) while a chat turn runs or a person sleeps or rests in her night
+#  Refused (exit 3) while a chat turn runs
 #  (python -m engine.app.stop_guard); --force or CARLEGID_STOP_FORCE=1 stops anyway.
 # =====================================================================
 set -uo pipefail

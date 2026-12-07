@@ -4,12 +4,12 @@ with her name), CarlEgid's own while it is off (the Garr button: plain CarlEgid 
 the same for both: lip-sync with visemes, blinking, breathing, idle head motion, gaze and eye contact, 3D head.
 
   ONE INSTANCE, TWO FACES (measured 2026-11-16, a test instance on this laptop beside the live one, key banks
-  cached): CarlEgid's private AvaSynPer (avatar_instance.py) switches portrait with load_image in 0.5-1.8 s (the
-  calibration back from AvaSynPer's content-addressed landmark store, the key bank from its disk cache) and 3D head
+  cached): CarlEgid's private avatar instance (avatar_instance.py) switches portrait with load_image in 0.5-1.8 s (the
+  calibration back from the avatar app's content-addressed landmark store, the key bank from its disk cache) and 3D head
   with load_avatar_3d in 0.1-0.4 s (read-only); idle ~1 % CPU and ~540 MB RSS holding both faces, against ~310 MB
   for hers alone. A second instance would add its own ~8 s start, ~310 MB, idle loop and webcam for a face never
   shown at the same time as the other: the idle cost doubled, so it is not used. One-off: the first time a new
-  portrait is loaded AvaSynPer builds its key bank in the background (~15 min of niced CPU here, the neural model
+  portrait is loaded the avatar app builds its key bank in the background (~15 min of niced CPU here, the neural model
   then held in that process, ~2.5 GB, until it restarts), cached on disk by the photo's content afterwards.
 
   who(...)        "person" or "carlegid" for a self on / off; CarlEgid's photograph (or hers) missing: "person" (her
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 PERSON, CarlEgid = "person", "carlegid"
 HEAD_FILE = "carlegid_head.npz"       # his 3D head in the instance's storage folder
-RESTORED_HEAD = avatar_instance.RESTORED   # the head AvaSynPer restores at its start (hers)
+RESTORED_HEAD = avatar_instance.RESTORED   # the head the avatar app restores at its start
 HEAD_TIMEOUT_S = 30.0
 CUE_HOLD_S = 8.0                      # a cue from his words fades back to his resting face after this long
 # His face from the words he says (companion_mood.js), mild: a reaction, not a felt state (weights OURS)
@@ -68,7 +68,7 @@ def carlegid_photo(settings: Any) -> Path | None:
 
 def who(settings: Any, self_on: bool | None) -> str:
     """Whose face to show: hers with her self on; CarlEgid's with it off, when his photograph exists (and hers is set:
-    without it AvaSynPer's own sample portrait could not come back)."""
+    without it the avatar app's own sample portrait could not come back)."""
     if self_on or carlegid_photo(settings) is None or avatar_photo.photo_path(settings) is None:
         return PERSON
     return CarlEgid
@@ -122,7 +122,7 @@ async def keep_face(settings: Any, face: str, force: bool = False) -> bool:
                 if reply and reply.get("ok", True):
                     _state["head"] = face
                 else:
-                    logger.info("AvaSynPer did not load the 3D head %s: %s", head, (reply or {}).get("error"))
+                    logger.info("The avatar app did not load the 3D head %s: %s", head, (reply or {}).get("error"))
         return _state["head"] == face
 
 

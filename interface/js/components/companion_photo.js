@@ -1,8 +1,8 @@
 /**
- * CarlEgid's animated face (AvaSynPer_MCB, engine/integrations/avatar_photo.py), in place of the
+ * CarlEgid's animated face (the avatar app, engine/integrations/avatar_photo.py), in place of the
  * drawn companion: the same methods as CompanionAvatar, so the companion window drives either one.
  *
- *  - the picture is AvaSynPer's own avatar-only page in an <iframe> (http://127.0.0.1 is a secure context, so the
+ *  - the picture is the avatar app's own avatar-only page in an <iframe> (http://127.0.0.1 is a secure context, so the
  *    HTTPS interface may frame it on this computer)
  *  - every command goes through the engine (owner only): the face follows HER state (POST /api/avatar-photo/
  *    expression, at every change of state and every REFRESH_MS while shown), never the words of the answer; the
@@ -13,9 +13,9 @@
  *    the lips' shapes of what she says (integrations.avatar_photo.visemes, engine/integrations/lipsync)
  *  - a call that fails changes nothing on the page: the picture simply keeps its last face
  *  - two buttons under the picture (owner 2026-11-11): her animated photograph (the default) or her 3D head
- *    (POST /api/avatar-photo/mode); 3D is disabled while AvaSynPer has no 3D head
+ *    (POST /api/avatar-photo/mode); 3D is disabled while the avatar app has no 3D head
  *  - two gaze buttons: her eyes follow the pointer (its position, at most every LOOK_MS, POST /api/avatar-photo/look)
- *    or the speaker's face from this computer's webcam (AvaSynPer's eye contact); neither pressed: she looks ahead.
+ *    or the speaker's face from this computer's webcam (the avatar app's eye contact); neither pressed: she looks ahead.
  *    The webcam is released whenever the window closes and taken again when it opens. With more than one webcam a
  *    choice under the buttons (remembered in this browser by its name: the numbers change when one is plugged in).
  *  - whose face: always CarlEgid's own (face=carlegid, engine/integrations/avatar_faces.py).
@@ -193,7 +193,7 @@ export class CompanionPhoto {
     return client.request(`/api/avatar-photo${face ? `?face=${encodeURIComponent(face)}` : ""}`).catch(() => null);
   }
 
-  /** The <iframe> of AvaSynPer's avatar page. */
+  /** The <iframe> of the avatar app's avatar page. */
   static frame(embedUrl, label) {
     const frame = document.createElement("iframe");
     frame.className = "companion-photo";

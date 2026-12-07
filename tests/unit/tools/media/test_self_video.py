@@ -26,7 +26,7 @@ KLEIN = {"unet": "flux-2-klein.safetensors", "clip": "qwen.safetensors", "clip_t
 
 
 def _person(folder: Path, person_id: str, images: int = 1) -> SimpleNamespace:
-    """A living self whose identity folder holds `images` pictures (no image chosen in her mind)."""
+    """A profile whose identity folder holds `images` pictures (no image chosen in its mind)."""
     folder.mkdir(parents=True)
     (folder / "person.json").write_text("{}", encoding="utf-8")
     layout = persons.layout(folder, person_id)

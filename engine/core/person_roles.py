@@ -1,7 +1,7 @@
 """
 Roles, not ids (the owner, 2026-11-06, phase 4 of persons per user): each user account has exactly ONE reference
 person (role "main" in her person.json: the one who talks with him) and any number of secondary ones (role "friend":
-they keep living, nothing is deleted). The framework's own living self is the reference person of its OWNER (the admin
+they keep living, nothing is deleted). The framework's own profile is the reference person of its OWNER (the admin
 account: only alex.example), and her friend is one of his secondary persons; engine/core/persons.py binds
 persons.MAIN / persons.FRIEND to them at start (configure), so every `persons.MAIN` of the code follows the owner's
 choice. The ids of the first installation (engine/core/legacy_ids.py) stay the DEFAULT ids (a fresh installation, the legacy layout, back-compat imports).
@@ -12,7 +12,7 @@ choice. The ids of the first installation (engine/core/legacy_ids.py) stay the D
     set_reference(data_dir, user, id)     that person becomes the user's reference, the previous one secondary:
                                           person.json written atomically, exactly one "main" per user
 
-Changing the OWNER's reference takes effect at the next start of the engine (the living self, its stores and its
+Changing the OWNER's reference takes effect at the next start of the engine (the profile, its stores and its
 friend's process are opened at start): set_reference says so ("restart": True); another user's change never touches
 the framework's self.
 """
@@ -56,7 +56,7 @@ def admin_account(database_file: Path) -> str:
 
 
 def owner_of_framework(data_dir: Path, owner: str | None = None) -> str:
-    """The account whose reference person is the framework's living self ("" when none is known)."""
+    """The account whose reference person is the framework's own profile ("" when none is known)."""
     if owner:
         return str(owner)
     cards = _cards(data_dir)

@@ -1,7 +1,7 @@
 """
 A stand-in engine for the real web interface (index.html + main.js) in a headless browser: the interface's static
 files, runtime-config.json pointing at itself, and the /api routes the page calls at load with harmless answers. The
-owner is signed in, MainProfile's photo avatar is reachable (a blank page stands for AvaSynPer), the voice is a short tone.
+owner is signed in, MainProfile's photo avatar is reachable (a blank page stands for the avatar app), the voice is a short tone.
 
 A chat turn plays the shape of a real one (17/11 live turn): a tool step after a slow prefill, an answer written and
 withdrawn (message_withdrawn), then the answer; /api/chat/<id>/busy and /api/chat/<id>/stream let a reopened chat

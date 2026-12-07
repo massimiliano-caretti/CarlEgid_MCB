@@ -74,11 +74,11 @@ class MemorySettings:
     # ...and the same rule written in the extraction prompt (the assistant's self-statements and an IP-based place are
     # never facts about the user). A prompt change: false = the extraction prompt as before
     self_statement_rule: bool = False
-    # The framework's synthetic persons (the framework's and every user's) are never saved as the user's friend, partner or
+    # The framework's profile names (every user's) are never saved as the user's friend, partner or
     # relative, and "casa di X" never makes the person X a place (engine/memory/person_memories.py, 2026-11-06): a check
     # before saving. false = those items saved as before
     skip_persons_as_relations: bool = True
-    # ...and who the synthetic persons are written in the extraction prompt, with the same rules (false = as before)
+    # ...and those names written in the extraction prompt, with the same rules (false = as before)
     persons_rule: bool = True
     # A request naming a day (domani, venerdì, tra 3 giorni: engine/memory/date_words.py) searches with the absolute
     # date added and brings the memories that write it. false = the search as before

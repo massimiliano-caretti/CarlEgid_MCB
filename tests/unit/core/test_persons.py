@@ -1,4 +1,4 @@
-"""The synthetic persons' folders (engine/core/persons.py): one folder holds everything of a person; before the move the
+"""The legacy profiles' folders (engine/core/persons.py): one folder holds everything of a profile; before the move the
 same names resolve to the legacy places; no module builds a person's path by itself."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""The synthetic persons are never people of the user's life; a person's home never a place (live 2026-11-06)."""
+"""The profile names are never people of the user's life; a person's home never a place (live 2026-11-06)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _item(content, description="x", kind="user", name="user-x"):
     (_item("Alfred Pennyworth è il fratello dell'utente."), "ciao Alfred"),           # every user's person
     (_item("The user's girlfriend is MainProfile."), "ciao MainProfile come stai"),
 ])
-def test_a_synthetic_person_is_never_saved_as_someone_of_his_life(item, said):
+def test_a_profile_name_is_never_saved_as_someone_of_his_life(item, said):
     assert pm.persons_as_relations(item, said)
 
 
@@ -55,7 +55,7 @@ def test_a_persons_home_stays_a_home_never_a_place():
     assert pm.home_place(_item("near Someone"), "Someone è venuta a pranzo") == []         # no home spoken of
 
 
-def test_the_prompt_knows_who_the_synthetic_persons_are():
+def test_the_prompt_knows_the_profile_names():
     rule = pm.persons_rule()
     assert "MainProfile" in rule and "SecondProfile" in rule and "Alfred Pennyworth" in rule and "casa di X" in rule
     assert "{persons_rule}" in EXTRACTION_PROMPT

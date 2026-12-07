@@ -1,6 +1,6 @@
 """
 CarlEgid's own animated face (engine/integrations/avatar_faces.py, owner 2026-11-16): her face with her self on, his
-with it off, by the same AvaSynPer instance (photograph switched, 3D head loaded read-only); his photograph missing:
+with it off, by the same avatar instance (photograph switched, 3D head loaded read-only); his photograph missing:
 her face as before; his expression from the cue of his words; the settings' defaults.
 """
 
@@ -22,7 +22,7 @@ def _settings(tmp_path: Path, **avatar) -> SimpleNamespace:
 
 @pytest.fixture()
 def faces(tmp_path, monkeypatch):
-    """Her photo and his, a fake AvaSynPer recording every operation, a fresh switching state."""
+    """Her photo and his, a fake avatar app recording every operation, a fresh switching state."""
     main_profile, carlegid = tmp_path / "main_profile.png", tmp_path / "carlegid.png"
     main_profile.write_bytes(b"png")
     carlegid.write_bytes(b"png")
@@ -100,7 +100,7 @@ def test_his_3d_head_and_hers_loaded_read_only_when_they_exist(faces):
     asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.PERSON))
     assert not any(name == "load_avatar_3d" for name, _ in faces.calls[count:])   # already hers: nothing loaded
     asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.CarlEgid))
-    avatar_instance.INSTANCE.starts += 1                     # AvaSynPer restarted: it restored her head by itself
+    avatar_instance.INSTANCE.starts += 1                     # the avatar app restarted: it restored the head by itself
     asyncio.run(avatar_faces.keep_face(faces.settings, avatar_faces.PERSON))
     assert faces.calls[-1][0] == "keep_photo"
 

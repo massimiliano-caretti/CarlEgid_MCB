@@ -1,8 +1,7 @@
 """
-The synthetic persons living in the framework, and the one place that knows where everything of a person is kept.
+The legacy person profiles (person.json cards) and the one place that knows where everything of a profile is kept.
 
-CarlEgid is the framework; it hosts synthetic persons: the MAIN one (the user's reference person; the first one was
-called CarlEgid like the framework until 2026-11-05) and her friend. Their names are the users' data (person.json),
+The profiles of the earlier layout: the MAIN one (the user's reference profile) and the friend. Their names are the users' data (person.json),
 never the code's (engine/core/legacy_ids.py keeps the ids of the first installation). A person is ONE folder that
 holds everything that is hers, so a person is saved, moved or restored by copying that folder. Persons belong to
 users (the owner, 2026-11-06): each user's persons are in a folder of his own, named by user_folder_name (his username and the start of his id):
@@ -13,7 +12,7 @@ users (the owner, 2026-11-06): each user's persons are in a folder of his own, n
         mind/              her self: the personality store (personality.sqlite3) with every theory of her mind
         memories/          her long-term memories (one Markdown file each, MEMORY.md, INSTRUCTIONS.md, users/)
         conversations/     her conversations with the people she talks to (conversations.sqlite3)
-        relationships/     her side of the talks with another synthetic person (talks_with_<id>.sqlite3)
+        relationships/     her side of the talks with another profile (talks_with_<id>.sqlite3)
         works/             what she made: music, poems, drawings (the gallery)
         works_archive/     the works dropped from her bounded gallery, each with its record (never deleted)
         body/              the devices of her real body (devices.json)
@@ -39,7 +38,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 from engine.core import legacy_ids
-from engine.core.service_views import LivingSelves
+from engine.core.service_views import SettingsView
 
 ROOT = "Synthetic_Person"
 IDENTITY_FILE = "person.json"
@@ -324,7 +323,7 @@ def of_runtime(runtime) -> Layout:
     return found if isinstance(found, Layout) else layout(Path(getattr(runtime, "data_dir", None) or "."), MAIN)
 
 
-SYSTEM_ROOT = "CARLEGID_SYSTEM"         # CarlEgid's own chats per user: the system, not a synthetic person
+SYSTEM_ROOT = "CARLEGID_SYSTEM"         # CarlEgid's own chats per user: the system, not a profile
 
 
 def system_conversations_file(data_dir: Path, username: str, user_id: str) -> Path:
@@ -401,7 +400,7 @@ def configure(data_dir: Path, owner: str | None = None, bind: bool = True) -> No
 
 
 def everyone() -> list[Person]:
-    """Every synthetic person of the framework, of every user (as configured at start; the default persons
+    """Every profile of the framework, of every user (as configured at start; the default profiles
     before): who must never be taken for someone of a user's own life (engine/memory/person_memories.py)."""
     return [_PEOPLE.get(person_id) or default(person_id) for person_id in dict.fromkeys((MAIN, FRIEND, *_PEOPLE))]
 
@@ -510,7 +509,7 @@ def serve_with(runtime: Any) -> None:
     _SELF.set(runtime)
 
 
-def serving_self(services: LivingSelves) -> Any:
+def serving_self(services: SettingsView) -> Any:
     """The self serving this turn: the account's own person's, else the framework owner's (services.personality)."""
     return _SELF.get() or getattr(services, "personality", None)
 

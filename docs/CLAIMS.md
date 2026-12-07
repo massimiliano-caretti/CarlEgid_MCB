@@ -8,18 +8,15 @@ what CarlEgid does, never how well, unless they quote a line of this file.
 
 Results are reported with their interval; a result that did not meet its plan's thresholds is listed too, as it is.
 
-## Words for the synthetic persons (L4.4)
+## Words for inner states (L4.4)
 
-The synthetic persons of the earlier design (CarlEgid itself has none since 2026-11-27) are described in FUNCTIONAL terms only. Their emotions, moods,
-needs, sleep, memories, impressions, curiosity, humour and the rest are functional states: variables of a program,
-computed by rules taken from named theories (each module cites its own) and from the real state of the computer and
-the conversation, that change what the person says and does. They are not claimed to be experienced, felt or
-conscious, and not claimed to be psychologically valid models of a human mind. Inside their own conversations the
-persons speak in the first person as a human would (the owner's choice: they feel like humans); that is how they talk,
-never a claim of this file.
+Any inner state a module computes (a mood, a need, a state like tiredness, curiosity and the rest) is described in
+FUNCTIONAL terms only: a variable of a program, computed by rules taken from named theories (each module cites its
+own) and from the real state of the computer and the conversation, that changes what CarlEgid says and does. It is
+not claimed to be experienced, felt or conscious, and not claimed to be a psychologically valid model of a human mind.
 
-The public pages therefore say "her mood variable", "a state that works like tiredness", "the model of curiosity", and
-never "she feels", "she is conscious", "she really suffers" or "a psychologically accurate mind". Whether a function
+The public pages therefore say "a mood variable", "a state that works like tiredness", "the model of curiosity", and
+never "it feels", "it is conscious", "it really suffers" or "a psychologically accurate mind". Whether a function
 helps is a measure, reported here like any other result (L4.1, L4.2); until then it is described, not claimed. CI
 refuses an experience or consciousness claim on a public page (engine/maintenance/evaluation/claims.py
 experience_claims).

@@ -37,7 +37,7 @@ def test_avatar_photo_routes_answer_unchanged_while_on(isolated_settings, monkey
 
     sent = []
 
-    async def send(settings, command, arguments):                         # AvaSynPer, offline
+    async def send(settings, command, arguments):                         # the avatar app, offline
         sent.append(command)
         return {"ok": True}
 

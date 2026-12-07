@@ -100,8 +100,7 @@ The human benchmark would be Murdock 1962. The related LLM result is "lost in th
     `personality.decision_replay: false` are the shipped defaults.
   - Mood recall off (default), traits baseline = `affect.DEFAULT_BASELINE`.
 
-  A synthetic person's live settings may differ. A later run with the live settings is a separate, future
-  registration.
+  The live settings may differ. A later run with the live settings is a separate, future registration.
 - **Cadence.** One heartbeat every 30 s (`personality.tick_s` default). As in `mind_step`, affect is stepped first,
   and then `episodes.record` gets the affect snapshot of the same moment.
 - **Determinism and seeds.** CarlEgid's functions are deterministic, so there is no noise inside a run. A **seed**

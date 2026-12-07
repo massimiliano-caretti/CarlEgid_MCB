@@ -1,8 +1,8 @@
 """
-Where every file of a person, and of CarlEgid itself, is kept (the owner, 2026-11-25: no more folders around that may
-hold images, sounds, documents...; each one in the folder of the synthetic person who makes it).
+Where every file of a profile, an account and CarlEgid itself is kept (the owner, 2026-11-25: no more folders around
+that may hold images, sounds, documents...; each one in the folder of whoever makes it).
 
-    <person folder>/media/          a synthetic person's: what she makes or is given
+    <person folder>/media/          a legacy profile's: what it makes or is given
     <user folder>/media/            a user account's own: his voice, his watch, his cameras... (media_accounts.py)
     <data>/CARLEGID_SYSTEM/media/   CarlEgid's own: its chats with the users, the checks, the framework's tools
 

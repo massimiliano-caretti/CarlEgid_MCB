@@ -265,12 +265,6 @@ class Presence(Scheduling, Protocol):
 
 
 @runtime_checkable
-class LivingSelves(SettingsView, Protocol):
-    """Formerly the living selves of the synthetic persons; CarlEgid has none (only the Entity), so nothing beyond the
-    settings. Kept while modules still name it; drop it with the last of them."""
-
-
-@runtime_checkable
 class BrowserAccess(SettingsView, Protocol):
     """The browsers: the agent's sessions of the chats, the user's own browser (the extension) and its pairing."""
     browsers: BrowserSessionManager
@@ -487,8 +481,8 @@ class ChatPresence(ConversationStorage, PresenceMemory, Protocol):
 
 
 @runtime_checkable
-class FeedbackTurn(ChatPresence, LivingSelves, Protocol):
-    """The user's rating of an answer: the chat, what it teaches (memories, agent gate) and the self that answered."""
+class FeedbackTurn(ChatPresence, Protocol):
+    """The user's rating of an answer: the chat, what it teaches (memories, agent gate) and the settings."""
 
 
 @runtime_checkable
@@ -570,8 +564,8 @@ class ForgeWork(ForgeAccess, ConversationStorage, PermissionsSandbox, Scheduling
 
 
 @runtime_checkable
-class ChatSettings(ChatMemory, ToolCatalogue, LivingSelves, Protocol):
-    """A chat's settings: its folder, its knowledge collection, its toolbox and its group's members (the selves)."""
+class ChatSettings(ChatMemory, ToolCatalogue, Protocol):
+    """A chat's settings: its folder, its knowledge collection, its toolbox."""
 
 
 @runtime_checkable
@@ -582,7 +576,7 @@ class ModelJobs(ModelAccess, Scheduling, Protocol):
 VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, PermissionsSandbox, MediaBackends,
          ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, ChatMemory, ChatModels, ChatContext,
          ChatAgenda, ToolTurn, ChatWorkspace, McpTools, Channels, UserExtensions, PresenceMemory, ModelTools,
-         TurnReview, GateTurn, CompatApi, EngineReadiness, LivingSelves, BrowserAccess, EditorAccess, BackupAccess,
+         TurnReview, GateTurn, CompatApi, EngineReadiness, BrowserAccess, EditorAccess, BackupAccess,
          ChatActivity, MessagingChannels, ChannelChats, ChannelBridges, EditorWork, BrowserChats, ChatTools, SpokenAnswer,
          ChatPresence, FeedbackTurn, UnattendedRun, AccountData, ModelMemory, ChatMedia, ChatAgents, ModelMedia,
          SandboxJobs, ChatProcesses, SandboxMedia, ProjectSetup, ForgeAccess, BackgroundWork, ChatWake, MemoryTools,

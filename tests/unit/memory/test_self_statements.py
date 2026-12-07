@@ -102,8 +102,8 @@ def test_the_rule_in_the_prompt_only_when_asked_and_the_default_prompt_is_unchan
     _, plain = consolidate(services, [])
     before = EXTRACTION_PROMPT.replace("{self_rule}", "")
     assert plain[0].startswith(before.split("{today}")[0])
-    # without the self rule the language line is followed by the synthetic persons' rule (memory.persons_rule, on)
-    assert "(the language the user writes in).\nThe assistant's synthetic persons live in this program" in plain[0]
+    # without the self rule the language line is followed by the profile names' rule (memory.persons_rule, on)
+    assert "(the language the user writes in).\nThese names belong to the assistant's own profiles" in plain[0]
 
 
 def test_a_fact_about_the_user_said_only_in_the_reply_is_never_saved():

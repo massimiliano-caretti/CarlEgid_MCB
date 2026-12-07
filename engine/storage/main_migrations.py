@@ -189,8 +189,8 @@ def remote_workspace(connection: sqlite3.Connection) -> None:
 
 
 def participants(connection: sqlite3.Connection) -> None:
-    """Version 9: the synthetic persons of a group chat (docs/GROUP_CHAT.md, personality.group_chat), a JSON list of
-    person ids (NULL = an ordinary chat, answered by the account's own person)."""
+    """Version 9: the participants of a group chat (docs/GROUP_CHAT.md, personality.group_chat), a JSON list of
+    profile ids (NULL = an ordinary chat)."""
     add_columns(connection, {"conversations": [("participants", "TEXT")]})
 
 
@@ -558,7 +558,7 @@ MAIN_STEPS = (
     Step(6, "inbox_items: the results inbox of the unattended runs", results_inbox),
     Step(7, "conversations.fast_mode: the chat's fast mode on the same model", fast_mode),
     Step(8, "conversations.remote_workspace: the chat's ssh:// folder", remote_workspace),
-    Step(9, "conversations.participants: the synthetic persons of a group chat", participants),
+    Step(9, "conversations.participants: the participants of a group chat", participants),
     Step(10, "conversation_imports: the chats imported from Claude Code / Cursor", conversation_imports),
     Step(11, "audit_log.decided_by: who settled each logged action (S2)", audit_decided_by),
     Step(12, "project_hook_chat_decisions: a chat's hook decisions kept across restarts", hook_chat_decisions),

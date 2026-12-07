@@ -1,7 +1,7 @@
 """
-The one registry of CarlEgid of the errors its checks catch in the synthetic persons' lines (TODO_LIST R28.7; the
-owner, 2026-11-10: "non un registro locale per utente ma uno unico di carlegid ... così un unico registro gestisce
-tutti gli errori"). One file for the whole install, every user and every person: <data>/corrections/registry.sqlite3.
+The one registry of CarlEgid of the errors its checks catch in the answers' lines (TODO_LIST R28.7; the owner,
+2026-11-10: "non un registro locale per utente ma uno unico di carlegid ... così un unico registro gestisce tutti gli
+errori"). One file for the whole install and every user: <data>/corrections/registry.sqlite3.
 
   record(kind, source, language, line)   a check fired: its kind ("misquote", "wrong_hour", "Final answer leaves out
                                          a part of the question"...), where ("talk", "chat"), the line's language

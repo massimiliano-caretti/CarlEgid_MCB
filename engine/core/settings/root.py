@@ -148,7 +148,7 @@ class ServerSettings:
     # G:001.0622 (launch report point 5: the LAN is opened to invited colleagues only)
     registration_invites: bool = True
     # account_required (the owner, 2026-11-06): an account is needed to use CarlEgid from THIS computer too: the
-    # interface opens on the sign-in / sign-up dialog, then on the creation of the user's first synthetic person.
+    # interface opens on the sign-in / sign-up dialog.
     # False = the owner at his computer may use it without one (as before)
     account_required: bool = False
     max_parallel_turns: int = 3         # answers processed together (the others wait in a queue)

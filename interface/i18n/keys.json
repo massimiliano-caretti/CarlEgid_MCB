@@ -6964,7 +6964,7 @@
  "You are not in any channel yet: the owner adds you.",
  "You are talking to CarlEgid, an AI system: its answers are generated automatically and can be wrong. No person writes them.",
  "You are talking to an AI",
- "You are talking to {assistant}, a synthetic person of CarlEgid, an AI system: her answers are generated automatically and can be wrong. No person writes them.",
+ "You are talking to {assistant} in CarlEgid, an AI system: its answers are generated automatically and can be wrong. No person writes them.",
  "You can also write \"continue\".",
  "You can close this tab",
  "You can read the shared memory; only the owner and the editors change it.",

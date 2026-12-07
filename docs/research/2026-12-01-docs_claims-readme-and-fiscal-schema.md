@@ -9,22 +9,21 @@ Method: `tests/tooling/test_readme_wording.py` (new). It scans the README's pros
 blanked, so `--effort fast` or a mode named `accurate` are names, not claims) for quality or speed words (fast,
 faster, best, better, accurate, efficient, instant, superior, outperforms, state of the art, high quality, ...), a
 percentage, or "N x / N times faster|less|...", and fails on a line that does not point to docs/CLAIMS.md. A second
-check fails on "synthetic person(s)", "person(s)" or "personality" in the prose. It is stricter than
+check fails on person wording ("person(s)", "personality") in the prose. It is stricter than
 `engine/maintenance/evaluation/claims.py` (comparatives only), which stays as it is.
 
 | README (HEAD 959a32f8e vs this change) | before | after |
 |---|---|---|
 | quality / speed words without a CLAIMS link | 3 (l.121 "fast", l.139 "accurate", l.554 "fast") | 0 |
-| person wording in the prose | 2 (l.9 "synthetic persons", l.261 "person's") | 0 |
-| person wording in the quick-start code block | 1 ("or a person sleeps") | 0 |
+| person wording in the prose | 2 (l.9, l.261 "person's") | 0 |
+| person wording in the quick-start code block | 1 (l.9 of the block) | 0 |
 
-Changes: the synthetic-persons sentence is gone; the stop script line says what `engine/app/stop_guard.py` really
+Changes: the sentence at l.9 is gone; the stop script line says what `engine/app/stop_guard.py` really
 checks (a running chat turn only); "(fast, sees images)" -> "(the small one, sees images)"; the OCR modes and the CI
 stage are written as their names (`accurate`, `fast`); "the person's own words" -> "the user's own words".
 
-Not changed (outside this task's files): the header comment of `scripts/launch/stop_carlegid.sh` still says "or a
-person sleeps or rests in her night"; docs/CLAIMS.md keeps its "Words for the synthetic persons (L4.4)" section,
-which `claims.experience_claims` cites. The TM-8 export manual part of L8.1 does not apply to CarlEgid (no export
+Not changed (outside this task's files): the header comment of `scripts/launch/stop_carlegid.sh` (changed later); docs/CLAIMS.md
+keeps its L4.4 wording section, which `claims.experience_claims` cites. The TM-8 export manual part of L8.1 does not apply to CarlEgid (no export
 folder; the private GitHub main is the distribution).
 
 ## I213 M6: README "Tools and MCP"

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engine.core.i18n import mark
-from engine.core.service_views import LivingSelves
+from engine.core.service_views import SettingsView
 from engine.maintenance.cache_cleanup import catalog, measure
 from engine.maintenance.cache_cleanup.catalog import WHOLE
 from engine.maintenance.cache_cleanup.targets import check_target, targets
@@ -125,7 +125,7 @@ def free(plan: Plan, settings: Any, trash: Any, busy: Callable[[], str] = lambda
             "left": len(plan.moves) - len(moved) - len(failed)}
 
 
-def busy_reason(runner: Any, services: LivingSelves) -> str:
+def busy_reason(runner: Any, services: SettingsView) -> str:
     """Why nothing may be freed now ('' = free): a chat turn runs, or a person is busy with her own free time."""
     if runner is not None and runner.active_conversations():
         return mark("A chat turn is running: try again when it ends")

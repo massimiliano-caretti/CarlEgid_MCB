@@ -6,6 +6,7 @@ images/video/audio, works on the desktop and handles email, asking for permissio
 
 This page says what CarlEgid does, never how well: every statement about quality or speed is a line of
 [docs/CLAIMS.md](docs/CLAIMS.md) with its recorded result (none yet: the launch plan's measurements have not run).
+Inner states that a module computes are described in functional terms only (docs/CLAIMS.md, "Words for inner states").
 
 ## Quick start
 

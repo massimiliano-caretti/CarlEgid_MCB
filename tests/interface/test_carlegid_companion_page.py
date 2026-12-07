@@ -304,7 +304,7 @@ def test_the_webcam_follows_his_speaker_and_is_released_when_the_window_closes()
         page.goto(f"{engine.url}/companion.html?lang=en&ontop=1")
         page.wait_for_selector(".companion-gaze", timeout=15000)
         with page.expect_response(lambda answer: "/api/avatar-photo/gaze" in answer.url):
-            page.click(".companion-gaze >> nth=1")                 # his eyes on the speaker's face (AvaSynPer's webcam)
+            page.click(".companion-gaze >> nth=1")                 # his eyes on the speaker's face (the avatar app's webcam)
         assert _wait(lambda: [c for c in engine.calls("/api/avatar-photo/gaze") if c["body"].get("gaze") == "face"])
         time.sleep(0.3)        # the page has taken the stub's answer in (under load it came after the line below)
         engine.requests.clear()

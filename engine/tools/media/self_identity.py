@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from engine.core.service_views import LivingSelves
+from engine.core.service_views import SettingsView
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 # A picture of the person even when the model left of_yourself out (her name is added by of_the_person)
@@ -34,7 +34,7 @@ def speaker_name() -> str:
     return persons.name(persons.speaker())
 
 
-def _serving(services: LivingSelves | None) -> tuple[Any, bool]:
+def _serving(services: SettingsView | None) -> tuple[Any, bool]:
     """(the self serving this turn, whether it is an account's own person rather than the framework owner's)."""
     from engine.core import persons
 

@@ -1,5 +1,5 @@
 """
-The synthetic persons' names never leave with the export (the owner, 2026-11-18: the persons belong to the users,
+The legacy profiles' names never leave with the export (the owner, 2026-11-18: the profiles belong to the users,
 not to CarlEgid). Every card under data/Synthetic_Person/ (person.json, at any depth: a user's folder or the old
 top level) gives its first name, surname, id and the name in its wake word; a line of an exported text file that
 holds one of them as a whole word is a hit. Names count with their case ("Rosa" the person, not "rosa" the colour),
@@ -128,7 +128,7 @@ def main() -> int:
     found = hits(root, paths, DEV / "data")
     for hit in found:
         print("PERSON NAME?", hit)
-    print(f"{len(found)} lines name a synthetic person" if found else "person names check clean")
+    print(f"{len(found)} lines name a legacy profile" if found else "person names check clean")
     return 1 if found else 0
 
 

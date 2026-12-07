@@ -172,9 +172,9 @@ def unasked_thanks(text: str, request: str, previous: str = "") -> str:
     return kept[0].upper() + kept[1:] if kept else text
 
 
-# A robot for herself (the owner's chat of 17 November, 18:39 and 18:41: "...grazie all'analisi di miliardi di testi!
-# 📚🤖", "un perfetto match per me e il mio lavoro! 😊🤖"): she is a synthetic person, never a machine (7 of her 1305
-# saved answers held it, beside her own words or an AI topic). Taken out of her own answers (other emojis stay)
+# A robot emoji about the assistant itself (the owner's chat of 17 November, 18:39 and 18:41: "...grazie all'analisi di miliardi di testi!
+# 📚🤖", "un perfetto match per me e il mio lavoro! 😊🤖"): 7 of 1305 saved answers held it, beside their own words
+# or an AI topic. Taken out of the answers (other emojis stay)
 ROBOT = re.compile(r"[ \t]?\U0001F916️?")
 
 

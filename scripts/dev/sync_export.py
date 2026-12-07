@@ -5,7 +5,7 @@
     python scripts/dev/sync_export.py --check-private   # last step, before the public commit: the PRIVATE lines,
                                                         # the persons' real lives (private_text.py), the body's
                                                         # paths and the secrets (scripts/ci/check_privacy.py),
-                                                        # the synthetic persons' names (person_names.py)
+                                                        # the legacy profiles' names (person_names.py)
 
 Then, in the export: scripts/dev/strip_planning_codes.py (comments and docstrings only, checked), and the export-only
 edits of the previous public commit carried over with `git merge-file <new> <old dev, synced + stripped> <old public>`
@@ -112,7 +112,7 @@ def check_private() -> None:
     leaks_found = check(EXP, email=git("config", "user.email").strip(), paths=paths)
     for hit in leaks_found:
         print("PRIVACY?", hit)
-    # the synthetic persons belong to their users (the owner, 2026-11-18): no name or id of a person.json under data/
+    # the legacy profiles belong to their users (the owner, 2026-11-18): no name or id of a person.json under data/
     from person_names import hits as person_hits
 
     named = person_hits(EXP, paths, DEV / "data")
@@ -127,7 +127,7 @@ def check_private() -> None:
     found = len(hits) + len(lives) + len(leaks_found) + len(named) + len(counts)
     if found:
         sys.exit(f"{found} exported lines name private or internal words, quote a real life, carry a secret, name a "
-                 "synthetic person or state a stale count: neutralise them (scripts/dev/private_text.py --disk, "
+                 "legacy profile or state a stale count: neutralise them (scripts/dev/private_text.py --disk, "
                  "scripts/dev/person_names.py and scripts/ci/check_privacy.py check the dev tree; a sync stamps the "
                  "counts, scripts/dev/doc_counts.py)")
     print("private check clean")
