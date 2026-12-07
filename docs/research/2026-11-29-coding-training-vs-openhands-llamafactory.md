@@ -158,7 +158,7 @@ Columns:
 |---|---|---|---|---|---|---|
 | B12 | Real compatibility | the matrix (`compat_matrix.py`, `compat_facts.py`) by family, mode, method and backend: **code**; 8 GB QLoRA live for Qwen3-1.7B (2026-11-25) | **complete** | P1 | Add one column per row: detected, trained, resumed, exported, inference verified. Fill it with short runs (≤ 20 steps) on the installed models. GPU minutes, not hours, but still the owner's OK while the GPU is shared. | Every "supported" cell has a dated run behind it; untested cells say "untested" |
 | B13 | Methods and precisions | SFT, CPT, DPO, ORPO, KTO, GRPO, full fine-tuning, vision, image LoRA; LoRA, DoRA, rsLoRA, LoftQ; Liger; Unsloth and our Triton kernels: **code + sim**; only the QLoRA backends are **live** | **test first, then fill gaps** | P1 | First run each existing method once on 8 GB (B12). Missing compared with LlamaFactory: reward model, PPO, SimPO. SimPO is a small change to the DPO loss (no reference model: less VRAM, useful on 8 GB), so **adopt SimPO**. **Defer** reward model and PPO: they need two or three models resident, too much for 8 GB on the target sizes, and GRPO with verifiable rewards covers the coding use. | SimPO: on the same pairs, the held-out preference accuracy ≥ DPO's at ≤ DPO's peak VRAM |
-| B14 | Datasets and recipes | import of alpaca, sharegpt, messages and documents; frozen held-out; recipes: **code** | **dataset part completed in this session** (§3b); YAML recipes open | P2 | `dataset_import/llamafactory.py`: a `dataset_info.json` entry (alpaca with its columns and history, sharegpt with its tags and system column, the OpenAI layout) imported by the same importer (`import_dataset.py --dataset-info DIR --dataset NAME`; without `--dataset` the names are listed with what cannot be imported). Refused by name: remote sources (nothing is downloaded), ranking, KTO labels, images, tools, a file outside the folder. Open: the YAML recipe mapping (a training config) and the coding held-out exclusion by content hash | Done for datasets: `test_dataset_import_llamafactory.py`; the import key of every earlier import unchanged |
+| B14 | Datasets and recipes | import of alpaca, sharegpt, messages and documents; frozen held-out; recipes: **code** | **dataset part completed in this session** (§3b); YAML recipes **code** (2026-12-07, §3d) | P2 | `dataset_import/llamafactory.py`: a `dataset_info.json` entry (alpaca with its columns and history, sharegpt with its tags and system column, the OpenAI layout) imported by the same importer (`import_dataset.py --dataset-info DIR --dataset NAME`; without `--dataset` the names are listed with what cannot be imported). Refused by name: remote sources (nothing is downloaded), ranking, KTO labels, images, tools, a file outside the folder. Since 2026-12-07 the YAML recipe is a training config (`train_lora.py --recipe`, §3d) and the held-out sets are excluded by content hash | Done for datasets: `test_dataset_import_llamafactory.py`; the import key of every earlier import unchanged. Recipes: `test_lora_recipe_yaml.py`; left: one real recipe of the LlamaFactory repository on a real run |
 | B15 | More GPUs and nodes | DDP on one host (`lora_ddp.py`, `ddp_launch.py`) is **sim** (2 processes on one GPU); FSDP, DeepSpeed, Ray, multi-node and Megatron are not built | **verify DDP; defer the rest** | P3 | DDP needs a 2-GPU machine (the owner's, part 2.4). FSDP is the next step only for a model whose weights plus optimizer state do not fit one card; no target model of the owner's is in that case yet. Ray, multi-node and Megatron: no concrete load. | DDP on 2 GPUs: the same loss curve as 1 GPU within noise, about 1.8× tokens/s, stop and resume |
 | B16 | Comparable experiments | live charts, run history, hyperparameter search, the backend's reason (`lora_backends.py`): **code** | **complete** | P2 | A "compare runs" view: data hash, seed, parameters, peak VRAM, tokens/s, time, energy, held-out quality; "repeat with one change" clones a run's manifest with one field edited. | Two runs differing in one parameter show only that difference in the comparison |
 | B17 | Export, inference and batch evaluation | merge, GGUF with imatrix, Ollama import, reload check (`lora_export.py`, `lora_merge.py`, `lora_imatrix*.py`): **code**; vLLM and SGLang are absent | **verify the chain; defer vLLM / SGLang** | P1 | One chain per family on 8 GB: checkpoint → adapter → merged → GGUF → Ollama → same answer on 20 prompts (tokenizer, template, tool calling, vision projector where present). vLLM or SGLang only for the multi-GPU profile. | Logit agreement within the quantization's tolerance; tool calls parse; the vision projector loads |
@@ -318,6 +318,43 @@ takes:
 
 The seeded-defect harness for A4 is built and checked with scripted reviewers. Method and numbers are in
 `2026-12-01-eval-judges-review-seeded-defects.md`. The run with the real model is still a GPU step.
+
+## 3d. Added 2026-12-07: B14, LlamaFactory's YAML recipes
+
+`python scripts/training/train_lora.py --recipe FILE.yaml [--train]` reads a LlamaFactory training recipe (the keys
+of its `examples/train_lora/*.yaml`) as CarlEgid's own configuration. It is a clean-room reading of the documented
+keys with PyYAML: nothing of LlamaFactory is imported or run. The code is `scripts/training/lora_recipe_yaml.py`
+(the keys) and `scripts/training/lora_recipe_data.py` (the data and the held-out sets).
+- **What maps.** `model_name_or_path` (a local folder; a hub name is never downloaded), `stage: sft`,
+  `finetuning_type` lora or full, `quantization_bit` 4 / 8 (bitsandbytes: nf4_dq, fp4_dq, int8), `lora_rank`,
+  `lora_alpha`, `lora_dropout`, `lora_target` (`all` = all-linear), `use_dora`, `use_rslora`, `dataset` +
+  `dataset_dir` (through the `dataset_info.json` import above), `max_samples`, `val_size`, `seed`, `template`,
+  `cutoff_len` (`--max-seq`), `learning_rate`, `lr_scheduler_type`, `warmup_ratio`, `weight_decay`,
+  `max_grad_norm`, `optim`, `gradient_accumulation_steps`, `num_train_epochs` (rounded up to whole epochs),
+  `max_steps` (the whole epochs that cover it), `per_device_train_batch_size` (when it fits, else the accumulation
+  keeps the examples per step), `bf16` / `fp16`, `report_to` (TensorBoard, W&B offline) and `output_dir` (one
+  folder name under CarlEgid's runs, never anywhere else).
+- **Refused by name.** `stage` pt, dpo, kto, ppo and rm, each with CarlEgid's own objective when it has one (cpt,
+  dpo / orpo / simpo, kto, grpo); `finetuning_type: freeze` (full_finetune + layers is CarlEgid's); other
+  quantisation methods; `dataset_dir: ONLINE`.
+- **Not used.** Every other key is listed in the plan as "recipe: not used", with the reason. Nothing is dropped
+  silently.
+- **The command line wins.** A flag given explicitly wins over the recipe; `--hyper` wins key by key. The plan
+  names what the command line overrode.
+- **Held-out sets.** A row is excluded, and counted by reason, when its content hash matches:
+  - the frozen evaluation set (`export_trajectories.example_digest`);
+  - a coding-bench task's prompt (`BenchIndex`: prompt hash, contained prompt, task id);
+  - a file of a bench task's `repo/` or `hidden/` folder (sha256 of the normalised text, matched against each
+    message and each fenced code block).
+  The rows kept go to `<datasets>/recipe-<name>-<version>/`, with its own `sample.md` to read before `--train`.
+- **Run manifest.** `plan.json` gains a `recipe` part with:
+  - provenance: the recipe's path and sha256; each dataset's files with their sha256; the `dataset_info.json` entry
+    and its sha256; the import folder and key;
+  - split: `val_size`, seed and the counts, per dataset too;
+  - template: the recipe's name, and the fact that CarlEgid renders with the base model's own chat template;
+  - transforms: the import (formatting, mapping, tags, rows), the held-out exclusion, the chat template, the
+    truncation (`cutoff_len`, the rows over it, the run's sequence length);
+  - what was mapped, not used and overridden, and the values the run trains with.
 
 ## 4. What the owner is asked
 
