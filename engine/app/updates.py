@@ -14,10 +14,13 @@ The answer: state (up_to_date | available | ahead | diverged | unavailable), ver
 remote_head, behind / ahead (commits), commits (the new ones, newest first), notes (CHANGELOG.md's sections newer than
 this version: what is new and the "Action:" lines the owner must do), requirements (the requirement files the update
 changes; the engine's new or changed requirements this environment does not satisfy), blockers (why it cannot be
-applied now) and can_update.
+applied now) and can_update. rewritten: true when GitHub's history was rewritten and this copy can follow it
+(engine/app/updates_rewrite.py): state available, ahead 0, behind and commits counted from the head's rewritten
+commit, rewrite {counterpart, replaced, removed, removed_count} and rewrite_note.
 
-Only the remote `origin` pointing at a CarlEgid_MCB repository, only its branch `main`, only a fast-forward: the
-history is never rewritten, a local change is never overwritten, the source repositories are never contacted.
+Only the remote `origin` pointing at a CarlEgid_MCB repository, only its branch `main`, only a fast-forward, or the
+move onto GitHub's rewritten history when every commit of this copy is in it (docs/UPDATES.md, "A rewritten
+history"): a local commit or change is never lost, the source repositories are never contacted.
 """
 
 from __future__ import annotations
@@ -261,7 +264,7 @@ def inspect(root: Path | None = None, fetch: bool = True) -> dict:
     answer: dict = {"state": UNAVAILABLE, "error": None, "version": carlegid_version.current(root / "config" / "VERSION"),
                     "remote_version": "", "head": "", "remote_head": "", "branch": "", "behind": 0, "ahead": 0,
                     "commits": [], "notes": [], "requirements": {"changed": [], "missing": []}, "blockers": [],
-                    "can_update": False, "checked_at": time.time(), "repository": "",
+                    "can_update": False, "checked_at": time.time(), "repository": "", "rewritten": False,
                     "signature": {"required": False, "verified": False, "reason": "off"}}
     if not (root / ".git").exists():
         answer["error"] = said(msg("This copy of CarlEgid was not installed with git: install it again with git "
@@ -296,7 +299,19 @@ def inspect(root: Path | None = None, fetch: bool = True) -> dict:
     if behind == 0:
         answer["state"] = AHEAD if ahead else UP_TO_DATE
         return answer
-    answer["commits"] = _commits(root, head, target)
+    rewritten = None
+    if ahead:                                      # GitHub's history rewritten, and this copy has no commit of its own?
+        from engine.app import updates_rewrite
+
+        rewritten = updates_rewrite.rewrite(root, head, target)
+    if rewritten:
+        ahead = 0
+        answer.update(ahead=0, behind=rewritten["behind"], rewritten=True, rewrite={key: rewritten[key] for key in (
+            "counterpart", "replaced", "removed", "removed_count")},
+            rewrite_note=said(msg("GitHub's history was rewritten (the same changes, with new commit ids). This copy "
+                                  "has no commit of its own, so it can follow it; its old history stays saved here "
+                                  "as {ref}.", ref=updates_rewrite.safety_ref(head))))
+    answer["commits"] = _commits(root, rewritten["counterpart"] if rewritten else head, target)
     answer["notes"] = notes(_out(root, "show", f"{target}:CHANGELOG.md"), answer["version"])
     answer["requirements"] = requirements(root, head, target)
     if ahead:

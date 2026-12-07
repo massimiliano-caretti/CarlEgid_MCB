@@ -25447,6 +25447,11 @@
       "title": "Can Update",
       "type": "boolean"
      },
+     "rewritten": {
+      "default": false,
+      "title": "Rewritten",
+      "type": "boolean"
+     },
      "state": {
       "title": "State",
       "type": "string"

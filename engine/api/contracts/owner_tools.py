@@ -209,6 +209,9 @@ class UpdateCheck(Contract):
 
     state: str
     can_update: bool = False
+    # GitHub's history was rewritten and this copy, with no commit of its own, can follow it (state available;
+    # rewrite and rewrite_note say how: engine/app/updates_rewrite.py)
+    rewritten: bool = False
 
 
 class UpdateApply(Contract):
