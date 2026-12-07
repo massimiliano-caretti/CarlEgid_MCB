@@ -24,9 +24,9 @@ from typing import Any
 from engine.core.i18n import localized, mark, msg
 from engine.core.service_views import ConversationStorage
 
-# {assistant}: her name (persons.name()); CarlEgid is the framework she lives in (the owner, 2026-11-05: both names)
-NOTICE = mark("You are talking to {assistant}, a synthetic person of CarlEgid, an AI system: her answers are generated "
-              "automatically and can be wrong. No person writes them.")
+# {assistant}: the answerer's name (interlocutors.answerer_name), inside CarlEgid (the owner, 2026-11-05: both names)
+NOTICE = mark("You are talking to {assistant} in CarlEgid, an AI system: its answers are generated automatically and "
+              "can be wrong. No person writes them.")
 # CarlEgid.SYSTEM's own chats (CHS-2): no person behind the answers, the same words the interface shows
 SYSTEM_NOTICE = mark("You are talking to CarlEgid, an AI system: its answers are generated automatically and can be "
                      "wrong. No person writes them.")

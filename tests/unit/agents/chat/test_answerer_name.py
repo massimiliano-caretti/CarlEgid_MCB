@@ -52,7 +52,7 @@ def test_the_channel_board_and_the_ai_notice_follow_the_side(spaced_services):
     his_notice = ai_disclosure.channel_answer(spaced_services, system, "ok", owner=False, language="en")
     her_notice = ai_disclosure.channel_answer(spaced_services, hers, "ok", owner=False, language="en")
     assert his_notice.startswith("You are talking to CarlEgid, an AI system: its answers")
-    assert her_notice.startswith(f"You are talking to {MAIN_FIRST}, a synthetic person of CarlEgid")
+    assert her_notice.startswith(f"You are talking to {MAIN_FIRST} in CarlEgid, an AI system: its answers")
 
 
 def test_a_phone_message_from_carlegids_chat_starts_with_his_name(spaced_services):
