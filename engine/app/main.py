@@ -372,12 +372,7 @@ def register_system_jobs(services: EngineServices) -> None:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    from fastapi import Depends
-
-    from engine.api.chat_space_scope import enter_request_space
-    # every route runs in the chat space of the chat it names (storage.chat_spaces; off: nothing looked up)
-    app = FastAPI(title="CarlEgid engine", version="1.0", lifespan=lifespan,
-                  dependencies=[Depends(enter_request_space)])
+    app = FastAPI(title="CarlEgid engine", version="1.0", lifespan=lifespan)
     port = settings.server.interface_port
     lan_access = settings.server.lan_access
     # Extra names of this computer (e.g. a local DNS name used on the network), besides its addresses and host name

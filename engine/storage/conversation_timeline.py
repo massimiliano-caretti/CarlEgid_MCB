@@ -3,7 +3,7 @@ A chat laid out for an export (Markdown, HTML, JSONL, PDF): its visible messages
 label, and, only when the export asks for them, the kept earlier versions placed where they belong.
 
   labels(conversation)              {"assistant", "user"} from the conversation's "interlocutor" / "user_label"
-                                    (chat spaces: engine/agents/chat/interlocutors.py annotate); None without them
+                                    (the engine no longer sends them: an imported or older chat may); None without them
   speaker(message, labels)          "First.Last" of one message ("" without labels): the user's own label, a group
                                     chat's speaker card, else the chat's interlocutor; the same rule as the
                                     interfaces' utils/speaker_label.js

@@ -480,17 +480,10 @@ def _attach_residency(services: EngineServices) -> None:
         services.knowledge.collection_gate = collection_gate(services)
 
 
-def _chat_database(settings: Settings):
-    """The main person's conversations in her own file; with storage.chat_spaces, behind the router that keeps each
-    interlocutor's chats in its own file (engine/storage/chat_spaces.py; no chat leaves the default space yet)."""
+def _chat_database(settings: Settings) -> Database:
+    """The chats' database: the framework's file with the conversations file attached (person_split.py)."""
     paths = settings.paths
-    database = Database(paths.database_file, paths.conversations_file)
-    if not getattr(getattr(settings, "storage", None), "chat_spaces", False):
-        return database
-    from engine.storage.chat_spaces import ChatSpaces
-    from engine.storage.space_ids import person_space
-
-    return ChatSpaces(database, paths.data_dir, person_space(paths.person_id))
+    return Database(paths.database_file, paths.conversations_file)
 
 
 def _build_core_services(settings: Settings) -> EngineServices:

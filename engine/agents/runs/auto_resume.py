@@ -27,7 +27,6 @@ from datetime import datetime
 from typing import Any
 
 from engine.core.service_views import ToolTurn
-from engine.storage.chat_spaces import chat_space
 
 logger = logging.getLogger(__name__)
 
@@ -52,10 +51,9 @@ def candidates(journal: Any, conversations: Any, recovered: list[dict], now: flo
     for item in recovered or []:
         if item.get("kind") != "turn":
             continue
-        with chat_space(item.get("space")):              # the chat's own space (storage.chat_spaces)
-            found = _candidate(journal, conversations, item, now)
+        found = _candidate(journal, conversations, item, now)
         if found is not None:
-            chosen.append({**found, "space": item["space"]} if item.get("space") else found)
+            chosen.append(found)
     return chosen
 
 
@@ -89,9 +87,8 @@ async def _answer(services: ToolTurn, runner: Any, row: dict) -> None:
     from engine.core import stream_events
 
     conversation_id = row["conversation_id"]
-    with chat_space(row.get("space")):                 # the chat's own space (storage.chat_spaces)
-        if runner.is_busy(conversation_id) or runner.journal._turn_row(conversation_id) is None:
-            return                                     # the person pressed Continue meanwhile
+    if runner.is_busy(conversation_id) or runner.journal._turn_row(conversation_id) is None:
+        return                                         # the person pressed Continue meanwhile
     options = json.loads(row["options"] or "{}")
     user = services.users.get(row["user_id"]) if row["user_id"] else None
     request = ChatTurnRequest(conversation_id=conversation_id, message="", resume=True, user_id=row["user_id"],

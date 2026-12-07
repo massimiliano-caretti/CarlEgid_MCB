@@ -3,7 +3,7 @@ SQLite writes while a temporary chat's turn runs: only the chat's own tables may
 
     the engine's databases (person_split.SplitConnection.execute / executemany): a write statement (INSERT, REPLACE,
         UPDATE, DELETE) is allowed only on a chat table: one with a conversation_id column (messages, files, runs,
-        audit rows...), the conversations themselves, the chat-space registry, the tables whose foreign key leads to
+        audit rows...), the conversations themselves, the tables whose foreign key leads to
         one of these or that are keyed by a run id (a run's state and events: a migrated file may lack the foreign
         key), the full-text tables of these and sqlite_sequence. A write to any other table (memories, skills,
         calendar, contacts, sessions, meta, the learnt marks):
@@ -28,7 +28,7 @@ from engine.core import temporary_scope
 
 WRITE = re.compile(r"^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+"
                    r"(?:[\"`\[]?\w+[\"`\]]?\s*\.\s*)?[\"`\[]?(\w+)", re.I)
-CHAT_TABLES = frozenset({"conversations", "chat_spaces", "sqlite_sequence"})
+CHAT_TABLES = frozenset({"conversations", "sqlite_sequence"})
 RUN_KEYS = ("run_id",)                                  # a column naming one of the chat's runs (task_runs.id)
 WRITE_ACTIONS = frozenset(getattr(sqlite3, name) for name in dir(sqlite3) if name in {
     "SQLITE_INSERT", "SQLITE_UPDATE", "SQLITE_DELETE", "SQLITE_CREATE_TABLE", "SQLITE_CREATE_INDEX",

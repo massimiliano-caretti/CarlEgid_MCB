@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import Any
 
 from engine.core.ids import new_id, utc_now_iso
-from engine.storage import space_routing
 from engine.storage.database import Database
 
 
@@ -39,7 +38,6 @@ def import_conversation(database: Database, *, source: str, original_id: str, ti
             return None
         conn.execute("INSERT INTO conversations (id, title, user_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
                      (conversation_id, title, user_id, created, updated))
-        space_routing.register_here(database, conn, conversation_id)     # outside the default chat space
         for message in messages:
             conn.execute("INSERT INTO messages (id, conversation_id, role, content, model, created_at) "
                          "VALUES (?, ?, ?, ?, ?, ?)",

@@ -9,7 +9,6 @@ from typing import Any
 
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
-from engine.storage import space_routing
 from engine.storage.database import Database
 
 
@@ -46,18 +45,7 @@ class ProjectStore:
                FROM projects p JOIN project_members pm ON pm.project_id = p.id LEFT JOIN users u ON u.id = p.user_id
                WHERE pm.user_id = ?
                ORDER BY updated_at DESC""", (user_id, user_id))
-        found = [{**dict(r), "shared": bool(r["shared"])} for r in rows]
-        if space_routing.routed(self._db) and found:    # the chats of every chat space count (storage.chat_spaces)
-            ids = [project["id"] for project in found]
-            marks = ",".join("?" * len(ids))
-            counts: dict[str, int] = {}
-            for part in space_routing.gather(self._db, lambda: self._db.query(
-                    f"SELECT project_id, COUNT(*) AS n FROM conversations WHERE project_id IN ({marks}) GROUP BY "
-                    "project_id", tuple(ids))):
-                for row in part:
-                    counts[row["project_id"]] = counts.get(row["project_id"], 0) + row["n"]
-            found = [{**project, "chat_count": counts.get(project["id"], 0)} for project in found]
-        return found
+        return [{**dict(r), "shared": bool(r["shared"])} for r in rows]
 
     # ------------------------------------------------------------------ #
     # Sharing with other users
@@ -102,12 +90,6 @@ class ProjectStore:
 
     def delete(self, project_id: str) -> None:
         """Deletes the project; its chats remain and go back to the normal history."""
-        def release() -> None:                        # every chat space's chats (storage.chat_spaces)
-            with self._db.transaction() as conn:
-                conn.execute("UPDATE conversations SET project_id = NULL WHERE project_id = ?", (project_id,))
-
-        if space_routing.routed(self._db):
-            space_routing.gather(self._db, release)
         with self._db.transaction() as conn:
             conn.execute("UPDATE conversations SET project_id = NULL WHERE project_id = ?", (project_id,))
             conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))

@@ -27,7 +27,6 @@ from urllib.parse import quote
 from fastapi import HTTPException
 from fastapi.responses import Response
 
-from engine.agents.chat import interlocutors as spaces
 from engine.api import chat_export_pdf
 from engine.core.i18n import mark, msg
 from engine.core.ids import is_valid_id
@@ -110,7 +109,6 @@ async def _pdf(services: ConversationStorage, conversation: dict, messages: list
 async def export(services: ConversationStorage, conversation: dict, user_id: str | None, format: str = "md",
                  versions: bool = False, language: str = "") -> Response:
     format = format if format in FORMATS else "md"
-    conversation = spaces.annotate(services, conversation) or conversation
     conversation_id = conversation["id"]
     messages = services.conversations.list_messages(conversation_id)
     hidden = services.conversations.hidden_messages(conversation_id) if versions else []

@@ -20,15 +20,12 @@ import logging
 import math
 import re
 from array import array
-from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from engine.storage import space_routing
-from engine.storage.chat_spaces import chat_space
 from engine.core.service_views import ChatContext, ChatMemory, ConversationStorage
 from engine.llm.backends import embedding_prompts
 from engine.memory.archive_dates import parse_date_query
@@ -309,7 +306,7 @@ def _coverage(text: str, terms: list[str]) -> float:
 
 async def _scored(services: ChatContext, user_id, project, has_list, pinned, archived, start, end, text: str,
                   terms: list[str]):
-    """The candidate chats of the current space scored by the query: (results, hits, meaning hits, semantic)."""
+    """The candidate chats scored by the query: (results, hits, meaning hits, semantic)."""
     candidates = _candidates(services, user_id, project, has_list, pinned, archived, start, end)
     by_id = {c["id"]: c for c in candidates}
     topics = services.chat_topics.get_many(list(by_id)) if terms and getattr(services, "chat_topics", None) else {}
@@ -353,34 +350,11 @@ async def _scored(services: ChatContext, user_id, project, has_list, pinned, arc
     return results, hits_by_chat, meaning_by_chat, semantic
 
 
-def _spaces(services: ConversationStorage) -> list:
-    database = getattr(services, "database", None)
-    return database.spaces() if space_routing.routed(database) else [None]
-
-
-def _in(space):
-    return chat_space(space) if space is not None else nullcontext()
-
-
-def _enrich_each(services: ChatMemory, user_id, page, terms, hits_by_chat, meaning_by_chat, space_of) -> list[dict[str, Any]]:
-    """_enrich of each space's chats in its own space, in the page's order."""
-    if len(set(space_of.get(row["id"]) for row in page)) <= 1:
-        with _in(space_of.get(page[0]["id"]) if page else None):
-            return _enrich(services, user_id, page, terms, hits_by_chat, meaning_by_chat)
-    items = {}
-    for space in dict.fromkeys(space_of.get(row["id"]) for row in page):
-        with _in(space):
-            mine = [row for row in page if space_of.get(row["id"]) == space]
-            items.update((item["id"], item) for item in _enrich(services, user_id, mine, terms, hits_by_chat,
-                                                                 meaning_by_chat))
-    return [items[row["id"]] for row in page]
-
-
 async def search_archive(services: ChatContext, user_id: str | None, *, q: str = "", date_from: str | None = None,
                          date_to: str | None = None, project: str | None = None, has: str | list[str] | None = None,
                          pinned: bool | None = None, archived: bool | None = None, sort: str | None = None,
                          limit: int = DEFAULT_LIMIT, offset: int = 0, tz: str | None = None,
-                         language: str | None = None, keep: Callable[[Any, list], list] | None = None) -> dict[str, Any]:
+                         language: str | None = None) -> dict[str, Any]:
     now = _now(tz)
     dates = parse_date_query(q or "", now, language)
     start, end = dates.start, dates.end
@@ -394,18 +368,8 @@ async def search_archive(services: ChatContext, user_id: str | None, *, q: str =
     offset = max(0, int(offset or 0))
     sort = sort if sort in SORTS else ("relevance" if terms else "created")
 
-    results, hits_by_chat, meaning_by_chat, semantic, space_of = [], {}, {}, "off", {}
-    for space in _spaces(services):                   # every chat space (storage.chat_spaces); one without the router
-        with _in(space):
-            found, hits, meaning, used = await _scored(services, user_id, project, has_list, pinned, archived, start,
-                                                       end, text, terms)
-        if keep is not None:                          # one side's chats only (CHS-1: interlocutors.keeps_side)
-            found = keep(space, found)
-        results += found
-        hits_by_chat.update(hits)
-        meaning_by_chat.update(meaning)
-        semantic = used if semantic == "off" else semantic
-        space_of.update((chat["id"], space) for chat in found)
+    results, hits_by_chat, meaning_by_chat, semantic = await _scored(services, user_id, project, has_list, pinned,
+                                                                     archived, start, end, text, terms)
 
     if sort == "relevance" and terms:
         results.sort(key=lambda r: (r.get("score", 0), r["updated_at"]), reverse=True)
@@ -415,7 +379,7 @@ async def search_archive(services: ChatContext, user_id: str | None, *, q: str =
         results.sort(key=lambda r: r["created_at"], reverse=True)
     total = len(results)
     page = results[offset:offset + limit]
-    items = _enrich_each(services, user_id, page, terms, hits_by_chat, meaning_by_chat, space_of)
+    items = _enrich(services, user_id, page, terms, hits_by_chat, meaning_by_chat)
     return {
         "items": items, "total": total, "offset": offset, "limit": limit, "sort": sort,
         "query": {"text": text, "terms": terms, "date_phrase": dates.phrase,

@@ -14,15 +14,14 @@ that may hold images, sounds, documents...; each one in the folder of whoever ma
     media/voices/<user id>/            the voices a user saved with consent (cloned_voice.py)
     media/unattributed/                (CarlEgid's only) what the migration could not give to anyone
 
-Whose a piece of work is (owner_home): CarlEgid's in its own chat space or when nobody speaks (a check, a system tool,
-a script); else the person the turn or her task speaks as (persons.speaking, the chat space of a person), when she
-has a folder of her own (a person still at the legacy places: CarlEgid's). A chat's folder stays where it was first
-made (chat_home): one already on disk, else the configured lookup (the chat's space, or the person of its account),
-else whoever works now. Unconfigured, or for another data folder than the configured one (a store built alone in a
-unit test), nothing is redirected: every caller keeps its folder of before. A temporary chat keeps its own folder
-(engine/storage/temporary_chat). Units kept whole (an artifact, a user's voices) stay at their place of before until
-the migration moves them (engine/maintenance/media_migration); a moved file is found by its old path
-(engine/storage/media_moves.py).
+Whose a piece of work is (owner_home): CarlEgid's when nobody speaks (a check, a system tool, a script); else the
+person the turn or her task speaks as (persons.speaking), when she has a folder of her own (a person still at the
+legacy places: CarlEgid's). A chat's folder stays where it was first made (chat_home): one already on disk, else the
+configured lookup (the person of its account), else whoever works now. Unconfigured, or for another data folder than
+the configured one (a store built alone in a unit test), nothing is redirected: every caller keeps its folder of
+before. A temporary chat keeps its own folder (engine/storage/temporary_chat). Units kept whole (an artifact, a user's
+voices) stay at their place of before until the migration moves them (engine/maintenance/media_migration); a moved
+file is found by its old path (engine/storage/media_moves.py).
 """
 
 from __future__ import annotations
@@ -122,16 +121,7 @@ def chat_bases(data_dir: Path | str, part: str) -> list[Path]:
 
 def owner_home(data_dir: Path | str) -> Path:
     """The home of the work running now (module docstring)."""
-    from engine.storage.chat_spaces import CHAT_SPACE
-    from engine.storage.space_routing import is_system
-
-    space = CHAT_SPACE.get()
-    if is_system(space):
-        return system_home(data_dir)
-    who = persons.speaking()
-    if who is None and str(space or "").startswith("person:"):
-        who = str(space).split(":", 1)[1]
-    return person_home(data_dir, who) or system_home(data_dir)
+    return person_home(data_dir, persons.speaking()) or system_home(data_dir)
 
 
 def owner_media(data_dir: Path | str | None = None) -> Path:

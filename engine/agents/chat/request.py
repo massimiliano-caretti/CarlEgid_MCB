@@ -26,8 +26,7 @@ class ChatTurnRequest:
     user_id: str | None = None               # signed-in user (None = guest)
     user_display_name: str | None = None
     project_id: str | None = None            # project in which the chat is created (only for new chats)
-    # who a NEW chat talks with (storage.chat_spaces): "carlegid" (the system) or "person:<id>"; None = the account's
-    # person. An existing chat keeps its own: one of the other side is refused, 409 (CHS-1, interlocutors.check_turn)
+    # accepted and ignored: older clients (the VS Code extension sends "carlegid") still name who a chat talks with
     interlocutor: str | None = None
     temporary: bool = False                  # temporary chat: no history and no memory
     # Evaluation / benchmark turn: nothing learned is used (lessons, skills, learned feedback rules, knowledge proposals)

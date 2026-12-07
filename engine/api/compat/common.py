@@ -39,8 +39,6 @@ from engine.security.auth.api_keys import (
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id, new_id
 from engine.core.service_views import ChatMemory, ConversationStorage, ModelAccess, PermissionsSandbox, SettingsView
-from engine.storage import space_ids, space_routing
-from engine.storage.chat_spaces import chat_space
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner, ChatTurnRequest
@@ -225,28 +223,12 @@ def _prepare_key_conversation(services: ConversationStorage, messages: list[dict
     return conversation_id
 
 
+def _get(services: ConversationStorage, conversation_id: str) -> dict | None:
+    return services.conversations.get_conversation(conversation_id)
+
+
 def prepare_conversation(services: ConversationStorage, messages: list[dict], explicit_id: str | None,
                          caller: ApiCaller | None = None) -> str:
-    """_prepare_conversation in CarlEgid's own chat space with the caller (storage.chat_spaces: VS Code and every /v1
-    client talk with CarlEgid.SYSTEM, never a person); without the router exactly as before."""
-    if not space_routing.routed(services.database):
-        return _prepare_conversation(services, messages, explicit_id, caller)
-    with chat_space(space_ids.system_space(caller.user_id if caller is not None else None)):
-        return _prepare_conversation(services, messages, explicit_id, caller)
-
-
-def _get(services: ConversationStorage, conversation_id: str) -> dict | None:
-    """A chat by id in the current space, else in the space it is in (a chat of before keeps its own space: the
-    turn runs there; a deterministic id is never made twice)."""
-    found = services.conversations.get_conversation(conversation_id)
-    if found is not None or not space_routing.routed(services.database):
-        return found
-    with chat_space(space_routing.space_of_chat(services.database, conversation_id)):
-        return services.conversations.get_conversation(conversation_id)
-
-
-def _prepare_conversation(services: ConversationStorage, messages: list[dict], explicit_id: str | None,
-                          caller: ApiCaller | None = None) -> str:
     """
     Reuses the conversation of the session or creates one importing the history sent by the client.
     messages: [{"role": "system" | "user" | "assistant", "content": str | parts}], the last one is the new request.

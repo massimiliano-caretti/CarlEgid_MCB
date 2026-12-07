@@ -7,14 +7,12 @@ The action log stays (the owner needs it for security).
 from __future__ import annotations
 
 import shutil
-from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 from engine.agents.prompts import prompt_state
 from engine.core.ids import safe_child
 from engine.core.service_views import AccountData
-from engine.storage import media_home, space_routing
-from engine.storage.chat_spaces import chat_space
+from engine.storage import media_home
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner
@@ -23,8 +21,6 @@ if TYPE_CHECKING:
 PERSONAL_TABLES = ("memories", "memory_versions", "skills", "scheduled_tasks", "notifications", "calendar_events",
                    "contacts", "projects", "batch_jobs", "push_subscriptions", "browser_tokens", "code_lessons", "turn_stats",
                    "project_hook_approvals", "api_keys")
-# The person tables of PERSONAL_TABLES: in every chat space's file (storage.chat_spaces)
-SPACE_TABLES = ("memories", "memory_versions")
 # Document collections (created by engine/knowledge/knowledge_index.py: absent when the knowledge index is off)
 COLLECTION_TABLES = ("knowledge_collections", "knowledge_collection_sources", "knowledge_collection_members")
 
@@ -32,30 +28,21 @@ COLLECTION_TABLES = ("knowledge_collections", "knowledge_collection_sources", "k
 async def delete_account_and_data(services: AccountData, runner: "ChatRunner", user_id: str) -> None:
     paths = services.settings.paths
     database = services.database
-    spaces = database.spaces() if space_routing.routed(database) else [None]   # every chat space (storage.chat_spaces)
-    for space in spaces:
-        with chat_space(space) if space else nullcontext():
-            for row in services.database.query("SELECT id FROM conversations WHERE user_id = ?", (user_id,)):
-                conversation_id = row["id"]
-                await runner.stop_and_wait(conversation_id)
-                await services.kernels.reset(conversation_id)
-                from engine.domains.computing.julia.session import manager as julia_sessions
-                await julia_sessions().reset(conversation_id)
-                services.files.delete_conversation_files(conversation_id)
-                services.conversations.delete_conversation(conversation_id)
-                shutil.rmtree(safe_child(paths.workspace_dir, conversation_id), ignore_errors=True)
-                media_home.remove_chat(conversation_id, paths.data_dir)   # its folders in the media folder of its home
-                prompt_state.forget(paths.data_dir, conversation_id)
-                if services.checkpoints:
-                    services.checkpoints.delete_conversation(conversation_id)
+    for row in database.query("SELECT id FROM conversations WHERE user_id = ?", (user_id,)):
+        conversation_id = row["id"]
+        await runner.stop_and_wait(conversation_id)
+        await services.kernels.reset(conversation_id)
+        from engine.domains.computing.julia.session import manager as julia_sessions
+        await julia_sessions().reset(conversation_id)
+        services.files.delete_conversation_files(conversation_id)
+        services.conversations.delete_conversation(conversation_id)
+        shutil.rmtree(safe_child(paths.workspace_dir, conversation_id), ignore_errors=True)
+        media_home.remove_chat(conversation_id, paths.data_dir)   # its folders in the media folder of its home
+        prompt_state.forget(paths.data_dir, conversation_id)
+        if services.checkpoints:
+            services.checkpoints.delete_conversation(conversation_id)
     for source in services.knowledge.list_sources(user_id) if services.knowledge is not None else []:
         services.knowledge.remove_source(source["id"], user_id)
-    for space in spaces[1:]:                      # the other chat spaces: their chats and memories of the user
-        with chat_space(space), services.database.transaction() as conn:
-            conn.execute("UPDATE conversations SET project_id = NULL WHERE project_id IN "
-                         "(SELECT id FROM projects WHERE user_id = ?)", (user_id,))
-            for table in SPACE_TABLES:
-                conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     with services.database.transaction() as conn:
         # Chats of other members in the user's projects go back to their normal history (as ProjectStore.delete does)
         conn.execute("UPDATE conversations SET project_id = NULL WHERE project_id IN "

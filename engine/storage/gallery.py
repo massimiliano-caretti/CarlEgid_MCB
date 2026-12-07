@@ -2,9 +2,8 @@
 The Gallery (UNS-12, interface/js/components/gallery_page.js): one newest-first list of what a user has in CarlEgid,
 read where it already lives, never copied:
 
-  chat       conversations          the user's own chats in every chat space (storage.chat_spaces), as the chat list
-                                    shows them: never a temporary chat, never an artifact's own chat, archived ones
-                                    flagged; the date is the last activity
+  chat       conversations          the user's own chats, as the chat list shows them: never a temporary chat,
+                                    never an artifact's own chat, archived ones flagged; the date is the last activity
   image / video / audio / file      the files table: uploads and what CarlEgid made, attached to the user's own
                                     (non-temporary) chats; files of no chat are the system's, listed to the owner only
   artifact   artifacts              the user's own artifacts (the Artifacts page's "mine")
@@ -23,7 +22,6 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from engine.storage import space_routing
 from engine.storage.conversation_store.rows import like_literal
 
 FILE_KINDS = ("image", "video", "audio", "file")
@@ -202,21 +200,15 @@ def _documents(database, user_id, window: Window, limit: int, counting: bool) ->
 
 def _collect(database, user_id, owner: bool, kinds: tuple[str, ...], window: Window, limit: int,
              counting: bool) -> list[dict[str, Any]]:
-    """Every source asked for, chats and files in every chat space; the artifacts and documents (framework tables)
-    once."""
+    """Every source asked for: chats, files, artifacts and documents."""
     files = tuple(kind for kind in kinds if kind in FILE_KINDS)
-
-    def per_space(_space: str) -> list[dict[str, Any]]:
-        found = _chats(database, user_id, window, limit, counting) if "chat" in kinds else []
-        return found + (_files(database, user_id, owner, files, window, limit, counting) if files else [])
-
-    rows = [row for _space, found in space_routing.each(database, per_space) for row in found] \
-        if "chat" in kinds or files else []
-    target = database.default if space_routing.routed(database) else database
+    rows = _chats(database, user_id, window, limit, counting) if "chat" in kinds else []
+    if files:
+        rows += _files(database, user_id, owner, files, window, limit, counting)
     if "artifact" in kinds:
-        rows += _artifacts(target, user_id, window, limit, counting)
+        rows += _artifacts(database, user_id, window, limit, counting)
     if "document" in kinds:
-        rows += _documents(target, user_id, window, limit, counting)
+        rows += _documents(database, user_id, window, limit, counting)
     return rows
 
 

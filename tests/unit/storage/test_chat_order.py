@@ -81,15 +81,6 @@ def test_another_accounts_chats_and_temporary_ones_are_never_placed(store):
     assert store.get_conversation(temporary["id"])["pinned"] is False
 
 
-def test_the_merge_of_several_chat_spaces_sorts_like_the_sql():
-    chats = [{"id": "a", "pinned": False, "updated_at": "5"}, {"id": "b", "pinned": True, "sort_order": 1.0, "updated_at": "4"},
-             {"id": "c", "pinned": True, "sort_order": None, "updated_at": "3"}, {"id": "d", "pinned": True,
-              "sort_order": 0.0, "updated_at": "2"}, {"id": "e", "pinned": False, "updated_at": "6"}]
-    chats.sort(key=lambda chat: chat["updated_at"], reverse=True)
-    chats.sort(key=chat_order.rank)
-    assert [chat["id"] for chat in chats] == ["c", "d", "b", "e", "a"]
-
-
 @pytest.mark.single_file_db
 def test_a_database_of_version_23_gains_the_column_with_the_same_order(tmp_path):
     path = tmp_path / "v23.db"

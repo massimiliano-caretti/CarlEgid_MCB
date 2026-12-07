@@ -24,10 +24,10 @@ from typing import Any
 from engine.core.i18n import localized, mark, msg
 from engine.core.service_views import ConversationStorage
 
-# {assistant}: the answerer's name (interlocutors.answerer_name), inside CarlEgid (the owner, 2026-11-05: both names)
+# {assistant}: the answerer's name (prompts.identity.assistant_name), inside CarlEgid (owner, 2026-11-05: both names)
 NOTICE = mark("You are talking to {assistant} in CarlEgid, an AI system: its answers are generated automatically and "
               "can be wrong. No person writes them.")
-# CarlEgid.SYSTEM's own chats (CHS-2): no person behind the answers, the same words the interface shows
+# CarlEgid's own answers: no person behind them, the same words the interface shows
 SYSTEM_NOTICE = mark("You are talking to CarlEgid, an AI system: its answers are generated automatically and can be "
                      "wrong. No person writes them.")
 
@@ -57,8 +57,8 @@ def channel_answer(services: ConversationStorage, conversation_id: str, answer: 
         answers = 0
     if answers > 1:
         return answer
-    from engine.agents.chat.interlocutors import answerer_name
+    from engine.agents.prompts.identity import assistant_name
 
-    name = answerer_name(services, conversation_id)
+    name = assistant_name()
     notice = msg(SYSTEM_NOTICE) if name == "CarlEgid" else msg(NOTICE, assistant=name)
     return f"{localized(notice, language)}\n\n{answer}"

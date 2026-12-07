@@ -237,10 +237,6 @@ async def run_recipe(chat_runner, services, rendered: RenderedRecipe, *, user_id
     """Runs the recipe; yields the SSE events (see the module docstring). nested: a sub-recipe's run."""
     from engine.agents.chat.runner import ChatTurnRequest
 
-    from engine.agents.chat import interlocutors
-
-    # its chat's space; a new chat in CarlEgid's (storage.chat_spaces: a recipe is the system's work)
-    interlocutors.enter(services, conversation_id, user_id, interlocutors.CarlEgid)
     recipe = rendered.recipe
     definition = agent_definition(rendered, services.tools.all())
     store = services.conversations

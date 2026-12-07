@@ -165,9 +165,9 @@ class ChannelOutbound:
         asked: set = set()                                # permissions already announced (a resync replays them)
         withheld = False
 
-        from engine.agents.chat.interlocutors import answerer_name
+        from engine.agents.prompts.identity import assistant_name
 
-        answerer = answerer_name(self._services, conversation_id)       # CHS-2: who answers by the chat's side
+        answerer = assistant_name()
 
         def confidential_now() -> bool:
             """Checked before each message: a turn can make the chat confidential halfway (review 2026-10-29)."""

@@ -19,7 +19,6 @@ import os
 import subprocess
 from pathlib import Path
 from typing import Any
-from engine.storage import space_routing
 from engine.core.service_views import ConversationStorage
 
 logger = logging.getLogger(__name__)
@@ -161,35 +160,33 @@ async def review_working_tree(services, conversation_id: str | None, path: str |
     if not diff.strip():
         return {"ran": False, "findings": [], "diagnostics": [], "summary": "No uncommitted changes to review",
                 "model": "", "seconds": 0.0, "error": "", "repos": []}
-    # a temporary chat of its own is CarlEgid's (storage.chat_spaces: the system's space, never a person's)
-    with space_routing.system_scope(services.database, user_id, conversation is None):
-        if conversation is None:
-            conversation = services.conversations.create_conversation(user_id=user_id, temporary=True)
-            conversation_id = conversation["id"]
-        # the chat's model: on Auto ("auto" is no model) the one that wrote its last answer, else the default one
-        from engine.agents.chat.compaction import main_model
-        model_name = await main_model(services, conversation, services.conversations.list_messages(conversation_id))
+    if conversation is None:
+        conversation = services.conversations.create_conversation(user_id=user_id, temporary=True)
+        conversation_id = conversation["id"]
+    # the chat's model: on Auto ("auto" is no model) the one that wrote its last answer, else the default one
+    from engine.agents.chat.compaction import main_model
+    model_name = await main_model(services, conversation, services.conversations.list_messages(conversation_id))
 
-        async def emit(event) -> None:
-            pass
+    async def emit(event) -> None:
+        pass
 
-        context = ToolContext(conversation_id=conversation_id, model_name=model_name, services=services, emit=emit,
-                              computer_access=True, user_id=user_id, project_root=root)
-        level = verification_level(services.settings)
-        if level == levels.OFF:
-            level = levels.STANDARD
-        plan = levels.plan_review(level, None, estimate_text_tokens(diff) + 1500, max_seconds)
-        # Project review checks (.agents/checks): the same extra criteria as the reviewer of coding turns
-        from engine.agents.review.checks import changed_paths, load_checks, load_guidelines, restricted_tools, step_limit
-        from engine.agents.review.reviewer import REVIEW_TOOLS
-        checks = load_checks(root, services.settings)
-        guidelines = load_guidelines(root, changed_paths(diff), services.settings)
-        factory = session_factory or default_session_factory(context, restricted_tools(checks, REVIEW_TOOLS))
-        result = await IndependentReviewer(factory).review(ReviewInputs(REQUEST_TEXT, diff, checks=checks,
-                                                                        guidelines=guidelines),
-                                                           step_limit(checks, plan.steps))
-        rows = [_finding_row(finding, root) for finding in result.findings]
-        diagnostics = [{"file": row["file"], "line": row["line"] or 1, "message": row["message"], "severity": row["severity"],
-                        "source": "CarlEgid review"} for row in rows if row["file"]]
-        return {"ran": result.ran, "model": result.model, "seconds": round(result.seconds, 1), "summary": result.summary,
-                "error": result.error, "findings": rows, "diagnostics": diagnostics, "root": str(root), "repos": repos}
+    context = ToolContext(conversation_id=conversation_id, model_name=model_name, services=services, emit=emit,
+                          computer_access=True, user_id=user_id, project_root=root)
+    level = verification_level(services.settings)
+    if level == levels.OFF:
+        level = levels.STANDARD
+    plan = levels.plan_review(level, None, estimate_text_tokens(diff) + 1500, max_seconds)
+    # Project review checks (.agents/checks): the same extra criteria as the reviewer of coding turns
+    from engine.agents.review.checks import changed_paths, load_checks, load_guidelines, restricted_tools, step_limit
+    from engine.agents.review.reviewer import REVIEW_TOOLS
+    checks = load_checks(root, services.settings)
+    guidelines = load_guidelines(root, changed_paths(diff), services.settings)
+    factory = session_factory or default_session_factory(context, restricted_tools(checks, REVIEW_TOOLS))
+    result = await IndependentReviewer(factory).review(ReviewInputs(REQUEST_TEXT, diff, checks=checks,
+                                                                    guidelines=guidelines),
+                                                       step_limit(checks, plan.steps))
+    rows = [_finding_row(finding, root) for finding in result.findings]
+    diagnostics = [{"file": row["file"], "line": row["line"] or 1, "message": row["message"], "severity": row["severity"],
+                    "source": "CarlEgid review"} for row in rows if row["file"]]
+    return {"ran": result.ran, "model": result.model, "seconds": round(result.seconds, 1), "summary": result.summary,
+            "error": result.error, "findings": rows, "diagnostics": diagnostics, "root": str(root), "repos": repos}

@@ -41,8 +41,7 @@ class ChatBody(BaseModel):
     regenerate: bool = False
     edit_message_id: str | None = None
     project_id: str | None = None
-    # a new chat's interlocutor (storage.chat_spaces): "carlegid" | "person:<id>" (GET /api/interlocutors); None = as before;
-    # on an existing chat the answerer the client is on: the other side's is refused with 409 (CHS-1)
+    # accepted and ignored: older clients (the VS Code extension sends "carlegid") still name who a chat talks with
     interlocutor: str | None = Field(default=None, max_length=80)
     temporary: bool = False
     freeze_memory: bool = False           # evaluation: no learned lessons/skills/rules used, nothing learned (benchmarks)

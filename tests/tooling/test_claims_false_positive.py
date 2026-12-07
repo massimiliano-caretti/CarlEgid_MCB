@@ -81,7 +81,7 @@ def _store(file, runs, events):
 
 def test_the_rewrites_of_real_use_are_counted_per_reason(tmp_path):
     claim = "Final report makes a claim the evidence contradicts"
-    _store(persons.system_conversations_file(tmp_path, "owner", "12345678"), [("r1", 1), ("r2", 1), ("r3", 0)], [
+    _store(persons.conversations_of(tmp_path), [("r1", 1), ("r2", 1), ("r3", 0)], [
         ("r1", "decision", {"type": "final_rewrite", "text": claim, "problem": True}),
         ("r2", "decision", {"type": "final_rewrite", "text": claim, "problem": True}),
         ("r2", "decision", {"type": "edit_claim", "text": "Rejected edit reported as completed"}),
