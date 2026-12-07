@@ -11,10 +11,10 @@ with the localization fields of title and detail (title_key/params, detail_key/p
 so the web interface translates them and the CLI can (--lang). `hint` is a command or a setting to copy,
 never translated.
 
-Groups: system (engine, Ollama, models, GPU, RAM, Ollama tuning, model precision, sandbox, ports, disk, the domain
-agents' optional backends: engine/maintenance/doctor_capabilities.py; telemetry, remote models: doctor_remote.py), coding (language servers, the open
-project's toolchains, tests, linters, git), connectors (MCP, the chat channels in use). The MCP "diagnose" (a TEST
-start of every connector) is slow and starts processes: only when asked (mcp=True).
+Groups: system (engine, Ollama, models, GPU, RAM, Ollama tuning, model precision, sandbox, ports, disk, the domain agents'
+optional backends: doctor_capabilities.py; telemetry, remote models: doctor_remote.py), blockers (GPU busy, permissions
+denied, update blocked: doctor_blockers.py), coding (language servers, the open project's toolchains, tests, linters,
+git), connectors (MCP, chat channels). The MCP "diagnose" (a TEST start of every connector, slow): only when mcp=True.
 
 support_bundle(): checks + operations view + the effective settings, with every secret redacted twice:
 the values of secret-looking keys are replaced, then the whole JSON goes through the secret scanner used by
@@ -459,8 +459,8 @@ async def mcp_checks(services: McpAccess, diagnose: bool = False) -> list[dict]:
 async def run_checks(services: EngineHealth, project: str | None = None, mcp_diagnose: bool = False) -> dict[str, Any]:
     """Every check (see the module docstring). project: a folder to check; default: the most recent open project."""
     from engine.api.routes.system.system import open_code_roots
-    from engine.maintenance.doctor_capabilities import (capability_checks, integration_checks, model3d_check,
-                                                        model_limit_checks, remote_checks, security_checks)
+    from engine.maintenance.doctor_capabilities import (blocker_checks, capability_checks, integration_checks,
+                                                        model3d_check, model_limit_checks, remote_checks, security_checks)
 
     started = time.monotonic()
     checks = [check("engine", "system", OK, msg("Engine"), msg("Running (process {pid})", pid=os.getpid()))]
@@ -476,7 +476,8 @@ async def run_checks(services: EngineHealth, project: str | None = None, mcp_dia
     checks.append(await asyncio.to_thread(archive_check))
     checks.append(await asyncio.to_thread(document_formats_check))
     checks += [await asyncio.to_thread(probe, services) for probe in (model3d_check, optional_programs_check)]
-    checks += [*await capability_checks(services), *await remote_checks(services), *security_checks(services)]
+    checks += [*await capability_checks(services), *await remote_checks(services), *security_checks(services),
+               *await blocker_checks(services)]          # GPU busy, permissions denied, update blocked
     roots = await asyncio.to_thread(open_code_roots, services)
     checks += await language_server_checks(services, roots)
     target = Path(project).expanduser() if project else (Path(roots[0]) if roots else None)

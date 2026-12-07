@@ -21,7 +21,7 @@ imports.
 | formats | 0 | 361 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 177 | core 188, security 31, agents 24, tools 21, coding 19, storage 19, domains 9, assistant 6, memory 5, formats 4, sandbox 4, knowledge 1 | 10 |
 | knowledge | 0 | 37 | formats 28, core 17, coding 6, agents 3, security 3, tools 3, llm 2, sandbox 2, storage 2 | 9 |
-| maintenance | 0 | 42 | core 50, storage 22, domains 6, coding 5, llm 5, memory 4, formats 3, tools 3, api 2, app 2, integrations 2, sandbox 2, security 2, assistant 1, knowledge 1 | 3 |
+| maintenance | 0 | 43 | core 54, storage 22, domains 6, llm 6, app 5, coding 5, memory 4, formats 3, security 3, tools 3, api 2, integrations 2, sandbox 2, assistant 1, knowledge 1 | 3 |
 | memory | 0 | 59 | core 59, llm 26, storage 22, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 63 | core 65, storage 10, tools 10, sandbox 7, coding 5, integrations 3, agents 2, domains 2, assistant 1 | 13 |
 | tools | 0 | 242 | core 308, formats 227, coding 186, integrations 56, security 56, assistant 48, agents 40, sandbox 33, storage 27, domains 19, knowledge 12, memory 11, llm 5 | 12 |
@@ -255,6 +255,7 @@ imports.
 | cache_cleanup | core 4 |
 | chat_space_move | storage 4, core 3 |
 | doctor | core 6, coding 4, tools 3, formats 2, llm 2, api 1, integrations 1, knowledge 1, sandbox 1 |
+| doctor_blockers | core 4, app 3, llm 1, security 1 |
 | doctor_capabilities | core 4, llm 3, domains 2, security 2, formats 1, integrations 1 |
 | doctor_container | core 1, sandbox 1 |
 | doctor_finetuning | core 4, domains 2 |
