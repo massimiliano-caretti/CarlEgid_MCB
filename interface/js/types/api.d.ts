@@ -2939,6 +2939,25 @@ export type LlamaCppUpdated = {
   [key: string]: any;
 };
 
+export type LocalServer = {
+  enabled: boolean;
+  error: string;
+  key_env: string;
+  key_set: boolean;
+  label: string;
+  models: Array<string>;
+  name: string;
+  reachable: boolean | null;
+  refused: string;
+  url: string;
+  [key: string]: any;
+};
+
+export type LocalServerChange = {
+  enabled: boolean;
+  [key: string]: any;
+};
+
 export type LoginBody = {
   code?: string | null;
   password: string;
@@ -5978,6 +5997,7 @@ export type UpdateStatus = {
   apply: Record<string, any>;
   check: Record<string, any>;
   notify?: boolean;
+  signature_note?: Record<string, any> | null;
   version: string;
   [key: string]: any;
 };

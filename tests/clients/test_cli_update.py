@@ -79,6 +79,7 @@ def test_up_to_date_then_check_lists_the_new_commits(repos):
     code, out, _, calls = _run(engine, check=True)
     assert code == update.EXIT_AVAILABLE and "2 new commit(s)" in out and "faster turns" in out
     assert "requirements/engine.txt" in out and "never done by the update" in out and calls == []
+    assert update.NOT_CHECKED in out                                     # no release key listed: said, never silent
     assert (engine / "engine" / "core.py").read_text() == "x = 1\n"                    # --check changes nothing
 
 

@@ -4,7 +4,8 @@
  * GitHub is asked when the button is pressed, or once a day by the engine when the owner turns on the notice
  * (updates.notify, off by default: update_notice.js shows it), and the page polls only while an update is under way.
  *
- *   GET    /api/system/updates          this version, the last check, the last update, updates.notify
+ *   GET    /api/system/updates          this version, the last check, the last update, updates.notify,
+ *                                        signature_note (no release key)
  *   PUT    /api/system/updates/notify   {on}: the daily check and its notice (FEAT-2)
  *   POST   /api/system/updates/check    asks GitHub now
  *   POST   /api/system/updates/apply    {target}: the update (safety backup, waits until nobody chats, restarts,
@@ -165,6 +166,8 @@ function render(container, client, status, followingUpdate = false) {
   if (applying) { button.disabled = true; button.setAttribute("disabled", ""); }
   container.append(...[
     intro,
+    // no release key in config/allowed_signers: the signature is not checked, said here (a note, it blocks nothing)
+    status.signature_note ? el("p.muted", { text: said(status.signature_note) }) : null,
     el("div.form-row", { style: "gap:8px" }, [button]),
     el("label.form-row", { style: "gap:8px" }, [notify, t("Tell me when a new version is out (CarlEgid asks GitHub once a day)")]),
     progress,

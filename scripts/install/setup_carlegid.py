@@ -441,16 +441,18 @@ def plan(facts: Facts, options: argparse.Namespace) -> list[Step]:
 
 def release_signature(root: Path = ROOT) -> tuple[bool, str]:
     """(go on, the line to show): the newest commit of this copy checked against its config/allowed_signers by
-    engine/app/release_signature.py (standard library only). Nothing to show while that file lists no key."""
+    engine/app/release_signature.py (standard library only). While that file lists no key the copy is not checked,
+    and the line says so (never silent)."""
     module_path = root / "engine" / "app" / "release_signature.py"
     if not module_path.is_file():
-        return True, ""
+        return True, "Release signature: not checked (engine/app/release_signature.py is missing from this copy)"
     spec = importlib.util.spec_from_file_location("carlegid_release_signature", module_path)
     checker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checker)
     signers = checker.signers_path(root)
     if not checker.required(root):
-        return True, ""
+        return True, getattr(checker, "NOT_CHECKED", "Release signature: not checked (config/allowed_signers has no "
+                             "release key yet; docs/UPDATES.md, Signed releases)")
     keys = ", ".join(item["fingerprint"] for item in checker.fingerprints(signers.read_text(encoding="utf-8"))) or "-"
     if not (root / ".git").exists():
         return True, ("Release signature: not checked (this copy was not installed with git clone). The release keys "

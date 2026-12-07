@@ -71,7 +71,8 @@ The notice never updates anything: the update is still the **Update now** button
   - a merge, rebase, cherry-pick or revert is in progress;
   - the update would add a file that already exists here, untracked.
 - **Touch your data.** `data/`, `config/settings.local.yaml` and the untracked files are never written by the update.
-  The backup is taken anyway, because the new version may migrate data when it starts.
+  The backup is taken anyway, because the new version may migrate data when it starts. Right before a migration, the
+  new version also copies each database it migrates (see [Going back by hand](#going-back-by-hand)).
 - **Install packages.** The conda environments are shared and are never changed from here. When the update needs
   packages, it waits until you have installed them.
 - **Contact the source repositories.** It never uses the `source` remote, and it never pushes.
@@ -134,7 +135,10 @@ not signed with it. Somebody who could push to GitHub, or change what this compu
 the copies take their code.
 
 Until `config/allowed_signers` holds a key, nothing is checked and everything works as before. The repository ships
-with that file holding only comments.
+with that file holding only comments. The check is never off in silence: the installer, **Settings > Updates** and
+`carlegid update` each show this line, a note that blocks nothing:
+
+    Release signature: not checked (config/allowed_signers has no release key yet; docs/UPDATES.md, Signed releases)
 
 ### What is signed
 
@@ -209,13 +213,14 @@ lists, because the installed copies would refuse it.
   signed with another key, or whose signature does not verify is blocked, and the page says why. The update helper
   checks the exact commit again before it moves the copy.
 - **`carlegid update`** does the same check. With `--check`, it prints `Release signature: verified (...)` or
-  `NOT verified (...)`.
+  `NOT verified (...)`, or `not checked (...)` while the file lists no key.
 - **The installer** (`install.sh`, `Install CarlEgid.command`, `Install CarlEgid.cmd`) checks the newest commit of the
   copy before it does anything and shows the key's fingerprint. A copy that does not verify is refused. A copy
   unpacked from a zip cannot be checked: the installer says so and goes on. A new copy has no earlier file to trust,
   so the installer checks it against the `config/allowed_signers` it was downloaded with: the check is a proof only
-  when the fingerprint it shows is the one you wrote down. Once your key is published, an installer that shows no
-  `Release signature:` line at all means that file was emptied: do not install that copy.
+  when the fingerprint it shows is the one you wrote down. Once your key is published, an installer that shows
+  `Release signature: not checked (config/allowed_signers has no release key yet; ...)` means that file was emptied:
+  do not install that copy.
 - What they need: git 2.34 or newer and `ssh-keygen` from OpenSSH 8.2 or newer. Git for Windows includes both. Only a
   key listed in the file counts (`gpg.minTrustLevel=fully`), whatever the computer's own git settings say.
 
@@ -251,11 +256,35 @@ whose newest commits are not signed.
 
 ## Going back by hand
 
-The update undoes itself when the new version does not start. To return to the earlier version for any other
-reason, find it in `data/run/update_apply.json` under `previous`, then run:
+The update undoes its code by itself when the new version does not start. To return to the earlier version for any
+other reason, bring back the code and, when the new version migrated a database, the data too.
+
+**The code.** Find the earlier commit in `data/run/update_apply.json` under `previous`, then run:
 
     python -m engine.launch stop
     git reset --keep <previous>
+
+**The data.** Before a new version migrates a database that already holds data, it copies it into
+`data/backups/pre_migration/` as `<database>-v<old>-to-v<new>-<UTC time>.sqlite`, for example
+`chat_history-v41-to-v42-20261207T101530Z.sqlite`. The numbers are the database's schema versions, not CarlEgid's;
+a person's or a chat space's file is named after its path inside `data/`. The engine log names each copy and the file
+it was taken from, and the three newest copies of each database are kept. If a copy cannot be written (a full disk,
+for example), the new version does not migrate and does not start.
+
+Going back to a version older than a migration means restoring the copy that migration took: the one made when the
+new version first started. With CarlEgid stopped, copy it over the database file and remove the database's `-wal` and
+`-shm` files, for example:
+
+    cp data/backups/pre_migration/chat_history-v41-to-v42-20261207T101530Z.sqlite data/chat_history.sqlite3
+    rm -f data/chat_history.sqlite3-wal data/chat_history.sqlite3-shm
+
+Do the same for each other database that has a copy from that start. Then start the older version:
+
     python -m engine.launch start
 
-A backup of the data folder from just before the update is listed in **Settings > Backups**.
+A copy holds the data as the older version left them: what was written after the update is not in it. When there is no
+copy from that update, nothing was migrated and the older version opens the data as they are.
+
+**The whole data folder.** The safety backup of `data/` taken when you pressed **Update now** is listed in
+**Settings > Backups**, which can restore it. The update may have waited up to 12 hours for the chats to end after that
+backup, so it can miss the last chats: prefer the copies above for the databases.

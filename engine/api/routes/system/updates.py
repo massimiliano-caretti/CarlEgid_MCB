@@ -2,7 +2,8 @@
 Settings > Updates, owner only (docs/UPDATES.md): CarlEgid asks its own GitHub repository what is new and, on a click,
 updates this copy (engine/app/updates.py the check, engine/app/update_apply.py the update).
 
-  GET    /api/system/updates          this version, the last check, the last update and updates.notify (no network)
+  GET    /api/system/updates          this version, the last check, the last update and updates.notify (no network);
+                                      signature_note while config/allowed_signers lists no release key (shown, blocks nothing)
   PUT    /api/system/updates/notify   {on}: updates.notify (FEAT-2, off by default: it contacts GitHub), written into
                                       config/settings.local.yaml and applied at once
   POST   /api/system/updates/check    asks GitHub now (git fetch origin main): what is new, what blocks it
@@ -46,7 +47,8 @@ async def update_status(services: BackupAccess = Depends(get_services)):
 
     data_dir = services.settings.paths.data_dir
     return {"version": version.current(), "check": updates.last_check(data_dir), "apply": update_apply.status(data_dir),
-            "notify": updates.notify_on(services.settings)}
+            "notify": updates.notify_on(services.settings),
+            "signature_note": updates.signature_note()}
 
 
 @router.put("/updates/notify", **typed(UpdateStatus))

@@ -4528,6 +4528,7 @@
  "Reject the file",
  "Reject this change",
  "Rejected",
+ "Release signature: not checked (config/allowed_signers has no release key yet; docs/UPDATES.md, Signed releases)",
  "Relevance",
  "Reload",
  "Reload the page",

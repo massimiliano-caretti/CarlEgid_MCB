@@ -208,6 +208,15 @@ def signature_problem(verdict: dict):
                commit=commit, detail=verdict.get("detail") or "-")
 
 
+def signature_note(root: Path | None = None) -> dict | None:
+    """The non-blocking note shown while this copy's config/allowed_signers lists no release key (the signature is not
+    checked: said, never silent); None once a key is listed. Blocks nothing (signature_problem does)."""
+    if release_signature.required(Path(root or ROOT)):
+        return None
+    return said(msg("Release signature: not checked (config/allowed_signers has no release key yet; docs/UPDATES.md, "
+                    "Signed releases)"))
+
+
 def local_blockers(root: Path, target: str = "", signature: dict | None = None) -> list[dict]:
     """Why this copy cannot be fast-forwarded to target now (the local part: no network); with a target, its release
     signature too (signature: an already computed release_signature.verify(root, target))."""
@@ -405,4 +414,4 @@ def notice(data_dir: Path, current_version: str) -> dict | None:
 
 __all__ = ["AHEAD", "AVAILABLE", "DIVERGED", "UNAVAILABLE", "UP_TO_DATE", "NoticeCheck", "check", "inspect",
            "last_check", "local_blockers", "notes", "notice", "notice_due", "notify_on", "said",
-           "signature_problem", "unmet"]
+           "signature_note", "signature_problem", "unmet"]

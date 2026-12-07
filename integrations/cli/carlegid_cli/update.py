@@ -2,7 +2,8 @@
 FEAT-2: `carlegid update [--check] [--yes]`: the engine folder brought up to date with the branch it follows, safely.
 
   --check          fetch, then say how many commits are new, which, whether the requirements changed and whether the
-                   release signature verifies; nothing changes
+                   release signature verifies (or that it is not checked, while config/allowed_signers lists no
+                   release key); nothing changes
   (none)           the same, then asks; --yes does not ask
   --allow-unsigned the way out of the release signature check, for one update the owner trusts
 The update itself, in a git checkout only (a packaged install updates with its package manager):
@@ -29,6 +30,10 @@ from typing import Callable, Mapping, TextIO
 
 EXIT_OK, EXIT_ERROR, EXIT_AVAILABLE = 0, 1, 10
 MAX_LISTED = 15
+# the line printed while config/allowed_signers lists no release key (as engine/app/release_signature.NOT_CHECKED: the
+# CLI may serve an engine folder older than that constant)
+NOT_CHECKED = ("Release signature: not checked (config/allowed_signers has no release key yet; docs/UPDATES.md, "
+               "Signed releases)")
 Runner = Callable[[list[str], Path], subprocess.CompletedProcess]
 
 
@@ -109,7 +114,9 @@ def signature(state: dict, folder: Path) -> dict | None:
 
 
 def describe_signature(verdict: dict | None, stdout: TextIO) -> None:
+    """The release signature in one line; None (no key listed): said as not checked, never silent."""
     if verdict is None:
+        stdout.write(f"{NOT_CHECKED}\n")
         return
     if verdict.get("verified"):
         stdout.write(f"Release signature: verified ({verdict.get('principal')}, {verdict.get('fingerprint')})\n")
@@ -215,4 +222,5 @@ def cmd_update(args: argparse.Namespace, folder: Path, stdout: TextIO, stderr: T
     return EXIT_OK
 
 
-__all__ = ["add_parser", "cmd_update", "describe", "describe_signature", "facts", "refusal", "signature"]
+__all__ = ["NOT_CHECKED", "add_parser", "cmd_update", "describe", "describe_signature", "facts", "refusal",
+           "signature"]

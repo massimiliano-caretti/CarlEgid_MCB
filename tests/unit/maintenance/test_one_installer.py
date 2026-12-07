@@ -181,7 +181,8 @@ def test_the_release_signature_is_checked_before_anything(tmp_path, monkeypatch,
     (copy / "config").mkdir()
     signers = copy / "config" / "allowed_signers"
     signers.write_text("# no key yet\n")
-    assert REAL_RELEASE_SIGNATURE(copy) == (True, "")                   # OFF: as before, nothing shown
+    assert REAL_RELEASE_SIGNATURE(copy) == (True, "Release signature: not checked (config/allowed_signers has no "
+                                                  "release key yet; docs/UPDATES.md, Signed releases)")   # OFF: said
     key = tmp_path / "keys" / "release"
     key.parent.mkdir()
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", str(key)], check=True)
