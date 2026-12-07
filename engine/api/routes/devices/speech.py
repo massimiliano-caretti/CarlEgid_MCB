@@ -10,12 +10,9 @@ With her animated photograph's visemes on (integrations.avatar_photo.visemes, ow
 clip for her mouth (engine/integrations/lipsync/store.py; a Kokoro voice tells its phonemes' timings too).
 The pronunciation dictionary (UNS-24, engine/assistant/speech/pronunciation.py) applies to every reading: the shared
 entries and the reader's own; `pronunciation` carries the editor's unsaved entries for its "listen".
-With personality.voice_prosody on (R15.14, engine/assistant/speech/voice_prosody.py), her own voice follows her core
-affect (rate, pitch, range, loudness, a saved voice's expressiveness) and starts without a silence of the engine's
-own; the response says what was applied in X-Prosody.
 Speaker "carlegid" asks for the Entity's own voice (speech.carlegid_voice, engine/assistant/speech/answering_voice.py;
-his companion window for VS Code, interface/companion.html), unless the persona has a voice of its own, without
-prosody; any other reading uses the persona's or the requested voice.
+his companion window for VS Code, interface/companion.html), unless the persona has a voice of its own; any other
+reading uses the persona's or the requested voice.
 
 Dictation for coding: /transcribe with the chat's conversation_id fixes the text to the user's custom words and, in a
 chat with a code folder, to the spoken punctuation and the project's symbols (engine/assistant/speech/code_dictation.py).
@@ -41,7 +38,7 @@ from engine.core.i18n import localization_fields, msg
 from engine.assistant.speech.text_to_speech import lexicon, markdown_to_speech_text
 from engine.api.routes.devices.pronunciation import checked as checked_pronunciation
 from engine.assistant.speech import speech_override
-from engine.assistant.speech import answering_voice, clone_engines, voice_prosody, voice_tempo
+from engine.assistant.speech import answering_voice, clone_engines, voice_tempo
 from engine.assistant.speech.cloned_voice import ClonedVoiceError, consented_reference, speak_saved
 from engine.assistant.style.personas import SAVED_VOICE_PREFIX, voice_settings
 from engine.api.contracts.records import SpeechReady, Transcript
@@ -157,13 +154,9 @@ async def synthesize(body: SynthesisRequest, user_id: str | None = Depends(curre
     draft = checked_pronunciation(body.pronunciation, access)
     async with heavy_slot(services.settings, access):
         lipsync = access.owner and avatar_photo.visemes_on(services.settings)
-        explicit = any(getattr(body, key) is not None for key in ("speed", "pitch", "expressiveness"))
-        his = body.speaker == "carlegid"          # CarlEgid himself reads: no felt state on his voice
-        prosody = voice_prosody.for_request(services, user_id, access.owner, body.persona, explicit) \
-            if voice_prosody.enabled(services.settings) and not his else None
+        his = body.speaker == "carlegid"          # CarlEgid himself reads
         with lexicon().reading_for(user_id, draft):          # the reader's own entries (and the editor's draft)
-            response = await _synthesize(body, user_id, services, lipsync=lipsync, prosody=prosody,
-                                         self_on=False if his else None)
+            response = await _synthesize(body, user_id, services, lipsync=lipsync, self_on=False if his else None)
     return response
 
 
@@ -177,8 +170,7 @@ def _for_lips(settings, wav: bytes, text: str, language: str | None) -> None:
 
 
 async def _synthesize(body: SynthesisRequest, user_id: str | None, services: SpokenAnswer,
-                      lipsync: bool = False, prosody: voice_prosody.Prosody | None = None,
-                      self_on: bool | None = None) -> Response:
+                      lipsync: bool = False, self_on: bool | None = None) -> Response:
     persona = services.personas.get(body.persona, user_id) if services.personas and body.persona else None
     settings = voice_settings(persona)
     settings.update({key: value for key in ("speed", "pitch", "expressiveness")
@@ -192,11 +184,6 @@ async def _synthesize(body: SynthesisRequest, user_id: str | None, services: Spo
     tempo = 1.0 if explicit else voice_tempo.for_settings(services.settings, user_id)
     settings["speed"] = (settings["speed"] or 1.0) * tempo
     headers = {}
-    if prosody is not None:                      # her feeling of the moment on her own voice (R15.14)
-        settings["speed"] = (settings["speed"] or 1.0) * prosody.rate
-        settings["pitch"] = (settings["pitch"] or 1.0) * prosody.pitch
-        settings["expressiveness"] = voice_prosody.expressiveness(settings["expressiveness"], prosody)
-        headers["X-Prosody"] = prosody.header()
     voice = settings["voice"] or body.voice
     # speaker "carlegid" (self_on False): the Entity's own voice, unless the persona has a voice of its own
     voice = answering_voice.voice_for(self_on, settings["voice"], getattr(services.settings, "speech", None),
@@ -213,7 +200,6 @@ async def _synthesize(body: SynthesisRequest, user_id: str | None, services: Spo
                                            clone_engines.preferred(reference.parent, reference.stem),
                                            transcribe=stt.transcribe if stt is not None else None)
                 wav = await asyncio.to_thread(voice_tempo.stretch, spoken.wav, tempo)    # the clone's own pace
-                wav = voice_prosody.shape(wav, prosody)[0] if prosody is not None else wav
                 if lipsync:
                     _for_lips(services.settings, wav, body.text, body.language)
                 return Response(content=wav, media_type="audio/wav",
@@ -226,8 +212,6 @@ async def _synthesize(body: SynthesisRequest, user_id: str | None, services: Spo
         voice = body.voice                       # voice of the persona not installed here: the user's voice reads
     try:
         timed = {"phoneme_timings": True} if lipsync else {}       # a Kokoro voice tells when it says each phoneme
-        if prosody is not None:
-            timed["prosody"] = prosody
         wav = await asyncio.to_thread(services.tts.synthesize, body.text, voice, settings["speed"], settings["pitch"],
                                       **timed)
         if lipsync:

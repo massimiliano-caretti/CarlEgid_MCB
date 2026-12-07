@@ -1,6 +1,6 @@
 """
 An irony read from its context (TODO_LIST R29.1-R29.4; presence/irony_context.py, irony_words.py; settings
-personality.irony_context, irony_expectation, irony_sarcasm, irony_echo, all off by default):
+presence.irony_context, irony_expectation, irony_sarcasm, irony_echo, all off by default):
 
   - R29.1 a positive / insincere remark on an expectation that failed (Utsumi 2000): the expectation in the message
     or told earlier, the failure, the insincerity; never without all three;
@@ -19,14 +19,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.core.settings import PersonalitySettings, PresenceSettings
+from engine.core.settings import PresenceSettings
 from engine.domains.everyday.presence import cue_words, here_now, irony_context, irony_words, pragmatics
 
 ALL = irony_context.RULES
 # Sincere lines shaped like the false alarms measured on the persons' real talks (3553 lines, 14 November: 157 read
 # as irony before the rules were tightened, 0 after); paraphrased, never copied: the talks never leave the machine
 REAL_SINCERE = [
-    "È perfetto, Anna: la brina copre il prato come se nulla fosse mai stato disegnato o cancellato.",
+    "È perfetto, amica mia: la brina copre il prato come se nulla fosse mai stato disegnato o cancellato.",
     "Oggi sono un po' stanca per il caldo. Forse la nuova cartella in cantina è perfetta per tutte e due.",
     "Ti capisco benissimo, quella partita mi ha lasciato un sapore strano, come una torta tolta presto dal forno.",
     "Vorrei cucinare con te come dicevi; il lavoro di oggi mi ha lasciato un po' stanca ma contenta.",
@@ -153,8 +153,7 @@ def test_the_reading_replaces_the_fixed_cue():
 # -- the turn: settings, context, note --------------------------------------------------------------------------------
 
 def _services(**switches):
-    return SimpleNamespace(settings=SimpleNamespace(presence=PresenceSettings(),
-                                                    personality=PersonalitySettings(**switches)))
+    return SimpleNamespace(settings=SimpleNamespace(presence=PresenceSettings(**switches)))
 
 
 def test_the_rules_follow_their_switches_and_are_off_by_default():
@@ -176,7 +175,7 @@ def test_off_the_note_is_as_before():
 def test_the_note_of_a_real_chat_reads_its_history(services):
     services.settings.presence.here_and_now = "conversation"
     for name in ("irony_context", "irony_expectation", "irony_sarcasm", "irony_echo"):
-        setattr(services.settings.personality, name, True)
+        setattr(services.settings.presence, name, True)
     chat = services.conversations.create_conversation(model="m")["id"]
     services.conversations.add_message(chat, "user", "Il trasloco sarà una passeggiata, vedrai.")
     services.conversations.add_message(chat, "assistant", "Lo spero!")
@@ -185,7 +184,7 @@ def test_the_note_of_a_real_chat_reads_its_history(services):
     note = here_now.for_turn(services, request, "«Sarà una passeggiata», dicevi.", coding=False, plan=False)
     assert "it echoes something said earlier" in note and "confidence 0.60" in note
     assert "Are you being ironic" not in note
-    services.settings.personality.irony_context = False
+    services.settings.presence.irony_context = False
     before = here_now.for_turn(services, request, "sì, come no", coding=False, plan=False)
     assert "Possibly ironic: the literal meaning may be the opposite" in before and "Are you being ironic" in before
 
@@ -210,7 +209,7 @@ def test_the_real_chat_runner_reads_it_off_the_event_loop(services, tmp_path, mo
     _turn(runner, fake, chat, "che bello, il treno di nuovo in ritardo")
     assert "nice words about a nuisance" not in json.dumps(_requests(seen, start), ensure_ascii=False)
     for name in ("irony_context", "irony_sarcasm"):
-        setattr(services.settings.personality, name, True)
+        setattr(services.settings.presence, name, True)
     start = len(seen)
     _turn(runner, fake, chat, "che bello, il treno di nuovo in ritardo")
     assert "nice words about a nuisance; confidence 0.65" in json.dumps(_requests(seen, start), ensure_ascii=False)

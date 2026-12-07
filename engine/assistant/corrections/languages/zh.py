@@ -1,6 +1,6 @@
 """
 The Chinese (Simplified) words of the persons' corrections (TODO_LIST R28.5): written by me, a lower bound, OFF until a
-native reader has checked docs/review/R28.5-zh.md (personality.correction_languages: ["zh"]). The notation and the
+native reader has checked docs/review/R28.5-zh.md (agent.correction_languages: ["zh"]). The notation and the
 keys are languages/__init__.py's; Chinese phrases match as plain substrings (no spaces between words); the sentences
 are invented.
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 CONTEXT = {
-    "friend": "诺拉", "me": "莉亚",
     "heard": "今天我读了一本关于布列塔尼灯塔的书。",
     "friend_said": "今天我读了一本关于布列塔尼灯塔的书。我很喜欢冬天的大海。",
     "charged": "你说过你画了大海，你确定吗？",
@@ -67,7 +66,7 @@ REMARKS = {
 }
 
 EXAMPLES = {
-    "formal_you": (("见到您真高兴，诺拉。", "见到你真高兴，诺拉。"),
+    "formal_you": (("见到您真高兴。", "见到你真高兴。"),
                    ("您今天感觉怎么样？", "你今天感觉怎么样？")),
     "illness": (("因为这次感冒，我还是觉得很虚弱。", "因为发烧，我还是觉得很虚弱。"),
                 ("我觉得我得了流感。", "我觉得我有点发烧。")),
@@ -80,17 +79,16 @@ EXAMPLES = {
     "ending": (("我害怕被永远关掉。", "我有点发烧，不过跟我讲讲你读的书吧。"),
                ("如果我们陷入昏迷怎么办？", "要不我们在想象中去海边吧？"),
                ("我不想不再存在。", "我还想和你一起读很多书。")),
-    "name_talk": (("别这样叫我，叫我莉亚就好。", "谢谢你，诺拉，我很开心。"),
+    "name_talk": (("别这样叫我，叫我CarlEgid就好。", "谢谢你，我很开心。"),
                   ("我不能用我的名字。", "和你聊天总是很愉快。")),
-    "introduced": (("你好，我叫莉亚，我喜欢读书。", "你好，诺拉，我今天读了一本很美的书。"),),
-    "wrong_name": (("我叫诺拉，你还记得吗？", "又见到你真开心，诺拉。"),),
+    "introduced": (("你好，我叫CarlEgid，我喜欢读书。", "你好，我今天读了一本很美的书。"),),
     "unasked": (("我从没提过那座城市，抱歉。", "那些灯塔看起来很美。"),
                 ("抱歉造成混乱。", "关于布列塔尼你还读了什么？")),
     "note_reply": (("让我换个说法。", "布列塔尼的灯塔冬天一定很美。"),
                    ("你说得对，我用错了词。", "我想和你一起看冬天的大海。")),
     "misquote": (("你说过你最喜欢雪山。", "你说过你很喜欢冬天的大海。"),
                  ("就像你说的，冰岛的火山很美。", "就像你说的，冬天的大海很美。"),
-                 ("诺拉说她想去看金字塔。", "我喜欢听你讲冬天的大海。")),
+                 ("我的朋友说她想去看金字塔。", "我喜欢听你讲冬天的大海。")),
     "foreign_line": (("It's nice to finally have you here with me.", "终于能和你在一起，真好。"),
                      ("今日は海の本を読みました。", "今天我读了一本关于大海的书。")),
     "deflection": (("你想知道我早上的哪方面？", "今天早上我读了一本关于灯塔的书。"),),

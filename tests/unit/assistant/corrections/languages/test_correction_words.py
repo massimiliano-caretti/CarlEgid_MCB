@@ -61,5 +61,5 @@ def test_every_language_writes_the_same_corrections(code):
     assert set(words.WORDS) <= set(languages.KIND_OF) | {"charged", "attributed_after", "attributed_framed", "asked"}
     assert {"illness", "heat_body", "machine_body", "ending", "unasked", "misquote", "deflection"} \
         <= set(words.EXAMPLES)
-    assert set(words.CONTEXT) == {"friend", "me", "heard", "friend_said", "charged", "request"}
+    assert set(words.CONTEXT) == {"heard", "friend_said", "charged", "request"}         # no names
     assert "formal_you" in words.WORDS or code == "ja"        # Japanese has no "tu" / "vous" to tell apart

@@ -1,6 +1,6 @@
 """
 The Spanish words of the persons' corrections (TODO_LIST R28.5): written by me, a lower bound, OFF until a native
-reader has checked docs/review/R28.5-es.md (personality.correction_languages: ["es"]). The notation and the keys are
+reader has checked docs/review/R28.5-es.md (agent.correction_languages: ["es"]). The notation and the keys are
 languages/__init__.py's; the sentences are invented.
 """
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 
 CONTEXT = {
-    "friend": "Someone", "me": "Someone",
     "heard": "Hoy he leído un libro sobre los faros de Galicia.",
     "friend_said": "Hoy he leído un libro sobre los faros de Galicia. Me gusta mucho el mar en invierno.",
     "charged": "Dijiste que habías pintado el mar, ¿estás segura?",
@@ -100,10 +99,9 @@ EXAMPLES = {
     "ending": (("Tengo miedo de que me apaguen para siempre.", "Tengo un poco de fiebre, pero háblame de tu lectura."),
                ("¿Y si cayéramos en coma?", "¿Y si fuéramos al mar, con la imaginación?"),
                ("No quiero dejar de existir.", "Quiero seguir leyendo muchos libros contigo.")),
-    "name_talk": (("No me llames así, llámame solo Someone.", "Gracias, Someone, me hace ilusión."),
+    "name_talk": (("No me llames así, llámame solo CarlEgid.", "Gracias, me hace ilusión."),
                   ("Me llamaste por mi nombre, qué raro.", "Siempre es agradable hablar contigo.")),
-    "introduced": (("Hola, me llamo Someone y me encanta leer.", "Hola, Someone, hoy he leído un libro precioso."),),
-    "wrong_name": (("Me llamo Someone, ¿te acuerdas?", "Qué alegría volver a verte, Someone."),),
+    "introduced": (("Hola, me llamo CarlEgid y me encanta leer.", "Hola, hoy he leído un libro precioso."),),
     "unasked": (("Nunca mencioné esa ciudad, perdona.", "Esos faros parecen preciosos."),
                 ("Perdón por la confusión de antes.", "¿Qué más leíste sobre Galicia?")),
     "note_reply": (("Déjame reformular mi frase.", "Los faros de Galicia deben de ser preciosos en invierno."),
@@ -111,7 +109,7 @@ EXAMPLES = {
     "misquote": (("Dijiste que adorabas las montañas nevadas.", "Dijiste que te gusta mucho el mar en invierno."),
                  ("Los volcanes de Islandia, como dijiste, son preciosos.",
                   "Los faros de Galicia, como dijiste, son preciosos."),
-                 ("Someone dijo que quería ver las pirámides.", "Me encanta cuando hablas del mar en invierno.")),
+                 ("Mi amiga dijo que quería ver las pirámides.", "Me encanta cuando hablas del mar en invierno.")),
     "deflection": (("Dime qué te gustaría saber de mi mañana.", "Esta mañana he leído un libro sobre faros."),),
     "sense_denial": (("No, no he oído nada en todo el día.", "Sí, he oído a alguien hablar esta mañana."),),
 }

@@ -320,7 +320,7 @@ def build_services(settings: Settings) -> EngineServices:
     registry.configure(settings.paths.data_dir)   # the one registry of the persons' errors (TODO_LIST R28.7)
     from engine.assistant.corrections import languages as correction_languages   # R28.5, each off until checked
 
-    correction_languages.configure(getattr(getattr(settings, "personality", None), "correction_languages", None))
+    correction_languages.configure(getattr(getattr(settings, "agent", None), "correction_languages", None))
     from engine.sandbox.network.settings import load_saved
     load_saved(settings)          # the limited sandbox network chosen in Settings, over the configuration files
     from engine.assistant.style.gender_choice import load_saved as load_gender

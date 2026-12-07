@@ -1,5 +1,5 @@
 """
-An irony read from its context (TODO_LIST R29.1-R29.4; personality.irony_context with one switch per rule, all OFF by
+An irony read from its context (TODO_LIST R29.1-R29.4; presence.irony_context with one switch per rule, all OFF by
 default): pragmatics.py's fixed phrases ("sì, come no", "oh great") are one rule among four, each with a confidence of
 its own, fused into ONE reading that replaces the fixed cue and its single CONFIDENCE[IRONY] in the "here and now"
 note. Rules only, no model call; pure except read_context (the chat's last messages and today's diary, read-only).
@@ -32,7 +32,7 @@ THE RULES (each a theory; the cue lists are irony_words.py, every language throu
 
 WHAT IS OURS: the confidences (fixed values of rules, to be measured by R29.11 on the R29.10 datasets), the stems
 (the first STEM letters of a content word, CJK in two-character pieces) and the windows (HISTORY messages of the
-chat, DAY_ENTRIES of today's diary). Off (personality.irony_context false): nothing here runs, the note byte-identical.
+chat, DAY_ENTRIES of today's diary). Off (presence.irony_context false): nothing here runs, the note byte-identical.
 """
 
 from __future__ import annotations
@@ -284,11 +284,11 @@ def revise(analysis: pragmatics.Analysis, read: dict) -> pragmatics.Analysis:
 # -- the turn (here_now.note): the settings and the context -----------------------------------------------------------
 
 def rules_of(services: SettingsView) -> tuple[str, ...]:
-    """The rules switched on (() when personality.irony_context is off: nothing here runs)."""
-    personality = getattr(getattr(services, "settings", None), "personality", None)
-    if not getattr(personality, SETTING, False):
+    """The rules switched on (() when presence.irony_context is off: nothing here runs)."""
+    presence = getattr(getattr(services, "settings", None), "presence", None)
+    if not getattr(presence, SETTING, False):
         return ()
-    return (FIXED,) + tuple(rule for rule, name in SETTINGS.items() if getattr(personality, name, False))
+    return (FIXED,) + tuple(rule for rule, name in SETTINGS.items() if getattr(presence, name, False))
 
 
 def read_context(services: ChatPresence, user_id: str | None, conversation: str | None, text: str,

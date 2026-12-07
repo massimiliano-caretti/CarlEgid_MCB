@@ -268,11 +268,6 @@ class ChannelInbound:
     def turn_tools(self, owner: bool = False) -> list[Tool]:
         return channel_tools(self._services, owner)
 
-    def _self_owner(self) -> bool:
-        """personality.owner.paired_channels: the self takes a channel paired to the owner as the owner (only the self)."""
-        personality = getattr(getattr(self._services, "settings", None), "personality", None)
-        return bool(getattr(getattr(personality, "owner", None), "paired_channels", False))
-
     async def run_turn(self, conversation_id: str, text: str, attachment_ids: list[str], state: ChannelState,
                        language: str | None = None, cards: list[dict] | None = None) -> str:
         """Runs the chat turn (computer access off, remote limits, fixed tools); permission requests are refused."""
@@ -293,7 +288,7 @@ class ChannelInbound:
             computer_access=False, full_access=False, restricted=True, fixed_tools=self.turn_tools(paired_to_owner),
             client=CHANNEL_CLIENT if paired_to_owner else None,
             language=language,                       # language of the channel app: default language of the answers
-            channel=self.name, cards=list(cards or []), self_owner=paired_to_owner and self._self_owner(),
+            channel=self.name, cards=list(cards or []), self_owner=paired_to_owner,
         )
         try:
             self._runner.validate(request)

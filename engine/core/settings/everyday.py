@@ -69,6 +69,13 @@ class PresenceSettings:
     tone_from_text: bool = False             # notice hurry / tiredness from the words (opt-in, never a diagnosis)
     tone_from_voice: bool = False            # ...and from the voice (presence_voice_tone, needs parselmouth)
     voice_baseline_samples: int = 5          # voice cues only relative to the user's own baseline of this many samples
+    # An irony read from its context (engine/domains/everyday/presence/irony_context.py, R29.1-R29.4): irony_context
+    # turns the fixed irony phrases into one reading with a confidence per rule; the three rules below each need it.
+    # False = the fixed irony cue of the "here and now" note, as before
+    irony_context: bool = False
+    irony_expectation: bool = False          # R29.1: a positive remark on an expectation that failed (Utsumi 2000)
+    irony_sarcasm: bool = False              # R29.2: positive words on a negative situation (Riloff et al. 2013)
+    irony_echo: bool = False                 # R29.3: a remark repeating something said earlier (Sperber & Wilson)
 
 
 @dataclass

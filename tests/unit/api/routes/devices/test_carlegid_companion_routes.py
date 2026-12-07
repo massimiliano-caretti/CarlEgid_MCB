@@ -125,18 +125,14 @@ def test_his_face_always(isolated_settings):
 
 
 def test_his_voice_for_speaker_carlegid(isolated_settings, monkeypatch):
-    from engine.assistant.speech import voice_prosody
-
-    voices = []
-    monkeypatch.setattr(voice_prosody, "enabled", lambda settings: True)
-    asked = []
-    monkeypatch.setattr(voice_prosody, "for_request", lambda *args: asked.append(args) or None)
+    voices, options = [], []
     with _client() as client:
         services = client.app.state.services
         monkeypatch.setattr(services.tts, "available_voices", lambda: ["nicola", "paola"])
-        monkeypatch.setattr(services.tts, "synthesize", lambda text, voice=None, *a, **k: voices.append(voice) or _wav())
-        assert client.post("/api/speech/synthesize", json={"text": "Hi", "voice": "paola", "speaker": "carlegid"}).status_code == 200
-        assert not asked, "no felt state on his voice"
+        monkeypatch.setattr(services.tts, "synthesize",
+                            lambda text, voice=None, *a, **k: voices.append(voice) or options.append(k) or _wav())
+        reply = client.post("/api/speech/synthesize", json={"text": "Hi", "voice": "paola", "speaker": "carlegid"})
+        assert reply.status_code == 200 and "X-Prosody" not in reply.headers   # no felt state on any voice
         assert client.post("/api/speech/synthesize", json={"text": "Hi", "voice": "paola"}).status_code == 200
     assert voices == ["nicola", "paola"]
-    assert len(asked) == 1
+    assert all("prosody" not in found for found in options)

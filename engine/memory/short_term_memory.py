@@ -22,7 +22,7 @@ the last request, and the window of the next turns starts there (the compaction 
 with the summary). The stored messages are never changed or deleted.
 
 The summary is written by a model and can LOSE a key fact (seen in a very long test chat: a date and a place told at
-its start). With personality.situation_model on (off by default), the chat's transcript adds
+its start). With virtual_context.situation_model on (off by default), the chat's transcript adds
 after it the record of the same dropped part kept by rules (engine/agents/virtual_context/situation.py); nothing here
 changes. A coding or plan turn likewise adds the decisions of the dropped part and their reasons, kept by rules
 (engine/agents/virtual_context/decisions.py, agent.compaction_decisions). It can also INVENT one (four files that never existed, live 2026-10-31): what the model writes is checked

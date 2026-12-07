@@ -1,6 +1,6 @@
 """
 The situation model of a personal conversation (TODO_PERSONALITY R15.1; engine/agents/virtual_context/situation.py,
-situation_words.py; personality.situation_model, off by default). Pure rules, no model:
+situation_words.py; virtual_context.situation_model, off by default). Pure rules, no model:
 
   - key facts told by the person are kept in their own words (the wedding of the Wave 0 pilot, a pet's medicine, an
     allergy, a job interview) in several languages, small talk is not;
@@ -167,7 +167,7 @@ def test_the_self_gets_numbers_only():
 # -- the product's gates ----------------------------------------------------------------------------------------------
 
 def _settings(on=True):
-    return types.SimpleNamespace(personality=types.SimpleNamespace(situation_model=on))
+    return types.SimpleNamespace(virtual_context=types.SimpleNamespace(situation_model=on))
 
 
 def test_only_personal_turns_with_the_setting_on():

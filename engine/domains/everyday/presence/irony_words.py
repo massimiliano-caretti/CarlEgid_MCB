@@ -1,6 +1,6 @@
 """
 The cue lists of an irony read from its context (TODO_LIST R29.1-R29.4; the rules are irony_context.py, settings
-personality.irony_context and its three rules, OFF by default). Presence owns the reading of the user's words: one
+presence.irony_context and its three rules, OFF by default). Presence owns the reading of the user's words: one
 marked English list per cue, each catalog (interface/i18n/<code>.json) adds that language's own phrases
 (presence/cue_words.py syntax). Pure: no I/O beyond the catalogs, nothing of the text kept.
 
