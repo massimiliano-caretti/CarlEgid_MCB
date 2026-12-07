@@ -5,7 +5,8 @@ NF4 costs most of its quality in a few places: measured on Qwen3-1.7B, keeping v
 the KL divergence from the bf16 model from 0.141 to 0.079 for about +588 MB (the study of 2026-11-25), 0.271 -> 0.136
 for +563 MB in the spot check of docs/research/2026-12-01-inference-nf4-keep-bf16.md. Two choices:
 
-  vproj_downproj   every layer's v_proj and down_proj (the default: applied only when the free VRAM allows it)
+  vproj_downproj   every layer's v_proj and down_proj (also written v_proj_down_proj; the planned default, off until
+                   its decode-speed run is measured; applied only when the free VRAM allows it)
   edge_layers      every linear layer of the first and the last two decoder layers
 
 The list is handed to BitsAndBytesConfig(llm_int8_skip_modules=...) as FULL module names ("model.layers.3.mlp.
@@ -23,7 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 MODES = ("off", "vproj_downproj", "edge_layers")
-DEFAULT = "vproj_downproj"
+ALIASES = {"v_proj_down_proj": "vproj_downproj"}           # the spelling of the TODO item, accepted as the same mode
+DEFAULT = "vproj_downproj"            # the setting's default once measured (eval/off_status.yaml: off until then)
 EDGE_LAYERS = 2                       # the first and the last N decoder layers
 PROJ = (("self_attn", "v_proj"), ("mlp", "down_proj"))
 LINEARS = (("self_attn", "q_proj"), ("self_attn", "k_proj"), ("self_attn", "v_proj"), ("self_attn", "o_proj"),
@@ -67,9 +69,15 @@ def _shape(config: dict, name: str) -> tuple[int, int]:
             "down_proj": (inter, hidden)}[name]
 
 
+def normalise(mode) -> str:
+    """The mode of a setting value: YAML's bare off (False), None and "" are off; an alias becomes its mode."""
+    text = str(mode or "off").strip().lower() or "off"
+    return ALIASES.get(text, text)
+
+
 def keep_plan(config: dict, mode: str) -> KeepPlan:
     """The modules kept in bf16 for that mode, their weight count and the extra memory (config: config.json)."""
-    mode = (mode or "off").strip().lower()
+    mode = normalise(mode)
     if mode == "off":
         return KeepPlan()
     if mode not in MODES:

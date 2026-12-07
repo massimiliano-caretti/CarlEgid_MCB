@@ -96,9 +96,11 @@ def free_plain_name(name: str, taken: set[str]) -> str:
 
 
 def _describe(backend, item) -> dict:
-    data = {**item.to_dict(), "scales": backend.scales(item.name), "error": None, "folder": None}
+    data = {**item.to_dict(), "scales": backend.scales(item.name), "error": None, "folder": None, "vram": None}
     try:
-        data["folder"] = backend.folder(item.path).to_dict()
+        folder = backend.folder(item.path)
+        data["folder"] = folder.to_dict()
+        data["vram"] = backend.vram_estimate(item, folder)   # INF-9: with the layers kept in bf16 (when free)
         backend.validate(item)
     except (ModelFolderError, ValueError) as exc:
         data["error"] = str(exc)

@@ -208,8 +208,9 @@ class SteeringSettings:
     vram_reserve_mb: int = 0            # 0 = automatic (max(512 MB, 5% of the VRAM))
     max_new_tokens: int = 2048          # when the request does not set num_predict
     # INF-9 (engine/llm/activation_steering/nf4_keep.py): layers a 4-bit (NF4) steered or arena model keeps in bf16.
-    # vproj_downproj = every v_proj / down_proj (Qwen3-1.7B: KLD 0.141 -> 0.079 for about +588 MB), edge_layers = the
-    # first and last two layers; applied only when the extra memory is free, else plain NF4 (logged). off = plain NF4
+    # vproj_downproj (or v_proj_down_proj) = every v_proj / down_proj (Qwen3-1.7B: KLD 0.141 -> 0.079, +588 MB),
+    # edge_layers = the first and last two layers; applied only when the extra memory is free, else plain NF4
+    # (logged); Settings > Steering shows the VRAM with the kept layers. off = plain NF4
     nf4_keep_bf16: str = "off"   # vproj_downproj once its decode-speed run is measured (INF-9)
 
 

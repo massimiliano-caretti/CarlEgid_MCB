@@ -323,7 +323,7 @@ steering:                              # OPTIONAL directional steering of Huggin
   request_timeout_s: 900
   vram_reserve_mb: 0                   # 0 = automatic (max(512 MB, 5% of the VRAM))
   max_new_tokens: 2048                 # when the request does not set num_predict
-  nf4_keep_bf16: off                  # INF-9 (off until the decode-speed run is measured): a 4-bit (NF4) model keeps some layers in bf16 (llm_int8_skip_modules): vproj_downproj = every v_proj / down_proj (KLD 0.141 -> 0.079 on Qwen3-1.7B, about +588 MB), edge_layers = every linear layer of the first and last two layers; applied only when that extra VRAM is free at load (never unloads Ollama for it), else plain NF4 with a log line; off = plain NF4 (docs/research/2026-12-01-inference-nf4-keep-bf16.md)
+  nf4_keep_bf16: off                  # INF-9 (off until the decode-speed run is measured): a 4-bit (NF4) model keeps some layers in bf16 (llm_int8_skip_modules): vproj_downproj (or v_proj_down_proj) = every v_proj / down_proj (KLD 0.141 -> 0.079 on Qwen3-1.7B, about +588 MB), edge_layers = every linear layer of the first and last two layers; applied only when that extra VRAM is free at load (never unloads Ollama for it), else plain NF4 with a log line; Settings > Steering shows each model's VRAM with and without the kept layers; off = plain NF4 (docs/research/2026-12-01-inference-nf4-keep-bf16.md)
 
 router:                               # "auto" model: CarlEgid picks the right brain for each request
   enabled: true

@@ -1,7 +1,7 @@
 """
 INF-9: the layers an NF4 load of the PyTorch path keeps in bf16 (engine/llm/activation_steering/nf4_keep.py,
-steering.nf4_keep_bf16, vproj_downproj by default) and the memory plan of the steering backend that applies it only
-when its extra VRAM is free (never by unloading Ollama for it).
+steering.nf4_keep_bf16: off until its speed run, then vproj_downproj), the memory plan of the steering backend that
+applies it only when its extra VRAM is free (never by unloading Ollama for it) and the VRAM Settings > Steering shows.
 Torch-free, except one check of the names against the installed transformers' own matching (skipped without it).
 """
 
@@ -156,3 +156,53 @@ def test_after_an_unload_the_plain_load_needed_the_extra_is_checked_again(tmp_pa
     tight, item = _backend(tmp_path / "b", "vproj_downproj", 300, held_mb=1000)   # 1300 MB after the unload
     assert asyncio.run(tight.plan_load(item)) == ("cuda", "off")
     assert tight.ollama_state["unloads"] == 1
+
+
+@pytest.mark.parametrize("value, mode", [("v_proj_down_proj", "vproj_downproj"),
+                                         (" V_PROJ_DOWN_PROJ ", "vproj_downproj"),
+                                         ("vproj_downproj", "vproj_downproj"), ("edge_layers", "edge_layers"),
+                                         (False, "off"), (None, "off"), ("  ", "off")])
+def test_the_item_spelling_v_proj_down_proj_is_the_same_mode(value, mode):
+    assert nf4_keep.normalise(value) == mode
+    plan = nf4_keep.keep_plan(QWEN3_1_7B, value)
+    assert plan.mode == mode and plan.modules == nf4_keep.keep_plan(QWEN3_1_7B, mode).modules
+
+
+def test_the_backend_reads_the_alias_too(tmp_path):
+    backend, item = _backend(tmp_path, "v_proj_down_proj", 8000)
+    mode, extra = backend.keep_bf16(item, backend.validate(item))
+    assert mode == "vproj_downproj" and 560 <= extra <= 620
+    assert asyncio.run(backend.plan_load(item)) == ("cuda", "vproj_downproj")
+
+
+def test_the_vram_shown_counts_the_kept_layers(tmp_path):
+    """Settings > Steering: the load's weights, and the total with the kept layers when the mode applies."""
+    on, item = _backend(tmp_path / "a", "vproj_downproj", 8000)
+    folder = on.validate(item)
+    shown = on.vram_estimate(item, folder)
+    assert shown["mb"] == folder.estimated_vram_mb("4bit") and shown["kept_bf16"] == "vproj_downproj"
+    assert shown["kept_bf16_extra_mb"] == on.keep_bf16(item, folder)[1] > 0
+    assert shown["with_kept_mb"] == shown["mb"] + shown["kept_bf16_extra_mb"]
+    off, item = _backend(tmp_path / "b", "off", 8000)
+    assert off.vram_estimate(item, off.validate(item)) == {"mb": folder.estimated_vram_mb("4bit"), "kept_bf16": "off",
+                                                          "kept_bf16_extra_mb": 0, "with_kept_mb": shown["mb"]}
+    item.quantization = "none"                                 # bf16 load: nothing to keep, the full weights shown
+    assert on.vram_estimate(item, folder)["kept_bf16_extra_mb"] == 0
+    assert on.vram_estimate(item, folder)["mb"] == folder.estimated_vram_mb("none")
+    item.device = "cpu"
+    assert on.vram_estimate(item, folder) is None
+
+
+def test_the_settings_page_gets_the_vram_and_the_mode_the_load_used(tmp_path):
+    from engine.api.routes.integrations.steering import _describe
+    backend, item = _backend(tmp_path, "vproj_downproj", 8000)
+    described = _describe(backend, item)
+    assert described["error"] is None and described["vram"]["kept_bf16"] == "vproj_downproj"
+    assert backend.status()["kept_bf16"] == "off"                   # no worker yet
+
+    class Worker:
+        alive, device, loaded = True, "cuda", {"path": item.path, "nf4_keep_bf16": "vproj_downproj"}
+    backend._worker, backend._worker_model = Worker(), item.name
+    assert backend.status()["kept_bf16"] == "vproj_downproj"
+    Worker.loaded = {"path": item.path}                             # plain NF4: the spec has no key
+    assert backend.status()["kept_bf16"] == "off"
