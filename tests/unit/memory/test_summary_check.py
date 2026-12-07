@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 
+from engine.llm.residency.side_calls import SideCalls
 from engine.memory import short_term_memory
 from engine.memory.short_term_memory import ShortTermMemory
 from engine.memory.summary_check import checked_summary, failed_tokens, source_of
@@ -153,18 +154,25 @@ def test_what_the_model_writes_is_checked_against_previous_and_new_messages():
     assert text == "- Da prima a Bologna.\n- Nuovo: note.md"
 
 
-def test_the_check_of_a_summary_runs_off_the_event_loop(monkeypatch):
-    """Regression (L2.2): its regular expressions over a long chat's chunk held the loop up to 66 ms after a turn."""
-    import threading
+def test_a_turn_that_comes_during_the_check_does_not_throw_the_summary_away(monkeypatch):
+    """
+    Regression (L2.2): with the check in a thread, a turn that started while it ran stopped the side call, and the
+    model's finished summary was written again after the turn. The check runs in the step that gets the reply.
+    """
+    import time
 
-    threads: list[int] = []
     real = short_term_memory.checked_summary
-    monkeypatch.setattr(short_term_memory, "checked_summary",
-                        lambda *args: threads.append(threading.get_ident()) or real(*args))
-    memory = ShortTermMemory(None, Client("- Da prima a Bologna."), "m")
+    monkeypatch.setattr(short_term_memory, "checked_summary", lambda *args: time.sleep(0.05) or real(*args))
+    calls = SideCalls()
 
-    async def run() -> tuple[str, int]:
-        return await memory._summary_reply("- Da prima a Bologna.", []), threading.get_ident()
+    class TurnSoonAfter(Client):
+        async def chat(self, *args, **kwargs) -> dict:
+            asyncio.get_running_loop().call_later(0.01, calls.give_way, "m")   # a turn on the model, during the check
+            return {"content": self.reply}
 
-    text, loop_thread = asyncio.run(run())
-    assert text == "- Da prima a Bologna." and threads and threads[0] != loop_thread
+    memory = ShortTermMemory(None, TurnSoonAfter("- Da prima a Bologna."), "m")
+
+    async def run() -> str:
+        return await calls.run("m", lambda: memory._summary_reply("- Da prima a Bologna.", []))
+
+    assert asyncio.run(run()) == "- Da prima a Bologna." and calls.yielded == 0
