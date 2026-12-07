@@ -123,6 +123,20 @@ async def resolve_editor(services: ModelAccess, architect: Any) -> tuple[Any | N
     return best, False
 
 
+_warned: set[tuple[str, str]] = set()
+
+
+def _warn_no_editor(architect: str, configured: str) -> None:
+    """architect_editor "on" with no editor (once per pair): no coder-named model installed, or the one named is
+    missing, has no tools or is the architect itself."""
+    if (architect, configured) in _warned:
+        return
+    _warned.add((architect, configured))
+    logger.warning("architect_editor is on but %s: the turns of %s run on that model alone",
+                   f"agent.editor_model {configured!r} is not usable" if configured else
+                   "no coder model is installed (set agent.editor_model)", architect)
+
+
 async def decide(services: ModelAccess, model: Any, *, coding: bool, fast: bool = False, plan_turn: bool = False) -> ArchitectPlan | None:
     """The pair for this turn, or None (off, not a coding turn, one model only, or auto found no reason). Never raises."""
     try:
@@ -136,6 +150,8 @@ async def decide(services: ModelAccess, model: Any, *, coding: bool, fast: bool 
             architect = await services.models.get(planner_name) or model
         editor, explicit = await resolve_editor(services, architect)
         if editor is None or editor.name == architect.name:
+            if chosen == ON:                                  # asked for, yet nothing changes: say why (T29)
+                _warn_no_editor(architect.name, str(getattr(agent, "editor_model", "") or ""))
             return None
         if chosen == ON:
             return ArchitectPlan(architect, editor, "architect_editor: on")
