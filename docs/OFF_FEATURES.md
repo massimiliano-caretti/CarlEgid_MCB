@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**388 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 23 opt-in by design, 2 research only, 7 waiting for a native reader's check, 231 waiting for its A/B, 9 waiting for its live check.
+**389 settings are off by default**: 2 A/B run, stays off, 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 23 opt-in by design, 2 research only, 7 waiting for a native reader's check, 231 waiting for its A/B, 9 waiting for its live check.
 
 ## server
 
@@ -537,6 +537,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `llm_wiki.enabled` | `false` | the whole feature (off: no tool, no folder, the MCP server's list unchanged) | not evaluated yet |  |  |
 | `llm_wiki.user_wikis` | `false` | accounts other than the owner get a wiki of their own | not evaluated yet |  |  |
 | `llm_wiki.record_corrections` | `false` | wiki_check counts its contradictions in the one corrections registry (kinds only) | not evaluated yet |  |  |
+
+## updates
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `updates.notify` | `false` | true = the engine asks GitHub at most once a day (in the background) and the interface shows a small notice when a new version is out; false = GitHub is asked only when you press "Check for updates" | not evaluated yet |  |  |
 
 ## integrations
 
