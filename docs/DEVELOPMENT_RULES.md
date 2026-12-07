@@ -226,4 +226,4 @@ voice; it now asks only when the voice feature runs.
   edit. Run your own tests with `nice -n 19`; when an unrelated test fails while others are editing, rerun once and
   report it instead of "fixing" their files.
 - Do not restart the live engine (8780/8781) while others work; use a staging copy of `config/settings.yaml` with
-  other ports and its own data folder.
+  other ports and its own data folder: `scripts/dev/staging.py` makes, starts and stops one (docs/STAGING.md).
