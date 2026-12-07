@@ -386,6 +386,7 @@ def test_send_workout_always_confirmed_and_denied_copies_nothing(services, tmp_p
     asked = [e for e in events if e.type == "permission_request"]
     assert asked and asked[0].data["tool"] == "garmin_send_workout"
     assert not (mount / "GARMIN" / "NewFiles").exists()
+    services.permissions.begin_turn(context.conversation_id)   # the next message: the denial was for that turn only
     fake.scripts = [call("garmin_send_workout", file=str(workout), via="usb"),
                     {"message": {"content": "Sent."}, "done": True}]
     _answering(services, events, "allow_once", run_specialist("garmin", "send it", context))
