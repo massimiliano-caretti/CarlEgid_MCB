@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0628 - 2026-12-07
+- The GitHub page (README.md) is rewritten: what CarlEgid does with an example for each function, quick start, how
+  it is reached (Python library, MCP server, HTTP API, optional web interface: each claim checked in the code), its
+  anatomy and how a request flows through it (diagrams), modularity and scale as far as they are built, a short
+  manual, the security model, what is not implemented yet, the third-party licenses and the disclaimers. Pictures
+  and screenshots come from a throw-away instance with demo content.
+- A user manual in docs/manual/ (install and run, library and API, MCP, interface, capabilities, training,
+  configuration).
+- CarlEgid's own code is released under the MIT License (LICENSE). docs/THIRD_PARTY_NOTICES.md lists every vendored
+  file, package, program and model family with its license; the license texts of the vendored JavaScript libraries
+  and fonts are now included next to them. The VS Code extension's manifest says MIT.
+
 ## G:001.0627 - 2026-12-07
 - The data folder `Synthetic_Person` is now called `accounts`. It is renamed automatically at the first start; a link
   with the old name stays, so going back to the previous version still sees the same files. If both folders exist,
