@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from engine.core.i18n import msg
@@ -69,7 +70,7 @@ class FabSliceTool(DomainTool):
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.engineering.fabrication import FabricationError
-        from engine.formats.mesh3d.programs import find_slicer, slicer_command
+        from engine.formats.mesh3d.programs import find_slicer, finish_gcode, slicer_command, slicer_environment
         from engine.security.guards.embedded_code import refusal_reason
 
         try:
@@ -126,16 +127,22 @@ class FabSliceTool(DomainTool):
         position = command.index("-l") if kind == "cura" else len(command) - 1
         command[position:position] = extra
         await context.status(msg("Slicing the model for printing"))
-        readable = [path] + ([Path(config)] if config else [])
+        # a snap's libraries and CuraEngine's definition / extruder folders (engine/formats/mesh3d/programs.py)
+        env, folders = slicer_environment(kind, executable, config)
+        readable = [path] + ([Path(config)] if config else []) + folders
         run = await _common_module._sandboxed(context, command, readable, [target.parent], float(model3d.slicer_timeout_s),
-                               f"slice {path.name}")
+                                              f"slice {path.name}", **({"env": env} if env else {}))
         if kind == "orca":
             produced = next(iter(sorted(target.parent.glob("*.gcode"))), None)
         else:
             produced = target if target.is_file() else None
         if run.code != 0 or produced is None:
             return ToolResult.failure(f"the slicer failed: {truncate(run.output.strip(), 1500)}")
+        # before the analysis: CuraEngine's ;TIME:6666 header would be read as the slicer's estimate (and the cost)
+        warning = await asyncio.to_thread(finish_gcode, kind, produced)
         analysis = await FabGcodeTool().run({"path": str(produced), "machine": arguments.get("machine") or ""}, context)
         head = {"slicer": Path(executable).name, "profile": config or "the slicer's default (give your printer's "
                 "profile)", "overrides": applied, "not_applied": ignored, "gcode": str(produced)}
+        if warning:
+            head["warning"] = warning
         return ToolResult(_json(head) + "\n" + analysis.output, files=[produced, *analysis.files], ok=analysis.ok)

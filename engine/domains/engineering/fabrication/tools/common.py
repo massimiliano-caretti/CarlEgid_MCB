@@ -135,10 +135,10 @@ class _FabTool(DomainTool):
 
 
 async def _sandboxed(context: ToolContext, command: list[str], readable: list[Path], writable: list[Path],
-                     timeout_s: float, label: str):
+                     timeout_s: float, label: str, env: dict[str, str] | None = None):
     from engine.tools.media.model3d import _run_program
 
-    return await _run_program(context, command, readable, writable, timeout_s, label)
+    return await _run_program(context, command, readable, writable, timeout_s, label, env=env)
 
 
 # --------------------------------------------------------------------------- #
