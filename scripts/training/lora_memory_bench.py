@@ -5,11 +5,13 @@ training steps, then the peak memory (CUDA: max_memory_allocated; CPU: the proce
 tokens per second. Run it in the training Python:
 
     ~/miniforge3/bin/python scripts/training/lora_memory_bench.py --device cpu --shape qwen0.5b --tokens 2048
-    ~/miniforge3/bin/python scripts/training/lora_memory_bench.py --device cuda --shape qwen1.5b --tokens 4096
+    ~/miniforge3/bin/python scripts/training/lora_memory_bench.py --device cuda --shape qwen3-1.7b --tokens 4096
 
 On CUDA it refuses to start with less than --min-free-mb free (the chat model may hold the GPU) and every variant
 is capped by --timeout seconds; the whole run stays well under 15 minutes with the defaults. Results print as one
-JSON line per variant and, with --out, go to a JSON file.
+JSON line per variant and, with --out, go to a JSON file. Every row also carries the planner's own estimate for the
+same step (lora_memory.estimate_mb over the step's token positions, padding included): estimate_mb with the CUDA
+overhead the planner adds, estimate_allocated_mb without it (what max_memory_allocated can be compared with).
 """
 
 from __future__ import annotations
@@ -28,7 +30,10 @@ SHAPES = {   # hidden, layers, heads, kv heads, intermediate, vocab (the shapes 
     "tiny": (256, 2, 4, 2, 512, 32000),
     "qwen0.5b": (896, 24, 14, 2, 4864, 151936),
     "qwen1.5b": (1536, 28, 12, 2, 8960, 151936),
+    "qwen3-1.7b": (2048, 28, 16, 8, 6144, 151936),
 }
+QWEN3 = {"qwen3-1.7b": {"head_dim": 128, "tie_word_embeddings": True}}   # Qwen3Config: q / k norms, tied head
+RANK = 16
 VARIANTS = {
     "full_loss": {"chunked": False, "packed": False, "full_layers": 0},
     "chunked_loss": {"chunked": True, "packed": False, "full_layers": 0},
@@ -39,8 +44,8 @@ VARIANTS = {
 
 def child(args: argparse.Namespace) -> dict:                       # pragma: no cover - needs torch
     import torch
+    import transformers
     from peft import LoraConfig, get_peft_model
-    from transformers import Qwen2Config, Qwen2ForCausalLM
 
     sys.path.insert(0, str(HERE))
     from lora_loss import causal_lm_loss
@@ -48,17 +53,18 @@ def child(args: argparse.Namespace) -> dict:                       # pragma: no 
     from lora_recompute import selective_recompute
 
     variant = VARIANTS[args.variant]
-    hidden, layers, heads, kv, intermediate, vocab = SHAPES[args.shape]
+    vocab = SHAPES[args.shape][5]
     torch.manual_seed(0)
     device = torch.device(args.device)
     dtype = torch.bfloat16 if args.device == "cuda" else torch.float32
-    config = Qwen2Config(hidden_size=hidden, num_hidden_layers=args.layers or layers, num_attention_heads=heads,
-                         num_key_value_heads=kv, intermediate_size=intermediate, vocab_size=vocab,
-                         max_position_embeddings=max(4096, args.tokens), use_cache=False)
-    model = Qwen2ForCausalLM(config).to(device=device, dtype=dtype)
+    family, kwargs = config_kwargs(args.shape, args.layers, args.tokens)
+    config = getattr(transformers, f"{family}Config")(**kwargs)
+    model = getattr(transformers, f"{family}ForCausalLM")(config).to(device=device, dtype=dtype)
+    params = sum(parameter.numel() for parameter in model.parameters())
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.enable_input_require_grads()
-    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, target_modules="all-linear", lora_dropout=0.0))
+    model = get_peft_model(model, LoraConfig(r=RANK, lora_alpha=2 * RANK, target_modules="all-linear",
+                                             lora_dropout=0.0))
     model.train()
     full_layers = variant["full_layers"] if variant["full_layers"] >= 0 else config.num_hidden_layers // 2
     selective_recompute(model, full_layers)
@@ -87,9 +93,10 @@ def child(args: argparse.Namespace) -> dict:                       # pragma: no 
 
     if args.device == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    trained, started = 0, None
+    trained, started, positions = 0, None, 0
     for step in range(args.steps + 1):
         inputs = batch(step)
+        positions = max(positions, int(inputs["input_ids"].numel()))
         if step == 1:                                              # the first step warms up (allocator, kernels)
             if args.device == "cuda":
                 torch.cuda.synchronize()
@@ -109,7 +116,29 @@ def child(args: argparse.Namespace) -> dict:                       # pragma: no 
             "tokens_per_step": args.tokens, "steps": args.steps, "peak_mb": round(peak),
             "peak_kind": "cuda_allocated" if args.device == "cuda" else "process_rss",
             "trained_tokens_per_s": round(trained / elapsed, 1), "loss": round(float(loss), 4),
-            "full_layers": full_layers}
+            "full_layers": full_layers, "params": params, "max_positions": positions,
+            **estimate(args.shape, params, config.num_hidden_layers, positions, variant["chunked"], full_layers)}
+
+
+def config_kwargs(shape: str, layers: int, tokens: int) -> tuple[str, dict]:
+    """(the transformers family, the config's keyword arguments) of a random-weight model of that shape."""
+    hidden, n_layers, heads, kv, intermediate, vocab = SHAPES[shape]
+    kwargs = {"hidden_size": hidden, "num_hidden_layers": layers or n_layers, "num_attention_heads": heads,
+              "num_key_value_heads": kv, "intermediate_size": intermediate, "vocab_size": vocab,
+              "max_position_embeddings": max(4096, tokens), "use_cache": False, **QWEN3.get(shape, {})}
+    return ("Qwen3" if shape in QWEN3 else "Qwen2"), kwargs
+
+
+def estimate(shape: str, params: int, layers: int, positions: int, chunked: bool, full_layers: int) -> dict:
+    """The planner's estimate of the same step (lora_memory.estimate_mb, LoRA in bf16, every linear adapted)."""
+    from types import SimpleNamespace
+
+    from lora_memory import CUDA_OVERHEAD_MB, estimate_mb
+
+    hidden, _, _, _, _, vocab = SHAPES[shape]
+    facts = SimpleNamespace(params_b=params / 1e9, n_layers=layers, hidden=hidden, vocab=vocab)
+    need = estimate_mb(facts, "bf16", positions, 1, RANK, chunked=chunked, full_layers=full_layers)
+    return {"estimate_mb": need, "estimate_allocated_mb": need - CUDA_OVERHEAD_MB}
 
 
 def free_cuda_mb() -> int | None:
