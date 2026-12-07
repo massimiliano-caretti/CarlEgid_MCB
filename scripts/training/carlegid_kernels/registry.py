@@ -49,6 +49,12 @@ KERNELS: dict[str, dict] = {
                                               "step leaves idle (peak 4671 -> 6967 MB), given back on OOM"},
 }
 
+# Kernels that do not exist here, and why they cannot be measured on this machine (docs/MODEL_COMPATIBILITY.md).
+NOT_BUILT: dict[str, str] = {
+    "geglu": "not measurable here: training is limited to Qwen3-1.7B, which uses SwiGLU (GeGLU is Gemma's "
+             "activation, a family outside that rule); the gemma model type gets no kernel patched",
+}
+
 
 def kept() -> list[str]:
     return [name for name in NAMES if KERNELS[name]["on"]]
