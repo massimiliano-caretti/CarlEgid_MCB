@@ -16,10 +16,17 @@ never the model's words about itself. What a path creates outside its own folder
 It writes chats, files and scheduled tasks, so it runs on a STAGING engine (it refuses the live one unless
 --allow-live), waits while someone chats on the live CarlEgid and reruns a path a live chat overlapped, never counting
 it (scripts/bench/live_chat_guard.py). Ctrl+C / SIGTERM records the runs done so far as <run>-partial; --dry-run reads
-the profile and the doctor and lists the paths, sending nothing.
+the profile and the doctor and lists the paths, sending nothing. Before any model runs, the engine is asked once
+whether it accepts the paths' folder as a chat's code folder: it opens no hidden folder, so a TMPDIR under
+~/.something stops the bench there (exit code 2), not after a model run.
+
+A run is one round of every area, interleaved. `--budget-min` starts no round when the mean round so far (the time
+waiting for live chats left out) would not end inside the budget. A run with fewer rounds than the plan's n is a
+PILOT: its id ends in "-pilot" and its summary says `complete: false`, so it is never read as the plan's result.
 
     CARLEGID_ENGINE=https://127.0.0.1:8783 CARLEGID_AUTHORITY=<staging>/data/tls/authority/authority.pem \
         python bench/latency/area_paths.py --model qwen3.5:4b --runs 20 [--areas computation,documents] [--plan v1]
+        [--budget-min 45]
 """
 
 from __future__ import annotations
@@ -221,6 +228,33 @@ def run_path(client: httpx.Client, name: str, model: str, folder: Path) -> dict:
         client.delete(f"{ENGINE}/api/conversations/{chat}")
 
 
+def folder_refused(client: httpx.Client, folder: Path) -> str:
+    """Why the engine refuses `folder` as a chat's code folder ("" = accepted), asked once before any model runs: the
+    engine opens no hidden folder (engine/coding/workspace/project.py), so a TMPDIR under ~/.something fails here."""
+    chat = client.post(f"{ENGINE}/api/conversations", json={"temporary": True}).json()["id"]
+    try:
+        probe = folder / "probe"
+        probe.mkdir(exist_ok=True)
+        answer = client.patch(f"{ENGINE}/api/conversations/{chat}", json={"code_folder": str(probe)})
+        return "" if answer.is_success else f"{answer.status_code} {answer.text[:300]}"
+    finally:
+        client.delete(f"{ENGINE}/api/conversations/{chat}")
+
+
+def round_fits(elapsed_s: float, rounds_done: int, budget_s: float) -> bool:
+    """Whether one more round (of every area) ends inside the budget, judged by the mean round so far (pure: tested).
+    No budget (0) always fits; the first round always runs (there is no mean yet)."""
+    if budget_s <= 0 or rounds_done == 0:
+        return True
+    return elapsed_s + elapsed_s / rounds_done <= budget_s
+
+
+def run_name(profile: object, model: str, done: int, planned: int, stamp: str, named: str = "") -> str:
+    """The ledger id of a run (`named` = --run): one with fewer rounds than its plan's n is a pilot (pure: tested)."""
+    name = named or f"{profile}-{model.replace(':', '-')}-{stamp}"
+    return name if done >= planned else f"{name}-pilot"
+
+
 def wilson(successes: int, n: int, z: float = 1.96) -> list[float]:
     if n == 0:
         return [0.0, 1.0]
@@ -241,16 +275,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="read the profile and the doctor, list the paths; "
                                                                "send nothing")
     parser.add_argument("--allow-live", action="store_true", help="run on the live engine (writes into its data)")
+    parser.add_argument("--budget-min", type=float, default=0.0, help="start no round past this many minutes")
     args = parser.parse_args(argv)
     if (problem := live_engine_problem(ENGINE)) and not args.allow_live:
         print(problem, file=sys.stderr)
         return 2
     plan = plans.load(PLANS[args.plan])
-    runs = args.runs or int(plan["sample"]["n"])
+    planned = int(plan["sample"]["n"])
+    runs = args.runs or planned
     names = args.areas.split(",") if args.areas else list(V1 if args.plan == "v1" else AREAS)
     rows: dict[str, list[dict]] = {}
     stop_on_sigterm()
-    guard, partial = NoGuard(), ""                 # the real guard starts after --dry-run
+    guard, partial, done, stopped = NoGuard(), "", 0, ""        # the real guard starts after --dry-run
+    began = time.monotonic()
     with tempfile.TemporaryDirectory() as folder, httpx.Client(verify=VERIFY, timeout=900) as client:
         features = client.get(f"{ENGINE}/api/features").json()
         skipped = gate(features, client.get(f"{ENGINE}/api/system/doctor", timeout=300).json(), names)
@@ -262,15 +299,23 @@ def main(argv: list[str] | None = None) -> int:
                               "requests": len(ran) * runs, "model_digest": model_digest(args.model) or "NOT INSTALLED",
                               "live_chats_now": len(live_chats())}, indent=1))
             return 0
+        if ran and (problem := folder_refused(client, Path(folder))):
+            print(f"the engine refuses the paths' folder {folder}: {problem} (set TMPDIR to a folder it accepts)",
+                  file=sys.stderr)
+            return 2
         guard = bench_guard(ENGINE)                # nothing to yield to with --allow-live on the live engine
         try:
             for _ in range(runs):
+                if not round_fits(time.monotonic() - began - _paused_s(guard), done, args.budget_min * 60):
+                    stopped = f"budget of {args.budget_min:g} min"
+                    break
                 for name in ran:                       # a path a live chat overlapped is discarded and run again
                     row = guard.measure(lambda: run_path(client, name, args.model, Path(folder)), httpx.HTTPError)
                     rows.setdefault(name, []).append(row)
                     print(name, row, flush=True)
+                done += 1
         except KeyboardInterrupt:
-            partial = "-partial"
+            partial, stopped = "-partial", "interrupted"
             print("stopped: recording the runs done so far", flush=True)
         finally:
             guard.close()
@@ -281,12 +326,19 @@ def main(argv: list[str] | None = None) -> int:
                for name, found in rows.items()}
     summary["_profile"] = {"profile": features.get("profile"), "not_run": skipped,
                            "live": guard.summary(), "stopped_early": bool(partial)}
+    summary["_run"] = {"runs_planned": planned, "runs_done": done, "complete": done >= planned,
+                       "stopped": stopped or None, "minutes": round((time.monotonic() - began) / 60, 1)}
     if rows:
-        ledger.record(PLANS[args.plan], (args.run or f"{features.get('profile')}-{args.model.replace(':', '-')}-"
-                      f"{time.strftime('%Y%m%d-%H%M')}") + partial, {"rows": rows, "summary": summary}, summary,
+        name = run_name(features.get("profile"), args.model, done, planned, time.strftime("%Y%m%d-%H%M"), args.run)
+        ledger.record(PLANS[args.plan], name + partial, {"rows": rows, "summary": summary}, summary,
                       {args.model: model_digest(args.model)})
     print(json.dumps(summary, indent=1))
     return 130 if partial else 0
+
+
+def _paused_s(guard) -> float:
+    """The seconds the guard waited for live chats so far (0 with no live app)."""
+    return float((guard.summary() or {}).get("paused_s") or 0.0)
 
 
 if __name__ == "__main__":
