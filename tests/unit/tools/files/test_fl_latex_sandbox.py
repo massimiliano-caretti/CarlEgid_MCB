@@ -8,6 +8,8 @@ Wave 2, F-L (engine/tools/files/documents.py): model-written TeX reached LuaLaTe
                     (\\csname, \\catcode, \\input, \\include, ^^ notation, luacode...) are refused before running
   create_document   the PDF step (pandoc + lualatex) runs in the same sandbox; a font name with TeX special
                     characters (it reaches the LaTeX template raw through -V mainfont) is never used
+  first compile     T20: a real Markdown -> PDF in an empty chat workspace with a system font builds the font cache
+                    there; the first and second compiles are timed and bounded (marked slow: --run-slow)
 """
 
 from __future__ import annotations
@@ -162,3 +164,71 @@ def test_a_font_name_with_tex_special_characters_is_never_used(monkeypatch):
     font, warning = asyncio.run(document_tools.resolve_font("DejaVu Serif}\\directlua{os.exit(1)}", "Fallback"))
     assert font == "Fallback" and warning
     assert asyncio.run(document_tools.resolve_font("TeX Gyre Pagella", "Fallback")) == ("TeX Gyre Pagella", None)
+
+
+def find_pandoc() -> Path | None:
+    """pandoc as create_document finds it (next to agent.python_executable): on PATH, next to this Python, or in a
+    sibling conda environment (the agent's own, when the engine runs in another one)."""
+    import glob
+    import sys
+
+    found = shutil.which("pandoc")
+    if found:
+        return Path(found)
+    here = Path(sys.executable).parent / "pandoc"
+    if here.is_file():
+        return here
+    env = Path(sys.executable).parents[1]
+    siblings = sorted(glob.glob(str(env.parent / "*" / "bin" / "pandoc"))) if env.parent.name == "envs" else []
+    return Path(siblings[0]) if siblings else None
+
+
+PANDOC = find_pandoc()
+# A fresh chat's first PDF builds luaotfload's font database in its own .texmf-var (HOME's cache is hidden by the
+# sandbox): measured in docs/research/2026-12-01-tools-formats-tex-first-compile.md; the bound keeps a slow first
+# compile visible without failing on a busy machine
+FIRST_COMPILE_BUDGET_S = 120
+
+
+def pdf_fonts(pdf: Path) -> str:
+    import subprocess
+
+    pdffonts = shutil.which("pdffonts")
+    if pdffonts is None:
+        return ""
+    return subprocess.run([pdffonts, str(pdf)], capture_output=True, text=True, timeout=60).stdout
+
+
+# slow: two full pandoc + lualatex runs (about 20 s) with timing bounds, so the default run neither grows by them nor
+# fails on a busy machine; run with --run-slow
+@pytest.mark.slow
+@pytest.mark.skipif(not (HAS_LUALATEX and CAN_SANDBOX and PANDOC), reason="needs lualatex, pandoc and a working "
+                    "bubblewrap")
+def test_markdown_to_pdf_with_a_system_font_first_compile_in_an_empty_workspace(services, monkeypatch):
+    import time
+
+    monkeypatch.setattr(services.settings.agent, "python_executable", PANDOC.parent / "python")
+    context = tool_context(services)
+    cache = context.workspace / document_tools.TEX_CACHE_FOLDER
+    assert not cache.exists()                                      # an empty workspace: no font cache yet
+    markdown = ("# Relazione\n\nTesto con accenti: perché, città, è.\n\n## Sezione\n\n- uno\n- due\n\n"
+                "| a | b |\n|---|---|\n| 1 | 2 |\n\n$E = mc^2$\n")
+    # a system font (fontconfig, /usr/share/fonts), not one of TeX Live's: read inside the sandbox, cached in the chat
+    arguments = {"markdown": markdown, "formats": ["pdf"], "body_font": "Liberation Serif",
+                 "heading_font": "DejaVu Sans", "title": "Prova"}
+    started = time.perf_counter()
+    first = asyncio.run(document_tools.CreateDocumentTool().run({**arguments, "filename": "first"}, context))
+    first_s = time.perf_counter() - started
+    assert first.ok, str(first)
+    pdf = context.workspace / "outputs" / "first.pdf"
+    assert pdf.stat().st_size > 1024 and pdf.read_bytes().startswith(b"%PDF")
+    assert cache.is_dir() and any(cache.rglob("*")), "the first compile builds the font cache in the workspace"
+    fonts = pdf_fonts(pdf)
+    if fonts:
+        assert "LiberationSerif" in fonts, fonts
+    started = time.perf_counter()
+    second = asyncio.run(document_tools.CreateDocumentTool().run({**arguments, "filename": "second"}, context))
+    second_s = time.perf_counter() - started
+    assert second.ok and (context.workspace / "outputs" / "second.pdf").stat().st_size > 1024
+    assert first_s < FIRST_COMPILE_BUDGET_S, f"first compile {first_s:.1f} s (font cache build)"
+    assert second_s < first_s + 5, f"second compile {second_s:.1f} s slower than the first {first_s:.1f} s"

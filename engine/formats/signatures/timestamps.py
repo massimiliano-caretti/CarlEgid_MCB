@@ -4,7 +4,9 @@ Time-stamps: RFC 3161 tokens and responses (.tsr / .tst), RFC 5544 TimeStampedDa
 
 verify_token():  a TimeStampToken (CMS SignedData of a TSTInfo): genTime, TSA, policy, serial, the message imprint
                  compared with the hash of the stamped bytes, the TSA's signature over the TSTInfo verified like any
-                 CMS signature (engine/formats/signatures/cms.py), the TSA certificate valid at genTime.
+                 CMS signature (engine/formats/signatures/cms.py), the TSA certificate valid at genTime. A token
+                 without the TSA certificate (requested without certReq) takes it from the local trust list when
+                 the list names that TSA (matched by issuer + serial or key identifier).
 read_tsr():      a .tsr (TimeStampResp: PKIStatusInfo + token, or the token alone); the stamped file is the given
                  content or the file next to it with the same name minus .tsr.
 read_tsd():      a .tsd: content (often a .p7m, then read as such) + one or more time-stamps; each later time-stamp
@@ -21,8 +23,8 @@ import email.policy
 from engine.formats.signatures import asn1
 from engine.formats.signatures.certs import TrustList
 from engine.formats.signatures.cms import (SIGNED_DATA, TIMESTAMPED_DATA, TST_INFO, CmsError, content_info, decode_container,
-                                   find_certificate, parse_signed_data, read_cms, sniff, strip_signature_suffixes,
-                                   verify_signer)
+                                   find_certificate, find_trusted_certificate, parse_signed_data, read_cms, sniff,
+                                   strip_signature_suffixes, verify_signer)
 from engine.formats.signatures.crypto import UnsupportedAlgorithm, algorithm_name, digest, digest_name
 from engine.formats.signatures.model import FAILED, NOT_CHECKED, OK, Check, Report, Timestamp
 
@@ -107,6 +109,12 @@ def verify_token(token: bytes, stamped: bytes | None, covers: str, trust: TrustL
         stamp.checks.append(Check("TSA signature value", FAILED, "the token carries no TSA signature: anyone could "
                                   "have written it", integrity=True))
     for signer in signed.signers[:1]:
+        if find_certificate(signer, signed.certificates) is None:
+            listed = find_trusted_certificate(signer, trust)
+            if listed is not None:
+                signed.certificates = [*signed.certificates, listed]
+                stamp.checks.append(Check("TSA certificate source", OK, "not in the token: taken from the local "
+                                          "trust list"))
         tsa = verify_signer(signed, signer, signed.content, "TSA", trust, tsa=True)
         for check in tsa.checks:
             if check.name == "certificate valid at signing time":
