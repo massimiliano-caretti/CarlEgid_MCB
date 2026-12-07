@@ -198,7 +198,7 @@ def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--download-url", default=DEFAULT_DOWNLOAD)
     parser.add_argument("--publisher", default="CarlEgid")
     parser.add_argument("--package-id", default="CarlEgid.CarlEgid")
-    parser.add_argument("--license", default="", help="an SPDX id (empty: 'Proprietary' for winget, none for Homebrew)")
+    parser.add_argument("--license", default="MIT", help="an SPDX id (the repository's LICENSE: MIT; empty: 'Proprietary' for winget, none for Homebrew)")
     parser.add_argument("--out", type=Path, default=ROOT / "dist" / "packaging")
     return parser.parse_args(argv)
 

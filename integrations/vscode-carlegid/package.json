@@ -4,7 +4,7 @@
   "description": "%extension.description%",
   "version": "1.627.0",
   "publisher": "carlegid",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": { "vscode": "^1.82.0" },
   "categories": ["Other", "Testing", "Linters"],
   "activationEvents": ["onStartupFinished", "onWebviewPanel:carlegid.chat", "onWebviewPanel:carlegid.run", "onWebviewPanel:carlegid.audio"],
