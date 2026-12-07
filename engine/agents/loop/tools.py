@@ -21,6 +21,7 @@ from engine.core.platform import agents_block, net_activity, net_block
 from engine.core.platform.processes import ProcessScope
 from engine.core.ids import new_id
 from engine.security.privacy.sensitive import tool_gate
+from engine.security.permissions import denial_memory
 from engine.security.permissions.permission_manager import RULE_ALLOW
 from engine.security.permissions.permission_rules import ASK, DENY
 from engine.tools.framework.access_guard import check_restricted_call
@@ -462,6 +463,12 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             return ToolResult.failure(
                 f"invalid arguments for {tool.name} ({type(exc).__name__}: {str(exc)[:200]}). Check the type of every "
                 "argument against the tool's parameters and repeat the call.", ERROR_INVALID_INPUT), False
+        # agent.denial_memory: a call targeting what the user denied earlier in this turn runs nothing and asks nothing
+        target_scope = plan.scope if plan is not None else ""
+        if (earlier := await denial_memory.refusal_for(tool, call["arguments"], self._ctx, paths and paths.impact,
+                                                       target_scope)):
+            rule_check.note(self, call, denial_memory.AUDIT_LABEL)
+            return ToolResult.failure(earlier), True
         # Summary and warning travel as separate msg() texts, so the interface can translate both
         pending = getattr(self._services.permissions, "pending_installs", None)
         installs = pending(self._ctx.conversation_id, tool.name, call["arguments"]) if callable(pending) else []
@@ -491,6 +498,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 chat_budget.paused(self, time.monotonic() - asked_at)
         rule_check.note(self, call, rule_check.audit_label(ruled, settled.get("by", ""), path_action, edit_mode))
         expired = settled.get("by") == "expired"         # nobody answered the dialog within its 10 minutes
+        if not allowed and settled.get("by") != "stopped":   # denied or unanswered: remembered for the rest of the turn
+            await denial_memory.remember(tool, call["arguments"], self._ctx, paths and paths.impact, target_scope, expired)
         if not allowed and installs:
             # live 2026-11-21: an unanswered pytest install was told "NOT approved ... unattended run", retried twice
             text = UNANSWERED_INSTALL if expired else INSTALL_REFUSAL

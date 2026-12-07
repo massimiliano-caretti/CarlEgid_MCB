@@ -245,10 +245,15 @@ async def guard_tool_call(tool: "Tool", arguments: dict, context: "ToolContext",
             # The normal dialog was skipped for the guard: nothing destructive after all, so ask it now
             services: PermissionsSandbox = context.services
             caution = services.guard.for_conversation(context.conversation_id).decision_for(tool.name, tool.group)
+            settled: dict = {}
             allowed = await permissions.request(
                 context.conversation_id, tool.name, arguments, tool.permission_summary(arguments), context.emit,
-                force_ask=True, always_ask=caution.always_ask, warning=caution.warning, destructive_checked=True)
+                force_ask=True, always_ask=caution.always_ask, warning=caution.warning, destructive_checked=True,
+                report=settled)
             if not allowed:
+                if settled.get("by") != "stopped":         # agent.denial_memory: not proposed again this turn
+                    from engine.security.permissions.denial_memory import remember
+                    await remember(tool, arguments, context, expired=settled.get("by") == "expired")
                 return ToolResult.failure("the user DENIED the permission for this action. Do not retry it: propose an alternative.")
         return None
     return await confirm_assessment(tool, arguments, context, assessment)
@@ -309,7 +314,9 @@ async def confirm_assessment(tool: "Tool", arguments: dict, context: "ToolContex
         while len(_confirmed) > 200:
             _confirmed.pop(next(iter(_confirmed)))
         return None
-    if outcome == "denied":
+    if outcome == "denied":                                    # agent.denial_memory: what it deletes, for the turn
+        from engine.security.permissions.denial_memory import remember
+        await remember(tool, arguments, context, deletes=approved_of(assessment).paths)
         return ToolResult.failure(REFUSED_DENIED.format(what=what))
     return ToolResult.failure(REFUSED_NOT_CONFIRMABLE.format(what=what))
 
