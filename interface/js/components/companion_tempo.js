@@ -1,6 +1,6 @@
 /**
- * Her pace, under her picture (the owner, 2026-11-17: "vorrei poter variare la velocità con cui parla la persona
- * sintetica"): a slider 0.5x-2x, 1x = her natural pace. The choice is the user's, kept by the engine
+ * The voice's pace, under the picture (the owner, 2026-11-17: a slider to vary the voice's speed): 0.5x-2x,
+ * 1x = the natural pace. The choice is the user's, kept by the engine
  * (GET / POST /api/speech/tempo, engine/assistant/speech/voice_tempo.py) and used from the next sentence she says,
  * her cloned voice included; a double click goes back to 1x.
  */

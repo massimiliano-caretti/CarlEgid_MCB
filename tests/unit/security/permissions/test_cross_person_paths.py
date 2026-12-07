@@ -1,5 +1,5 @@
 """
-F152: one synthetic person's tools never write another person's memory or identity. Her folder is refused through
+F152: no tool writes a legacy profile's memory or identity. Its folder is refused through
 every way of naming it: an absolute path, a relative one climbing out of the working folder, a nested subfolder and
 a link placed in the working folder, both when it lives under the data folder (Synthetic_Person/<user>/<person>) and
 when it is configured elsewhere (friend.data_dir); by the file tools (engine/coding/workspace/protected_paths.py)

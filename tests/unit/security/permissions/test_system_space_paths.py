@@ -1,6 +1,6 @@
 """
-CarlEgid's own chats (data/CARLEGID_SYSTEM/<user>/conversations, storage.chat_spaces) are protected as a synthetic
-person's folder is: the file tools and the coding turn's write scope (in `ask` mode too) refuse every way of naming it.
+CarlEgid's own chats (data/CARLEGID_SYSTEM/<user>/conversations, storage.chat_spaces) are protected as a legacy
+profile's folder is: the file tools and the coding turn's write scope (in `ask` mode too) refuse every way of naming it.
 """
 
 from __future__ import annotations

@@ -1,9 +1,9 @@
 """
-Who a chat talks with (chat spaces, storage.chat_spaces; the owner, 2026-11-21): CarlEgid, the system, or a synthetic
-person. Each interlocutor keeps its chats in a chat space of its own (engine/storage/chat_spaces.py):
+Who a chat talks with (chat spaces, storage.chat_spaces; the owner, 2026-11-21): CarlEgid, the system, or a legacy
+person profile. Each interlocutor keeps its chats in a chat space of its own (engine/storage/chat_spaces.py):
 
   "carlegid"            CarlEgid.SYSTEM: no person, no self, the agent on the loaded model (coding; VS Code always)
-  "person:<person id>"  a synthetic person: the account's own reference person (who answers its turns today)
+  "person:<person id>"  a legacy profile: the account's reference profile (person.json)
 
 The interfaces draw "<First>.<Last>:" before every message from these labels ("CarlEgid.SYSTEM:" for CarlEgid) and
 the user's own label (the account's username) before the user's messages; the model never writes them.

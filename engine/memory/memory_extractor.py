@@ -40,8 +40,8 @@ Dated plans (memory.plan_dates, engine/memory/plan_dates.py): the prompt asks ev
 plan written as a plan; an item that writes no date while a clause of the user's message dates the same thing in the
 future gets those dates written back, in its description and its content (a plan never becomes the present).
 
-The synthetic persons (memory.skip_persons_as_relations, memory.persons_rule; engine/memory/person_memories.py): the
-framework's and every user's persons are never saved as the user's friend, partner or relative, and "casa di X" never
+The profile names (memory.skip_persons_as_relations, memory.persons_rule; engine/memory/person_memories.py): the
+framework's and every user's profiles are never saved as the user's friend, partner or relative, and "casa di X" never
 turns the person X into a place (live 2026-11-06: "Partner name: <her friend>", "lunch near <a relative>").
 
 Residency: the extraction model runs only if it does not evict the loaded model
@@ -280,7 +280,7 @@ class MemoryExtractor:
                     continue
                 if getattr(self._settings, "skip_persons_as_relations", True):
                     why_not = persons_as_relations(item, user_text)
-                    if why_not:                      # a synthetic person: never someone of his life (person_memories)
+                    if why_not:                      # a profile's name: never someone of his life (person_memories)
                         logger.info("Long-term memory: item %r not saved (%s)", str(item.get("name") or "")[:60], why_not)
                         continue
                     for owner, field in home_place(item, user_text):

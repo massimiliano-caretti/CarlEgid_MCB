@@ -1,5 +1,5 @@
 """
-Talk about the person's own work, in a chat with a synthetic person: a conversation, never a coding task.
+Talk about the user's own work, in a personal chat: a conversation, never a coding task.
 
 Live 2026-11-22: in the owner's chat with his main person, a message that only told her what he was busy with (first
 person, present tense, "I am solving some problems with local AI for coding with LoRA...") had the strong code word

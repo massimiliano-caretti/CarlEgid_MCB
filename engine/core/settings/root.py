@@ -138,7 +138,7 @@ class ServerSettings:
     # (engine/security/auth/invites.py); false = as before (a code is optional). Sign-in is never affected
     registration_invites: bool = False
     # account_required (the owner, 2026-11-06): an account is needed to use CarlEgid from THIS computer too: the
-    # interface opens on the sign-in / sign-up dialog, then on the creation of the user's first synthetic person.
+    # interface opens on the sign-in / sign-up dialog.
     # False = the owner at his computer may use it without one (as before)
     account_required: bool = False
     max_parallel_turns: int = 3         # answers processed together (the others wait in a queue)

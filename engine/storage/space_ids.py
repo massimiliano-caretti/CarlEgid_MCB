@@ -3,7 +3,7 @@ The ids of the chat spaces (engine/storage/chat_spaces.py) and the registry of t
 
 Every interlocutor keeps its chats in a database of its own (the owner, 2026-11-21):
 
-    person:<person id>   a synthetic person's chats, in her folder (persons.layout(...).conversations_file)
+    person:<person id>   a legacy profile's chats, in its folder (persons.layout(...).conversations_file)
     carlegid:<user id>   CarlEgid's chats with one user (the system, not a person), persons.system_conversations_file
 
 The registry (framework table chat_spaces, main_migrations step 21) names the space of each chat that is not in the

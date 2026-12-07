@@ -55,7 +55,7 @@ ADD_SCHEMA = {
         "model": {"type": "string", "maxLength": 120,
                   "description": "The model that wrote the text, when the caller is not CarlEgid's own turn"},
         "author": {"type": "string", "maxLength": 120,
-                   "description": "Who writes (a synthetic person, an MCP client), recorded with the page"},
+                   "description": "Who writes (an agent, an MCP client), recorded with the page"},
     },
     "required": ["kind", "title", "text"],
 }

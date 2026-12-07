@@ -9,7 +9,7 @@
  * Calls to the engine (different port) never go through the service worker.
  */
 
-const CACHE_NAME = "carlegid-interface-v19";      // v19: no synthetic persons, only CarlEgid
+const CACHE_NAME = "carlegid-interface-v19";      // v19: only CarlEgid
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {

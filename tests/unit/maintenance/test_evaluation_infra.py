@@ -104,8 +104,8 @@ def test_the_committed_claims_are_all_backed_and_no_public_page_compares_without
     assert claims.unbacked_comparatives((page,)) == ["README.md:1: CarlEgid is faster than any other assistant."]
 
 
-def test_no_public_page_claims_experience_for_the_persons(tmp_path):
-    """L4.4: functional states only (docs/CLAIMS.md "Words for the synthetic persons")."""
+def test_no_public_page_claims_experience(tmp_path):
+    """L4.4: functional states only (docs/CLAIMS.md "Words for inner states")."""
     assert claims.experience_claims() == []
     page = tmp_path / "README.md"
     page.write_text("MainProfile has a mood variable.\nEva truly feels joy.\nPenelope è cosciente.\nA psychologically valid mind.\n")

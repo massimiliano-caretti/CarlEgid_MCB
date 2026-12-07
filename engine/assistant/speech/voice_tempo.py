@@ -1,6 +1,6 @@
 """
-How fast the synthetic person speaks, chosen by the listener (the owner, 2026-11-17: "vorrei poter variare la
-velocità con cui parla la persona sintetica").
+How fast the reading voice speaks, chosen by the listener (the owner, 2026-11-17: a slider to vary the voice's
+speed).
 
 One multiplier per user (1 = her natural pace), kept in data/voice_tempo.json and set from the slider of her window
 (interface/js/components/companion_tempo.js, GET / POST /api/speech/tempo). It applies on top of everything else

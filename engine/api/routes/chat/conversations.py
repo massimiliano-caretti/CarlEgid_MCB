@@ -81,8 +81,8 @@ class ConversationUpdate(BaseModel):
     documents_only: bool | None = None      # "Documents only" switch of the chat
     # The chat's own toolbox {"allow": [groups], "deny": [groups]} (I217 M4), on top of its project's; {} clears it
     toolbox: dict | None = None
-    # A group chat's synthetic persons (docs/GROUP_CHAT.md, friend.group_chat): the user's own person and her living
-    # friends; [] makes it an ordinary chat again
+    # A group chat's participants (docs/GROUP_CHAT.md, friend.group_chat): refused in CarlEgid; [] makes it an
+    # ordinary chat again
     participants: list[str] | None = None
 
 
@@ -197,7 +197,7 @@ async def update_conversation(conversation_id: str, body: ConversationUpdate, ac
             raise HTTPException(status_code=400, detail=msg("Permission rule not understood: {rules}", rules=str(exc))) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=msg("Unknown tool group: {groups}", groups=str(exc))) from exc
-    if body.participants:                     # group chats were the synthetic persons': CarlEgid has none
+    if body.participants:                     # CarlEgid has no group chats
         raise HTTPException(status_code=400, detail=msg("Group chats are not available in CarlEgid"))
     if body.pinned is not None and body.pinned != conversation["pinned"]:      # pinned or unpinned from its menu: on top
         from engine.storage.conversation_store import chat_order

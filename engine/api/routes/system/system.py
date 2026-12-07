@@ -72,8 +72,8 @@ async def features(services: SettingsView = Depends(get_services)):
 
 
 def _person_of(settings, access: Access) -> dict:
-    """The name the interface shows and the person behind it (the owner, 2026-11-06: whoever connects sees CarlEgid,
-    the framework; each user his own synthetic person once signed in)."""
+    """The name the interface shows (the owner, 2026-11-06: whoever connects sees CarlEgid) and the account's legacy
+    profile when one exists."""
     from engine.core import persons
 
     main = persons.main_of(settings.paths.data_dir, access.user_id)

@@ -8,7 +8,7 @@ from __future__ import annotations
 SCHEMA = """\
 # Conventions of this wiki
 
-This file is read by whoever writes here (CarlEgid, a synthetic person, an MCP client). Edit it freely: the
+This file is read by whoever writes here (CarlEgid, an MCP client). Edit it freely: the
 wiki never rewrites it.
 
 ## Layers

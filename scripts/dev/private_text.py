@@ -1,6 +1,6 @@
 """
 What of the persons' real lives would leave with the export (TODO_LIST R28.1; the owner, 2026-11-10: the corrections
-of the synthetic persons go to GitHub, their talks never do). sync_export --check-private sees the owner's name and
+go to GitHub, the talks never do). sync_export --check-private sees the owner's name and
 places (PRIVATE); this sees the rest:
 
   - a REAL LINE: any run of SHINGLE words (lower case, punctuation left out) of an exported text file that is also

@@ -21,7 +21,7 @@ PUBLIC_PAGES = (plans.ROOT / "README.md",)
 COMPARATIVE = re.compile(r"\b(?:faster than|slower than|better than|outperforms?|beats|state[- ]of[- ]the[- ]art|"
                          r"the (?:best|fastest|most accurate)|più veloce di|migliore di|il migliore)\b", re.IGNORECASE)
 LINK = re.compile(r"\]\((?P<path>[^)\s]+\.json)\)")
-# L4.4: a public page never claims experience, feeling or consciousness for the persons (docs/CLAIMS.md "Words")
+# L4.4: a public page never claims experience, feeling or consciousness (docs/CLAIMS.md "Words")
 EXPERIENCE = re.compile(r"\b(?:(?:is|are|truly|really)\s+(?:conscious|sentient|self-aware)|(?:truly|really|genuinely)\s+"
                         r"(?:feels?|suffers?|experiences?)|has\s+(?:real\s+)?feelings|real\s+emotions|conscious\s+"
                         r"(?:being|mind|machine)|psychologically\s+(?:valid|accurate|faithful)|è\s+cosciente|"

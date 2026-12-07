@@ -1,7 +1,7 @@
 """
 The persons of THIS installation that the code needs before it reads a card, never written in the code.
 
-A synthetic person (her name, surname, id, studies) belongs to her user, not to CarlEgid: she lives in her card,
+A legacy profile (name, surname, id, studies) belongs to its user, not to CarlEgid: it lives in its card,
 data/Synthetic_Person/<user>/<Name>_<date>/person.json. The first installations, though, wrote two person ids into
 their folders, logs, talk records and settings (the legacy layout, engine/core/persons.py: the default ids, the
 friend's old settings section named by her id). Those ids and the default cards are READ, at import, from local

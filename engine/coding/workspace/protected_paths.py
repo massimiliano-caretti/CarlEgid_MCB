@@ -45,8 +45,8 @@ def _inside(path: Path, root: Path | None) -> bool:
 def protected_roots(context: "ToolContext") -> list[tuple[str, Path]]:
     """
     (area, folder) pairs of CarlEgid itself: the installation folder, the data folder (which may live elsewhere) and
-    a synthetic person's own folder configured outside it (friend.data_dir): one person's tools never write another
-    person's memory or identity, wherever her folder lives.
+    a legacy profile folder configured outside it (friend.data_dir): no tool writes another profile's memory or
+    identity, wherever that folder lives.
     """
     from engine.core.settings import PROJECT_ROOT
 
