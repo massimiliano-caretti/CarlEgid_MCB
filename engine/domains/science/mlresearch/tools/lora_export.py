@@ -15,6 +15,9 @@ else the run's train.jsonl) before llama-quantize --imatrix, -ngl / threads from
 active_gpu_export): it waits for the fine-tuning's preemptible lease (owner away, a chat turn takes the VRAM back:
 training/lease_keeper.py on the export folder's gpu.json / lease.json). Without these arguments the plan, the command
 and the answer are the ones of before.
+
+FEAT-16: route `nvfp4` reaches no Ollama: the adapter merged in 16 bit, then <run>/export/nvfp4/, a compressed-tensors
+NVFP4 (weight-only) folder for vLLM (scripts/training/nvfp4_export.py, CPU); ollama is not needed on the PATH.
 """
 
 from __future__ import annotations
@@ -153,16 +156,19 @@ async def export(args: dict, context: ToolContext) -> ToolResult:
     if not run and plan.imatrix:
         short = await asyncio.to_thread(_disk_refusal, plan, context)          # the run would be refused: say it now
         plan.notes += [f"a run would be refused now: {short}"] if short else []
+    target = f"NVFP4 folder {plan.outputs.get('nvfp4')}" if plan.route == "nvfp4" else f"Ollama model {plan.name}"
     if not run:
-        return ToolResult(f"Export of {run_dir.name} planned ({plan.route} route, Ollama model {plan.name}, {estimate}). "
-                          f"Modelfile: {plan.outputs['modelfile']}. Commands:\n" + "\n".join(plan.command_lines())
+        where = "" if plan.route == "nvfp4" else f" Modelfile: {plan.outputs['modelfile']}."
+        return ToolResult(f"Export of {run_dir.name} planned ({plan.route} route, {target}, {estimate}).{where} "
+                          "Commands:\n" + "\n".join(plan.command_lines())
                           + "".join(f"\nNote: {note}" for note in plan.notes)
                           + "\nNothing ran: finetune_run export with run: true runs them (asks).",
                           structured=_structured(plan, False))
     name = await _launch(context, run_dir, _command(plan, run_dir, args, settings), plan)
     return ToolResult(f"Export of {run_dir.name} started as job {name} ({plan.route} route, {len(plan.commands)} steps, "
-                      f"{estimate}); it ends with `ollama create {plan.name}`. Progress: finetune_read status "
-                      f"handle={run_dir.name} (export), log: ml_train status name={name}.",
+                      f"{estimate}); it ends with "
+                      + (f"the {target}" if plan.route == "nvfp4" else f"`ollama create {plan.name}`")
+                      + f". Progress: finetune_read status handle={run_dir.name} (export), log: ml_train status name={name}.",
                       structured=_structured(plan, True, job=name))
 
 
@@ -194,7 +200,7 @@ async def _run_refusal(plan, context: ToolContext) -> str:
     exporting = await asyncio.to_thread(run_record.active_gpu_export, root)
     if exporting:
         return f"{exporting['handle']} is {exporting['status']} (one GPU job at a time)"
-    if shutil.which("ollama") is None:
+    if shutil.which("ollama") is None and plan.route != "nvfp4":
         return "ollama is not on the PATH"
     return _disk_refusal(plan, context)
 
@@ -224,7 +230,8 @@ async def _launch(context: ToolContext, run_dir: Path, command: list[str], plan=
     if gpu:
         _keep_gpu_lease(context, Path(plan.folder), process, run_dir.name)
     jobs = _jobs(context)
-    jobs[name] = {"run_dir": str(export_dir), "what": f"Ollama export of {run_dir.name}", "started": time.time(),
+    kind = "NVFP4" if plan is not None and plan.route == "nvfp4" else "Ollama"      # FEAT-16
+    jobs[name] = {"run_dir": str(export_dir), "what": f"{kind} export of {run_dir.name}", "started": time.time(),
                   "kind": "lora_export"}
     _save_jobs(context, jobs)
     return name

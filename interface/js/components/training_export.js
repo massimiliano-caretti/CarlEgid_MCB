@@ -5,7 +5,8 @@
  *   Source         the final adapter (default), the latest or best checkpoint, or any checkpoint by name, each with
  *                  its step, train / eval loss, size and time (GET /api/training/runs/{h}/checkpoints, read when the
  *                  dialog opens; without it only the final adapter is offered, as before)
- *   Route          the adapter on its Ollama base, or merged into the base as GGUF
+ *   Route          the adapter on its Ollama base, merged into the base as GGUF, or (FEAT-16) merged and quantized
+ *                  to NVFP4 for vLLM (a folder in the run, no Ollama model: Ollama base, name and GGUF options off)
  *   Quantisation   the types the installed llama-quantize lists (else the four of before), and the importance
  *                  matrix (merged route) over the run's training data or a local text file
  *   Plan / Run     "Plan the export" shows the plan (nothing runs); "Run the export" plans first, shows the plan in
@@ -43,7 +44,8 @@ export function sourceOptions(data) {
 
 /** The plan as the dialog shows it before a run. @param {any} plan */
 export function planSummary(plan) {
-  const lines = [t("Route: {route}, Ollama model {name}", { route: plan.route, name: plan.name })];
+  const lines = [plan.route === "nvfp4" ? t("Route: {route}, folder {folder}", { route: plan.route, folder: plan.outputs?.nvfp4 || "-" })
+    : t("Route: {route}, Ollama model {name}", { route: plan.route, name: plan.name })];
   if (plan.checkpoint) lines.push(t("From {name} (step {step})", { name: plan.checkpoint.name, step: plan.checkpoint.step ?? "-" }));
   if (typeof plan.disk_mb === "number") lines.push(t("Disk: about {gb} GB", { gb: (plan.disk_mb / 1024).toFixed(1) }));
   if (plan.ram_mb) lines.push(t("RAM for the merge: about {gb} GB", { gb: (plan.ram_mb / 1024).toFixed(1) }));
@@ -62,7 +64,8 @@ export function openExport(client, run) {
   const { body, footer, close } = openDialog(/** @type {any} */ ({ title: t("Export {run} into Ollama", { run: run.handle }), wide: true }));
   const source = el("select.training-input", { name: "checkpoint" }, [el("option", { value: "", text: t("Final adapter") })]);
   const route = el("select.training-input", { name: "route" }, [el("option", { value: "adapter", text: t("Adapter on its Ollama base") }),
-    el("option", { value: "merged", text: t("Merged into the base, as GGUF") })]);
+    el("option", { value: "merged", text: t("Merged into the base, as GGUF") }),
+    el("option", { value: "nvfp4", text: t("Merged, NVFP4 for vLLM (4-bit, no Ollama)") })]);
   const base = el("input.training-input", { placeholder: t("Ollama model of the same base weights"), spellcheck: false });
   const name = el("input.training-input", { placeholder: t("Name of the new Ollama model"), spellcheck: false });
   const quantize = el("select.training-input", { name: "quantize" }, [el("option", { value: "", text: "-" }), ...QUANTS.map((q) => el("option", { value: q, text: q }))]);
@@ -75,6 +78,7 @@ export function openExport(client, run) {
   let imatrixTypes = [];
   const sync = () => {
     const merged = route.value === "merged";
+    base.disabled = name.disabled = route.value === "nvfp4";
     quantize.disabled = !merged;
     imatrix.disabled = !merged || !imatrixTypes.length;
     calibration.disabled = calibrationFile.disabled = imatrix.disabled || !imatrix.checked;
@@ -95,7 +99,8 @@ export function openExport(client, run) {
   const request = (runIt) => {
     const merged = route.value === "merged";
     const withMatrix = merged && imatrix.checked && !imatrix.disabled;
-    return { route: route.value, ollama_base: base.value.trim() || null, name: name.value.trim() || null,
+    const ollama = route.value !== "nvfp4";
+    return { route: route.value, ollama_base: ollama ? base.value.trim() || null : null, name: ollama ? name.value.trim() || null : null,
       quantize: merged ? quantize.value || null : null, checkpoint: source.value || null, imatrix: withMatrix,
       calibration: withMatrix && calibration.value === "file" ? calibrationFile.value.trim() || null : null, run: runIt, confirm: runIt };
   };
@@ -108,7 +113,9 @@ export function openExport(client, run) {
     try { plan = await trainingApi.exportRun(client, run.handle, request(false)); } catch (error) { out.textContent = error.message; return; }
     show(plan);
     const summary = planSummary(plan).replaceAll("\n", " · ");
-    if (!await confirmDialog(t("Run the export?"), `${t("It converts the model and runs ollama create.")} ${summary}`, t("Run"))) return;
+    const what = plan.route === "nvfp4" ? t("It merges the model and writes an NVFP4 folder for vLLM (no Ollama model).")
+      : t("It converts the model and runs ollama create.");
+    if (!await confirmDialog(t("Run the export?"), `${what} ${summary}`, t("Run"))) return;
     try {
       show(await trainingApi.exportRun(client, run.handle, request(true)));
       showToast(t("Export started"));

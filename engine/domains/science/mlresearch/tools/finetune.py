@@ -114,7 +114,8 @@ RUN_SPECS = {
     "export": OperationSpec(
         "A finished run into Ollama: the Modelfile and the commands (adapter on its Ollama base, or merged into the "
         "base and converted to GGUF); run: true runs them, ending with ollama create (asks)", obj({
-            **HANDLE, "route": text("adapter (default) or merged", enum=["adapter", "merged"]),
+            **HANDLE, "route": text("adapter (default), merged (GGUF) or nvfp4 (merged, an NVFP4 folder for vLLM, no "
+                                    "Ollama model)", enum=["adapter", "merged", "nvfp4"]),
             "ollama_base": text("adapter route: the Ollama model built from the same base weights"),
             "name": text("Name of the new Ollama model"),
             "quantize": text("merged route: GGUF quantisation", enum=QUANTIZE_TYPES),

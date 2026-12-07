@@ -75,6 +75,21 @@ def test_export_with_run_asks_and_hands_the_job_to_a_background_shell(services, 
     assert jobs[result.structured["job"]]["kind"] == "lora_export"
 
 
+def test_an_nvfp4_export_needs_no_ollama(services, finished, shells, tmp_path, monkeypatch):
+    """FEAT-16: route nvfp4 plans the merge + nvfp4_export.py (no Modelfile) and runs without ollama on the PATH."""
+    monkeypatch.setattr("engine.domains.science.mlresearch.tools.lora_export.shutil.which", lambda name: None)
+    context, _ = _context(services, project_root=tmp_path)
+    planned = call({"operation": "export", "args": {"handle": finished.name, "route": "nvfp4"}}, context)
+    assert planned.ok and "NVFP4 folder" in planned.output and "Modelfile" not in planned.output
+    assert planned.structured["commands"][-1].endswith("--replace") and planned.structured["modelfile"] == ""
+    assert not (finished / "export" / "Modelfile").exists()
+    result = call({"operation": "export", "args": {"handle": finished.name, "route": "nvfp4", "run": True}}, context)
+    assert result.ok and result.structured["ran"] is True and "ollama create" not in result.output
+    assert "--route nvfp4" in shells[0][0]["command"] and "--ollama-base" not in shells[0][0]["command"]
+    jobs = json.loads((context.workspace / "ml_jobs.json").read_text())
+    assert jobs[result.structured["job"]]["what"].startswith("NVFP4 export")
+
+
 @pytest.mark.parametrize("change, reason", [
     ("no_adapter", "has no adapter yet"),
     ("no_ollama", "ollama is not on the PATH"),
