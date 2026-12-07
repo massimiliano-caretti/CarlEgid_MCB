@@ -10,6 +10,9 @@ keywords (colour and shape of A and B), every answer saved for reading.
 
     python scripts/bench/frame_labels_ab.py --model qwen3-vl:8b --scenes 10 --out <file.json>
 
+Pre-registered plan: eval/plans/f061-frame-labels.yaml (the run refuses to start without it; the result stores its
+digest and the plan's decision: ON only with on_better >= 1 and on_worse == 0).
+
 Uses Ollama at 127.0.0.1:11434 as CarlEgid does (an installed model, nothing downloaded); run it inside the GPU lock
 and never while someone chats on the live CarlEgid (it stops when a chat starts: --live-check).
 """
@@ -20,6 +23,7 @@ import argparse
 import asyncio
 import io
 import json
+import math
 import re
 import ssl
 import sys
@@ -35,9 +39,11 @@ sys.path.insert(0, str(ROOT))
 from PIL import Image, ImageDraw  # noqa: E402
 
 from engine.llm.context.context_builder import ContextBuilder  # noqa: E402
+from engine.maintenance.evaluation.plans import digest, load  # noqa: E402
 from engine.storage.camera_frames import (CAMERA_ORIGIN, THUMBNAIL_QUALITY, _encode_jpeg,  # noqa: E402
                                           frame_labels, prepare_frame)
 
+PLAN = "f061-frame-labels"                  # eval/plans/f061-frame-labels.yaml, written before the run
 OLLAMA = "http://127.0.0.1:11434"
 LIVE = ("https://127.0.0.1:8780", "http://127.0.0.1:8780")
 COLOURS = {"red": (220, 30, 30), "blue": (30, 70, 220), "green": (30, 160, 60), "yellow": (240, 210, 20),
@@ -137,6 +143,24 @@ def grade(kind: str, answer: str, earlier: tuple[str, str], now: tuple[str, str]
     return has_now and has_earlier and text.find(earlier[0]) < text.find(now[0])
 
 
+def mcnemar_p(better: int, worse: int) -> float:
+    """Exact two-sided McNemar p-value on the discordant units (1.0 with none)."""
+    n = better + worse
+    if n == 0:
+        return 1.0
+    return min(1.0, 2 * sum(math.comb(n, k) for k in range(min(better, worse) + 1)) / 2 ** n)
+
+
+def decide(plan: dict, better: int, worse: int) -> dict:
+    """The plan's pre-set rule (eval/plans/f061-frame-labels.yaml frozen.decision), with McNemar's p for the record."""
+    limits = plan["thresholds"]
+    failed = [clause for clause, ok in (("on_better >= %d" % limits["min_on_better"], better >= limits["min_on_better"]),
+                                        ("on_worse <= %d" % limits["max_on_worse"], worse <= limits["max_on_worse"]))
+              if not ok]
+    return {"mcnemar_p": round(mcnemar_p(better, worse), 4), "decision": "ON" if not failed else "OFF",
+            "failed": failed}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     parser.add_argument("--model", default="qwen3-vl:8b")
@@ -144,6 +168,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--live-check", action="store_true", help="stop when a chat starts on the live CarlEgid")
     args = parser.parse_args()
+    plan = load(PLAN)                           # rule R1: no pre-registered plan, no run (PlanError)
     results = []
     with tempfile.TemporaryDirectory() as folder:
         for index, (earlier, now) in enumerate(SCENES[:args.scenes], 1):
@@ -152,7 +177,8 @@ def main() -> int:
                 for arm in ("off", "on"):
                     if args.live_check and live_chats():
                         print("a chat started on the live CarlEgid: stopped", file=sys.stderr)
-                        args.out.write_text(json.dumps({"stopped": True, "results": results}, indent=1))
+                        args.out.write_text(json.dumps({"stopped": True, "plan": PLAN, "plan_digest": digest(plan),
+                                                         "results": results}, indent=1))
                         return 2
                     msgs = asyncio.run(messages(history(index, earlier_att, now_att, earlier, question), arm == "on"))
                     answer, seconds = ask(args.model, msgs)
@@ -170,7 +196,9 @@ def main() -> int:
         pairs.setdefault((row["scene"], row["question"]), {})[row["arm"]] = row["ok"]
     summary["on_better"] = sum(1 for p in pairs.values() if p.get("on") and not p.get("off"))
     summary["on_worse"] = sum(1 for p in pairs.values() if p.get("off") and not p.get("on"))
-    args.out.write_text(json.dumps({"model": args.model, "summary": summary, "results": results}, indent=1))
+    summary.update(decide(plan, summary["on_better"], summary["on_worse"]))
+    args.out.write_text(json.dumps({"model": args.model, "plan": PLAN, "plan_digest": digest(plan),
+                                    "summary": summary, "results": results}, indent=1))
     print(json.dumps(summary))
     return 0
 

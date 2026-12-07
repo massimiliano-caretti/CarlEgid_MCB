@@ -47,6 +47,20 @@ live chat:
 Switch it on only if `on_better` > 0 and `on_worse` == 0 (summary printed at the end). Until then the setting stays
 off (eval/off_status.yaml: waiting for its A/B).
 
+**Update 2026-12-07: the ages of the earlier frames, the plan.** With live commentary the frames come seconds apart, so
+"the latest of them taken a few seconds before" said little. The line of now names the age of each earlier frame, the
+latest 4 (`MAX_LISTED_AGES`) newest first, in short exact units (`frame_age`: "8 s", "1 min 20 s", "25 min",
+"2 h 5 min"), e.g. `[Camera frame of now, taken at 12:04:31: this is what the camera shows now; the frames in earlier
+messages are older, taken 8 s, 20 s and 28 s before this one.]`, and counts the rest ("the latest 4 taken ...,
+3 more before them"). The earlier frames' lines are unchanged (no age: they never change, the prefix cache holds);
+only the newest line, rewritten at every turn anyway, carries the ages. In the A/B's 2-frame scenes it reads "the
+frame in an earlier message is older, taken 1 min 42 s before this one". The lines stay in English with 24 h times,
+like every other model-facing note of the history (the reply's language comes from the system prompt's answer
+rules). Off, the history is byte-identical to a builder with no labeler (test with camera and screen frames, a
+thumbnail, a kept frame and a message without a frame). The A/B is pre-registered in
+`eval/plans/f061-frame-labels.yaml` (not run): the script now refuses to run without it, stores its digest and
+prints the plan's decision with the exact McNemar p-value for the record.
+
 ## F067: the length a generated video reports, interrupted runs
 
 **Before.** `generate_video` told `(frames - 1) / fps` from the frames asked (49 frames -> "2.0 s"); the MP4 was never

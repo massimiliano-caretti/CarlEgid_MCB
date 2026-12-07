@@ -7,13 +7,16 @@ never changes when newer frames arrive (prefix cache); off = the history rendere
 from __future__ import annotations
 
 import asyncio
+import json
+from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 from PIL import Image
 
 from engine.llm.context.context_builder import ContextBuilder
-from engine.storage.camera_frames import (CAMERA_KEPT_ORIGIN, CAMERA_ORIGIN, frame_identity, frame_labels,
-                                          save_camera_frame)
+from engine.storage.camera_frames import (CAMERA_KEPT_ORIGIN, CAMERA_ORIGIN, CAMERA_THUMB_ORIGIN, MAX_LISTED_AGES,
+                                          frame_age, frame_identity, frame_labels, save_camera_frame)
 
 
 def frame(attachment_id: str, name: str, origin: str = CAMERA_ORIGIN, path: str = "") -> dict:
@@ -38,8 +41,8 @@ def test_latest_frame_is_now_and_earlier_frames_keep_their_line():
     second = user(3, frame("b", "camera_20261201_140512.jpg"))
     reply = {"seq": 2, "role": "assistant", "content": "a cup"}
     labels = frame_labels([first, reply, second])
-    assert labels["b"] == ("[Camera frame of now, taken at 14:05:12: this is what the camera shows now; the frames in "
-                           "earlier messages are older (the latest of them taken 3 minutes before this one).]")
+    assert labels["b"] == ("[Camera frame of now, taken at 14:05:12: this is what the camera shows now; the frame in "
+                           "an earlier message is older, taken 3 min 2 s before this one.]")
     assert labels["a"] == ("[Earlier camera frame, taken at 14:02:10, reduced to a thumbnail: not what the camera "
                            "shows now.]")
     third = user(5, frame("c", "screen_20261201_141000.jpg", origin=CAMERA_KEPT_ORIGIN))
@@ -60,6 +63,40 @@ def test_a_message_without_a_frame_leaves_no_frame_of_now():
 def test_first_frame_has_no_gap_line():
     labels = frame_labels([user(1, frame("a", "camera_20261201_140210.jpg"))])
     assert labels["a"] == "[Camera frame of now, taken at 14:02:10: this is what the camera shows now.]"
+
+
+def test_frame_age_is_exact_for_frames_seconds_apart():
+    assert [frame_age(timedelta(seconds=s)) for s in (0, 8, 59, 60, 80, 599, 600, 3599, 3600, 7500, 86400 * 3)] == \
+        ["0 s", "8 s", "59 s", "1 min", "1 min 20 s", "9 min 59 s", "10 min", "59 min", "1 h", "2 h 5 min", "3 days"]
+    assert frame_age(timedelta(seconds=-5)) == "0 s"
+
+
+def test_the_frame_of_now_names_the_ages_of_the_earlier_ones():
+    # live commentary: a camera frame every few seconds, then a shared-screen frame
+    names = ["camera_20261201_120403.jpg", "camera_20261201_120411.jpg", "screen_20261201_120423.jpg"]
+    history = [user(i, frame(str(i), name)) for i, name in enumerate(names)] + \
+        [user(9, frame("now", "camera_20261201_120431.jpg"))]
+    labels = frame_labels(history)
+    assert labels["now"] == ("[Camera frame of now, taken at 12:04:31: this is what the camera shows now; the frames "
+                             "in earlier messages are older, taken 8 s, 20 s and 28 s before this one.]")
+    assert labels["0"] == ("[Earlier camera frame, taken at 12:04:03, reduced to a thumbnail: not what the camera "
+                           "shows now.]")                       # no age: its line never changes (prefix cache)
+    assert labels["2"].startswith("[Earlier screen frame, taken at 12:04:23")
+
+
+def test_only_the_latest_earlier_ages_are_listed():
+    history = [user(i, frame(str(i), f"camera_20261201_1200{i:02d}.jpg")) for i in range(7)] + \
+        [user(9, frame("now", "camera_20261201_120100.jpg"))]
+    assert frame_labels(history)["now"] == (
+        "[Camera frame of now, taken at 12:01:00: this is what the camera shows now; the frames in earlier messages "
+        "are older, the latest 4 taken 54 s, 55 s, 56 s and 57 s before this one, 3 more before them.]")
+    assert MAX_LISTED_AGES == 4
+
+
+def test_an_earlier_frame_after_now_gets_no_age():
+    """A clock set back between two frames: no negative age, the line says only what is now."""
+    history = [user(1, frame("a", "camera_20261201_140510.jpg")), user(2, frame("b", "camera_20261201_140210.jpg"))]
+    assert frame_labels(history)["b"] == "[Camera frame of now, taken at 14:02:10: this is what the camera shows now.]"
 
 
 def _jpeg(tmp_path, name: str) -> str:
@@ -107,3 +144,40 @@ def test_container_labeler_reads_the_setting_at_every_build():
     assert labeler(history) == {}
     services.settings.interface.camera_frame_labels = True       # switched on in Settings: no restart needed
     assert "frame of now" in labeler(history)["a"]
+
+
+def test_off_the_prompt_is_byte_identical_to_a_builder_without_labels(tmp_path):
+    """
+    The setting off (its default, in the code and in config/settings.yaml): every message the model reads is byte for
+    byte the one a builder with no labeler at all renders (the prompt of before F061), on a history with camera and
+    screen frames, a thumbnail, a kept frame, a message without a frame and an answer.
+    """
+    import yaml
+
+    from engine.app.container import _frame_labeler
+    from engine.core.settings.root import InterfaceSettings
+
+    defaults = yaml.safe_load((Path(__file__).resolve().parents[3] / "config" / "settings.yaml").read_text("utf-8"))
+    assert defaults["interface"]["camera_frame_labels"] is False and InterfaceSettings().camera_frame_labels is False
+    shot = lambda i, name, origin=CAMERA_ORIGIN: frame(str(i), name, origin, _jpeg(tmp_path, name))  # noqa: E731
+    history = [
+        {**user(1, shot(1, "camera_20261201_120403.jpg", CAMERA_THUMB_ORIGIN)), "created_at": "2026-12-01T11:04:03Z"},
+        {"seq": 2, "role": "assistant", "content": "a cup", "created_at": "2026-12-01T11:04:05Z"},
+        user(3, shot(3, "screen_20261201_120423.jpg", CAMERA_KEPT_ORIGIN), text="and the screen?"),
+        user(4, text="thanks"),
+        user(5, shot(5, "camera_20261201_120431.jpg"), shot(6, "screen_20261201_120431__1.jpg")),
+    ]
+    model = SimpleNamespace(name="vision", has_vision=True, has_tools=True, context_length=8192, whole_cache=False)
+    settings = SimpleNamespace(interface=InterfaceSettings())
+
+    def rendered(labeler) -> str:
+        builder = ContextBuilder(8192)
+        builder.frame_labeler = labeler
+        split = asyncio.run(builder.convert_and_split([dict(m) for m in history], model, 6000, state_key="t"))
+        return json.dumps(split.kept, sort_keys=True)
+
+    before = rendered(None)
+    assert rendered(_frame_labeler(lambda: settings)) == before                   # off: not one byte differs
+    settings.interface.camera_frame_labels = True
+    on = rendered(_frame_labeler(lambda: settings))
+    assert on != before and "Camera frame of now, taken at 12:04:31" in on and "taken 8 s and 28 s before" in on

@@ -2804,7 +2804,9 @@ interface:
   camera_highlight_boxes: false        # "which one / where" questions on a camera/screen frame: the vision model draws
                                        # boxes over the frozen frame (one more vision call; per-user switch in Settings)
   camera_frame_labels: false           # a line per camera/screen frame in the history: the latest message's frame is
-                                       # "of now" (its time), earlier ones "earlier" (time, thumbnail); false = no line
+                                       # "of now" (its time, how old the earlier ones are: "taken 8 s, 20 s before"),
+                                       # earlier ones "earlier" (time, thumbnail); false = no line, prompt as before.
+                                       # Off until the A/B of eval/plans/f061-frame-labels.yaml
   first_run_wizard: true               # model guide opens by itself for the owner only while NO chat model is installed
                                        # (proposes models + `ollama pull` commands to copy; never downloads anything)
   memory_clock: true                   # chat bar: minutes the model stays loaded + chat warm/cold (read-only, never loads)
