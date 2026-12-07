@@ -81,7 +81,7 @@ def test_the_route_gives_accounts_and_prices_to_the_owner_only(isolated_settings
         assert client.get("/api/stats?days=7").json()["per_user"] == []
         network = TestClient(client.app, client=("192.168.1.30", 50000))
         client.post("/api/auth/register", json={"username": "admin1", "password": "password123"})  # the first: admin
-        response = client.post("/api/auth/register", json={"username": "bruno", "password": "password123"})
+        response = client.post("/api/auth/register", json={"username": "member1", "password": "password123"})
         assert response.status_code == 200, response.text
         headers = {"Authorization": f"Bearer {response.json()['token']}"}
         other = network.get("/api/stats?scope=all", headers=headers).json()
@@ -239,7 +239,7 @@ def test_the_owner_sets_the_prices_and_the_figures_follow(isolated_settings):
         assert client.get("/api/stats?days=7&scope=all").json()["totals"]["cost"] is None
 
         client.post("/api/auth/register", json={"username": "admin1", "password": "password123"})  # the first: admin
-        response = client.post("/api/auth/register", json={"username": "bruno", "password": "password123"})
+        response = client.post("/api/auth/register", json={"username": "member1", "password": "password123"})
         network = TestClient(client.app, client=("192.168.1.30", 50000))
         headers = {"Authorization": f"Bearer {response.json()['token']}"}
         assert network.get("/api/stats/prices", headers=headers).status_code == 403
