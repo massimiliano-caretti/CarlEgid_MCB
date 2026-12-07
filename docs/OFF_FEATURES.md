@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**386 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 22 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
+**387 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 23 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
 
 ## server
 
@@ -178,6 +178,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `telemetry.enabled` | `false` | traces + metrics of the turns (no message text) to otlp_endpoint; needs the opentelemetry-sdk package (never installed by CarlEgid) | opt-in by design | metadata of the turns (no text) leaves this computer to the owner's collector; needs opentelemetry-sdk |  |
 | `telemetry.include_arguments` | `false` | tool spans carry the arguments (secrets masked, cut; never in a confidential chat) | opt-in by design | tool arguments (masked) leave this computer; never in a confidential chat |  |
+| `telemetry.prometheus` | `false` | GET /metrics: the same metrics for a Prometheus scraper (text format 0.0.4); owner only (this computer, or an admin account's token); off = 404 | opt-in by design | GET /metrics for the owner's Prometheus scraper (turn metrics, no text); owner only |  |
 
 ## knowledge
 

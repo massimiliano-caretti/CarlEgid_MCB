@@ -131,6 +131,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.cache_cleanup:router"),         # the Cache cleanup page (UNS-25)
     ("browser", "engine.api.routes.integrations.browser_pane:router"),  # the browser pane beside the chat (UNS-26)
     ("core", "engine.api.routes.chat.agent_map:router"),              # the chat's agents map (AGM-1)
+    ("core", "engine.api.routes.system.metrics:router"),               # GET /metrics for Prometheus (off: 404)
 )
 
 

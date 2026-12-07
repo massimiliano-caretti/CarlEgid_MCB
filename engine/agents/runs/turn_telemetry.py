@@ -11,7 +11,9 @@ it ends, and finish() sends the whole tree when the turn is over.
 No message text, no tool output and, by default, no argument leaves the computer; telemetry.include_arguments adds a
 tool call's arguments with secrets masked, the home folder as "~" and cut to MAX_ARGUMENT_CHARS, never in a chat
 marked confidential. The chat appears only as a hash. The metrics (turn duration, time to first token, tokens/s,
-tool errors) are recorded at the same points. start(...) returns None when the export is off: nothing is attached.
+tool errors) are recorded at the same points, into the metric store the Prometheus endpoint reads too (GET /metrics,
+telemetry.prometheus): with only that on, no span is built and only the metrics are recorded. start(...) returns None
+when both are off: nothing is attached.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from typing import Any
 
 from engine.core import telemetry
 from engine.core.service_views import SettingsView
-from engine.core.telemetry.otlp_exporter import FIRST_TOKEN, TOKENS_PER_S, TOOL_ERRORS, TURN_DURATION
+from engine.core.telemetry.metric_store import FIRST_TOKEN, TOKENS_PER_S, TOOL_ERRORS, TURN_DURATION
 from engine.core.telemetry.otlp import KIND_CLIENT, SpanRecord
 
 logger = logging.getLogger(__name__)
@@ -35,14 +37,14 @@ ERROR_OUTCOMES = {"error"}
 
 
 def start(services: SettingsView, tool_context: Any, model_name: str, coding: bool) -> "TurnTelemetry | None":
-    """The observer of this turn, or None when the export is off (the only cost of a turn then)."""
-    exporter = telemetry.exporter()
+    """The observer of this turn, or None when the export and the metrics are off (the only cost of a turn then)."""
+    exporter, store = telemetry.exporter(), telemetry.metrics()
     from engine.storage.temporary_chat import keeps_nothing
-    if exporter is None or keeps_nothing():             # a temporary chat's turn is never exported
+    if (exporter is None and store is None) or keeps_nothing():     # a temporary chat's turn is never recorded
         return None
     config = getattr(getattr(services, "settings", None), "telemetry", None)
     return TurnTelemetry(exporter, tool_context, model_name, coding,
-                         include_arguments=bool(getattr(config, "include_arguments", False)))
+                         include_arguments=bool(getattr(config, "include_arguments", False)), metrics=store)
 
 
 def redacted_arguments(arguments: Any, home: str | None = None) -> str:
@@ -70,16 +72,19 @@ def _tokens_per_s(summary: dict) -> float | None:
 
 
 class TurnTelemetry:
-    """Observer of one turn's trace (on_trace_call / on_trace_tool / on_trace_event): spans and metrics."""
+    """Observer of one turn's trace (on_trace_call / on_trace_tool / on_trace_event): spans (exporter given) and
+    metrics (into `metrics`, else the exporter's store)."""
 
-    def __init__(self, exporter: Any, tool_context: Any, model_name: str, coding: bool, include_arguments: bool = False):
+    def __init__(self, exporter: Any, tool_context: Any, model_name: str, coding: bool, include_arguments: bool = False,
+                 metrics: Any = None):
         self._exporter = exporter
+        self._metrics = metrics if metrics is not None else exporter.metrics
         self._context = tool_context
         self._model = model_name
         self._coding = coding
         self._include_arguments = include_arguments
-        self.trace_id = exporter.trace_id()
-        self.root_id = exporter.span_id()
+        self.trace_id = exporter.trace_id() if exporter is not None else ""
+        self.root_id = exporter.span_id() if exporter is not None else ""
         self.spans: list[SpanRecord] = []
         self._last_step: str = ""                   # the span of the step whose tool calls run now
         self._totals = {"input": 0, "output": 0, "calls": 0, "tools": 0}
@@ -92,6 +97,10 @@ class TurnTelemetry:
         model = str(summary.get("model") or self._model)
         kind = str(summary.get("kind") or "step")
         speed = _tokens_per_s(summary)
+        self._metrics.observe(FIRST_TOKEN, summary.get("first_token_s"), model=model)
+        self._metrics.observe(TOKENS_PER_S, speed, model=model)
+        if self._exporter is None:                      # metrics only (GET /metrics): no span
+            return
         span = SpanRecord(f"chat {model}", self.trace_id, self._exporter.span_id(), end - int(wall * 1e9), end,
                           parent_id=self.root_id, kind=KIND_CLIENT, error=str(summary.get("error") or ""),
                           attributes={
@@ -109,13 +118,15 @@ class TurnTelemetry:
         self._totals["input"] += int(summary.get("prompt_eval_count") or 0)
         self._totals["output"] += int(summary.get("eval_count") or 0)
         self._totals["calls"] += 1
-        self._exporter.observe(FIRST_TOKEN, summary.get("first_token_s"), model=model)
-        self._exporter.observe(TOKENS_PER_S, speed, model=model)
 
     def on_trace_tool(self, record: dict) -> None:
         end = time.time_ns()
         name = str(record.get("name") or "")
         ok, denied = bool(record.get("ok")), bool(record.get("denied"))
+        if not ok:
+            self._metrics.count(TOOL_ERRORS, tool=name, denied=denied)
+        if self._exporter is None:
+            return
         attributes: dict[str, Any] = {"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": name,
                                       "carlegid.tool.ok": ok, "carlegid.tool.denied": denied,
                                       "carlegid.tool.output_chars": record.get("output_chars")}
@@ -129,8 +140,6 @@ class TurnTelemetry:
                                      end - int(duration * 1e9), end, parent_id=self._last_step or self.root_id,
                                      attributes=attributes, error="" if ok else ("denied" if denied else "failed")))
         self._totals["tools"] += 1
-        if not ok:
-            self._exporter.count(TOOL_ERRORS, tool=name, denied=denied)
 
     def on_trace_event(self, kind: str, text: str, problem: bool, data: dict) -> None:
         """Events stay in the turn trace and the run page (their text may quote the chat)."""
@@ -143,6 +152,9 @@ class TurnTelemetry:
         self._finished = True
         end = time.time_ns()
         outcome = str(outcome or "")
+        self._metrics.observe(TURN_DURATION, duration_s, model=self._model, outcome=outcome)
+        if self._exporter is None:
+            return
         root = SpanRecord("chat_turn", self.trace_id, self.root_id, end - int(max(0.0, duration_s) * 1e9), end,
                           error=outcome if outcome in ERROR_OUTCOMES else "",
                           attributes={"gen_ai.request.model": self._model, "carlegid.coding": bool(self._coding),
@@ -151,7 +163,6 @@ class TurnTelemetry:
                                       "carlegid.tool_calls": self._totals["tools"],
                                       "gen_ai.usage.input_tokens": self._totals["input"],
                                       "gen_ai.usage.output_tokens": self._totals["output"]})
-        self._exporter.observe(TURN_DURATION, duration_s, model=self._model, outcome=outcome)
         try:
             self._exporter.submit([root, *self.spans])
         except Exception as exc:                        # telemetry never breaks a turn
