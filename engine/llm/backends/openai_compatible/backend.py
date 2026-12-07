@@ -23,6 +23,10 @@ UNS-27: an endpoint whose `provider` is "anthropic" speaks Anthropic's Messages 
 POST /messages, its SSE events, its paginated model list with context windows and output caps); the panel's
 connections (providers.py) are owner-only endpoints with a fixed address, read again live (reload) when the panel
 switches one on or off.
+
+C1a: a colibrì server on this computer (colibri.py, an endpoint with local_gpu): a loopback address only, its health
+read before its model list (a server that is down lists nothing), its requests under the GPU coordinator's shared use,
+and no confidential-chat dialog (nothing leaves the computer).
 """
 
 from __future__ import annotations
@@ -34,11 +38,12 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 
 import httpx
 
+from engine.core.i18n import msg
 from engine.core.platform.http_client import make_client, retry_after_s, retry_safe
 from engine.core.platform.network import credential_url_problem
 from engine.core.service_views import ModelAccess
 from engine.llm.backends.openai_compatible import anthropic_wire as anthropic
-from engine.llm.backends.openai_compatible import errors
+from engine.llm.backends.openai_compatible import colibri, errors
 from engine.llm.backends.openai_compatible.endpoints import (ANTHROPIC, PROVIDER, REMOTE_SOURCE, Endpoint, endpoints,
                                                              model_name, split_name)
 from engine.llm.backends.openai_compatible.wire import (StreamMapper, answer_message, listed_models, normalised_chunk,
@@ -75,6 +80,7 @@ class OpenAICompatibleBackend:
         self._caps: dict[str, dict[str, int]] = {}          # endpoint -> model -> listed output cap (Anthropic)
         self._thinking = anthropic.ThinkingBlocks()         # the provider's signed thinking of each tool step
         self.errors: dict[str, str] = {}                    # endpoint -> why its model list was not read
+        self.reachable: dict[str, bool] = {}                # local_gpu endpoint -> its GET /health answered (colibri.py)
 
     def reload(self, section: Any) -> None:
         """The endpoints read again (the panel switched a connection on or off); the lists of the others are kept."""
@@ -83,6 +89,7 @@ class OpenAICompatibleBackend:
             self._listed.pop(name, None)
             self._caps.pop(name, None)
             self.errors.pop(name, None)
+            self.reachable.pop(name, None)
 
     # ------------------------------------------------------------------ names and rules
     @property
@@ -115,14 +122,23 @@ class OpenAICompatibleBackend:
         found = self._resolve(model)
         return bool(found and found[0].owner_only)
 
+    def uses_local_gpu(self, model: str) -> bool:
+        """A server on this computer holding its own GPU / RAM (colibri.py): nothing leaves the computer."""
+        found = self._resolve(model)
+        return bool(found and found[0].local_gpu)
+
+    stays_local = uses_local_gpu
+
     def _secrets(self, entry: Endpoint) -> tuple[str, str]:
         try:
             base_url, key = self._credentials(entry.name)
         except Exception as exc:                            # an unreadable secret: as not stored
             logger.warning("Secret of remote endpoint %s not read: %s", entry.name, exc)
             base_url, key = "", ""
-        if entry.owner_only:                                # a panel connection: its address is fixed
+        if entry.owner_only or entry.local_gpu:             # a panel connection, colibrì: its address is fixed
             base_url = entry.base_url
+        if entry.local_gpu:
+            key = colibri.env_key(entry) or key             # remote_models.colibri.api_key_env first
         return (str(base_url or entry.base_url or "").strip().rstrip("/"), str(key or "").strip())
 
     def base_url(self, endpoint: str) -> str:
@@ -144,7 +160,7 @@ class OpenAICompatibleBackend:
             raise errors.not_configured(entry.name)
         if entry.owner_only and not key:                    # a panel connection never calls without its key
             raise errors.no_key(entry.name)
-        problem = credential_url_problem(base_url)
+        problem = colibri.loopback_problem(base_url) if entry.local_gpu else credential_url_problem(base_url)
         if problem:
             raise errors.refused_url(entry.name, problem)
         return entry, remote, base_url, key
@@ -227,6 +243,8 @@ class OpenAICompatibleBackend:
         for entry in self._endpoints.values():
             if not entry.list_models:
                 continue
+            if entry.local_gpu and not await self.check_health(entry):
+                continue                                    # not running: nothing listed, one log line per change
             try:
                 self._listed[entry.name] = await self.list_remote(entry)
                 self.errors.pop(entry.name, None)
@@ -234,10 +252,34 @@ class OpenAICompatibleBackend:
                 self.errors[entry.name] = str(exc.text)
                 logger.warning("Model list of remote endpoint %s not read: %s", entry.name, exc.text)
 
+    async def check_health(self, entry: Endpoint) -> bool:
+        """A local_gpu endpoint (colibri.py): GET /health with a short timeout. Down: its list emptied, its error set,
+        logged only when the state changes. Never raises."""
+        try:
+            _, _, base_url, key = self._target(model_name("-", entry.name))
+        except errors.RemoteModelError as exc:
+            up, reason = False, str(exc.text)
+        else:
+            async with self._client(entry, key, colibri.HEALTH_TIMEOUT_S) as client:
+                up = await colibri.healthy(client, base_url)
+            reason = msg("{name} is not running at {url} (start it with `coli serve`).", name=colibri.LABEL,
+                         url=base_url)
+        if up != self.reachable.get(entry.name):
+            log = logger.info if up or entry.name not in self.reachable else logger.warning
+            log("Local server %s %s", entry.name, "answers" if up else f"does not answer: {reason}")
+        self.reachable[entry.name] = up
+        if not up:
+            self._listed[entry.name] = []
+            self.errors[entry.name] = str(reason)
+        return up
+
     async def probe(self, name: str) -> dict[str, Any]:
         """For the doctor: {"ok", "models", "ms", "error"} of one endpoint (its list is read again)."""
         entry = self._endpoints[name]
         started = time.monotonic()
+        if entry.local_gpu and not await self.check_health(entry):
+            return {"ok": False, "models": 0, "ms": int((time.monotonic() - started) * 1000),
+                    "error": self.errors.get(name, ""), "kind": errors.UNREACHABLE}
         try:
             listed = await self.list_remote(entry)
         except errors.RemoteModelError as exc:
@@ -281,10 +323,15 @@ class OpenAICompatibleBackend:
                           format: dict | str | None = None) -> AsyncIterator[dict[str, Any]]:
         """Same chunks as OllamaClient.chat_stream: content / thinking pieces, then the final chunk with the counts."""
         entry, key, url, payload = await self._prepared(model, messages, tools, options, stream=True, format=format)
-        if entry.provider == ANTHROPIC:
-            async for piece in self._anthropic_stream(entry, key, url, payload, model, tools, messages):
+        stream = (self._anthropic_stream(entry, key, url, payload, model, tools, messages) if entry.provider == ANTHROPIC
+                  else self._openai_stream(entry, key, url, payload, model))
+        async with colibri.gpu_use(entry, self._ollama):     # colibrì: a generation waits for its answer
+            async for piece in stream:
                 yield piece
-            return
+
+    async def _openai_stream(self, entry: Endpoint, key: str, url: str, payload: dict,
+                             model: str) -> AsyncIterator[dict[str, Any]]:
+        """Chat completions' SSE chunks as OllamaClient.chat_stream chunks (wire.StreamMapper)."""
         mapper, usage, started = StreamMapper(model), {}, time.monotonic()
         async with self._client(entry, key) as client:
             response = await self._send(client, entry, url, payload, model)
@@ -320,7 +367,7 @@ class OpenAICompatibleBackend:
                    format: dict | str | None = None) -> dict[str, Any]:
         """Same result as OllamaClient.chat (the `message` field)."""
         entry, key, url, payload = await self._prepared(model, messages, tools, options, stream=False, format=format)
-        async with self._client(entry, key) as client:
+        async with colibri.gpu_use(entry, self._ollama), self._client(entry, key) as client:
             response = await self._send(client, entry, url, payload, model, stream=False)
             try:
                 body = response.json()

@@ -38,17 +38,22 @@ class Endpoint:
     timeout_s: float = 120                # read timeout of a request (seconds between two streamed pieces)
     provider: str = OPENAI                # openai: chat completions | anthropic: the Messages API (anthropic_wire.py)
     owner_only: bool = False              # a connection of the panel (providers.py): the owner's turns only
+    local_gpu: bool = False               # a server on THIS computer holding its own GPU / RAM (colibri.py): its
+                                          # address is fixed (loopback only) and nothing leaves the computer
+    api_key_env: str = ""                 # local_gpu: the environment variable with its key ("" = the secret store)
 
 
 def endpoints(section: Any) -> dict[str, Endpoint]:
     """
     The usable endpoints of the remote_models settings: the owner's own (remote_models.endpoints, when enabled; a bad
-    name or entry is skipped, logged) and the panel's provider connections switched on (providers.py, UNS-27).
+    name or entry is skipped, logged), the panel's provider connections switched on (providers.py, UNS-27) and a
+    colibrì server on this computer (remote_models.colibri, colibri.py).
     """
+    from engine.llm.backends.openai_compatible.colibri import colibri_endpoints
     from engine.llm.backends.openai_compatible.providers import preset_endpoints
 
     found = own_endpoints(section)
-    for name, entry in preset_endpoints(section).items():
+    for name, entry in {**preset_endpoints(section), **colibri_endpoints(section)}.items():
         if name in found:
             logger.warning("remote_models.endpoints.%s hides the panel's %s connection: rename one of them", name, name)
             continue
@@ -60,7 +65,7 @@ def own_endpoints(section: Any) -> dict[str, Endpoint]:
     """remote_models.endpoints ({} when remote_models.enabled is off)."""
     if section is None or not getattr(section, "enabled", False):
         return {}
-    known = {item.name for item in fields(Endpoint)} - {"name", "owner_only"}
+    known = {item.name for item in fields(Endpoint)} - {"name", "owner_only", "local_gpu", "api_key_env"}
     found: dict[str, Endpoint] = {}
     for name, values in (getattr(section, "endpoints", None) or {}).items():
         name = str(name)

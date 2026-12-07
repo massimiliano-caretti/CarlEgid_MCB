@@ -13,7 +13,7 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 340 | core 329, coding 178, llm 109, tools 98, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 10, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
-| api | 0 | 230 | core 311, security 109, assistant 80, integrations 78, agents 72, formats 51, llm 44, storage 35, tools 33, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
+| api | 0 | 230 | core 311, security 109, assistant 80, integrations 78, agents 72, formats 51, llm 45, storage 35, tools 33, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
 | app | 0 | 16 | core 41, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 167, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
 | coding | 0 | 326 | core 131, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
@@ -25,7 +25,7 @@ imports.
 | memory | 0 | 59 | core 59, llm 26, storage 20, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 62 | core 64, storage 10, tools 9, sandbox 7, coding 5, integrations 3, agents 2, domains 2, assistant 1 | 13 |
 | tools | 0 | 242 | core 307, formats 227, coding 186, security 56, integrations 55, assistant 48, agents 40, sandbox 33, storage 27, domains 19, knowledge 12, memory 11, llm 5 | 12 |
-| llm | 1 | 150 | core 86 | 11 |
+| llm | 1 | 151 | core 88 | 11 |
 | sandbox | 1 | 47 | core 15, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 48 | core 39 | 14 |
 | core | 3 | 109 | coding 1 ↑ | 16 |
@@ -76,7 +76,7 @@ imports.
 | media_studio | core 8, tools 3, agents 1, domains 1, security 1, storage 1 |
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
-| routes | core 256, security 99, assistant 76, integrations 73, agents 59, formats 50, llm 33, coding 23, memory 23, app 22, tools 21, domains 17, storage 17, sandbox 10, knowledge 6, maintenance 6 |
+| routes | core 256, security 99, assistant 76, integrations 73, agents 59, formats 50, llm 34, coding 23, memory 23, app 22, tools 21, domains 17, storage 17, sandbox 10, knowledge 6, maintenance 6 |
 
 ## app
 
@@ -331,7 +331,7 @@ imports.
 | Part | Imports |
 |---|---|
 | activation_steering | core 9 |
-| backends | core 15 |
+| backends | core 17 |
 | catalogue | core 24 |
 | context | core 4 |
 | loaders | core 7 |

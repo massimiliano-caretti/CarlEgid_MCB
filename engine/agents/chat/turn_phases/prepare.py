@@ -139,9 +139,14 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     from engine.llm.residency.chat_priority import make_room, yield_background
     from engine.llm.residency import beside_lane, cpu_lane   # 3a: a light turn not queued behind another model
     beside = on_cpu = False
-    if turn.model.source != "remote":                    # a remote model needs no GPU room and no local lane
+    remote_model = turn.model.source == "remote"
+    # C1a: colibrì on this computer holds its own VRAM: the GPU room as for a local model, but no local lane
+    local_gpu = remote_model and getattr(getattr(services, "remote_models", None), "uses_local_gpu",
+                                         lambda name: False)(turn.model.name)
+    if not remote_model or local_gpu:                    # a remote model needs no GPU room
         await _timed(turn, "yield_background", yield_background(services, turn.model.name))   # a fine-tuning run gives the VRAM back
         await _timed(turn, "make_room", make_room(services, turn.model.name))   # idle llama-server out, a split chat model whole
+    if not remote_model:                                 # ... and no local lane
         signals = {"coding": coding_request(turn.user_text, person=turn.person_talk),
                    "project": runner._code_folder(turn.conversation) is not None}
         beside = await beside_lane.reroute(services, turn, request, **signals)   # a parallel slot of the busy model

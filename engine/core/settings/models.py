@@ -129,6 +129,33 @@ class LlamaCppSettings:
 
 
 @dataclass
+class ColibriSettings:
+    """
+    remote_models.colibri (C1a, docs/research/2026-12-07-colibri-compared.md): a colibrì server (`coli serve`) running
+    on THIS computer as one more local backend, models "<model>@colibri". Off by default. The address must be loopback
+    (anything else is refused: it never becomes a remote provider by mistake); colibrì holds its own GPU / RAM
+    (engine/llm/backends/openai_compatible/colibri.py says what CarlEgid does about it).
+    """
+    enabled: bool = False
+    url: str = "http://127.0.0.1:8000/v1"     # coli serve's OpenAI-compatible base (loopback only)
+    api_key_env: str = ""                     # the environment variable holding the key (COLI_API_KEY); "" = no key
+    context_window: int = 0                   # tokens; 0 = from its model list, else ollama.num_ctx
+    timeout_s: float = 600                    # seconds between two streamed pieces (big models stream from disk)
+
+
+def colibri_settings(value) -> ColibriSettings:
+    """remote_models.colibri (a dict, None or the object) as its settings object; unknown keys raise."""
+    if value is None:
+        return ColibriSettings()
+    if isinstance(value, dict):
+        unknown = sorted(set(value) - set(ColibriSettings.__dataclass_fields__))
+        if unknown:
+            raise ValueError(f"Unknown settings in remote_models.colibri: {', '.join(map(str, unknown))}")
+        return ColibriSettings(**value)
+    return value
+
+
+@dataclass
 class RemoteModelsSettings:
     """
     The user's OpenAI-compatible endpoints as main chat models (engine/llm/backends/openai_compatible). Off by default.
@@ -143,6 +170,11 @@ class RemoteModelsSettings:
     # a person unless the owner assigns the model (engine/llm/backends/openai_compatible/providers.py)
     anthropic: bool = False             # Anthropic's own Messages API: models "<model>@anthropic"
     openrouter: bool = False            # OpenRouter (OpenAI-compatible): models "<model>@openrouter"
+    # C1a: a colibrì server on this computer (loopback only, off by default): models "<model>@colibri"
+    colibri: ColibriSettings = field(default_factory=ColibriSettings)
+
+    def __post_init__(self):
+        self.colibri = colibri_settings(self.colibri)
 
 
 @dataclass

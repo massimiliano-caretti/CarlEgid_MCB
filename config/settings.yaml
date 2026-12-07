@@ -216,6 +216,14 @@ remote_models:                         # OPTIONAL: your own OpenAI-compatible en
                                        # the secret store); used only when the owner picks such a model for a chat
   openrouter: false                    # OpenRouter as "<model>@openrouter": the same rules (never the router, never
                                        # network users, other accounts or a person unless the owner assigns it)
+  colibri:                             # OPTIONAL: a colibrì server (`coli serve`) on THIS computer (docs/CLIENTS.md)
+    enabled: false                     # its models as "<model>@colibri": never the router, never network users,
+                                       # nothing leaves this computer. colibrì holds its own GPU / RAM: do not run a
+                                       # colibrì model and a llama-server / Ollama model on the GPU at the same time
+    url: http://127.0.0.1:8000/v1      # loopback only (another address is refused); its health: GET <server>/health
+    api_key_env: ""                    # the environment variable with colibrì's key (e.g. COLI_API_KEY); "" = none
+    context_window: 0                  # 0 = from its model list, else ollama.num_ctx
+    timeout_s: 600                     # seconds between two streamed pieces (experts streamed from disk are slow)
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

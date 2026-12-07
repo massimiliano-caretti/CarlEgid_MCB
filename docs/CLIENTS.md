@@ -148,6 +148,41 @@ start` with no agent still starts CarlEgid.
   confirmation (`--yes` or `[y/N]` on the terminal) before a start, a resume or an export that runs. With the engine
   off they refuse; they never start an engine of their own. `--json` prints the engine's answer.
 
+### A colibrì server as a local backend (`remote_models.colibri`, off by default)
+
+colibrì (`coli serve`) is a separate program that serves models on this computer with an OpenAI-compatible API
+(`/v1/chat/completions`, `/v1/models`, health at `GET /health`, default API port 8000). CarlEgid can use a running
+colibrì server as one more local backend: its models appear in the model menu as `<model>@colibri`. CarlEgid does not
+install, build or start colibrì; nothing about its speed on this computer has been measured yet.
+
+1. Start colibrì yourself, on the loopback address: `coli serve` (API on `http://127.0.0.1:8000`). With a key, export
+   it first (`export COLI_API_KEY=...`) in the shell that starts both programs.
+2. Switch it on: Settings > Models > "colibrì server (on this computer)", or in `config/settings.local.yaml`:
+
+   ```yaml
+   remote_models:
+     colibri:
+       enabled: true
+       url: http://127.0.0.1:8000/v1    # loopback only: any other address is refused
+       api_key_env: COLI_API_KEY        # only when colibrì was started with a key; "" = no key
+   ```
+
+3. Pick a `<model>@colibri` model for the chat. The panel shows whether the server answers now and its models.
+
+What CarlEgid does with it: before reading its model list it asks `GET /health` (2 s at most); a server that is not
+running lists nothing and is logged once, not at every refresh. Tool calls are sent. Its models are never picked by
+the automatic router and never offered to users connected from the network; a confidential chat does not ask before
+sending, because nothing leaves this computer. A chat with a missing or stopped server ends with the error; it never
+falls back to another model.
+
+The GPU: colibrì loads and holds its model in the GPU and RAM itself, and CarlEgid cannot see or unload it. While a
+colibrì answer runs, an image / video / music generation waits for it (the GPU coordinator's shared use), a
+fine-tuning run is asked to pause and an idle llama-server of another model is stopped at the start of the turn. What
+CarlEgid cannot prevent: Ollama or llama-server loading another model beside it (a side call, a delegation on another
+model), because it does not know how much memory colibrì holds. Do not run a colibrì model and a llama-server or
+Ollama model on the GPU at the same time: use colibrì for the chat, or stop `coli serve` before going back to the
+other models. The model menu marks `@colibri` models like the other endpoints ("leaves this computer"), although
+colibrì runs here.
 
 ### Fine-tuning with the OpenAI API (`/v1/files`, `/v1/fine_tuning/jobs`)
 

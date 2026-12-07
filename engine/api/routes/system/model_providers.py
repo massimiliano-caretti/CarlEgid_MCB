@@ -8,6 +8,11 @@ The panel's remote provider connections (UNS-27, Settings > Models > Remote prov
                                                   config/settings.local.yaml (a backup first) and applied at once
   POST   /api/models/providers/{name}/test        reads the provider's model list now: {ok, models, ms, error}
   DELETE /api/models/providers/{name}/key         removes the stored key (the panel asks first)
+  GET    /api/models/providers/colibri            C1a, a colibrì server on THIS computer (remote_models.colibri): on
+                                                  or off, its loopback address, whether it answers now (GET /health),
+                                                  its models ("<model>@colibri"), the last error
+  PUT    /api/models/providers/colibri            {enabled}: written as remote_models.colibri.enabled (a backup first)
+                                                  and applied at once
 
 A connected provider's models appear in the model menu with the "leaves this computer" mark and are used only when
 the owner picks one for a chat (engine/llm/backends/openai_compatible/providers.py says who else never uses them).
@@ -16,6 +21,7 @@ the owner picks one for a chat (engine/llm/backends/openai_compatible/providers.
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -51,6 +57,23 @@ class ProviderTest(Contract):
     ok: bool
     models: int
     ms: int
+    error: str
+
+
+class LocalServerChange(BaseModel):
+    enabled: bool
+
+
+class LocalServer(Contract):
+    name: str
+    label: str
+    enabled: bool
+    url: str
+    refused: str                    # why the address is refused ("" = loopback)
+    reachable: bool | None          # GET /health answered now; None = off, not asked
+    key_env: str                    # the environment variable named by api_key_env ("" = none)
+    key_set: bool                   # that variable holds a value (never the value)
+    models: list[str]
     error: str
 
 
@@ -104,16 +127,63 @@ async def providers(services: ModelAccess = Depends(get_services)):
     return [_row(services, name) for name in PRESETS]
 
 
-def _write_switch(name: str, on: bool, data_dir) -> None:
+def _write_switch(name: str, on: bool, data_dir, keys: tuple[str, ...] = ()) -> None:
     from engine.app.launch import config_file
     from engine.core.settings.config_files import local_config_path
     from engine.core.settings.local_edit import write_local_values
 
     try:
-        write_local_values([(("remote_models", name), bool(on))], local_config_path(config_file()),
+        write_local_values([(keys or ("remote_models", name), bool(on))], local_config_path(config_file()),
                            data_dir / "settings_backups", BACKUP_TAG)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+
+
+# --------------------------------------------------------------------------- #
+# colibrì on this computer (C1a): before the "/{name}" routes, which would take its path
+# --------------------------------------------------------------------------- #
+
+async def _colibri_row(services: ModelAccess) -> dict:
+    """Its state; when on, its health and model list are read now (a server that is down: 2 s at most)."""
+    from engine.llm.backends.openai_compatible import colibri
+
+    config = colibri.settings_of(services.settings.remote_models)
+    url = str(config.url or colibri.DEFAULT_URL).strip().rstrip("/")
+    key_env = str(config.api_key_env or "").strip()
+    row = {"name": colibri.NAME, "label": colibri.LABEL, "enabled": bool(config.enabled), "url": url,
+           "refused": colibri.loopback_problem(url), "reachable": None, "key_env": key_env,
+           "key_set": bool(key_env and os.environ.get(key_env, "").strip()), "models": [], "error": ""}
+    backend = services.remote_models
+    entry = backend.endpoints.get(colibri.NAME) if backend is not None else None
+    if not config.enabled or entry is None or not entry.local_gpu:
+        return row
+    result = await backend.probe(colibri.NAME)
+    services.models.sync_extra()
+    row.update(reachable=bool(backend.reachable.get(colibri.NAME)), error=str(result.get("error") or ""),
+               models=[f"{model}@{colibri.NAME}" for model, _ in backend.offered(entry)])
+    return row
+
+
+@router.get("/colibri", **typed(LocalServer))
+async def colibri_status(services: ModelAccess = Depends(get_services)):
+    return await _colibri_row(services)
+
+
+@router.put("/colibri", **typed(LocalServer))
+async def colibri_switch(body: LocalServerChange, services: ModelAccess = Depends(get_services)):
+    from engine.llm.backends.openai_compatible import colibri
+
+    config = colibri.settings_of(services.settings.remote_models)
+    if body.enabled and colibri.loopback_problem(str(config.url or colibri.DEFAULT_URL)):
+        raise HTTPException(status_code=409, detail=msg("{name} is used only on this computer: set "
+                                                        "remote_models.colibri.url to a 127.0.0.1 address first.",
+                                                        name=colibri.LABEL))
+    if body.enabled != bool(config.enabled):
+        await asyncio.to_thread(_write_switch, colibri.NAME, body.enabled, services.settings.paths.data_dir,
+                                ("remote_models", colibri.NAME, "enabled"))
+        config.enabled = bool(body.enabled)
+    ensure_backend(services)
+    return await _colibri_row(services)
 
 
 @router.put("/{name}", **typed(Provider))

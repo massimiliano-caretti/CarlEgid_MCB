@@ -12511,6 +12511,88 @@
     "title": "LlamaCppUpdated",
     "type": "object"
    },
+   "LocalServer": {
+    "additionalProperties": true,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "key_env": {
+      "title": "Key Env",
+      "type": "string"
+     },
+     "key_set": {
+      "title": "Key Set",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reachable": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reachable"
+     },
+     "refused": {
+      "title": "Refused",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "label",
+     "enabled",
+     "url",
+     "refused",
+     "reachable",
+     "key_env",
+     "key_set",
+     "models",
+     "error"
+    ],
+    "title": "LocalServer",
+    "type": "object"
+   },
+   "LocalServerChange": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "LocalServerChange",
+    "type": "object"
+   },
    "LoginBody": {
     "properties": {
      "code": {
@@ -51186,6 +51268,79 @@
     "web"
    ]
   },
+  "/api/models/providers/colibri": {
+   "get": {
+    "operationId": "colibri_status_api_models_providers_colibri_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Colibri Status",
+    "tags": [
+     "models"
+    ]
+   },
+   "put": {
+    "operationId": "colibri_switch_api_models_providers_colibri_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalServerChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Colibri Switch",
+    "tags": [
+     "models"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/models/providers/{name}": {
    "put": {
     "operationId": "change_api_models_providers__name__put",
@@ -51236,7 +51391,10 @@
     "tags": [
      "models"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/models/providers/{name}/key": {
    "delete": {

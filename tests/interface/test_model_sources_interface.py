@@ -34,6 +34,7 @@ def test_nothing_loads_at_start_up():
     settings = (JS / "llamacpp_settings.js").read_text(encoding="utf-8")
     selector = (JS / "model_selector.js").read_text(encoding="utf-8")
     assert 'import("./model_sources_folders.js")' in settings and 'import("./model_sources_providers.js")' in settings
+    assert 'import("./model_sources_colibri.js")' in settings                    # C1a: on demand too
     assert re.search(r'import\("\./model_sources_convert\.js"\)', selector) and 'from "./model_sources' not in selector
     start_up = json.loads((ROOT / "interface" / "i18n" / "it.json").read_text(encoding="utf-8"))
     page = json.loads((ROOT / "interface" / "i18n" / "pages" / "model_sources" / "it.json").read_text(encoding="utf-8"))

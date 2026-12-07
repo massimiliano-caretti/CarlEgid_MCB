@@ -44,7 +44,8 @@ export async function renderLlamaCppSettings(body, client) {
     section, switches,
     // UNS-27: Hugging Face / MLX folders and the Anthropic / OpenRouter connections, each loaded at its first opening
     lazySection(t("Model folders (Hugging Face, MLX)"), async (box) => (await import("./model_sources_folders.js")).renderModelFolders(box, client)),
-    lazySection(t("Remote providers (leave this computer)"), async (box) => (await import("./model_sources_providers.js")).renderRemoteProviders(box, client)));
+    lazySection(t("Remote providers (leave this computer)"), async (box) => (await import("./model_sources_providers.js")).renderRemoteProviders(box, client)),
+    lazySection(t("colibrì server (on this computer)"), async (box) => (await import("./model_sources_colibri.js")).renderColibri(box, client)));
 
   const refresh = async () => {
     clear(section);

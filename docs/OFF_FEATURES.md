@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**387 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 23 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
+**388 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 24 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
 
 ## server
 
@@ -164,6 +164,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `remote_models.enabled` | `false` | chats on "<model>@<endpoint>" go to that endpoint: the conversation LEAVES this computer (a confidential chat asks first; network users only if allowed) | opt-in by design | the conversation leaves this computer to the owner's own endpoint; a confidential chat asks first |  |
 | `remote_models.anthropic` | `false` | Anthropic's Messages API as "<model>@anthropic": the conversation LEAVES this computer. Owner only, from Settings > Models > Remote providers (the key in the secret store); used only when the owner picks such a model for a chat | opt-in by design | TODO_LIST.md UNS-27 (the conversation leaves this computer to Anthropic; owner only, from Settings > Models > Remote providers) | the owner adds a key and picks such a model for a chat |
 | `remote_models.openrouter` | `false` | OpenRouter as "<model>@openrouter": the same rules (never the router, never network users, other accounts or a person unless the owner assigns it) | opt-in by design | TODO_LIST.md UNS-27 (the conversation leaves this computer to OpenRouter; owner only, from Settings > Models > Remote providers) | the owner adds a key and picks such a model for a chat |
+| `remote_models.colibri.enabled` | `false` | its models as "<model>@colibri": never the router, never network users, nothing leaves this computer. colibrì holds its own GPU / RAM: do not run a colibrì model and a llama-server / Ollama model on the GPU at the same time | opt-in by design | docs/research/2026-12-07-colibri-compared.md C1a (a colibrì server the owner starts on this computer, loopback only, as <model>@colibri; it holds its own GPU memory; Settings > Models > colibrì server) | the owner runs coli serve and picks such a model for a chat |
 
 ## model_folders
 

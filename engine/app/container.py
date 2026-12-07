@@ -408,9 +408,11 @@ def _attach_telemetry(settings: Settings) -> None:
 
 def _attach_remote_models(services: ModelAccess) -> None:
     """The OpenAI-compatible backend, its secrets from the store and the confidential-chat gate (None when off): the
-    owner's endpoints (remote_models.enabled) and the panel's provider connections (remote_models.anthropic ...)."""
+    owner's endpoints (remote_models.enabled), the panel's provider connections (remote_models.anthropic ...) and a
+    colibrì server on this computer (remote_models.colibri.enabled)."""
     remote = services.settings.remote_models            # read here: nothing is imported while all of it is off
-    if not (remote.enabled or remote.anthropic or remote.openrouter):
+    colibri_on = getattr(getattr(remote, "colibri", None), "enabled", False)
+    if not (remote.enabled or remote.anthropic or remote.openrouter or colibri_on):
         return
     from engine.agents.loop.remote_gate import attach_settings, before_send
     from engine.integrations.remote_model_secrets import reader

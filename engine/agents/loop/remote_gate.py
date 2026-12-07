@@ -16,6 +16,8 @@ the start (bind(): a context variable, inherited by the tasks the turn starts).
   not confidential                   sent (the user chose this model)
   a panel connection (UNS-27,        only the owner's turns: refused for another account, a network user, and outside
   remote_models.anthropic ...)       a turn unless the owner assigned the model to a person (personality.*.model)
+  colibrì (remote_models.colibri,    the network-user rule only (never allowed); no confidential-chat dialog: the
+  loopback only)                     server runs on this computer and nothing leaves it
 A refusal raises RemoteModelRefused before anything is sent; the turn ends with its text.
 """
 
@@ -87,6 +89,8 @@ async def before_send(model: str, destination: str) -> None:
                                      model=model))
     if _panel_model(backend, model):
         _owner_only(context, services, model)
+    if _stays_local(backend, model):
+        return                                          # colibrì on this computer: nothing leaves it
     if context is None:
         from engine.llm.residency.warm_state import current_conversation
         categories = sensitive_categories(current_conversation())
@@ -120,6 +124,12 @@ def _is_owner(services: ConversationStorage | None, user_id: str | None, restric
     except Exception:                                   # no user store: nobody is the owner but the local session
         return False
     return bool(user) and user.get("role") == ROLE_ADMIN
+
+
+def _stays_local(backend: Any, model: str) -> bool:
+    """A server on this computer (remote_models.colibri, loopback only): no confidential-chat dialog."""
+    check = getattr(backend, "stays_local", None) if backend is not None else None
+    return bool(callable(check) and check(model))
 
 
 def _panel_model(backend: Any, model: str) -> bool:
