@@ -32,6 +32,7 @@ Usage:
     python scripts/bench/profile_runs.py --chat 5f1c... [--data-dir data]
     python scripts/bench/profile_runs.py --routing [--data-dir data]  # misroute rate per router reason, every chat
     python scripts/bench/profile_runs.py --delegation [--data-dir data]   # offers chosen / ignored, delegation outcomes
+    python scripts/bench/profile_runs.py --rewrites [--data-dir copy]  # final rewrites per reason (rewrite_counts.py)
 Output: a Markdown report (stdout, or --out FILE); --json also writes the numbers.
 """
 
@@ -748,6 +749,17 @@ def format_routing_report(parts: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _emit(report: str, out: str | None, numbers: Any = None, json_path: str | None = None) -> int:
+    """The report to --out (else stdout) and, with --json, the numbers."""
+    if out:
+        Path(out).write_text(report, encoding="utf-8")
+    else:
+        print(report)
+    if json_path:
+        Path(json_path).write_text(json.dumps(numbers, indent=2, default=str), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Per-phase performance profile of CarlEgid turns")
     source = parser.add_mutually_exclusive_group(required=True)
@@ -757,36 +769,29 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--routing", action="store_true", help="misroute rate per router reason (every chat)")
     source.add_argument("--delegation", action="store_true",
                         help="offered agents chosen / ignored and delegation outcomes per agent (every chat)")
+    source.add_argument("--rewrites", action="store_true", help="final rewrites per reason and check (every chat)")
     parser.add_argument("--run", help="with --label: this run instead of the latest")
-    parser.add_argument("--data-dir", default=str(PROJECT_DIR / "data"), help="with --chat / --routing / --delegation: data folder of the engine")
+    parser.add_argument("--data-dir", default=str(PROJECT_DIR / "data"),
+                        help="with --chat / --routing / --delegation / --rewrites: data folder of the engine")
     parser.add_argument("--results-dir", default=str(RESULTS_DIR), help="with --label: folder of results.jsonl")
     parser.add_argument("--top", type=int, default=10, help="slowest model calls listed")
     parser.add_argument("--out", help="write the Markdown report here (default: stdout)")
     parser.add_argument("--json", metavar="FILE", help="also write the numbers as JSON")
     args = parser.parse_args(argv)
+    if args.rewrites:
+        from scripts.bench.rewrite_counts import format_rewrites_report, rewrite_counts
+        counts = rewrite_counts(Path(args.data_dir))
+        return _emit(format_rewrites_report(counts), args.out, counts, args.json)
     if args.delegation:
         from engine.agents.delegation.offers import PART, delegation_rates
         from engine.agents.delegation.offers import format_report as format_delegation_report
         parts = load_routing_parts(Path(args.data_dir), PART)
-        report = format_delegation_report(parts)
-        if args.out:
-            Path(args.out).write_text(report, encoding="utf-8")
-        else:
-            print(report)
-        if args.json:
-            Path(args.json).write_text(json.dumps(delegation_rates(parts), indent=2), encoding="utf-8")
-        return 0
+        return _emit(format_delegation_report(parts), args.out, delegation_rates(parts) if args.json else None,
+                     args.json)
     if args.routing:
+        from engine.agents.strategy.route_outcomes import misroute_rates
         parts = load_routing_parts(Path(args.data_dir))
-        report = format_routing_report(parts)
-        if args.out:
-            Path(args.out).write_text(report, encoding="utf-8")
-        else:
-            print(report)
-        if args.json:
-            from engine.agents.strategy.route_outcomes import misroute_rates
-            Path(args.json).write_text(json.dumps(misroute_rates(parts), indent=2), encoding="utf-8")
-        return 0
+        return _emit(format_routing_report(parts), args.out, misroute_rates(parts) if args.json else None, args.json)
     if args.label is not None:
         turns = load_label(args.label, args.run, Path(args.results_dir))
         title = f"Performance profile: benchmark '{args.label}'" + (f" run {args.run}" if args.run else "")
@@ -800,14 +805,9 @@ def main(argv: list[str] | None = None) -> int:
         print("No turn found for this source", file=sys.stderr)
         return 2
     profiles = [profile_turn(t) for t in turns]
-    report = format_report(profiles, title, args.top)
+    _emit(format_report(profiles, title, args.top), args.out, profile_json(profiles) if args.json else None, args.json)
     if args.out:
-        Path(args.out).write_text(report, encoding="utf-8")
         print(f"Report written to {args.out}")
-    else:
-        print(report)
-    if args.json:
-        Path(args.json).write_text(json.dumps(profile_json(profiles), indent=2, default=str), encoding="utf-8")
     return 0
 
 
