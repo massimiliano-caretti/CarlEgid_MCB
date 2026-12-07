@@ -26,6 +26,11 @@ BNB_OPTIMIZERS = ("adamw_bnb_8bit", "paged_adamw_8bit", "paged_adamw_32bit")
 MODULE_NAME = re.compile(r"^[A-Za-z_][\w.]{0,63}$")
 MAX_TARGETS = 32
 MAX_LAYER = 511                            # FEAT-14: layers_to_transform, numbers 0 .. MAX_LAYER
+# FEAT-16: the quantised base of a QLoRA run (bitsandbytes): 4-bit NF4 or FP4, with (_dq) or without double
+# quantisation of the scales, or 8-bit (LLM.int8). Absent: 16-bit LoRA when it fits, else nf4_dq (the plan of before)
+QUANTIZATIONS = ("nf4_dq", "nf4", "fp4_dq", "fp4", "int8")
+DEFAULT_QUANTIZATION = "nf4_dq"
+LOFTQ_QUANTIZATIONS = ("nf4_dq", "nf4")    # peft's LoftQ initialisation reads NF4 weights only
 # The first peft release with each option (its LoraConfig field / helper)
 PEFT_SINCE = {"use_rslora": (0, 7), "use_dora": (0, 9), "loftq": (0, 10)}
 
@@ -55,6 +60,9 @@ FIELDS: dict[str, Field] = {
     "use_rslora": Field("boolean", "Rank-stabilised LoRA: scaling alpha / sqrt(rank)", "off", "rank-stabilised LoRA"),
     "loftq": Field("boolean", "LoftQ initialisation of the adapter against the 4-bit base (QLoRA only)", "off",
                    "LoftQ init, QLoRA only"),
+    "quantization": Field("choice", "Quantised base (QLoRA): 4-bit NF4 or FP4, _dq = double quantisation of the "
+                          "scales, or 8-bit (int8)", "16-bit when it fits, else nf4_dq",
+                          "QLoRA base; absent: 16-bit if it fits, else nf4_dq", choices=QUANTIZATIONS),
     "layers": Field("layers", "Only these decoder layers get an adapter (e.g. 20-27, or 0,4,8)", "every layer",
                     "layer numbers or ranges, absent: all"),
     "lr_scheduler": Field("choice", "Learning-rate schedule", "cosine", "absent cosine", choices=SCHEDULERS),
@@ -207,12 +215,23 @@ def compatibility(hyper: dict, method: str, backend: str, packages: dict, accele
                     "where LoftQ does nothing useful")
         if hyper.get("use_dora"):
             return "LoftQ with DoRA is not supported by peft's LoftQ initialisation"
+        if hyper.get("quantization", DEFAULT_QUANTIZATION) not in LOFTQ_QUANTIZATIONS:
+            return f"LoftQ initialises the adapter against NF4 weights only (quantization {hyper['quantization']})"
         if not has_safetensors:
             return "LoftQ reads the base weights from *.safetensors files: this model folder has none"
     if hyper.get("full_finetune"):                       # FEAT-14: no adapter, so none of its options
-        given = [name for name in ("use_dora", "use_rslora", "loftq") if hyper.get(name)]
+        given = [name for name in ("use_dora", "use_rslora", "loftq", "quantization") if hyper.get(name)]
         if given:
             return f"{', '.join(given)}: LoRA options, and full fine-tuning trains no adapter"
+    quantization = hyper.get("quantization")             # FEAT-16: the quantised base of a QLoRA run
+    if quantization:
+        if backend == "unsloth" and quantization != DEFAULT_QUANTIZATION:
+            return (f"quantization {quantization}: the unsloth backend loads its own NF4 base; choose the carlegid, "
+                    "peft or liger backend (mlresearch.training_backend)")
+        if not packages.get("bitsandbytes"):
+            return f"quantization {quantization} needs bitsandbytes in the training Python"
+        if quantization == "int8" and accelerator not in ("cuda", "hip"):
+            return "quantization int8 needs bitsandbytes' 8-bit layers on an NVIDIA (CUDA) or AMD (ROCm) GPU"
     optimizer = hyper.get("optimizer")
     if optimizer in BNB_OPTIMIZERS and (accelerator != "cuda" or not packages.get("bitsandbytes")):
         return f"optimizer {optimizer} needs bitsandbytes on an NVIDIA (CUDA) GPU"
@@ -234,6 +253,8 @@ def resolved(plan: dict, hyper: dict) -> dict:
             "optimizer": plan.get("optim") or "default", "warmup_ratio": hyper.get("warmup_ratio", 0.05),
             "gradient_accumulation": plan.get("grad_accum"), "weight_decay": hyper.get("weight_decay", 0.0),
             "max_grad_norm": hyper.get("max_grad_norm", 1.0),
+            **({"quantization": hyper.get("quantization", DEFAULT_QUANTIZATION)}
+               if plan.get("method") == "qlora" or "quantization" in hyper else {}),
             **({"full_finetune": True} if hyper.get("full_finetune") else {})}
 
 

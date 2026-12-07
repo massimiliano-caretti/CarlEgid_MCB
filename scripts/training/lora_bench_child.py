@@ -56,6 +56,8 @@ def load(args, torch):                                    # pragma: no cover - n
             "method": args.method, "lora_rank": args.rank, "lora_alpha": 2 * args.rank, "device": "cuda",
             "base_dtype": args.base_dtype}
     job = {"base_model": args.model, "seed": args.seed, "hyper": {"lora_dropout": args.dropout, "target_modules": TARGETS}}
+    if args.quantization:                                          # FEAT-16: the QLoRA base's variant
+        job["hyper"]["quantization"] = args.quantization
     model, _ = _load(job, plan, torch)
     if backend != "unsloth":
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -136,7 +138,8 @@ def run(args) -> dict:                                     # pragma: no cover - 
             "torch_peak_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
             "torch_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20),
             "versions": versions(), "first_step_s": round(times[0], 3), "full_layers": args.full_layers,
-            "offload_layers": args.offload_layers, "dropout": args.dropout}
+            "offload_layers": args.offload_layers, "dropout": args.dropout,
+            **({"quantization": args.quantization} if args.quantization else {})}
 
 
 def versions() -> dict:
@@ -179,6 +182,7 @@ def main(argv=None) -> int:                                # pragma: no cover
     parser.add_argument("--prepare", help="write the token batches to this file and exit")
     parser.add_argument("--batch", type=int, default=2)
     parser.add_argument("--dropout", type=float, default=0.0, help="LoRA dropout (the worker's default is 0.05)")
+    parser.add_argument("--quantization", default="", help="QLoRA base: nf4_dq (default), nf4, fp4_dq, fp4, int8")
     parser.add_argument("--full-layers", type=int, default=0,
                         help="the last N decoder layers keep their activations (not recomputed in the backward)")
     parser.add_argument("--offload-layers", type=int, default=-1,

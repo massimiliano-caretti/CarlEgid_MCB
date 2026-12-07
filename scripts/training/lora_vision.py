@@ -223,6 +223,12 @@ def _image_processor_limits(processor: Any, model_type: str) -> None:
         size["longest_edge"] = pixels
 
 
+def vision_quantization(options: dict) -> dict:
+    """The language model's BitsAndBytesConfig keywords (lora_worker.quantization_options, FEAT-16's variants too)
+    with the vision tower and the projector left unquantized (llm_int8_skip_modules covers 4 and 8 bits)."""
+    return {**options, "llm_int8_skip_modules": list(SKIPPED)}
+
+
 def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no cover - a model
     """(the model with its adapter on the language model, the processor)."""
     from peft import LoraConfig, get_peft_model
@@ -232,7 +238,7 @@ def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no c
         from transformers import AutoModelForImageTextToText as Auto
     except ImportError:                                                  # transformers before 4.50
         from transformers import AutoModelForVision2Seq as Auto
-    from lora_worker import lora_options
+    from lora_worker import lora_options, quantization_options
 
     hyper = job.get("hyper") or {}
     processor = AutoProcessor.from_pretrained(job["base_model"], local_files_only=True)
@@ -241,9 +247,7 @@ def load(job: dict, plan: dict, torch: Any) -> tuple[Any, Any]:   # pragma: no c
     kwargs: dict[str, Any] = {"dtype": dtype, "local_files_only": True}
     if plan["method"] == "qlora":
         from transformers import BitsAndBytesConfig
-        kwargs["quantization_config"] = BitsAndBytesConfig(
-            load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
-            bnb_4bit_compute_dtype=dtype, llm_int8_skip_modules=list(SKIPPED))
+        kwargs["quantization_config"] = BitsAndBytesConfig(**vision_quantization(quantization_options(hyper, dtype)))
     if plan["device"] in ("cuda", "xpu"):
         from lora_ddp import device_index                          # FEAT-17: this process's GPU under DDP
         kwargs["device_map"] = {"": device_index() if plan["device"] == "cuda" else "xpu:0"}
