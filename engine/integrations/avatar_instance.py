@@ -74,7 +74,8 @@ def media_folder(data_dir: Path) -> Path:
     """The avatar's part of CarlEgid's media folder (engine/storage/media_home.py)."""
     from engine.storage import media_home
 
-    return media_home.media_of(media_home.system_home(data_dir)) / "avatar"
+    home = media_home.system_home(data_dir)
+    return media_home.media_of(home) / "avatar"
 
 
 def folders(found: dict, data_dir: Path | None) -> dict[str, Path] | None:

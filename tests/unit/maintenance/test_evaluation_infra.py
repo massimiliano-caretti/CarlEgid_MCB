@@ -124,7 +124,7 @@ def test_the_off_registry_lists_every_default_off_setting_and_is_current():
     rendered = off_features.render()
     for row in off_features.off_settings():
         assert f"`{row['setting']}`" in rendered, row["setting"]
-    assert "personality.research_dark" in rendered and "measured, not adopted" in rendered
+    assert "virtual_context.situation_model" in rendered and "measured, not adopted" in rendered
     result = subprocess.run([sys.executable, "scripts/dev/off_features.py", "--check"], cwd=ROOT,
                             capture_output=True, text=True)
     assert result.returncode == 0, "docs/OFF_FEATURES.md is stale: run python scripts/dev/off_features.py"
