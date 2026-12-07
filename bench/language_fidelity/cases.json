@@ -1,5 +1,5 @@
 {
- "about": "F009 multilingual corpus (TODO_LIST item 123): requests that historically drift to English after an English tool result, and rewrite requests with counts and an impersonal or first-person voice. Each case carries the draft the model passes are tested on: a drifted English answer (language cases) or an unfaithful rewrite (rewrite cases). Runner: scripts/eval/language_fidelity_corpus.py; method and results: docs/research/2026-12-01-chat_memory-live-checks.md.",
+ "about": "F009 multilingual corpus (TODO_LIST item 123): requests that may drift to English after an English tool result, and rewrite requests with counts and an impersonal or first-person voice. Each case carries the draft the model passes are tested on: a drifted English answer (language cases) or an unfaithful rewrite (rewrite cases). Runner: scripts/eval/language_fidelity_corpus.py.",
  "language": [
   {
    "id": "it-weather",

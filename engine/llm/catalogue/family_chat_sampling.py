@@ -7,9 +7,8 @@ card recommends for the model, ONLY for the keys nobody set:
   - a key of the turn's options (the behaviour profile, the persona, a custom agent) is never replaced;
   - a key the model's own Modelfile sets (ModelInfo.sampling_defaults: Ollama packages the vendor's values there) is
     not sent when Ollama serves the turn, so the package keeps it; when llama-server serves the Ollama model's GGUF
-    (llamacpp.models) the Modelfile is never read, so its keys get the card's values like any other (measured
-    2026-12-01: the Modelfile-skip left llama.cpp turns of qwen3.5:9b with llama-server's generic defaults and only
-    min_p added, docs/research/2026-12-01-chat_memory-live-checks.md);
+    (llamacpp.models) the Modelfile is never read, so its keys get the card's values like any other (skipping them
+    there would leave llama-server's generic defaults);
   - what is left is filled from the row below: a GGUF imported without PARAMETER lines, or one llama.cpp serves
     (whose built-in defaults are generic), gets the vendor's values instead of the backend's.
 The values depend on whether the turn thinks (the hybrid Qwen3 models have one set for each mode); a model without a

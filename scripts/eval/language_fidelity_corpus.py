@@ -21,8 +21,8 @@ manual read: the scores are rules, not a judge.
     ... [--only it-weather,rw-it-voice] [--out results.json]
 
 The live engine's ports (8780, and 8770-8779) are refused in chat mode: these turns write chats. The GPU is shared:
-before every case the run checks the live engine (--live, read only) and stops, keeping what it has, while a chat
-is in progress there (exit code 3).
+every case runs under the benches' one live-chat guard (scripts/bench/live_chat_guard.py): it waits while someone
+chats on the live CarlEgid, and a case a live chat overlapped is discarded and run again, never counted.
 """
 
 from __future__ import annotations
@@ -30,10 +30,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import ssl
 import sys
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -43,8 +41,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "scripts" / "release"))
+sys.path.insert(1, str(ROOT / "scripts" / "bench"))
 
 from engine.agents.loop import final_rewrites, language_check, rewrite_fidelity  # noqa: E402
+from live_chat_guard import bench_guard  # noqa: E402  (scripts/bench)
 
 CASES = ROOT / "bench" / "language_fidelity" / "cases.json"
 REFUSED_PORTS = {8780, *range(8770, 8780)}
@@ -52,34 +52,6 @@ WEB_TOOLS = {"web_search", "fetch_webpage", "weather"}
 SYSTEM = "You are CarlEgid, a helpful assistant."
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 STEM_WORD = re.compile(r"[a-zà-ÿ]{5,}")
-LIVE = "127.0.0.1:8780"
-
-
-class LiveChat(Exception):
-    """A chat started on the live engine: the shared GPU is given back."""
-
-
-def live_chats(host: str) -> list:
-    """The chats in progress on the live engine (read only), over https or plain http; [] when it does not answer."""
-    context = ssl._create_unverified_context()              # the engine's own self-signed certificate, local only
-    for scheme in ("https", "http"):
-        try:
-            with urllib.request.urlopen(f"{scheme}://{host}/api/chat-active/all", timeout=10,
-                                        context=context) as response:
-                return list(json.loads(response.read()).get("conversation_ids") or [])
-        except urllib.error.URLError as exc:
-            if scheme == "https" and isinstance(exc.reason, ssl.SSLError):
-                continue                                    # a plain-http engine: asked again over http
-            return []
-        except (OSError, ValueError):
-            return []
-    return []
-
-
-def guard(host: str | None) -> None:
-    chats = live_chats(host) if host else []
-    if chats:
-        raise LiveChat(f"a chat is in progress on the live engine ({len(chats)}): stopped, the GPU given back")
 
 
 def load_cases(only: set[str] | None = None) -> list[dict]:
@@ -139,44 +111,48 @@ def ollama_chat(base: str, model: str, messages: list[dict], options: dict | Non
         return ((json.loads(response.read()).get("message") or {}).get("content") or "").strip()
 
 
-def run_passes(cases: list[dict], base: str, model: str, rows: list[dict], live: str | None) -> list[dict]:
+def run_passes(cases: list[dict], base: str, model: str, rows: list[dict], guard) -> list[dict]:
+    """Each case under the live-chat guard: one a live chat overlapped (it shared the GPU) is run again."""
     for case in cases:
-        guard(live)
-        request = case["message"]
-        row: dict[str, Any] = {"id": case["id"], "kind": case["kind"], "expected": case["language"]}
-        if case["kind"] == "language":
-            draft = case["drifted_draft"]
-            row["detector"] = language_check.wrong_language(request, draft, "it")
-            asked = case["language"]
-            note = (language_check.NOTE_AGAIN[asked].format(request=" ".join(request.split())[:language_check.REQUEST_CHARS])
-                    if asked in language_check.NOTE_AGAIN else language_check.NOTE)
-            started = time.monotonic()
-            again = ollama_chat(base, model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": request},
-                                              {"role": "system", "content": final_rewrites.silent(note, draft)}])
-            row["asked_again"] = {**score(case, again, draft), "seconds": round(time.monotonic() - started, 1),
-                                  "text": again[:800]}
-            started = time.monotonic()
-            system = language_check.TRANSLATE.format(language=language_check.NAMES[asked])
-            translated = ollama_chat(base, model, [{"role": "system", "content": system},
-                                                   {"role": "user", "content": draft}],
-                                     {"temperature": 0.2, "seed": 0, "num_predict": max(400, len(draft))})
-            row["translated"] = {**score(case, translated, draft), "seconds": round(time.monotonic() - started, 1),
-                                 "text": translated[:800]}
-        else:
-            draft = case["unfaithful_draft"]
-            problems = rewrite_fidelity.changes(draft, request)
-            row["detector"] = problems
-            if problems:
-                note = final_rewrites.silent(rewrite_fidelity.NOTE.format(problems=" and ".join(problems)), draft)
-                started = time.monotonic()
-                again = ollama_chat(base, model, [{"role": "system", "content": SYSTEM},
-                                                  {"role": "user", "content": request},
-                                                  {"role": "system", "content": note}])
-                row["rewritten"] = {**score(case, again, rewrite_fidelity.source_of(request)),
-                                    "seconds": round(time.monotonic() - started, 1), "text": again[:900]}
-        rows.append(row)
+        rows.append(guard.measure(lambda case=case: one_pass(case, base, model), OSError))
         print(f"  {case['id']}: done", file=sys.stderr)
     return rows
+
+
+def one_pass(case: dict, base: str, model: str) -> dict[str, Any]:
+    request = case["message"]
+    row: dict[str, Any] = {"id": case["id"], "kind": case["kind"], "expected": case["language"]}
+    if case["kind"] == "language":
+        draft = case["drifted_draft"]
+        row["detector"] = language_check.wrong_language(request, draft, "it")
+        asked = case["language"]
+        note = (language_check.NOTE_AGAIN[asked].format(request=" ".join(request.split())[:language_check.REQUEST_CHARS])
+                if asked in language_check.NOTE_AGAIN else language_check.NOTE)
+        started = time.monotonic()
+        again = ollama_chat(base, model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": request},
+                                          {"role": "system", "content": final_rewrites.silent(note, draft)}])
+        row["asked_again"] = {**score(case, again, draft), "seconds": round(time.monotonic() - started, 1),
+                              "text": again[:800]}
+        started = time.monotonic()
+        system = language_check.TRANSLATE.format(language=language_check.NAMES[asked])
+        translated = ollama_chat(base, model, [{"role": "system", "content": system},
+                                               {"role": "user", "content": draft}],
+                                 {"temperature": 0.2, "seed": 0, "num_predict": max(400, len(draft))})
+        row["translated"] = {**score(case, translated, draft), "seconds": round(time.monotonic() - started, 1),
+                             "text": translated[:800]}
+    else:
+        draft = case["unfaithful_draft"]
+        problems = rewrite_fidelity.changes(draft, request)
+        row["detector"] = problems
+        if problems:
+            note = final_rewrites.silent(rewrite_fidelity.NOTE.format(problems=" and ".join(problems)), draft)
+            started = time.monotonic()
+            again = ollama_chat(base, model, [{"role": "system", "content": SYSTEM},
+                                              {"role": "user", "content": request},
+                                              {"role": "system", "content": note}])
+            row["rewritten"] = {**score(case, again, rewrite_fidelity.source_of(request)),
+                                "seconds": round(time.monotonic() - started, 1), "text": again[:900]}
+    return row
 
 
 # --------------------------------------------------------------------------- #
@@ -198,44 +174,50 @@ def withdrawn_drafts(events: list[dict]) -> list[str]:
     return drafts
 
 
-def run_chat(cases: list[dict], engine: str, token: str | None, rows: list[dict], live: str | None) -> list[dict]:
-    from smoke_live import HttpTransport, Turn
+def run_chat(cases: list[dict], engine: str, token: str | None, rows: list[dict], guard) -> list[dict]:
+    """Each case under the live-chat guard: a live chat that starts stops the staging turn, and the case runs again."""
+    from smoke_live import HttpTransport
 
     port = urlparse(engine).port
     if port in REFUSED_PORTS:
         raise SystemExit(f"port {port}: the live engine is never used by this corpus (its turns write chats)")
     transport = HttpTransport(engine, token=token, turn_timeout=420)
     for case in cases:
-        guard(live)
-        status, chat = transport.call("POST", "/api/conversations", {"temporary": True, "title": f"F009 {case['id']}"})
-        if status != 200:
-            rows.append({"id": case["id"], "error": f"chat not created: {status} {chat}"})
-            continue
-
-        def on_event(event: dict) -> None:
-            if event.get("type") == "permission_request" and event.get("request_id"):
-                decision = "allow_once" if event.get("tool") in WEB_TOOLS else "deny"
-                transport.call("POST", f"/api/permissions/{event['request_id']}", {"decision": decision})
-
-        body = {"conversation_id": chat["id"], "message": case["message"], "language": "it", "think": False,
-                "freeze_memory": True, "self_note": False}           # a test turn: nothing learned, no self note
-        started = time.monotonic()
-        status, events, detail = transport.stream("POST", "/api/chat", body, on_event)
-        turn = Turn(status, events, detail)
-        answer = turn.answer
-        reference = case["message"] if case["kind"] == "language" else rewrite_fidelity.source_of(case["message"])
-        row = {"id": case["id"], "kind": case["kind"], "expected": case["language"],
-               "seconds": round(time.monotonic() - started, 1), "status": status, "errors": turn.errors,
-               "tools": [str(e.get("name")) for e in turn.kinds("tool_call")],
-               "withdrawn": [{"language": language_of(d), "text": d[:600]} for d in withdrawn_drafts(events)],
-               **score(case, answer, reference), "answer": answer[:1500]}
-        if case["kind"] == "language":            # a weather or web answer brings its own numbers: not a loss
-            row.pop("numbers_lost")
-            row.pop("numbers_added")
-            row["ok"] = row["language_ok"]
+        row = guard.measure(lambda case=case: one_chat(transport, case), OSError)
         rows.append(row)
-        print(f"  {case['id']}: {row['language']} {'ok' if row['ok'] else 'CHECK'}", file=sys.stderr)
+        print(f"  {case['id']}: {row.get('language', '?')} {'ok' if row.get('ok') else 'CHECK'}", file=sys.stderr)
     return rows
+
+
+def one_chat(transport, case: dict) -> dict[str, Any]:
+    from smoke_live import Turn
+
+    status, chat = transport.call("POST", "/api/conversations", {"temporary": True, "title": f"F009 {case['id']}"})
+    if status != 200:
+        return {"id": case["id"], "error": f"chat not created: {status} {chat}"}
+
+    def on_event(event: dict) -> None:
+        if event.get("type") == "permission_request" and event.get("request_id"):
+            decision = "allow_once" if event.get("tool") in WEB_TOOLS else "deny"
+            transport.call("POST", f"/api/permissions/{event['request_id']}", {"decision": decision})
+
+    body = {"conversation_id": chat["id"], "message": case["message"], "language": "it", "think": False,
+            "freeze_memory": True, "self_note": False}           # a test turn: nothing learned, no self note
+    started = time.monotonic()
+    status, events, detail = transport.stream("POST", "/api/chat", body, on_event)
+    turn = Turn(status, events, detail)
+    answer = turn.answer
+    reference = case["message"] if case["kind"] == "language" else rewrite_fidelity.source_of(case["message"])
+    row = {"id": case["id"], "kind": case["kind"], "expected": case["language"],
+           "seconds": round(time.monotonic() - started, 1), "status": status, "errors": turn.errors,
+           "tools": [str(e.get("name")) for e in turn.kinds("tool_call")],
+           "withdrawn": [{"language": language_of(d), "text": d[:600]} for d in withdrawn_drafts(events)],
+           **score(case, answer, reference), "answer": answer[:1500]}
+    if case["kind"] == "language":            # a weather or web answer brings its own numbers: not a loss
+        row.pop("numbers_lost")
+        row.pop("numbers_added")
+        row["ok"] = row["language_ok"]
+    return row
 
 
 def summary(rows: list[dict]) -> dict[str, Any]:
@@ -267,25 +249,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--token-file", help="chat: a file holding that engine's API token")
     parser.add_argument("--only", default="", help="comma-separated case ids")
     parser.add_argument("--out", help="write the rows and the summary to this JSON file")
-    parser.add_argument("--live", default=LIVE, help="the live engine checked for chats in progress before every case "
-                                                     "(host:port, read only; '' = no check; default: %(default)s)")
     args = parser.parse_args(argv)
     cases = load_cases({c.strip() for c in args.only.split(",") if c.strip()} or None)
     if args.mode == "chat" and not args.engine:
         parser.error("chat needs --engine (a staging copy)")
     rows: list[dict] = []
     stopped = ""
+    guard = bench_guard(args.engine if args.mode == "chat" else "")    # passes talk to Ollama: nothing to stop
     try:
         if args.mode == "chat":
             token = Path(args.token_file).read_text(encoding="utf-8").strip() if args.token_file else None
-            run_chat(cases, args.engine, token, rows, args.live or None)
+            run_chat(cases, args.engine, token, rows, guard)
         else:
-            run_passes(cases, args.ollama.rstrip("/"), args.model, rows, args.live or None)
-    except LiveChat as exc:
-        stopped = str(exc)
+            run_passes(cases, args.ollama.rstrip("/"), args.model, rows, guard)
+    except KeyboardInterrupt:
+        stopped = "interrupted: the cases done so far are kept"
         print(stopped, file=sys.stderr)
+    finally:
+        guard.close()
     result = {"mode": args.mode, "model": args.model if args.mode == "passes" else None, "rows": rows,
-              "summary": summary(rows), "stopped": stopped}
+              "summary": summary(rows), "live": guard.summary(), "stopped": stopped}
     if args.out:
         Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(result["summary"], indent=1))
