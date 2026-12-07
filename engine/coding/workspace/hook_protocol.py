@@ -109,7 +109,9 @@ async def run_process(argv: list[str], cwd: Path, timeout_s: float, env: dict[st
     """(exit code, stdout, stderr) of a hook process; -1 and a timeout message on stderr when it runs too long."""
     from engine.core.platform.processes import terminate_process_group
 
-    process = await asyncio.create_subprocess_exec(
+    from engine.core.platform import spawn
+
+    process = await spawn.start(                        # off the loop (PERF1): around tool calls
         *argv, cwd=cwd, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE, start_new_session=True)
     out, err = bytearray(), bytearray()

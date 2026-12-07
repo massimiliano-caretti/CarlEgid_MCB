@@ -40,6 +40,7 @@ class SteeringBackend(RegistryMixin, LabMixin):
         self._gpu_probe = gpu_probe
         self._release_before_generation = release_before_generation
         self._models: dict[str, SteeredModel] = {}
+        self._aliases: dict[str, str] = {}                    # old "<name>:steered" of a plain model -> its name
         self._folders: dict[str, ModelFolder | str] = {}      # path -> folder info or error text
         self._live: dict[str, dict[str, float]] = {}          # model -> live scales set with the slider
         self._worker: WorkerProcess | None = None
@@ -223,7 +224,7 @@ class SteeringBackend(RegistryMixin, LabMixin):
     async def chat_stream(self, model: str, messages: list[dict], tools: list[dict] | None = None,
                           think: bool | None = None, options: dict | None = None) -> AsyncIterator[dict[str, Any]]:
         """Same chunks as OllamaClient.chat_stream (content / thinking fragments, then a final chunk with the counts)."""
-        item = self._models.get(model)
+        item = self.get(model)
         if item is None:
             raise SteeringError(msg("Model not available: {model}. Import it or choose another one.", model=model))
         body = self._request_body(item, messages, tools, think, options)

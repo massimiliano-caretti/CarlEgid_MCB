@@ -44,17 +44,19 @@ WHERE IT GOES (the prompt-cache contract)
 from __future__ import annotations
 
 import logging
-import math
-import re
 import threading
 import time
 from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any
 
 from engine.agents.virtual_context import said_when
 from engine.agents.virtual_context import situation_words as words
+from engine.agents.virtual_context.situation_reading import (  # noqa: F401 - re-exported
+    CAPITALISED, ELISION, FACT_CHARS, ITEM_CHARS, MAX_NAME_SCORE, MAX_READ, SENTENCE, STEM_CHARS, TOKEN,
+    WEIGHTS, _Read, _Sentence, _affect, _clip, _names, _read, _seconds, _shares, _shares_stems,
+    _text_stems, content_words, score, sentences, stems,
+)
 from engine.llm.context.context_builder import estimate_text_tokens
 from engine.core.service_views import ConversationStorage
 
@@ -62,19 +64,15 @@ logger = logging.getLogger(__name__)
 
 SETTING = "situation_model"
 FACT_MIN_SCORE = 3.0                    # a sentence of the person with at least this score is a key fact
-WEIGHTS = {"remember": 3.0, "event": 1.5, "date": 1.5, "relation": 1.0, "time": 1.0, "name": 0.5, "first": 0.5}
-MAX_NAME_SCORE = 1.0                    # names add at most this much
 TIME_SHIFT_S = 3 * 3600.0               # a pause this long opens a new part
 MIN_SEGMENT_USER = 4                    # a lexical change of topic opens a part only after this many person messages
 MIN_SHIFT_WORDS = 5                     # ...and only for a message with at least this many content words
 RECENT_USER = 3                         # ...compared with the last messages of the part
 MAX_GOALS = 3
 MAX_OPEN = 3                            # open promises / questions in the turn note
-FACT_CHARS, ITEM_CHARS = 220, 160
 PIN_TOKENS = 400                        # room of the pinned record in the stable prompt (reserved only while on)
 TURN_NOTE_CHARS = 700
 MAX_CACHED = 256
-STEM_CHARS = 6                          # crude stem: the first letters of a word (see stems)
 
 PINNED_TITLE = ("### Kept by rules from the earlier part (the person's own words; when the summary above differs or "
                 "is silent, these are right)")
@@ -84,11 +82,6 @@ QUESTIONS_TITLE = "Questions of theirs left open then:"
 PARTS_TITLE = "Parts of the conversation:"
 TURN_TITLE = "[Situation of this conversation, kept by rules]"
 SHIFT_WORDS = {"time": "they came back after a pause", "topic": "a new topic", "goal": "a new goal"}
-
-SENTENCE = re.compile(r"(?<=[.!?;])\s+|(?<=[。！？])|\n+")
-TOKEN = re.compile(r"[^\W\d_][\w'-]*", re.UNICODE)
-ELISION = re.compile(r"^\w{1,3}'")                # an elided article or pronoun: l', d', j', qu'
-CAPITALISED = re.compile(r"(?<![\w'-])[A-ZÀ-ÖØ-ÞĀ-Ž][\w'-]+")
 
 
 @dataclass
@@ -161,88 +154,20 @@ def _turns(messages: list[dict]) -> list[dict]:
     return found
 
 
-def sentences(text: str) -> list[str]:
-    return [part.strip() for part in SENTENCE.split(text or "") if part and part.strip()]
-
-
-def content_words(text: str) -> set[str]:
-    """The words that carry content (no function word, no elided article: "l'appuntamento" -> "appuntamento")."""
-    found = (ELISION.sub("", match.group(0).lower()) for match in TOKEN.finditer(text or ""))
-    return {token for token in found if len(token) >= 3 and token not in words.STOP}
-
-
-def stems(found: set[str]) -> set[str]:
-    """A crude multilingual stem (the first STEM_CHARS letters): "chiamare" and "chiamato" are the same word here."""
-    return {word[:STEM_CHARS] for word in found}
-
-
-def _names(sentence: str) -> list[str]:
-    """Capitalised words that do not start the sentence (people, places, firms): the who / where."""
-    found = []
-    for match in CAPITALISED.finditer(sentence):
-        if match.start() == 0 or sentence[:match.start()].rstrip().endswith((":", ".", "!", "?", '"', "«")):
-            continue
-        name = match.group(0)
-        if name.lower() not in words.STOP and not words.MONTHS_RE.fullmatch(name):
-            found.append(name)
-    return found
-
-
-def score(sentence: str) -> float:
-    """The key-fact score of a sentence of the person (see WEIGHTS)."""
-    total = 0.0
-    total += WEIGHTS["remember"] if words.REMEMBER_RE.search(sentence) else 0.0
-    total += WEIGHTS["event"] if words.EVENTS_RE.search(sentence) else 0.0
-    total += WEIGHTS["date"] if (words.MONTHS_RE.search(sentence) or words.DATE_DIGITS.search(sentence)) else 0.0
-    total += WEIGHTS["relation"] if words.RELATIONS_RE.search(sentence) else 0.0
-    total += WEIGHTS["time"] if words.TIME_DIGITS.search(sentence) else 0.0
-    total += min(MAX_NAME_SCORE, WEIGHTS["name"] * len(_names(sentence)))
-    total += WEIGHTS["first"] if words.FIRST_PERSON_RE.search(sentence) else 0.0
-    return round(total, 2)
-
-
-def _clip(text: str, limit: int) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
-
-
-def _seconds(at: str) -> float | None:
-    try:
-        return datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() if at else None
-    except ValueError:
-        return None
-
-
-def _shares(item_words: set[str], other: set[str]) -> bool:
-    """A later message is about the item: it shares at least a third of its content words (at least one)."""
-    item_stems = stems(item_words)
-    return bool(item_stems) and len(item_stems & stems(other)) >= max(1, math.ceil(len(item_stems) / 3))
-
-
-def _affect(text: str) -> dict:
-    try:
-        from engine.domains.everyday.presence import tone
-        return tone.affect_cues(text)
-    except Exception:                            # the mood is a help: never breaks the record
-        return {}
-
-
 # -- building the model --------------------------------------------------------------------------------------------
 
-def _shift(segment: Segment, turn: dict, previous_at: str, found: set[str], goals: list[str]) -> str:
+def _shift(segment: Segment, turn: dict, previous_at: str, read: _Read, goals: list[str]) -> str:
     """Why the person's message opens a new part ("" = it does not; `goals`: the conversation's latest goals)."""
     before, now = _seconds(previous_at), _seconds(turn["at"])
     if before is not None and now is not None and now - before >= TIME_SHIFT_S:
         return "time"
-    head = turn["text"][:60]
-    if words.SHIFTS_RE.search(head):
+    if read.shift_cue:
         return "topic"
-    goal = words.GOALS_RE.search(turn["text"])
-    if goal and goals and segment.user_messages >= 2 and \
-            not any(stems(content_words(old)) & stems(found) for old in goals):
+    if read.goal and goals and segment.user_messages >= 2 and \
+            not any(_text_stems(old) & read.stems for old in goals):
         return "goal"
-    recent = set().union(*segment.recent) if segment.recent else set()
-    if segment.user_messages >= MIN_SEGMENT_USER and len(found) >= MIN_SHIFT_WORDS and not (recent & stems(found)):
+    if segment.user_messages >= MIN_SEGMENT_USER and len(read.found) >= MIN_SHIFT_WORDS and \
+            not any(read.stems & recent for recent in segment.recent):
         return "topic"
     return ""
 
@@ -253,67 +178,63 @@ def build(messages: list[dict]) -> Situation:
     turns = _turns(messages)
     segment: Segment | None = None
     previous_at = ""
+    reads = [_read(turn["role"], turn["text"]) for turn in turns]
     for position, turn in enumerate(turns):
-        found = content_words(turn["text"])
+        read = reads[position]
         if turn["role"] == "user":
-            reason = "start" if segment is None else _shift(segment, turn, previous_at, found, situation.goals())
+            reason = "start" if segment is None else _shift(segment, turn, previous_at, read, situation.goals())
             if reason:
                 segment = Segment(len(situation.segments) + 1, turn["seq"], turn["seq"], turn["at"], reason)
                 situation.segments.append(segment)
-            _read_user(situation, segment, turn, found, turns[position + 1:position + 2])
+            deferred = position + 1 < len(turns) and turns[position + 1]["role"] == "assistant" \
+                and reads[position + 1].deferring
+            _read_user(situation, segment, turn, read, deferred)
             situation.last_user_seq = turn["seq"]
         elif segment is None:                    # an assistant greeting before the person wrote
             continue
         else:
-            _read_assistant(situation, turn, found)
+            _read_assistant(situation, turn, read)
         segment.last_seq, segment.messages = turn["seq"], segment.messages + 1
         previous_at = turn["at"] or previous_at
     return situation
 
 
-def _read_user(situation: Situation, segment: Segment, turn: dict, found: set[str], following: list[dict]) -> None:
-    text = turn["text"]
+def _read_user(situation: Situation, segment: Segment, turn: dict, read: _Read, deferred: bool) -> None:
+    """`deferred`: the next message is the assistant's and puts the person's question off."""
     segment.user_messages += 1
-    segment.words.update(found)
-    segment.recent = (segment.recent + [stems(found)])[-RECENT_USER:]
-    cues = _affect(text)
-    segment.upset, segment.playful = (max(segment.upset, float(cues.get("upset") or 0)),
-                                      max(segment.playful, float(cues.get("playful") or 0)))
-    _close(situation, found, done=bool(words.DONE_RE.search(text)), answered=False)
-    left_open = bool(words.LEFT_OPEN_RE.search(text))
-    deferred = bool(following and following[0]["role"] == "assistant"
-                    and words.DEFERRALS_RE.search(following[0]["text"]))
-    for sentence in sentences(text):
-        for name in _names(sentence):
+    segment.words.update(read.found)
+    segment.recent = (segment.recent + [read.stems])[-RECENT_USER:]
+    segment.upset, segment.playful = max(segment.upset, read.upset), max(segment.playful, read.playful)
+    _close(situation, read.stems, done=read.done, answered=False)
+    for sentence in read.sentences:
+        for name in sentence.names:
             if name not in segment.names:
                 segment.names.append(name)
-        value = score(sentence)
-        if value >= FACT_MIN_SCORE:
-            segment.facts.append(Fact(turn["seq"], turn["at"], _clip(sentence, FACT_CHARS), value))
-        if words.GOALS_RE.search(sentence) and value < FACT_MIN_SCORE:      # a fact to keep is not a goal
-            segment.goals = (segment.goals + [_clip(sentence, ITEM_CHARS)])[-MAX_GOALS:]
-        if words.ASKED_RE.search(sentence):
-            situation.items.append(Item(turn["seq"], turn["at"], _clip(sentence, ITEM_CHARS), "asked"))
-        if sentence.rstrip().endswith(("?", "？")) and (left_open or deferred):
-            situation.items.append(Item(turn["seq"], turn["at"], _clip(sentence, ITEM_CHARS), "question"))
+        if sentence.score >= FACT_MIN_SCORE:
+            segment.facts.append(Fact(turn["seq"], turn["at"], sentence.fact, sentence.score))
+        if sentence.goal and sentence.score < FACT_MIN_SCORE:             # a fact to keep is not a goal
+            segment.goals = (segment.goals + [sentence.item])[-MAX_GOALS:]
+        if sentence.asked:
+            situation.items.append(Item(turn["seq"], turn["at"], sentence.item, "asked"))
+        if sentence.question and (read.left_open or deferred):
+            situation.items.append(Item(turn["seq"], turn["at"], sentence.item, "question"))
 
 
-def _read_assistant(situation: Situation, turn: dict, found: set[str]) -> None:
-    deferring = bool(words.DEFERRALS_RE.search(turn["text"]))
-    _close(situation, found, done=bool(words.DONE_RE.search(turn["text"])), answered=not deferring,
-           before=turn["seq"])
-    for sentence in sentences(turn["text"]):
-        if words.promised(sentence):
-            situation.items.append(Item(turn["seq"], turn["at"], _clip(sentence, ITEM_CHARS), "promise"))
+def _read_assistant(situation: Situation, turn: dict, read: _Read) -> None:
+    _close(situation, read.stems, done=read.done, answered=not read.deferring, before=turn["seq"])
+    for sentence in read.sentences:                  # its promises
+        situation.items.append(Item(turn["seq"], turn["at"], sentence.item, "promise"))
 
 
-def _close(situation: Situation, found: set[str], done: bool, answered: bool, before: float | None = None) -> None:
+def _close(situation: Situation, found_stems: frozenset[str], done: bool, answered: bool,
+           before: float | None = None) -> None:
     """A later message closes what it is about: a promise / request said done, a question answered."""
     for item in situation.items:
         if not item.open or (before is not None and item.seq >= before):
             continue
-        about = _shares(content_words(item.text), found)
-        if about and ((item.kind in ("promise", "asked") and done) or (item.kind == "question" and answered)):
+        if not ((item.kind in ("promise", "asked") and done) or (item.kind == "question" and answered)):
+            continue                     # nothing this message could close: no need to compare the words
+        if _shares_stems(_text_stems(item.text), found_stems):
             item.open = False
 
 
@@ -481,6 +402,14 @@ def _cached(key: str, messages: list[dict], make) -> Any:
         while len(_cache) > MAX_CACHED:
             _cache.popitem(last=False)
     return value
+
+
+def clear_caches() -> None:
+    """Forgets the kept models and the messages' readings (a test, a benchmark's cold start)."""
+    with _cache_lock:
+        _cache.clear()
+    _read.cache_clear()
+    _text_stems.cache_clear()
 
 
 def _messages(services: ConversationStorage, conversation_id: str | None) -> list[dict]:

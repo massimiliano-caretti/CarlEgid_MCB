@@ -12,7 +12,12 @@ from engine.core.i18n import msg
 from engine.llm.activation_steering.directions import SUFFIXES, DirectionFileError, LayerSpecError, check_size, parse_layers, read_metadata
 from engine.llm.activation_steering.model_files import ModelFolder, ModelFolderError, read_model_folder
 
-from engine.llm.activation_steering.backend.models import SCALE_LIMIT, SteeredModel, logger, steered_name
+from engine.llm.activation_steering.backend.models import SCALE_LIMIT, SteeredModel, logger, model_name, steered_name
+
+
+def _stored_name(raw: dict) -> str:
+    """The listed name of a stored entry (the same rule as SteeredModel.from_dict)."""
+    return model_name(str(raw.get("name") or Path(str(raw.get("path") or "")).name), str(raw.get("direction") or ""))
 
 
 class RegistryMixin:
@@ -50,16 +55,24 @@ class RegistryMixin:
                 except (TypeError, ValueError) as exc:
                     logger.warning("Ignored steered model %r: %s", raw, exc)
         self._models = models
+        # A plain model (no direction) was listed as '<name>:steered' before G:001.0620: that old name still reaches
+        # it, so a conversation or a setting that names it keeps working (FEAT-3)
+        self._aliases = {steered_name(name): name for name, item in models.items()
+                         if not item.direction and steered_name(name) not in models}
+
+    def _resolve(self, name: str) -> str:
+        """The registered name of a model name (an old '<name>:steered' of a plain model gives '<name>')."""
+        return name if name in self._models else self._aliases.get(name, name)
 
     def models(self) -> list[SteeredModel]:
         return list(self._models.values())
 
     def get(self, name: str) -> SteeredModel | None:
-        return self._models.get(name)
+        return self._models.get(self._resolve(name))
 
     def handles(self, model: str, messages: list[dict] | None = None) -> bool:
-        """Cheap synchronous check used by OllamaClient: only registered steered models."""
-        return model in self._models
+        """Cheap synchronous check used by OllamaClient: only registered steered models (and their old names)."""
+        return self._resolve(model) in self._models
 
     def folder(self, path: str, refresh: bool = False) -> ModelFolder:
         """config.json & co. of the model folder (cached); raises ModelFolderError."""
@@ -99,9 +112,10 @@ class RegistryMixin:
     async def save_model(self, data: dict, previous_name: str | None = None) -> SteeredModel:
         item = SteeredModel.from_dict(data)
         self.validate(item)
-        stored = [m for m in self._load_store() if steered_name(m.get("name", "")) not in {item.name, previous_name}]
+        previous = self._resolve(previous_name) if previous_name else None
+        stored = [m for m in self._load_store() if _stored_name(m) not in {item.name, previous_name, previous}]
         self._write_store(stored + [item.to_dict()])
-        if self._worker_model in {item.name, previous_name}:
+        if self._worker_model in {item.name, previous_name, previous}:
             async with self._generation_lock, self._lock:     # after the answer being written, if any
                 await self._stop_worker()                     # the next answer loads the new configuration
         self._live.pop(item.name, None)
@@ -109,8 +123,9 @@ class RegistryMixin:
         return self._models[item.name]
 
     async def delete_model(self, name: str) -> bool:
+        name = self._resolve(name)
         stored = self._load_store()
-        kept = [m for m in stored if steered_name(m.get("name", "")) != name]
+        kept = [m for m in stored if _stored_name(m) != name]
         if len(kept) == len(stored):
             return False
         self._write_store(kept)
@@ -150,6 +165,7 @@ class RegistryMixin:
     # ------------------------------------------------------------------ #
 
     def scales(self, name: str) -> dict:
+        name = self._resolve(name)
         item = self._models.get(name)
         if not item:
             return {}
@@ -160,6 +176,7 @@ class RegistryMixin:
     async def set_live_scale(self, name: str, ffn: float | None = None, attn: float | None = None,
                              reset: bool = False) -> dict:
         """New scale for the model: applied from the next token of a running answer, and to the next answers."""
+        name = self._resolve(name)
         if name not in self._models:
             raise KeyError(name)
         if reset:

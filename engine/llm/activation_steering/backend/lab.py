@@ -24,7 +24,7 @@ class LabMixin:
     # ------------------------------------------------------------------ #
 
     def _lab_model(self, name: str) -> SteeredModel:
-        item = self._models.get(name)
+        item = self.get(name)
         if item is None:
             raise KeyError(name)
         if self._active or self._generation_lock.locked():

@@ -163,6 +163,8 @@ def _cancel_soon(coroutine_factory, monkeypatch):
         return process
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    from engine.core.platform import spawn as spawn_child
+    monkeypatch.setattr(spawn_child, "start", spawn)                    # ripgrep starts off the loop (PERF1)
 
     async def scenario():
         task = asyncio.ensure_future(coroutine_factory())

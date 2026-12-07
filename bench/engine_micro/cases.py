@@ -191,11 +191,20 @@ def _next_turns(chat: list[dict], first: int, step: int, read: Callable[[list[di
 
 def situation_next_turn_600() -> Callable[[], object]:
     """for_turn of a 600-message chat a turn later (the previous turn's block cached, PERF1: made twice before)."""
+    return _situation_next_turn(600)
+
+
+def situation_next_turn_896() -> Callable[[], object]:
+    """The same at 896 messages (the live chat of PERF1: 230 ms a turn there, in a thread, before the reading cache)."""
+    return _situation_next_turn(896)
+
+
+def _situation_next_turn(size: int) -> Callable[[], object]:
     from types import SimpleNamespace
 
     from engine.agents.virtual_context import situation
 
-    chat = _personal_chat(1000, ("user", "assistant"))
+    chat = _personal_chat(size + 400, ("user", "assistant"))
     services = SimpleNamespace(settings=SimpleNamespace(personality=SimpleNamespace(situation_model=True)),
                                conversations=SimpleNamespace(list_messages=None))
     owner = SimpleNamespace(restricted=False)
@@ -203,7 +212,7 @@ def situation_next_turn_600() -> Callable[[], object]:
     def read(messages):
         services.conversations.list_messages = lambda conversation: messages
         return situation.for_turn(services, owner, "bench", False, False)
-    return _next_turns(chat, 599, 2, read, situation._cache.clear)
+    return _next_turns(chat, size - 1, 2, read, situation.clear_caches)
 
 
 def _spawn_once(start) -> None:
@@ -240,14 +249,96 @@ def spawn_child_loop_fork() -> Callable[[], object]:
     return lambda: _spawn_once(asyncio.create_subprocess_exec)
 
 
+class Measured(float):
+    """A case's own measure (seconds), reported instead of the wall time of its call (run_all)."""
+
+
+BALLAST_MB = 1024                    # the engine's size under load (0.3-2 GB measured live): page tables to copy
+
+
+def _spawn_lag(start) -> Callable[[], object]:
+    """The longest event-loop stall (a 1 ms ticker) while one child is started and read, at BALLAST_MB of process."""
+    import asyncio
+    import shutil
+    import subprocess
+    import sys
+
+    try:
+        import uvloop
+        runner = uvloop.run
+    except ImportError:
+        runner = asyncio.run
+    ballast = bytearray(BALLAST_MB * 1024 * 1024)
+    ballast[::4096] = b"\1" * len(range(0, len(ballast), 4096))         # every page touched: really mapped
+    program = [shutil.which("true")] if shutil.which("true") else [sys.executable, "-c", ""]
+
+    async def once() -> float:
+        worst, ticking = 0.0, True
+
+        async def ticker():
+            nonlocal worst
+            last = time.perf_counter()
+            while ticking:
+                await asyncio.sleep(0.001)
+                now = time.perf_counter()
+                worst, last = max(worst, now - last - 0.001), now
+        task = asyncio.create_task(ticker())
+        await asyncio.sleep(0.01)
+        child = await start(*program, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=True)
+        await child.communicate()
+        ticking = False
+        await task
+        return worst
+
+    def run():
+        assert ballast[4096] == 1
+        return Measured(runner(once()))
+    return run
+
+
+def spawn_exit_seen_100ms() -> Callable[[], object]:
+    """How late spawn.start's wait() sees a 100 ms child end (its start, its wait, minus the 100 ms it sleeps)."""
+    import asyncio
+    import shutil
+
+    from engine.core.platform import spawn
+
+    program = [shutil.which("sleep") or "sleep", "0.1"]
+
+    async def once() -> float:
+        child = await spawn.start(*program)
+        started = time.perf_counter()
+        await child.wait()
+        return time.perf_counter() - started - 0.1
+
+    return lambda: Measured(max(0.0, asyncio.run(once())))
+
+
+def spawn_lag_thread_1g() -> Callable[[], object]:
+    """The loop's worst stall while a child starts the spawn.start way (vfork in a worker thread), 1 GB process."""
+    from engine.core.platform import spawn
+
+    return _spawn_lag(spawn.start)
+
+
+def spawn_lag_loop_fork_1g() -> Callable[[], object]:
+    """The same with asyncio.create_subprocess_exec (uvloop forks on the loop's thread)."""
+    import asyncio
+
+    return _spawn_lag(asyncio.create_subprocess_exec)
+
+
 CASES: dict[str, Callable[[], Callable[[], object]]] = {
     "echo_guard_1500": echo_guard_1500, "echo_guard_6000": echo_guard_6000,
     "echo_guard_different_6000": echo_guard_different_6000, "archive_bm25_1000": archive_bm25_1000,
     "embedding_matrix_2000": embedding_matrix_2000, "list_messages_1000": list_messages_1000,
     "dense_order_500k": dense_order_500k,
     "irony_fixed_turn": irony_fixed_turn, "irony_context_turn": irony_context_turn,
-    "situation_next_turn_600": situation_next_turn_600, "spawn_child_thread": spawn_child_thread,
-    "spawn_child_loop_fork": spawn_child_loop_fork}
+    "situation_next_turn_600": situation_next_turn_600, "situation_next_turn_896": situation_next_turn_896,
+    "spawn_child_thread": spawn_child_thread, "spawn_child_loop_fork": spawn_child_loop_fork,
+    "spawn_lag_thread_1g": spawn_lag_thread_1g, "spawn_lag_loop_fork_1g": spawn_lag_loop_fork_1g,
+    "spawn_exit_seen_100ms": spawn_exit_seen_100ms}
 
 
 def _more_cases() -> None:
@@ -273,7 +364,7 @@ def run_all(repeat: int = 5, names: list[str] | None = None) -> dict[str, float]
         samples = []
         for _ in range(repeat):
             start = time.perf_counter()
-            timed()
-            samples.append(time.perf_counter() - start)
+            value = timed()
+            samples.append(value if isinstance(value, Measured) else time.perf_counter() - start)
         results[name] = round(statistics.median(samples), 5)
     return results

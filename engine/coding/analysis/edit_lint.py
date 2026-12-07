@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from engine.core.platform import spawn
 from engine.coding.analysis.diagnostics import diagnose_file, format_diagnostics, kill_and_reap
 from engine.coding.analysis.edit_lsp import lsp_note, reported_lines
 from engine.core.atomic_write import decode_text, read_text_file
@@ -163,7 +164,7 @@ async def _run_stdin(argv: list[str], text: str, cwd: Path, timeout_s: float) ->
     from engine.coding.assist.auto_format import _minimal_env
 
     try:
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(                    # off the loop (PERF1): after every edit
             *argv, cwd=str(cwd), env={**_minimal_env(), **NO_COLOR_ENV}, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     except (OSError, ValueError):

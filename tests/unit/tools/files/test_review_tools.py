@@ -264,7 +264,7 @@ def test_timed_out_ripgrep_is_killed_and_reaped(tmp_path, monkeypatch):
 
     monkeypatch.setattr(search_tools, "ripgrep_executable", lambda: "rg")
     monkeypatch.setattr(search_tools, "SEARCH_TIMEOUT_S", 0.05)
-    monkeypatch.setattr(search_tools.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(search_tools.spawn, "start", fake_exec)          # ripgrep starts off the loop (PERF1)
     lines, error = asyncio.run(search_tools.run_search("x", tmp_path, None, False, "content"))
     assert lines == [] and "too long" in error
     assert events == ["kill", "wait"]

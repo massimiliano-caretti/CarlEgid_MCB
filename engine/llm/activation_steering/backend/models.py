@@ -45,11 +45,28 @@ def steered_name(name: str) -> str:
     return name if name.endswith(SUFFIX) else f"{name}{SUFFIX}"
 
 
+def plain_name(name: str) -> str:
+    """The name without the ':steered' suffix (a registered name as the owner typed it)."""
+    name = (name or "").strip()
+    return name[:-len(SUFFIX)].strip() if name.endswith(SUFFIX) else name
+
+
+def model_name(name: str, direction: str = "") -> str:
+    """The name a registered folder is listed and routed under (FEAT-3).
+
+    '<name>:steered' only when a direction file is set; with no direction the model is the folder itself (a
+    fine-tuning run's adapter or model, any Hugging Face folder), listed under its plain name. The plain name never
+    collides with an Ollama model: Ollama lists every model with its tag ('<name>:latest'), and the save route
+    refuses a name another source already lists (engine/api/routes/integrations/steering.py, name_taken).
+    """
+    return steered_name(name) if (direction or "").strip() else plain_name(name)
+
+
 @dataclass
 class SteeredModel:
     name: str
     path: str
-    direction: str = ""                 # .f32 (ds4-compatible) / .npy / .safetensors ("" = the plain model)
+    direction: str = ""                 # .f32 (ds4-compatible) / .npy / .safetensors ("" = the plain model, no suffix)
     ffn_scale: float = 1.0              # default 1 when a direction file is set (like ds4 --dir-steering-ffn)
     attn_scale: float = 0.0             # default 0 (like ds4 --dir-steering-attn)
     quantization: str = "none"          # none | 8bit | 4bit (needs bitsandbytes + accelerate in the worker env)
@@ -63,7 +80,7 @@ class SteeredModel:
     def from_dict(cls, data: dict) -> "SteeredModel":
         known = {f.name for f in fields(cls)}
         item = cls(**{k: v for k, v in dict(data).items() if k in known})
-        item.name = steered_name(item.name or Path(item.path).name)
+        item.name = model_name(item.name or Path(item.path).name, item.direction)
         item.ffn_scale, item.attn_scale = float(item.ffn_scale), float(item.attn_scale)
         if item.quantization not in QUANTIZATIONS:
             raise ValueError(msg("Unknown quantization: {value}", value=item.quantization))
