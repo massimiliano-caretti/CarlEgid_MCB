@@ -18,6 +18,7 @@ and the path back into Ollama. Nothing runs automatically, nothing is installed,
    (--backend / mlresearch.training_backend) and its memory options are chosen by lora_backends.py into plan.json
    (lora_loss.py, lora_packing.py, lora_recompute.py, optimizer, allocator); estimates in lora_memory.py. --search
    TRIALS: a budgeted rank / learning-rate search (lora_search.py); --log-to: scalars in <run>/logs (lora_scalars.py).
+   CA-6: --recipe FILE.yaml reads a LlamaFactory training recipe as the configuration (lora_recipe_yaml.py).
 
 3. OLLAMA (--export-ollama ADAPTER_DIR [--route adapter|merged] [--ollama-base MODEL] [--quantize Q4_K_M]):
    lora_export.py writes the Modelfile and <run>/export/export.json and prints the commands (runs them only with
@@ -27,8 +28,8 @@ and the path back into Ollama. Nothing runs automatically, nothing is installed,
      merged             lora_merge.py (CPU) -> convert_hf_to_gguf.py -> llama-quantize when asked and found (else
                         ollama create --quantize); disk and RAM estimated.
    Then ollama create; compare the new model with the base on the coding bench before using it. UNS-7: --checkpoint
-   NAME|latest|best (--list-checkpoints RUN_DIR lists them), --imatrix [--calibration FILE] (lora_imatrix.py). I213 E1:
-   --quantize auto [--perplexity-text F] [--quant-margin M]: smallest type within M of f16's perplexity (lora_quant_choice).
+   NAME|latest|best (--list-checkpoints RUN_DIR), --imatrix [--calibration FILE] (lora_imatrix.py). I213 E1: --quantize
+   auto [--perplexity-text F] [--quant-margin M]: smallest type within M of f16's perplexity (lora_quant_choice).
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ from lora_report import format_report, measured_runs, plan_report               
 from lora_worker import assistant_mask                                                       # noqa: E402,F401
 from lora_data import CHARS_PER_TOKEN, DatasetFacts, dataset_facts                           # noqa: E402,F401
 from trajectory_dataset import confirm_sample, sample_unread                                 # noqa: E402
+import lora_recipe_yaml                                                                      # noqa: E402
 
 DEFAULT_DATA = PROJECT_DIR / "data" / "training" / "trajectories"
 DEFAULT_OUT = PROJECT_DIR / "data" / "training" / "lora"
@@ -411,6 +413,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "(default: mlresearch.training_backend); a missing backend is reported, never installed")
     parser.add_argument("--search", type=int, default=0, metavar="TRIALS", help="with --train: a small budgeted "
                         "search of rank / learning rate on the validation loss (lora_search.py)")
+    parser.add_argument("--recipe", metavar="FILE.yaml", help="CA-6: a LlamaFactory training recipe (sft); flags given win")
     parser.add_argument("--allow-cpu", action="store_true", help=f"allow CPU training (models up to {CPU_MAX_PARAMS_B}B)")
     parser.add_argument("--train", action="store_true", help="run the training (otherwise only the plan)")
     parser.add_argument("--sample-read", action="store_true", help="record that you read --data's sample.md (the "
@@ -424,10 +427,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "base, or merged into the base and converted to GGUF")
     parser.add_argument("--quantize", choices=(*QUANTS, "auto"), help="--export-ollama --route merged: the GGUF "
                         "quantisation, or auto: chosen by measured perplexity (lora_quant_choice.py)")
-    parser.add_argument("--perplexity-text", default="", help="--quantize auto: a held-out text file (default: the "
-                        "run's validation.jsonl)")
-    parser.add_argument("--quant-margin", type=float, default=None, help="--quantize auto: the perplexity margin "
-                        "over f16 (default 0.02)")
+    parser.add_argument("--perplexity-text", default="", help="--quantize auto: a held-out text (default: validation.jsonl)")
+    parser.add_argument("--quant-margin", type=float, default=None, help="--quantize auto: margin over f16 (default 0.02)")
     parser.add_argument("--checkpoint", default="", help="--export-ollama: final (default), latest, best or a name")
     parser.add_argument("--imatrix", action="store_true", help="--export-ollama --route merged: importance matrix")
     parser.add_argument("--calibration", default="", help="--imatrix: a local text file (default: the run's train.jsonl)")
@@ -449,10 +450,6 @@ def _settings() -> Any:
 
         from engine.core.settings import MlResearchSettings
         return SimpleNamespace(mlresearch=MlResearchSettings(), paths=SimpleNamespace(data_dir=PROJECT_DIR / "data"))
-
-
-def _llamacpp_binary() -> str:
-    return getattr(getattr(_settings(), "llamacpp", None), "binary", "") or ""
 
 
 def supervise_run(run_dir: Path, job: dict) -> int:
@@ -500,12 +497,15 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
             return 2
         environment = env or detect_env(args.python)
         return export_ollama(Path(args.export_ollama), args.ollama_base or "", args.name, args.run,
-                             environment.python or sys.executable, args.base_model, _llamacpp_binary(),
+                             environment.python or sys.executable, args.base_model,
+                             getattr(getattr(_settings(), "llamacpp", None), "binary", "") or "",
                              route=args.route, quantize=args.quantize or "", checkpoint=args.checkpoint,
                              imatrix=args.imatrix, calibration=args.calibration,
                              offload={"ngl": args.imatrix_ngl, "threads": args.threads, "lease": args.gpu_lease},
                              **({"perplexity_text": args.perplexity_text, "quant_margin": args.quant_margin}
                                 if args.quantize == "auto" else {}))
+    if args.recipe and (code := lora_recipe_yaml.apply(args, build_parser(), argv, _settings())):
+        return code                            # CA-6: the recipe's keys into args, its data imported and checked
     if args.sample_read:
         try:
             print(f"Sample confirmed as read: sha256 {confirm_sample(Path(args.data))[:16]}")
@@ -548,7 +548,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
         return 2
     plan = plan_training(hardware, env, model, data, args.allow_cpu, args.rank, args.epochs, args.max_seq, args.seed,
                          int(limits["keep_checkpoints"]), options, hyper)
-    print(format_plan(plan, hardware, env, model, data))
+    print(format_plan(lora_recipe_yaml.adjust(plan, args, data), hardware, env, model, data))   # CA-6: batch, dtype, steps
     runs = measured_runs(run_record.runs_root(settings), run_record.hardware_fingerprint(hardware.to_dict()))
     print("\n".join(format_report(plan_report(asdict(plan), asdict(model), asdict(data), hardware.accelerator or "cpu",
                                               limits, runs, str(base.resolve())))))
@@ -581,7 +581,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
         job["hyper"] = hyper                   # UNS-4: the worker reads the overrides from here
     if logs:
         job["logging"] = {"to": logs["to"]}    # UNS-10: lora_scalars.py writes them
-    job.update(trust)                          # UNS-23: the workers pass trust_remote_code only when True
+    job.update(trust, **lora_recipe_yaml.job_fields(args, plan))   # UNS-23 trust_remote_code; CA-6 the recipe's manifest
 
     def start(run_dir: Path, run_job: dict) -> int:
         (run_dir / "plan.json").write_text(json.dumps(run_job, indent=1), encoding="utf-8")
