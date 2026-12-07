@@ -4,6 +4,11 @@ network, a temporary database. Measures the cold build of the index (read + rule
 with a search and with filters, a memory's records, and the longest event-loop stall while the map is built and
 answered the way the route does it (asyncio.to_thread), every build cold (the cache cleared each time).
 
+The cold build is reported as wall time and as the CPU time of the building thread (time.thread_time): on a busy
+machine the wall time grows with the other processes, the CPU time much less, so it is the closer estimate of the
+idle cost. The load average of the machine when the bench ran is in the answer ("load_average_1m", null where the
+system has none).
+
     python scripts/bench/memory_map_bench.py [--memories 2000] [--rounds 5] [--json]
 """
 
@@ -12,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import random
 import statistics
 import sys
@@ -98,12 +104,13 @@ def _ms(seconds: float) -> float:
 def measure(memories: int, rounds: int) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         database = _database(Path(tmp), memories)
-        builds = []
+        builds, cpu = [], []
         for _ in range(rounds):
             memory_index.clear_cache()
-            started = time.perf_counter()
+            started, started_cpu = time.perf_counter(), time.thread_time()
             index = memory_index.index_for(database, USER)
             builds.append(time.perf_counter() - started)
+            cpu.append(time.thread_time() - started_cpu)
         started = time.perf_counter()
         whole = memory_index.view(memory_index.index_for(database, USER))
         cached = time.perf_counter() - started
@@ -119,11 +126,20 @@ def measure(memories: int, rounds: int) -> dict:
         stall = asyncio.run(_stall(database, rounds))
         size = len(json.dumps(whole))
         return {"memories": memories, "build_cold_ms_median": _ms(statistics.median(builds)),
-                "build_cold_ms_max": _ms(max(builds)), "rules_ms": index.build_ms, "cached_answer_ms": _ms(cached),
+                "build_cold_ms_min": _ms(min(builds)), "build_cold_ms_max": _ms(max(builds)),
+                "build_cold_cpu_ms_median": _ms(statistics.median(cpu)), "rules_ms": index.build_ms, "cached_answer_ms": _ms(cached),
                 "search_answer_ms": _ms(search), "filtered_answer_ms": _ms(filtered), "records_ms": _ms(records),
                 "nodes": len(whole["nodes"]), "edges": len(whole["edges"]), "totals": whole["totals"],
                 "search_nodes": len(searched["nodes"]), "answer_kb": round(size / 1024, 1),
-                "max_loop_stall_ms": _ms(stall)}
+                "max_loop_stall_ms": _ms(stall), "load_average_1m": _load_average(), "cpus": os.cpu_count()}
+
+
+def _load_average() -> float | None:
+    """The 1-minute load average; None where the system has none (Windows)."""
+    try:
+        return round(os.getloadavg()[0], 1)
+    except (AttributeError, OSError):
+        return None
 
 
 async def _stall(database: Database, rounds: int) -> float:
