@@ -92,11 +92,12 @@ export async function openContextDialog(client, conversationId) {
       ? t("Context window: {window} tokens, {free} still free (the answer needs room too).",
         { window: formatTokens(data.num_ctx), free: formatTokens(data.free) })
       : t("Context window: not reported") }),
-    data.token_factor && data.token_factor !== 1
-      ? el("p.muted", { text: t("This model's tokenizer counts about {factor}x the estimate (learned from its real prompt sizes).",
-        { factor: data.token_factor }) })
-      : null,
   );
+  // Only a tokenizer that counts differently is worth a line (append() would draw a null as the word "null")
+  if (data.token_factor && data.token_factor !== 1) {
+    body.append(el("p.muted", { text: t("This model's tokenizer counts about {factor}x the estimate (learned from its real prompt sizes).",
+      { factor: data.token_factor }) }));
+  }
 }
 
 export async function openStatusDialog(client) {
