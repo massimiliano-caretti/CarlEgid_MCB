@@ -70,7 +70,10 @@ time, and programs that ignore EXIF also show it upright.
 - The ICC profile comes from the decoder, or else from the PSD (0x040F). It is kept only when its colour space
   matches the saved pixels: `RGB ` for RGB/RGBA, `GRAY` for L/LA. A CMYK document becomes RGB pixels, so its CMYK
   profile is left out, and the result line says why.
-- EXR results carry no metadata.
+- EXR results carry no metadata. When the source had EXIF or a profile, the result line says it was not written.
+- Nothing else is copied. The decoder's XMP packet and comment are free text (an XMP packet can repeat the GPS
+  position): they are dropped and the result line says so. Before saving, the image's own `info` is emptied,
+  because Pillow writes some of it by default (a JPEG comment, a PNG or TIFF profile that was left out).
 - The result line says what was kept.
 
 **Tests** (`tests/unit/formats/photos/test_photo_metadata.py`):
@@ -86,6 +89,17 @@ time, and programs that ignore EXIF also show it upright.
   - an EXR (nothing added).
 - **Readers:** CR3 and RAF container EXIF, plus 160 mutated files that may only raise `PhotoError`.
 - **HEIC:** a file encoded here with pillow-heif keeps its EXIF and profile.
+
+**Tests per target format** (`tests/unit/formats/photos/test_photo_metadata_targets.py`):
+- HEIC (pillow-heif), AVIF (Pillow's own plugin) and RAW sources with orientation 6, a GPS position and an sRGB
+  profile, each to jpeg / png / tiff / webp: upright pixels, Orientation 1, the profile byte for byte, no GPS
+  unless `keep_gps=true`.
+- The results are read by a byte-level reader of the containers (JPEG APP1 / APP2, PNG eXIf / iCCP, TIFF tags,
+  WebP EXIF / ICCP chunks), with no Pillow and no engine code, and by Pillow. exiftool is used when installed; it
+  is not installed on this machine, so that test is skipped.
+- XMP, a comment and a profile for the wrong colour space never reach the result. Before this change, JPEG kept the
+  comment and PNG / TIFF kept the wrong profile.
+- An EXR result says what it could not hold.
 
 **Cost measured** (5 runs, median, `ConvertPhotoTool._convert` to JPEG):
 
@@ -105,6 +119,26 @@ include a cue past one hour, two-line text, `<b>` tags and a VTT setting. The te
 then:
 - `ffprobe` (ffmpeg 8.0.1) reads the same number of cues, with every start and end equal to the millisecond;
 - ffmpeg's own SRT writer, read back by CarlEgid, gives the same times and text;
-- ffmpeg's ASS output has one Dialogue line per cue. This is only a third reader: ASS / SSA stay undeclared.
+- ffmpeg's ASS output, read by CarlEgid's ASS parser, gives the same cues. Times match within a centisecond:
+  ffmpeg truncates the start and the duration separately.
 
 The test is skipped when ffmpeg is missing. pysubs2 and webvtt are not installed and were not needed.
+
+## F100: ASS / SSA declared
+
+`engine/formats/subtitles/ass.py` reads and writes ASS (v4+) and SSA (v4) scripts. `parse_subtitles` and
+`write_subtitles` call it for the formats `ass` and `ssa`, and the `subtitles` tool accepts `.ass` / `.ssa` files
+and `format: ass | ssa`.
+- **Parse.** The `[Events]` Format line names the fields of each Dialogue line. `\N` becomes a new line. The other
+  fields (layer or Marked, style, actor, margins, effect) are kept per line. Everything else is kept as the header:
+  Script Info, styles, Comment events and fonts.
+- **Round trip.** A script written back parses to the same cues and header, and an edit keeps each line's style
+  (a split line too). Times are centiseconds.
+- **Conversions.** ASS to SRT / VTT: `{\i1}` `{\b1}` `{\u1}` `{\s1}` become `<i>` `<b>` `<u>` `<s>`. `{\an8}` stays
+  in SRT. Other overrides are dropped, and `&` `<` `>` are escaped for VTT. SRT / VTT to ASS: the reverse, other
+  tags are dropped, VTT entities are decoded, and every line gets the Default style. ASS to SSA: the text stays,
+  and the styles and line fields are reset (the two Format lines differ); the result line says so.
+- **External parse** (`tests/unit/formats/subtitles/test_ass_subtitles.py`, skipped without ffmpeg). The reference
+  is ffmpeg's ASS / SSA demuxer (ffprobe packet times) and its decoder (ffmpeg -i script.ass out.srt). It must
+  give the same cues for a script, the script written back, a shifted script, and SRT / VTT files converted to
+  ASS and to SSA. pysubs2 is not installed in any environment.

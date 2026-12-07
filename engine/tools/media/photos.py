@@ -10,9 +10,11 @@ convert_photo writes NEW files into the chat's outputs folder (never overwriting
   - format png / jpeg / tiff / webp: the preview image (PSD composite, RAW embedded camera JPEG, EXR tone map,
     HEIC / AVIF through an installed decoder) at full size or max_px, upright, with the source's EXIF (orientation
     set to normal, maker note dropped, GPS position only with keep_gps=true) and its ICC profile when it matches the
-    saved pixels (convert.output_metadata);
+    saved pixels (convert.output_metadata). Orientation: always applied to the pixels and reset to 1, never kept
+    as a tag over unrotated pixels. Nothing else of the source is copied (XMP, comments: the result says so);
   - format exr: an OpenEXR file (half floats, ZIP or uncompressed): EXR channels are kept (re-compressed),
-    other images are converted from sRGB to linear values;
+    other images are converted from sRGB to linear values; the result says when the source's EXIF / ICC profile
+    could not be written;
   - layers=true on a PSD: every pixel layer as its own PNG (transparency kept), with a list of names and offsets;
   - develop=true on a RAW: a full development of the sensor data with rawpy (LibRaw) when installed;
     otherwise a clear message, and the embedded preview stays available.
@@ -154,6 +156,9 @@ class ConvertPhotoTool(Tool):
                 image = image.convert("RGB")
             keep_gps = arguments.get("keep_gps") is True
             exif, icc, kept = output_metadata(path, image, image.mode, cfg, keep_gps=keep_gps)
+            # Only the metadata decided above is written: Pillow would otherwise copy some of the decoder's own
+            # (a JPEG comment, a PNG / TIFF profile left out for its colour space)
+            image.info = {key: value for key, value in image.info.items() if key == "transparency"}
             extra = {"exif": exif} if exif else {}
             if icc:
                 extra["icc_profile"] = icc
@@ -175,7 +180,7 @@ def _write_exr(path: Path, family: str, target: Path, compression: str, cfg, max
     import numpy as np
     from PIL import Image
 
-    from engine.formats.photos.convert import preview_image
+    from engine.formats.photos.convert import output_metadata, preview_image
     from engine.formats.photos.exr import exr_planes, write_exr
 
     if family == "exr":
@@ -191,6 +196,9 @@ def _write_exr(path: Path, family: str, target: Path, compression: str, cfg, max
     image, note = preview_image(path, cfg)
     if max_px and max(image.size) > max_px:
         image.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
+    exif, icc, _kept = output_metadata(path, image, image.mode, cfg)
+    dropped = " and ".join(name for name, value in (("EXIF", exif), ("ICC profile", icc)) if value)
+    dropped = f"; the source's {dropped} not written (this EXR writer keeps neither)" if dropped else ""
     rgba = np.asarray(image.convert("RGBA")).astype(np.float32) / 255
     linear = np.where(rgba[..., :3] <= 0.04045, rgba[..., :3] / 12.92, ((rgba[..., :3] + 0.055) / 1.055) ** 2.4)
     planes = {"R": linear[..., 0], "G": linear[..., 1], "B": linear[..., 2]}
@@ -198,7 +206,7 @@ def _write_exr(path: Path, family: str, target: Path, compression: str, cfg, max
         planes["A"] = rgba[..., 3]
     write_exr(target, planes, compression, "half")
     return (f"Saved {target} ({image.width}x{image.height}, linear half floats from the {note}, "
-            f"{compression} compression; an 8-bit source has no extra dynamic range).")
+            f"{compression} compression; an 8-bit source has no extra dynamic range{dropped}).")
 
 
 def _export_layers(path: Path, outputs: Path, stem: str, cfg, files: list[Path]) -> list[str]:

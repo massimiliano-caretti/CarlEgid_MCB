@@ -297,8 +297,9 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      ("create_dxf", "inspect_file")),
     # Sweet Home 3D homes (.sh3d): the measured summary and the floor plan; edits into a new copy (sh3d_edit)
     (r"\.sh3d\b|\bsh3d\b|sweet ?home ?3d", ("inspect_file", "sh3d_edit")),
-    # Subtitles: written from a transcription or edited (shift, retime, split, merge, renumber, convert, validate)
-    (r"\.srt\b|\.vtt\b|webvtt|\bsubtit|sottotitol|\bcaptions?\b(?! (of|for) (the |a )?(image|photo|picture|figure))|"
+    # Subtitles: written from a transcription or edited (shift, retime, split, merge, renumber, convert, validate).
+    # ".ssa" never after the Italian titles dott. / prof. / avv. ("la dott.ssa" is a person, not a file)
+    (r"\.srt\b|\.vtt\b|\w\.ass\b|\w(?<!dott)(?<!prof)(?<!avv)\.ssa\b|substation alpha|webvtt|\bsubtit|sottotitol|\bcaptions?\b(?! (of|for) (the |a )?(image|photo|picture|figure))|"
      r"sous-titr|subt[ií]tul|untertitel|\blegendas\b|субтитр|字幕", ("subtitles",)),
     # Transcripts with speakers (who speaks when), voice enrollment, and the formats of that work. Not "speaker" alone
     # (a loudspeaker): diarization words, "who said what", speaker labels / names, the formats

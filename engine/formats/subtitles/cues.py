@@ -1,5 +1,7 @@
 """
-SRT and WebVTT subtitles with exact times (milliseconds): parse, write, validate, edit.
+SRT and WebVTT subtitles with exact times (milliseconds): parse, write, validate, edit. ASS / SSA scripts go through
+the same parse_subtitles / write_subtitles (formats "ass" and "ssa"), read and written by
+engine/formats/subtitles/ass.py; the edits below work on their cues alike.
 
 Parsing (parse_subtitles): the file is split into blocks at blank lines; a block whose line holds "-->" is a cue
 (the lines before it: the SRT number or the VTT identifier; after the end time, VTT cue settings such as
@@ -77,14 +79,16 @@ class Cue:
 
     @property
     def plain(self) -> str:
-        return " ".join(TAG.sub("", ASS_OVERRIDE.sub("", self.text)).split())
+        text = ASS_OVERRIDE.sub("", self.text).replace("\\h", " ").replace("\\n", " ")   # ASS hard space, soft break
+        return " ".join(TAG.sub("", text).split())
 
 
 @dataclass
 class SubtitleFile:
-    format: str                      # "srt" | "vtt"
+    format: str                      # "srt" | "vtt" | "ass" | "ssa"
     cues: list[Cue]
-    header: list[str] = field(default_factory=list)       # VTT: text after WEBVTT, then STYLE / REGION / NOTE blocks
+    header: list[str] = field(default_factory=list)       # VTT: text after WEBVTT, then STYLE / REGION / NOTE blocks;
+    #                                                       ASS / SSA: every line of the script but the Dialogue events
     problems: list[str] = field(default_factory=list)
 
 
@@ -127,6 +131,10 @@ def format_time(ms: int, fmt: str = "srt") -> str:
 # ---------------------------------------------------------------------------
 
 def detect_format(text: str) -> str:
+    from engine.formats.subtitles.ass import looks_like_ass, script_dialect
+
+    if looks_like_ass(text):
+        return script_dialect(text)
     return "vtt" if text.lstrip("﻿").lstrip().startswith("WEBVTT") else "srt"
 
 
@@ -135,6 +143,10 @@ def parse_subtitles(text: str, fmt: str | None = None) -> SubtitleFile:
         raise SubtitleError(f"subtitle file too large ({len(text):,} characters)")
     text = text.lstrip("﻿").replace("\r\n", "\n").replace("\r", "\n")
     fmt = fmt or detect_format(text)
+    if fmt in ("ass", "ssa"):
+        from engine.formats.subtitles.ass import parse_ass
+
+        return parse_ass(text)                             # the dialect comes from the script itself
     result = SubtitleFile(fmt, [])
     blocks = re.split(r"\n[ \t]*\n", text)
     if fmt == "vtt" and blocks:
@@ -181,6 +193,10 @@ def parse_subtitles(text: str, fmt: str | None = None) -> SubtitleFile:
 
 
 def write_subtitles(cues: list[Cue], fmt: str, header: list[str] | None = None) -> str:
+    if fmt in ("ass", "ssa"):
+        from engine.formats.subtitles.ass import write_ass
+
+        return write_ass(cues, header, fmt)
     if fmt == "srt":
         return "".join(f"{index}\n{format_time(cue.start)} --> {format_time(cue.end)}\n{cue.text}\n\n"
                        for index, cue in enumerate(cues, 1))
