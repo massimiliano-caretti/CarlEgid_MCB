@@ -400,7 +400,7 @@ async def maybe_best_of_n(services: ChatWorkspace, loop, context: "ToolContext",
     return await _conclude(services, loop, context, record, model_name, emit, transcript)
 
 
-async def _run_full(services, settings, loop, context: "ToolContext", *, task: str, final_text: str, effort: str,
+async def _run_full(services: SettingsView, settings, loop, context: "ToolContext", *, task: str, final_text: str, effort: str,
                     difficulty_score: int | None, turn_seconds: float, why: str, base: list[FileChange],
                     attempts: int | None) -> ArenaRecord | None:
     """Budget full: the request's exact N, else the adaptive N and the strategy budget's estimate (as before)."""

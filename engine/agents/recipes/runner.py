@@ -33,6 +33,7 @@ from engine.agents.recipes.recipe import (SUB_RECIPES_OFF_NOTE, RecipeError, Ren
                                           agent_definition, fill, parse_recipe, render)
 from engine.agents.recipes.step_cache import StepCache, run_key, step_key
 from engine.core import stream_events
+from engine.core.service_views import ModelAccess
 from engine.core.i18n import msg
 from engine.core.service_views import SettingsView
 
@@ -114,7 +115,7 @@ def retry_message(results: list[dict], attempt: int, attempts: int) -> str:
     return "\n".join(lines)
 
 
-async def model_note(services, definition, model: str | None) -> str:
+async def model_note(services: ModelAccess, definition, model: str | None) -> str:
     """
     Why the recipe's settings.goose_model does not run it ("" = it does, or the recipe names none). Without this line
     a goose recipe's cloud model (gpt-4o, claude-...) was dropped with a log line only: the user saw the run start on
