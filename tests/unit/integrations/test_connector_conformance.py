@@ -9,7 +9,7 @@ Conformance of every chat channel and every native connector to the contract of 
 
 Channels: every class of engine/integrations/channels/manager.adapter_classes() plus the example of
 tests/support/examples/channel.py. Native connectors: the integration components with an engine life cycle (MCP
-bridge, ComfyUI server, CarlEgid's own AvaSynPer, Garmin live session), the scheduled / per-event ones (forge
+bridge, ComfyUI server, CarlEgid's own avatar instance, Garmin live session), the scheduled / per-event ones (forge
 watcher, webhooks) and the example of tests/support/examples/connector.py. A census test fails when a new shutdown step or system job of
 engine/app/main.py is not classified (connector or engine-internal), so a new connector cannot skip this file.
 """
@@ -346,7 +346,7 @@ class ComfyDriver:
 
 
 class AvatarInstanceDriver:
-    """engine/integrations/avatar_instance.AvatarInstance: CarlEgid's own AvaSynPer, started when the animated
+    """engine/integrations/avatar_instance.AvatarInstance: CarlEgid's own avatar instance, started when the animated
     photograph is on, stopped with the engine."""
 
     name = "avatar_instance"
@@ -370,7 +370,7 @@ class AvatarInstanceDriver:
         from engine.integrations.avatar_instance import AvatarInstance
 
         instance = AvatarInstance()                             # not installed: an answer, not an exception
-        assert await instance.ensure(self._found(command="no-such-avasynper-program"), tmp_path) is False
+        assert await instance.ensure(self._found(command="no-such-avatar-program"), tmp_path) is False
         assert not instance.running()
 
     async def off(self, services, tmp_path):
@@ -560,7 +560,7 @@ def test_connector_turned_off_makes_no_connection(services, tmp_path, monkeypatc
 # Shutdown steps and system jobs of engine/app/main.py -> the conformance entry above, or None = engine-internal
 SHUTDOWN_STEPS = {
     "chat channels": "channels", "Garmin live session": "garmin_live", "MCP connectors": "mcp", "ComfyUI": "comfyui",
-    "AvaSynPer instance": "avatar_instance",
+    "Avatar instance": "avatar_instance",
     "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None,
     "Julia sessions": None, "terminals": None, "browser sessions": None, "language servers": None,
     "llama.cpp server": None, "steering worker": None, "Ollama client": None, "memory files": None, "database": None,

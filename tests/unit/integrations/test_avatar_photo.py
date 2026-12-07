@@ -1,6 +1,6 @@
 """
 The owner's person as her animated photograph (engine/integrations/avatar_photo.py): her face from her own state (named
-emotion and intensity, else core affect), bounded, neutral when asleep or off; off by default; AvaSynPer not running
+emotion and intensity, else core affect), bounded, neutral when asleep or off; off by default; the avatar app not running
 changes nothing (no exception); owner-only routes.
 """
 
@@ -37,7 +37,7 @@ def test_without_a_category_core_affect_alone_and_neutral_when_asleep_or_off():
     assert avatar_photo.weights(_status("joy", 0.9, on=False)) == {"neutral": 1.0}
 
 
-def test_off_by_default_and_an_absent_avasynper_is_not_an_error(monkeypatch):
+def test_off_by_default_and_an_absent_avatar_app_is_not_an_error(monkeypatch):
     import httpx
 
     def refused(request):
@@ -193,6 +193,6 @@ def test_her_photograph_is_loaded_only_when_another_is_shown(monkeypatch, tmp_pa
     assert asyncio.run(avatar_photo.keep_photo(settings))                     # checked moments ago: not even asked
     assert calls[3:] == []
     unset = SimpleNamespace(integrations={"avatar_photo": {"enabled": True}})
-    assert not asyncio.run(avatar_photo.keep_photo(unset))                    # no photo set: AvaSynPer's own portrait
+    assert not asyncio.run(avatar_photo.keep_photo(unset))                    # no photo set: the avatar app's own portrait
     missing = SimpleNamespace(integrations={"avatar_photo": {"enabled": True, "photo": str(tmp_path / "no.png")}})
     assert not asyncio.run(avatar_photo.keep_photo(missing)) and calls[3:] == []

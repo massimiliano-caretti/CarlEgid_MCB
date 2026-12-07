@@ -194,7 +194,7 @@ async def background_startup(services: "EngineServices", app=None) -> None:
 
     async def avatar_instance() -> str:
         from engine.integrations import avatar_photo
-        return await avatar_photo.start(services.settings)   # CarlEgid's own AvaSynPer, when the photo is on
+        return await avatar_photo.start(services.settings)   # CarlEgid's own avatar instance, when the photo is on
 
     async def aligned_voices() -> str:
         from engine.integrations import avatar_photo
@@ -220,7 +220,7 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         _guarded("agent triggers", agent_triggers()),
         _guarded("API routes", _routes(app)),
         _guarded("fine-tuning runs", resumable_runs(services)),     # interrupted runs offered once, never restarted
-        _guarded("AvaSynPer instance", avatar_instance()),
+        _guarded("Avatar instance", avatar_instance()),
         _guarded("aligned Piper voices", aligned_voices()),
     )
     if getattr(getattr(services.settings, "performance", None), "gc_freeze", True):

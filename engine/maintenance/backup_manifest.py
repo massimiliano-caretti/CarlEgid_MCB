@@ -121,7 +121,7 @@ STORES: tuple[Store, ...] = (
     *_stores(INCLUDE, "records of a domain agent (registers, logs, diaries, term bases)", "agriculture", "business",
              "cooking", "electronics", "fabrication", "fitness", "garmin", "health", "homeassistant", "music",
              "presence", "psychology", "society", "teaching", "translation", "travel", "vehicles"),
-    Store("avatar_photo", INCLUDE, "CarlEgid's own animated photograph (AvaSynPer): the person's 3D heads (a few MB, "
+    Store("avatar_photo", INCLUDE, "CarlEgid's own animated photograph (the avatar app): the person's 3D heads (a few MB, "
           "built from her photos); its program folder (venv, xdg) is re-installable", skip=("venv", "xdg")),
     Store("cameras", INCLUDE, "the cameras the owner added (the clip archive is large media)", skip=("archive",)),
     *_stores(INCLUDE, "voices and voiceprints the user made (small, not re-creatable)", "voices", "voiceprints"),

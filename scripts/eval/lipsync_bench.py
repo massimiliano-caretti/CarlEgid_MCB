@@ -15,8 +15,8 @@ on the audio, Piper and the saved voices), "audio" (no text: the spectrum alone)
   jitter            mean |second difference| of the jaw a frame (100 a second): the smaller, the smoother
   lag_ms            the lag maximising the jaw's correlation with Kokoro's phoneme jaw (+ = later than the phonemes)
   r_jaw, r_wide, r_round   correlation of each channel with the phonemes' own track
-The jaw scored is the one the avatar shows (open x (1 - closed), as AvaSynPer's talk layer couples them). The
-rendered mouth (that layer's easing on top) and the live pipeline latency were measured on the AvaSynPer side (its
+The jaw scored is the one the avatar shows (open x (1 - closed), as the avatar app's talk layer couples them). The
+rendered mouth (that layer's easing on top) and the live pipeline latency were measured on the avatar app side (its
 own instance on another port, never the owner's), 2026-11-16 (branch main_profile-lipsync's commit message).
 """
 
@@ -119,7 +119,7 @@ def measure(folder: Path) -> dict[str, dict[str, float]]:
                 jaw = np.pad(js_levels(samples, rate)[:count], (0, max(0, count - len(js_levels(samples, rate)))))
                 ch = {"open": jaw, "closed": np.zeros(count), "teeth": np.zeros(count), "wide": np.zeros(count),
                       "round": np.zeros(count)}
-            else:                       # the jaw the avatar shows: pressed lips hold it shut (AvaSynPer's talk layer)
+            else:                       # the jaw the avatar shows: pressed lips hold it shut (the avatar app's talk layer)
                 ch = {key: np.array(values) for key, values in built.channels.items()}
                 ch["open"] = ch["open"] * (1 - ch["closed"])
             together = (ch["open"] <= 0.1) | ((ch["closed"] >= 0.5) & (ch["open"] <= 0.15))

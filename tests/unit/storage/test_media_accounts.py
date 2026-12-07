@@ -121,7 +121,7 @@ def test_her_restored_head_is_used_from_the_old_place_until_it_is_in_her_media(d
     old = (data / "avatar_photo" / "heads").resolve()
     old.mkdir(parents=True)
     (old / avatar_faces.RESTORED_HEAD).write_bytes(b"her head")
-    assert avatar_instance.folders({}, data)["storage"] == old                   # AvaSynPer restores it at its start
+    assert avatar_instance.folders({}, data)["storage"] == old                   # the avatar app restores it at its start
     assert avatar_faces.head_file(settings, avatar_faces.PERSON) == old / avatar_faces.RESTORED_HEAD
     heads.mkdir(parents=True)
     (heads / avatar_faces.RESTORED_HEAD).write_bytes(b"her head")                # as the migration moves it

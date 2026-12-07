@@ -1,5 +1,5 @@
 """
-CarlEgid's own AvaSynPer (engine/integrations/avatar_instance.py): every operation goes to the private instance, never
+CarlEgid's own avatar instance (engine/integrations/avatar_instance.py): every operation goes to the private instance, never
 to the owner's studio (8765) unless an url is set on purpose; started muted with her photo, its own port and its 3D
 state under CarlEgid's data folder; a dead instance started again; stopped with the engine; a missing program leaves
 the drawn companion (no exception).
@@ -16,7 +16,7 @@ from engine.integrations import avatar_instance, avatar_photo
 
 
 # --------------------------------------------------------------------------- #
-# Fakes: a process and an AvaSynPer that answers once started
+# Fakes: a process and an avatar app that answers once started
 # --------------------------------------------------------------------------- #
 
 class FakeProcess:
@@ -98,12 +98,12 @@ def test_the_versioned_defaults_never_point_at_the_studio():
 def test_started_muted_with_her_photo_its_port_and_carlegids_own_storage(world):
     assert asyncio.run(avatar_photo.ready(world.settings))
     (process,) = world.spawned
-    assert process.line == ["/opt/bin/avasynper_mcb", "serve", "--host", "127.0.0.1", "--port", "8786", "--mute",
+    assert process.line == [f"/opt/bin/{avatar_instance.COMMAND}", "serve", "--host", "127.0.0.1", "--port", "8786", "--mute",
                             "--image", str(world.photo.resolve())]
     storage = process.options["env"][avatar_instance.STORAGE_ENV]
     assert storage == str((world.data / "avatar_photo" / "heads").resolve())
-    assert ".local/share/avasynper_mcb" not in storage                   # never the studio's own folder
-    assert "AVASYNPER_MCB_CONFIG" not in process.options["env"]
+    assert f".local/share/{avatar_instance.COMMAND}" not in storage                   # never the studio's own folder
+    assert avatar_instance.CONFIG_ENV not in process.options["env"]
     assert process.options["cwd"] == str((world.data / "avatar_photo").resolve())
     assert (world.data / "run" / "avatar_photo.pid").read_text().strip() == "424242"
     # the saved 3D head loaded read-only, then the photograph shown again
@@ -157,6 +157,6 @@ def test_an_orphan_of_a_crashed_engine_is_stopped_only_when_it_is_ours(world, mo
     assert world.instance.reap_orphan(pid_file, 8786) is False and world.killed == []
     pid_file.write_text("31337\n")
     monkeypatch.setattr(avatar_instance, "process_cmdline", lambda pid: [
-        "/usr/bin/python3", "/opt/bin/avasynper_mcb", "serve", "--port", "8786", "--mute"])
+        "/usr/bin/python3", f"/opt/bin/{avatar_instance.COMMAND}", "serve", "--port", "8786", "--mute"])
     assert world.instance.reap_orphan(pid_file, 8786) and world.killed == [(31337, False)]
     assert not pid_file.exists()

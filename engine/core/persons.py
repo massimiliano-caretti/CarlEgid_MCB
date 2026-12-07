@@ -39,7 +39,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 from engine.core import legacy_ids
-from engine.core.service_views import LivingSelves
+from engine.core.service_views import SettingsView
 
 ROOT = "Synthetic_Person"
 IDENTITY_FILE = "person.json"
@@ -510,7 +510,7 @@ def serve_with(runtime: Any) -> None:
     _SELF.set(runtime)
 
 
-def serving_self(services: LivingSelves) -> Any:
+def serving_self(services: SettingsView) -> Any:
     """The self serving this turn: the account's own person's, else the framework owner's (services.personality)."""
     return _SELF.get() or getattr(services, "personality", None)
 

@@ -2,7 +2,7 @@
 Her mouth's viseme track (engine/integrations/lipsync): phonemes as mouth shapes, the audio's features, the text's
 phonemes aligned to the audio, the track (m b p shut the lips, f v the lower lip on the teeth, silence at rest, eased
 and bounded), her clips kept by their SHA-1, and the avatar sent the channels with the levels (the levels alone to an
-AvaSynPer that does not know them, nothing new with visemes off).
+avatar app that does not know them, nothing new with visemes off).
 """
 
 from __future__ import annotations
@@ -157,7 +157,7 @@ def test_the_avatar_gets_the_clips_visemes_with_its_levels(monkeypatch):
     assert all(len(values) == len(arguments["levels"]) for values in arguments["visemes"].values())
 
 
-def test_an_older_avasynper_or_visemes_off_get_the_levels_alone(monkeypatch):
+def test_an_older_avatar_app_or_visemes_off_get_the_levels_alone(monkeypatch):
     calls = _sender(monkeypatch, knows_visemes=False)
     source = {"name": "phonemes"}
     monkeypatch.setattr(store, "track_for", lambda name, wait: track.Track({"open": [0.5] * 50}, source["name"]))

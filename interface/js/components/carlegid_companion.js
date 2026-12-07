@@ -5,7 +5,7 @@
  *
  *  - always CarlEgid's face (CompanionPhoto with face "carlegid": the engine shows his photograph whatever the self,
  *    with blinking, gaze, 2.5D / 3D and the lips' shapes of his clips); the drawn companion when his photograph cannot
- *    be shown (avatar_photo off, AvaSynPer not running)
+ *    be shown (avatar_photo off, the avatar app not running)
  *  - his answers in the editor reach it through the engine (companion_feed.js) and are read aloud with his own voice
  *    (VoiceOutput speaker "carlegid"), sentence by sentence while they are written, his lips on his voice and his face
  *    on his words (companion_mood.js); his speaker grey: his lips say the words, no voice
@@ -100,11 +100,11 @@ export class CarlEgidCompanion {
       onResize: () => this.avatar?.resize() });
     this.applySpeaker();
     this.markFloat();
-    // his window closed by the system (its X, the window manager): AvaSynPer's webcam is released all the same
+    // his window closed by the system (its X, the window manager): the avatar app's webcam is released all the same
     window.addEventListener("pagehide", () => this.releaseWebcam());
   }
 
-  /** The webcam that follows the speaker's face is AvaSynPer's own: released when this page goes (keepalive). */
+  /** The webcam that follows the speaker's face is the avatar app's own: released when this page goes (keepalive). */
   releaseWebcam() {
     if (this.avatar?.gaze !== "face") return;
     try {

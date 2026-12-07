@@ -7,7 +7,7 @@
  *  - the companion is a floating, draggable window with the persona's animated avatar: it lip-syncs with the
  *    TTS audio (WebAudio AnalyserNode), listens while the microphone records, thinks while CarlEgid works,
  *    and changes expression from what it is saying (companion_mood.js)
- *  - for the owner, with integrations.avatar_photo on and AvaSynPer running, CarlEgid's own animated face takes the
+ *  - for the owner, with integrations.avatar_photo on and the avatar app running, CarlEgid's own animated face takes the
  *    drawn character's place (companion_photo.js, avatar_faces.py), its name on the window
  *  - her window can leave the browser (companion_popout.js): the same node in a Picture-in-Picture or popup window
  *  - personaControls(): persona selector and companion switch for the top toolbar

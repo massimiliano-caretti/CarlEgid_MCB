@@ -1,9 +1,9 @@
 """
-The owner's person as her animated photograph (engine/integrations/avatar_photo.py; AvaSynPer_MCB). Owner only: the
-interface reaches AvaSynPer's own page only for the picture; every command goes through here (the browser page is
-HTTPS, AvaSynPer plain HTTP without CORS), so no other account can move her face.
+CarlEgid's animated photograph (engine/integrations/avatar_photo.py; the avatar app). Owner only: the interface
+reaches the avatar app's own page only for the picture; every command goes through here (the browser page is HTTPS,
+the avatar app plain HTTP without CORS), so no other account can move the face.
 
-  GET  /api/avatar-photo              {enabled, reachable, url, embed_url, who}; usable: AvaSynPer set to its 2D mode.
+  GET  /api/avatar-photo              {enabled, reachable, url, embed_url, who}; usable: the avatar app set to its 2D mode.
                                       who: "carlegid" (the Entity's own face, engine/integrations/avatar_faces.py),
                                       "person" only while his photograph is missing (the configured photograph)
   POST /api/avatar-photo/expression   {cue?, face?}: her current state as a blend of expressions (CarlEgid's face: the cue of
@@ -68,10 +68,10 @@ async def avatar_photo_view(face: str | None = None, services: SettingsView = De
     face = avatar_faces.who(settings, False)                 # no person: the Entity's own face (`face` is ignored)
     has_3d = False
     if usable:                                     # the owner's choice: the photograph unless he pressed 3D
-        holds = await avatar_faces.keep_face(settings, face, force=True)   # hers or his, not AvaSynPer's portrait
+        holds = await avatar_faces.keep_face(settings, face, force=True)   # hers or his, not the avatar app's portrait
         reply = await avatar_photo.keep_mode(settings, head=holds)
         has_3d = holds and bool(((reply or {}).get("data") or {}).get("has_3d"))
-        await avatar_photo.faces(settings)         # her own faces (AvaSynPer keeps them in memory only)
+        await avatar_photo.faces(settings)         # her own faces (the avatar app keeps them in memory only)
     return {**avatar_photo.view(settings, usable, has_3d), "who": face}
 
 
@@ -87,10 +87,10 @@ async def avatar_photo_expression(body: ExpressionBody | None = None, services: 
     else:
         avatar_photo.mark_shown()                              # the companion window shows her now
         found = avatar_photo.posed() or avatar_photo.weights(status)   # on purpose, else as she feels
-    holds = await avatar_faces.keep_face(services.settings, face)     # AvaSynPer may have restarted, or he/she changed
-    await avatar_photo.keep_mode(services.settings, head=holds)       # another AvaSynPer client may have switched it
+    holds = await avatar_faces.keep_face(services.settings, face)     # the avatar app may have restarted, or the face changed
+    await avatar_photo.keep_mode(services.settings, head=holds)       # another client of the avatar app may have switched it
     reply = await avatar_photo.send(services.settings, "blend_expressions", {"weights": found})
-    if reply is not None and reply.get("ok") is False:        # AvaSynPer restarted: her own faces defined again
+    if reply is not None and reply.get("ok") is False:        # the avatar app restarted: the faces defined again
         await avatar_photo.faces(services.settings)
         reply = await avatar_photo.send(services.settings, "blend_expressions", {"weights": found})
     return {"weights": found, "sent": bool(reply and reply.get("ok", True))}

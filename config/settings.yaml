@@ -2221,17 +2221,18 @@ integrations:
     max_per_minute: 6                  # per automation; more requests get 429
     max_payload_bytes: 16384           # the JSON payload reaches the agent as quoted untrusted data
     dedupe_window_s: 600               # a retried delivery (same Idempotency-Key header) starts nothing; 0 = off
-  avatar_photo:                        # the owner's person as her animated photograph (AvaSynPer_MCB, a separate local
-                                       # app: `avasynper_mcb serve`) in the companion window, its face from her own
-                                       # emotions; owner only; false = the drawn companion as before
-                                       # CarlEgid starts its OWN muted AvaSynPer (and stops it with the engine): never
-                                       # the owner's own AvaSynPer studio; not installed = the drawn companion stays
+  avatar_photo:                        # CarlEgid's animated photograph (the avatar app, a separate local program
+                                       # started as `<command> serve`) in the companion window; owner only;
+                                       # false = the drawn companion as before
+                                       # CarlEgid starts its OWN muted avatar instance (and stops it with the engine):
+                                       # never the owner's own avatar studio; not installed = the drawn companion stays
     enabled: false
     url: ""                            # "" = CarlEgid's own instance (127.0.0.1:<port>); set only to drive an
-                                       # AvaSynPer CarlEgid does not start (e.g. the studio's 8765: they then share it)
+                                       # avatar app CarlEgid does not start (e.g. the studio's 8765: they then share it)
     port: 8786                         # CarlEgid's own instance's port (local only)
-    command: "avasynper_mcb"           # the program (PATH or a full path) started as `<command> serve --mute ...`
-    storage_dir: ""                    # its 3D state; "" = the person's media folder avatar/heads (never AvaSynPer's
+    command: ""                        # the avatar app's program (PATH or a full path), started as `<command> serve
+                                       # --mute ...`; "" = its own program name
+    storage_dir: ""                    # its 3D state; "" = the media folder's avatar/heads (never the avatar app's
                                        # default folder, the studio's)
     head_3d: ""                        # a saved 3D head (.npz of save_avatar_3d) loaded read-only at its start, for
                                        # the 3D button; "" = no 3D head
@@ -2240,8 +2241,8 @@ integrations:
                                        # the buttons under the companion window switch between them
     gaze: "ahead"                      # where she looks: "ahead" (default), "pointer" or "face" (the speaker's face
                                        # from this computer's webcam, released when the window closes); buttons too
-    photo: ""                          # her frontal photograph's path (set in settings.local.yaml): the talking photo
-                                       # shows HER; empty = AvaSynPer's own portrait (its bundled sample)
+    photo: ""                          # the configured frontal photograph's path (set in settings.local.yaml), shown
+                                       # while CarlEgid's own is missing; empty = the avatar app's own portrait
     visemes: true                      # her mouth takes the lips' shapes of what she says (jaw from the phonemes, lips
                                        # spread / rounded / pressed for m b p / on the teeth for f v), timed by her
                                        # voice: Kokoro and Piper tell their phonemes' timings (a Piper voice through a

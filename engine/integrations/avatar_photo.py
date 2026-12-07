@@ -1,10 +1,10 @@
 """
-The owner's person shown as her animated photograph (owner 2026-11-11): the 2D avatar of AvaSynPer_MCB (a separate
-local application, `avasynper_mcb serve`) in the companion window instead of the drawn character, its face moved by
-HER OWN state and its mouth by her voice. Off by default (integrations.avatar_photo); owner only; with AvaSynPer not
+The animated photograph (owner 2026-11-11): the 2D avatar of the avatar app (a separate local application,
+`<command> serve`) in the companion window instead of the drawn character, its face moved by the state it is given
+and its mouth by the voice. Off by default (integrations.avatar_photo); owner only; with the avatar app not
 installed the drawn character stays, nothing fails.
   CarlEgid'S OWN INSTANCE (owner 2026-11-11: "carlegid usa sì la libreria ma in modo indipendente"): every operation
-  goes to a private, muted AvaSynPer that CarlEgid starts and stops (engine/integrations/avatar_instance.py, port
+  goes to a private, muted avatar app that CarlEgid starts and stops (engine/integrations/avatar_instance.py, port
   8786 by default), never to the owner's own studio (8765); an explicit url only on purpose.
 
   FACE FROM HER STATE (not from the answer's words, as companion_mood.js guesses): her named emotion and its intensity
@@ -15,9 +15,9 @@ installed the drawn character stays, nothing fails.
   core affect alone (Russell 1980): valence > 0 a smile, < 0 sadness, scaled. Intensity is capped (MAX_WEIGHT): a
   face never more extreme than her state, and anger only for an emotion that is never aimed at the person (her
   frustration with the world; affect.py's bounds). Asleep: neutral.
-  HER OWN FACES (FACES, defined on the avatar with define_expression, again at every view: AvaSynPer keeps them in
+  HER OWN FACES (FACES, defined on the avatar with define_expression, again at every view: the avatar app keeps them in
   memory only), landmark offsets after the FACS action units (Ekman & Friesen 1978; magnitudes OURS, on the scale of
-  AvaSynPer's own built-ins): fear (AU 1+2+4+5+20), tenderness (a soft smile, lids a little lowered), tired (AU 43
+  the avatar app's own built-ins): fear (AU 1+2+4+5+20), tenderness (a soft smile, lids a little lowered), tired (AU 43
   lids drooping, brows down) and fever (heavy lids, the inner brows raised in discomfort, lips apart: the owner's
   rule, a hot body is a FEVER). Tired follows her alertness (clock.alertness, groggy); fever her body's need to cool.
   MOUTH FROM HER VOICE: the interface measures the loudness of her voice's audio (levels 0..1, RATE a second) and the
@@ -26,12 +26,12 @@ installed the drawn character stays, nothing fails.
   also names the clip it plays (its SHA-1) and where in it the levels start; the clip's track of the lips' shapes,
   built when it was synthesized (engine/integrations/lipsync), goes with the levels: the jaw from the phonemes, the
   lips spread, rounded, pressed (m b p) or on the teeth (f v), the whole moved earlier by lipsync_lead_s. An
-  AvaSynPer that does not know the channels gets the levels alone, as before.
+  avatar app that does not know the channels gets the levels alone, as before.
 
   settings      integrations.avatar_photo: {enabled: false, url: "" (CarlEgid's own instance), port: 8786,
-                command: "avasynper_mcb", storage_dir: "" (the person's media folder avatar/heads), head_3d: "" (a saved 3D
-                head loaded read-only), embed_path: "/embed", photo: "" (her frontal photograph's path; empty:
-                AvaSynPer's own portrait), visemes: true (the lips' shapes too), lipsync_lead_s: 0.03,
+                command: COMMAND, storage_dir: "" (the media folder's avatar/heads), head_3d: "" (a saved 3D
+                head loaded read-only), embed_path: "/embed", photo: "" (the configured frontal photograph; empty:
+                the avatar app's own portrait), visemes: true (the lips' shapes too), lipsync_lead_s: 0.03,
                 carlegid_photo: "~/facce di CarlEgid/1_frontale.png", carlegid_head_3d: "" (<storage>/carlegid_head.npz)}
   ready(...)    CarlEgid's own instance answers (started when needed); start(...) the same at engine start
   view(...)     what the interface needs: enabled, reachable, the embed page's URL
@@ -40,18 +40,18 @@ installed the drawn character stays, nothing fails.
   weights(...)  {expression: weight} for her current state
   faces(...)    her own faces defined on the avatar (fear, tenderness, tired, fever)
   lip_sync(...) the mouth following her voice's levels (and its visemes), else the procedural mouth
-  HER PHOTOGRAPH (owner 2026-11-11: the talking photograph must be hers): AvaSynPer starts with its own
+  HER PHOTOGRAPH (owner 2026-11-11: the talking photograph must be hers): the avatar app starts with its own
   bundled sample portrait, so the photograph shown is hers only when she is loaded: settings photo (the path of her
-  frontal photo) is set on the avatar whenever it shows another one (AvaSynPer's state tells which photo it shows,
+  frontal photo) is set on the avatar whenever it shows another one (the avatar app's state tells which photo it shows,
   image.source), checked when the window opens and then at most every PHOTO_EVERY_S with her faces.
   keep_photo(...) her photograph on the avatar (loaded only when it shows another)
   PHOTO OR 3D HEAD (owner 2026-11-11): the animated photograph by default (settings mode "2d", again at every engine
   start), the 3D head only when the owner presses its button under the companion window (choose).
-  keep_mode(...) the chosen presentation: AvaSynPer's mode is one for all its clients (its Studio may switch it), so
+  keep_mode(...) the chosen presentation: the avatar app's mode is one for all its clients (its Studio may switch it), so
                  it is set again at every face sent
   choose(...)   the owner's button: "2d" or "3d"
   WHERE SHE LOOKS (owner 2026-11-11): ahead by default; two more buttons make her eyes follow the pointer (the
-  interface sends where it is, look_at) or the face of whoever speaks in front of this computer's webcam (AvaSynPer's
+  interface sends where it is, look_at) or the face of whoever speaks in front of this computer's webcam (the avatar app's
   own eye contact, its default camera; released whenever the companion window closes).
   gaze(...)     the owner's gaze button: "ahead", "pointer" or "face"; look(...) one pointer position
   ON PURPOSE (engine/assistant/personality/face.py, personality.face): pose(...) holds an expression she chose for a
@@ -60,7 +60,7 @@ installed the drawn character stays, nothing fails.
   (it asks for her face every REFRESH_S while open, mark_shown).
   webcams()     this computer's webcams {device, name} (Linux: video4linux capture nodes, the metadata nodes left
                 out); with more than one the interface offers a choice, the eye contact then reads that one
-  send(...)     one AvaSynPer operation over its HTTP API (POST /api/operations/<name>), short timeout, never raises
+  send(...)     one avatar operation over its HTTP API (POST /api/operations/<name>), short timeout, never raises
                 (None while the private instance is not running)
 """
 
@@ -80,7 +80,7 @@ from engine.integrations import avatar_instance
 
 logger = logging.getLogger(__name__)
 
-DEFAULTS = {"enabled": False, "url": "", "port": 8786, "command": "avasynper_mcb", "storage_dir": "", "head_3d": "",
+DEFAULTS = {"enabled": False, "url": "", "port": 8786, "command": avatar_instance.COMMAND, "storage_dir": "", "head_3d": "",
             "embed_path": "/embed", "mode": "2d", "gaze": "ahead", "photo": "", "visemes": True, "visemes_aligned": False,
             "lipsync_lead_s": 0.03, "carlegid_photo": "~/facce di CarlEgid/1_frontale.png", "carlegid_head_3d": ""}
 GAZES = ("ahead", "pointer", "face")  # straight ahead, the pointer, the speaker's face (webcam)
@@ -88,7 +88,7 @@ MODES = ("2d", "3d")                  # the animated photograph, the reconstruct
 _chosen: dict[str, str] = {}          # the owner's button choice until the engine restarts (then the default again)
 TIMEOUT_S = 2.0
 LOAD_TIMEOUT_S = 20.0                 # loading a portrait reads and analyses the photo
-PHOTO_EVERY_S = 20.0                  # her photograph is checked at most this often (AvaSynPer may have restarted)
+PHOTO_EVERY_S = 20.0                  # her photograph is checked at most this often (the avatar app may have restarted)
 _photo_checked: dict[str, float] = {}  # when it was last checked
 MAX_WEIGHT = 0.9
 MIN_SHOWN = 0.25                      # a named emotion's face is visible from this weight (OURS)
@@ -138,7 +138,9 @@ TIRED_BELOW, FEVER_ABOVE = 0.4, 0.5   # alertness under which she looks tired, c
 
 def options(settings: Any) -> dict:
     found = (getattr(settings, "integrations", None) or {}).get("avatar_photo") or {}
-    return {**DEFAULTS, **(found if isinstance(found, dict) else {})}
+    merged = {**DEFAULTS, **(found if isinstance(found, dict) else {})}
+    merged["command"] = str(merged.get("command") or "").strip() or avatar_instance.COMMAND   # "": the app's own
+    return merged
 
 
 def base_url(settings: Any) -> str:
@@ -156,7 +158,7 @@ async def start(settings: Any) -> str:
     """At engine start (warm_up): the instance started in the background; "" or why it is not there."""
     if not options(settings)["enabled"]:
         return ""
-    return "" if await ready(settings) else "CarlEgid's AvaSynPer instance not running: the drawn companion stays"
+    return "" if await ready(settings) else "CarlEgid's avatar instance not running: the drawn companion stays"
 
 
 def view(settings: Any, reachable: bool, has_3d: bool = False) -> dict:
@@ -217,7 +219,7 @@ def _emotion(status: dict) -> dict[str, float]:
 
 
 async def send(settings: Any, operation: str, arguments: dict, timeout: float = TIMEOUT_S) -> dict | None:
-    """The operation's reply, or None when AvaSynPer does not answer (never raises)."""
+    """The operation's reply, or None when the avatar app does not answer (never raises)."""
     if not await ready(settings):
         return None
     url = f"{base_url(settings)}/api/operations/{operation}"
@@ -226,7 +228,7 @@ async def send(settings: Any, operation: str, arguments: dict, timeout: float = 
             reply = await client.post(url, json=arguments)
         return reply.json() if reply.status_code < 500 else None
     except (httpx.HTTPError, ValueError) as exc:
-        logger.debug("AvaSynPer %s not reached: %s", operation, exc)
+        logger.debug("Avatar operation %s: the app was not reached: %s", operation, exc)
         return None
 
 
@@ -240,7 +242,7 @@ def photo_path(settings: Any) -> Path | None:
 
 
 async def keep_photo(settings: Any, force: bool = False, path: Path | None = None) -> bool:
-    """Her photograph (or `path`: CarlEgid's, avatar_faces.py) on the avatar: loaded when AvaSynPer shows another (its
+    """Her photograph (or `path`: CarlEgid's, avatar_faces.py) on the avatar: loaded when the avatar app shows another (its
     bundled sample after a start, or a photo another client loaded). At most every PHOTO_EVERY_S unless force. True
     when that photograph is shown."""
     path = path or photo_path(settings)
@@ -258,12 +260,12 @@ async def keep_photo(settings: Any, force: bool = False, path: Path | None = Non
     loaded = bool(reply and reply.get("ok", True))
     if not loaded:
         _photo_checked.pop(str(path), None)                 # try again with the next face
-        logger.info("AvaSynPer did not load her photograph %s: %s", path, (reply or {}).get("error"))
+        logger.info("The avatar app did not load her photograph %s: %s", path, (reply or {}).get("error"))
     return loaded
 
 
 async def reachable(settings: Any) -> bool:
-    """AvaSynPer answers AND serves its avatar-only page (until that page exists the drawn companion stays: never a
+    """The avatar app answers AND serves its avatar-only page (until that page exists the drawn companion stays: never a
     blank frame or the whole Studio in the companion window)."""
     if not await ready(settings):
         return False
@@ -337,7 +339,7 @@ async def lip_sync(settings: Any, active: bool, levels: list[float] | None = Non
                    audio_id: str | None = None, at: float | None = None) -> bool:
     """The mouth follows her voice's levels (lip_sync) and, with visemes on and her clip known (audio_id: the SHA-1
     of the clip, at: where in it the levels start), the lips' shapes; else talks procedurally; stopped when her voice
-    ends. An AvaSynPer without viseme channels is sent the levels alone."""
+    ends. An avatar app without viseme channels is sent the levels alone."""
     started = time.perf_counter()
     if not active:
         reply = await send(settings, "stop_speaking", {})
@@ -363,7 +365,7 @@ async def lip_sync(settings: Any, active: bool, levels: list[float] | None = Non
 
 def webcams(root: Path = VIDEO4LINUX) -> list[dict]:
     """[{device, name}] of this computer's webcams, device = the N of /dev/videoN (OpenCV's index on Linux); a
-    webcam's second node (index 1, its metadata) is not one. Elsewhere (no video4linux): [] = AvaSynPer's default."""
+    webcam's second node (index 1, its metadata) is not one. Elsewhere (no video4linux): [] = the avatar app's default."""
     found = []
     try:
         for node in root.glob("video*"):
@@ -379,7 +381,7 @@ def webcams(root: Path = VIDEO4LINUX) -> list[dict]:
 
 async def gaze(settings: Any, wanted: str, active: bool = True, device: int | None = None) -> dict:
     """The owner's gaze button ({gaze, ok}). active False (the companion window closed): the webcam released, the
-    choice kept for the next time it opens. device: the webcam chosen among webcams() (else AvaSynPer's default)."""
+    choice kept for the next time it opens. device: the webcam chosen among webcams() (else the avatar app's default)."""
     if wanted not in GAZES:
         return {"gaze": gaze_choice(settings), "ok": False}
     if wanted == "face" and active:
@@ -425,7 +427,7 @@ async def pose(settings: Any, blend: dict[str, float], seconds: float, felt: Cal
     until = time.time() + seconds
     _posed.update(weights=dict(blend), until=until)
     reply = await send(settings, "blend_expressions", {"weights": blend})
-    if reply is not None and reply.get("ok") is False:        # AvaSynPer restarted: her own faces defined again
+    if reply is not None and reply.get("ok") is False:        # the avatar app restarted: the faces defined again
         await faces(settings)
         reply = await send(settings, "blend_expressions", {"weights": blend})
 
@@ -438,7 +440,7 @@ async def pose(settings: Any, blend: dict[str, float], seconds: float, felt: Cal
     return bool(reply and reply.get("ok", True))
 
 
-ACTIONS = ("laugh", "sneeze", "cough")   # AvaSynPer's movements in time (perform), added to the face of the moment
+ACTIONS = ("laugh", "sneeze", "cough")   # the avatar app's movements in time (perform), added to the face of the moment
 
 
 async def act(settings: Any, action: str, seconds: float | None = None, count: int = 1, strength: float = 1.0) -> float:
