@@ -4,7 +4,9 @@ The spreadsheet kind and .xlsx files, through openpyxl ONLY when it is already i
   missing_openpyxl()        None, or the "not installed" message
   book_to_xlsx(book)        the .xlsx bytes: every sheet, values and formulas in Excel's names (sheet_formulas.py:
                             SOMMA -> SUM, _xlfn. prefixes; an array that spilled as an array formula over its size;
-                            Excel and LibreOffice compute them on open), number formats (dates, times in the reader's
+                            Excel and LibreOffice compute them on open; each also carries a cached value for readers
+                            that do not compute: engine/sandbox/helpers/xlsx_values.py, else the page's last value
+                            when it has one), number formats (dates, times in the reader's
                             locale: Excel's built-in formats), the styles, column widths and the sheet's parts
                             (sheet_xlsx_extras.py: merges, frozen panes, hidden rows / columns, conditional formats,
                             validation, charts, filter)
@@ -17,11 +19,15 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import io
+import logging
 import math
 
 from engine.assistant.artifacts.kinds import sheet_model as model
 from engine.assistant.artifacts.kinds.sheet_formulas import from_excel, to_excel
 from engine.assistant.artifacts.kinds.sheet_xlsx_extras import read_sheet, read_style, write_sheet, write_style
+from engine.sandbox.helpers.xlsx_values import with_cached_values
+
+logger = logging.getLogger(__name__)
 
 NOT_INSTALLED = ("openpyxl is not installed, so an .xlsx cannot be made or read. Install it into CarlEgid's Python "
                  "with `python -m pip install openpyxl` (CarlEgid never installs it by itself); the CSV export works "
@@ -61,12 +67,15 @@ def book_to_xlsx(book: dict) -> bytes:
 
     workbook = Workbook()
     workbook.remove(workbook.active)
+    page_values: dict = {}
     for sheet in book["sheets"]:
         target = workbook.create_sheet(sheet["name"])
         for address, cell in sheet["cells"].items():
             place = target[address]
             if "f" in cell:
                 place.value = _formula(address, cell)
+                if "v" in cell and "sp" not in cell:
+                    page_values[(target.title, address)] = cell["v"]
             elif cell.get("fmt") in ("date", "datetime") and isinstance(cell.get("v"), (int, float)):
                 place.value = EPOCH + dt.timedelta(days=float(cell["v"]))
             else:
@@ -82,9 +91,10 @@ def book_to_xlsx(book: dict) -> bytes:
         workbook.create_sheet(model.DEFAULT_SHEET)
     workbook.active = min(book.get("active", 0), len(workbook.sheetnames) - 1)
     workbook.calculation.fullCalcOnLoad = True
-    out = io.BytesIO()
-    workbook.save(out)
-    return out.getvalue()
+    data, filled, skipped = with_cached_values(workbook, page_values)
+    if skipped:
+        logger.debug("xlsx export: %d formulas with a cached value, %d without", filled, skipped)
+    return data
 
 
 def _format_of(code: str) -> tuple[str | None, int | None]:

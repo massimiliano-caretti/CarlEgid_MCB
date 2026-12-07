@@ -8,7 +8,8 @@ Creates an Excel file (.xlsx) from a JSON specification:
      "formulas": {"B14": "=SUM(B2:B13)"}, "chart": {"type": "bar", "title": "...", "data_col": 2}}
   ]
 }
-The first row of each sheet is the header (bold, frozen).
+The first row of each sheet is the header (bold, frozen). The formulas carry their cached values (xlsx_values.py,
+next to this file) so readers that do not recalculate see numbers; Excel and LibreOffice recalculate on open.
 
 Usage:
     python spreadsheet_builder.py <spec.json> <output.xlsx>
@@ -17,11 +18,17 @@ Usage:
 import json
 import re
 import sys
+from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+try:
+    from xlsx_values import with_cached_values                    # run as a script: its folder is on sys.path
+except ImportError:                                               # loaded from its path inside the engine (tests)
+    from engine.sandbox.helpers.xlsx_values import with_cached_values
 
 HEADER_FILL = PatternFill("solid", fgColor="DDE7F3")
 CHART_TYPES = {"bar": BarChart, "line": LineChart, "pie": PieChart}
@@ -76,7 +83,9 @@ def build(spec_path: str, output_path: str) -> None:
     workbook.remove(workbook.active)
     for index, sheet_spec in enumerate(spec.get("sheets") or [{"name": "Sheet1", "rows": []}]):
         write_sheet(workbook.create_sheet(sheet_title(sheet_spec.get("name"), index)), sheet_spec)
-    workbook.save(output_path)
+    workbook.calculation.fullCalcOnLoad = True
+    data, _filled, _skipped = with_cached_values(workbook)
+    Path(output_path).write_bytes(data)
 
 
 if __name__ == "__main__":
