@@ -20,26 +20,12 @@ from urllib.parse import unquote
 import httpx
 
 from engine.core.platform.http_client import make_client
-from engine.core.telemetry.otlp import Histogram, SpanRecord, metrics_payload, traces_payload
+from engine.core.telemetry.metric_store import (BOUNDS, DESCRIPTIONS, FIRST_TOKEN, TOKENS_PER_S, TOOL_ERRORS,  # noqa: F401
+                                          TURN_DURATION, MetricStore)  # (the metric names: one place, re-exported)
+from engine.core.telemetry.otlp import SpanRecord, metrics_payload, traces_payload
 
 logger = logging.getLogger(__name__)
 
-# The metrics: name -> (unit, description); the histograms' explicit bucket bounds
-TURN_DURATION = "carlegid.turn.duration"
-FIRST_TOKEN = "carlegid.model.time_to_first_token"
-TOKENS_PER_S = "carlegid.model.tokens_per_second"
-TOOL_ERRORS = "carlegid.tool.errors"
-DESCRIPTIONS = {
-    TURN_DURATION: ("s", "Duration of a chat turn"),
-    FIRST_TOKEN: ("s", "Time from a model request to its first streamed piece"),
-    TOKENS_PER_S: ("{token}/s", "Generation speed of a model call"),
-    TOOL_ERRORS: ("{call}", "Tool calls that failed or were denied"),
-}
-BOUNDS = {
-    TURN_DURATION: (0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800),
-    FIRST_TOKEN: (0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 60),
-    TOKENS_PER_S: (1, 2, 5, 10, 20, 40, 60, 100, 150, 250),
-}
 MAX_PENDING = 8                           # exports in flight at most (a slow collector drops the newer ones)
 
 
@@ -68,16 +54,14 @@ class OtlpExporter:
     def __init__(self, endpoint: str, *, resource: dict[str, Any] | None = None,
                  ids: tuple[Callable[[], str], Callable[[], str]] | None = None,
                  headers: Callable[[], str] | None = None, timeout_s: float = 10,
-                 transport: httpx.AsyncBaseTransport | None = None):
+                 transport: httpx.AsyncBaseTransport | None = None, metrics: MetricStore | None = None):
         self.endpoint = endpoint.rstrip("/")
         self.resource = dict(resource or {"service.name": "carlegid"})
         self._trace_id, self._span_id = ids or (lambda: secrets.token_hex(16), lambda: secrets.token_hex(8))
         self._headers = headers
         self._timeout = httpx.Timeout(timeout_s, connect=min(5.0, timeout_s))
         self._transport = transport                     # tests: a fake collector
-        self._started_ns = time.time_ns()
-        self._histograms: dict[tuple, Histogram] = {}
-        self._sums: dict[tuple, int] = {}
+        self.metrics = metrics if metrics is not None else MetricStore()   # shared with GET /metrics when on
         self._pending: set[asyncio.Task] = set()
         self._warned: set[str] = set()
         self.exported = 0
@@ -91,17 +75,10 @@ class OtlpExporter:
 
     def observe(self, metric: str, value: float | None, **labels: Any) -> None:
         """One sample of a histogram metric (None: the call did not report it)."""
-        if value is None or value < 0:
-            return
-        key = (metric, tuple(sorted((k, v) for k, v in labels.items() if v is not None)))
-        state = self._histograms.get(key)
-        if state is None:
-            state = self._histograms[key] = Histogram(BOUNDS[metric])
-        state.add(float(value))
+        self.metrics.observe(metric, value, **labels)
 
     def count(self, metric: str, amount: int = 1, **labels: Any) -> None:
-        key = (metric, tuple(sorted((k, v) for k, v in labels.items() if v is not None)))
-        self._sums[key] = self._sums.get(key, 0) + amount
+        self.metrics.count(metric, amount, **labels)
 
     # ------------------------------------------------------------------ export
     def submit(self, spans: list[SpanRecord]) -> None:
@@ -119,8 +96,8 @@ class OtlpExporter:
     async def export(self, spans: list[SpanRecord]) -> bool:
         """POSTs the spans and the metrics. True when both were accepted. Never raises."""
         bodies = [("/v1/traces", traces_payload(self.resource, spans))] if spans else []
-        bodies.append(("/v1/metrics", metrics_payload(self.resource, self._histograms, self._sums, DESCRIPTIONS,
-                                                      self._started_ns, time.time_ns())))
+        bodies.append(("/v1/metrics", metrics_payload(self.resource, self.metrics.histograms, self.metrics.sums,
+                                                      DESCRIPTIONS, self.metrics.started_ns, time.time_ns())))
         headers = {"Content-Type": "application/json"}
         try:
             headers.update(parse_headers(self._headers() if self._headers else ""))

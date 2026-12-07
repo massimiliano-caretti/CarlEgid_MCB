@@ -72,3 +72,8 @@ class TelemetrySettings:
     include_arguments: bool = False
     timeout_s: float = 10
     headers_env_var: str = "CARLEGID_OTLP_HEADERS"
+    # GET /metrics on the engine port: the same metrics in the Prometheus text format (0.0.4), plus a few gauges read
+    # from memory (turns running and waiting, GPU queue). Owner only: this computer, or an admin account from the
+    # network (its session token); the scrape reads memory only. Independent of `enabled`: on its own nothing leaves
+    # the computer unless a scraper asks. false = 404
+    prometheus: bool = False

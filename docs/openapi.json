@@ -62145,6 +62145,27 @@
     "web"
    ]
   },
+  "/metrics": {
+   "get": {
+    "operationId": "metrics_metrics_get",
+    "responses": {
+     "200": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Prometheus text exposition 0.0.4"
+     }
+    },
+    "summary": "Metrics",
+    "tags": [
+     "health"
+    ]
+   }
+  },
   "/v1/audio/speech": {
    "post": {
     "operationId": "audio_speech_v1_audio_speech_post",

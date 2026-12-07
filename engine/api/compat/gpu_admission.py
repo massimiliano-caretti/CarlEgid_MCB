@@ -11,6 +11,7 @@ limits as the rest of CarlEgid, never a lane of their own.
                                (services.ollama.gpu.shared(): behind a queued image generation, like every model call)
   before_generation(services)  an image generation unloads the language models: it first waits for the chat turns in
                                progress to end, then run_comfy_workflow queues it on GpuCoordinator.exclusive
+  waiting()                    the requests waiting now for the chat turns to end (GET /metrics gauge)
   speech_slot(services, ...)   the heavy-job limit of a network user and, when speech recognition runs on CUDA
                                (speech.stt_device), shared GPU use so a generation never takes the VRAM under it
 
@@ -36,6 +37,12 @@ from engine.security.auth.access_policy import Access, is_local_request
 WAIT_S = 600.0              # longest wait for the chat turns in progress before a 503
 POLL_S = 0.25
 
+_waiting = 0                # requests inside wait_for_chat_turns now (read by GET /metrics: no I/O)
+
+
+def waiting() -> int:
+    return _waiting
+
 
 def caller_access(request: Request) -> Access:
     """The Access of a /v1 request: the per-user key's account, else the client's place (this computer = owner)."""
@@ -59,12 +66,17 @@ async def wait_for_chat_turns(services: ModelAccess) -> None:
     """Returns once no chat turn runs; 503 (Retry-After) when they last longer than gpu_wait_s."""
     if not _turns_running(services):
         return
+    global _waiting
     deadline = time.monotonic() + wait_limit(services)
-    while _turns_running(services):
-        if time.monotonic() >= deadline:
-            raise HTTPException(status_code=503, headers={"Retry-After": "30"}, detail=msg(
-                "CarlEgid is answering a chat on this GPU: try again in a moment"))
-        await asyncio.sleep(POLL_S)
+    _waiting += 1
+    try:
+        while _turns_running(services):
+            if time.monotonic() >= deadline:
+                raise HTTPException(status_code=503, headers={"Retry-After": "30"}, detail=msg(
+                    "CarlEgid is answering a chat on this GPU: try again in a moment"))
+            await asyncio.sleep(POLL_S)
+    finally:
+        _waiting -= 1
 
 
 async def _would_evict(services: ModelAccess, model: str) -> bool:

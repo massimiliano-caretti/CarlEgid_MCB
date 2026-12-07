@@ -425,6 +425,29 @@ Settings > Integrations > Coding clients writes every configuration of this page
 until you press "Show the key") and the chosen model filled in, and "Test connection" checks that `/v1/models`
 answers with the key and lists the model.
 
+## Monitoring: OpenTelemetry (push) and Prometheus (pull)
+
+CarlEgid measures every chat turn: its duration, each model call's time to first token and tokens/s, and the tool
+calls that failed or were denied (never a message's text). Two outputs, both off by default
+(`config/settings.local.yaml`, section `telemetry:`; engine/core/telemetry):
+
+- `enabled: true` with `otlp_endpoint`: traces and metrics are pushed over OTLP/HTTP to the owner's collector after
+  every turn (needs the optional `opentelemetry-sdk` package).
+- `prometheus: true`: `GET /metrics` on the engine port (8780) answers in the Prometheus text format 0.0.4: the same
+  metrics (histograms as `_bucket` / `_sum` / `_count`, e.g. `carlegid_turn_duration_seconds`; the tool errors as the
+  counter `carlegid_tool_errors_total`) plus gauges read from memory (`carlegid_chat_turns_running`,
+  `carlegid_chat_turns_waiting`, `carlegid_gpu_generations_queued`, `carlegid_gpu_admission_waiters`). Off it
+  answers 404. It is owner-only: a scraper on this computer reads it as it is; from the network only with an admin
+  account's session token (`authorization: {credentials: ...}` in the scrape config), never for a network user.
+  A scrape reads memory only. The two outputs can be on together and share the same counts, cumulative since the
+  engine started (a restart resets them, as Prometheus expects of counters).
+
+```yaml
+scrape_configs:
+  - job_name: carlegid
+    static_configs: [{targets: ["127.0.0.1:8780"]}]
+```
+
 ## Context window of the local model
 
 In CarlEgid's model menu the owner can choose the context window (auto / 8k / 16k / 32k / 64k / model

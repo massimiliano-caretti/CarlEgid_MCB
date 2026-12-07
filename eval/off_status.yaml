@@ -78,6 +78,7 @@ agent.sandbox_network_limited: {status: opt-in by design, item: network policy o
 agent.expert_calls: {status: opt-in by design, item: calls the owner's own external endpoint}
 telemetry.enabled: {status: opt-in by design, item: "metadata of the turns (no text) leaves this computer to the owner's collector; needs opentelemetry-sdk"}
 telemetry.include_arguments: {status: opt-in by design, item: "tool arguments (masked) leave this computer; never in a confidential chat"}
+telemetry.prometheus: {status: opt-in by design, item: "GET /metrics for the owner's Prometheus scraper (turn metrics, no text); owner only"}
 remote_models.enabled: {status: opt-in by design, item: "the conversation leaves this computer to the owner's own endpoint; a confidential chat asks first"}
 remote_models.anthropic: {status: opt-in by design, item: "TODO_LIST.md UNS-27 (the conversation leaves this computer to Anthropic; owner only, from Settings > Models > Remote providers)", on_when: the owner adds a key and picks such a model for a chat}
 remote_models.openrouter: {status: opt-in by design, item: "TODO_LIST.md UNS-27 (the conversation leaves this computer to OpenRouter; owner only, from Settings > Models > Remote providers)", on_when: the owner adds a key and picks such a model for a chat}

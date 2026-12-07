@@ -391,11 +391,14 @@ def _configure_net_block(services: ConversationStorage) -> None:
 
 
 def _attach_telemetry(settings: Settings) -> None:
-    """The OpenTelemetry exporter (engine/core/telemetry), its collector headers from the secret store."""
+    """The OpenTelemetry exporter (engine/core/telemetry), its collector headers from the secret store, and the metric
+    store of GET /metrics (telemetry.prometheus)."""
     from engine.core import telemetry
 
     if not settings.telemetry.enabled:
         telemetry.reset()
+        if settings.telemetry.prometheus:
+            telemetry.configure(settings)
         return
     from engine.integrations.channels.common import SecretStore
 

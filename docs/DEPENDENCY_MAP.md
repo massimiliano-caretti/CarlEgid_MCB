@@ -13,7 +13,7 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 340 | core 326, coding 178, llm 108, tools 98, assistant 52, memory 37, security 33, storage 29, domains 27, integrations 9, sandbox 8, knowledge 6, formats 3, maintenance 2 | 10 |
-| api | 0 | 228 | core 307, security 109, assistant 80, integrations 78, agents 71, formats 51, llm 44, storage 35, tools 32, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
+| api | 0 | 229 | core 310, security 109, assistant 80, integrations 78, agents 71, formats 51, llm 44, storage 35, tools 32, domains 28, coding 25, app 23, memory 23, sandbox 10, knowledge 6, maintenance 6 | 3 |
 | app | 0 | 16 | core 41, integrations 30, assistant 18, agents 17, llm 17, storage 15, memory 12, domains 9, coding 8, security 8, api 7, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 167, tools 30, agents 26, memory 21, storage 20, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, api 1, knowledge 1, sandbox 1 | 10 |
 | coding | 0 | 326 | core 130, agents 44, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 7, integrations 4, formats 3, memory 3 | 12 |
@@ -28,7 +28,7 @@ imports.
 | llm | 1 | 150 | core 86 | 11 |
 | sandbox | 1 | 47 | core 15, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 48 | core 39 | 14 |
-| core | 3 | 107 | coding 1 ↑ | 16 |
+| core | 3 | 109 | coding 1 ↑ | 16 |
 
 ## launch
 
@@ -76,7 +76,7 @@ imports.
 | media_studio | core 8, tools 3, agents 1, domains 1, security 1, storage 1 |
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
-| routes | core 253, security 99, assistant 76, integrations 73, agents 59, formats 50, llm 33, coding 23, memory 23, app 22, tools 21, domains 17, storage 17, sandbox 10, knowledge 6, maintenance 6 |
+| routes | core 256, security 99, assistant 76, integrations 73, agents 59, formats 50, llm 33, coding 23, memory 23, app 22, tools 21, domains 17, storage 17, sandbox 10, knowledge 6, maintenance 6 |
 
 ## app
 
