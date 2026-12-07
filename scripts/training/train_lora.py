@@ -20,13 +20,13 @@ and the path back into Ollama. Nothing runs automatically, nothing is installed,
    TRIALS: a budgeted rank / learning-rate search (lora_search.py); --log-to: scalars in <run>/logs (lora_scalars.py).
    CA-6: --recipe FILE.yaml reads a LlamaFactory training recipe as the configuration (lora_recipe_yaml.py).
 
-3. OLLAMA (--export-ollama ADAPTER_DIR [--route adapter|merged] [--ollama-base MODEL] [--quantize Q4_K_M]):
+3. OLLAMA (--export-ollama ADAPTER_DIR [--route adapter|merged|nvfp4] [--ollama-base MODEL] [--quantize Q4_K_M]):
    lora_export.py writes the Modelfile and <run>/export/export.json and prints the commands (runs them only with
    --run); llama.cpp ($LLAMA_CPP_DIR, llamacpp.binary, llama-server on the PATH, ~/llama.cpp) is never installed.
      adapter (default)  convert_lora_to_gguf.py -> adapter.gguf; Modelfile FROM <ollama base> + ADAPTER (without
                         llama.cpp: the safetensors folder). The Ollama base must be built from the SAME weights.
      merged             lora_merge.py (CPU) -> convert_hf_to_gguf.py -> llama-quantize when asked and found (else
-                        ollama create --quantize); disk and RAM estimated.
+                        ollama create --quantize); disk and RAM estimated. nvfp4: no Ollama (nvfp4_export.py).
    Then ollama create; compare the new model with the base on the coding bench before using it. UNS-7: --checkpoint
    NAME|latest|best (--list-checkpoints RUN_DIR), --imatrix [--calibration FILE] (lora_imatrix.py). I213 E1: --quantize
    auto [--perplexity-text F] [--quant-margin M]: smallest type within M of f16's perplexity (lora_quant_choice).
@@ -424,7 +424,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--name", help="--export-ollama: name of the new Ollama model")
     parser.add_argument("--run", action="store_true", help="--export-ollama: also run the conversion and ollama create")
     parser.add_argument("--route", choices=ROUTES, default="adapter", help="--export-ollama: the adapter on its Ollama "
-                        "base, or merged into the base and converted to GGUF")
+                        "base, merged into it as GGUF, or nvfp4: merged, an NVFP4 folder for vLLM")
     parser.add_argument("--quantize", choices=(*QUANTS, "auto"), help="--export-ollama --route merged: the GGUF "
                         "quantisation, or auto: chosen by measured perplexity (lora_quant_choice.py)")
     parser.add_argument("--perplexity-text", default="", help="--quantize auto: a held-out text (default: validation.jsonl)")

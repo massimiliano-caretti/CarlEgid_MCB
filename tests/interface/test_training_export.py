@@ -82,3 +82,37 @@ console.log(JSON.stringify({ types: named(dialog, "quantize").children.map((n) =
     assert out["matrixOff"] is True
     assert out["sent"] == [{"route": "adapter", "ollama_base": None, "name": None, "quantize": None, "checkpoint": None,
                             "imatrix": False, "calibration": None, "run": False, "confirm": False}]
+
+
+@needs_node
+def test_the_nvfp4_route_turns_the_ollama_choices_off_and_says_so():
+    """FEAT-16: route nvfp4 sends no Ollama base, name or GGUF choice; the plan and the confirmation name the folder."""
+    out = run_node(SETUP + """
+const NVFP4 = { operation: "export", route: "nvfp4", name: "x", modelfile: "", commands: ["merge", "nvfp4"],
+  outputs: { nvfp4: "/runs/qwen-1/export/nvfp4" }, disk_mb: 2048, ram_mb: 3072, ran: false };
+const client = fakeClient({ "/api/training/runs/qwen-1/checkpoints": CHECKPOINTS,
+  "/api/training/runs/qwen-1/export": (path, options) => ({ ...NVFP4, ran: Boolean(options.body.run) }) });
+const { openExport } = await import("__JS__/components/training_export.js");
+openExport(client, { handle: "qwen-1" });
+await tick(); await tick();
+const dialog = layer.lastElementChild;
+const route = named(dialog, "route");
+const routes = route.children.map((n) => n.value);
+const inputs = walk(dialog).filter((n) => n.tagName === "input" && n.attrs.type !== "checkbox");
+inputs.forEach((n) => { n.value = "typed"; });
+named(dialog, "quantize").value = "Q4_K_M";
+route.value = "nvfp4"; await route.dispatch("change");
+const off = { base: inputs[0].disabled, name: inputs[1].disabled, quantize: named(dialog, "quantize").disabled,
+  matrix: named(dialog, "imatrix").disabled };
+buttonsNamed(dialog, "Run the export")[0].click(); await tick(); await tick();
+const asked = layer.lastElementChild.textContent;
+buttonsNamed(layer.lastElementChild, "Run").at(-1).click(); await tick(); await tick(); await tick();
+console.log(JSON.stringify({ routes, off, asked, sent: client.calls.filter((c) => c.path.endsWith("/export")).map((c) => c.body),
+  shown: walk(dialog).find((n) => n.className.includes("training-export-out")).textContent }));
+""")
+    assert out["routes"] == ["adapter", "merged", "nvfp4"]
+    assert out["off"] == {"base": True, "name": True, "quantize": True, "matrix": True}
+    assert "NVFP4 folder for vLLM" in out["asked"] and "folder /runs/qwen-1/export/nvfp4" in out["asked"]
+    assert out["sent"][-1] == {"route": "nvfp4", "ollama_base": None, "name": None, "quantize": None, "checkpoint": None,
+                               "imatrix": False, "calibration": None, "run": True, "confirm": True}
+    assert "Route: nvfp4, folder /runs/qwen-1/export/nvfp4" in out["shown"]

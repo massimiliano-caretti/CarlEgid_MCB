@@ -141,7 +141,9 @@ def test_the_merge_keeps_float32_for_an_f16_gguf_only_when_the_converter_is_foun
 @pytest.mark.parametrize("route, ollama_base, quantize, base, reason", [
     ("adapter", "", "", None, "needs ollama_base"),
     ("merged", "", "", None, "local folder"),
-    ("other", "q:1b", "", None, "adapter or merged"),
+    ("other", "q:1b", "", None, "one of adapter, merged, nvfp4"),
+    ("nvfp4", "", "", None, "local folder"),
+    ("nvfp4", "", "Q4_K_M", None, "GGUF options"),
     ("merged", "", "Q3", None, "one of Q4_K_M"),
 ])
 def test_refusals_say_why(tmp_path, route, ollama_base, quantize, base, reason):
@@ -178,6 +180,35 @@ def test_command_line_export_needs_run_to_run(tmp_path, monkeypatch, capsys):
     assert export.export_ollama(adapter, "", "m", True, "/py", route="merged", runner=lambda c: ran.append(c) or 0) == 0
     assert ran[-1][:3] == ["ollama", "create", "m"]
     assert export.export_ollama(adapter, "", "m", False, "/py", route="adapter") == 2      # no Ollama base
+
+
+def test_the_nvfp4_route_merges_then_quantizes_without_ollama(tmp_path, monkeypatch, capsys):
+    """FEAT-16: lora_merge.py then nvfp4_export.py into export/nvfp4 (replacing an earlier one); no Modelfile, no
+    ollama create, ollama not needed on the PATH; a full model is quantized as it is (no merge)."""
+    base = base_folder(tmp_path, 1000)
+    adapter = adapter_folder(tmp_path, base)
+    folder = adapter.parent / "export"
+    plan = export.plan_export(adapter, "nvfp4", "", "", "", "/py", None, ollama.LlamaCpp())
+    assert not plan.refusal and plan.route == "nvfp4" and plan.modelfile == "" and len(plan.commands) == 2
+    assert plan.commands[0][1] == str(export.MERGE) and plan.commands[0][-1] == str(folder / "merged")
+    assert plan.commands[1] == ["/py", str(export.Path(export.nvfp4_export.__file__).resolve()), "--model",
+                                str(folder / "merged"), "--out", str(folder / "nvfp4"), "--replace"]
+    assert not any(command[0] == "ollama" for command in plan.commands) and "modelfile" not in plan.outputs
+    assert plan.outputs["nvfp4"] == str(folder / "nvfp4") and plan.outputs["report"].endswith("nvfp4_export.json")
+    assert plan.disk_mb == 1000 + 300 + 1 and plan.ram_mb == 1000 + export.MERGE_RAM_EXTRA_MB
+    assert any("vllm serve" in note and "calibration" in note for note in plan.notes)
+    export.write_plan(plan)
+    assert not (folder / "Modelfile").exists() and json.loads((folder / "export.json").read_text())["route"] == "nvfp4"
+    monkeypatch.setattr(export.shutil, "which", lambda name: None)               # no ollama on this computer
+    ran = []
+    assert export.export_ollama(adapter, "", "", True, "/py", route="nvfp4", runner=lambda c: ran.append(c) or 0) == 0
+    assert len(ran) == 2 and "NVFP4 folder written" in capsys.readouterr().out
+    model = tmp_path / "run" / "model"                                          # FEAT-14: a full fine-tuning
+    model.mkdir()
+    (model / "config.json").write_text("{}")
+    (model / "model.safetensors").write_bytes(b"0" * 1024)
+    whole = export.plan_export(model, "nvfp4", "", "", "", "/py", None, ollama.LlamaCpp())
+    assert not whole.refusal and len(whole.commands) == 1 and whole.commands[0][3] == str(model) and whole.ram_mb == 0
 
 
 def test_merge_helpers():

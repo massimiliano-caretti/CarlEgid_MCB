@@ -28,6 +28,10 @@ convert_hf_to_gguf.py --mmproj on the merged folder -> export/mmproj-f16.gguf, t
 llamacpp.local_models.<name> = {gguf, mmproj} into the local settings (backup first), so CarlEgid's llama-server
 serves the model with its images (llamacpp.vision). The Ollama model built from the text GGUF reads text only.
 
+FEAT-16: route `nvfp4` makes no Ollama model: the adapter merged in 16 bit (lora_merge.py; none for a full model),
+then nvfp4_export.py (plain torch, CPU) writes export/nvfp4/, a compressed-tensors NVFP4A16 folder for `vllm serve`;
+quantize / imatrix are GGUF options, refused there.
+
 TRK-2 (docs/research/2026-11-30-trk2-F.md, 2026-12-01): when llama.cpp's convert_hf_to_gguf.py is found and the
 final model is the f16 GGUF (no quantisation asked), the merge keeps float32 (lora_merge.py --rounding float32): the
 f16 GGUF then holds the adapter's whole gain (KL to the unmerged adapter 10-100x lower than the bfloat16 merge
@@ -49,11 +53,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import nvfp4_export
 from lora_imatrix import OFFERED, installed_types, plan_step
 from lora_ollama import LlamaCpp, _quote, find_llamacpp, ollama_steps
 from lora_vision import is_vision_folder
 
-ROUTES = ("adapter", "merged")
+ROUTES = ("adapter", "merged", "nvfp4")
 QUANTS = dict(OFFERED)                        # rough GGUF size as a share of the f16 file (lora_imatrix.OFFERED)
 OLLAMA_QUANTS = ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0")   # also through `ollama create --quantize` without llama-quantize
 NEW_FIELDS = ("checkpoint", "imatrix", "quant_choice", "rounding")  # UNS-7, I213 E1, TRK-2: in a plan only when
@@ -183,10 +188,7 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
         merged = Path(base_model)
     else:
         plan.rounding, note = merge_rounding(rounding, llama.convert_hf is not None, quantize, base_mb)
-        plan.commands.append([python, str(MERGE), "--base", str(base_model), "--adapter", str(adapter), "--out",
-                              str(merged), *(["--trust-remote-code"] if trusted else []),
-                              *(["--rounding", plan.rounding] if plan.rounding else [])])
-        plan.steps.append("merge the adapter into a 16-bit copy of the base (CPU)")
+        _merge_step(plan, python, base_model, adapter, merged, trusted)
         plan.notes += [note] if note else []
     plan.outputs["merged"] = str(merged)
     disk, final_mb, create_quant = (0 if merged_already else base_mb), base_mb, quantize
@@ -237,6 +239,32 @@ def _merged_route(plan: ExportPlan, adapter: Path, ollama_base: str, quantize: s
     template = f" as {ollama_base}'s (ollama show --modelfile {ollama_base})" if ollama_base else ""
     plan.notes.append("the chat template comes from the base's tokenizer (in the GGUF metadata); if tool calls or "
                       f"turns look wrong, add a TEMPLATE{template} to the Modelfile.")
+
+
+def _merge_step(plan: ExportPlan, python: str, base_model: str, adapter: Path, merged: Path, trusted: bool) -> None:
+    plan.commands.append([python, str(MERGE), "--base", str(base_model), "--adapter", str(adapter), "--out",
+                          str(merged), *(["--trust-remote-code"] if trusted else []),
+                          *(["--rounding", plan.rounding] if plan.rounding else [])])
+    plan.steps.append("merge the adapter into a 16-bit copy of the base (CPU)")
+
+
+def _nvfp4_route(plan: ExportPlan, adapter: Path, python: str, base_model: str | None, merged_already: bool,
+                 trusted: bool) -> None:
+    """FEAT-16: merged in 16 bit (unless a full model), then nvfp4_export.py into export/nvfp4/ (no Ollama)."""
+    if not base_model or not Path(base_model).expanduser().is_dir():
+        plan.refusal = "the nvfp4 route needs the base model's local folder: it is never downloaded"
+        return
+    merged, out = (Path(base_model) if merged_already else Path(plan.folder) / "merged"), Path(plan.folder) / "nvfp4"
+    base_mb = weights_mb(Path(base_model).expanduser())
+    if not merged_already:
+        _merge_step(plan, python, base_model, adapter, merged, trusted)
+    script = str(Path(nvfp4_export.__file__).resolve())
+    plan.commands.append([python, script, "--model", str(merged), "--out", str(out), "--replace"])
+    plan.steps.append("quantize the merged model to NVFP4 (CPU, compressed-tensors for vLLM)")
+    plan.outputs.update({"merged": str(merged), "nvfp4": str(out), "report": str(out / nvfp4_export.REPORT)})
+    plan.disk_mb = int((0 if merged_already else base_mb) + base_mb * nvfp4_export.SIZE_SHARE) + 1
+    plan.ram_mb = 0 if merged_already else int(base_mb + MERGE_RAM_EXTRA_MB)       # the conversion itself streams
+    plan.notes.append(nvfp4_export.route_note(out))
 
 
 def _auto_steps(plan: ExportPlan, f16: Path, llama: LlamaCpp, imatrix: dict | None, base_mb: float) -> float:
@@ -455,9 +483,11 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
     if not full and not (source / "adapter_config.json").is_file():
         plan.refusal = f"{source}: not a LoRA adapter folder (adapter_config.json missing)"
     elif route not in ROUTES:
-        plan.refusal = f"route {route}: adapter or merged"
+        plan.refusal = f"route {route}: one of {', '.join(ROUTES)}"
     elif refusal := _quantize_refusal(quantize, imatrix, route, llama):
         plan.refusal = refusal
+    elif route == "nvfp4" and (quantize or imatrix):
+        plan.refusal = "quantize and imatrix are GGUF options: the nvfp4 route has its own 4-bit format"
     elif rounding not in ROUNDINGS:
         plan.refusal = f"rounding {rounding}: one of {', '.join(ROUNDINGS)}"
     else:
@@ -465,6 +495,9 @@ def plan_export(adapter_dir: Path, route: str = "adapter", ollama_base: str = ""
                                          else adapter_base(source))
         if route == "adapter":
             _adapter_route(plan, source, ollama_base, quantize, python, base, llama)
+            return plan
+        if route == "nvfp4":
+            _nvfp4_route(plan, source, python, base, full, merge_trusted(run_dir, base))
             return plan
         matrix = None
         if quantize == AUTO:
@@ -496,8 +529,9 @@ def write_plan(plan: ExportPlan) -> None:
     for text in (getattr(plan, "_calibration", None), getattr(plan, "_perplexity_text", None)):
         if text is not None:
             write_text(text)
-    Path(plan.outputs["modelfile"]).parent.mkdir(parents=True, exist_ok=True)
-    Path(plan.outputs["modelfile"]).write_text(plan.modelfile, encoding="utf-8")
+    if plan.outputs.get("modelfile"):                                  # the nvfp4 route has none (FEAT-16)
+        Path(plan.outputs["modelfile"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(plan.outputs["modelfile"]).write_text(plan.modelfile, encoding="utf-8")
     write_state(plan, "planned")
 
 
@@ -539,7 +573,8 @@ def export_ollama(adapter_dir: Path, ollama_base: str, name: str | None, run: bo
         print(plan.refusal, file=sys.stderr)
         return 2
     write_plan(plan)
-    print(f"Modelfile written: {plan.outputs['modelfile']}")
+    nvfp4 = plan.route == "nvfp4"
+    print(f"NVFP4 folder: {plan.outputs['nvfp4']}" if nvfp4 else f"Modelfile written: {plan.outputs['modelfile']}")
     print(f"Estimated: {plan.disk_mb / 1024:.1f} GB of disk" + (f", {plan.ram_mb / 1024:.1f} GB of RAM for the merge"
                                                                if plan.ram_mb else ""))
     for note in plan.notes:
@@ -549,11 +584,13 @@ def export_ollama(adapter_dir: Path, ollama_base: str, name: str | None, run: bo
         for line in plan.command_lines():
             print("  " + line)
         return 0
-    if shutil.which("ollama") is None and runner is None:
+    if shutil.which("ollama") is None and runner is None and not nvfp4:
         print("ollama is not on the PATH", file=sys.stderr)
         return 2
     code = run_export(plan, runner)
-    if code == 0:
+    if code == 0 and nvfp4:
+        print(f"NVFP4 folder written: {plan.outputs['nvfp4']} (serve it: vllm serve {plan.outputs['nvfp4']})")
+    elif code == 0:
         print(f"Ollama model created: {plan.name}. Measure it: python scripts/bench/run_coding_bench.py --suite v2 "
               f"--model {plan.name}")
     return code
