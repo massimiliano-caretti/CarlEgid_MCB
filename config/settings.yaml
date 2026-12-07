@@ -848,6 +848,7 @@ agent:
   auto_mode: false                     # true = the chat mode "Auto" is offered (as Claude Code's): the guardian above
                                        # runs at level auto for the chats set to it, approving only low-risk reversible
                                        # in-project requests; false = not offered, a chat left in auto runs as ask
+  denial_memory: true                  # a denial in a dialog holds for the rest of the turn, whatever tool retries it
   wrap_up_note: false                  # near the end of a turn (last 3 steps of the limit, or the last 20% of the time
                                        # budget a caller gives) one step note: "wrap up: run the tests and report";
                                        # off until measured (coding bench)

@@ -30,3 +30,7 @@ class PermissionRuleSettings:
     # low-risk, reversible, in-project requests; everything else still gets the dialog). false = the mode is neither
     # offered nor accepted, a chat left in auto runs as ask (as before)
     auto_mode: bool = False
+    # denial_memory: what the user denied in a permission dialog (the files written / deleted, the command, the host, the
+    # call) is refused without a new dialog for the rest of the turn, whatever tool tries it again
+    # (engine/security/permissions/denial_memory.py); false = a new dialog every time, as before
+    denial_memory: bool = True
