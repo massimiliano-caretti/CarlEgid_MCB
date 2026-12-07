@@ -335,6 +335,10 @@ def engine_for(client: httpx.Client, base: str, transport: str = "httpx"):
     return HttpxEngine(client, base)
 
 
+# RunOptions fields sent as they are in the turn body when set (None = the engine's setting)
+AB_TURN_FIELDS = ("tool_extras", "best_of_n", "best_of_n_budget")
+
+
 def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, artifacts: Path,
                  options: RunOptions, keep_conversation: bool = False) -> tuple[dict, dict, float, float]:
     """
@@ -361,17 +365,21 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
     if options.blueprints is not None:
         body["blueprints"] = options.blueprints          # blueprints A/B (scripts/bench/blueprints_ab.py)
     body.update(options.switches)                        # I220 A/B: the agent switches of the arm (harness_compare.py)
+    for name in AB_TURN_FIELDS:                       # tool-count (I217 M0 e) and best-of-N budget (F113b) A/B arms
+        if getattr(options, name, None) is not None:
+            body[name] = getattr(options, name)
     if options.language:
         body["language"] = options.language
     budget = options.timeout_s or task.time_budget_s * options.timeout_scale
     body["time_budget_s"] = budget                    # extra coding strategies must fit it (engine/agents/strategy/strategy_budget/)
+    stop_after = budget + max(0.0, float(getattr(options, "stop_margin_s", 0) or 0))    # the client's stop
     events: list[dict] = [{"t": round(time.time(), 3), "type": "bench_start", "task": task.key, "budget_s": budget}]
     started = time.monotonic()
     sampler = ResourceSampler().start()
     # the second client of the concurrent scenario is another person's: it stays a plain httpx client on any transport
     second = scenarios.ConcurrentClient(base, stream_turn).start() if options.scenario == "concurrent" else None
     try:
-        stats = engine.stream_turn(body, budget_s=budget, events_log=events)
+        stats = engine.stream_turn(body, budget_s=stop_after, events_log=events)
         if second:
             stats["concurrent"] = second.finish()
         walls = [round(time.monotonic() - started, 1)]
@@ -379,7 +387,7 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
             if stats.get("read_timeout"):
                 break
             begun = time.monotonic()
-            turn = engine.stream_turn({**body, "message": text}, budget_s=budget, events_log=events)
+            turn = engine.stream_turn({**body, "message": text}, budget_s=stop_after, events_log=events)
             walls.append(round(time.monotonic() - begun, 1))
             scenarios.merge_turn(stats, turn)
             stats.setdefault("turn_prompt_tokens", []).append((turn.get("turn_stats") or {}).get("prompt_tokens"))

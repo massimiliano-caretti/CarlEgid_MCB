@@ -282,6 +282,9 @@ class RunOptions:
     language: str | None = None
     timeout_scale: float = 1.0
     timeout_s: float | None = None
+    # seconds the client waits past the task budget before it stops the turn; the time_budget_s sent is unchanged.
+    # Best-of-N arms (F113b): a stop cancels the turn, so the attempts' scoring after the budget would be lost
+    stop_margin_s: float | None = None
     freeze_memory: bool = True         # no learned lessons/skills/rules used and nothing learned (repeatable runs)
     raw: bool = False                  # bare model through Ollama, no CarlEgid harness (baseline)
     minimal: bool = False              # L3.2 (b): the same model through the minimal agent loop (minimal_loop.py)
@@ -297,6 +300,9 @@ class RunOptions:
     blueprints: bool | None = None             # blueprints A/B: True / False for every turn, None = agent.blueprints
     # I220 A/B: agent.evidence_ledger / task_ledger / debug_experiment_gate of every turn ({} = the settings)
     switches: dict = field(default_factory=dict)
+    tool_extras: str | None = None             # tool-count A/B: full | core for every turn, None = agent.tool_extras
+    best_of_n: int | None = None               # F113b A/B: 0 = off, 2 = two attempts, None = agent.best_of_n
+    best_of_n_budget: str | None = None        # F113b A/B: full | split, None = agent.best_of_n_budget
     scenario: str | None = None                # P2-10: delegation | concurrent | turns30 (coding_bench_scenarios.py)
     keep_measures: bool = False                # ordinary chats, not temporary: the engine keeps its measures (T13)
     transport: str = "httpx"                   # httpx (reference) | sdk: the engine calls through carlegid_sdk

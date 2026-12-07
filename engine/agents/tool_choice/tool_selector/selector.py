@@ -72,6 +72,16 @@ CODING_TOOLS = (
     "explore", "replace_symbol",
 )
 MAX_EXTRA_TOOLS_CODING = 2
+# Which extras a turn gets beyond the base set of its mode (agent.tool_extras, the request's tool_extras; I217 M0 e):
+# full = the keyword and semantic extras (as before) | core = the base set alone (the rest only through find_tools)
+EXTRAS_FULL, EXTRAS_CORE = "full", "core"
+EXTRAS_MODES = (EXTRAS_FULL, EXTRAS_CORE)
+
+
+def extras_mode(value: Any, default: str = EXTRAS_FULL) -> str:
+    """A tool_extras value as one of EXTRAS_MODES (anything else = default)."""
+    text = str(value or "").strip().lower()
+    return text if text in EXTRAS_MODES else default
 
 
 def precompile_keywords() -> int:
@@ -180,18 +190,22 @@ class ToolSelector:
 
     async def select(self, request_text: str, computer_access: bool, conversation_id: str | None = None,
                      coding: bool = False, edit_format: Any = None, toolbox: Any = None,
-                     compact_base: bool = False, large_project: bool = False, keyword_guard: bool = False) -> list[Tool]:
+                     compact_base: bool = False, large_project: bool = False, keyword_guard: bool = False,
+                     extras: str = EXTRAS_FULL) -> list[Tool]:
         """
         Tools to offer to the model for this request (edit_format: the chat's edit tools in coding mode). toolbox
         (engine/agents/toolbox.ProjectPolicy): only its permitted tools are ranked, so the semantic extras are filled
         with tools the project allows (None: every tool, as before). compact_base, large_project, keyword_guard: the
-        coding switches of coding_base.py (False: as before).
+        coding switches of coding_base.py (False: as before). extras "core": the base set of the mode alone, no
+        keyword and no semantic extra and no embedding request (the CORE arm of the tool-count A/B); "full": as before.
         """
         coding_base = _coding_base.compact_base(CODING_TOOLS, large_project) if coding and compact_base else CODING_TOOLS
         if coding and edit_format is not None:
             from engine.coding.assist.edit_format import coding_tools
             coding_base = coding_tools(coding_base, edit_format)
         chosen: list[str] = list(coding_base if coding else core_tools())
+        if extras_mode(extras) == EXTRAS_CORE:
+            return await self._core_selection(request_text, chosen, computer_access, conversation_id, coding, toolbox)
         extra_limit = MAX_EXTRA_TOOLS_CODING if coding else MAX_EXTRA_TOOLS
         guarded = coding and keyword_guard
         lowered = _coding_base.without_identifiers(request_text) if guarded else request_text.lower()
@@ -228,6 +242,19 @@ class ToolSelector:
             self.__dict__.setdefault("_provenance", {})[conversation_id] = {
                 name: sources.get(name, "sticky") for name in chosen}
         if not coding and ARTIFACT_INTENT.search(lowered):      # an artifact by name: no file-making rival
+            chosen = [name for name in chosen if name not in ARTIFACT_RIVALS]
+        selected = self._registry.select(chosen, computer_access=computer_access)
+        return selected if toolbox is None else toolbox.filter(selected)
+
+    async def _core_selection(self, request_text: str, base: list[str], computer_access: bool,
+                              conversation_id: str | None, coding: bool, toolbox: Any) -> list[Tool]:
+        """select() with extras "core": the base set of the mode, kept sticky per chat like any selection."""
+        chosen = list(base)
+        if conversation_id:
+            chosen = self._sticky_selection(conversation_id, chosen, essential=set(base), base_size=len(base))
+            self.__dict__.setdefault("_provenance", {})[conversation_id] = {
+                name: "base" if name in base else "sticky" for name in chosen}
+        if not coding and ARTIFACT_INTENT.search(request_text.lower()):
             chosen = [name for name in chosen if name not in ARTIFACT_RIVALS]
         selected = self._registry.select(chosen, computer_access=computer_access)
         return selected if toolbox is None else toolbox.filter(selected)

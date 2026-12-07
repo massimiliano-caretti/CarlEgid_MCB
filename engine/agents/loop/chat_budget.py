@@ -72,10 +72,18 @@ def paused(loop: Any, seconds: float) -> None:
     turn = turn_of(loop)
     if turn is not None and seconds > 0:
         turn.started += float(seconds)
+    deadline = getattr(loop, "attempt_deadline", None)       # best_of_n_budget split: the same for its time share
+    if isinstance(deadline, float) and seconds > 0:
+        loop.attempt_deadline = deadline + float(seconds)
 
 
 def must_close(loop: Any) -> bool:
     """The run stops here and closes without tools (asked at the step boundaries)."""
+    deadline = getattr(loop, "attempt_deadline", None)       # best_of_n_budget split: attempt 1's time share
+    if isinstance(deadline, float) and time.monotonic() >= deadline:
+        loop._trace.event("attempt_time_over", "time share of the turn's best-of-N attempt over", problem=False)
+        loop._closed_by_attempt_time = True
+        return True
     turn = turn_of(loop)
     if turn is None or getattr(loop._config, "coding", True):
         return False
@@ -92,6 +100,8 @@ def stop_text(loop: Any) -> str:
     """The trace line of a run that left its step loop: its step limit, or the turn's time (live 2026-11-17: "stopped at
     the limit of 15 steps" for a chat turn closed by its 300 s after ONE step)."""
     steps = getattr(getattr(loop, "_config", None), "max_steps", 0)
+    if getattr(loop, "_closed_by_attempt_time", False) is True:
+        return f"stopped by the time share of its best-of-N attempt after {getattr(loop, 'steps', 0)} of {steps} steps"
     if getattr(loop, "_closed_by_time", False) is True:
         return f"stopped by the time budget of the chat turn after {getattr(loop, 'steps', 0)} of {steps} steps"
     return f"stopped at the limit of {steps} steps"

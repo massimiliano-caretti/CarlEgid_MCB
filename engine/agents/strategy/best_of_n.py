@@ -24,12 +24,26 @@ the hardware: the measured duration of the turn is the cost of one attempt and a
 the extra attempts; without a GPU at most 2 attempts.
 Then the adaptive strategy budget (engine/agents/strategy/strategy_budget/) may reduce or skip them: cost estimated from
 the speed measured for the model on this machine against the time left in the turn (never more attempts).
+
+Per turn (the request's best_of_n, the coding bench's --best-of-n): 0 = off, 2-4 = exactly that many attempts on a
+coding turn that changed files (the trigger's other rules hold), with no adaptive N and no estimate.
+
+Budget (agent.best_of_n_budget, the request's best_of_n_budget; F113b):
+  full   (default) each extra attempt has the Arena's own budget (arena_max_steps, arena_attempt_timeout_s): N
+         attempts cost about N single attempts (as before)
+  split  the N attempts share ONE attempt's budget, decided at the start of the turn (split_plan): the turn's steps
+         (agent.coding_max_steps after the effort) and its time (the request's time_budget_s, else
+         arena_attempt_timeout_s) divided by N (strategy_budget.split_budget). The turn itself is attempt 1: it runs with
+         steps/N and stops at the next step boundary after time/N (chat_budget.must_close); the extra attempts get
+         steps/N and at most time/N each from what the turn left of the whole time (fewer attempts when less than
+         MIN_ATTEMPT_S each is left). The scoring of the attempts is not part of the attempts' budget.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -48,6 +62,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MODE_AUTO, MODE_ON, MODE_OFF = "auto", "on", "off"
+BUDGET_FULL, BUDGET_SPLIT = "full", "split"
 DEFAULT_MAX_S = 1800.0
 MIN_ATTEMPT_S = 30.0                   # an attempt never costs less than this in the time estimate
 TURN_HINT = "the turn's own changes"
@@ -62,22 +77,51 @@ def mode_of(settings: Any) -> str:
     return value if value in (MODE_AUTO, MODE_ON, MODE_OFF) else MODE_AUTO
 
 
-def trigger(settings: Any, loop, context: "ToolContext", effort: str) -> str:
-    """
-    Why best-of-N runs for this turn ("" = it does not): "on" (the setting) or "effort" (deep / heavy). A failed,
-    stuck or error turn below deep effort does not start it: the extra attempts would reuse the same model for up
-    to best_of_n_max_s after a turn that already failed.
-    """
-    mode = mode_of(settings)
+def budget_mode_of(settings: Any, override: str | None = None) -> str:
+    """full | split: the request's best_of_n_budget, else agent.best_of_n_budget (anything else = full)."""
+    for value in (override, getattr(settings, "best_of_n_budget", BUDGET_FULL)):
+        text = str(value or "").strip().lower()
+        if text in (BUDGET_FULL, BUDGET_SPLIT):
+            return text
+    return BUDGET_FULL
+
+
+def requested_attempts(override: Any) -> int | None:
+    """The request's best_of_n: None = the setting decides, 0 = off, 2-4 = exactly that many attempts."""
+    if override is None or isinstance(override, bool):
+        return None
+    try:
+        count = int(override)
+    except (TypeError, ValueError):
+        return None
+    return 0 if count < 2 else min(count, 4)
+
+
+def _wanted(mode: str, effort: str, override: int | None) -> str:
+    """Why best-of-N is wanted by the setting or the request before the turn's own facts ("" = it is not)."""
+    if override is not None:
+        return "request" if override >= 2 and effort != "fast" else ""
     if mode == MODE_OFF or effort == "fast":
+        return ""
+    if mode == MODE_ON:
+        return "on"
+    return "effort" if effort in ("deep", "heavy") else ""
+
+
+def trigger(settings: Any, loop, context: "ToolContext", effort: str, override: int | None = None) -> str:
+    """
+    Why best-of-N runs for this turn ("" = it does not): "request" (the request's best_of_n), "on" (the setting) or
+    "effort" (deep / heavy). A failed, stuck or error turn below deep effort does not start it: the extra attempts
+    would reuse the same model for up to best_of_n_max_s after a turn that already failed.
+    """
+    why = _wanted(mode_of(settings), effort, requested_attempts(override))
+    if not why:
         return ""
     if not getattr(loop, "modified_files", None) or context.project_root is None:
         return ""
     if context.restricted or not context.computer_access or getattr(context, "plan_mode", False) or context.agent_label:
         return ""
-    if mode == MODE_ON:
-        return "on"
-    return "effort" if effort in ("deep", "heavy") else ""
+    return why
 
 
 def adaptive_attempts(effort: str, difficulty_score: int | None, failed: bool, gpu_available: bool,
@@ -87,6 +131,15 @@ def adaptive_attempts(effort: str, difficulty_score: int | None, failed: bool, g
     (difficulty score) or a failed heavy turn; at most 2 without a GPU; the extra attempts must fit budget_s with
     the measured cost of one attempt. 1 = do not run.
     """
+    count = planned_attempts(effort, difficulty_score, failed, gpu_available, max_attempts)
+    per_attempt = max(MIN_ATTEMPT_S, float(attempt_s or 0))
+    fitting = 1 + int(max(0.0, float(budget_s or 0)) // per_attempt)
+    return max(1, min(count, fitting, max_attempts))
+
+
+def planned_attempts(effort: str, difficulty_score: int | None, failed: bool = False, gpu_available: bool = True,
+                     max_attempts: int = 4) -> int:
+    """adaptive_attempts before the time fit: 2, 3 at heavy effort, +1 very hard task, +1 failed heavy turn."""
     from engine.agents.strategy.difficulty import DEEP_SCORE
 
     count = 3 if effort == "heavy" else 2
@@ -96,9 +149,56 @@ def adaptive_attempts(effort: str, difficulty_score: int | None, failed: bool, g
         count += 1
     if not gpu_available:
         count = min(count, 2)
-    per_attempt = max(MIN_ATTEMPT_S, float(attempt_s or 0))
-    fitting = 1 + int(max(0.0, float(budget_s or 0)) // per_attempt)
-    return max(1, min(count, fitting, max_attempts))
+    return max(1, min(count, max_attempts))
+
+
+@dataclass(frozen=True)
+class SplitPlan:
+    """best_of_n_budget split: the N attempts of the turn share one attempt's steps and seconds."""
+    attempts: int                   # N, the turn's own attempt included
+    steps: int                      # steps of each attempt (the turn's own included)
+    seconds: float                  # seconds of each attempt
+    total_s: float                  # the single attempt's whole time, shared by the N attempts
+    reason: str = ""                # why best-of-N is wanted ("request" / "on" / "effort")
+
+    def extras(self, turn_seconds: float) -> tuple[int, float]:
+        """
+        (attempts, seconds of each extra attempt) after a turn that took turn_seconds: the extras share what the turn
+        left of total_s, at most `seconds` each; fewer attempts when less than MIN_ATTEMPT_S each is left (1 = none).
+        """
+        left = max(0.0, self.total_s - max(0.0, float(turn_seconds or 0)))
+        extra = self.attempts - 1
+        while extra > 0:
+            each = min(self.seconds, left / extra)
+            if each >= MIN_ATTEMPT_S:
+                return 1 + extra, each
+            extra -= 1
+        return 1, 0.0
+
+
+def split_plan(settings: Any, *, effort: str, coding: bool, eligible: bool, max_steps: int,
+               time_budget_s: float | None, difficulty_score: int | None = None, attempts: Any = None,
+               budget: str | None = None, tree_search: bool = False) -> SplitPlan | None:
+    """
+    The split budget of a turn, decided before its loop (None = the turn runs as before: budget full, best-of-N not
+    wanted, not a coding turn, not eligible (fast / lean / plan / restricted / no project), tree search on instead, or
+    fewer than 2 attempts fit the steps). attempts / budget: the request's best_of_n / best_of_n_budget.
+    """
+    from engine.agents.strategy.strategy_budget import split_budget
+
+    if budget_mode_of(settings, budget) != BUDGET_SPLIT or not coding or not eligible or tree_search:
+        return None
+    requested = requested_attempts(attempts)
+    why = _wanted(mode_of(settings), effort, requested)
+    if not why:
+        return None
+    count = requested if requested is not None else planned_attempts(effort, difficulty_score)
+    timeout = float(getattr(settings, "arena_attempt_timeout_s", 0) or 900)
+    total = float(time_budget_s) if time_budget_s and time_budget_s > 0 else timeout
+    count, steps, seconds = split_budget(max_steps, total, count)
+    if count < 2:
+        return None
+    return SplitPlan(count, steps, seconds, total, why)
 
 
 async def gpu_available(services: SettingsView) -> bool:
@@ -147,8 +247,12 @@ def turn_changes(services: PermissionsSandbox, context: "ToolContext") -> list[F
 # --------------------------------------------------------------------------- #
 
 async def run_best_of_n(context: "ToolContext", task: str, attempts: int, base: list[FileChange], *,
-                        turn_report: str = "", turn_seconds: float = 0.0) -> ArenaRecord:
-    """Attempt 1 = the turn (scored), attempts 2..N in copies reset to the state before the turn, hybrid pick."""
+                        turn_report: str = "", turn_seconds: float = 0.0, max_steps: int | None = None,
+                        timeout_s: float | None = None) -> ArenaRecord:
+    """
+    Attempt 1 = the turn (scored), attempts 2..N in copies reset to the state before the turn, hybrid pick. max_steps /
+    timeout_s: each extra attempt's budget (the split plan's); None = the Arena's (arena_max_steps, arena_attempt_timeout_s).
+    """
     from engine.agents.specialists.arena_runner import (
         APPROACH_HINTS, ATTEMPT_TEMPERATURES, run_attempt, verify_and_pick, worktree_manager,
     )
@@ -173,7 +277,7 @@ async def run_best_of_n(context: "ToolContext", task: str, attempts: int, base: 
                        "seed": 5000 + attempt.number}
             try:
                 await run_attempt(context, record, attempt, options=options, base_changes=base,
-                                  with_baseline=attempt.number == 2)
+                                  with_baseline=attempt.number == 2, max_steps=max_steps, timeout_s=timeout_s)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:              # e.g. the worktree could not be created: the others remain
@@ -257,40 +361,73 @@ async def _announce(services: ConversationStorage, context: "ToolContext", trans
 
 async def maybe_best_of_n(services: ChatWorkspace, loop, context: "ToolContext", *, task: str, final_text: str, effort: str,
                           model_name: str, emit, transcript=None, difficulty_score: int | None = None,
-                          turn_seconds: float = 0.0) -> ArenaRecord | None:
+                          turn_seconds: float = 0.0, attempts: Any = None) -> ArenaRecord | None:
     """
     End of a coding turn: runs best-of-N when trigger() says so and N >= 2, then switches the project to the pick
-    (with permission) and announces it. Never raises (a failure leaves the turn's changes as they are).
+    (with permission) and announces it. Never raises (a failure leaves the turn's changes as they are). attempts: the
+    request's best_of_n (exactly N); loop.best_of_n_plan: the split budget decided at the start of the turn.
     """
     settings = services.settings.agent
     try:
-        why = trigger(settings, loop, context, effort)
+        why = trigger(settings, loop, context, effort, attempts)
         if not why:
             return None
         base = turn_changes(services, context)
         if not base:
             return None
-        budget = float(getattr(settings, "best_of_n_max_s", DEFAULT_MAX_S) or DEFAULT_MAX_S)
-        timeout = float(getattr(settings, "arena_attempt_timeout_s", 0) or 900)
-        count = adaptive_attempts(effort, difficulty_score, False, await gpu_available(services),
-                                  min(turn_seconds, timeout) if turn_seconds else timeout, budget)
-        if count < 2:
-            logger.info("Best-of-N skipped: no extra attempt fits %.0f s", budget)
-            return None
-        from engine.agents.strategy.strategy_budget import gate
-        estimator = gate(loop)                  # measured speed vs time left (inert without measurements)
-        if estimator is not None:
-            count = estimator.best_of_n(count, attempt_s=turn_seconds, turn_steps=int(getattr(loop, "steps", 0) or 0),
-                                        why=why, mode=mode_of(settings))
+        plan = getattr(loop, "best_of_n_plan", None)
+        if isinstance(plan, SplitPlan):
+            count, each_s = plan.extras(turn_seconds)
+            loop._trace.event("best_of_n", f"split budget: {count} of {plan.attempts} attempts, {plan.steps} steps and "
+                                           f"{each_s:.0f} s each extra ({why})", problem=False)
             if count < 2:
+                logger.info("Best-of-N (split) skipped: the turn left %.0f s of %.0f s", plan.total_s - turn_seconds,
+                            plan.total_s)
                 return None
-        loop._trace.event("best_of_n", f"{count} attempts ({why})", problem=False)
-        record = await run_best_of_n(context, task, count, base, turn_report=final_text, turn_seconds=turn_seconds)
+            record = await run_best_of_n(context, task, count, base, turn_report=final_text, turn_seconds=turn_seconds,
+                                         max_steps=plan.steps, timeout_s=each_s)
+        else:
+            record = await _run_full(services, settings, loop, context, task=task, final_text=final_text,
+                                     effort=effort, difficulty_score=difficulty_score, turn_seconds=turn_seconds,
+                                     why=why, base=base, attempts=requested_attempts(attempts))
+        if record is None:
+            return None
     except asyncio.CancelledError:
         raise
     except Exception as exc:
         logger.warning("Best-of-N not completed: %s", exc, exc_info=True)
         return None
+    return await _conclude(services, loop, context, record, model_name, emit, transcript)
+
+
+async def _run_full(services, settings, loop, context: "ToolContext", *, task: str, final_text: str, effort: str,
+                    difficulty_score: int | None, turn_seconds: float, why: str, base: list[FileChange],
+                    attempts: int | None) -> ArenaRecord | None:
+    """Budget full: the request's exact N, else the adaptive N and the strategy budget's estimate (as before)."""
+    if attempts is not None and attempts >= 2:
+        loop._trace.event("best_of_n", f"{attempts} attempts ({why})", problem=False)
+        return await run_best_of_n(context, task, attempts, base, turn_report=final_text, turn_seconds=turn_seconds)
+    budget = float(getattr(settings, "best_of_n_max_s", DEFAULT_MAX_S) or DEFAULT_MAX_S)
+    timeout = float(getattr(settings, "arena_attempt_timeout_s", 0) or 900)
+    count = adaptive_attempts(effort, difficulty_score, False, await gpu_available(services),
+                              min(turn_seconds, timeout) if turn_seconds else timeout, budget)
+    if count < 2:
+        logger.info("Best-of-N skipped: no extra attempt fits %.0f s", budget)
+        return None
+    from engine.agents.strategy.strategy_budget import gate
+    estimator = gate(loop)                  # measured speed vs time left (inert without measurements)
+    if estimator is not None:
+        count = estimator.best_of_n(count, attempt_s=turn_seconds, turn_steps=int(getattr(loop, "steps", 0) or 0),
+                                    why=why, mode=mode_of(settings))
+        if count < 2:
+            return None
+    loop._trace.event("best_of_n", f"{count} attempts ({why})", problem=False)
+    return await run_best_of_n(context, task, count, base, turn_report=final_text, turn_seconds=turn_seconds)
+
+
+async def _conclude(services: ChatWorkspace, loop, context: "ToolContext", record: ArenaRecord, model_name: str, emit,
+                    transcript) -> ArenaRecord:
+    """The pick: switched to with permission when it is not the turn's own attempt, then announced with its card."""
     pick = record.auto_pick
     picked = record.attempt(pick) if pick else None
     if picked is None and record.validated is False:

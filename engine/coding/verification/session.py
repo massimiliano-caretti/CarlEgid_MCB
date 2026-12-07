@@ -101,6 +101,10 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         # agent.mutation_on_new_tests: at "standard", when the turn added or changed tests and they pass, a cheap
         # sample of mutants (NEW_TESTS_MUTANTS, NEW_TESTS_MUTATION_S) tells the model what its tests do not catch
         self.mutation_on_new_tests = bool(options.get("mutation_on_new_tests", True))
+        # ... the sample's size (agent.mutation_standard_mutants / mutation_standard_max_s; defaults 6 / 60 s)
+        self.mutation_standard_mutants = max(1, int(options.get("mutation_standard_mutants") or NEW_TESTS_MUTANTS))
+        self.mutation_standard_max_s = max(MIN_RUN_S, float(options.get("mutation_standard_max_s")
+                                                             or NEW_TESTS_MUTATION_S))
         self.negative_examples: list[str] = []                # inputs of the Intent Contract's negative examples
         self.mutation_report = None                           # MutationReport of the last final verification
         self._mutation_generation = -1

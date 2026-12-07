@@ -12,6 +12,12 @@ from coding_bench_results import INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, 
 from coding_bench_tasks import CATEGORIES, EXTERNAL_SUITES, SUITES, SWEBENCH_BUDGET_S
 
 
+def ab_turn_options(args: argparse.Namespace) -> dict:
+    """RunOptions fields of the tool-count (I217 M0 e) and best-of-N budget (F113b) arms; None = the engine's setting."""
+    best = None if args.best_of_n is None else 0 if args.best_of_n == "off" else int(args.best_of_n)
+    return {"tool_extras": args.tool_extras, "best_of_n": best, "best_of_n_budget": args.best_of_n_budget}
+
+
 def build_parser() -> argparse.ArgumentParser:
     # allow_abbrev=False: "--gate" must never be read as an abbreviation of --gate-pass-rate (or the reverse)
     parser = argparse.ArgumentParser(description="CarlEgid coding benchmark", allow_abbrev=False)
@@ -32,6 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--language", help="interface language sent with the turn (status texts), e.g. en")
     parser.add_argument("--timeout-scale", type=float, default=1.0, help="multiplies the time budget of every v2 task")
     parser.add_argument("--timeout", type=float, help="time budget in seconds for every v2 task (overrides the task's)")
+    parser.add_argument("--stop-margin-s", type=float, default=0.0,
+                        help="seconds the client waits past the task budget before it stops the turn; the budget sent "
+                             "to the engine (time_budget_s) is unchanged (best-of-N arms: the scoring after the "
+                             "attempts; a stop cancels the turn)")
     parser.add_argument("--engine", help="engine URL (default: from config/settings.yaml or $CARLEGID_CONFIG)")
     parser.add_argument("--work-root", help="folder for the v2 working copies (default: a temporary folder)")
     parser.add_argument("--results-dir", help="folder of results.jsonl and runs/ (default: data/bench; e.g. a staging run)")
@@ -55,6 +65,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--debug-experiment-gate", choices=("off", "note"),
                         help="I220 A/B: agent.debug_experiment_gate of every turn (default: the setting); the paired "
                              "arms and their report: scripts/bench/harness_compare.py --arms ledger_off,...")
+    parser.add_argument("--tool-extras", choices=("full", "core"),
+                        help="tool-count A/B (I217 M0 e): the tool extras of every turn, full = keyword + semantic "
+                             "extras, core = the base set alone (default: the engine's agent.tool_extras)")
+    parser.add_argument("--best-of-n", choices=("off", "2"),
+                        help="F113b A/B: best-of-N in every turn, off or exactly 2 attempts on a turn that changed files "
+                             "(default: the engine's agent.best_of_n)")
+    parser.add_argument("--best-of-n-budget", choices=("full", "split"),
+                        help="F113b A/B, with --best-of-n 2: full = each extra attempt has the Arena's budget, split = "
+                             "the attempts share one attempt's steps and time (default: agent.best_of_n_budget)")
     parser.add_argument("--harness-profile", choices=("full", "lean"),
                         help="harness profile of every turn (engine/agents/harness_profile.py): full = every layer, "
                              "lean = few model calls, context prepared by code (default: the engine's agent.harness)")

@@ -104,6 +104,17 @@ class CodingReviewSettings:
     # At "standard" too, when the turn added or changed tests and they pass: a cheap sample (6 mutants, 60 s at most);
     # the survivors are told to the model once (never blocking) and shown in the verification card
     mutation_on_new_tests: bool = True
+    # ... the size of that sample (F111b): mutants at most and seconds at most (6 / 60 = the sample as before; the
+    # wider arm of the A/B is 20 / 240, the thorough run's size)
+    mutation_standard_mutants: int = 6
+    mutation_standard_max_s: float = 60.0
+    # Extras beyond the base tool set of the mode (tool_selector.extras_mode; the request's tool_extras overrides it):
+    # full = keyword + semantic extras, as before | core = the base set alone, the rest through find_tools (I217 M0 e)
+    tool_extras: str = "full"
+    # Best-of-N's budget (agent.best_of_n): full = each extra attempt has the Arena's own budget (as before) | split =
+    # the N attempts share ONE attempt's budget, steps/N and time/N each, the turn itself included
+    # (engine/agents/strategy/best_of_n.py split_plan; F113b A/B, off until measured)
+    best_of_n_budget: str = "full"
     # Test-integrity guard (engine/coding/verification/integrity_guard.py): pre-existing tests the turn removed, skipped,
     # emptied or asserted less, expected values changed with the code under test, backup / duplicate test files block
     # the end of the turn once (informational when the request asks to change the tests); False = not checked

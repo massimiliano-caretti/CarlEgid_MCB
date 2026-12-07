@@ -77,6 +77,12 @@ class ChatTurnRequest:
     task_ledger: bool | None = None
     debug_experiment_gate: str | None = None
     harness: str | None = None               # coding: full | lean for this turn (None = agent.harness; harness_profile.py)
+    # A/B arms (None = the setting): the turn's tool extras, full | core (agent.tool_extras; tool_selector.extras_mode);
+    # best-of-N's attempts, 0 = off, 2-4 = exactly N on a coding turn that changed files (agent.best_of_n); their
+    # budget, full | split (agent.best_of_n_budget; engine/agents/strategy/best_of_n.py)
+    tool_extras: str | None = None
+    best_of_n: int | None = None
+    best_of_n_budget: str | None = None
     # coding: the tool dialect of this turn only, over agent.tool_dialect / tool_dialect_standard_only (None = the
     # setting; engine/agents/loop/dialect_hooks.py). Set by the owner's local requests only (the chat route checks)
     tool_dialect: str | None = None

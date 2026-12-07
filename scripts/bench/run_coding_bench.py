@@ -128,12 +128,12 @@ from coding_bench_grading import (  # noqa: F401
 from coding_bench_turns import (  # noqa: F401
     STOP_GRACE_S, _compact_event, stream_turn, _lines_until_closed, _get_json, collect_run_data, _count_by,
     save_changes_diff, false_done, _engine_turn, _raw_turn, _minimal_turn, shell_command_count, rollback_check, run_task,
-    engine_for)
+    engine_for, AB_TURN_FIELDS)
 from coding_bench_results import (  # noqa: F401
     INVESTIGATE_PCT, REGRESSION_PCT, TIME_FLOOR_S, TIME_MIN_REPEATS, load_results, latest_run_rows, _by_task,
     _skipped_tasks, harness_of, harness_changes, compare_runs, format_comparison, gate_fails, gate_exit_code, _median,
     summarize, write_html_report, format_summary, format_task_list, _print_row)
-from coding_bench_cli import build_parser, turn_switches  # noqa: F401
+from coding_bench_cli import ab_turn_options, build_parser, turn_switches  # noqa: F401
 from live_chat_guard import bench_guard, rerun_yielded
 
 RESULTS_DIR = PROJECT_DIR / "data" / "bench"
@@ -410,10 +410,10 @@ def main() -> None:
                          allow_network=args.allow_network, swebench_repos=args.swebench_repos,
                          swebench_python=args.swebench_python, swebench_test_cmd=args.swebench_test_cmd, sandbox=args.sandbox,
                          constrained_recovery=None if args.constrained_recovery is None else args.constrained_recovery == "on",
-                         harness_profile=args.harness_profile, scenario=args.scenario, keep_measures=args.keep_measures,
+                         harness_profile=args.harness_profile, scenario=args.scenario,
+                         keep_measures=args.keep_measures, stop_margin_s=max(0.0, args.stop_margin_s) or None,
                          blueprints=None if args.blueprints is None else args.blueprints == "on",
-                         switches=turn_switches(args),
-                         transport=args.transport)
+                         switches=turn_switches(args), transport=args.transport, **ab_turn_options(args))
     tool_name = args.tool_name or (answers.stem if answers is not None else None)
     harness = harness_version()                       # what produced these rows (compared with the baseline's)
     hardware = hardware_fingerprint()                 # the machine they were measured on (M1: never compared across)
@@ -478,13 +478,13 @@ def main() -> None:
                     result["harness_profile"] = options.harness_profile             # full / lean A/B arm
                 if options.blueprints is not None:
                     result["blueprints"] = options.blueprints                       # blueprints A/B arm
-                result.update({"switches": options.switches} if options.switches else {})   # I220 A/B arm
+                result.update({name: getattr(options, name) for name in (*AB_TURN_FIELDS, "stop_margin_s")  # A/B arms
+                               if getattr(options, name) is not None}, **({"switches": options.switches} if options.switches else {}))
                 if options.scenario:
                     result["scenario"] = options.scenario                           # P2-10 (never compared across)
                 if args.plan:                        # a block of a paired comparison (scripts/bench/harness_compare.py)
                     result["plan"] = {"id": args.plan, "arm": args.plan_arm, "seed": args.plan_seed}
-                result["harness"] = harness
-                result["hardware"] = hardware
+                result["harness"], result["hardware"] = harness, hardware
                 result.update(ollama_facts(ollama_url, result.get("resolved_model") or (args.model if args.raw else None),
                                            ollama_cache))
                 if start:

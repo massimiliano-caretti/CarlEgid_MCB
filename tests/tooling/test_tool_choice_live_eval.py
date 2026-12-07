@@ -169,3 +169,19 @@ def test_tool_calls_parse_text_arguments():
     calls = harness.tool_calls({"message": {"tool_calls": [{"function": {"name": "a", "arguments": '{"x": 1}'}},
                                                            {"function": {"name": "b", "arguments": "not json"}}]}})
     assert calls == [("a", {"x": 1}), ("b", "not json")]
+
+
+def test_the_core_arm_offers_the_base_set_and_the_cases_own_tools(built):
+    from engine.agents.tool_choice.tool_selector import core_tools
+
+    toolset, _index, settings = built
+    flat = case("f", "flat", "Break-even: fixed costs 30000, price 25, variable cost 10", ["business_calc"],
+                extra_tools=list(harness.FLAT_TOOLS))
+    mail = case("m", "natural", "Send an email to the team about tomorrow's meeting", ["send_email"])
+    core = harness.Toolset(settings, toolset.selector, toolset.registry, "core")
+    full_names = [tool.name for tool in asyncio.run(toolset.offered(mail))]
+    core_names = [tool.name for tool in asyncio.run(core.offered(mail))]
+    assert set(core_names) == {t.name for t in toolset.registry.select(list(core_tools()), computer_access=True)}
+    assert len(core_names) < len(full_names) and "find_tools" in core_names
+    assert set(harness.FLAT_TOOLS) <= {tool.name for tool in asyncio.run(core.offered(flat))}
+    assert toolset.extras == "full"

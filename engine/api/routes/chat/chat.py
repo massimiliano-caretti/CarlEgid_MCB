@@ -76,6 +76,11 @@ class ChatBody(BaseModel):
     task_ledger: bool | None = None
     debug_experiment_gate: Literal["off", "note"] | None = None
     harness: str | None = None            # coding: full | lean for this turn (None = agent.harness; agents/harness_profile.py)
+    # A/B arms of the coding bench and of the tool-choice eval (None = the setting): the tool extras of the turn
+    # (agent.tool_extras), best-of-N's attempts (0 = off, 2-4 = exactly N; agent.best_of_n) and their budget
+    tool_extras: Literal["full", "core"] | None = None
+    best_of_n: int | None = Field(default=None, ge=0, le=4)
+    best_of_n_budget: Literal["full", "split"] | None = None
     # coding: the tool dialect of this turn only (None = agent.tool_dialect / tool_dialect_standard_only; the harness
     # A/B's arms, scripts/eval/harness_ab.py). The owner on this computer only
     tool_dialect: Literal["carlegid", "pi", "opencode", "auto"] | None = None

@@ -5257,6 +5257,34 @@
       "title": "Autonomous",
       "type": "boolean"
      },
+     "best_of_n": {
+      "anyOf": [
+       {
+        "maximum": 4.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Best Of N"
+     },
+     "best_of_n_budget": {
+      "anyOf": [
+       {
+        "enum": [
+         "full",
+         "split"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Best Of N Budget"
+     },
      "blueprints": {
       "anyOf": [
        {
@@ -5667,6 +5695,21 @@
        }
       ],
       "title": "Tool Dialect Standard Only"
+     },
+     "tool_extras": {
+      "anyOf": [
+       {
+        "enum": [
+         "full",
+         "core"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool Extras"
      },
      "tree_search": {
       "anyOf": [

@@ -41,6 +41,7 @@ from engine.coding.verification.evidence import RunRecord
 from engine.coding.verification.run_counts import run_counts  # noqa: F401 (also imported from here)
 from engine.coding.verification.frameworks import configured_command
 from engine.coding.verification.session import LEVELS, MAX_FIX_ROUNDS, OFF, VerificationSession
+from engine.coding.verification.session_report import NEW_TESTS_MUTANTS, NEW_TESTS_MUTATION_S
 from engine.core.service_views import SettingsView
 
 if TYPE_CHECKING:
@@ -277,7 +278,11 @@ def security_options(settings) -> dict:
             "license_blocking": bool(getattr(settings, "security_license_blocking", False)),
             "mutation_max_mutants": int(getattr(settings, "mutation_max_mutants", 20) or 20),
             "mutation_max_s": float(getattr(settings, "mutation_max_s", 240) or 240),
-            "mutation_on_new_tests": bool(getattr(settings, "mutation_on_new_tests", True))}
+            "mutation_on_new_tests": bool(getattr(settings, "mutation_on_new_tests", True)),
+            "mutation_standard_mutants": int(getattr(settings, "mutation_standard_mutants", NEW_TESTS_MUTANTS)
+                                             or NEW_TESTS_MUTANTS),
+            "mutation_standard_max_s": float(getattr(settings, "mutation_standard_max_s", NEW_TESTS_MUTATION_S)
+                                             or NEW_TESTS_MUTATION_S)}
 
 
 def _project_trusted(root: Path, settings) -> bool:
