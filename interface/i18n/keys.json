@@ -5720,6 +5720,7 @@
  "The model list cannot be read: {error}",
  "The model menu lists these folders when model_folders.scan is on.",
  "The model returned no text",
+ "The model set for this is not on this computer (missing {files})",
  "The model was repeating itself: trying again",
  "The model will be reloaded with the new context at the next message (a few seconds; its prompt cache is lost)",
  "The model would need YaRN beyond its native context ({native}) but llama-server is not available: not extended",
