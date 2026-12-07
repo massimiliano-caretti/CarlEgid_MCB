@@ -184,3 +184,67 @@ def test_a_real_merge_on_the_cpu(tmp_path):
     with torch.no_grad():
         assert torch.allclose(merged(input_ids=ids).logits, expected, atol=5e-2)       # saved in bf16
     assert (tmp_path / "m" / "tokenizer_config.json").is_file() and sys.modules.get("peft")
+
+
+# --------------------------------------------------------------------------- #
+# FEAT-10: a vision model's projector (mmproj) and its local model
+# --------------------------------------------------------------------------- #
+
+def vision_base(tmp_path, size_mb: int = 1000):
+    base = base_folder(tmp_path, size_mb)
+    (base / "config.json").write_text(json.dumps({"model_type": "qwen2_5_vl", "torch_dtype": "bfloat16",
+                                                  "vision_config": {"depth": 32}}))
+    return base
+
+
+def test_a_vision_base_exports_its_projector_and_registers_the_local_model(tmp_path):
+    base = vision_base(tmp_path)
+    adapter = adapter_folder(tmp_path, base)
+    root = llama(tmp_path)
+    found = ollama.LlamaCpp(root, root / "convert_lora_to_gguf.py", root / "convert_hf_to_gguf.py",
+                            root / "build" / "bin" / ollama.QUANTIZE_BINARY)
+    plan = export.plan_export(adapter, "merged", "", "My/VL:Tag", "q5_k_m", "/env/python", None, found)
+    folder = adapter.parent / "export"
+    assert not plan.refusal and len(plan.commands) == len(plan.steps) == 6
+    projector, register = plan.commands[3], plan.commands[4]
+    assert projector == ["/env/python", str(root / "convert_hf_to_gguf.py"), str(folder / "merged"), "--mmproj",
+                         "--outfile", str(folder / export.PROJECTOR), "--outtype", "f16"]
+    assert register == [sys.executable, export.__file__, "register", "my-vl-tag", str(folder / "model-Q5_K_M.gguf"),
+                        str(folder / export.PROJECTOR)]
+    assert plan.commands[5][:2] == ["ollama", "create"] and plan.modelfile == "FROM ./model-Q5_K_M.gguf\n"
+    assert plan.outputs["mmproj"] == str(folder / export.PROJECTOR) and plan.outputs["local_model"] == "my-vl-tag"
+    assert plan.disk_mb == int(1000 + 1000 + 360 + 250 + 360) + 1          # + the projector's estimate
+    assert any("llamacpp.local_models.my-vl-tag" in note and "reads text only" in note for note in plan.notes)
+    f16 = export.plan_export(adapter, "merged", "", "v", "", "/env/python", None,
+                             ollama.LlamaCpp(convert_hf=root / "convert_hf_to_gguf.py"))
+    assert f16.commands[-2][4] == str(folder / "model-f16.gguf")         # registered: the f16 GGUF, unquantised
+    bare = export.plan_export(adapter, "merged", "", "v", "", "/env/python", None, ollama.LlamaCpp())
+    assert "mmproj" not in bare.outputs and any("--mmproj, not found" in note for note in bare.notes)
+    (tmp_path / "t").mkdir()
+    text = export.plan_export(adapter_folder(tmp_path / "t", base_folder(tmp_path / "t")), "merged", "", "t", "",
+                              "/env/python", None, found)
+    assert "mmproj" not in text.outputs and not any("--mmproj" in command for command in text.commands)
+
+
+def test_register_writes_the_local_model_with_a_backup_of_the_settings(tmp_path, capsys):
+    import yaml
+
+    from engine.llm.backends.llamacpp.local_models import parse_local_model
+
+    gguf, projector = tmp_path / "model-f16.gguf", tmp_path / export.PROJECTOR
+    gguf.write_bytes(b"GGUF")
+    projector.write_bytes(b"GGUF")
+    local = tmp_path / "config" / "settings.local.yaml"
+    local.parent.mkdir()
+    local.write_text("llamacpp:\n  binary: /opt/llama-server\n", encoding="utf-8")
+    backup = export.register_local("my-vl", str(gguf), str(projector), local, tmp_path / "backups")
+    assert backup and export.REGISTER_TAG in backup and "binary: /opt/llama-server" in open(backup).read()
+    saved = yaml.safe_load(local.read_text())["llamacpp"]
+    assert saved["binary"] == "/opt/llama-server"
+    model = parse_local_model("my-vl", saved["local_models"]["my-vl"])
+    assert model.gguf == str(gguf) and model.mmproj == str(projector)
+    with pytest.raises(ValueError, match="does not exist"):
+        export.register_local("x", str(tmp_path / "missing.gguf"), str(projector), local, tmp_path / "backups")
+    assert export.main(["register", "x"]) == 2
+    assert export.main(["register", "x", str(tmp_path / "missing.gguf"), str(projector)]) == 1
+    assert "nothing registered" in capsys.readouterr().err
