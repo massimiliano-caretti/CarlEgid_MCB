@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**387 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 23 opt-in by design, 2 research only, 7 waiting for a native reader's check, 230 waiting for its A/B, 9 waiting for its live check.
+**388 settings are off by default**: 2 A/B run, stays off, 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 23 opt-in by design, 2 research only, 7 waiting for a native reader's check, 231 waiting for its A/B, 9 waiting for its live check.
 
 ## server
 
@@ -527,6 +527,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `mlresearch.training_packing` | `false` | padding-free packed rows with per-example attention (opt-in: other batch composition) | not evaluated yet |  |  |
+| `mlresearch.training_compile` | `false` | I213 A4: each decoder layer through torch.compile, batches padded to fixed widths (CUDA / ROCm; not with packing, vision, DPO or unsloth); off until its GPU A/B is measured | waiting for its A/B | I213 A4 (docs/research/2026-11-30-training-engine-measured.md: the compile option's method) | the GPU A/B of scripts/training/lora_backend_bench.py --compile vs --bucket alone shows more tokens/s at an equal loss on Qwen3-1.7B |
 | `mlresearch.training_embedding_adopt` | `false` | UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps | not evaluated yet |  |  |
 
 ## llm_wiki
