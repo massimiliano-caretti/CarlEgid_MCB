@@ -180,6 +180,14 @@ def _cold_notes_after(settings) -> float | None:
     return keep_alive_seconds(settings.ollama.keep_alive)
 
 
+def _frame_labeler(current_settings):
+    """The camera / screen frame labels of the history while interface.camera_frame_labels is on (read per build:
+    current_settings() is the live settings)."""
+    from engine.storage.camera_frames import frame_labels
+    return lambda history: frame_labels(history) if getattr(current_settings().interface, "camera_frame_labels",
+                                                            False) else {}
+
+
 def _tool_registry(settings: Settings) -> ToolRegistry:
     """Every built-in tool (profile full, as before), or only the active features' tools: their modules stay unloaded."""
     from engine.core.features import FEATURES, active
@@ -360,6 +368,7 @@ def build_services(settings: Settings) -> EngineServices:
     if "agents" in active_features(settings):  # a reduced profile without the agents: none imported (I217 M2)
         domain_agents.install(services)       # main-loop tools of the domain agents (keyword-only); none = no change
     services.context_builder.history_ceiling = services.memory_planner.history_ceiling   # grow before compaction
+    services.context_builder.frame_labeler = _frame_labeler(lambda: services.settings)   # interface.camera_frame_labels (off: {})
     if services.memory_planner.policy.one_context:        # one context per loaded model (llm/context/context_hold.py)
         services.ollama.context_floor = services.memory_planner.need_floor_for
     if ((settings.integrations or {}).get("connectors") or {}).get("services"):   # none configured: nothing imported

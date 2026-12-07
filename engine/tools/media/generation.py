@@ -27,7 +27,7 @@ from engine.assistant.speech.transcription_quality import QUALITY_PARAMETER, dec
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media import photo_style, self_identity
-from engine.tools.media.video_editing import AUDIO_PARAMETERS, ensure_mp4
+from engine.tools.media.video_editing import AUDIO_PARAMETERS, VideoEditingError, ensure_mp4, probe_media
 from engine.core.platform.processes import communicate
 from engine.core.service_views import MediaBackends, SettingsView
 
@@ -264,12 +264,17 @@ class GenerateVideoTool(Tool):
             config, str(arguments.get("prompt", "")),
             start_image_name="placeholder" if start_image else None, length=frames,
         )
-        files = await run_comfy_workflow(context, workflow, start_image=start_image)
+        # local import: the client needs websockets, absent from a minimal install that still lists this tool
+        from engine.integrations.comfyui.comfyui_client import ComfyUIError
+        try:
+            files = await run_comfy_workflow(context, workflow, start_image=start_image)
+        except ComfyUIError as exc:          # failed, interrupted in ComfyUI or over its time: a clear state, no file
+            return ToolResult.failure(NOT_MADE.format(reason=exc))
         if not files:
             return ToolResult.failure("ComfyUI produced no videos")
         converted = [await convert_webp_to_mp4(f, fps) for f in files]
-        length_s = (video_length(config, frames) - 1) / fps
-        text = f"Video generated ({length_s:.1f} s): " + ", ".join(str(f) for f in converted)
+        length, note = await checked_length(converted[0], video_length(config, frames), fps)
+        text = f"Video generated ({length}): " + ", ".join(str(f) for f in converted) + note
         if converted[0].suffix.lower() == ".mp4":
             from engine.tools.media.video import soundtrack_for_result      # local import: video_tools imports this module
 
@@ -282,6 +287,30 @@ class GenerateVideoTool(Tool):
 TOO_LONG = ("Not generated: the person asked for {asked:.0f} s, and one clip of this video model lasts at most "
             "{most:.0f} s (at {fps:.0f} fps). Tell them this limit now, BEFORE generating anything, and offer a "
             "{most:.0f}-second clip, or that clip continued with extend_video to reach the length they asked.")
+
+
+NOT_MADE = ("Video NOT generated: {reason}. No video file was saved; tell the person the generation did not finish "
+            "and offer to run it again.")
+
+
+async def checked_length(video: Path, frames: int, fps: float) -> tuple[str, str]:
+    """
+    (length to report, note) of a generated clip: the file itself is probed, so the length told is the one it really
+    has; a file that differs from the `frames` asked by more than one frame gets a note. A clip that stayed WEBP or
+    cannot be read reports the asked length, saying it was not checked.
+    """
+    asked = frames / fps
+    if video.suffix.lower() != ".mp4":
+        return f"{(frames - 1) / fps:.1f} s", "\nNote: the clip stayed WEBP; its length was not checked."
+    try:
+        info = await probe_media(video)
+    except (VideoEditingError, OSError, ValueError) as exc:
+        return f"{(frames - 1) / fps:.1f} s", f"\nNote: the length of the file could not be checked ({exc})."
+    note = ""
+    if abs(info.duration - asked) > 1.0 / fps + 1e-3:
+        note = (f"\nNote: {frames} frames were asked ({asked:.2f} s at {fps:g} fps) but the file lasts "
+                f"{info.duration:.2f} s: tell the person the real length.")
+    return f"{info.duration:.2f} s, {round(info.duration * (info.fps or fps))} frames at {info.fps or fps:g} fps", note
 
 
 def video_length_cap(config: dict) -> int:

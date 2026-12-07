@@ -96,6 +96,7 @@ electronics.parts_lookup: {status: opt-in by design, item: online lookup}
 interface.html_preview_network: {status: opt-in by design, item: network access of previews}
 interface.artifact_list_guess: {status: waiting for its A/B, item: "tracker kind (2026-12-01): artifact turns that name a list and no other kind", on_when: "the local model makes the asked list as a tracker in at least 8 of 10 live requests and no request that named another kind changes"}
 interface.camera_keep_frames: {status: opt-in by design, item: keeps camera frames in the history (privacy)}
+interface.camera_frame_labels: {status: waiting for its A/B, item: "TODO_LIST F061: a line per camera / screen frame in the history, the latest message's frame of now, the earlier ones earlier (engine/storage/camera_frames.py frame_labels)", result: docs/research/2026-12-01-artifacts_media-frame-labels.md, on_when: "the 2-frame A/B with the vision model answers 'what is there now / what changed' right in more cases with the labels than without, and no case gets worse"}
 
 # Measured and not adopted, with no setting of their own (their code is kept where it was measured).
 _not_settings:

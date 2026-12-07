@@ -6,6 +6,8 @@ ffmpeg operations used by the video tools (no ComfyUI here: everything is testab
   extract_last_frame        last frame of a video as PNG (start image of a continuation)
   concat_continuation       base video + continuation clip, same size/fps, first frame of the clip dropped
   mux_soundtrack            music / ambience / narration mixed (with ducking) and muxed as AAC, fitted to the video
+  tag_audio_file            title / genre / comment written into an audio file (stream copy, no re-encoding)
+  stream_durations          the video and audio streams' own durations (the soundtrack check)
 
 ffmpeg and ffprobe are looked up on the PATH, like the rest of the engine.
 """
@@ -148,6 +150,18 @@ async def probe_media(path: Path) -> MediaInfo:
     )
 
 
+async def stream_durations(path: Path) -> tuple[float, float]:
+    """(video stream, audio stream) durations in seconds, from each stream's own header (0 = no such stream)."""
+    code, out, err = await run_command([FFPROBE, "-v", "error", "-print_format", "json", "-show_streams", str(path)], 60)
+    if code != 0:
+        raise VideoEditingError(f"cannot read {path.name}: {err.strip()[-300:]}")
+    streams = json.loads(out or "{}").get("streams") or []
+
+    def first(kind: str) -> float:
+        return next((_number(s.get("duration")) for s in streams if s.get("codec_type") == kind), 0.0)
+    return first("video"), first("audio")
+
+
 async def audio_duration(path: Path) -> float:
     code, out, _ = await run_command([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], 60)
     try:
@@ -176,15 +190,19 @@ async def ensure_mp4(path: Path, fps: float = 24.0) -> Path:
     if path.suffix.lower() == ".mp4":
         return path
     target = free_name(path.with_suffix(".mp4"))   # never over (nor, on failure, deleting) an existing file
-    code, _, _ = await run_command([FFMPEG, "-y", "-loglevel", "error", "-i", str(path), *H264_OUTPUT, str(target)])
-    if code == 0 and target.exists() and target.stat().st_size > 0:
-        return target
-    target.unlink(missing_ok=True)
-    if path.suffix.lower() == ".webp":
-        try:
-            return await webp_frames_to_mp4(path, target, fps)
-        except (VideoEditingError, OSError, ValueError):
-            target.unlink(missing_ok=True)
+    try:
+        code, _, _ = await run_command([FFMPEG, "-y", "-loglevel", "error", "-i", str(path), *H264_OUTPUT, str(target)])
+        if code == 0 and target.exists() and target.stat().st_size > 0:
+            return target
+        target.unlink(missing_ok=True)
+        if path.suffix.lower() == ".webp":
+            try:
+                return await webp_frames_to_mp4(path, target, fps)
+            except (VideoEditingError, OSError, ValueError):
+                target.unlink(missing_ok=True)
+    except BaseException:                   # the turn was stopped mid-conversion: no half-written MP4 left behind
+        target.unlink(missing_ok=True)
+        raise
     return path
 
 
@@ -292,15 +310,41 @@ def fade_out_seconds(duration: float) -> float:
     return round(min(MAX_FADE_OUT_S, max(0.0, duration) / 4), 3)
 
 
+def metadata_args(metadata: dict[str, str] | None) -> list[str]:
+    """ffmpeg -metadata arguments, each value on one line (no empty tag is written)."""
+    args: list[str] = []
+    for key, value in (metadata or {}).items():
+        text = " ".join(str(value or "").split())[:500]
+        if text:
+            args += ["-metadata", f"{key}={text}"]
+    return args
+
+
+async def tag_audio_file(path: Path, metadata: dict[str, str]) -> Path:
+    """
+    Writes title / genre / comment into an audio file in place (stream copy, no re-encoding). The tags the generator
+    left (ComfyUI writes its whole workflow) are replaced by these: only coherent metadata stays.
+    """
+    temporary = path.with_name(f".{path.stem}.tagging{path.suffix}")
+    try:
+        await run_ffmpeg([FFMPEG, "-y", "-loglevel", "error", "-i", str(path), "-map", "0", "-c", "copy",
+                          "-map_metadata", "-1", *metadata_args(metadata), str(temporary)], 120)
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    return path
+
+
 def build_soundtrack_command(video: Path, output: Path, duration: float, music: Path | None = None,
                              narration: Path | None = None, original_audio: bool = False,
-                             copy_video: bool = True) -> list[str]:
+                             copy_video: bool = True, metadata: dict[str, str] | None = None) -> list[str]:
     """
     ffmpeg command that mixes the soundtrack and muxes it with the video stream of `video`.
       - every source is padded/trimmed to exactly `duration` (the length of the video)
       - with a narration the music is ducked under the voice (sidechaincompress keyed by the voice)
       - short fade in, fade out over the last seconds, limiter against clipping
-      - output: the video stream (copied when already h264/yuv420p) + AAC
+      - output: the video stream (copied when already h264/yuv420p) + AAC, with `metadata` (title, genre, comment)
     """
     if not (music or narration or original_audio):
         raise ValueError("no audio source")
@@ -338,15 +382,15 @@ def build_soundtrack_command(video: Path, output: Path, duration: float, music: 
     video_args = ["-c:v", "copy", "-movflags", "+faststart"] if copy_video else H264_OUTPUT
     return [FFMPEG, "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph),
             "-map", "0:v:0", "-map", "[aout]", *video_args, "-c:a", "aac", "-b:a", "192k", "-ar", str(AUDIO_RATE),
-            "-t", f"{duration:.3f}", str(output)]
+            *metadata_args(metadata), "-t", f"{duration:.3f}", str(output)]
 
 
 async def mux_soundtrack(video: Path, output: Path, music: Path | None = None, narration: Path | None = None,
-                         keep_original_audio: bool = False) -> Path:
+                         keep_original_audio: bool = False, metadata: dict[str, str] | None = None) -> Path:
     info = await probe_media(video)
     await run_ffmpeg(build_soundtrack_command(video, output, info.duration, music=music, narration=narration,
                                               original_audio=keep_original_audio and info.has_audio,
-                                              copy_video=info.browser_friendly))
+                                              copy_video=info.browser_friendly, metadata=metadata))
     return output
 
 
