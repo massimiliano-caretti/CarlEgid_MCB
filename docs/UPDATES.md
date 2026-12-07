@@ -65,7 +65,8 @@ The notice never updates anything: the update is still the **Update now** button
 ### What it never does
 
 - **Merge, rebase or force anything.** It only fast-forwards. A copy with commits that are not on GitHub is either
-  "ahead" (the development copy: there is nothing to update) or "diverged" (refused).
+  "ahead" (the development copy: there is nothing to update) or "diverged" (refused). The one exception is a history
+  that GitHub rewrote, when this copy has no commit of its own (see [A rewritten history](#a-rewritten-history)).
 - **Overwrite a change.** It refuses while any of these is true:
   - a tracked file is modified;
   - a merge, rebase, cherry-pick or revert is in progress;
@@ -87,6 +88,51 @@ The notice never updates anything: the update is still the **Update now** button
 - **Signed in to GitHub.** The repository is private, so the computer must be signed in to GitHub, with
   `gh auth login` or a git credential. If it is not, the check says so.
 
+## A rewritten history
+
+The owner may rewrite GitHub's `main` once, for example with `git filter-repo`: files removed from every commit, words
+replaced in the files and in the commit messages. Every commit then gets a new id, and a copy would see "diverged".
+The updater recognises such a rewrite (`engine/app/updates_rewrite.py`) and follows it when nothing of the copy can be
+lost.
+
+- **How it recognises it.** It takes the commits only this copy has and the commits only GitHub has, and pairs them.
+  A GitHub commit is the rewritten copy of a local one when it has the same author date, author e-mail and committer
+  date, to the second, and changes no file that the local commit does not change. A rewrite keeps those dates, while
+  an amend, a rebase or a cherry-pick changes the committer date. The subject does not have to match, because the
+  rewrite may replace words in it. It only decides between two commits made in the same second. The history counts as
+  rewritten when every local commit has its own rewritten copy on GitHub, and the copy of the current commit is
+  unique.
+- **What the page shows.** "Update now", with a note that GitHub's history was rewritten. The new changes and their
+  notes are counted from the rewritten copy of the current commit, and the page lists the files that the update
+  removes from this folder, because GitHub no longer has them.
+- **What the update does.** It takes the same steps as always: the backup, the wait for the chats, the stop. Then it
+  saves the old history under `refs/carlegid/before-rewrite/<old commit>` and runs `git reset --keep <new commit>`,
+  which refuses rather than lose a changed tracked file. The start check and the way back are the same as for any
+  update: the way back is `git reset --keep <old commit>`.
+- **When it refuses.** It refuses when the copy has a commit of its own, or a changed tracked file. Those copies stay
+  "diverged" or blocked, as before. It also refuses when the rewrite dropped a commit that the copy has. By default
+  `git filter-repo` drops the commits that become empty, so rewrite with `--prune-empty never --prune-degenerate
+  never`, and keep the authors, e-mails and dates as they are.
+- **The old history stays in the copy.** The removed files are still inside the copy's `.git`, under the saved ref and
+  in git's reflog. If the rewrite removed something that must not stay anywhere, delete it on each copy once the new
+  version runs:
+
+      git for-each-ref refs/carlegid                       # the saved histories
+      git update-ref -d refs/carlegid/before-rewrite/<old commit>
+      git reflog expire --expire=now --all && git gc --prune=now
+
+**The order.** First release the version that knows rewritten histories (its CHANGELOG section says so), and let
+every copy update to it. Then rewrite and force-push. The push check refuses that push, so it is the one push made
+with `git push --force --no-verify`, with the owner's OK.
+
+**Copies older than that version** see "diverged" and refuse. On each one, stop CarlEgid and follow the rewrite by
+hand. The command keeps the old history in the branch `backup-before-rewrite`, and `--keep` refuses rather than lose
+a changed tracked file:
+
+    python -m engine.launch stop
+    git fetch origin && git branch backup-before-rewrite && git reset --keep origin/main
+    python -m engine.launch start
+
 ## Every push is an update
 
 Whoever changes CarlEgid, whether the owner or Claude, follows these rules on every push to GitHub's `main`. Each push
@@ -104,8 +150,8 @@ is what the other copies receive on their next click.
 4. **Make data migrations automatic.** A migration must run at start-up, be idempotent, and keep the old data
    readable. An update can be undone, and the older code must still start on the migrated data folder. A change that
    cannot meet this needs its own `Action:` line, and the owner's OK before it is pushed.
-5. **Never rewrite the pushed history:** no `push --force` to `main`. The installed copies only fast-forward, so a
-   rewritten history leaves them stuck in the "diverged" state.
+5. **Never rewrite the pushed history:** no `push --force` to `main`, except a rewrite the owner approved (see
+   [A rewritten history](#a-rewritten-history)). The installed copies only fast-forward otherwise.
 6. **Push only code that starts.** Run the tests before pushing. If the new version does not start, the updater undoes
    the update, but the owner still has to wait for a fix.
 7. **Bring new settings with their defaults.** A new setting is added to `config/settings.yaml` with its default.

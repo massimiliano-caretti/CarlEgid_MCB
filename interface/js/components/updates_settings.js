@@ -65,6 +65,17 @@ function commitsBlock(commits) {
   ]);
 }
 
+/** GitHub's history rewritten (engine/app/updates_rewrite.py): what following it means, the files it removes. */
+function rewriteBlock(check) {
+  const rows = [el("p.muted", { text: said(check.rewrite_note) })];
+  const removed = check.rewrite?.removed || [];
+  const more = (check.rewrite?.removed_count || 0) - removed.length;
+  if (removed.length) {
+    rows.push(el("p.muted", { text: t("It removes from this folder the files GitHub no longer has: {files}", { files: removed.join(", ") + (more > 0 ? ` (+${more})` : "") }) }));
+  }
+  return rows;
+}
+
 function checkBlock(check, onApply) {
   if (!check?.state) return el("p.muted", { text: t("Not checked yet.") });
   const rows = [];
@@ -73,8 +84,11 @@ function checkBlock(check, onApply) {
   else if (check.state === "up_to_date") rows.push(el("p", { text: t("CarlEgid is up to date ({version}).", { version: check.version }) }));
   else if (check.state === "ahead") rows.push(el("p", { text: t("This copy has {count} changes that are not on GitHub yet (the development copy): there is nothing to update.", { count: check.ahead }) }));
   else {
-    rows.push(el("p", {}, [el("strong", { text: t("{count} new changes on GitHub", { count: check.behind }) }),
+    const headline = check.rewritten && !check.behind ? t("No new changes: only GitHub's history was rewritten")
+      : t("{count} new changes on GitHub", { count: check.behind });
+    rows.push(el("p", {}, [el("strong", { text: headline }),
       ` · ${t("from {current} to {next}", { current: check.version, next: check.remote_version || "?" })}`]));
+    if (check.rewritten) rows.push(...rewriteBlock(check));
     rows.push(...notesBlock(check.notes));
     if (!check.notes?.length) rows.push(el("p.muted", { text: t("No notes were written for these changes.") }));
     rows.push(commitsBlock(check.commits));
@@ -134,7 +148,9 @@ function render(container, client, status, followingUpdate = false) {
     try { render(container, client, { ...status, check: await client.request(`${BASE}/check`, { method: "POST" }) }); } catch (error) { showToast(error.message, { error: true }); render(container, client, status); }
   };
   const apply = async (found) => {
-    const ok = await confirmDialog(t("Update CarlEgid"), t("CarlEgid first saves a backup of your data, then waits until nobody chats, restarts on version {version} and checks that it starts. If it does not start, the update is undone by itself. Your chats and settings are not touched.", { version: found.remote_version || "?" }), t("Update now"));
+    const text = t("CarlEgid first saves a backup of your data, then waits until nobody chats, restarts on version {version} and checks that it starts. If it does not start, the update is undone by itself. Your chats and settings are not touched.", { version: found.remote_version || "?" });
+    const rewritten = found.rewritten ? ` ${t("This copy moves onto GitHub's rewritten history; its old history stays saved in git.")}` : "";
+    const ok = await confirmDialog(t("Update CarlEgid"), text + rewritten, t("Update now"));
     if (!ok) return;
     try {
       const answer = await client.request(`${BASE}/apply`, { method: "POST", body: { target: found.remote_head } });
