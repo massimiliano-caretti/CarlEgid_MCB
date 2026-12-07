@@ -10,7 +10,11 @@
  *   Validate  every problem, or the run order with what each block reads
  *   Preview   the first rows and the full run's estimate (nothing written but the block cache)
  *   Run       after a confirmation: the background job, its progress, stop / resume, the dataset it made and
- *             "Send to Training" (the Training page's dataset field filled with it)
+ *             "Send to Training" (the Training page's dataset field filled with it); "Publish…" (FEAT-4) to a Hugging
+ *             Face dataset repository, private by default, through the Model Hub's publish window
+ *             (model_hub_publish.js, kind dataset: Check, the personal-data acknowledgement), shown only once the
+ *             upload token is on and stored (GET /api/model-hub/token, asked once per opening and only when a run
+ *             has made a dataset)
  *
  * Following the runs: GET /api/data-builder/runs every POLL_MS (once a second at most), only while a run is queued
  * or running and only while the page is visible; no poll at all otherwise.
@@ -75,6 +79,9 @@ export async function openDataBuilderPage(client, { onClose, pollMs = POLL_MS } 
   let state = null;
   let timer = null;
   const failed = (error) => showToast(error.message, { error: true });
+  let hubToken = null;         // FEAT-4: a promise of "the Hugging Face upload token is on and stored", asked once
+  const tokenReady = () => (hubToken ||= client.request("/api/model-hub/token")
+    .then((/** @type {any} */ token) => Boolean(token?.enabled && token?.stored), () => false));
 
   // ---------------------------------------------------------------- following the runs
   const schedule = () => {
@@ -85,7 +92,8 @@ export async function openDataBuilderPage(client, { onClose, pollMs = POLL_MS } 
   };
   const refresh = async () => {
     try { state = await builderApi.runs(client); } catch (_) { schedule(); return; }
-    runsBox.replaceChildren(...runRows(state.runs || [], actions));
+    const publishable = (state.runs || []).some((run) => run.dataset?.folder) && await tokenReady();
+    runsBox.replaceChildren(...runRows(state.runs || [], publishable ? actions : { ...actions, publish: undefined }));
     schedule();
   };
   const onVisibility = () => { if (!document.hidden) refresh(); else { clearTimeout(timer); timer = null; } };
@@ -158,6 +166,11 @@ export async function openDataBuilderPage(client, { onClose, pollMs = POLL_MS } 
       refresh();
     },
     train: async (folder) => { if (!await sendToTraining(folder)) showToast(t("The Training page did not open"), { error: true }); },
+    publish: async (folder) => {
+      const { openPublish, publishAssets, repoName } = await import("./model_hub_publish.js");
+      await publishAssets();
+      openPublish(client, { source: folder, kind: "dataset", name: repoName(String(folder).split(/[\\/]/).filter(Boolean).pop() || "dataset") });
+    },
   };
 
   // ---------------------------------------------------------------- the page

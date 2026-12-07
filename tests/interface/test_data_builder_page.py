@@ -152,3 +152,55 @@ def test_nothing_of_the_page_loads_at_start_up():
     assert page and not set(page) & set(start_up) and start_up["Synthetic data"]
     shell = (ROOT / "interface" / "js" / "components" / "app_shell.js").read_text(encoding="utf-8")
     assert re.search(r'import\("\./data_builder_page\.js"\)', shell)
+
+
+DONE_RUN = """
+const DONE = { runs: [{ ...RUN, status: "finished", dataset: { folder: "/t/datasets/weather-abc" } }], active: false, queue_running: false };
+"""
+
+
+@needs_node
+def test_publish_appears_only_with_the_upload_token_and_opens_the_dataset_window():
+    """FEAT-4: "Publish to Hugging Face…" beside a dataset made here, only while the token is on and stored (asked
+    once); it opens the Model Hub's publish window with kind dataset, private by default, its stylesheet loaded."""
+    out = run_page(DONE_RUN + """
+const shown = async (token) => {
+  const client = fakeClient({ "/api/data-builder/catalog": CATALOG, "/api/data-builder/runs": DONE, "/api/model-hub/token": token,
+    "/api/model-hub/publish/plan": { files: [{ name: "train.jsonl", size: 10 }], total: 10, url: "https://huggingface.co/datasets/me/weather-abc",
+      private: true, card: "x", personal_data: [], token: { enabled: true, stored: true } } });
+  const { openDataBuilderPage } = await import("__JS__/components/data_builder_page.js");
+  const page = await openDataBuilderPage(client, { pollMs: 10 });
+  await wait(30);
+  const root = walk(document.body).find((n) => n.className.includes("data-builder-page"));
+  return { client, page, root, buttons: buttonsNamed(root, "Publish to Hugging Face…") };
+};
+const off = await shown({ enabled: true, stored: false });
+const offButtons = off.buttons.length, offAsked = calls(off.client, "/api/model-hub/token").length;
+off.page.close();
+const on = await shown({ enabled: true, stored: true });
+const onButtons = on.buttons.length;
+await on.buttons[0].click(); await wait(30);
+const dialog = layer.lastElementChild;
+const repo = walk(dialog).find((n) => n.tagName === "input" && n.attrs.placeholder === "user-or-organisation/name");
+repo.value = "me/weather-abc";
+await buttonsNamed(dialog, "Check")[0].click(); await wait(30);
+const planned = calls(on.client, "/api/model-hub/publish/plan").map((c) => c.body);
+const text = dialog.textContent;
+const style = head.children.map((n) => n.attrs.href).includes("css/model_hub_page.css");
+const sent = calls(on.client, "/api/model-hub/publish").filter((c) => c.path === "/api/model-hub/publish").length;
+on.page.close();
+console.log(JSON.stringify({ offButtons, offAsked, onButtons, planned, datasetCard: text.includes("short dataset card"), style, sent,
+  asked: calls(on.client, "/api/model-hub/token").length }));
+""")
+    assert out["offButtons"] == 0 and out["offAsked"] == 1 and out["onButtons"] == 1
+    assert out["planned"] == [{"source": "/t/datasets/weather-abc", "repo_id": "me/weather-abc", "kind": "dataset",
+                               "private": True, "base_model": "", "method": "", "adapter": False}]
+    assert out["datasetCard"] and out["style"] and out["sent"] == 0 and out["asked"] == 1
+
+
+def test_the_publish_api_takes_a_dataset():
+    """The route the button calls accepts kind dataset (engine/api/routes/system/model_hub.py PublishBody)."""
+    from engine.api.routes.system.model_hub import PublishBody
+    from engine.domains.science.mlresearch.model_hub import publish
+
+    assert "dataset" in publish.KINDS and PublishBody(source="/x", repo_id="me/d", kind="dataset").private is True

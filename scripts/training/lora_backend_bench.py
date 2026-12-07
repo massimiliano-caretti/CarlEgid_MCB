@@ -164,7 +164,8 @@ def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> di
                "--data", str(data), "--method", args.method, "--seq", str(args.seq), "--rank", str(args.rank),
                "--seed", str(args.seed), "--warmup", str(args.warmup), "--steps", str(args.steps),
                "--max-temp", str(limit_c - FEAR_HEADROOM_C), "--full-layers", str(args.full_layers),
-               "--offload-layers", str(args.offload_layers), "--dropout", str(args.dropout)]
+               "--offload-layers", str(args.offload_layers), "--dropout", str(args.dropout),
+               *(["--compile"] if args.compile else []), *(["--bucket", str(args.bucket)] if args.bucket else [])]
     if backend == "carlegid_triton":
         command += ["--kernels", args.kernels or "kept", "--base-dtype", args.base_dtype]
     env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONNOUSERSITE": "1",
@@ -195,9 +196,11 @@ def run_backend(python: str, backend: str, args, data: Path, limit_c: int) -> di
 
 def variant(row: dict) -> tuple:
     """What tells two rows of one backend apart (carlegid_triton: its kernels and the dtype of norms / embeddings;
-    any backend: how many layers were not recomputed, the LoRA dropout, how many layer inputs waited in RAM)."""
+    any backend: how many layers were not recomputed, the LoRA dropout, how many layer inputs waited in RAM, whether
+    the layers were compiled and the batches padded to buckets, I213 A4)."""
     return (row.get("backend"), tuple(sorted(row.get("kernels") or [])), row.get("base_dtype") or "",
-            int(row.get("full_layers") or 0), float(row.get("dropout") or 0.0), int(row.get("offload_layers") or 0))
+            int(row.get("full_layers") or 0), float(row.get("dropout") or 0.0), int(row.get("offload_layers") or 0),
+            bool(row.get("compile")), int(row.get("bucket") or 0))
 
 
 def hardware_facts(python: str):
@@ -226,6 +229,10 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
                              "last layer's with none kept, none with layers kept)")
     parser.add_argument("--base-dtype", default="compute", choices=("fp32", "compute"),
                         help="carlegid_triton, QLoRA: norms / embeddings in fp32 (as peft prepares them) or bf16")
+    parser.add_argument("--compile", action="store_true", help="I213 A4: every decoder layer through torch.compile, "
+                        "batches padded to --bucket widths (first-step compile time counted in wall_s / warmup_s)")
+    parser.add_argument("--bucket", type=int, default=0, help="pad every batch to a multiple of this many tokens "
+                        "(0: the longest row; with --compile: lora_compile.BUCKET)")
     parser.add_argument("--cool-c", type=int, default=60, help="wait until the GPU is this cool before each backend "
                         "(0 = no wait): a hot laptop GPU runs at a lower clock and would bias the later backends")
     parser.add_argument("--timeout", type=int, default=900)
@@ -266,7 +273,8 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
         rows = [row for row in lora_tuning.read(Path(args.out))["rows"] if variant(row) not in names] + rows
     setup = {"model": Path(args.model).name, "method": args.method, "seq_len": args.seq, "batch": args.batch,
              "rank": args.rank, "seed": args.seed, "warmup": args.warmup, "steps": args.steps,
-             "cool_start_c": args.cool_c}
+             "cool_start_c": args.cool_c, **({"compile": True} if args.compile else {}),
+             **({"bucket": args.bucket} if args.bucket else {})}
     for row in rows:
         row["peak_mb"] = row.get("torch_peak_mb")
     tuning = lora_tuning.build(hardware_facts(sys.executable), rows, setup)

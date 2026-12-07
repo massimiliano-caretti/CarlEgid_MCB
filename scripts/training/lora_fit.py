@@ -9,6 +9,9 @@ by train_lora.plan_training only when overrides are given (without them the plan
                                              accumulation that keeps the plan's effective batch
   parse_hyper(text) / record_config(...)     train_lora.py's --hyper JSON, and <run>/run_config.yaml of every run
   log_facts(target, python, versions)        UNS-10: the run's training logs and what is missing to write them
+  remote_code(base, approvals)               UNS-23: the job's trust_remote_code, only with the owner's active
+                                             approval of the base model's exact repository + commit
+  recheck_remote_code(run_dir, job)          UNS-23: a resume turns it off when that approval was revoked meanwhile
 """
 
 from __future__ import annotations
@@ -160,3 +163,38 @@ def record_config(run_dir: Path, job: dict, max_seq: int) -> Path:
                                        "max_seq": int(max_seq or 0), "seed": plan["seed"],
                                        **({"log_to": job["logging"]["to"]} if job.get("logging") else {}),
                                        **hyperparams.resolved(plan, job.get("hyper") or {})})
+
+
+# --------------------------------------------------------------------------- #
+# UNS-23: the base model's own code (security/model_scan)
+# --------------------------------------------------------------------------- #
+
+def approvals_root(settings: Any) -> Path:
+    """Where the owner's trust_remote_code approvals are stored (tools/lora.py remote_code_approvals)."""
+    return Path(settings.paths.data_dir) / "model_hub"
+
+
+def remote_code(base: Path, approvals: Path) -> tuple[dict, str]:
+    """({"trust_remote_code": True, "remote_code_approvals": approvals}, "") for the job when the base model's
+    configuration asks for its own code and the owner approved its exact repository + commit; else ({}, why not)."""
+    from engine.security.model_scan import remote_code_trusted
+
+    if remote_code_trusted(base, approvals):
+        return {"trust_remote_code": True, "remote_code_approvals": str(approvals)}, ""
+    return {}, ("--trust-remote-code needs the owner's active approval of this base model's exact repository + "
+                "commit (Model Hub > model code), and a configuration that asks for its own code (auto_map)")
+
+
+def recheck_remote_code(run_dir: Path, job: dict) -> dict:
+    """A resumed run keeps trust_remote_code only while its approval is active (revoked: off, plan.json rewritten;
+    the model then does not load, as the owner asked)."""
+    if job.get("trust_remote_code") is not True:
+        return job
+    from engine.security.model_scan import remote_code_trusted
+
+    if remote_code_trusted(job.get("base_model") or "", job.get("remote_code_approvals")):
+        return job
+    job = {**job, "trust_remote_code": False}
+    (Path(run_dir) / "plan.json").write_text(json.dumps(job, indent=1), encoding="utf-8")
+    print("trust_remote_code is off: the approval of this base model's code was revoked", flush=True)
+    return job

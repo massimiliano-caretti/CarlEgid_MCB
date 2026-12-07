@@ -145,6 +145,7 @@ class Plan:
     liger: bool = False
     kernels: list[str] = field(default_factory=list)   # carlegid_triton: CarlEgid's kernels switched on
     base_dtype: str = ""                       # "compute": QLoRA without peft's fp32 copy of norms / embeddings
+    compile: bool = False                      # I213 A4: decoder layers compiled, padded batches (lora_compile.py)
     install: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     world_size: int = 1                        # FEAT-17: processes in data parallel, one per GPU (lora_ddp.choose)
@@ -222,7 +223,8 @@ def _backend(plan: Plan, options: TrainingOptions, env: EnvFacts, hardware: Hard
     chosen = choose(options, env, hardware, plan.method)
     plan.__dict__.update(backend=chosen.backend, backend_reason=chosen.reason, chunked_loss=chosen.chunked_loss,
                          packing=chosen.packing, optim=chosen.optim, alloc_env=dict(chosen.alloc_env),
-                         recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype)
+                         recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype,
+                         compile=chosen.compile)
     plan.notes, plan.install = plan.notes + chosen.notes, plan.install + chosen.install
     return f"backend {chosen.backend}: {chosen.refusal}" if chosen.refusal else ""
 
@@ -411,6 +413,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "warmup_ratio, gradient_accumulation, weight_decay, max_grad_norm); absent = the plan's own")
     parser.add_argument("--log-to", default="none", choices=("none", "tensorboard", "wandb_offline", "both"),
                         help="UNS-10: training logs in <run>/logs (W&B offline only); a missing library is named")
+    parser.add_argument("--trust-remote-code", action="store_true", help="UNS-23: run the base model's own code "
+                        "(auto_map); refused unless the owner approved its exact repository + commit")
     parser.add_argument("--backend", choices=BACKENDS, help="carlegid | peft | liger | unsloth | carlegid_triton | auto "
                         "(default: mlresearch.training_backend); a missing backend is reported, never installed")
     parser.add_argument("--search", type=int, default=0, metavar="TRIALS", help="with --train: a small budgeted "
@@ -489,7 +493,8 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
         if not job.get("limits"):
             print(f"{run_dir}: not a run folder of this version (plan.json with its limits missing)", file=sys.stderr)
             return 2
-        return supervise_run(run_dir, job)
+        import lora_fit                        # UNS-23: an approval revoked meanwhile turns the model's code off
+        return supervise_run(run_dir, lora_fit.recheck_remote_code(run_dir, job))
     if args.list_checkpoints:
         run_dir = Path(args.list_checkpoints).expanduser().resolve()
         if not run_dir.is_dir():
@@ -556,7 +561,9 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
     runs = measured_runs(run_record.runs_root(settings), run_record.hardware_fingerprint(hardware.to_dict()))
     print("\n".join(format_report(plan_report(asdict(plan), asdict(model), asdict(data), hardware.accelerator or "cpu",
                                               limits, runs, str(base.resolve())))))
-    unread = sample_unread(Path(args.data)) or lora_fit.log_refusal(logs)
+    trust, untrusted = lora_fit.remote_code(base, lora_fit.approvals_root(settings)) if args.trust_remote_code \
+        else ({}, "")                          # UNS-23: the engine passes it only for an approved model
+    unread = sample_unread(Path(args.data)) or lora_fit.log_refusal(logs) or untrusted
     if unread:
         print(f"Before --train: {unread}")
     if not args.train:
@@ -569,7 +576,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
     if args.search and search_refusal(data.validation, args.search):
         print(f"Not searched: {search_refusal(data.validation, args.search)}", file=sys.stderr)
         return 2
-    if unread:                                 # I213 F1 (sample unread), UNS-10 (a log library missing)
+    if unread:                                 # I213 F1 (sample unread), UNS-10 (a log library), UNS-23 (no approval)
         print(f"Not trained: {unread}", file=sys.stderr)
         return 2
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -584,6 +591,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
         job["hyper"] = hyper                   # UNS-4: the worker reads the overrides from here
     if logs:
         job["logging"] = {"to": logs["to"]}    # UNS-10: lora_scalars.py writes them
+    job.update(trust)                          # UNS-23: the workers pass trust_remote_code only when True
 
     def start(run_dir: Path, run_job: dict) -> int:
         (run_dir / "plan.json").write_text(json.dumps(run_job, indent=1), encoding="utf-8")
