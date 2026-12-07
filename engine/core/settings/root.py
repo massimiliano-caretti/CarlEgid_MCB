@@ -276,7 +276,8 @@ class InterfaceSettings:
     # switch in Settings > Camera; the answer itself never changes
     camera_highlight_boxes: bool = False
     # Frame labels: one line per camera / screen frame in the model's history, the latest message's frame named as the
-    # one of now (with its time), the earlier ones as earlier (time, thumbnail). A prompt change: off until its A/B
+    # one of now (with its time and the ages of the earlier ones), the earlier ones as earlier (time, thumbnail). A prompt
+    # change: off until its A/B (eval/plans/f061-frame-labels.yaml)
     camera_frame_labels: bool = False
     # First-run model guide: opens by itself for the owner only while Ollama has NO chat model installed (a working
     # installation never sees it); it proposes models and shows the `ollama pull` commands, never downloads anything

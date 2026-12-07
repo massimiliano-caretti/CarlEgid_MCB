@@ -19,7 +19,10 @@ Storage policy (setting interface.camera_keep_frames, overridable per message):
 Frame labels (setting interface.camera_frame_labels, off until its A/B): one line per frame in the model's history,
 the frame of the latest user message named as the one of now (with its time), every earlier one as earlier (its time,
 thumbnail or kept). An earlier frame's line never changes once written (absolute times, no "N minutes ago"), so the
-backend's prefix cache keeps the history: only the newest message carries the gap to the frame before it.
+backend's prefix cache keeps the history: only the newest message carries the ages of the frames before it (the latest
+MAX_LISTED_AGES of them, e.g. "taken 8 s, 20 s and 3 min before this one"). Like the other model-facing notes of the
+history ("[Attached image: ...]", the time markers) the lines are in English, with language-neutral 24 h times; the
+reply's language is set by the system prompt's answer rules.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ import io
 import logging
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -148,6 +151,7 @@ FRAME_ORIGINS = (CAMERA_ORIGIN, CAMERA_KEPT_ORIGIN, CAMERA_THUMB_ORIGIN)
 # frame_filename's names, with the FileStore's "__N" for a second frame in the same second
 _FRAME_NAME = re.compile(r"^(camera|screen)_(\d{8}_\d{6})(?:__\d+)?\.jpg$")
 _SOURCE_NOUN = {"camera": ("Camera", "the camera"), "screen": ("Screen", "the shared screen")}
+MAX_LISTED_AGES = 4                   # the line of now names the ages of at most this many earlier frames
 
 
 def frame_identity(attachment: dict) -> tuple[str, datetime] | None:
@@ -165,13 +169,40 @@ def frame_identity(attachment: dict) -> tuple[str, datetime] | None:
         return None
 
 
-def _current_line(source: str, taken: datetime, previous: datetime | None) -> str:
+def frame_age(delta: timedelta) -> str:
+    """A frame's age, exact enough for frames seconds apart: '8 s', '1 min 20 s', '25 min', '2 h 5 min', '3 days'."""
+    seconds = max(0, int(delta.total_seconds()))
+    minutes, hours = seconds // 60, seconds // 3600
+    if seconds < 60:
+        return f"{seconds} s"
+    if seconds < 600:
+        return f"{minutes} min {seconds % 60} s" if seconds % 60 else f"{minutes} min"
+    if seconds < 3600:
+        return f"{minutes} min"
+    if seconds < 86400:
+        return f"{hours} h {minutes % 60} min" if minutes % 60 else f"{hours} h"
+    return humanize_delta(delta)
+
+
+def _ages_clause(taken: datetime, earlier: list[datetime]) -> str:
+    """'; the frames in earlier messages are older, taken 8 s and 20 s before this one' (earlier: newest first)."""
+    before = [moment for moment in earlier if moment <= taken]       # a clock set back: no age, as before
+    if not before:
+        return ""
+    ages = [frame_age(taken - moment) for moment in before[:MAX_LISTED_AGES]]
+    listed = ages[0] if len(ages) == 1 else f"{', '.join(ages[:-1])} and {ages[-1]}"
+    if len(before) == 1:
+        return f"; the frame in an earlier message is older, taken {listed} before this one"
+    if len(before) == len(ages):
+        return f"; the frames in earlier messages are older, taken {listed} before this one"
+    return (f"; the frames in earlier messages are older, the latest {len(ages)} taken {listed} before this one, "
+            f"{len(before) - len(ages)} more before them")
+
+
+def _current_line(source: str, taken: datetime, earlier: list[datetime]) -> str:
     title, noun = _SOURCE_NOUN[source]
-    before = ""
-    if previous is not None and previous <= taken:
-        before = (f"; the frames in earlier messages are older (the latest of them taken "
-                  f"{humanize_delta(taken - previous)} before this one)")
-    return f"[{title} frame of now, taken at {taken:%H:%M:%S}: this is what {noun} shows now{before}.]"
+    return (f"[{title} frame of now, taken at {taken:%H:%M:%S}: this is what {noun} shows now"
+            f"{_ages_clause(taken, earlier)}.]")
 
 
 def _earlier_line(source: str, taken: datetime, kept: bool) -> str:
@@ -191,11 +222,10 @@ def frame_labels(history: list[dict]) -> dict[str, str]:
     latest = users[-1]
     frames = [(stored is latest, att, identity) for stored in users for att in stored.get("attachments") or []
               if att.get("id") and (identity := frame_identity(att))]
-    earlier_times = [identity[1] for now, _, identity in frames if not now]
-    previous = max(earlier_times) if earlier_times else None
+    earlier_times = sorted((identity[1] for now, _, identity in frames if not now), reverse=True)   # newest first
     labels = {}
     for now, att, (source, taken) in frames:
-        labels[att["id"]] = (_current_line(source, taken, previous) if now
+        labels[att["id"]] = (_current_line(source, taken, earlier_times) if now
                              else _earlier_line(source, taken, att.get("origin") == CAMERA_KEPT_ORIGIN))
     return labels
 
