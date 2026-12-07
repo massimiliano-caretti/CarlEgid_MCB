@@ -26,7 +26,8 @@ DEVICES = ["cpu"] + (["cuda"] if runtime.triton is not None and torch.cuda.is_av
 ALL = list(registry.NAMES)
 UNQUANTISED = [name for name in ALL if not name.startswith("qlora")   # test_carlegid_kernels_qlora.py
                and name != "dequant_cache"                          # the cache needs the qlora steps
-               and name != "qk_norm_rope"]                          # Qwen3 only: test_carlegid_qk_norm_rope.py
+               and name != "qk_norm_rope"                           # Qwen3 only: test_carlegid_qk_norm_rope.py
+               and (name != "offload" or torch.cuda.is_available())]  # activation offload needs a CUDA device
 
 
 def adapted(kind, device):
