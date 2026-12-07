@@ -99,15 +99,47 @@ class SteeringBackend(RegistryMixin, LabMixin):
 
     async def plan_device(self, item: SteeredModel) -> str:
         """cpu or cuda for this model; frees Ollama's VRAM if that makes it fit; SteeringError if it cannot fit."""
+        return (await self.plan_load(item))[0]
+
+    def keep_bf16(self, item: SteeredModel, folder: ModelFolder) -> tuple[str, int]:
+        """INF-9: (steering.nf4_keep_bf16 mode applied to this 4-bit model, its extra MB); ("off", 0) otherwise."""
+        mode = str(getattr(self._settings, "nf4_keep_bf16", "off") or "off").strip().lower()
+        if item.quantization != "4bit" or mode == "off":
+            return "off", 0
+        from engine.llm.activation_steering import nf4_keep
+        plan = nf4_keep.keep_plan(nf4_keep.read_config(folder.path), mode)
+        if not plan.modules:
+            logger.info("%s: nf4_keep_bf16 %s not applied (%s)", item.name, mode, plan.reason)
+            return "off", 0
+        return plan.mode, plan.extra_mb
+
+    async def plan_load(self, item: SteeredModel) -> tuple[str, str]:
+        """(device, nf4_keep_bf16 mode): the layers kept in bf16 only when their extra memory is free too, else the
+        plain NF4 load (logged); SteeringError when even that cannot fit. The extra never unloads Ollama's models by
+        itself: they are unloaded only when the plain NF4 load needs it (then the extra is checked again)."""
         folder = self.validate(item)
         if item.device == "cpu":
-            return "cpu"
+            return "cpu", "off"
         gpu = await self._gpu()
         if not gpu.available:
             if item.device == "cuda" or item.quantization != "none":
                 raise SteeringError(msg("No supported GPU detected: set the device of {model} to cpu", model=item.name))
-            return "cpu"
+            return "cpu", "off"
         need = folder.estimated_vram_mb(item.quantization) + self._reserve_mb(gpu.total_mb)
+        keep, extra = self.keep_bf16(item, folder)
+        if extra and gpu.free_mb >= need + extra:
+            return "cuda", keep
+        device = await self._fit(item, gpu, need)
+        if extra:
+            free = gpu.free_mb if gpu.free_mb >= need else (await self._gpu()).free_mb   # after an Ollama unload
+            if free >= need + extra:
+                return device, keep
+            logger.info("%s: %d MB free, the layers kept in bf16 need %d MB more than plain NF4 (%d MB): plain NF4 "
+                        "load", item.name, free, extra, need)
+        return device, "off"
+
+    async def _fit(self, item: SteeredModel, gpu, need: int) -> str:
+        """cuda when need MB are free (after unloading Ollama's models if that makes room); SteeringError if not."""
         if gpu.free_mb >= need:
             return "cuda"
         try:
@@ -142,11 +174,13 @@ class SteeringBackend(RegistryMixin, LabMixin):
                 raise SteeringError(msg(
                     "Steered models need torch and transformers in the worker environment ({python}): {error}",
                     python=probe.get("python") or "?", error=probe.get("error") or "missing packages"))
-            device = await self.plan_device(item)
+            device, keep = await self.plan_load(item)
             from engine.llm.activation_steering import backend   # WorkerProcess read on the package (tests replace it)
 
             worker = backend.WorkerProcess(probe["python"], self._data_dir / "steering-worker.log", int(getattr(self._settings, "port", 0) or 0))
             spec = item.worker_spec(device)
+            if keep != "off":
+                spec["nf4_keep_bf16"] = keep                  # INF-9 (absent when off: the load of before)
             # From start() on, ANY way out but success (a cancelled turn, a start-up timeout, a failed load) stops
             # the process: an orphan worker would hold its VRAM until the engine stops
             try:

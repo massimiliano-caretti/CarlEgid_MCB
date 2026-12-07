@@ -85,7 +85,8 @@ def list_checkpoints(run_dir: Path) -> list[dict]:
     adapter = files.final_weights(run_dir)                       # the adapter, or a full model (FEAT-14)
     if adapter is not None:
         progress = files.read_json(run_dir / files.PROGRESS)
-        final_eval = files.read_json(run_dir / files.METRICS / "eval.json").get("eval_loss")
+        final = files.read_json(run_dir / files.METRICS / "eval.json")
+        final_eval = final.get("quantised_eval_loss", final.get("eval_loss"))    # INF-9: the checkpoints' own precision
         step = progress.get("step") if isinstance(progress.get("step"), int) else None
         loss = progress.get("loss") if isinstance(progress.get("loss"), (int, float)) else train.get(step)
         rows.append(_row(FINAL, adapter, step, loss, float(final_eval) if isinstance(final_eval, (int, float))

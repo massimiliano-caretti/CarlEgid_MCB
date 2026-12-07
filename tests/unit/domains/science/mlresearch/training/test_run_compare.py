@@ -176,3 +176,18 @@ def test_an_owners_comment_is_kept_and_an_unknown_layout_falls_back_to_the_plain
     made = run_compare.clone_with_change(run_dir, "lora_alpha", 64, tmp_path / "configs")
     assert run_config.load_file(Path(made["path"])) == {"base_model": args["base_model"], "data": args["data"],
                                                          "learning_rate": 2e-4, "lora_alpha": 64}
+
+
+def test_the_precision_of_the_last_evaluation_is_a_field(tmp_path):
+    """INF-9: a bf16 and an NF4 evaluation side by side show their precision, not only a lower loss."""
+    first = make_run(tmp_path, "nf4")
+    files.write_json(first / files.METRICS / "eval.json", {**EVALUATED, "eval_precision": "nf4",
+                                                           "eval_bf16": "not run: a vision model"})
+    second = make_run(tmp_path, "bf16")
+    files.write_json(second / files.METRICS / "eval.json", {**EVALUATED, "eval_loss": 1.2, "eval_precision": "bf16",
+                                                            "quantised_eval_loss": 1.234})
+    result = run_compare.compare([first, second])
+    by_run = {row["handle"]: row["fields"] for row in result["runs"]}
+    assert by_run["nf4"]["eval.precision"] == "nf4" and by_run["bf16"]["eval.precision"] == "bf16"
+    assert by_run["bf16"]["eval.quantised_eval_loss"] == 1.234 and "eval.bf16" not in by_run["nf4"]
+    assert "eval.precision" in result["differing"] and "eval.precision" not in result["repeatable"]
