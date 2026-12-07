@@ -4,6 +4,7 @@ dynamic = ["version"]
 description = "CarlEgid from scripts, other projects, folders and notebooks: carlegid_sdk (typed queries, sessions, permission callbacks, custom tools, structured answers, own MCP tools) and carlegid_client (the HTTP client underneath); standard library only"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
 dependencies = []
 
 [project.optional-dependencies]
@@ -13,7 +14,7 @@ pydantic = ["pydantic>=2"]
 carlegid-sdk = "carlegid_sdk.cli:main"
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

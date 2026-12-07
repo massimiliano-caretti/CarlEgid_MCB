@@ -8,10 +8,11 @@ name = "carlegid-client"
 version = "0.4.0"
 description = "Old name of carlegid-sdk (an alias with no code of its own: it installs carlegid-sdk)"
 requires-python = ">=3.10"
+license = "MIT"
 dependencies = ["carlegid-sdk==0.4.0"]
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
