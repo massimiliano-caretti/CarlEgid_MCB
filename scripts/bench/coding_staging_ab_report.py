@@ -1,8 +1,8 @@
 """
-Report of the settings A/B arms measured by scripts/bench/staging_ab.py (DIR/bench: arms.jsonl, results.jsonl, the
+Report of the settings A/B arms measured by scripts/bench/coding_staging_ab.py (DIR/bench: arms.jsonl, results.jsonl, the
 runs' artifacts, live_chats.jsonl).
 
-    python scripts/bench/staging_ab.py report --root DIR [ARM ...] [--json FILE]
+    python scripts/bench/coding_staging_ab.py report --root DIR [ARM ...] [--json FILE]
 
 Per arm (its latest non-dry run): tasks, passed, pass rate, median turn seconds, and what the switches act on, read
 from each task's turn trace and Run page (run.json):
@@ -181,7 +181,7 @@ def compare(rows: list[dict], base: list[dict]) -> dict:
 
 
 def report(root: Path, arms: list[str]) -> dict:
-    from staging_ab import ARMS
+    from coding_staging_ab import ARMS
 
     bench = root / "bench"
     out: dict = {"arms": {}, "comparisons": {}}

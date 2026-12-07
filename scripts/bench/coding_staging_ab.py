@@ -5,9 +5,9 @@ A switch that is not a per-turn option of the bench (agent.localization_model_pi
 agent.failing_test_prefetch, agent.probe_nudge, agent.architect_editor + agent.editor_model) or a different version
 of a module (CA-8: the localization ranking before CA-1) needs its own engine. One `run` measures ONE arm:
 
-    python scripts/bench/staging_ab.py list
-    python scripts/bench/staging_ab.py run ARM --root DIR [--dry-run] [--staging-lock F] [--gpu-lock F]
-    python scripts/bench/staging_ab.py report --root DIR [ARM ...] [--json FILE]     (scripts/bench/staging_ab_report.py)
+    python scripts/bench/coding_staging_ab.py list
+    python scripts/bench/coding_staging_ab.py run ARM --root DIR [--dry-run] [--staging-lock F] [--gpu-lock F]
+    python scripts/bench/coding_staging_ab.py report --root DIR [ARM ...] [--json FILE]     (scripts/bench/coding_staging_ab_report.py)
 
 What a run does, in order:
   1. takes the staging lock (one staging copy at a time) and, unless --dry-run, the GPU lock (flock, blocking);
@@ -418,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "report":
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import staging_ab_report
+        import coding_staging_ab_report as staging_ab_report
 
         return staging_ab_report.main(Path(args.root).expanduser().resolve(), args.arms, args.json)
     if hasattr(sys.stdout, "reconfigure"):

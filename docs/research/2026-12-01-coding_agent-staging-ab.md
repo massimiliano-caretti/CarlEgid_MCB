@@ -17,7 +17,7 @@ None of the five switches is a per-turn option of `scripts/bench/run_coding_benc
 | CA-8 | the localization ranking before CA-1 | (code) | engine/coding/analysis/localization/ranking.py (pre-CA-1 = `321aae3c7`) |
 
 So each arm needs its own engine with its own configuration (or its own copy of the code, for CA-8).
-`scripts/bench/staging_ab.py` measures ONE arm per run:
+`scripts/bench/coding_staging_ab.py` measures ONE arm per run:
 
 1. takes the staging lock (one staging copy at a time) and, unless `--dry-run`, the GPU lock (both flock, blocking);
 2. waits while a chat is in progress on the live CarlEgid (`/api/chat-active/all`, https then http);
@@ -33,7 +33,7 @@ So each arm needs its own engine with its own configuration (or its own copy of 
 6. stops the staging copy (also on SIGTERM / Ctrl-C, so `timeout` and the queue are safe) and appends the arm's
    record to `bench/arms.jsonl`.
 
-`python scripts/bench/staging_ab.py report --root <root>` (scripts/bench/staging_ab_report.py) prints per arm: tasks,
+`python scripts/bench/coding_staging_ab.py report --root <root>` (scripts/bench/coding_staging_ab_report.py) prints per arm: tasks,
 passed, median turn seconds, seconds to the first step, the localization's own seconds and the turns that used the
 model picks (F114b), failing-test pre-fetches, print-only probe scripts and nudges (T37), architect -> editor
 hand-offs (T29), the red/green verdicts effective / unproven / ineffective and the finish gate's red-then-green notes
@@ -103,7 +103,7 @@ ranking, so they are not measured. The CA-8 set is `02 03 17 19 22 23 24` (node 
 `staging_ab.py run <arm> --dry-run` does everything but the turns (the bench gets `--list`). See "Dry-run log" below:
 the full dry run could not get the shared staging lock today, so its parts were checked one by one.
 
-## The arms (`python scripts/bench/staging_ab.py list`)
+## The arms (`python scripts/bench/coding_staging_ab.py list`)
 
 | arm | items | model | runs | settings | vs | GPU min |
 |---|---|---|---|---|---|---|
@@ -140,10 +140,10 @@ From the checkout that holds the measured commit (after this branch and `scripts
 ```
 P=~/miniforge3/envs/chatbot_llm/bin/python
 S=<scratchpad>
-$P scripts/bench/staging_ab.py run <arm> --root $S/staging_ab --python $P \
+$P scripts/bench/coding_staging_ab.py run <arm> --root $S/staging_ab --python $P \
    --staging-lock $S/staging.lock --gpu-lock $S/gpu.lock \
    --live-data "/home/user/PYTHON CODE/CarlEgid_MCB/data" [--staging-tool <staging.py>] [--rev <commit>]
-$P scripts/bench/staging_ab.py report --root $S/staging_ab --json $S/staging_ab/report.json
+$P scripts/bench/coding_staging_ab.py report --root $S/staging_ab --json $S/staging_ab/report.json
 ```
 
 Exit codes: 0 done, 2 refused (busy staging tool, a setting not applied, the staging copy did not start), 3 not

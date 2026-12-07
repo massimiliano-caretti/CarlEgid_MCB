@@ -1,4 +1,4 @@
-"""scripts/bench/staging_ab.py and staging_ab_report.py: settings A/B arms of the coding bench on a staging copy."""
+"""scripts/bench/coding_coding_staging_ab.py and coding_staging_ab_report.py: settings A/B arms of the coding bench on a staging copy."""
 
 import io
 import json
@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "bench"))
 
-from scripts.bench import staging_ab, staging_ab_report  # noqa: E402
+from scripts.bench import coding_staging_ab as staging_ab, coding_staging_ab_report as staging_ab_report  # noqa: E402
 
 
 def test_every_arm_names_real_tasks_and_baselines():
