@@ -102,8 +102,8 @@ export class CompanionController {
       this.refreshState();
       if (!busy) this.onMessages(appState.get("messages"));       // end of the turn: react to the answer
     });
-    appState.on("messages", (messages) => this.onMessages(messages));
-    window.addEventListener("resize", () => this.avatar?.resize());
+    appState.on("messages", (messages) => { this.onMessages(messages); this.avoidComposer(); });
+    window.addEventListener("resize", () => { this.avatar?.resize(); this.avoidComposer(); });
   }
 
   async reload() {
@@ -159,6 +159,26 @@ export class CompanionController {
     this.avatar.start();
     this.refreshState();
     this.syncSilent();
+    this.avoidComposer();
+  }
+
+  /**
+   * In its default corner her window never lies over the Send button: an empty chat centres the message box, and at
+   * 1280x900 her window covered Send (T19's first use). It then moves up above the box, and goes back to its corner
+   * once the box is at the bottom again; a place the user dragged it to is kept as it is.
+   */
+  avoidComposer() {
+    requestAnimationFrame(() => {
+      const panel = this.panel;
+      if (!panel || panel.hidden || panel.style.left || this.size !== "normal") return;
+      panel.style.bottom = "";                                             // the corner of the stylesheet first
+      const send = document.querySelector("#composer .send-button")?.getBoundingClientRect();
+      const box = document.getElementById("composer")?.getBoundingClientRect();
+      const own = panel.getBoundingClientRect();
+      if (!send?.height || !box?.height || !own.height) return;
+      const covers = own.left < send.right && own.right > send.left && own.top < send.bottom && own.bottom > send.top;
+      if (covers && box.top - own.height - 12 >= 0) panel.style.bottom = `${window.innerHeight - box.top + 12}px`;
+    });
   }
 
   build() {
