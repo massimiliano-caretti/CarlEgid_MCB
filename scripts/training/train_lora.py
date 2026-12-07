@@ -1,8 +1,6 @@
 """
 Optional LoRA / QLoRA fine-tuning on CarlEgid's own successful trajectories (scripts/training/export_trajectories.py), and the
-path back into Ollama. Nothing runs automatically, nothing is installed, no base model is downloaded.
-
-Three steps, each one explicit:
+path back into Ollama. Nothing runs automatically, nothing is installed, no base model is downloaded. Three explicit steps:
 
 1. PLAN (the default; prints and writes nothing heavy):
        python scripts/training/train_lora.py --base-model ~/models/hf/Qwen2.5-Coder-7B-Instruct
@@ -156,8 +154,7 @@ def _site_packages(python: Path) -> list[Path]:
     return [Path(p) for p in glob.glob(str(prefix / "lib" / "python3*" / "site-packages"))]
 
 
-def package_versions(python: str, names: tuple[str, ...] = (*REQUIRED, "bitsandbytes", *OPTIONAL_PACKAGES)
-                     ) -> dict[str, str | None]:
+def package_versions(python: str, names: tuple[str, ...] = (*REQUIRED, "bitsandbytes", *OPTIONAL_PACKAGES)) -> dict[str, str | None]:
     """Installed versions in that interpreter's environment, from the *.dist-info folders (never imported)."""
     found: dict[str, str | None] = {name: None for name in names}
     for site in _site_packages(Path(python)):
@@ -278,11 +275,10 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
             plan.reason = ("no GPU detected (CUDA, ROCm, XPU or MPS): LoRA training on the CPU takes days for any "
                            f"useful model (--allow-cpu permits models up to {CPU_MAX_PARAMS_B}B parameters)")
             return plan
-        if hyper.get("quantization"):                 # FEAT-16: bitsandbytes' quantised layers train on a GPU
-            plan.reason = f"quantization {hyper['quantization']}: a quantised base trains on a GPU, not on the CPU"
-            return plan
-        if model.params_b > CPU_MAX_PARAMS_B:
-            plan.reason = f"the model has {model.params_b:.1f}B parameters: too big for CPU training (max {CPU_MAX_PARAMS_B}B)"
+        if hyper.get("quantization") or model.params_b > CPU_MAX_PARAMS_B:   # FEAT-16: quantised layers need a GPU
+            plan.reason = (f"quantization {hyper['quantization']}: a quantised base trains on a GPU, not on the CPU"
+                           if hyper.get("quantization") else f"the model has {model.params_b:.1f}B parameters: too "
+                           f"big for CPU training (max {CPU_MAX_PARAMS_B}B)")
             return plan
         plan.install = install_commands(env, hardware, False)
         if env.missing:
@@ -370,8 +366,7 @@ def _plan(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, data: Datas
 def format_plan(plan: Plan, hardware: HardwareFacts, env: EnvFacts, model: ModelFacts | None, data: DatasetFacts) -> str:
     gpu = hardware.best_gpu
     accelerator = hardware.accelerator.upper() if hardware.accelerator else ""
-    lines = [f"Hardware: {accelerator + ' ' + gpu.name + f' ({gpu.free_mb} MB free of {gpu.total_mb} MB)' if gpu else 'no GPU'}, "
-             f"RAM {hardware.ram_mb} MB",
+    lines = [f"Hardware: {accelerator + ' ' + gpu.name + f' ({gpu.free_mb} MB free of {gpu.total_mb} MB)' if gpu else 'no GPU'}, RAM {hardware.ram_mb} MB",
              f"Environment: {env.python or 'none with PyTorch + transformers'} "
              f"({', '.join(k + ' ' + (v or 'missing') for k, v in env.packages.items())})"]
     if model:
