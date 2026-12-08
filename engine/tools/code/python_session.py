@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from engine.core.i18n import msg
+from engine.core.platform import spawn
 from engine.core.platform.os_support import kill_tree
 from engine.security.guards.deletion_runtime import net_guard, open_net, settle_into
 from engine.security.guards.destructive_guard import guard_tool_call
@@ -87,7 +88,7 @@ class KernelManager:
         else:                                     # no plan (no caller today): the closed default, never the network
             prefix, env = sandbox_prefix(sandbox_mode, workspace, cwd=folder, network=False,
                                          readable=[python_prefix(python)]), None
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(                    # off the loop (PERF1): no uvloop fork of the whole engine
             *prefix, str(python), str(KERNEL_SCRIPT), str(workspace), str(folder),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
             cwd=folder, start_new_session=True, limit=REPLY_LIMIT_BYTES,

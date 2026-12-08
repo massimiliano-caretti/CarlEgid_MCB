@@ -139,9 +139,11 @@ async def local_executor(command: list[str], cwd: Path, timeout_s: float, env: d
     """Plain subprocess WITHOUT the sandbox: tests and callers that already isolate the run."""
     import os
 
-    process = await asyncio.create_subprocess_exec(*command, cwd=str(cwd), env={**os.environ, **env},
-                                                   stdin=asyncio.subprocess.DEVNULL,
-                                                   stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    from engine.core.platform import spawn
+
+    process = await spawn.start(*command, cwd=str(cwd), env={**os.environ, **env},      # off the loop (PERF1)
+                                stdin=asyncio.subprocess.DEVNULL,
+                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout_s)
     except asyncio.TimeoutError:
