@@ -23,7 +23,7 @@ from jsonschema import Draft202012Validator
 from engine.tools.framework.arguments import INVALID_ARGUMENTS_KEY, check_arguments, tool_argument_check
 from engine.tools.framework.operations import is_nested, operation_keys, operation_schema, operation_specs
 from tests.support.fuzz_schema import instance, mutations
-from tests.support.fuzz_seed import budget, cases, fuzz_rng, seed_note
+from tests.support.fuzz_seed import budget, fuzz_rng, seed_note
 from tests.support.registered_tools import unique_tools
 
 NAME = "strict_arguments"
@@ -53,13 +53,12 @@ def _check(tool, arguments):
 def test_every_tool_validates_generated_calls_without_crashing(tools):
     rng = fuzz_rng(NAME)
     accepted = refused = skipped = 0
-    deadline_cases = iter(cases(len(tools) * 3, seconds=4.0))
     order = list(tools)
+    # A count, not a time budget: every tool three times (x CARLEGID_FUZZ_BUDGET), about 2 s of CPU. The earlier
+    # 4 s wall-clock budget drew fewer calls on a loaded machine and the `accepted` floor below then failed.
     for _ in range(3 * budget()):
         rng.shuffle(order)
         for name, tool in order:
-            if next(deadline_cases, None) is None:
-                break
             effective, operation, fixed, protected = _target(rng, tool)
             candidate = instance(rng, effective)
             if not isinstance(candidate, dict):
