@@ -11,6 +11,7 @@ import base64
 import io
 import json
 import struct
+import time
 import wave
 from array import array
 
@@ -84,7 +85,17 @@ def test_completions_of_a_local_model_go_to_ollama_as_sent(app_client, monkeypat
     assert answer.json() == reply
     assert str(seen[-1].url).endswith("/v1/completions")
     assert json.loads(seen[-1].content) == {"model": LOCAL_MODEL, "prompt": "Hi", "max_tokens": 5}
-    assert app_client.app_ref.state.services.ollama.gpu.requests_in_progress == 0        # the shared use ended
+    assert no_shared_use_left(app_client.app_ref.state.services.ollama.gpu)                 # the shared use ended
+
+
+def no_shared_use_left(gpu, wait_s: float = 3.0) -> bool:
+    """True once no shared GPU use is in progress. The app's own background work (likely the tool embeddings warm-up,
+    which logs a failed connection) may hold one for a moment while this test asserts: wait for it; a leak still fails.
+    The bare assertion failed about 1 run in 6 under load, also before G:001.0631."""
+    deadline = time.monotonic() + wait_s
+    while gpu.requests_in_progress and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return gpu.requests_in_progress == 0
 
 
 def test_completions_stream_of_a_local_model_is_relayed(app_client, monkeypatch):
