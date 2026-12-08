@@ -96,9 +96,19 @@ def test_bounded_verdicts_match_difflib_on_every_pair():
 
 
 def test_a_long_turn_of_long_narrations_stays_fast_and_off_the_event_loop():
+    """
+    CPU times, not wall-clock gaps: on a loaded machine (load 70 on 20 threads) the whole process waits for a core and
+    the heartbeats drifted past 0.3 s apart. What is checked instead: the comparisons of a long turn run in a worker
+    thread (never on the loop's thread), the loop's own CPU between two heartbeats stays small, and the turn costs a
+    few seconds of CPU at most. Each narration is its own step, as in a turn (the model's next answer comes in
+    between): the short ones observed inline back to back added up to ~0.25 s without a heartbeat.
+    """
     import asyncio
     import random
+    import threading
     import time
+
+    from engine.agents.loop.narration_repeats import OFFLOAD_CHARS
 
     rng = random.Random(5)
     words = "the model reads file test function change value error step now must check again result plan".split()
@@ -106,23 +116,35 @@ def test_a_long_turn_of_long_narrations_stays_fast_and_off_the_event_loop():
                        for _ in range(rng.randint(15, 30))) + "." for _ in range(25)]
 
     async def main():
-        guard, gaps, last = NarrationRepeats(), [], time.monotonic()
+        guard, stretches, calls = NarrationRepeats(), [], []
+        loop_thread, last = threading.get_ident(), time.thread_time()
+        observe_text = guard.observe_text
+
+        def spy(content):                             # where each comparison ran, and on how much text
+            calls.append((threading.get_ident(), len(content) + sum(map(len, guard.narrations))))
+            observe_text(content)
+
+        guard.observe_text = spy
 
         async def heartbeat():
             nonlocal last
             while True:
                 await asyncio.sleep(0.01)
-                now = time.monotonic()
-                gaps.append(now - last)
+                now = time.thread_time()              # CPU of the loop's thread only
+                stretches.append(now - last)
                 last = now
 
         beat = asyncio.create_task(heartbeat())
-        started = time.perf_counter()
+        started = time.process_time()
         for text in texts:
             await guard.observe(text)
+            await asyncio.sleep(0)                    # the next step of the turn
         beat.cancel()
-        return time.perf_counter() - started, max(gaps or [0])
+        return time.process_time() - started, max(stretches or [0]), loop_thread, calls
 
-    total, worst_gap = asyncio.run(main())
+    total, worst_stretch, loop_thread, calls = asyncio.run(main())
     assert total < 5.0                   # difflib on every pair: ~30 s on this turn (measured before the bounds)
-    assert worst_gap < 0.3
+    offloaded = [thread for thread, chars in calls if chars > OFFLOAD_CHARS]
+    assert len(calls) == len(texts) and len(offloaded) >= 10                # most of this turn is past the bound
+    assert loop_thread not in offloaded                                     # those never ran on the event loop
+    assert worst_stretch < 0.15, worst_stretch           # the short inline ones: ~0.04 s of CPU each at most

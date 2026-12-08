@@ -56,11 +56,13 @@ class Outlet:
         self.messages: queue.Queue = queue.Queue()
         self._lock = threading.Lock()
         self.done = threading.Event()
+        self._changed = threading.Event()               # a message came or the POST is done (wakes its stream)
         if not self.waiting:
             self.done.set()
 
     def put(self, message: dict) -> None:
         self.messages.put(message)
+        self._changed.set()
 
     def reply(self, message: dict) -> None:
         """A response to one of the POST's requests (the last message of that request)."""
@@ -73,6 +75,16 @@ class Outlet:
             self.waiting.discard(request_id)
             if not self.waiting:
                 self.done.set()
+        self._changed.set()
+
+    def wait(self, timeout: float) -> bool:
+        """
+        Until a message comes or the POST is done (True), or `timeout` passes with neither (False). Call drain() after
+        it: what came while it returned is then taken, and anything later wakes the next wait at once.
+        """
+        changed = self._changed.wait(timeout)
+        self._changed.clear()
+        return changed
 
     def drain(self) -> list[dict]:
         found = []

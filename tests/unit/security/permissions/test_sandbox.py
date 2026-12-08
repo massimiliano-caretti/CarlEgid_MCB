@@ -141,6 +141,17 @@ def test_host_plans_keep_only_the_secrets_their_reason_needs():
     assert task.environment(ENV) == {"PATH": "/bin", "HOME": "/home/u"}
 
 
+def test_an_isolated_run_gets_its_own_tmp_unless_the_temporary_folder_is_writable_there(tmp_path):
+    """Found by octave_run under TMPDIR=/tmp/cg1: the sandbox's /tmp is its own, the engine's TMPDIR did not exist."""
+    temp = {"PATH": "/bin", "TMPDIR": "/tmp/cg1", "TEMP": "/tmp/cg1", "TMP": "/tmp/cg1"}
+    isolated = sb.SandboxPlan("task", sb.PURPOSE_SHELL, False, False, True, None, writable=[str(tmp_path)])
+    assert isolated.environment(temp) == {"PATH": "/bin", "TMPDIR": "/tmp", "TEMP": "/tmp", "TMP": "/tmp"}
+    inside = {**temp, "TMPDIR": str(tmp_path / "tmp")}                        # a writable bind: kept
+    assert isolated.environment(inside)["TMPDIR"] == str(tmp_path / "tmp")
+    limits_only = sb.SandboxPlan("task", sb.PURPOSE_SHELL, False, False, False, None)    # the host's /tmp: unchanged
+    assert limits_only.environment(temp) == temp
+
+
 def test_call_sandbox_records_why_the_host_is_needed(services, tmp_path, monkeypatch):
     from engine.security.permissions.impact import shell_impact
 

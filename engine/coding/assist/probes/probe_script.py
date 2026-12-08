@@ -269,8 +269,9 @@ class Alarm:
         if self.enabled:
             signal.setitimer(signal.ITIMER_REAL, 0)
         elif self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
+            timer, self._timer = self._timer, None
+            timer.cancel()
+            timer.join()                 # a fire already under way lands here, inside invoke's try, not after it
 
 
 def invoke(function, args, kwargs, alarm, timeout_s):

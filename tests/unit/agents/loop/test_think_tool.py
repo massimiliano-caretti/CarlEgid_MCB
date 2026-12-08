@@ -182,8 +182,8 @@ def test_offered_from_the_first_request_with_the_note_once_per_chat(services, tm
 
 
 @pytest.mark.parametrize("model_info, mode", [(CHAT_THINKING, "auto"), (CHAT_NO_THINKING, "off")])
-def test_absent_for_a_thinking_model_or_off_and_byte_identical_to_no_hook(services, tmp_path, monkeypatch, model_info, mode,
-                                                                          frozen_clock):
+def test_absent_for_a_thinking_model_or_off_and_byte_identical_to_no_hook(services, tmp_path, monkeypatch, model_info,
+                                                                          mode, frozen_clock):
     services.settings.agent.think_tool = mode
     project = make_project(tmp_path)
     steps = [tool_call("read_file", path="pkg/lib.py"), {"message": {"content": "Looked."}, "done": True}]

@@ -329,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 if outlet.done.is_set() and outlet.messages.empty():
                     return
-                if not outlet.done.wait(KEEPALIVE_S) and outlet.messages.empty():
+                if not outlet.wait(KEEPALIVE_S):                 # woken by each message, not only by the end
                     self.wfile.write(b": keepalive\n\n")
         except (BrokenPipeError, ConnectionResetError, OSError):
             # the client went away: the call keeps running (a disconnection is not a cancellation)

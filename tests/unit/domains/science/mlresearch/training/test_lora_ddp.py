@@ -113,7 +113,10 @@ for name, world, accum, cap in (("one", 1, 2, 0), ("two", 2, 1, 0), ("capped", 2
     run_dir = out / name; run_dir.mkdir()
     plan = {"method": "lora", "device": "cpu", "dtype": "fp32", "seq_len": 64, "batch_size": 2, "grad_accum": accum,
             "lora_rank": 4, "lora_alpha": 8, "epochs": 2, "learning_rate": 1e-3, "world_size": world, "backend": "carlegid"}
-    limits = {"keep_checkpoints": 1, "checkpoint_steps": 100, **({"max_steps": cap} if cap else {})}
+    # disk_margin_mb 0: these runs write a few MB; the 10 GB default margin stops a run at its checkpoint whenever the
+    # temporary folder (a tmpfs the parallel shards share) has less than that free
+    limits = {"keep_checkpoints": 1, "checkpoint_steps": 100, "disk_margin_mb": 0,
+              **({"max_steps": cap} if cap else {})}
     (run_dir / "plan.json").write_text(json.dumps({"plan": plan, "base_model": str(base), "data_dir": str(data),
                                                    "out_dir": str(run_dir), "seed": 3, "limits": limits}))
     command = ddp_launch.command(sys.executable, root / "scripts/training/train_lora.py", run_dir / "plan.json", world)
