@@ -10,7 +10,7 @@ own claim, not measured here.
 
 | # | colibrì | CarlEgid today | Worth doing? |
 |---|---|---|---|
-| C1 | Models far larger than RAM + VRAM (GLM-5.2 744B in 25 GB of RAM, 0.05-0.1 tok/s cold; DeepSeek V4 Flash 284B at 0.93-1.6 tok/s): experts streamed from disk, an LRU expert cache sized to a RAM budget, a hot set pinned from usage (`.coli_usage`), router-lookahead prefetch (`PILOT=1`, 71.6% of the true top-8 recalled), O_DIRECT and io_uring reads, a second NVMe mirror | llama.cpp with `--n-cpu-moe` keeps experts in RAM (mmap); a model larger than RAM falls back on the page cache, with no expert-aware cache, pinning or prefetch | Yes, as an optional backend (C1a), not by rewriting llama.cpp |
+| C1 | Models far larger than RAM + VRAM (GLM-5.2 744B in 25 GB of RAM, 0.05-0.1 tok/s cold; DeepSeek V4 Flash 284B at 0.93-1.6 tok/s): experts streamed from disk, an LRU expert cache sized to a RAM budget, a hot set pinned from usage (`.coli_usage`), router-lookahead prefetch (`PILOT=1`, 71.6% of the true top-8 recalled), O_DIRECT and io_uring reads, a second NVMe mirror | llama.cpp keeps experts in RAM (mmap; which layers: see "What we took into our llama.cpp backend"); a model larger than RAM falls back on the page cache, with no expert-aware cache, pinning or prefetch | Yes, as an optional backend (C1a), not by rewriting llama.cpp |
 | C2 | Prometheus `GET /metrics` (scheduler, queue, speed) | OTLP push export only (engine/core/telemetry/otlp_exporter.py), no pull endpoint | Yes, small |
 | C3 | `POST /v1/images/edits` | `/v1/images/generations` only; image editing exists as a tool | Yes, small |
 | C4 | Per-turn profile by phase (expert waits, matmuls, attention, LM head) in a live monitor | turn traces (`/api/traces`) | Partly: a phase split of prefill / decode / tool time per turn in the monitor |
@@ -45,3 +45,35 @@ machine C) needs only colibrì's source, built here. Not done: it is a download,
 2. C1a: ask the owner before fetching colibrì's source; then measure it against llama-server on Inkling-2-Mini and add
    the preset only if it wins somewhere (expected: models that do not fit in RAM, which CarlEgid cannot run today).
 3. C4: a phase split in the monitor, after the merges of the pending branches.
+
+## What we took into our llama.cpp backend
+
+Measured on 2026-12-08 on this computer (RTX 3070 Laptop 8 GB, 61 GB RAM) with Inkling-2-Mini Q4_K_M, a looped MoE
+(GGUF `inkling2_loop.loop.start` 6, `.loop.end` 18 exclusive, `.loop.count` 3: layers 6-17 run three times per token),
+16k context, q8_0 KV cache:
+
+| Server | Prompt tok/s | Generation tok/s | VRAM |
+|---|---|---|---|
+| llama-server, default load | does not start: a 7,840 MiB compute buffer | | |
+| llama-server, every expert in RAM, `--no-op-offload` | 43.5 | 12 | 2.2 GB |
+| llama-server, experts of loop layers 6-13 on the GPU, `--no-op-offload` | 55 | 20-22 | 7.15 GB |
+| colibrì (its own CUDA kernels) | 132-141 | 18-22 | 5.2-7.4 GB |
+
+colibrì's prompt speed comes from its own kernels and cannot be had by configuration; its generation speed can, and
+two lessons went into `engine/llm/backends/llamacpp/`:
+
+1. **Experts placed by benefit per byte** (`moe_placement.py`). A layer whose experts stay in RAM costs, per token,
+   its active expert bytes read by the CPU times the number of times it runs, so a GPU byte is worth as many times
+   as its layer runs. The backend reads the loop from the GGUF metadata and puts the loop layers' experts on the GPU
+   first, naming the CPU layers with `--override-tensor blk\.(...)\.ffn_.*_exps\.=CPU`; an ordinary MoE runs every
+   layer once and keeps the old rule exactly (`--n-cpu-moe N`, the first N layers in RAM).
+2. **`--no-op-offload` when the op offload would not fit** (`profile.op_offload_args`, `llamacpp.op_offload: auto |
+   on | off`). For a prompt batch llama.cpp copies RAM-resident experts to the GPU; a loop layer's copy is held until
+   its last pass, so the compute buffer grows by every RAM-resident loop layer's experts (7,528 MiB for layers 6-17,
+   plus the usual buffer: the 7,840 MiB that failed). In auto the flag is added only when those copies do not fit in
+   what the plan leaves free; an ordinary MoE never needs it and its command line is unchanged.
+
+The plan keeps CarlEgid's VRAM reserve (1 GB on 8 GB), so on this computer it places 6-7 loop layers on the GPU
+rather than the 8 of the hand-made run. `scripts/bench/llamacpp_moe_placement.py` measures the planned command
+against the old rule (with and without `--no-op-offload`) on one build and model, under the GPU lock; until it has
+run, the gain of the planned placement over the old rule is expected from the table above, not measured.

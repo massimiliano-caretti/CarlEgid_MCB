@@ -8,6 +8,15 @@ expert tensors (the bulk of a MoE model, of which few are active per token) to
 RAM (--n-cpu-moe / --cpu-moe / --override-tensor). For a MoE model larger than
 the VRAM this is usually much faster.
 
+Which experts stay in RAM (profile.plan_cpu_moe: how many; moe_placement.py: which): the GPU takes the experts with
+the most benefit per byte first, i.e. of the layers that run the most times per token. An ordinary MoE runs every
+layer once, so the first N layers keep theirs in RAM (--n-cpu-moe N, as llama.cpp does); a looped MoE (GGUF
+<arch>.loop.start / .loop.end / .loop.count, e.g. inkling2_loop) gets its loop layers' experts on the GPU first, named
+with --override-tensor. With experts in RAM, llama.cpp's op offload copies them to the GPU for prompt batches; when
+those copies would not fit (a loop layer's copy is held across its passes) the server starts with --no-op-offload
+(llamacpp.op_offload: auto | on | off). Both learned from the colibrì comparison measured on this computer
+(docs/research/2026-12-07-colibri-compared.md).
+
 The backend is OFF by default and opt-in per model (Settings > Models or
 llamacpp.models in settings.yaml). It is used only when everything applies:
   - a `llama-server` binary is configured or on the PATH (nothing is downloaded);

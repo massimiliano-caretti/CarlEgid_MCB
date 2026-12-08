@@ -24,7 +24,8 @@ from engine.llm.backends.llamacpp.process import (
     _program_output,
     find_binary,
 )
-from engine.llm.backends.llamacpp.profile import auto_reserve_mb, gguf_path_from_show, plan_cpu_moe, profile_from_show
+from engine.llm.backends.llamacpp.profile import (auto_reserve_mb, gguf_path_from_show, op_offload_args, plan_cpu_moe,
+                                                 profile_from_show)
 from engine.llm.residency.precision import llamacpp_cache_type
 
 HARDWARE_CACHE_S = 300.0                         # the builds found are read again after this (or by Settings > Models)
@@ -245,6 +246,12 @@ class DetectionMixin:
 
     def _cache_type(self, model: str = "") -> str:     # raised to q8_0 for a small model (engine/llm/residency/precision.py)
         return llamacpp_cache_type(str(getattr(self._settings, "cache_type", "q8_0") or "f16"), model, self._agent_settings)
+
+    def _op_offload_args(self, features: ServerFeatures, profile: ModelProfile, cpu_layers: int, available_mb: int,
+                         context: int, model: str, total_mb: int) -> list[str]:
+        """--no-op-offload when llamacpp.op_offload asks for it or (auto) its copies would not fit (profile.py)."""
+        return op_offload_args(getattr(self._settings, "op_offload", "auto"), features, profile, cpu_layers,
+                               available_mb, context, self._cache_type(model), self._reserve_mb(total_mb))
 
     def _manual_cpu_moe(self, profile: ModelProfile) -> int | None:
         value = getattr(self._settings, "n_cpu_moe", "auto")

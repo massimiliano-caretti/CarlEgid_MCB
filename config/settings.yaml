@@ -252,7 +252,11 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        # the PATH, ~/llama.cpp, Homebrew, winget, /opt/llama.cpp* and
                                        # ~/.local/opt/llama.cpp*
   models: []                           # opted-in Ollama models (or toggle them in Settings > Models); [] = everything on Ollama
-  n_cpu_moe: auto                      # layers whose experts stay in RAM: auto = computed from the free VRAM
+  n_cpu_moe: auto                      # layers whose experts stay in RAM: auto = computed from the free VRAM (which
+                                       # ones: the first N, or a looped MoE's loop layers kept on the GPU first)
+  op_offload: auto                     # llama.cpp's op offload (prompt batches copy RAM experts to the GPU): auto =
+                                       # --no-op-offload only when experts stay in RAM and the copies would not fit
+                                       # (a looped MoE) | "on" = never passed | "off" = always passed
   cache_type: q8_0                     # KV cache type of llama-server
   idle_timeout_s: 600                  # stop the server after this much inactivity (frees VRAM and RAM)
   yield_to_ollama: true                # a call to another model on Ollama that needs the VRAM the idle server holds

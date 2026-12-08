@@ -24,6 +24,7 @@ from engine.llm.backends.llamacpp.process import (
 from engine.llm.backends.llamacpp import process as _process_module   # patched names: read at call time
 from engine.llm.backends.llamacpp.turn_context import speed_context
 from engine.llm.backends.llamacpp.profile import plan_cpu_moe
+from engine.llm.backends.llamacpp.moe_placement import describe
 from engine.llm.backends.llamacpp.local_models import LocalModel, local_args
 from engine.llm.speeds.store import machine_key
 
@@ -117,6 +118,7 @@ class ServerLifecycleMixin:
             raise BackendUnavailable("no GPU detected")   # (an opted-in Ollama model goes back to Ollama)
         cpu_layers = self._manual_cpu_moe(profile) if profile.is_moe else 0
         others_mb, gpu_layers, fit_run, others = 0, None, None, None
+        planned_mb = gpu.free_mb + copy_mb                 # the VRAM the expert plan counted (the op offload's too)
         if local is not None and not profile.is_moe:     # dense: the GPU plan from the free VRAM (local_gpu.py)
             fit_run, others, others_mb = await self._local_gpu_plan(local, profile, context, gpu, features, binary)
         elif cpu_layers is None:
@@ -135,7 +137,8 @@ class ServerLifecycleMixin:
                 # Other Ollama models hold the VRAM attention needs: freed only when the plan fits without them
                 others_mb = max(0, await self._ollama_vram_mb() - copy_mb)
                 if others_mb:
-                    planned_context, cpu_layers = plan(gpu.free_mb + copy_mb + others_mb, gpu.total_mb)
+                    planned_mb += others_mb
+                    planned_context, cpu_layers = plan(planned_mb, gpu.total_mb)
             context = planned_context
         if yarn:
             if cpu_layers is None:
@@ -161,8 +164,10 @@ class ServerLifecycleMixin:
         from engine.llm.backends.llamacpp.switches import switch_args   # UNS-17: [] with the default switches
 
         switches = switch_args(self._settings, features, local)
+        offload = self._op_offload_args(features, profile, cpu_layers or 0, planned_mb, pool.total(context),
+                                        model, gpu.total_mb) if profile.is_moe else []
         extra = ((local_args(local, features, self._chat_template_file(model, local)) if local else []) + switches
-                 + list(getattr(self._settings, "extra_args", None) or []))     # the hand-written ones last: they win
+                 + offload + list(getattr(self._settings, "extra_args", None) or []))   # hand-written last: they win
         # P3-17: -t / -tb / -ub of this start (the user's llamacpp.threads when the calibration is off)
         choice = await self._calibration_choice(model, features, binary, cpu_layers, gpu.total_mb)
 
@@ -207,8 +212,11 @@ class ServerLifecycleMixin:
         if self._watchdog is None or self._watchdog.done():
             self._watchdog = asyncio.create_task(self._watch())
         layers = server.gpu_layers
-        logger.info("llama-server ready for %s (context %d, experts of %d/%d layers in RAM, -ngl %s)", model, context,
-                    cpu_layers, profile.block_count, f"{'?' if layers is None else layers} (llama.cpp --fit)" if fitted
+        logger.info("llama-server ready for %s (context %d, experts of %d/%d layers in RAM%s%s, -ngl %s)", model,
+                    context, cpu_layers, profile.block_count,
+                    f": {describe(profile, cpu_layers)}" if cpu_layers and profile.layer_runs else "",
+                    ", no op offload" if offload else "",
+                    f"{'?' if layers is None else layers} (llama.cpp --fit)" if fitted
                     else "all" if layers is None else layers)
         return server.base_url
 

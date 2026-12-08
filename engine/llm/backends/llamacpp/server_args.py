@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from engine.llm.backends.llamacpp.kv_pool import PER_SLOT_FLAG, KvPool
+from engine.llm.backends.llamacpp.moe_placement import placement_args
 
 if TYPE_CHECKING:
     from engine.llm.backends.llamacpp.profile import ModelProfile
@@ -155,14 +156,9 @@ def build_server_args(binary: str, profile: ModelProfile, *, host: str, port: in
         # YaRN context extension: scale factor F over the native (original) context N
         args += ["--rope-scaling", "yarn", "--rope-scale", str(int(yarn["factor"])),
                  "--yarn-orig-ctx", str(int(yarn["native"]))]
-    if cpu_moe_layers > 0:
-        if cpu_moe_layers >= profile.block_count and features.has("--cpu-moe"):
-            args += ["--cpu-moe"]
-        elif features.has("--n-cpu-moe"):
-            args += ["--n-cpu-moe", str(cpu_moe_layers)]
-        else:                                         # older builds: explicit tensor override
-            layers = "|".join(str(i) for i in range(cpu_moe_layers))
-            args += ["--override-tensor", rf"blk\.({layers})\.ffn_.*_exps\.=CPU"]
+    # experts of cpu_moe_layers layers in RAM: --cpu-moe / --n-cpu-moe N for the first N layers, else (a looped
+    # model's loop layers on the GPU first, or an older build) --override-tensor naming them (moe_placement.py)
+    args += placement_args(profile, cpu_moe_layers, features)
     flash_on = flash_attn and features.has("--flash-attn")
     cache_type = (cache_type or "f16").lower()
     if flash_on:
