@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from engine.core.i18n import msg
-from engine.core.platform import net_activity
+from engine.core.platform import net_activity, spawn
 from engine.sandbox.core.dependency_watch import MANIFESTS, _hash
 from engine.sandbox.core.mounts import SECRET_ENV
 from engine.sandbox.environments.spec import EnvironmentUnusable, EnvironmentSpec
@@ -126,8 +126,8 @@ async def process_runner(argv: list[str], cwd: Path, env: dict[str, str], timeou
         shown = argv if len(argv) <= 8 else [*argv[:2], "..."]          # a container command line: its verb only
         handle.write(("$ " + " ".join(shown) + "\n").encode("utf-8"))
         handle.flush()
-        process = await asyncio.create_subprocess_exec(*argv, cwd=str(cwd), env=env, stdout=handle,
-                                                       stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+        process = await spawn.start(*argv, cwd=str(cwd), env=env, stdout=handle,      # off the loop (PERF1)
+                                    stderr=asyncio.subprocess.STDOUT, start_new_session=True)
         try:
             return await asyncio.wait_for(process.wait(), timeout=timeout)
         except asyncio.TimeoutError:
@@ -137,6 +137,7 @@ async def process_runner(argv: list[str], cwd: Path, env: dict[str, str], timeou
             return -1
         except asyncio.CancelledError:
             process.kill()
+            await asyncio.shield(process.wait())         # reaped now (no loop child watcher behind spawn.start)
             raise
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 
+from engine.core.platform import spawn
 from engine.core.platform.os_support import new_session_options
 from engine.core.platform.processes import communicate
 
@@ -37,7 +38,7 @@ async def convert(wav: bytes, audio_format: str) -> bytes:
     if not arguments:
         return wav
     try:
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(                    # off the loop (PERF1): one per converted request
             "ffmpeg", "-loglevel", "error", "-i", "pipe:0", *arguments, "pipe:1",
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             **new_session_options())

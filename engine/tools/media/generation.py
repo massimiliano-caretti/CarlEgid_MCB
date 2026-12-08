@@ -29,6 +29,7 @@ from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media import photo_style
 from engine.tools.media.video_editing import AUDIO_PARAMETERS, VideoEditingError, ensure_mp4, probe_media
+from engine.core.platform import spawn
 from engine.core.platform.processes import communicate
 from engine.core.service_views import MediaBackends, ModelMedia, SettingsView
 
@@ -365,7 +366,7 @@ class TextToAudioTool(Tool):
         wav_path.write_bytes(wav_bytes)
         target = unique_output(outputs, stem, f".{audio_format}")
         try:
-            process = await asyncio.create_subprocess_exec(
+            process = await spawn.start(                # off the loop (PERF1)
                 "ffmpeg", "-y", "-loglevel", "error", "-i", str(wav_path), str(target),
                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
             )

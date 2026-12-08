@@ -27,6 +27,7 @@ from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media.midi_schemas import score_schema
+from engine.core.platform import spawn
 from engine.core.platform.processes import communicate
 from engine.core.service_views import SettingsView
 
@@ -238,9 +239,9 @@ async def _encode_mp3(wav: Path, target: Path) -> tuple[Path | None, str]:
     ffmpeg = find_ffmpeg()
     if not ffmpeg:
         return None, "No MP3: ffmpeg is not installed (the WAV is there)."
-    process = await asyncio.create_subprocess_exec(ffmpeg, "-n", "-loglevel", "error", "-i", str(wav), "-codec:a",
-                                                   "libmp3lame", "-q:a", "2", str(target),
-                                                   stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+    process = await spawn.start(ffmpeg, "-n", "-loglevel", "error", "-i", str(wav), "-codec:a",      # off the loop
+                                "libmp3lame", "-q:a", "2", str(target),
+                                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
     _, error = await communicate(process)                # a stopped turn never leaves ffmpeg encoding
     if process.returncode != 0 or not target.exists():
         return None, f"No MP3: ffmpeg failed ({truncate(error.decode(errors='replace').strip(), 300)})."

@@ -31,6 +31,7 @@ from typing import Any, Callable
 
 from engine.coding.remote.address import RemoteAddress
 from engine.coding.remote.host_keys import HostKey, parse_scan
+from engine.core.platform import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +166,7 @@ class SystemSshTransport:
 
     async def _exec(self, argv: list[str], stdin: bytes | None, timeout: float, cap: int) -> RemoteResult:
         try:
-            process = await asyncio.create_subprocess_exec(
+            process = await spawn.start(                # every remote command: ssh started off the loop (PERF1)
                 *argv, stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         except OSError as exc:

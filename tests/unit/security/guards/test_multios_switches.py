@@ -473,7 +473,7 @@ def test_font_families_without_fontconfig(monkeypatch):
 
     async def missing(*args, **kwargs):
         raise FileNotFoundError("fc-list")
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", missing)
+    monkeypatch.setattr(document_tools.spawn, "start", missing)          # fc-list starts off the loop (PERF1)
     monkeypatch.setattr(document_tools, "_font_families_without_fontconfig", lambda: ["Arial", "Segoe UI"])
     assert asyncio.run(document_tools.installed_font_families()) == ["Arial", "Segoe UI"]
 

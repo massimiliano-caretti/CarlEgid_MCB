@@ -45,6 +45,7 @@ from pathlib import Path
 
 from engine.coding.workspace.terminal_feed import (MAX_USER_RUNS, LiveEcho, TerminalTranscript, UserRun, command_header,
                                                    exit_footer)
+from engine.core.platform import spawn
 from engine.core.platform.os_support import interactive_shell_argv, is_windows, kill_tree, resolve_shell, shell_argv
 
 IDLE_TIMEOUT_S = 1800
@@ -95,7 +96,8 @@ class ShellSession:
     async def start(cls, cwd: Path, prefix: list[str] | None = None, env: dict[str, str] | None = None,
                     plan=None) -> "ShellSession":
         """prefix: sandbox + limits argv the bash process runs under; env: its environment (default: the engine's)."""
-        process = await asyncio.create_subprocess_exec(
+        # spawn.start: the child starts from a worker thread (PERF1), not by uvloop's fork on the loop (~40 ms at 1 GB)
+        process = await spawn.start(
             *(prefix or []), *interactive_shell_argv(), cwd=str(cwd), stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
             env={**_environment(env), "TERM": "dumb", "PAGER": "cat", "GIT_PAGER": "cat"},
@@ -265,13 +267,13 @@ class ShellSessionManager:
         handle = log_path.open("wb")
         try:
             env = _environment(plan.environment() if plan is not None else None)
-            if plan is not None and plan.prefix:
-                process = await asyncio.create_subprocess_exec(
+            if plan is not None and plan.prefix:       # spawn.start: started off the loop (PERF1)
+                process = await spawn.start(
                     *plan.prefix, *shell_argv(command), cwd=str(cwd), stdout=handle,
                     stderr=asyncio.subprocess.STDOUT, stdin=asyncio.subprocess.DEVNULL, start_new_session=True, env=env)
-            elif not is_windows():
-                process = await asyncio.create_subprocess_shell(
-                    command, executable=resolve_shell().program, cwd=str(cwd), stdout=handle,
+            elif not is_windows():                    # Popen(shell=True, executable=...): [shell, "-c", command]
+                process = await spawn.start(
+                    command, shell=True, executable=resolve_shell().program, cwd=str(cwd), stdout=handle,
                     stderr=asyncio.subprocess.STDOUT, stdin=asyncio.subprocess.DEVNULL, start_new_session=True, env=env)
             else:                               # Windows: Git Bash / WSL bash / PowerShell, by explicit argv
                 process = await asyncio.create_subprocess_exec(

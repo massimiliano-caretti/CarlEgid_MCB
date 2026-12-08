@@ -21,6 +21,6 @@ def test_a_kernel_started_without_a_plan_never_gets_the_network(tmp_path, monkey
         return SimpleNamespace(returncode=None)
 
     monkeypatch.setattr(python_session, "sandbox_prefix", prefix)
-    monkeypatch.setattr(python_session.asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(python_session.spawn, "start", spawn)          # the kernel starts off the loop (PERF1)
     kernel = asyncio.run(python_session.KernelManager()._start("chat", Path(sys.executable), tmp_path, "workspace"))
     assert seen["network"] is False and kernel.plan is None

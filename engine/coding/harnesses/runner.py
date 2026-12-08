@@ -164,12 +164,13 @@ async def run_harness(harness: Harness, binary: str, task: str, endpoint: Endpoi
 def plain_executor(on_line: Callable[[str], Awaitable[None]] | None = None) -> Executor:
     """An unsandboxed executor that streams each output line to on_line and kills the process group on timeout."""
     async def execute(argv: list[str], cwd: Path, env: dict[str, str], timeout_s: float) -> tuple[int, str, bool]:
+        from engine.core.platform import spawn
         from engine.core.platform.os_support import new_session_options
         from engine.core.platform.processes import terminate_process_group
 
-        process = await asyncio.create_subprocess_exec(*argv, cwd=str(cwd), env={**os.environ, **env},
-                                                       stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT, **new_session_options())
+        process = await spawn.start(*argv, cwd=str(cwd), env={**os.environ, **env},      # off the loop (PERF1)
+                                    stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.STDOUT, **new_session_options())
         lines: list[str] = []
 
         async def pump() -> None:
