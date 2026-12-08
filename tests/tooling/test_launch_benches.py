@@ -148,3 +148,15 @@ def test_p90_and_the_soak_slope():
     assert soak.slope(flat, "rss_mb")["slope_per_h"] == 0.0
     found = soak.slope(growing, "rss_mb")
     assert abs(found["slope_per_h"] - 10.0) < 1e-6 and found["interval"][0] > 0
+
+
+def test_the_latency_bench_answers_a_permission_with_a_decision_the_engine_accepts():
+    """The bench approved permissions with "allow", which the engine refuses (400): the request then waited ~10 min
+    and every coding cell of the 2026-12-08 run measured that wait. Every decision it sends must be a valid one."""
+    import inspect
+    import re
+
+    from engine.security.permissions.permission_manager import VALID_DECISIONS
+
+    sent = re.findall(r'"decision":\s*"([a-z_]+)"', inspect.getsource(whole_request_bench))
+    assert sent and set(sent) <= VALID_DECISIONS

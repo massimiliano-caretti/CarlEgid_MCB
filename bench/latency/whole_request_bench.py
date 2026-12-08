@@ -127,7 +127,7 @@ def send(client: httpx.Client, chat: str, model: str, message: str) -> dict:
             elif kind == "status" and "CPU" in str(event.get("text") or ""):
                 lane = True
             elif kind == "permission_request":
-                client.post(f"{ENGINE}/api/permissions/{event['request_id']}", json={"decision": "allow"})
+                client.post(f"{ENGINE}/api/permissions/{event['request_id']}", json={"decision": "allow_once"})
             elif kind == "done":
                 break
     total = time.perf_counter() - started
