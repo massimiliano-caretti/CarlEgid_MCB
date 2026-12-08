@@ -23,6 +23,7 @@ import pytest
 
 from engine.agents.chat import background_wake as bw
 from engine.agents.delegation import background, container_tasks
+from engine.agents.specialists.arena_runner.common import APPROACH_HINTS
 from engine.coding.strategies.arena import arena_store
 from engine.sandbox.core import container, detection
 from engine.sandbox.core import limits as limits_module
@@ -37,6 +38,7 @@ ENVIRONMENT = "base: host\nsetup: python -m venv $CARLEGID_ENV_CACHE/venv\nsecre
 FIXES = {1: "def average(values):\n    if not values:\n        return 0.0\n    return sum(values) / len(values)\n",
          2: "def average(values):\n    return sum(values) / len(values) if values else 0.0\n"}
 COPY = re.compile(r"ISOLATED COPY of the project: (\S+)")
+SECOND_APPROACH = f"Approach for this attempt: {APPROACH_HINTS[1]}"
 
 
 # --------------------------------------------------------------------------- #
@@ -117,7 +119,9 @@ class AttemptModel:
             return self.main_stream(model, messages, tools, *args, **kwargs)
         self.copies.add(root)
         last = str(messages[-1].get("content") or "")
-        number = 2 if "edge cases" in "\n".join(str(m.get("content") or "") for m in messages) else 1
+        # attempt 2 by its own approach line: "edge cases" alone is also in the code-review pack, which the brief of
+        # attempt 1 carries when the temporary folder's path does not say "pytest" twice (TMPDIR=/tmp/cg1)
+        number = 2 if SECOND_APPROACH in "\n".join(str(m.get("content") or "") for m in messages) else 1
         if last.startswith("[Before using the tools]"):                # the analysis side question
             chunk = {"message": {"content": "Analysis: guard the empty list in calc.py."}, "done": True}
         elif last.startswith("[Internal context compaction request"):

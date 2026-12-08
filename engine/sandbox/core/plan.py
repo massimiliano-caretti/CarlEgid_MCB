@@ -26,6 +26,7 @@ from engine.sandbox.core import mounts as _mounts_module   # patched names: read
 # engine/agents/tool_choice/toolbox.py, where the presets live (a layer above). None: the presets are not consulted.
 PROJECT_NETWORK: Callable[[Any, dict | None], bool | None] | None = None
 SCRATCH_FOLDER = "scratch"       # the chat's scratch folder under its working folder (engine/coding/workspace/scratch.py)
+TEMP_VARIABLES = ("TMPDIR", "TEMP", "TMP")      # pointed at the sandbox's own /tmp unless they name a writable folder
 GPU_IMPORTS = re.compile(r"^\s*(?:import|from)\s+(torch|tensorflow|jax|cupy|onnxruntime|rembg|diffusers|transformers|"
                          r"ultralytics|keras|pycuda|numba\.cuda|tensorrt)\b", re.MULTILINE)
 
@@ -132,6 +133,14 @@ class SandboxPlan:
             keep = host_secret_pattern(self.host_reasons, self.purpose) if self.profile == PROFILE_HOST else None
             for name in [n for n in env if SECRET_ENV.search(n) and not (keep and keep.search(n))]:
                 del env[name]
+        if self.isolated:
+            # The sandbox has its own /tmp: a TMPDIR of the engine's (TMPDIR=/tmp/x) is hidden there or read-only, and
+            # Octave's print / gnuplot, compilers... failed on it ("nonexistent directory"); Python fell back by itself
+            writable = [os.path.realpath(path) for path in self.writable]
+            for name in TEMP_VARIABLES:
+                value = env.get(name)
+                if value and not any(_under(Path(os.path.realpath(value)), Path(w)) for w in writable):
+                    env[name] = "/tmp"
         env.update(self.injected_env)
         return env
 

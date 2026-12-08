@@ -218,7 +218,7 @@ def test_invoke_return_exception_timeout_and_settling(alarm):
     assert ps.invoke(interrupted, [], {}, alarm, 1.0) == ("timeout", None)
 
 
-def test_alarm_without_setitimer_uses_a_timer_thread(monkeypatch):
+def test_alarm_without_setitimer_uses_a_timer_thread(monkeypatch, python_sigint):
     monkeypatch.delattr(signal, "setitimer")
     fallback = ps.Alarm()
     assert not fallback.enabled and fallback.fallback

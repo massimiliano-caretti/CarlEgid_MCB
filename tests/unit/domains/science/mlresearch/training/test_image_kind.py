@@ -127,7 +127,7 @@ run_dir = out / "run"; run_dir.mkdir()
 plan = {"kind": "image", "family": "sd", "device": "cpu", "dtype": "fp32", "resolution": 32, "batch_size": 2,
         "epochs": 40, "lora_rank": 4, "lora_alpha": 4, "learning_rate": 1e-3, "total_steps": 80, "prediction": "epsilon"}
 job = {"kind": "image", "plan": plan, "base_model": str(base), "data_dir": str(data), "out_dir": str(run_dir),
-       "seed": 3, "limits": {"keep_checkpoints": 1, "checkpoint_steps": 40}, "name": "tiny"}
+       "seed": 3, "limits": {"keep_checkpoints": 1, "checkpoint_steps": 40, "disk_margin_mb": 0}, "name": "tiny"}
 (run_dir / "plan.json").write_text(json.dumps(job))
 done = subprocess.run([sys.executable, str(root / "scripts/training/train_kinds.py"), "--worker", str(run_dir / "plan.json")],
                       capture_output=True, text=True, timeout=900)
@@ -151,8 +151,10 @@ def test_the_real_worker_trains_an_image_adapter(tmp_path):
         pytest.skip("no diffusers in the training Python")
     script = tmp_path / "image_worker_check.py"
     script.write_text(WORKER)
+    # One CPU thread (like test_lora_ddp): torch's default of one per core spins against the other tests' processes;
+    # 131 s idle, past the worker's 900 s timeout at load 60, 36 s with one thread at the same load
     done = subprocess.run([python, str(script), str(ROOT), str(tmp_path)], capture_output=True, text=True, timeout=1200,
-                          env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "HF_HUB_OFFLINE": "1"})
+                          env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "HF_HUB_OFFLINE": "1", "OMP_NUM_THREADS": "1"})
     assert done.returncode == 0, done.stderr[-3000:]
     result = json.loads(done.stdout.strip().splitlines()[-1])
     assert result["code"] == 0, result["err"]

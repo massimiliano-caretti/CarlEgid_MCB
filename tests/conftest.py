@@ -349,6 +349,22 @@ def frozen_clock():
         yield moment
 
 
+@pytest.fixture()
+def python_sigint():
+    """
+    Python's own Ctrl+C handler (KeyboardInterrupt) for the test. A suite started as a background job (`pytest ... &`,
+    the parallel shards) inherits SIGINT ignored: os.kill(SIGINT) and _thread.interrupt_main() then do nothing and a
+    handler restored afterwards is SIG_IGN, so the Ctrl+C tests failed only in the sharded runs.
+    """
+    import signal
+
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
 # CARLEGID_TEST_PERSON_SPLIT=1: every Database of the suite keeps the person's tables in a second, attached file
 # (engine/storage/person_split.py), so the whole suite runs on the split layout of 2026-11-05 as well; a test that
 # inspects the single file of before on purpose is marked @pytest.mark.single_file_db

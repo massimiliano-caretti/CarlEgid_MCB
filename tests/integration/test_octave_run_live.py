@@ -90,7 +90,7 @@ def test_plot_saved_as_png(octave):
     result = run(octave, code="t = linspace(0, 2*pi, 50); plot(t, sin(t)); title('sine');")
     assert result.ok, result.output
     pngs = [Path(f) for f in result.structured["files"] if f.endswith(".png")]
-    assert [p.name for p in pngs] == ["figure_1.png"] and pngs[0].read_bytes()[:4] == b"\x89PNG"
+    assert [p.name for p in pngs] == ["figure_1.png"] and pngs[0].read_bytes()[:4] == b"\x89PNG", result.output
     assert result.files == pngs
 
 

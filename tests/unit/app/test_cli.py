@@ -470,12 +470,12 @@ def _waiting_for_events() -> bool:
     return False
 
 
-def test_ctrl_c_while_waiting_never_breaks_the_queue(engine):
+def test_ctrl_c_while_waiting_never_breaks_the_queue(engine, python_sigint):
     """Regression (audit 2026-10-14 #21): SIGINT during queue.get used to escape the loop or corrupt its lock."""
     engine.script = "slow"
 
     def press_ctrl_c():
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 30                     # only a bound: each wait ends as soon as it is met
         while not engine.bodies("POST", "/api/chat") and time.monotonic() < deadline:
             time.sleep(0.01)
         while not _waiting_for_events() and time.monotonic() < deadline:

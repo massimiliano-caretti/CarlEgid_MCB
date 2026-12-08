@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -65,6 +66,10 @@ def test_new_file_binds_its_folder_but_never_home(services, tmp_path, monkeypatc
 
 @needs_bwrap
 def test_file_bind_really_limits_writes_to_that_file(services, tmp_path, monkeypatch):
+    # The files are the test's temporary ones, as with the default TMPDIR: with TMPDIR=/tmp/cg1 (the parallel shards)
+    # tmp_path is a short /tmp/carlegid-pytest-* folder (tests/conftest.py) outside tempfile.gettempdir(), and the
+    # deletion guard refused the overwrite of a user's file by a command without a dialog, before the sandbox ran
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     folder = tmp_path / "outside"
     folder.mkdir()
     target = folder / "notes.txt"
