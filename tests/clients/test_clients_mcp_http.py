@@ -15,6 +15,7 @@ import io
 import json
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -40,6 +41,7 @@ class Recording(mcp_serve_double.EngineDouble):
         super().__init__()
         self.paths: list[str] = []
         self.bodies: list[dict] = []
+        self.late = 0.0                     # seconds before a call's first event (its stream is already waiting)
 
     def get(self, path):
         self.paths.append(path)
@@ -47,7 +49,9 @@ class Recording(mcp_serve_double.EngineDouble):
 
     def stream_chat(self, body, path="/api/chat"):
         self.bodies.append(body)
-        return super().stream_chat(body, path)
+        if self.late:
+            time.sleep(self.late)
+        yield from super().stream_chat(body, path)
 
 
 def _check(key: str) -> mcp_http.KeyInfo:
@@ -93,6 +97,14 @@ def _session(url, key="gk_full"):
 
 # --------------------------------------------------------------------------- the official SDK client
 
+def _sdk_http_client(httpx):
+    """
+    The client the SDK itself would make (mcp.shared._httpx_utils: 30 s, 300 s to read an SSE stream) with the key, not
+    httpx's 5 s default: with it, a stream silent for 5 s ended as "SSE stream ended without a response".
+    """
+    return httpx.AsyncClient(headers={"Authorization": "Bearer gk_full"}, timeout=httpx.Timeout(30.0, read=300.0))
+
+
 def test_the_sdk_client_over_http_with_a_permission_asked_on_the_stream(served):
     anyio = pytest.importorskip("anyio")
     httpx = pytest.importorskip("httpx")
@@ -107,7 +119,7 @@ def test_the_sdk_client_over_http_with_a_permission_asked_on_the_stream(served):
         return types.ElicitResult(action="accept", content={"decision": "allow_once"})
 
     async def scenario():
-        async with httpx.AsyncClient(headers={"Authorization": "Bearer gk_full"}) as client:
+        async with _sdk_http_client(httpx) as client:
             async with streamable_http_client(url, http_client=client) as streams:
                 async with ClientSession(streams[0], streams[1], elicitation_callback=elicit) as session:
                     assert (await session.initialize()).protocol_version == "2025-11-25"
@@ -116,7 +128,7 @@ def test_the_sdk_client_over_http_with_a_permission_asked_on_the_stream(served):
                     assert names == {"echo", "weather", "broken", "guarded", "slow"}
                     assert (await session.call_tool("echo", {"text": "hi"})).content[0].text == "hi"
                     guarded = await session.call_tool("guarded", {"text": "ok"})      # elicitation over SSE
-                    assert not guarded.is_error and guarded.content[0].text == "ok"
+                    assert not guarded.is_error and guarded.content[0].text == "ok", (guarded.content, transport.err.getvalue())
                     weather = await session.call_tool("weather", {})
                     assert weather.structured_content == {"temperature": 22.5, "conditions": "cloudy"}
                     with pytest.raises(MCPError):
@@ -135,7 +147,7 @@ def test_the_sdk_client_at_the_stateless_revision_needs_no_session(served):
     transport, url, _ = served
 
     async def scenario():
-        async with httpx.AsyncClient(headers={"Authorization": "Bearer gk_full"}) as client:
+        async with _sdk_http_client(httpx) as client:
             async with Client(streamable_http_client(url, http_client=client)) as mcp_client:
                 assert mcp_client.session.protocol_version == "2026-07-28"
                 done = await mcp_client.call_tool("echo", {"text": "stateless"})
@@ -220,6 +232,39 @@ def test_a_tools_call_streams_and_a_batch_needs_its_revision(served):
     assert events[-1]["id"] == 5 and events[-1]["result"]["content"][0]["text"] == "streamed"
     batch = [{"jsonrpc": "2.0", "id": 6, "method": "ping"}, {"jsonrpc": "2.0", "id": 7, "method": "ping"}]
     assert _send(url, batch, Mcp_Session_Id=session_id)[0] == 400         # batches only at 2025-03-26
+
+
+def test_a_permission_asked_after_the_stream_started_reaches_the_client_at_once(served, monkeypatch):
+    """
+    Regression (a load-flaky SDK test, 2026-12-08): a POST's stream woke only at the end of the POST or every
+    KEEPALIVE_S (15 s), never for a new message: a permission question that came after the stream's first look (a
+    loaded machine) reached the client 15 s later, past the 10 s permission timeout (denied). KEEPALIVE_S far away here.
+    """
+    transport, url, engine = served
+    monkeypatch.setattr(mcp_http, "KEEPALIVE_S", 120.0)
+    init = {**INIT, "params": {**INIT["params"], "capabilities": {"elicitation": {}}}}
+    status, headers, body = _send(url, init)
+    assert status == 200, body
+    session = headers["Mcp-Session-Id"]
+    engine.late = 0.5                                         # the question comes after the stream's first look
+    call = {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "guarded", "arguments": {"text": "late"}}}
+    request = urllib.request.Request(url, data=json.dumps(call).encode(), method="POST", headers={
+        "Content-Type": "application/json", "Authorization": "Bearer gk_full", "Mcp-Session-Id": session,
+        "Accept": "application/json, text/event-stream"})
+    messages = []
+    with urllib.request.urlopen(request, timeout=60) as stream:       # the old wake-up: 120 s, a timeout here
+        for line in stream:
+            if not line.startswith(b"data: "):
+                continue
+            messages.append(json.loads(line[6:]))
+            if messages[-1].get("method") == "elicitation/create":
+                answer = {"jsonrpc": "2.0", "id": messages[-1]["id"],
+                          "result": {"action": "accept", "content": {"decision": "allow_once"}}}
+                assert _send(url, answer, Mcp_Session_Id=session)[0] == 202
+            elif messages[-1].get("id") == 9:
+                break
+    assert [m.get("method") for m in messages] == ["elicitation/create", None]
+    assert messages[-1]["result"]["content"][0]["text"] == "late", transport.err.getvalue()
 
 
 def test_a_read_only_key_gets_only_read_only_tools_from_the_engine(served):
