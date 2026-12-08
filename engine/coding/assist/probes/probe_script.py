@@ -17,9 +17,8 @@ its dotted name so relative imports work; anything else is loaded from its file 
   differential  the same inputs on the OLD version of the module (loaded from a copy under a private name, inside
                 the same package so its relative imports resolve) and the new one; the new one runs twice so a
                 non-deterministic function is recognized and not compared.
-  complexity    the sized parameters at geometric sizes, best of several repetitions (garbage collector paused),
-                stopping early when a call exceeds the time cap (wall). Timed in CPU time (time.process_time), as a
-                busy machine stretches long calls more than short ones; Windows counts it in 15.6 ms ticks: wall time.
+  complexity    sized parameters at geometric sizes, best of several repetitions in CPU time (a busy machine stretches
+                long calls more; Windows: wall time), GC paused, stopping early past the (wall) time cap.
 
 Coroutines are run with asyncio.run, generators are consumed (first 1000 items). stdout / stderr of the target are
 discarded, stdin is empty. The result JSON (config["output"]) is rewritten after every target, so a process killed
