@@ -9,7 +9,10 @@ what is measured is what a turn would get.
             owner configured; a server another program runs is used as it is and never stopped)
   load      a one-token answer from cold: the seconds a switch to this engine costs
   samples   PROMPTS, each NUM_PREDICT tokens at temperature 0: time to the first token, decode tokens per second
-            (the tokens after the first over the seconds after the first), prompt tokens per second
+            (the tokens after the first over the seconds after the first), prompt tokens per second; each answer
+            must come from the engine measured (OllamaClient.served_by): a llama.cpp request that fell back to Ollama,
+            or an "ollama" one that llama-server took (a YaRN or local model), is a failed measure, never a second
+            measure of the same program under another engine's name
   finish    what it started is stopped: the server it started, the llama-server it started, the Ollama model it
             loaded while it is still CarlEgid's own (shielded: a cancelled run still cleans up)
 
@@ -27,7 +30,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from engine.llm.engines import LLAMACPP, OLLAMA, SERVERS
+from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS
 from engine.llm.engines.calibration_store import Result
 from engine.llm.engines.ollama_owners import Held, held
 
@@ -46,6 +49,7 @@ PROMPTS = (
     ("long", _TEXT * 6 + "\nSummarise the text above in three sentences."),
 )
 WARM_UP = "Say OK."
+SERVED_BY = {OLLAMA: "", LLAMACPP: "llamacpp"}     # OllamaClient.served_by of an answer of each engine ("" = Ollama)
 
 
 class GpuTaken(Exception):
@@ -113,9 +117,10 @@ class EngineDriver:
             if not prepared.ok:
                 return Result(engine=engine, target=target, ok=False, error=prepared.reason)
             started = self._clock()
-            await self._request(target, WARM_UP, {**OPTIONS, "num_predict": 1})
+            await self._request(target, WARM_UP, {**OPTIONS, "num_predict": 1}, engine)
             load_s = prepared.start_s + (self._clock() - started)
-            samples = [{"prompt": name, **await self._request(target, text, OPTIONS)} for name, text in PROMPTS]
+            samples = [{"prompt": name, **await self._request(target, text, OPTIONS, engine)}
+                       for name, text in PROMPTS]
             return summarise(engine, target, samples, load_s)
         except (asyncio.CancelledError, GpuTaken):
             raise
@@ -192,8 +197,9 @@ class EngineDriver:
                 raise
             return Held()
 
-    async def _request(self, target: str, text: str, options: dict[str, Any]) -> dict[str, Any]:
-        """One streamed answer: its first token, its tokens and their seconds."""
+    async def _request(self, target: str, text: str, options: dict[str, Any], engine: str = "") -> dict[str, Any]:
+        """One streamed answer: its first token, its tokens and their seconds. RuntimeError when another engine than
+        `engine` answered (OllamaClient.served_by: a fallback, a model llama-server always serves)."""
         started, first, last, chunks, final = self._clock(), None, None, 0, {}
 
         async def read() -> None:
@@ -208,9 +214,17 @@ class EngineDriver:
                 if chunk.get("done"):
                     final = chunk
 
+        served = getattr(self._services.ollama, "served_by", None)
+        served = served if isinstance(served, dict) and engine in SERVED_BY else None
+        if served is not None:
+            served.pop(target, None)                 # this answer's program, never an earlier call's
         await asyncio.wait_for(read(), timeout=REQUEST_TIMEOUT_S)
         if first is None:
             raise RuntimeError("no token answered")
+        if served is not None and served.get(target, SERVED_BY[engine]) != SERVED_BY[engine]:
+            other = served[target] or OLLAMA
+            raise RuntimeError(f"{LABELS.get(other, other)} answered, not {LABELS[engine]}: not measured as "
+                               f"{LABELS[engine]}")
         return {"ttft_s": first - started, "decode_s": max(0.0, last - first),
                 "eval_tokens": int(final.get("eval_count") or chunks),
                 "prompt_tokens": int(final.get("prompt_eval_count") or 0)}

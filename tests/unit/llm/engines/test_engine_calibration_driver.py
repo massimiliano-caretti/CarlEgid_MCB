@@ -1,7 +1,8 @@
 """
 How one engine is measured (engine/llm/engines/calibration_driver.py) with fakes (no model, no server, no GPU): the
 engine made cold (only CarlEgid's own Ollama models unloaded: another program's model on the GPU stops the measure
-with GpuTaken, nothing unloaded), the turn's binding while the requests run, the speeds from the streamed tokens, and
+with GpuTaken, nothing unloaded), the turn's binding while the requests run, the speeds from the streamed tokens, an
+answer of another program than the engine measured is a failed result (never the same program measured twice), and
 what the measure started stopped afterwards: the colibrì server it started (never one already running), the
 llama-server it started, the Ollama model it loaded while still CarlEgid's; a failed start or request is a failed
 result, never an exception.
@@ -30,12 +31,12 @@ class Clock:
 
 class Ollama(LoadedModels):
     """chat_stream answers `tokens` tokens: the first after `ttft` seconds, then one every `step` seconds; an Ollama
-    model's request loads it as CarlEgid's."""
+    model's request loads it as CarlEgid's (served_by: "" = Ollama, "llamacpp" when bound to it, or `answered_by`)."""
 
     def __init__(self, clock, tokens=NUM_PREDICT, ttft=0.3, step=0.02):
         super().__init__()
         self.clock, self.tokens, self.ttft, self.step = clock, tokens, ttft, step
-        self.requests, self.fail = [], None
+        self.requests, self.fail, self.answered_by, self.served_by = [], None, None, {}
         self.routes: list = []
 
     async def chat_stream(self, model, messages, tools=None, think=None, options=None):
@@ -44,8 +45,10 @@ class Ollama(LoadedModels):
         self.routes.append(engine)
         if self.fail:
             raise self.fail
-        if engine != "llamacpp" and "@" not in model:
+        served = self.answered_by if self.answered_by is not None else ("llamacpp" if engine == "llamacpp" else "")
+        if not served and "@" not in model:
             self.load(model)                             # CarlEgid's request: Ollama holds the model now
+        self.served_by[model] = served
         count = min(self.tokens, options["num_predict"])
         for index in range(count):
             self.clock.now += self.ttft if index == 0 else self.step
@@ -197,6 +200,19 @@ def test_a_model_in_ram_or_leaving_is_no_reason_to_wait():
     measuring, _, _ = driver(clock, ollama=ollama)
     assert asyncio.run(measuring.measure("ollama", "quill:q4")).ok
     assert ollama.unloaded == ["quill:q4"] and set(ollama.ps) == {"embed:small", "old:1b"}
+
+
+@pytest.mark.parametrize("engine, answered_by, error", [
+    ("llamacpp", "", "Ollama answered, not llama.cpp"),            # llama-server fell back to Ollama
+    ("ollama", "llamacpp", "llama.cpp answered, not Ollama"),      # a YaRN / local model: llama-server always
+])
+def test_an_answer_of_another_engine_is_never_measured_as_this_one(engine, answered_by, error):
+    clock = Clock()
+    ollama = Ollama(clock)
+    ollama.answered_by = answered_by
+    measuring, _, _ = driver(clock, ollama=ollama, llama=Llama())
+    result = asyncio.run(measuring.measure(engine, "quill:q4"))
+    assert not result.ok and error in result.error and len(ollama.requests) == 1     # the warm-up told it
 
 
 def test_llamacpp_started_for_the_measure_is_stopped_after_it():
