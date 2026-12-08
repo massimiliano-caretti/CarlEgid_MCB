@@ -53,12 +53,14 @@ class LocalGpuMixin:
             build = f"{binary}@{int(os.path.getmtime(binary))}"
         except OSError:
             build = str(binary)
-        return fit_key(local.name, build, context, self._cache_type(local.name), local.draft_path,
-                       len(local.adapters))
+        return fit_key(local.name, build, context, self._cache_type(local.name), local.draft_path or local.draft_type,
+                       len(local.adapters))         # an embedded MTP draft: its type (its own learned margin)
 
     async def _draft_bytes(self, local: LocalModel, context: int, features) -> int:
-        """The VRAM of the model's own draft when this build uses it (its header read once per file)."""
-        if not draft_args(local, features):
+        """The VRAM of the model's own draft file when this build uses it (its header read once per file); an MTP head
+        inside the model's GGUF is already in the model's layers (its draft context: llama.cpp's --fit, the learned
+        margin)."""
+        if local.draft_embedded or not draft_args(local, features):
             return 0
         from engine.llm.backends.llamacpp.gguf_header import as_show
         from engine.llm.backends.llamacpp.profile import profile_from_show

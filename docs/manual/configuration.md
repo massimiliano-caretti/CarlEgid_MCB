@@ -38,6 +38,51 @@ measured and switched on later. Treat one you switch on as experimental.
 | `engines.selector` | `false` | per chat model and user, Auto or a manual engine (Ollama, llama.cpp, colibrì, vLLM); Auto = today's choice; colibrì / vLLM started and stopped only when CarlEgid started them ([CLIENTS.md](../CLIENTS.md) "Choosing the engine") |
 | `comfyui.base_url` | `http://127.0.0.1:8188` | images, video, music |
 
+### Local GGUF models (`llamacpp.local_models`)
+
+A GGUF file on this computer served by CarlEgid's own llama-server, without Ollama. Entries go in
+`config/settings.local.yaml` (paths of one computer); every key is optional except `gguf`:
+
+| Key | Meaning |
+|---|---|
+| `gguf` | the model file |
+| `context` | its context (0 = `llamacpp.context`, else `ollama.num_ctx`) |
+| `thinking` | `true` (default): the model may think; `false`: the server starts with `enable_thinking: false` (Qwen3.x templates) and the model list does not offer thinking. A turn that asks for thinking on or off still sends `chat_template_kwargs.enable_thinking` with its request |
+| `n_gpu_layers` | `auto` (planned from the free VRAM; a MoE model is placed by the expert planner) or a number |
+| `draft` | speculative decoding: `{type: dflash \| eagle3 \| simple \| mtp, path: draft.gguf, n_max, n_min}`. `type: mtp` with no `path` uses the multi-token-prediction head inside the model's own GGUF (`--spec-type draft-mtp`, no `--model-draft`); `n_max` / `n_min` = `--spec-draft-n-max` / `-n-min` (0 = `llamacpp.draft_max`, else llama.cpp's default, 3) |
+| `mmproj` | vision projector (loaded while `llamacpp.vision` is on) |
+| `adapters`, `default_adapter` | LoRA adapters, one name per adapter (`<name>-<key>`, `<name>-base`) |
+
+MTP (the head inside the GGUF) needs a llama.cpp build whose `--spec-type` lists `draft-mtp` (b13043 does, for
+`qwen35`, `qwen35moe`, `qwen3next` and other architectures) and a GGUF that carries the head: its header has
+`<arch>.nextn_predict_layers` > 0 and `blk.<last>.nextn.*` tensors. CarlEgid reads the header before the start and
+leaves MTP off, with a log line, when the head is missing, when `llamacpp.parallel` is above 1 (MTP follows one
+sequence) or when the build does not list it; the model then runs with prompt-lookup n-grams as any other. A model
+with an MTP draft is text only: its `mmproj` is ignored with a warning (llama-server does not combine the two).
+
+Two examples (Qwen3.5 9B with its MTP head; Qwen3.6 35B-A3B, a hybrid MoE, for coding agents):
+
+```yaml
+llamacpp:
+  local_models:
+    qwen3.5-9b-mtp:
+      gguf: ~/00_MODELLI_LLM/Qwen3.5-9B-MTP/Qwen3.5-9B-Q4_K_M.gguf   # qwen35, nextn_predict_layers 1
+      context: 32768
+      thinking: true
+      draft: {type: mtp}                 # the MTP head inside the GGUF, llama.cpp's default 3 tokens per step
+    qwen3.6-35b-a3b:
+      gguf: ~/00_MODELLI_LLM/Qwen3.6-35B-A3B/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf   # qwen35moe, no MTP head
+      context: 32768                     # KV only on its 10 full-attention layers: one expert layer fewer than 16k
+      thinking: false                    # agent loops: thinking on 8 GB is very slow; a turn may still ask for it
+```
+
+Both chat templates write tool calls in the Qwen3-Coder XML form (`<tool_call><function=name><parameter=key>value
+</parameter></function></tool_call>`). llama-server starts with `--jinja`; its Qwen3-Coder parser (b13043:
+`common_chat_params_init_qwen3_coder`) returns OpenAI `tool_calls`, which CarlEgid turns into its own calls; a call
+the model leaves in the text is read back by the agent loop's repair (`engine/agents/loop/tool_call_repair.py`).
+The KV cache type is `llamacpp.cache_type` (`q8_0` by default). Measured speed, Ollama against the GGUF with and
+without MTP: `scripts/bench/serve_speed_bench.py` (targets `raw-mtp`, `carlegid-mtp`).
+
 ## What leaves this computer
 
 By default the models run locally and the data stay in `data/`. These are the exceptions, each with its switch:

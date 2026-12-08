@@ -304,6 +304,9 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        #          draft: {type: draft-mtp | draft-dflash, path: draft.gguf},
                                        #          n_gpu_layers: auto | N, thinking: true, context: 0,
                                        #          mmproj: projector.gguf}  (draft type none = the file kept, unused)
+                                       # draft: {type: mtp} with no path = the MTP head inside the gguf
+                                       # (--spec-type draft-mtp; optional n_max / n_min); with parallel > 1 it is not
+                                       # used and the model is text only (mmproj ignored). docs/manual/configuration.md
                                        # names: <name> (default adapter), <name>-<key> (each adapter), <name>-base;
                                        # paths of one computer go in settings.local.yaml. {} = none
   port: 0                              # 0 = a free local port

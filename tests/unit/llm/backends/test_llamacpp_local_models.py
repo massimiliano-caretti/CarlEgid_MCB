@@ -37,8 +37,9 @@ def _string(text: str) -> bytes:
     return struct.pack("<Q", len(data)) + data
 
 
-def write_gguf(path, layers: int = 8, interval: int = 4) -> None:
-    """A GGUF header (v3) of a dense hybrid model: metadata and one Q8_0 tensor per layer (no weights)."""
+def write_gguf(path, layers: int = 8, interval: int = 4, extra_kv: tuple = ()) -> None:
+    """A GGUF header (v3) of a dense hybrid model: metadata and one Q8_0 tensor per layer (no weights); extra_kv:
+    more (key, type, packed value) entries."""
     kv = [("general.architecture", 8, _string("qwen35")), ("qwen35.block_count", 4, struct.pack("<I", layers)),
           ("qwen35.context_length", 4, struct.pack("<I", 262144)),
           ("qwen35.attention.head_count", 4, struct.pack("<I", 24)),
@@ -47,7 +48,7 @@ def write_gguf(path, layers: int = 8, interval: int = 4) -> None:
           ("qwen35.attention.value_length", 4, struct.pack("<I", 256)),
           ("qwen35.embedding_length", 4, struct.pack("<I", 5120)),
           ("qwen35.full_attention_interval", 4, struct.pack("<I", interval)),
-          ("tokenizer.chat_template", 8, _string("{% if tools %}<tool_call>{% endif %}"))]
+          *extra_kv, ("tokenizer.chat_template", 8, _string("{% if tools %}<tool_call>{% endif %}"))]
     tensors = [(f"blk.{i}.ffn_up.weight", [5120, 17408]) for i in range(layers)] + [("output.weight", [5120, 1000])]
     out = b"GGUF" + struct.pack("<IQQ", 3, len(tensors), len(kv))
     for key, kind, value in kv:

@@ -133,7 +133,8 @@ def test_a_local_model_with_a_projector_sees_images_end_to_end(tmp_path, server)
 
     async def probe():
         return GpuMemory(8192, 1192, 7000, True)
-    entry = {**local_entry(tmp_path), "mmproj": str(projector)}
+    # no MTP draft: with one the model is text only (test_llamacpp_embedded_draft.py)
+    entry = {**local_entry(tmp_path), "mmproj": str(projector), "draft": {"type": "none"}}
     backend = lb.LlamaCppBackend(replace(LlamaCppSettings(), binary=str(binary), local_models={"m:27b": entry}),
                                  StubOllama(), tmp_path / "data", default_context=4096, gpu_probe=probe,
                                  which=lambda name: None)

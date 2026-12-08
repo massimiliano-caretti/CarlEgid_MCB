@@ -420,6 +420,15 @@ class LocalModelSection:
     mmproj: str = ""                     # the vision projector GGUF (loaded when llamacpp.vision is on)
 
 
+@dataclass
+class LocalDraftSection:
+    """llamacpp.local_models.<name>.draft: a draft file, or (type mtp, no path) the MTP head inside the model's GGUF."""
+    type: str = ""                       # draft-mtp (mtp) | draft-dflash | draft-eagle3 | draft-simple | none
+    path: str = ""
+    n_max: int = 0                       # tokens drafted per step (0 = llamacpp.draft_max, else llama.cpp's default)
+    n_min: int = 0
+
+
 # --------------------------------------------------------------------------- #
 # Checking
 # --------------------------------------------------------------------------- #
@@ -458,6 +467,8 @@ def config_problems(settings: Any) -> list[str]:
     local = getattr(getattr(settings, "llamacpp", None), "local_models", None) or {}
     for name, values in local.items() if isinstance(local, dict) else ():
         problems += section_problems(f"llamacpp.local_models.{name}", values, LocalModelSection)
+        if isinstance(values, dict) and isinstance(values.get("draft"), dict):
+            problems += section_problems(f"llamacpp.local_models.{name}.draft", values["draft"], LocalDraftSection)
     return problems
 
 

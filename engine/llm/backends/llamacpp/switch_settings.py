@@ -17,7 +17,7 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from engine.llm.backends.llamacpp.local_models import DRAFT_TYPES, NO_DRAFT
+from engine.llm.backends.llamacpp.local_models import DRAFT_TYPES, EMBEDDED_DRAFT_TYPES, NO_DRAFT, draft_type_name
 from engine.llm.backends.llamacpp.server_args import ServerFeatures
 from engine.llm.backends.llamacpp.switches import MMAP_CHOICES, extra_overlap, support, switch_args
 
@@ -80,8 +80,9 @@ def checked_model_value(entry: dict, key: str, value: Any) -> Any:
             return number
         if key == "draft_type":
             draft = entry.get("draft") if isinstance(entry.get("draft"), dict) else {}
-            if value not in (NO_DRAFT, *DRAFT_TYPES) or (value != NO_DRAFT and not draft.get("path")):
-                raise ValueError
+            if value not in (NO_DRAFT, *DRAFT_TYPES) or (value != NO_DRAFT and not draft.get("path")
+                                                         and value not in EMBEDDED_DRAFT_TYPES):
+                raise ValueError                        # a draft file is needed, except for a head in the GGUF (MTP)
             return value
         if key == "default_adapter":
             if value != "" and value not in (entry.get("adapters") or {}):
@@ -139,7 +140,8 @@ def loadable(section: dict) -> None:
 def _model_value(entry: dict, key: str) -> Any:
     if key == "draft_type":
         draft = entry.get("draft") if isinstance(entry.get("draft"), dict) else {}
-        return str(draft.get("type") or NO_DRAFT) if draft.get("path") else NO_DRAFT
+        kind = draft_type_name(draft.get("type")) or NO_DRAFT
+        return kind if draft.get("path") or kind in EMBEDDED_DRAFT_TYPES else NO_DRAFT
     if key == "n_gpu_layers":
         value = entry.get("n_gpu_layers", "auto")
         return "auto" if value in (None, "", "auto") else value

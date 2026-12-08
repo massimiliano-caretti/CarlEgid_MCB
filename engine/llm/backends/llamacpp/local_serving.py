@@ -122,14 +122,15 @@ class LocalServingMixin:
     # --------------------------------------------------------------------------- #
 
     def _local_speculation(self, local: LocalModel, features) -> list[str]:
-        """The model's own draft; without one, prompt-lookup n-grams only (llamacpp.draft_model is another model's)."""
+        """The model's own draft (a file, or its MTP head checked in the header read); without one, prompt-lookup
+        n-grams only (llamacpp.draft_model is another model's)."""
         mode = str(getattr(self._settings, "speculative", "auto") or "auto")
         if mode.lower() in ("off", "false", "0", "no"):
             return []
         draft_max = int(getattr(self._settings, "draft_max", 0) or 0)
-        own = draft_args(local, features)
-        if own and draft_max > 0 and features.has("--spec-draft-n-max"):
-            own += ["--spec-draft-n-max", str(draft_max)]
+        shown = self._local_shows.get(local.name)
+        own = draft_args(local, features, int(getattr(self._settings, "parallel", 1) or 1),
+                         shown[1].get("model_info") if shown else None, draft_max)
         return own or speculation_args(features, mode, None, draft_max)
 
     # --------------------------------------------------------------------------- #
