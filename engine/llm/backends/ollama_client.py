@@ -283,6 +283,7 @@ class OllamaClient:
                 if url := (getattr(self, "embedding_servers", None) or {}).get(model):   # memory.embedding_server
                     vectors = await embedding_prompts.server_embed(self._client(), url, texts)
                 else:
+                    self.warm.used(model)       # CarlEgid's own model now: never waited for as another program's
                     response = await self.embed_guard.post(self._client(), f"{self._base_url}/api/embed", payload,
                                                            texts)
                     if response.status_code != 200:

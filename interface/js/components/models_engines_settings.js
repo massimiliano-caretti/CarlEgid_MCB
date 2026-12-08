@@ -12,7 +12,8 @@
  *   GET  /api/engines/proposals                   an engine measured faster for a model on Automatic (block E2);
  *   POST /api/engines/proposals/{id}/accept       left out without a word when this engine has no such route (404).
  *   POST /api/engines/proposals/{id}/dismiss      A proposal back ("replaces": an accepted one whose engine now
- *                                                 measures slower) also says that the accepted engine is slower now
+ *                                                 measures slower) also says that the accepted engine is slower now;
+ *                                                 a twin's ("twin": another file of the model) says so too
  *   POST /api/models-and-engines/coding-proposal/{id}/accept, .../dismiss   the page's coding_proposal: a coding
  *                                                 model the bench measured better here (models_engines_coding.js)
  */
@@ -182,7 +183,18 @@ function proposalBox(proposal, client, redraw) {
     ? el("p.muted", { text: t("You accepted {engine} earlier: measured again, it is slower now.", { engine: NAMES[current] || current }) })
     : null;
   return { model: proposal.model || "", element: el("div.models-engines-proposal", {}, [
-    el("p", { text }), back, detail ? el("p.muted", { text: detail }) : null, el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
+    el("p", { text }), back, twinNote(proposal, current), detail ? el("p.muted", { text: detail }) : null,
+    el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
+}
+
+/** A twin (llamacpp.local_models same_as): another file of the same model, e.g. with its MTP head (null: none). */
+function twinNote(proposal, current) {
+  const twin = proposal.twin;
+  if (!twin) return null;
+  const lines = [t("{target} is another file of the same model ({file}, {quant}: the same quantisation) with a speculative draft: its answers may differ slightly.",
+    { target: twin.target || proposal.target || "", file: twin.file || "", quant: twin.quant || "" })];
+  if (twin.text_only) lines.push(t("It reads no pictures: a message with attachments stays on {engine}.", { engine: NAMES[current] || current || "" }));
+  return el("p.muted", { text: lines.join(" ") });
 }
 
 function selectorBox(page, save) {

@@ -314,6 +314,11 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        # (--spec-type draft-mtp; optional n_max / n_min); with parallel > 1 it is not
                                        # used and the model is text only (mmproj ignored). docs/manual/configuration.md
                                        # names: <name> (default adapter), <name>-<key> (each adapter), <name>-base;
+                                       # same_as: <ollama model> = this GGUF is another file of that model (the same
+                                       # base model AND quantisation, with a draft: e.g. its MTP head): with
+                                       # engines.selector on it is that model's llama.cpp engine, measured by the
+                                       # calibration and proposed when clearly faster (another quantisation, an
+                                       # adapter, a missing tool / thinking ability: refused, logged)
                                        # paths of one computer go in settings.local.yaml. {} = none
   port: 0                              # 0 = a free local port
   context: 0                           # 0 = ollama.num_ctx (raised when a request needs more)

@@ -14,6 +14,10 @@ accepts it (the preference written through preferences.py), and AutoTable, insta
 answers only with an engine of an ACCEPTED proposal that the latest measures still find faster (never a regression),
 and only when this turn's switch pays (the engine holding the GPU now, the cold start of the other). A model of no
 accepted proposal is not covered: its "auto" turns read nothing at all (routing.covers).
+
+A twin (another file of the model the owner declared, calibration.py) is proposed like any engine; its proposal
+carries "twin" (file, quantisation, draft, text only) for the page to say so. AutoTable uses an engine only when its
+measure is of the name accepted and of the name this turn would be served as (a twin added or taken away since).
 """
 
 from __future__ import annotations
@@ -100,9 +104,13 @@ def best_proposal(key: str, group: dict[str, Any], results: dict[str, Result]) -
         return None
     _, engine, found = best
     builds = (results[engine].build, results[today].build)
-    return {"id": proposal_id(key, model, engine, today, builds), "group": key, "model": model, "engine": engine,
-            "target": str(members.get(engine) or ""), "today": today, "status": OPEN, "created_at": time.time(),
-            "gain": found.to_dict(), "measured": {engine: _brief(results[engine]), today: _brief(results[today])}}
+    proposal = {"id": proposal_id(key, model, engine, today, builds), "group": key, "model": model, "engine": engine,
+                "target": str(members.get(engine) or ""), "today": today, "status": OPEN, "created_at": time.time(),
+                "gain": found.to_dict(), "measured": {engine: _brief(results[engine]), today: _brief(results[today])}}
+    twin = group.get("twin") or {}
+    if twin.get("engine") == engine and twin.get("target") == proposal["target"]:
+        proposal["twin"] = {k: v for k, v in twin.items() if k != "path"}   # another file of the model: said so
+    return proposal
 
 
 def _brief(result: Result) -> dict[str, Any]:
@@ -117,17 +125,18 @@ class AutoTable:
     pays now; None = today's choice."""
 
     def __init__(self, groups: dict[str, dict], results: dict[str, dict[str, Result]], proposals: dict[str, dict]):
-        self._accepted: dict[str, set[str]] = {}
+        self._accepted: dict[str, dict[str, str]] = {}          # group -> engine -> the name accepted ("" = any)
         for proposal in proposals.values():
             if proposal.get("status") == ACCEPTED:
-                self._accepted.setdefault(str(proposal.get("group")), set()).add(str(proposal.get("engine")))
+                self._accepted.setdefault(str(proposal.get("group")), {})[str(proposal.get("engine"))] = \
+                    str(proposal.get("target") or "")
         self._results = {key: results.get(key) or {} for key in self._accepted}
-        self._by_model: dict[str, str] = {}
+        self._by_model: dict[str, list[str]] = {}               # a model may have a group with a twin and one without
         for key in self._accepted:
             group = groups.get(key) or {}
-            for name in [group.get("model"), *(group.get("members") or {}).values()]:
+            for name in dict.fromkeys([group.get("model"), *(group.get("members") or {}).values()]):
                 if name:
-                    self._by_model[str(name)] = key
+                    self._by_model.setdefault(str(name), []).append(key)
 
     def __bool__(self) -> bool:
         return bool(self._by_model)
@@ -136,23 +145,32 @@ class AutoTable:
         return model in self._by_model
 
     def __call__(self, context: Any) -> str | None:
-        key = self._by_model.get(context.model)
-        if key is None:
-            return None
-        results, today = self._results[key], self._results[key].get(context.today)
         best: tuple[float, str] | None = None
-        for engine in context.options:
-            if engine == context.today or engine not in self._accepted[key]:
-                continue
-            other = results.get(engine)
-            if faster(today, other) is None:                    # the latest measures no longer find it faster
-                continue
-            turn_gain = gain(today, other, context.prompt_tokens).turn_gain_s
-            if turn_gain * AMORTISE_TURNS <= switch_cost(context, engine, today, other):
-                continue
-            if best is None or turn_gain > best[0]:
-                best = (turn_gain, engine)
+        for key in self._by_model.get(context.model) or []:
+            results, today = self._results[key], self._results[key].get(context.today)
+            for engine in context.options:
+                if engine == context.today or engine not in self._accepted[key]:
+                    continue
+                other = results.get(engine)
+                if not _serves(context, engine, other, self._accepted[key][engine]):
+                    continue                                    # measured as another file than this turn would read
+                if faster(today, other) is None:                # the latest measures no longer find it faster
+                    continue
+                turn_gain = gain(today, other, context.prompt_tokens).turn_gain_s
+                if turn_gain * AMORTISE_TURNS <= switch_cost(context, engine, today, other):
+                    continue
+                if best is None or turn_gain > best[0]:
+                    best = (turn_gain, engine)
         return best[1] if best else None
+
+
+def _serves(context: Any, engine: str, measured: Result | None, accepted: str) -> bool:
+    """The engine's measure is of the name the owner accepted and of the name this turn would be served as
+    (context.targets; a twin added or taken away since changes it)."""
+    if measured is None or (accepted and measured.target != accepted):
+        return False
+    targets = getattr(context, "targets", None) or {}
+    return not targets or targets.get(engine) == measured.target
 
 
 def switch_cost(context: Any, engine: str, today: Result, other: Result) -> float:

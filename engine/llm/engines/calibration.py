@@ -2,7 +2,10 @@
 The engine calibration (block E2 of the engine selector, engines.selector + engines.calibration): for the chat models
 in use whose SAME weights more than one engine serves (registry.py), a short benchmark of each engine, only while
 the GPU is free; the results in data/engine_calibration.json (calibration_store.py), the proposals the owner decides
-(proposals.py), and the table "auto" reads (routing.set_calibration).
+(proposals.py), and the table "auto" reads (routing.set_calibration). The one other file measured is a twin the owner
+declared (llamacpp.local_models.<name>.same_as, identity.twin_problem: the same base model and quantisation, with a
+speculative draft such as its MTP head): it is the model's llama.cpp member, in a group of its own ("<blob key>+<twin
+key>"), and its proposal says that it is another file ("twin": its file, quantisation, draft, text only or not).
 
 When (tick(), the system job "Engine calibration" of engine/app/main.py every ENGINE_CALIBRATION_TICK_S):
   - the selector and engines.calibration on (off: the job returns before importing this module);
@@ -37,7 +40,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from engine.llm.engines import LABELS, VLLM
+from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, VLLM
 from engine.llm.engines import identity
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, CalibrationStore, Result
 from engine.llm.engines.proposals import AutoTable, best_proposal, faster
@@ -57,12 +60,13 @@ MAX_MODELS = 12                          # the models in use looked at (the most
 
 @dataclass
 class Group:
-    key: str                             # the weights (size + fingerprint)
+    key: str                             # the weights (size + fingerprint; "<key>+<twin's key>" with a twin)
     model: str                           # the model users pick
     kind: str
     today: str                           # the engine today's code serves it with
     members: dict[str, str]              # engine -> the name these weights have on it
     weights: dict[str, Any] = field(default_factory=dict)
+    twin: dict[str, Any] = field(default_factory=dict)   # llama.cpp's member is another file (registry.twin)
 
 
 async def foreign_gpu_use(utilisation: bool = True) -> str:
@@ -270,14 +274,24 @@ class Calibrator:
         today = selector.today(model, kind)
         if len(members) < 2 or today not in members:
             return None
+        twin: dict[str, Any] = {}
+        if kind == OLLAMA and members.get(LLAMACPP, model) != model:     # llama.cpp reads another file of the model
+            name, twin = await selector.twin(model, weights)
+            found = identity.weights_of_file(twin.get("path")) if name == members[LLAMACPP] else None
+            twin_key = await asyncio.to_thread(weights_key, found) if found is not None else ""
+            if not twin_key:
+                return None
+            key = f"{key}+{twin_key}"                    # a group of its own: the blob's measures stay the blob's
         return Group(key=key, model=model, kind=kind, today=today, members=members,
-                     weights={"path": weights.path, "size": weights.size})
+                     weights={"path": weights.path, "size": weights.size}, twin=twin)
 
-    def _stale(self, key: str, engine: str, machine: str, build: str, now: float) -> bool:
+    def _stale(self, key: str, engine: str, machine: str, build: str, now: float, target: str = "") -> bool:
         raw = ((self.store.groups().get(key) or {}).get("results") or {}).get(engine)
         result = Result.from_dict(raw)
         if result is None or result.machine != machine or result.build != build:
             return True
+        if target and result.target != target:
+            return True                                  # measured under another name: not this member's measure
         max_age = float(getattr(self._settings, "calibration_max_age_days", 30) or 30) * 86400
         return now - result.measured_at > (max_age if result.ok or not result.error else ERROR_RETRY_S)
 
@@ -302,7 +316,7 @@ class Calibrator:
             for engine in group.members:
                 if engine not in self._builds:
                     self._builds[engine] = await self.driver.build(engine)
-                if self._stale(group.key, engine, machine, self._builds[engine], now):
+                if self._stale(group.key, engine, machine, self._builds[engine], now, group.members[engine]):
                     stale.append(engine)
             if stale:
                 plan.append((group, sorted(stale, key=lambda engine: engine != group.today)))
@@ -318,7 +332,7 @@ class Calibrator:
         self.state.update(running=True, model=group.model, engine="", stopped_because="",
                           last_run_at=self._clock())
         self.store.put_group(group.key, model=group.model, kind=group.kind, today=group.today,
-                             members=group.members, weights=group.weights)
+                             members=group.members, weights=group.weights, twin=group.twin)
         measured: list[str] = []
         async with lease_scope as lease:
             if lease is not None:
@@ -451,6 +465,9 @@ class Calibrator:
             option = await self._selector.option(proposal["model"], proposal["engine"], restricted=False)
             if not option.available:
                 raise ValueError(f"{option.label} cannot serve {proposal['model']} now: {option.reason}")
+            if proposal.get("target") and option.target != proposal["target"]:      # a twin added or taken away
+                raise ValueError(f"{option.label} now serves {proposal['model']} as {option.target}, not as the "
+                                 f"measured {proposal['target']}: it is measured again first")
             await asyncio.to_thread(self._selector.preferences.set, user_id, proposal["model"], proposal["engine"])
         decided = self.store.decide(proposal_id, ACCEPTED if accept else DISMISSED, user_key(user_id))
         if decided is None:

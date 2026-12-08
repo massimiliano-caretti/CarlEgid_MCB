@@ -6,12 +6,17 @@ The measurements of the engine calibration and the proposals made from them (blo
      "groups": {"<weights key>": {"model": "<the model users pick>", "kind": "ollama", "today": "ollama",
                                   "members": {"<engine>": "<the name these weights have on it>"},
                                   "weights": {"path": "...", "size": 123},
+                                  "twin": {"engine": "llamacpp", "target": "...", "file": "...", "quant": "Q4_K_M",
+                                           "draft": "draft-mtp", "text_only": true, "path": "..."},   # optional
                                   "results": {"<engine>": {Result}}}},
-     "proposals": {"<id>": {Proposal}}}
+     "proposals": {"<id>": {Proposal, "twin": {...} when it proposes the twin}}}
 
 A group is one set of weights (identity.py: the same GGUF file) and the engines that serve it; a result is one engine's
 measure of it on this machine (machine key, engine build, when; time to first token, decode and prompt tokens per
 second, the cold load). Results are CarlEgid's own measurements: re-measured by themselves, never the user's data.
+A group with a "twin" (an optional key, since 2026-12-08) is an Ollama model whose llama.cpp member is another file of
+it that the owner declared (llamacpp.local_models.<name>.same_as): its key is "<blob key>+<twin key>", so the blob's
+own group keeps its own measures, and an older CarlEgid keeps "twin" as an unknown key.
 
 Versions (the file is read only when the selector is on; the previous CarlEgid never reads it):
   - no file, an unreadable file or not a mapping: no calibration (rewritten at the next measurement);
@@ -167,11 +172,15 @@ class CalibrationStore:
         return found
 
     def put_group(self, key: str, *, model: str, kind: str, today: str, members: dict[str, str],
-                  weights: dict[str, Any]) -> bool:
-        """The group as found now (its results kept)."""
+                  weights: dict[str, Any], twin: dict[str, Any] | None = None) -> bool:
+        """The group as found now (its results kept; "twin" only when llama.cpp's member is a twin)."""
         def edit(data):
             group = data["groups"].setdefault(key, {"results": {}})
             group.update(model=model, kind=kind, today=today, members=dict(members), weights=dict(weights))
+            if twin:
+                group["twin"] = dict(twin)
+            else:
+                group.pop("twin", None)
         return self._change(edit)
 
     def put_result(self, key: str, result: Result) -> bool:

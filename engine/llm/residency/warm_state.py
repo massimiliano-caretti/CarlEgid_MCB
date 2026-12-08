@@ -13,7 +13,8 @@ CarlEgid's warm memory has two layers, both local and costing only time:
 The second layer is not reported by Ollama: this module tracks it. OllamaClient records every request it sends
 (`WarmTracker.started`): the model, the conversation of the turn that sent it (a context variable bound by the
 turn's broadcast, inherited by the turn task) and whether it is the main agent's own step (`main_call()` around
-the call in the agent loop). A chat is warm when the last request to its model was a main step of that chat and
+the call in the agent loop). An embedding request is recorded too (`WarmTracker.used`), only as CarlEgid's own use
+of the model: whose model Ollama holds is told from these records (external_turns.py, engines/ollama_owners.py). A chat is warm when the last request to its model was a main step of that chat and
 the model is still loaded. With Ollama serving several requests in parallel (OLLAMA_NUM_PARALLEL > 1) a chat may
 keep a cache slot anyway: the tracker stays conservative and calls it cold.
 
@@ -122,6 +123,13 @@ class WarmTracker:
             self._by_conversation.move_to_end(conversation)
             while len(self._by_conversation) > self._max:
                 self._by_conversation.popitem(last=False)
+        return record
+
+    def used(self, model: str) -> CallRecord:
+        """A request that holds no chat in a cache (an embedding) is being sent to `model`: it is CarlEgid's own from
+        now on (external_turns._ours, engine/llm/engines/ollama_owners.py), and no conversation's last step changes."""
+        record = CallRecord(model=model, conversation=None, main=False, at=time.time())
+        self._by_model[model] = record
         return record
 
     @staticmethod

@@ -12,7 +12,9 @@ For each chat model a user chooses "auto" or a manual engine:
 The same weights can be served by several engines only when they read the SAME file (identity.py): Ollama, llama.cpp
 and colibrì all read GGUF, so an Ollama model, a GGUF of the models folder and its colibrì import are one model when
 their files match; vLLM reads other files and is never offered as "the same model" (another quantisation is another
-model).
+model). The one exception is declared by the owner: a GGUF of llamacpp.local_models with `same_as: <ollama model>`,
+another file of that model with the same quantisation and a speculative draft (its MTP head), is that model's
+llama.cpp engine (identity.twin_problem, registry.twin), measured and proposed like any other.
 
   identity.py      the weights of a model (its GGUF, size, quick fingerprint) and which models of the other engines
                    share them

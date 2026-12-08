@@ -14,6 +14,12 @@ Two GGUFs are the same weights when they are the same file (real path) or have t
 fingerprint (sha256 of the size, the first and the last MiB: the header names every tensor and its quantisation type,
 so another quantisation of the same model always differs). A whole-file hash of a 20 GB file would take minutes; the
 fingerprint reads 2 MiB and is cached per (path, size, mtime). Nothing here runs at start-up.
+
+A twin is the one exception, declared by the owner: a GGUF of llamacpp.local_models with `same_as: <ollama model>` is
+another file of that model (e.g. Unsloth's Qwen3.5-9B Q4_K_M with its MTP head for Ollama's qwen3.5:9b, Q4_K_M too).
+The owner's word, never a guess: the two files' own names disagree (that Ollama blob calls itself "Source", based on
+"Qwen3.5 9B Base"; Unsloth's "Qwen3.5-9B", based on "Qwen3.5 9B") and a fine-tune of the same shape (an uncensored
+Qwen3.5-9B) would pass any test of the header. twin_problem checks that its answers are of the same quality.
 """
 
 from __future__ import annotations
@@ -107,6 +113,58 @@ def same_weights(first: Weights | None, second: Weights | None) -> bool:
     return bool(one) and one == other
 
 
+TWIN_SIZE_TOLERANCE = 0.15               # a twin's GGUF within this share of the model's size (an MTP head: one block)
+TWIN_CAPABILITIES = ("tools", "thinking")   # what a twin must keep (vision: the turn stays on today's engine)
+
+
+def _quant(value: Any) -> str:
+    return str(value or "").strip().upper()
+
+
+def twin_problem(model: Any, twin: Any, local: Any, weights: Weights | None, twin_weights: Weights | None) -> str:
+    """
+    Why the twin `local` (a llamacpp.local_models entry, its ModelInfo `twin`, its GGUF `twin_weights`) cannot stand
+    for the Ollama model `model` (ModelInfo, its blob `weights`) on llama.cpp: "" = it can. Its answers must be of the
+    same quality, so:
+      - a speculative draft (its MTP head or a draft file): it changes no answer at temperature 0, every drafted token
+        being checked by the model itself, and it is the twin's reason to be; without one llama.cpp reads the Ollama
+        model's own file, the same weights;
+      - no adapter applied (a LoRA changes the answers), the model's tools and thinking kept;
+      - the same architecture and quantisation type (general.file_type, Ollama's quantization_level: Q4_K_M =
+        Q4_K_M, IQ4_XS != Q8_0): another quantisation changes the answers in either direction, a choice of model
+        for the owner, never a speed proposal; unknown = refused. Two files of one type may still mix their tensors
+        differently (Unsloth's Q4_K_M keeps some in Q5_K / Q8_0): the proposal says that answers may differ slightly;
+      - a file of about the same size (TWIN_SIZE_TOLERANCE): same_as naming a model of another size is a mistake.
+    The very file of the model needs no check of architecture, quantisation or size.
+    """
+    if model is None or twin is None or local is None:
+        return "not in the model list (its header is not read yet)"
+    if not getattr(local, "draft_type", ""):
+        return "it has no speculative draft: llama.cpp reads the Ollama model's own file instead"
+    if getattr(local, "default_adapter", ""):
+        return f"it applies the adapter {local.default_adapter}, which changes the answers"
+    missing = [name for name in TWIN_CAPABILITIES if name in (getattr(model, "capabilities", None) or [])
+               and name not in (getattr(twin, "capabilities", None) or [])]
+    if missing:
+        return f"it lacks {' and '.join(missing)}"
+    if twin_weights is None or weights is None:
+        return "its GGUF or the model's is not readable"
+    if same_weights(weights, twin_weights):
+        return ""
+    architecture, twin_architecture = getattr(model, "architecture", ""), getattr(twin, "architecture", "")
+    if (architecture or "") != (twin_architecture or ""):
+        return f"another architecture ({twin_architecture or '?'}, the model is {architecture or '?'})"
+    quant, twin_quant = _quant(getattr(model, "quantization", "")), _quant(getattr(twin, "quantization", ""))
+    if not quant or not twin_quant:
+        return "the quantisation of one of the two is not known"
+    if quant != twin_quant:
+        return f"another quantisation ({twin_quant}, the model is {quant}): another model"
+    if abs(twin_weights.size - weights.size) > TWIN_SIZE_TOLERANCE * weights.size:
+        return (f"its GGUF has {twin_weights.size / 1e9:.1f} GB, the model's {weights.size / 1e9:.1f} GB: a model "
+                f"of another size")
+    return ""
+
+
 def colibri_import(folder: str | os.PathLike, model_id: str = "") -> ColibriImport | None:
     """A .colibri folder (its gguf.json read; None when `folder` is not a directory)."""
     path = Path(os.path.expanduser(str(folder)))
@@ -168,5 +226,6 @@ async def ollama_weights(ollama: Any, model: str, shown: dict | None = None) -> 
     return weights_of_file(gguf_path_from_show(shown or {}))
 
 
-__all__ = ["COLIBRI_FORMAT", "ColibriImport", "EDGE_BYTES", "Weights", "colibri_import", "colibri_imports",
-           "fingerprint", "hf_folder", "ollama_weights", "same_weights", "served_id", "weights_of_file"]
+__all__ = ["COLIBRI_FORMAT", "ColibriImport", "EDGE_BYTES", "TWIN_CAPABILITIES", "TWIN_SIZE_TOLERANCE", "Weights",
+           "colibri_import", "colibri_imports", "fingerprint", "hf_folder", "ollama_weights", "same_weights",
+           "served_id", "twin_problem", "weights_of_file"]

@@ -418,6 +418,8 @@ class LocalModelSection:
     thinking: bool = True
     context: int = 0
     mmproj: str = ""                     # the vision projector GGUF (loaded when llamacpp.vision is on)
+    same_as: str = ""                    # the Ollama model this GGUF is another file of (same base model and quantisation,
+                                         # e.g. with its MTP head): offered as its llama.cpp engine ("" = none)
 
 
 @dataclass

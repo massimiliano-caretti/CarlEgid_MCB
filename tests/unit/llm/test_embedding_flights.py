@@ -29,6 +29,7 @@ def test_the_client_counts_concurrent_identical_requests_and_always_releases_the
     client = ollama_client.OllamaClient.__new__(ollama_client.OllamaClient)
     client.embed_guard = EmbedGuard()
     client.embedding_cache = EmbeddingCache()
+    client.warm = ollama_client.WarmTracker()                       # its requests make the model CarlEgid's own
 
     class Gpu:
         def shared(self):
@@ -62,3 +63,4 @@ def test_the_client_counts_concurrent_identical_requests_and_always_releases_the
 
     asyncio.run(both())
     assert client.embedding_cache.duplicates == 1 and client.embedding_cache.in_flight == {}
+    assert client.warm.owner("plain-model") is not None

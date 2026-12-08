@@ -5,10 +5,10 @@ opens, its strings in its own page catalog); one GET draws a row per task in the
 warning on the audio separation only; a choice is one PUT of {key, value}; the chat models' engine is the selector's
 per-model preference (PUT /api/models/{model}/engine, the chat bar's), disabled with the reason while the selector is
 off, its unavailable engines disabled once their options are read; a measured proposal is shown with Accept /
-Dismiss (a proposal back also says the engine accepted earlier is slower now), and an engine without the proposal
-routes (404) shows none and no error; a coding model the coding bench measured better (the page's
-coding_proposal) is shown on the coding row only, with both models' numbers, and its Accept / Dismiss are one POST
-each.
+Dismiss (a proposal back also says the engine accepted earlier is slower now, a twin's that it is another file of
+the model and whether it reads pictures), and an engine without the proposal routes (404) shows none and no error;
+a coding model the coding bench measured better (the page's coding_proposal) is shown on the coding row only, with
+both models' numbers, and its Accept / Dismiss are one POST each.
 """
 
 from __future__ import annotations
@@ -238,3 +238,25 @@ console.log(JSON.stringify({ coding, chat: chat.includes("qwen3.6-35b-a3b"), gon
     assert not out["chat"] and out["gone"]                      # on the coding row only; gone once answered
     assert out["posts"] == ["/api/models-and-engines/coding-proposal/a46596017d47f611/accept",
                             "/api/models-and-engines/coding-proposal/a46596017d47f611/dismiss"]
+
+
+@needs_node
+def test_a_twins_proposal_says_it_is_another_file_and_reads_no_pictures():
+    out = run_page("""
+const twin = { engine: "llamacpp", target: "qwen3.5-9b-mtp", file: "Qwen3.5-9B-Q4_K_M.gguf", quant: "Q4_K_M",
+  draft: "draft-mtp", text_only: true };
+const client = fakeClient({ "/api/engines/proposals": { selector: true, calibration: { enabled: true }, proposals: [
+    { id: "p4", model: "qwen3.5:9b", engine: "llamacpp", target: "qwen3.5-9b-mtp", today: "ollama", status: "open",
+      created_at: 4, gain: {}, measured: {}, twin },
+    { id: "p5", model: "qwen3.5:4b", engine: "llamacpp", target: "qwen3.5:4b", today: "ollama", status: "open",
+      created_at: 3, gain: {}, measured: {} }] },
+  "/api/models-and-engines": PAGE(true), "/api/models/": { options: [] } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const drawn = text(box);
+console.log(JSON.stringify({ file: drawn.includes("qwen3.5-9b-mtp is another file of the same model "
+  + "(Qwen3.5-9B-Q4_K_M.gguf, Q4_K_M: the same quantisation) with a speculative draft: its answers may differ slightly."),
+  pictures: drawn.includes("It reads no pictures: a message with attachments stays on Ollama."),
+  once: drawn.split("another file").length - 1 }));
+""")
+    assert out == {"file": True, "pictures": True, "once": 1}
