@@ -244,6 +244,9 @@ def test_coding_turns_go_to_the_agent_model_from_the_first_step(services, monkey
     services.models.list_models = list_models
     services.router = Router()
     services.residency = Residency(coexist=True)               # no reload: nothing for the cost check to weigh
+    # the owner's settings.local.yaml may name the fast model as the conversation model (the reason then reads
+    # "simple request"): the test sets its own
+    monkeypatch.setattr(services.settings.router, "conversation_model", "")
     runner = ChatRunner(services)
     monkeypatch.setattr(runner, "_turn_profile", lambda request: SimpleNamespace(model=""))
     cid = services.conversations.create_conversation()["id"]
