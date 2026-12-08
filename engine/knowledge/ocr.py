@@ -25,6 +25,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from engine.core.platform import spawn
 from engine.core.platform.program_paths import which
 from engine.knowledge.loaders.ebooks import COMIC_EXTENSIONS, comic_page_images
 from engine.tools.files.ocr import IMAGE_EXTENSIONS, PDF_RENDER_DPI, TRANSCRIBE_PROMPT
@@ -91,8 +92,8 @@ async def tesseract_languages(program: str) -> list[str]:
         return _LANGUAGES[program]
     languages: list[str] = []
     try:
-        process = await asyncio.create_subprocess_exec(program, "--list-langs", stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT)
+        process = await spawn.start(program, "--list-langs", stdout=asyncio.subprocess.PIPE,      # off the loop
+                                    stderr=asyncio.subprocess.STDOUT)
         try:
             output, _ = await asyncio.wait_for(process.communicate(), 30)
         except asyncio.TimeoutError:
@@ -110,8 +111,10 @@ async def tesseract_languages(program: str) -> list[str]:
 
 
 async def _run(command: list[str], timeout_s: float) -> tuple[int, str]:
-    process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE,
-                                                   stderr=asyncio.subprocess.PIPE, start_new_session=True)
+    # spawn.start (PERF1): every scanned page is a pdftoppm and a tesseract; uvloop's fork on the loop held it ~40 ms
+    # each at 1 GB of engine
+    process = await spawn.start(*command, stdout=asyncio.subprocess.PIPE,
+                                stderr=asyncio.subprocess.PIPE, start_new_session=True)
     try:
         output, errors = await asyncio.wait_for(process.communicate(), timeout_s)
     except asyncio.TimeoutError:
@@ -121,6 +124,7 @@ async def _run(command: list[str], timeout_s: float) -> tuple[int, str]:
     except asyncio.CancelledError:
         if process.returncode is None:
             process.kill()                   # indexing stopped: its own session would otherwise keep it running
+            await asyncio.shield(process.wait())         # reaped now (no loop child watcher behind spawn.start)
         raise
     text = output.decode("utf-8", "replace") if process.returncode == 0 else errors.decode("utf-8", "replace")
     return process.returncode or 0, text

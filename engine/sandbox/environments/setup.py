@@ -137,6 +137,7 @@ async def process_runner(argv: list[str], cwd: Path, env: dict[str, str], timeou
             return -1
         except asyncio.CancelledError:
             process.kill()
+            await asyncio.shield(process.wait())         # reaped now (no loop child watcher behind spawn.start)
             raise
 
 

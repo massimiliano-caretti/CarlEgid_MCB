@@ -79,3 +79,39 @@ def test_the_document_tools_font_lookups_start_off_the_loop(no_loop_fork, monkey
     async def scenario():
         return await documents.installed_font_families(), await documents.font_known_to_lualatex("TeX Gyre Pagella")
     assert asyncio.run(scenario()) == (["Noto Sans"], False) and started == ["fc-list", "luaotfload-tool"]
+
+
+def test_the_indexing_ocr_runs_off_the_loop_and_a_stopped_page_leaves_no_child(no_loop_fork, monkeypatch, tmp_path):
+    """Every scanned page is a pdftoppm and a tesseract (knowledge/ocr.py); a stopped indexing kills and reaps it."""
+    from engine.core.platform import spawn
+    from engine.core.platform.os_support import pid_alive
+    from engine.knowledge import ocr
+
+    program = tmp_path / "fake-tesseract"
+    program.write_text("#!/bin/sh\nprintf 'List of available languages (3):\\neng\\nosd\\nita\\n'\n")
+    program.chmod(0o755)
+    monkeypatch.setattr(ocr, "_LANGUAGES", {})
+    started = []
+    real_start = spawn.start
+
+    async def start(*argv, **kwargs):
+        child = await real_start(*argv, **kwargs)
+        started.append(child)
+        return child
+    monkeypatch.setattr(ocr.spawn, "start", start)
+
+    async def scenario():
+        languages = await ocr.tesseract_languages(str(program))
+        read = await ocr._run(["sh", "-c", "echo page text"], 30)
+        failed = await ocr._run(["sh", "-c", "echo broken >&2; exit 2"], 30)
+        stopped = asyncio.create_task(ocr._run(["sh", "-c", "sleep 30"], 30))
+        await asyncio.sleep(0.3)
+        stopped.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await stopped
+        return languages, read, failed
+    languages, read, failed = asyncio.run(scenario())
+    assert sorted(languages) == ["eng", "ita"]                                        # osd is never a language
+    assert read == (0, "page text\n") and failed == (2, "broken\n")
+    assert not pid_alive(started[-1].pid)              # killed and reaped at once: no zombie left (kill(pid, 0))
+    assert started[-1].returncode is not None
