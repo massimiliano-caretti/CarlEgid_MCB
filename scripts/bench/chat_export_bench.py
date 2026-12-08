@@ -58,17 +58,18 @@ def synthetic_chat(count: int) -> tuple[dict, list[dict], list[dict]]:
     return conversation, messages, hidden
 
 
-def _best(function, repeat: int) -> tuple[float, int]:
+def _best(function, repeat: int, clock=time.perf_counter) -> tuple[float, int]:
     best, size = float("inf"), 0
     for _ in range(repeat):
-        started = time.perf_counter()
+        started = clock()
         out = function()
-        best = min(best, time.perf_counter() - started)
+        best = min(best, clock() - started)
         size = len(out)
     return best, size
 
 
-def run(count: int, repeat: int) -> dict:
+def run(count: int, repeat: int, clock=time.perf_counter) -> dict:
+    """Best time of each writer; `clock` time.process_time measures CPU (what a test on a loaded machine checks)."""
     conversation, messages, hidden = synthetic_chat(count)
     with tempfile.TemporaryDirectory(prefix="carlegid-export-bench-") as folder:
         image = Path(folder) / "dot.png"
@@ -80,11 +81,11 @@ def run(count: int, repeat: int) -> dict:
             return chat_page(conversation, build(conversation, messages, hidden), Embedder(resolve, words), words)
 
         results = {
-            "md": _best(lambda: conversation_to_markdown(conversation, messages), repeat),
+            "md": _best(lambda: conversation_to_markdown(conversation, messages), repeat, clock),
             "json": _best(lambda: json.dumps({**conversation, "messages": messages}, ensure_ascii=False, indent=2),
-                          repeat),
-            "html": _best(html, repeat),
-            "jsonl": _best(lambda: chat_lines(build(conversation, messages, hidden)), repeat),
+                          repeat, clock),
+            "html": _best(html, repeat, clock),
+            "jsonl": _best(lambda: chat_lines(build(conversation, messages, hidden)), repeat, clock),
         }
     return {"messages": count, "repeat": repeat,
             "formats": {name: {"seconds": round(seconds, 4), "bytes": size} for name, (seconds, size) in results.items()}}

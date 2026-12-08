@@ -44,12 +44,19 @@ COPY = re.compile(r"ISOLATED COPY of the project: (\S+)")
 # --------------------------------------------------------------------------- #
 
 class Processes:
-    """run_process of the code tools: records every sandboxed command, a test run takes a while and passes."""
+    """
+    run_process of the code tools: records every sandboxed command, a test run takes a while and passes. With
+    `together`, a run waits (30 s at most) until that many runs are in flight at once: the copies' runs overlap however
+    late the other copy's run starts (on a loaded machine the two copies drifted more than one 0.2 s run apart and the
+    peak was 1); runs started one after another never meet and the peak stays below `together`.
+    """
 
-    def __init__(self, block: asyncio.Event | None = None):
+    def __init__(self, block: asyncio.Event | None = None, together: int = 0):
         self.calls: list[tuple[list[str], dict]] = []
         self.active = self.peak = 0
         self.block = block
+        self.together = together
+        self.met: asyncio.Event | None = None
 
     async def run(self, command, cwd, timeout, *args, base_env=None, extra_env=None, **kwargs):
         self.calls.append((list(command) if not isinstance(command, str) else [command], dict(base_env or {})))
@@ -58,6 +65,14 @@ class Processes:
         try:
             if self.block is not None:
                 await self.block.wait()
+            if self.together:
+                self.met = self.met or asyncio.Event()
+                if self.active >= self.together:
+                    self.met.set()
+                try:
+                    await asyncio.wait_for(self.met.wait(), 30)
+                except TimeoutError:
+                    pass                                 # never together: the peak the test reads says so
             await asyncio.sleep(0.2)
         finally:
             self.active -= 1
@@ -186,7 +201,7 @@ def allowing(services):
 # --------------------------------------------------------------------------- #
 
 def test_two_attempts_in_containers_wake_the_chat_with_the_card_and_one_is_applied(services, tmp_path, monkeypatch):
-    processes = Processes()
+    processes = Processes(together=2)
     runner, fake, attempts, chat, project = container_chat(services, tmp_path, monkeypatch, processes)
     cid, run = chat["id"], allowing(services)
 

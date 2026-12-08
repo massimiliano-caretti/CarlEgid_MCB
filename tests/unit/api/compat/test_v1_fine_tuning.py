@@ -157,8 +157,10 @@ def test_a_job_imports_its_file_then_starts_the_training_pages_own_run(api):
 
 
 def test_a_job_while_the_gpu_is_busy_queues_and_cancels_out_of_the_queue(api):
-    files.write_json(api.runs / "busy-1" / files.RUN, {"status": files.RUNNING})
+    # The supervisor's PID first: a run.json "running" without its host.json is an interrupted run, and the engine's
+    # start-up check (offer_resumable -> mark_interrupted, late on a loaded machine) marked it resumable in between.
     files.write_json(api.runs / "busy-1" / files.HOST, {"pid": os.getpid()})
+    files.write_json(api.runs / "busy-1" / files.RUN, {"status": files.RUNNING})
     job = created_job(api)
     queued = wait_status(api, job["id"], "validating_files")
     assert queued["status"] == "queued" and api.started == []
