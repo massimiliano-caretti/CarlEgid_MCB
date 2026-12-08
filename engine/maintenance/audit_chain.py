@@ -12,7 +12,8 @@ The audit log is never pruned (an account's deletion keeps it), so every gap is 
     verify(database)          every chained row read back and checked: rows changed, rows deleted, chain lines
                               removed or reordered, rows written into the database without going through the log
                               (after the chain began); {"ok", "lines", "since", "problems"}
-Rows from before the chain began are not judged ("since" says from when the log is covered).
+Rows from before the chain began are not judged ("since" says from when the log is covered), nor the rows of a temporary
+chat that still exists: they are never chained and go with the chat (audit_log.py, docs/TEMPORARY_CHAT.md).
 """
 
 from __future__ import annotations
@@ -125,7 +126,8 @@ def verify(database: Any) -> dict[str, Any]:
     if entries and entries[0]["id"] in rows:
         since = rows[entries[0]["id"]]["created_at"]
         chained = {entry["id"] for entry in entries}
-        later = database.query("SELECT id FROM audit_log WHERE created_at >= ?", (since,))
+        later = database.query("SELECT id FROM audit_log WHERE created_at >= ? AND (conversation_id IS NULL OR "
+                               "conversation_id NOT IN (SELECT id FROM conversations WHERE temporary = 1))", (since,))
         extra = [row["id"] for row in later if row["id"] not in chained]
         if extra:
             problems.append(f"{len(extra)} audit rows were written into the database without the log "

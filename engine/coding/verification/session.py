@@ -45,7 +45,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
                  status: StatusCallback | None = None, launcher: Launcher | None = None,
                  screenshot_dir: Path | None = None, register_file: Callable[[Path], dict] | None = None,
                  security: dict | None = None, local_tools: Callable[[], bool] | None = None,
-                 light_baseline: bool = False, test_integrity: bool = True):
+                 light_baseline: bool = False, test_integrity: bool = True, keep_history: bool = True):
         self.root = Path(root).resolve()
         # agent.verification_light_baseline: the baseline also at "light" (the cached one, else only the tests of the
         # files about to change unless the whole suite is known to fit), so a light / lean turn tells a regression
@@ -55,7 +55,8 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self.budget = Budget(max_seconds if max_seconds and max_seconds > 0 else DEFAULT_MAX_S[self.level])
         self.python = python or sys.executable
         self.configured_command = configured_command
-        self.history = ProjectHistory.for_project(store_dir, self.root)   # shared by the chats of the project
+        # shared by the chats of the project; keep_history=False (a temporary chat): read, never saved nor shared
+        self.history = ProjectHistory.for_project(store_dir, self.root, keep=keep_history)
         self._own_work_dir = work_dir is None
         self.work_dir = Path(work_dir) if work_dir else Path(tempfile.mkdtemp(prefix="carlegid-verify-"))
         self.executor: Executor = executor or default_executor

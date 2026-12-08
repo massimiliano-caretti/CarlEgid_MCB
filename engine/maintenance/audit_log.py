@@ -6,7 +6,8 @@ with which arguments, with which outcome (ok, error, denied), and who settled it
 (decided_by, S2): "deny rule <rule> (<source>)", "allow rule ...", "ask rule ... -> user", "script callback", "user",
 a grant... (engine/agents/loop/rule_check.audit_label). It makes it always possible to know what CarlEgid did on the
 computer and which automatic decision let it. SEC-2: every row is also linked into a keyed hash chain beside the
-database (audit_chain.py), so a row changed or deleted afterwards is found by the doctor.
+database (audit_chain.py), so a row changed or deleted afterwards is found by the doctor. A temporary chat's rows are
+not chained: they are removed with the chat (docs/TEMPORARY_CHAT.md).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import logging
 from typing import Any
 
 from engine.core.ids import new_id, utc_now_iso
+from engine.core.temporary_scope import keeps_nothing
 from engine.storage.database import Database
 
 logger = logging.getLogger(__name__)
@@ -65,6 +67,8 @@ class AuditLog:
                 tuple(row[name] for name in ("id", "created_at", "user_id", "conversation_id", "agent", "tool",
                                              "arguments", "outcome", "summary", "decided_by")),
             )
+        if keeps_nothing():                            # a temporary chat's row goes with the chat (removal.delete_rows):
+            return                                     # a chain line would name a removed row (audit_chain.verify)
         try:                                           # SEC-2: the row linked into the tamper-evident chain
             from engine.maintenance.audit_chain import link
             link(self._db, row)

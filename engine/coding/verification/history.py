@@ -6,7 +6,8 @@ Per-project memory of the verification: measured durations and cached baselines.
   baselines   pre-existing test outcomes keyed by a content hash of the source and test files: the
               baseline of an unchanged project is never run twice
 
-Stored as JSON in <data>/verification/history/<hash of the project path>.json (in memory when no folder).
+Stored as JSON in <data>/verification/history/<hash of the project path>.json (in memory when no folder; a temporary
+chat's turn reads it and keeps its own measurements in memory only).
 
 One instance per project file (`ProjectHistory.for_project`): two chats verifying the same project update the same
 object, so neither save drops the other's measurements (before, each session had its own copy and the last save won).
@@ -87,10 +88,17 @@ class ProjectHistory:
     _shared_guard = threading.Lock()
 
     @classmethod
-    def for_project(cls, store_dir: Path | None, root: Path) -> "ProjectHistory":
-        """The history every session of this project shares (a private in-memory one without a store folder)."""
+    def for_project(cls, store_dir: Path | None, root: Path, keep: bool = True) -> "ProjectHistory":
+        """
+        The history every session of this project shares (a private in-memory one without a store folder). keep=False
+        (a temporary chat's turn): a private copy of the project's file, read once and never saved.
+        """
         if not store_dir:
             return cls(store_dir, root)
+        if not keep:
+            history = cls(store_dir, root)
+            history._path = None                      # save() and save_async() write nothing
+            return history
         key = str(_history_file(store_dir, root))
         with cls._shared_guard:
             history = cls._shared.get(key)

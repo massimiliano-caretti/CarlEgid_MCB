@@ -85,6 +85,9 @@ forgotten through the API and its copies stay there.
 | a tool called from outside a turn (the painted edit, a canvas export, the Media studio) | runs in the chat's scope like its turns (`invoke_tool`) |
 | artifacts | the fallbacks after the turn (an artifact made from the answer, a change of the open one) do not run |
 | the prompt dump (`CARLEGID_DUMP_PROMPTS`) | skipped |
+| the open project (and its `/add-dir` folders) | changed as in any chat, even inside the system temp folder (a project there is allowed; a file the turn creates there is in the manifest); a project inside the data folder stays refused |
+| a coding turn's verification | its work folder is the chat's `tmp/verification`; the project's measured history is read, never saved |
+| the audit log | the rows of its tool calls are kept while it lives and removed with it; they are not chained (`audit/chain.jsonl`), and the doctor's chain check leaves them out |
 | any other file write in the data folder or the system temp folder | refused (PermissionError) |
 | SQLite writes outside the chat's own tables (memories, calendar, contacts, skills, sessions, meta...) | inside a tool: refused (`TemporaryChatRefused`, the table named in the log), the tool says so; the turn's own bookkeeping (a memory's use counter, a session's last-seen time): skipped, the turn goes on; connections opened during the turn get a write authorizer |
 | tools that keep data beyond the chat (calendar, contacts, reminders, scheduled tasks, memories, skills, artifacts, project memory, packages, servers) | not offered, and refused with a reason the model tells the person |

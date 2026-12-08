@@ -5,6 +5,9 @@ in engine.core so every layer can ask it; the layout, the guard and the removal 
 
     current() / active()   the layout of the running temporary chat (root, tmp_dir, conversation_id), or None / False
     keeps_nothing()        True while a temporary chat runs: memories, measures and traces are not written
+    open_projects(folders) the project folders the turn has open (its project, its /add-dir folders), set by the turn's
+    projects()             preparation: the write guard lets the turn change them even inside the system's temporary
+                           folder, as anywhere else (engine/coding/workspace/project.py allows a project there)
     subprocess_env()       TMPDIR / TEMP / TMP for a program started now ({} outside a temporary chat)
     running_tool()         around a tool's run(): a write it may not make fails the tool (outside a tool it is skipped);
                            it yields the notes the run left with tell(), which the caller adds to the tool's result
@@ -27,6 +30,7 @@ from typing import Any, Iterator
 _CURRENT: ContextVar[Any] = ContextVar("carlegid_temporary_chat", default=None)
 _TOOL: ContextVar[str] = ContextVar("carlegid_temporary_chat_tool", default="")
 _NOTES: ContextVar["list[str] | None"] = ContextVar("carlegid_temporary_chat_notes", default=None)
+_PROJECTS: ContextVar[tuple[str, ...]] = ContextVar("carlegid_temporary_chat_projects", default=())
 
 
 class Lease:
@@ -70,6 +74,17 @@ def keeps_nothing() -> bool:
     return current() is not None
 
 
+def open_projects(folders) -> None:
+    """The project folders the running temporary turn has open (None entries skipped); nothing outside one."""
+    if current() is not None:
+        _PROJECTS.set(tuple(str(folder) for folder in folders if folder))
+
+
+def projects() -> tuple[str, ...]:
+    """The project folders the running temporary turn has open (() outside one, and until its preparation sets them)."""
+    return _PROJECTS.get() if current() is not None else ()
+
+
 def tool_running() -> str:
     """The tool whose run() is executing now ("" outside a tool): its refused writes fail the tool, which says so."""
     return _TOOL.get()
@@ -97,14 +112,15 @@ def tell(text: str) -> None:
     logging.getLogger(__name__).warning("Temporary chat: %s", text)
 
 
-def enter(layout: Any) -> tuple[Token, Token, Lease]:
+def enter(layout: Any) -> tuple[Token, Token, Token, Lease]:
     turn_end = Lease()
-    return _CURRENT.set(layout), _TURN_END.set(turn_end), turn_end
+    return _CURRENT.set(layout), _TURN_END.set(turn_end), _PROJECTS.set(()), turn_end
 
 
-def leave(entered: tuple[Token, Token, Lease]) -> None:
-    current_token, turn_token, turn_end = entered
+def leave(entered: tuple[Token, Token, Token, Lease]) -> None:
+    current_token, turn_token, projects_token, turn_end = entered
     turn_end.close()                                   # the threads it started with no task of their own end here
+    _PROJECTS.reset(projects_token)
     _TURN_END.reset(turn_token)
     _CURRENT.reset(current_token)
 
