@@ -7,6 +7,31 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0634 - 2026-12-08
+- New tool `separate_audio`: splits a song into vocals and instrumental (BS-RoFormer) or into vocals, drums, bass
+  and other (htdemucs), on the GPU when it is free, otherwise on the CPU, with the network off. The model weights'
+  licence is unclear: CarlEgid says so the first time, and it is for personal use. The music agent's stems and
+  karaoke and the Media studio use the same tool.
+- Granite-Docling v2 can read hard documents: tables come out as tables, formulas as LaTeX, two columns in the right
+  order, scans with far fewer errors than Tesseract. Off by default (`knowledge.granite_docling`): it is slow on the
+  CPU (minutes per page), fast on a GPU with 3 GB free.
+- Parakeet-TDT-0.6B-v3 can transcribe speech instead of faster-whisper (`speech.stt_parakeet: off | fast | accurate
+  | both`, off by default). On Italian test clips it made as few errors as faster-whisper large-v3 (8 words in 100,
+  against 18 for small) and was about 14 times faster than large-v3 on the CPU.
+- Document search can reorder its results with Qwen3-Reranker through CarlEgid's own llama-server: in a test of 35
+  questions the right passage came first more often (MRR 0.897 -> 0.983). On the CPU it takes about 1.5 s a passage,
+  so `knowledge.reranker: auto` uses it only when `knowledge.reranker_gpu_layers` is not 0;
+  `knowledge.reranker: llamacpp` uses it on the CPU too. Searches are as fast as before by default.
+- The cache cleanup page offers the reranker's log; the last leftover message about the persons' free time is gone.
+- Action: `requirements/media.txt` is new: the audio separation and Granite-Docling run in the optional environment
+  `carlegid_media`. Create it with `~/miniforge3/envs/chatbot_agent/bin/python -m venv --system-site-packages
+  ~/miniforge3/envs/carlegid_media`, then `~/miniforge3/envs/carlegid_media/bin/python -m pip install -r
+  requirements/media.txt` (docs/INSTALL.md, "Optional: the media environment").
+- Action: the models are never downloaded by CarlEgid. Put them in the models folder (`paths.models_dir`):
+  `BS-RoFormer-vocals` and `htdemucs` for the separation, `granite-docling-v2-500m`, `parakeet-tdt-0.6b-v3`
+  (it runs in the `carlegid_vllm` environment), `Qwen3-Reranker-0.6B` (the GGUF
+  ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF). docs/manual/capabilities.md lists each one.
+
 ## G:001.0633 - 2026-12-08
 - First part of the engine selector, still switched off (`engines.selector: false` in Settings): CarlEgid now knows
   which engines can serve the same model (Ollama, llama.cpp, colibrì, vLLM), can start and stop the colibrì and vLLM
