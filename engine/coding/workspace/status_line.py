@@ -26,10 +26,9 @@ import re
 import shlex
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+from engine.core.service_views import ConversationStorage
 
 EVENT = "status_line"
 DEFAULT_TIMEOUT_S = 3.0
@@ -101,7 +100,7 @@ def status_input(conversation: dict, folder: Path | None, branch: str, client: d
 # Running the script
 # --------------------------------------------------------------------------- #
 
-async def _run(services: "EngineServices", conversation: dict, command: str, client: dict) -> dict:
+async def _run(services: ConversationStorage, conversation: dict, command: str, client: dict) -> dict:
     from engine.coding.strategies.review_targets import current_branch
     from engine.coding.workspace import hook_protocol
     from engine.coding.workspace.hook_events import unattended_context
@@ -126,7 +125,7 @@ async def _run(services: "EngineServices", conversation: dict, command: str, cli
     return {"configured": True, "text": text, "error": error}
 
 
-async def status_line(services: "EngineServices", conversation: dict | None, owner: bool, client: dict) -> dict:
+async def status_line(services: ConversationStorage, conversation: dict | None, owner: bool, client: dict) -> dict:
     """{configured, text, error}: the script's first line for the chat (configured False: nothing to show)."""
     command = command_of(services.settings)
     if not command or not owner or conversation is None:

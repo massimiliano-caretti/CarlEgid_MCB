@@ -38,14 +38,14 @@ from engine.api.dependencies import get_chat_runner, get_services, owned_convers
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.integrations import editor_review as review
-from engine.app.container import EngineServices
 from engine.api.contracts.editor import (
     Accepted, Changes, Completion, CompletionStatus, ContextSaved, CurrentContext, Diagnostics, EditorCapabilities,
     Evidence, Rejected, Review,
 )
 from engine.api.contracts.conversations import RestoredFiles
 from engine.api.contracts import typed
-from engine.core.service_views import ChatAgenda, ChatWorkspace, ConversationStorage, EditorAccess, EditorWork, SettingsView
+from engine.core.service_views import (ChatAgenda, ChatModels, ChatWorkspace, ConversationStorage, EditorAccess,
+    EditorWork, SettingsView)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/editor", tags=["editor"])
@@ -185,7 +185,7 @@ async def undo_turn(conversation_id: str, body: UndoBody, access: Access = Depen
 
 @router.post("/review-diff", **typed(Review))
 async def review_diff(body: ReviewDiffBody, access: Access = Depends(require_owner),
-                      services: EngineServices = Depends(get_services)):
+                      services: ChatModels = Depends(get_services)):
     """
     "Review my diff": the uncommitted changes of the project reviewed by the independent reviewer (findings). With a
     target, a ref or reviewers: the review panel (several reviewers, findings re-checked and ranked, a fix message each).

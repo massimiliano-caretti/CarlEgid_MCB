@@ -46,7 +46,7 @@ from typing import TYPE_CHECKING, Any
 from engine.core.i18n import mark, msg
 from engine.assistant.scheduler import loops
 from engine.assistant.scheduler.loops import KIND, LoopError
-from engine.core.service_views import Scheduling, SettingsView
+from engine.core.service_views import Scheduling, SettingsView, ToolTurn
 
 if TYPE_CHECKING:
     from engine.assistant.scheduler.scheduler_service import RunningJob, SchedulerService
@@ -392,7 +392,8 @@ async def run_tests_check(target: str, context, timeout_s: float) -> dict[str, A
             "output": output[-CHECK_OUTPUT_CHARS:]}
 
 
-async def run_check(services, conversation: dict, user_id: str | None, restricted: bool, check: dict) -> dict[str, Any]:
+async def run_check(services: ToolTurn, conversation: dict, user_id: str | None, restricted: bool,
+                    check: dict) -> dict[str, Any]:
     """One verification of the goal's condition: {"status": passed | failed | not_run, "exit_code", "detail", "output"}."""
     from engine.agents.recipes.runner import check_context, run_command
 

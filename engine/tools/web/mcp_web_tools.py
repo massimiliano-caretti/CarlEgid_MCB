@@ -53,7 +53,7 @@ class FindMcpServersTool(Tool):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.integrations import mcp_registry
 
-        services: SettingsView = context.services      # only the settings (engine/core/service_views.py)
+        services: SettingsView = context.services      # only the settings (engine/core/service_views)
         settings = services.settings
         off = _off(settings)
         if off:
@@ -112,7 +112,7 @@ class AddMcpServerTool(Tool):
         """The plan, read before the permission dialog (the loop calls it when present); "" = fine."""
         from engine.integrations import mcp_install, mcp_registry
 
-        services: SettingsView = context.services      # only the settings (engine/core/service_views.py)
+        services: SettingsView = context.services      # only the settings (engine/core/service_views)
         settings = services.settings
         off = _off(settings)
         if off:

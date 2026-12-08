@@ -40,7 +40,6 @@ from engine.agents.custom.turn import library_of
 from engine.api.dependencies import current_user_id, get_access, get_chat_runner, get_services, owned_conversation, require_owner
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
-from engine.app.container import EngineServices
 from engine.api.contracts.library import (
     AgentEvalHistory, AgentEvalStarted, AgentEvalState, AgentImported, RecipeFile, RecipeStarted, RecipeValidation,
     SavedPrompt, SavedPromptDetail,
@@ -49,7 +48,7 @@ from engine.api.contracts.records import Deleted
 from engine.api.contracts.system import Agents
 from engine.api.contracts import typed
 from engine.core.service_views import AgentCatalogue, ChatAgenda, ChatAgents, ChatMemory, ConversationStorage, \
-    SettingsView, ToolCatalogue, ToolTurn
+    SettingsView, ToolCatalogue, ToolJobs, ToolTurn
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -302,7 +301,7 @@ async def validate_recipe(body: RecipeBody, services: ToolCatalogue = Depends(ge
 
 @router.post("/recipes/run")
 async def run_recipe_stream(body: RecipeBody, access: Access = Depends(get_access),
-                            services: EngineServices = Depends(get_services), runner=Depends(get_chat_runner)):
+                            services: ToolTurn = Depends(get_services), runner=Depends(get_chat_runner)):
     """The recipe run as a stream of chat events (the CLI: carlegid run --recipe)."""
     from engine.agents.recipes.runner import run_recipe
 
@@ -317,7 +316,7 @@ async def run_recipe_stream(body: RecipeBody, access: Access = Depends(get_acces
 
 @router.post("/recipes/start", **typed(RecipeStarted))
 async def start_recipe(body: RecipeBody, access: Access = Depends(get_access),
-                       services: EngineServices = Depends(get_services), runner=Depends(get_chat_runner)):
+                       services: ToolJobs = Depends(get_services), runner=Depends(get_chat_runner)):
     """The recipe run in the background (web UI): the chat opens and follows its turns."""
     from engine.agents.recipes.runner import run_recipe
 

@@ -31,13 +31,12 @@ from engine.api.dependencies import current_user_id, get_chat_runner, get_servic
 from engine.api.routes.files.images import english_prompt
 from engine.core import stream_events
 from engine.core.i18n import localization_fields, msg
-from engine.app.container import EngineServices
 from engine.api.contracts import typed
 from engine.api.contracts.media_jobs import VideoJob
 from engine.tools.framework.base import ToolContext
 from engine.tools.media.video_editing import AUDIO_MODES, VideoEditingError, ffmpeg_available
 from engine.tools.media.video import MAX_EXTENSIONS, add_soundtrack, extend_video_chain, soundtrack_for_result
-from engine.core.service_views import ConversationStorage, ModelJobs, Scheduling
+from engine.core.service_views import ConversationStorage, MediaJobs, ModelJobs, Scheduling
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +119,7 @@ def _notify_job(services: Scheduling, job: dict, conversation: dict) -> None:
         logger.warning("Video job notification not saved: %s", exc)
 
 
-def _start_job(services: EngineServices, conversation: dict, user_id: str | None, kind: str, work,
+def _start_job(services: MediaJobs, conversation: dict, user_id: str | None, kind: str, work,
                spec: dict | None = None, job_id: str | None = None) -> dict[str, Any]:
     """
     Runs `work(context, job)` in the background; it returns (files, text of the user message, source attachment).
@@ -167,7 +166,7 @@ def _start_job(services: EngineServices, conversation: dict, user_id: str | None
 
 @router.post("/extend", **typed(VideoJob))
 async def extend_video(request: ExtendRequest, user_id: str | None = Depends(current_user_id),
-                       services: EngineServices = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
+                       services: MediaJobs = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
     source, conversation = _source_video(services, request.file_id, user_id, runner)
     instructions = [p.strip()[:MAX_PROMPT_CHARS] for p in request.prompts if p and p.strip()]
     if not instructions:
@@ -218,7 +217,7 @@ def _extend_work(services: ModelJobs, source: dict, spec: dict, done: list[str] 
 
 @router.post("/audio", **typed(VideoJob))
 async def add_audio(request: AudioRequest, user_id: str | None = Depends(current_user_id),
-                    services: EngineServices = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
+                    services: MediaJobs = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
     source, conversation = _source_video(services, request.file_id, user_id, runner)
     mode = _audio_mode(request.audio, request.narration_text)
     if mode == "none":
@@ -243,7 +242,7 @@ def _audio_work(source: dict, spec: dict):
 
 @router.post("/jobs/{job_id}/resume", **typed(VideoJob))
 async def resume_job(job_id: str, user_id: str | None = Depends(current_user_id),
-                     services: EngineServices = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
+                     services: MediaJobs = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
     """
     A job cut by a crash or a shutdown, resumed on the user's click (never by itself: it holds the GPU for minutes).
     An extension continues from its first missing step; a soundtrack starts again.

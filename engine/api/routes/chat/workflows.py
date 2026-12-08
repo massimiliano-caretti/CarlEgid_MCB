@@ -20,9 +20,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from engine.api.contracts import typed
 from engine.api.contracts.chat import Stopped, WorkflowCatalogue, WorkflowResumed, WorkflowRunPage
 from engine.api.dependencies import current_user_id, get_services, owned_conversation, require_owner
-from engine.app.container import EngineServices
 from engine.core.i18n import msg
-from engine.core.service_views import ChatAgenda, ConversationStorage, SettingsView
+from engine.core.service_views import ChatAgenda, ConversationStorage, SettingsView, ToolJobs
 
 router = APIRouter(prefix="/api", tags=["workflows"], dependencies=[Depends(require_owner)])
 
@@ -72,7 +71,7 @@ async def stop_workflow(conversation_id: str, run_id: str, user_id: str | None =
 
 @router.post("/chat/{conversation_id}/workflows/runs/{run_id}/resume", **typed(WorkflowResumed))
 async def resume_workflow(conversation_id: str, run_id: str, user_id: str | None = Depends(current_user_id),
-                          services: EngineServices = Depends(get_services)):
+                          services: ToolJobs = Depends(get_services)):
     from engine.agents.workflows import discovery, starter
     from engine.agents.workflows.definition import WorkflowError
 

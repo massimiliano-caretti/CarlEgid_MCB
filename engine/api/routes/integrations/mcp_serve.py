@@ -47,7 +47,6 @@ from engine.api.dependencies import get_services, owned_conversation, require_ow
 from engine.security.auth.access_policy import Access
 from engine.core import stream_events
 from engine.integrations import mcp_server
-from engine.app.container import EngineServices
 from engine.tools.framework.base import ToolResult
 from engine.api.contracts.system import Cancelled, McpKey, McpOAuthAnswer, McpOAuthDecision, McpOAuthGrants, \
     McpOAuthRequest, McpOAuthToken, McpPrompt, McpPrompts, McpResourceContents, McpResources, McpTools
@@ -197,7 +196,7 @@ async def cancel_call(body: CancelBody, access: Access = Depends(require_owner),
 
 @router.post("/call")
 async def call_tool(body: CallBody, access: Access = Depends(require_owner),
-                    services: EngineServices = Depends(get_services)):
+                    services: service_views.McpCall = Depends(get_services)):
     conversation = owned_conversation(services, body.conversation_id, access.user_id)
     queue: asyncio.Queue = asyncio.Queue()
 

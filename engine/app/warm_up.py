@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Awaitable, Callable
 
 from engine.agents.loop.agent_loop import required_context
 from engine.llm.catalogue.model_router import AUTO_MODEL
-from engine.core.service_views import ModelTools, SettingsView
+from engine.core.service_views import ModelAccess, ModelTools, Scheduling, SettingsView
 
 if TYPE_CHECKING:
     from engine.app.container import EngineServices
@@ -236,7 +236,7 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         await asyncio.to_thread(freeze_heap)
 
 
-async def resumable_runs(services: "EngineServices") -> str:
+async def resumable_runs(services: Scheduling) -> str:
     """The interrupted fine-tuning runs offered once (nothing with the "finetuning" feature off)."""
     import importlib
 
@@ -249,7 +249,7 @@ async def resumable_runs(services: "EngineServices") -> str:
     return await module.offer_resumable(services)
 
 
-def idle_only(services: "EngineServices", model: str, job: Callable[[], Awaitable]) -> Callable[[], Awaitable[None]]:
+def idle_only(services: ModelAccess, model: str, job: Callable[[], Awaitable]) -> Callable[[], Awaitable[None]]:
     """A background job that runs only when CarlEgid is idle and `model` does not evict the loaded one."""
     async def run() -> None:
         residency = getattr(services, "residency", None)

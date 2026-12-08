@@ -30,7 +30,6 @@ from engine.core.i18n import msg
 from engine.core.service_views import ConversationStorage, SettingsView, ToolTurn
 
 if TYPE_CHECKING:
-    from engine.app.container import EngineServices
     from engine.tools.framework.base import ToolContext
 
 logger = logging.getLogger(__name__)
@@ -210,7 +209,7 @@ async def run_unattended(services: ConversationStorage, context: "ToolContext", 
         return EventResult()
 
 
-def unattended_context(services: "EngineServices", conversation: dict, owner: bool) -> "ToolContext":
+def unattended_context(services: ConversationStorage, conversation: dict, owner: bool) -> "ToolContext":
     """A tool context for the hooks of a chat outside a turn (delete, /compact): its code folder, no stream."""
     from engine.tools.framework.base import ToolContext
 
@@ -234,7 +233,7 @@ def notify(services: ConversationStorage, context: "ToolContext", message: str, 
     task.add_done_callback(_BACKGROUND.discard)
 
 
-async def outside_turn(services: "EngineServices", conversation: dict, owner: bool, event: str,
+async def outside_turn(services: ConversationStorage, conversation: dict, owner: bool, event: str,
                        data: dict[str, Any] | None = None) -> None:
     """session_end (the chat is deleted) or pre_compact of /compact: the chat's approved hooks, no turn running."""
     if owner:

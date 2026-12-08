@@ -1,15 +1,6 @@
 {
- "agents/chat": 2,
+ "agents/chat": 1,
  "agents/loop": 1,
- "agents/recipes": 1,
- "agents/runs": 1,
- "agents/workflows": 1,
- "api/routes": 10,
  "app": 3,
- "assistant": 1,
- "assistant/scheduler": 2,
- "coding/strategies": 2,
- "coding/workspace": 2,
- "integrations": 1,
- "integrations/forge": 1
+ "assistant/scheduler": 1
 }

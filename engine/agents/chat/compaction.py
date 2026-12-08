@@ -16,13 +16,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING
-
 from engine.core.i18n import msg
-from engine.core.service_views import ModelAccess
-
-if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+from engine.core.service_views import ChatContext, ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +42,7 @@ async def main_model(services: ModelAccess, conversation: dict, history: list[di
     return services.settings.ollama.default_model
 
 
-async def compact_chat(services: "EngineServices", conversation: dict, owner: bool = False) -> dict:
+async def compact_chat(services: ChatContext, conversation: dict, owner: bool = False) -> dict:
     """
     Compacts the chat now. The result for the interface: compacted (bool), summary (the current summary, also when
     nothing changed), folded (messages folded now), model, message (a localizable notice to show). owner: the

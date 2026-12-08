@@ -25,10 +25,9 @@ from engine.agents.runs import user_terminal
 from engine.api.contracts import typed
 from engine.api.contracts.chat import Stopped, TerminalState
 from engine.api.dependencies import get_services, owned_conversation, require_owner
-from engine.app.container import EngineServices
 from engine.core import stream_events
 from engine.security.auth.access_policy import Access
-from engine.core.service_views import ChatProcesses, ChatWorkspace
+from engine.core.service_views import ChatProcesses, ChatWorkspace, ToolTurn
 
 router = APIRouter(prefix="/api", tags=["terminal"])
 FORWARDED_EVENTS = {"permission_request", "permission_resolved", "status"}
@@ -64,7 +63,7 @@ async def terminal_stream(conversation_id: str, request: Request, access: Access
 
 @router.post("/chat/{conversation_id}/terminal/run")
 async def terminal_run(conversation_id: str, body: TerminalRunBody, access: Access = Depends(require_owner),
-                       services: EngineServices = Depends(get_services)):
+                       services: ToolTurn = Depends(get_services)):
     conversation = owned_conversation(services, conversation_id, access.user_id)
     queue: asyncio.Queue = asyncio.Queue()
     asked: set[str] = set()                              # this command's dialogs (never the chat turn's own)

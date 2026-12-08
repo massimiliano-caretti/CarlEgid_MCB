@@ -34,7 +34,7 @@ from typing import Any
 
 from engine.coding.strategies.review_on_demand import ReviewOnDemandError, _finding_row, project_for
 from engine.llm.residency.parallel_slot import server_slots   # moved there: the parallel-slot lane uses it too
-from engine.core.service_views import ModelAccess, SettingsView
+from engine.core.service_views import ChatModels, ModelAccess, SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -238,7 +238,7 @@ def fenced_inputs(target) -> tuple[str, str]:
     return request_text(target, label), fence_external(diff, label)
 
 
-async def review_panel(services, conversation_id: str | None, path: str | None, user_id: str | None, *,
+async def review_panel(services: ChatModels, conversation_id: str | None, path: str | None, user_id: str | None, *,
                        target_kind: str | None = None, ref: str | None = None, base: str | None = None,
                        reviewers: list[str] | None = None, max_seconds: float | None = None,
                        session_factory=None, fence_untrusted: bool = False, hold_queue: bool = True,

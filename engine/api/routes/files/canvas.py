@@ -12,9 +12,8 @@ from engine.api.contracts import typed
 from engine.api.contracts.canvas import CanvasDocument, CanvasListItem, CanvasVersion
 from engine.api.dependencies import current_user_id, get_services, owned_conversation
 from engine.core.i18n import msg
-from engine.app.container import EngineServices
 from engine.storage.canvas_store import AUTHOR_ASSISTANT, AUTHOR_USER
-from engine.core.service_views import ChatModels, ConversationStorage
+from engine.core.service_views import ChatModels, ConversationStorage, ToolTurn
 
 router = APIRouter(prefix="/api/canvas", tags=["canvas"])
 
@@ -103,7 +102,7 @@ async def transform(document_id: str, body: TransformBody, user_id: str | None =
 
 @router.get("/{document_id}/export")
 async def export(document_id: str, format: str = "docx", user_id: str | None = Depends(current_user_id),
-                 services: EngineServices = Depends(get_services)):
+                 services: ToolTurn = Depends(get_services)):
     document = owned_document(services, document_id, user_id)
     if format not in EXPORT_FORMATS:
         raise HTTPException(status_code=400, detail=msg("Unsupported format"))

@@ -12,13 +12,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from engine.core.i18n import msg
-from engine.core.service_views import ModelAccess
-
-if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+from engine.core.service_views import ModelAccess, ToolTurn
 
 CONTEXT_BEFORE_CHARS = 1500
 CONTEXT_AFTER_CHARS = 800
@@ -75,7 +72,7 @@ async def transform_selection(services: ModelAccess, document: dict[str, Any], s
     return content[:start] + leading + rewritten + trailing + content[end:]
 
 
-async def export_document(services: "EngineServices", document: dict[str, Any], fmt: str) -> Path:
+async def export_document(services: ToolTurn, document: dict[str, Any], fmt: str) -> Path:
     """Creates the file in the conversation workspace and returns its path."""
     from engine.agents.loop.invoke import ORIGIN_API, invoke_tool
     from engine.tools.framework.base import ToolContext

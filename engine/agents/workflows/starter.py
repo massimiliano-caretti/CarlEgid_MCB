@@ -29,7 +29,7 @@ from engine.agents.workflows import state as run_state
 from engine.agents.workflows.definition import Workflow, WorkflowError
 from engine.agents.workflows.runner import AgentResult, WorkflowRunner
 from engine.core.ids import new_id
-from engine.core.service_views import BackgroundWork, Scheduling
+from engine.core.service_views import BackgroundWork, Scheduling, ToolTurn
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +142,7 @@ def command_work(context: Any):
     """command(command) of the runner: a screened command in the chat's sandbox (the recipes' checks)."""
     from engine.agents.recipes.runner import NOT_RUN, PASSED, check_context, run_command
 
-    services = context.services
+    services: ToolTurn = context.services
 
     async def run(command: str):
         conversation = services.conversations.get_conversation(context.conversation_id) or {
@@ -280,7 +280,7 @@ async def resume(context: Any, workflow: Workflow, state: run_state.RunState, ag
     return await start(context, workflow, resume=state, agent=agent)
 
 
-def context_of(services: Any, conversation: dict, state: run_state.RunState):
+def context_of(services: ToolTurn, conversation: dict, state: run_state.RunState):
     """A chat context rebuilt from a run's saved facts (a resume from the run page, outside any turn)."""
     from engine.agents.delegation.turn import from_chat
     from engine.tools.framework.base import ToolContext
