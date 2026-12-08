@@ -15,6 +15,13 @@ transcriptions; "accurate" (speech.stt_model_accurate, e.g. large-v3) is loaded 
 use, so at most one large model stays in memory. Every run on at least MIN_MEASURED_SECONDS of audio records its
 real-time factor (seconds of work per second of audio) in data/stt_speed.json (SpeedLog): the transcription tools
 estimate the duration of the next job from it (engine/assistant/speech/transcription_quality.py).
+
+Optional second engine: NVIDIA Parakeet-TDT-0.6B-v3 (speech.stt_parakeet: off | fast | accurate | both, off by
+default; engine/assistant/speech/parakeet_worker.py, a worker in the carlegid_vllm environment). For the qualities it
+is chosen for, it transcribes when it is usable here (environment, helper and model folder present) and the language
+asked is one of its 25 (it detects the spoken one by itself); model_name() then names it. Any failure falls back to
+faster-whisper for that request (a warning the first time, debug lines after); after GIVE_UP_AFTER failures in a row it
+is left aside until the engine restarts.
 """
 
 from __future__ import annotations
@@ -25,10 +32,12 @@ import logging
 import os
 import threading
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
+from engine.assistant.speech import parakeet_worker
 from engine.core.platform import processes
 from engine.core.platform import os_support
 from engine.core.settings import SpeechSettings
@@ -50,6 +59,9 @@ SAMPLE_RATE = 16000
 FAST = "fast"
 ACCURATE = "accurate"
 QUALITIES = (FAST, ACCURATE)
+WHISPER, PARAKEET = "whisper", "parakeet"
+PARAKEET_BOTH = "both"
+GIVE_UP_AFTER = 3                    # Parakeet failures in a row before faster-whisper takes over for good
 
 MIN_MEASURED_SECONDS = 20.0          # shorter clips are dominated by fixed costs: not recorded
 SPEED_SMOOTHING = 0.3                # weight of a new measurement in the stored factor
@@ -57,7 +69,7 @@ SMALL_MODEL_WORDS = ("tiny", "base", "small")
 
 # Real-time factors used before this machine has measured a model (CPU int8, conservative): seconds of work per
 # second of audio. A GPU is much faster, so these overestimate there until the first measurement replaces them.
-DEFAULT_REAL_TIME_FACTORS = (("tiny", 0.08), ("base", 0.12), ("small", 0.25), ("distil", 0.6), ("medium", 0.6),
+DEFAULT_REAL_TIME_FACTORS = (("parakeet", 0.3), ("tiny", 0.08), ("base", 0.12), ("small", 0.25), ("distil", 0.6), ("medium", 0.6),
                              ("turbo", 0.6), ("large", 1.2))
 FALLBACK_REAL_TIME_FACTOR = 1.2
 
@@ -91,6 +103,32 @@ def _decode_with_pyav(audio_bytes: bytes) -> np.ndarray:
 def default_real_time_factor(model: str) -> float:
     name = model.lower()
     return next((factor for word, factor in DEFAULT_REAL_TIME_FACTORS if word in name), FALLBACK_REAL_TIME_FACTOR)
+
+
+@dataclass
+class TimedWord:
+    start: float
+    end: float
+    word: str
+
+
+@dataclass
+class TimedSegment:
+    """A Parakeet segment in the shape of a faster-whisper one (start, end, text, words)."""
+    start: float
+    end: float
+    text: str
+    words: list[TimedWord] = field(default_factory=list)
+
+
+def parakeet_segments(found: list) -> list[TimedSegment]:
+    segments = []
+    for item in found:
+        words = [TimedWord(float(w[0]), float(w[1]), " " + str(w[2]).strip()) for w in item.get("words") or []
+                 if len(w) == 3 and str(w[2]).strip()]
+        segments.append(TimedSegment(float(item.get("start") or 0.0), float(item.get("end") or 0.0),
+                                     " " + str(item.get("text") or "").strip(), words))
+    return segments
 
 
 def is_large_model(model: str) -> bool:
@@ -174,23 +212,93 @@ class SpeechToText:
         self._fast_used = 0.0
         self._fast_timer: threading.Timer | None = None
         self.speed = SpeedLog(speed_file)
+        self._parakeet: parakeet_worker.ParakeetWorker | None = None
+        self._parakeet_failures = 0
+        self._parakeet_warned: set[str] = set()      # what was already logged as a warning (once each)
 
     # -- models ---------------------------------------------------------------------------------------------------
 
-    def model_name(self, quality: str = FAST) -> str:
+    def _whisper_name(self, quality: str = FAST) -> str:
         if quality == ACCURATE:
             return str(getattr(self._settings, "stt_model_accurate", "") or "").strip()
         return str(getattr(self._settings, "stt_model_fast", "") or "").strip() or self._settings.stt_model
+
+    def model_name(self, quality: str = FAST) -> str:
+        """The model a transcription of this quality runs on: Parakeet's name when it is chosen and usable."""
+        return parakeet_worker.LABEL if self.engine(quality) == PARAKEET else self._whisper_name(quality)
+
+    # -- Parakeet (optional engine) -------------------------------------------------------------------------------
+
+    def parakeet_wanted(self, quality: str = FAST) -> bool:
+        choice = str(getattr(self._settings, "stt_parakeet", "off") or "off").strip().lower()
+        return choice == PARAKEET_BOTH or choice == quality
+
+    def parakeet_worker(self) -> parakeet_worker.ParakeetWorker:
+        if self._parakeet is None:
+            from engine.core.settings import resolve_executable
+
+            python = str(getattr(self._settings, "parakeet_python", "") or "").strip()
+            folder = str(getattr(self._settings, "parakeet_model", "") or "").strip()
+            self._parakeet = parakeet_worker.ParakeetWorker(
+                resolve_executable(python) if python else parakeet_worker.PYTHON,
+                Path(folder).expanduser() if folder else parakeet_worker.MODEL_DIR,
+                idle_s=self._fast_idle_s(), device=str(getattr(self._settings, "parakeet_device", "auto") or "auto"))
+        return self._parakeet
+
+    def engine(self, quality: str = FAST) -> str:
+        """whisper | parakeet: Parakeet when it is chosen for this quality, usable here and not given up on."""
+        if not self.parakeet_wanted(quality) or self._parakeet_failures >= GIVE_UP_AFTER:
+            return WHISPER
+        reason = self.parakeet_worker().missing()
+        if reason:
+            self._warn_once(f"missing:{reason}", "Parakeet is chosen for speech recognition but is not usable here "
+                            "(%s missing): faster-whisper is used", reason)
+            return WHISPER
+        return PARAKEET
+
+    def _warn_once(self, key: str, message: str, *args) -> None:
+        if key in self._parakeet_warned:
+            logger.debug(message, *args)
+        else:
+            self._parakeet_warned.add(key)
+            logger.warning(message, *args)
+
+    def parakeet_running(self) -> int:
+        return int(self._parakeet is not None and self._parakeet.running)
+
+    def release_parakeet(self) -> int:
+        """Stops the Parakeet worker unless it is transcribing (Settings > release)."""
+        return self._parakeet.release() if self._parakeet is not None else 0
+
+    def _run_parakeet(self, samples: np.ndarray, quality: str) -> list:
+        started = time.monotonic()
+        found = parakeet_segments(self.parakeet_worker().transcribe(samples))
+        self._parakeet_failures = 0
+        self.speed.record(self.speed_key(quality), samples.size / SAMPLE_RATE, time.monotonic() - started)
+        return found
+
+    def _parakeet_failed(self, exc: Exception) -> None:
+        self._parakeet_failures += 1
+        self._warn_once("failed", "Parakeet speech recognition failed, faster-whisper is used instead: %s", exc)
+        if self._parakeet_failures == GIVE_UP_AFTER:
+            logger.warning("Parakeet failed %d times in a row: faster-whisper until the engine restarts",
+                           GIVE_UP_AFTER)
 
     def model_available(self, quality: str = FAST) -> bool:
         """
         The fast model is always usable (downloaded once after the user's OK when missing: fast_model_on_disk); the
         accurate one only when it is on disk.
         """
-        if quality != ACCURATE:
+        if quality != ACCURATE or self.engine(ACCURATE) == PARAKEET:
             return True
-        name = self.model_name(ACCURATE)
-        return bool(name) and (name == self.model_name(FAST) or local_model_path(name) is not None)
+        return self._whisper_accurate_available()
+
+    def _whisper_accurate_available(self) -> bool:
+        name = self._whisper_name(ACCURATE)
+        return bool(name) and (name == self._whisper_name(FAST) or local_model_path(name) is not None)
+
+    def _whisper_uses_fast(self, quality: str) -> bool:
+        return not (quality == ACCURATE and self._whisper_name(ACCURATE) not in ("", self._whisper_name(FAST)))
 
     def uses_fast_model(self, quality: str = FAST) -> bool:
         """True when a transcription of this quality runs on the fast model (the accurate one is a different model)."""
@@ -198,7 +306,9 @@ class SpeechToText:
 
     def fast_model_on_disk(self) -> bool:
         """The fast model is on this computer (a model folder or the Hugging Face cache): no download needed."""
-        return self._model is not None or local_model_path(self.model_name(FAST)) is not None
+        if self.engine(FAST) == PARAKEET:
+            return True
+        return self._model is not None or local_model_path(self._whisper_name(FAST)) is not None
 
     def download_fast_model(self) -> str:
         """
@@ -207,12 +317,17 @@ class SpeechToText:
         """
         from faster_whisper import download_model
 
-        name = self.model_name(FAST)
+        name = self._whisper_name(FAST)
         logger.info("Downloading the speech recognition model '%s' (allowed by the user)", name)
         return str(download_model(name))
 
     def speed_key(self, quality: str = FAST) -> str:
-        return f"{self.model_name(quality)}|{self._settings.stt_device}|{self._settings.stt_compute_type}"
+        if self.engine(quality) == PARAKEET:
+            return f"{parakeet_worker.LABEL}|{getattr(self._settings, 'parakeet_device', 'auto') or 'auto'}"
+        return self._whisper_speed_key(quality)
+
+    def _whisper_speed_key(self, quality: str) -> str:
+        return f"{self._whisper_name(quality)}|{self._settings.stt_device}|{self._settings.stt_compute_type}"
 
     def real_time_factor(self, quality: str = FAST) -> tuple[float, bool]:
         """(seconds of work per second of audio, measured on this machine?)."""
@@ -226,7 +341,7 @@ class SpeechToText:
             if self._model is None:
                 from faster_whisper import WhisperModel
 
-                name = self.model_name(FAST)
+                name = self._whisper_name(FAST)
                 if local_model_path(name) is None:
                     raise SpeechModelMissing(name)          # never downloaded without the user's OK (D80)
                 logger.info("Loading faster-whisper '%s' (%s, local files only)", name, self._settings.stt_device)
@@ -239,8 +354,8 @@ class SpeechToText:
         return self._model
 
     def _load_accurate(self):
-        name = self.model_name(ACCURATE)
-        if not self.model_available(ACCURATE):
+        name = self._whisper_name(ACCURATE)
+        if not self._whisper_accurate_available():
             raise RuntimeError(f"the accurate speech model {name or '(none)'} is not on this computer "
                                "(it is never downloaded)")
         with self._lock:
@@ -248,7 +363,7 @@ class SpeechToText:
             if self._accurate is None:
                 from faster_whisper import WhisperModel
 
-                if self._model is not None and is_large_model(self.model_name(FAST)):
+                if self._model is not None and is_large_model(self._whisper_name(FAST)):
                     self._model = None                     # at most one large model in memory
                 logger.info("Loading faster-whisper '%s' (%s, local files only)", name, self._settings.stt_device)
                 self._accurate = WhisperModel(
@@ -303,7 +418,7 @@ class SpeechToText:
             if self._fast_users or left > 0:
                 self._arm_fast_timer(max(left, 1.0))           # used meanwhile: look again when it may be idle
                 return
-            logger.info("Freeing the fast speech model %s (idle)", self.model_name(FAST))
+            logger.info("Freeing the fast speech model %s (idle)", self._whisper_name(FAST))
             self._model = None
 
     def release_fast(self) -> int:
@@ -316,6 +431,8 @@ class SpeechToText:
 
     def preload(self) -> bool:
         """Loads the fast model ahead of a dictation (the microphone was pressed); True when it is ready."""
+        if self.engine(FAST) == PARAKEET and self.parakeet_worker().warm():
+            return True
         try:
             self._load_model()
         except Exception as exc:                            # not on disk, no faster-whisper: the dictation says so
@@ -331,27 +448,45 @@ class SpeechToText:
         with self._lock:
             self._cancel_idle_timer()
             if self._accurate is not None and not self._accurate_users:
-                logger.info("Freeing the accurate speech model %s (idle)", self.model_name(ACCURATE))
+                logger.info("Freeing the accurate speech model %s (idle)", self._whisper_name(ACCURATE))
                 self._accurate = None
 
     # -- transcription --------------------------------------------------------------------------------------------
 
     def _run(self, audio_bytes: bytes, language: str | None, quality: str, word_timestamps: bool = False) -> list:
-        accurate = not self.uses_fast_model(quality)
+        language = language or self._settings.stt_language or None
+        samples = None
+        if self.engine(quality) == PARAKEET and parakeet_worker.speaks(language):
+            samples = decode_audio(audio_bytes)
+            if samples.size == 0:
+                return []
+            processes.check_cancelled()                     # the turn was stopped while decoding: no model run
+            try:
+                return self._run_parakeet(samples, quality)
+            except parakeet_worker.ParakeetError as exc:
+                self._parakeet_failed(exc)
+            processes.check_cancelled()                     # stopped meanwhile: no second run with faster-whisper
+            if quality == ACCURATE and not self._whisper_accurate_available():
+                quality = FAST                              # the fallback reads with the fast model then
+        return self._run_whisper(audio_bytes, samples, language, quality, word_timestamps)
+
+    def _run_whisper(self, audio_bytes: bytes, samples: np.ndarray | None, language: str | None, quality: str,
+                     word_timestamps: bool) -> list:
+        accurate = not self._whisper_uses_fast(quality)
         model = self._load_accurate() if accurate else self._load_model()
         if not accurate:
             with self._lock:
                 self._fast_users += 1
         try:
             started = time.monotonic()
-            samples = decode_audio(audio_bytes)
+            samples = decode_audio(audio_bytes) if samples is None else samples
             if samples.size == 0:
                 return []
             processes.check_cancelled()                     # the turn was stopped while decoding: no model run
             options = {"word_timestamps": True} if word_timestamps else {}     # only the speaker transcript asks
             segments, _ = model.transcribe(
                 samples,
-                language=language or self._settings.stt_language or None,
+                language=language,
                 vad_filter=True,
                 beam_size=5,
                 **options,
@@ -361,7 +496,7 @@ class SpeechToText:
                 processes.check_cancelled()                 # a Stop ends the transcription at the next segment
                 collected.append(segment)
             segments = collected
-            self.speed.record(self.speed_key(ACCURATE if accurate else FAST), samples.size / SAMPLE_RATE,
+            self.speed.record(self._whisper_speed_key(ACCURATE if accurate else FAST), samples.size / SAMPLE_RATE,
                               time.monotonic() - started)
             return segments
         finally:

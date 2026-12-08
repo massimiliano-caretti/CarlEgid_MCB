@@ -61,12 +61,28 @@ Read this paragraph aloud.            Transcribe meeting.m4a with timestamps.
 | `generate_image`, `edit_image`, `upscale_image` | text to image, guided or area edits, 4x upscaling | ComfyUI (default Z-Image Turbo; Real-ESRGAN) |
 | `generate_video`, `extend_video`, `add_audio_to_video` | text / image to video | ComfyUI (default Wan 2.2 TI2V 5B) |
 | `generate_music` | music with or without lyrics | ComfyUI (ACE-Step) |
-| `text_to_audio`, `transcribe_audio` | speech synthesis, speech to text | Piper / Kokoro; faster-whisper |
+| `text_to_audio`, `transcribe_audio` | speech synthesis, speech to text | Piper / Kokoro; faster-whisper (optional: Parakeet) |
 | `save_voice`, `speak_with_voice` | a custom voice from a sample | Chatterbox (optional environment); asks you to declare consent |
 | `ocr_document` | text from scans | a vision model or RapidOCR |
 
 ComfyUI is started when needed and the language models are unloaded from the GPU first. Code: `engine/tools/media/`,
 `engine/integrations/comfyui/`.
+
+Speech to text has two qualities: fast (`speech.stt_model_fast`, default `small`; voice input always uses it) and
+accurate (`speech.stt_model_accurate`, default `large-v3`, local files only), both faster-whisper. NVIDIA
+Parakeet-TDT-0.6B-v3 (25 European languages, Italian included; punctuation, capitals and word times) can replace
+faster-whisper for either quality: `speech.stt_parakeet: off | fast | accurate | both` (off by default). It runs in its
+own worker with the `carlegid_vllm` environment (`speech.parakeet_python`: torch and transformers 5.22 or later)
+from the local folder `speech.parakeet_model` (default `~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3`: `model.safetensors`,
+`config.json`, the tokenizer and processor files; never downloaded), on the GPU when it has 2.5 GB free at the start
+(`speech.parakeet_device: auto | cpu | cuda`), and stops after `speech.stt_fast_idle_s` unused. A language outside its
+25, a missing environment or folder, or any failure sends that request to faster-whisper (logged once; after three
+failures in a row it is left aside until the engine restarts). Compare the engines on your own recordings with
+`scripts/bench/stt_compare.py`. Code: `engine/assistant/speech/speech_to_text.py`, `parakeet_worker.py`, helper
+`engine/sandbox/helpers/parakeet_stt.py`.
+
+Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); used
+unmodified, through the Hugging Face transformers port of the checkpoint.
 
 ## Custom agents, saved prompts, recipes
 

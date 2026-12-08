@@ -54,6 +54,8 @@ def build_registry(services: IdleComponents) -> ReleaseRegistry:
         registry.register(_accurate_speech(services.stt))
         stt, tts = services.stt, getattr(services, "tts", None)
         registry.register(Releasable("Fast speech model", "voice", lambda: int(stt._model is not None), stt.release_fast))
+        if hasattr(stt, "release_parakeet"):
+            registry.register(Releasable("Parakeet speech worker", "voice", stt.parakeet_running, stt.release_parakeet))
         if tts is not None:
             registry.register(Releasable("Speech voices", "voice", lambda: sorted(tts._voices), tts.release_voices))
         registry.register(_cloned_voice())

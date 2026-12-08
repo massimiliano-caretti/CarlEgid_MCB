@@ -141,12 +141,18 @@ Model Hub with a confirmation per file, ComfyUI), and by doing so accepts that m
 | Wan 2.2 TI2V 5B (+ umT5-XXL) | video (default) | Apache-2.0 |
 | ACE-Step v1 3.5B | music (default) | Apache-2.0 |
 | Whisper via faster-whisper | speech to text (default) | MIT |
+| NVIDIA Parakeet-TDT-0.6B-v3 | speech to text (optional, `speech.stt_parakeet`) | CC-BY-4.0 (attribution below) |
 | Piper voices | text to speech (default) | per voice (e.g. it_IT-paola: CC0; it_IT-riccardo: M-AILABS terms) |
 | Kokoro-82M | text to speech | Apache-2.0 |
 | Vosk small Italian | wake word (default) | Apache-2.0 |
 | Chatterbox | custom voices (optional) | MIT (outputs watermarked) |
 | Real-ESRGAN x4plus | image upscaling | BSD-3-Clause |
 | U²-Net (rembg), RapidOCR models | background removal, OCR | Apache-2.0 |
+
+Attribution required by CC-BY-4.0: "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/)". CarlEgid does not ship or change the weights; it reads the user's
+local copy (the Hugging Face transformers port of the checkpoint) and only computes its own input features
+(engine/sandbox/helpers/parakeet_stt.py).
 
 Models that are only named as options or presets carry restrictions of their own and are the user's choice:
 Gemma / EmbeddingGemma (Gemma Terms of Use), Llama 3.x (Llama Community License and acceptable-use policy), SDXL
