@@ -34,15 +34,26 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from engine.assistant.speech import parakeet_worker
 from engine.core.platform import processes
 from engine.core.platform import os_support
 from engine.core.settings import SpeechSettings
 
+if TYPE_CHECKING:
+    from engine.assistant.speech import parakeet_worker
+
 logger = logging.getLogger(__name__)
+
+
+def _parakeet():
+    """engine/assistant/speech/parakeet_worker.py, imported at its first use: with speech.stt_parakeet off (the
+    default) the engine never loads it (a switched-off feature costs nothing at start-up)."""
+    from engine.assistant.speech import parakeet_worker as module
+
+    return module
 
 
 class SpeechModelMissing(RuntimeError):
@@ -225,7 +236,7 @@ class SpeechToText:
 
     def model_name(self, quality: str = FAST) -> str:
         """The model a transcription of this quality runs on: Parakeet's name when it is chosen and usable."""
-        return parakeet_worker.LABEL if self.engine(quality) == PARAKEET else self._whisper_name(quality)
+        return _parakeet().LABEL if self.engine(quality) == PARAKEET else self._whisper_name(quality)
 
     # -- Parakeet (optional engine) -------------------------------------------------------------------------------
 
@@ -239,9 +250,10 @@ class SpeechToText:
 
             python = str(getattr(self._settings, "parakeet_python", "") or "").strip()
             folder = str(getattr(self._settings, "parakeet_model", "") or "").strip()
-            self._parakeet = parakeet_worker.ParakeetWorker(
-                resolve_executable(python) if python else parakeet_worker.PYTHON,
-                Path(folder).expanduser() if folder else parakeet_worker.MODEL_DIR,
+            module = _parakeet()
+            self._parakeet = module.ParakeetWorker(
+                resolve_executable(python) if python else module.PYTHON,
+                Path(folder).expanduser() if folder else module.MODEL_DIR,
                 idle_s=self._fast_idle_s(), device=str(getattr(self._settings, "parakeet_device", "auto") or "auto"))
         return self._parakeet
 
@@ -323,7 +335,7 @@ class SpeechToText:
 
     def speed_key(self, quality: str = FAST) -> str:
         if self.engine(quality) == PARAKEET:
-            return f"{parakeet_worker.LABEL}|{getattr(self._settings, 'parakeet_device', 'auto') or 'auto'}"
+            return f"{_parakeet().LABEL}|{getattr(self._settings, 'parakeet_device', 'auto') or 'auto'}"
         return self._whisper_speed_key(quality)
 
     def _whisper_speed_key(self, quality: str) -> str:
@@ -456,14 +468,14 @@ class SpeechToText:
     def _run(self, audio_bytes: bytes, language: str | None, quality: str, word_timestamps: bool = False) -> list:
         language = language or self._settings.stt_language or None
         samples = None
-        if self.engine(quality) == PARAKEET and parakeet_worker.speaks(language):
+        if self.engine(quality) == PARAKEET and _parakeet().speaks(language):
             samples = decode_audio(audio_bytes)
             if samples.size == 0:
                 return []
             processes.check_cancelled()                     # the turn was stopped while decoding: no model run
             try:
                 return self._run_parakeet(samples, quality)
-            except parakeet_worker.ParakeetError as exc:
+            except _parakeet().ParakeetError as exc:
                 self._parakeet_failed(exc)
             processes.check_cancelled()                     # stopped meanwhile: no second run with faster-whisper
             if quality == ACCURATE and not self._whisper_accurate_available():

@@ -1,0 +1,58 @@
+"""
+A switched-off feature costs nothing at start-up: with the shipped switches (speech.stt_parakeet off,
+knowledge.granite_docling off, knowledge.reranker auto with no reranker GGUF, no separation asked) a real start (the
+app built, its lifespan run, a first request) imports none of their workers. Measured in a fresh process, as the
+minimal profile is (tests/unit/app/test_features.py).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+# The modules a start with the defaults must not load: the workers of the optional engines and their helpers (run as
+# programs in their own environments, never imported by the engine)
+OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.reranker_server",
+                "engine.knowledge.granite_docling", "engine.sandbox.helpers")
+
+CHILD = """
+import json, os, sys
+from pathlib import Path
+folder = Path(sys.argv[1])
+folder.mkdir(parents=True)
+from tests import conftest as setup
+os.environ["CARLEGID_CONFIG"] = str(setup.write_isolated_config(folder))
+from engine.core import settings as settings_module
+settings_module.get_settings.cache_clear()
+settings = settings_module.get_settings()
+from fastapi.testclient import TestClient
+from engine.main import create_app
+app = create_app()
+built = sorted(sys.modules)
+with TestClient(app, client=("127.0.0.1", 50000)) as client:     # the real lifespan: tools, jobs, stop
+    client.get("/api/ready")
+    started = sorted(sys.modules)
+OFF = json.loads(sys.argv[2])
+loaded = lambda names: sorted(n for n in names for p in OFF if n == p or n.startswith(p + "."))
+print(json.dumps({"built": loaded(built), "started": loaded(started), "engine_modules": sum(
+                      n == "engine" or n.startswith("engine.") for n in built),
+                  "switches": [settings.speech.stt_parakeet, settings.knowledge.granite_docling,
+                               settings.knowledge.reranker, settings.knowledge.reranker_gpu_layers]}))
+"""
+
+
+def test_a_start_with_the_defaults_loads_no_worker_of_a_switched_off_feature(tmp_path):
+    # the code is measured, never this machine: no local overlay, as on any other computer
+    child_env = {**os.environ, "CARLEGID_LOCAL_CONFIG": str(tmp_path / "no-local-overlay.yaml")}
+    done = subprocess.run([sys.executable, "-c", CHILD, str(tmp_path / "carlegid"), json.dumps(OFF_AT_START)],
+                          cwd=ROOT, capture_output=True, text=True, timeout=600, env=child_env)
+    assert done.returncode == 0, done.stderr[-3000:]
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    assert result["switches"] == ["off", False, "auto", 0]      # the shipped switches are what was started
+    assert result["built"] == [] and result["started"] == [], result
+    assert result["engine_modules"] > 500                       # the census itself still sees the engine
