@@ -22,7 +22,9 @@ server it started, the llama-server and the Ollama model it loaded) and keeps wh
 
 Nothing changes by itself: a clearly faster engine becomes a proposal (GET /api/engines/proposals); accepting it
 writes the owner's preference (preferences.py) and lets "auto" use that engine when it still measures faster and the
-switch pays (proposals.AutoTable).
+switch pays (proposals.AutoTable). When an accepted engine, still the owner's choice, later measures clearly slower
+than the engine it replaced (an engine updated, measured again), a proposal back to that engine says so ("replaces":
+the accepted proposal); again nothing changes until the owner accepts it.
 """
 
 from __future__ import annotations
@@ -386,25 +388,47 @@ class Calibrator:
 
     def propose(self, group: Group) -> dict[str, Any] | None:
         """The group's proposal from its fresh results: a new one is recorded, an open one no longer holding is
-        withdrawn, an accepted one is marked when the latest measures no longer find it faster."""
+        withdrawn, an accepted one is marked when the latest measures no longer find it faster (and, when its engine
+        is still its decider's choice and now measures clearly slower, a proposal back: _backs)."""
         stored = self.store.groups().get(group.key) or {}
         results = self._fresh(group.key)
         proposal = best_proposal(group.key, stored, results)
         mine = [p for p in self.store.proposals().values() if p.get("group") == group.key]
-        self.store.drop_proposals([p["id"] for p in mine if p.get("status") == OPEN
-                                   and (proposal is None or p["id"] != proposal["id"])])
-        known = self.store.proposals().get(proposal["id"]) if proposal else None
-        if proposal is not None and (known is None or known.get("status") == OPEN):
-            self.store.put_proposal({**proposal, "created_at": (known or proposal)["created_at"]})
-            if known is None:
-                logger.info("Engine calibration: %s is faster for %s on this machine (proposed)",
-                            LABELS.get(proposal["engine"], proposal["engine"]), group.model)
+        found = {p["id"]: p for p in [proposal, *self._backs(group.key, stored, results, mine)] if p is not None}
+        self.store.drop_proposals([p["id"] for p in mine if p.get("status") == OPEN and p["id"] not in found])
+        for item in found.values():
+            known = self.store.proposals().get(item["id"])
+            if known is None or known.get("status") == OPEN:
+                self.store.put_proposal({**item, "created_at": (known or item)["created_at"]})
+                if known is None:
+                    logger.info("Engine calibration: %s is faster than %s for %s on this machine (proposed%s)",
+                                LABELS.get(item["engine"], item["engine"]), LABELS.get(item["today"], item["today"]),
+                                group.model, ", back from the accepted one" if item.get("replaces") else "")
         for accepted in (p for p in mine if p.get("status") == ACCEPTED):
             still = faster(results.get(accepted.get("today")), results.get(accepted.get("engine"))) is not None
             if accepted.get("still_faster", True) != still:
                 self.store.put_proposal({**accepted, "still_faster": still})
         self.install()
         return proposal
+
+    def _backs(self, key: str, stored: dict[str, Any], results: dict[str, Result],
+               mine: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The proposals back: for each accepted proposal whose engine its decider still uses for the model, the
+        engine it replaced when that one now measures clearly faster (best_proposal with the accepted engine as
+        today's). "replaces" names the accepted proposal; the owner decides, as for any proposal."""
+        members, backs = stored.get("members") or {}, {}
+        for accepted in mine:
+            engine, before = str(accepted.get("engine") or ""), str(accepted.get("today") or "")
+            if accepted.get("status") != ACCEPTED or engine not in members or before not in members:
+                continue
+            choices = self._selector.preferences.choices(accepted.get("decided_by"))
+            if choices.get(str(accepted.get("model") or "")) != engine:
+                continue                                 # chosen otherwise since (auto drops a slower engine itself)
+            back = best_proposal(key, {**stored, "today": engine,
+                                       "members": {before: members[before], engine: members[engine]}}, results)
+            if back is not None:
+                backs[back["id"]] = {**back, "replaces": accepted["id"]}
+        return list(backs.values())
 
     def listing(self) -> list[dict[str, Any]]:
         """Every proposal, the open ones first, then the newest."""

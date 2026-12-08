@@ -10,8 +10,9 @@
  *   GET  /api/models/{model}/engine               a chat model's engines (available or why not), asked after drawing
  *   PUT  /api/models/{model}/engine {engine}      a chat model's engine: the same choice the chat bar shows
  *   GET  /api/engines/proposals                   an engine measured faster for a model on Automatic (block E2);
- *   POST /api/engines/proposals/{id}/accept       left out without a word when this engine has no such route (404)
- *   POST /api/engines/proposals/{id}/dismiss
+ *   POST /api/engines/proposals/{id}/accept       left out without a word when this engine has no such route (404).
+ *   POST /api/engines/proposals/{id}/dismiss      A proposal back ("replaces": an accepted one whose engine now
+ *                                                 measures slower) also says that the accepted engine is slower now
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -174,8 +175,11 @@ function proposalBox(proposal, client, redraw) {
   const accept = el("button.button.small.primary", { text: t("Accept"), onclick: () => act("accept", accept) });
   const dismiss = el("button.button.small", { text: t("Dismiss"), onclick: () => act("dismiss", dismiss) });
   const detail = proposal.detail || proposal.reason || speeds(proposal, current);
+  const back = proposal.replaces && current
+    ? el("p.muted", { text: t("You accepted {engine} earlier: measured again, it is slower now.", { engine: NAMES[current] || current }) })
+    : null;
   return { model: proposal.model || "", element: el("div.models-engines-proposal", {}, [
-    el("p", { text }), detail ? el("p.muted", { text: detail }) : null, el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
+    el("p", { text }), back, detail ? el("p.muted", { text: detail }) : null, el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
 }
 
 function selectorBox(page, save) {

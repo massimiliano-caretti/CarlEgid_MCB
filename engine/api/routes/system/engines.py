@@ -14,7 +14,9 @@ called; with the selector off the routes read (the engines, a model's options) a
                                      when the selector is off or that engine cannot serve the model. A user connected
                                      from the network gets colibrì and vLLM as unavailable (never theirs)
   GET  /api/engines/proposals        owner: the calibration (block E2: running, last run, why it stopped) and its
-                                     proposals ("this engine is faster for these weights: use it?"), the open first
+                                     proposals ("this engine is faster for these weights: use it?"), the open first;
+                                     a proposal back to the engine an accepted one replaced, when the accepted engine
+                                     now measures slower, names that accepted proposal ("replaces")
   POST /api/engines/proposals/{id}/accept    owner: the proposal's engine written as his choice for the model (the
   POST /api/engines/proposals/{id}/dismiss   same check as PUT .../engine); dismissed = not proposed again until an
                                      engine's build changes. 409 with the selector off or a proposal already decided

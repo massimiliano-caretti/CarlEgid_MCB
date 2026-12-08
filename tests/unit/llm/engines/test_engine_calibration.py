@@ -2,10 +2,10 @@
 The engine calibration (engine/llm/engines/calibration.py) with fake services and a fake driver: no GPU, no server,
 no model. It does nothing with the selector or engines.calibration off; it waits for the GPU to stay free; it measures
 only the engines that serve the SAME weights (never one the owner did not configure), today's first; a faster engine
-becomes a proposal and changes nothing until it is accepted; a turn, a generation or another program stops a run (its
-GPU memory, or a model of its own on the same Ollama: never unloaded, the calibration waits; the GPU's utilisation is
-the run's own), which cleans up and keeps what it measured; a stale or failed measure is taken again, a fresh one
-never.
+becomes a proposal and changes nothing until it is accepted (and an accepted engine measured clearly slower later is
+proposed back, again only a proposal); a turn, a generation or another program stops a run (its GPU memory, or a
+model of its own on the same Ollama: never unloaded, the calibration waits; the GPU's utilisation is the run's own),
+which cleans up and keeps what it measured; a stale or failed measure is taken again, a fresh one never.
 """
 
 from __future__ import annotations
@@ -348,6 +348,44 @@ def test_an_accepted_engine_measured_slower_is_no_longer_used_by_auto(world):
     context = routing.ChoiceContext(model="quill:q4", kind="ollama", today="ollama", options=("ollama", "colibri"),
                                     loaded_engine="colibri")
     assert routing.choose_engine("quill:q4", context).engine == "ollama"
+
+
+def _accepted_then_updated(world, speed):
+    """colibrì proposed and accepted by the owner, then updated (another build) and measured again at `speed`."""
+    measured_after_idle(world)
+    [proposal] = world.calibrator.listing()
+    asyncio.run(world.calibrator.decide(proposal["id"], True, None))
+    world.driver.speeds["colibri"], world.driver.builds["colibri"] = speed, "b2"
+    world.calibrator._plan = None
+    world.clock.now += 601
+    assert tick(world) == "measured: quill:q4 on colibrì"
+    return proposal
+
+
+def test_an_accepted_engine_measured_clearly_slower_is_proposed_back(world):
+    accepted = _accepted_then_updated(world, 40.0)
+    back, before = world.calibrator.listing()
+    assert back["status"] == OPEN and back["engine"] == "ollama" and back["today"] == "colibri"
+    assert back["replaces"] == accepted["id"] and back["measured"]["colibri"]["build"] == "b2"
+    assert before["id"] == accepted["id"] and before["status"] == ACCEPTED and before["still_faster"] is False
+    assert world.selector.preferences.get(None, "quill:q4") == "colibri"          # nothing changed by itself
+    asyncio.run(world.calibrator.decide(back["id"], True, None))
+    assert world.selector.preferences.get(None, "quill:q4") == "ollama"
+    world.clock.now += 31 * 86400                                               # measured again: nothing new
+    world.calibrator._plan = None
+    tick(world)
+    assert [p["status"] for p in world.calibrator.listing()] == [ACCEPTED, ACCEPTED]
+
+
+def test_no_proposal_back_once_the_owner_chose_otherwise(world):
+    _accepted_then_updated(world, 40.0)
+    assert len(world.calibrator.listing()) == 2                                 # the proposal back
+    world.selector.preferences.set(None, "quill:q4", "auto")                    # auto drops a slower engine itself
+    world.calibrator._plan = None
+    world.clock.now += 31 * 86400
+    tick(world)
+    [accepted] = world.calibrator.listing()
+    assert accepted["status"] == ACCEPTED and accepted["still_faster"] is False
 
 
 def test_an_open_proposal_no_longer_holding_is_withdrawn(world):
