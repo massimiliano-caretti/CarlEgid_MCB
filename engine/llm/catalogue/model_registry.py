@@ -76,6 +76,8 @@ class ModelInfo:
     template_audit: str | None = None         # native tool-call format in the template? (model_families.audit_template)
     whole_cache: bool = False                 # hybrid / recurrent layers: any change re-reads the WHOLE prompt (kv_cache)
     provider: str | None = None               # the backend of a non-Ollama model, e.g. "openai_compatible" (a remote one)
+    stays_local: bool = False                 # a "remote" model served on THIS computer (colibrì, vLLM: loopback only,
+                                              # local_server.py): its chat never leaves the computer
     # UNS-13 (engine/llm/catalogue/model_traits.py): "adapter" / an adapter's key = a fine-tuned model (None = not);
     # the sampling its own Modelfile sets (the chat family defaults never replace it)
     fine_tuned: str | None = None

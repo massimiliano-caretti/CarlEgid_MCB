@@ -22,7 +22,7 @@ function capabilityBadges(model) {
   if (model.fine_tuned) badges.append(el("span.badge.finetuned", { text: t("fine-tuned"), title: t("Fine-tuned model ({how})", { how: model.fine_tuned }) }));
   if (model.source === "steered") badges.append(el("span.badge.steered", { text: t("steered"), title: t("Hugging Face model with directional steering (Settings > Steering)") }));
   // UNS-27: a remote model's conversation goes to its provider; an MLX folder runs here on Apple silicon
-  if (model.source === "remote") badges.append(el("span.badge.leaves", { text: t("leaves this computer"), title: t("The chat is sent to {provider}", { provider: model.name.split("@").pop() }) }));
+  if (model.source === "remote" && !model.stays_local) badges.append(el("span.badge.leaves", { text: t("leaves this computer"), title: t("The chat is sent to {provider}", { provider: model.name.split("@").pop() }) }));
   if (model.source === "mlx") badges.append(el("span.badge.mlx", { text: "MLX" }));
   return badges;
 }
@@ -198,6 +198,10 @@ export class ModelSelector {
   }
 
   async loadContextChoices() {
+    if (appState.get("config")?.engine_selector) {   // the model's engine (engines.selector): model_engine_choice.js, on demand
+      import("./model_engine_choice.js").then(({ EngineChoice }) => (this.engines ||= new EngineChoice(this.client,
+        () => this.dropdown && this.render())).load(this.currentModelName())).catch(() => {});
+    }
     try {
       const { overrides, decisions } = await this.client.request("/api/models/context");
       this.contextOverrides = overrides || {};
@@ -379,6 +383,7 @@ export class ModelSelector {
         ]));
       }
     }
+    dropdown.append(...(this.engines?.section(current) || []));
     const context = this.contextSection(current);
     if (context) dropdown.append(el("div.dropdown-section-title", { text: t("Context window") }), context);
     // Preserve reasoning, sampling, the owner's base instructions and chat template (chat_options_dialog.js, loaded on demand)

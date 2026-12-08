@@ -11544,6 +11544,11 @@
       "title": "Default Voice",
       "type": "string"
      },
+     "engine_selector": {
+      "default": false,
+      "title": "Engine Selector",
+      "type": "boolean"
+     },
      "features": {
       "items": {
        "type": "string"
@@ -14672,6 +14677,11 @@
      "source": {
       "title": "Source",
       "type": "string"
+     },
+     "stays_local": {
+      "default": false,
+      "title": "Stays Local",
+      "type": "boolean"
      },
      "thinking": {
       "title": "Thinking",
@@ -39261,6 +39271,7 @@
     ]
    },
    "x-clients": [
+    "vscode",
     "web"
    ]
   },
@@ -52774,7 +52785,11 @@
     "tags": [
      "models"
     ]
-   }
+   },
+   "x-clients": [
+    "vscode",
+    "web"
+   ]
   },
   "/api/music-model": {
    "get": {

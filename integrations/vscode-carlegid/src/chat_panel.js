@@ -26,7 +26,7 @@ const { formatMention } = require("../lib/mentions");
 const { audioType, mediaKind, playableFile, playerHtml, resolveChatFile } = require("../lib/media_files");
 const { VoiceInput } = require("./voice_input");
 const { ToolTabs } = require("./tool_tabs");
-const { ChatCommands } = require("./chat_commands");
+const { ChatCommands } = require("./chat_commands"), { engineSelectorOn } = require("./engine_choice");
 const { ChatLinks } = require("./chat_links");
 const { agentsBlock, askSideQuestion, deleteConversation, deleteMessage, exitPlanMode, queuedMessage } = require("./chat_message_requests");
 const { mentionLabel } = require("./app"), { chatMode, modeOptions } = require("../lib/permission_mode");
@@ -218,7 +218,7 @@ ${scripts}
       // What the browser's selector shows next to each model (interface/js/components/model_selector.js)
       this.modelInfo = Object.fromEntries(models.map((m) => [m.name, {
         tools: Boolean(m.tools), vision: Boolean(m.vision), thinking: Boolean(m.thinking), tuned: Boolean(m.fine_tuned),
-        remote: m.source === "remote", params: String(m.parameter_size || ""), bytes: Number(m.size_bytes) || 0,
+        remote: m.source === "remote" && !m.stays_local, params: String(m.parameter_size || ""), bytes: Number(m.size_bytes) || 0,
         context: Number(m.context_length) || 0,
       }]));
       return ["auto", ...models.map((m) => m.name)];
@@ -263,6 +263,8 @@ ${scripts}
       workspace: this.app.workspaceFolder(),
       engineUrl: this.engineOrigin(), fileToken: this.app.session ? this.app.session.current() || "" : "", engineVersion: this.app.engineVersion || "",
     });
+    // engines.selector on: the model menu offers the model's engine (asked beside the start, never waited for)
+    engineSelectorOn(this.app.client).then((on) => on && this.post({ type: "engineSelector", on }));
     this.postActiveFile();
     await this.loadHistory();
     this.refreshMemory(true);

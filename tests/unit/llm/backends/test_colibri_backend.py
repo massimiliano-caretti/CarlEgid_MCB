@@ -134,6 +134,7 @@ def test_on_and_running_lists_its_models():
     assert set(infos) == {"inkling-2-mini@colibri", "glm-5.2@colibri"}
     assert infos["inkling-2-mini@colibri"].context_length == 65536 and infos["glm-5.2@colibri"].context_length == 16384
     assert infos["inkling-2-mini@colibri"].capabilities == ["tools", "thinking"] and infos["glm-5.2@colibri"].source == "remote"
+    assert infos["inkling-2-mini@colibri"].to_dict()["stays_local"] is True     # never "leaves this computer" (E3b)
     name = "inkling-2-mini@colibri"
     assert backend.handles(name) and backend.uses_local_gpu(name) and backend.stays_local(name)
     assert not backend.routable(name) and not backend.network_allowed(name) and not backend.owner_only(name)

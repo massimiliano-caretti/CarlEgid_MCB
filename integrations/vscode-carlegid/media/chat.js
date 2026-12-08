@@ -344,6 +344,9 @@ window.addEventListener("message", ({ data }) => {
       pinned = Boolean(data.pinned);
       buildHeader((header.querySelector(".title-text") || {}).textContent || "");
       break;
+    case "engineSelector":                           // engines.selector: the model menu offers the model's engine
+      setup = { ...setup, engineSelector: Boolean(data.on) };
+      break;
     case "version":                                  // CarlEgid's version, known after the panel opened or changed
       setup = { ...setup, engineVersion: data.version || "" };
       buildHeader((header.querySelector(".title-text") || {}).textContent || "");

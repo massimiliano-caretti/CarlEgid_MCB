@@ -241,6 +241,7 @@ def test_model_list_gives_the_provider_tag_and_the_context_window():
     coder = infos["coder-x@work"]
     assert (coder.source, coder.provider, coder.context_length) == ("remote", "openai_compatible", 131072)
     assert coder.to_dict()["provider"] == "openai_compatible" and coder.has_tools and coder.has_vision
+    assert coder.to_dict()["stays_local"] is False                    # an endpoint's model leaves this computer
     assert infos["other@work"].context_length == 16384                # not reported: the default context
     assert asyncio.run(backend.probe("work"))["ok"]
 

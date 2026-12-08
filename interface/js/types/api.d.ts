@@ -2709,6 +2709,7 @@ export type InterfaceConfig = {
   auto_open_canvas_min_lines: number;
   default_model: string;
   default_voice: string;
+  engine_selector?: boolean;
   features: Array<string>;
   first_run_wizard: boolean;
   html_preview_network: boolean;
@@ -3442,6 +3443,7 @@ export type Model = {
   provider?: string | null;
   quantization?: string | null;
   source: string;
+  stays_local?: boolean;
   thinking: boolean;
   tools: boolean;
   vision: boolean;

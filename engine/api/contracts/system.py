@@ -81,6 +81,7 @@ class Model(Contract):
     provider: str | None = None           # the backend of a non-Ollama model ("openai_compatible": a remote one)
     quantization: str | None = None       # Ollama's quantization_level, a llama.cpp GGUF's file type (UNS-13)
     fine_tuned: str | None = None         # "adapter" / an adapter's key = a fine-tuned model; None = not (UNS-13)
+    stays_local: bool = False             # a "remote" model served on this computer (colibrì, vLLM): nothing leaves it
 
 
 class DoctorCheck(Contract):
