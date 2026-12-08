@@ -67,6 +67,8 @@ ITEMS: tuple[Item, ...] = (
     _data("comfyui.log", LOGS, WHOLE, mark("ComfyUI log"), mark("The log of the ComfyUI CarlEgid starts")),
     _data("llamacpp-server.log", LOGS, WHOLE, mark("llama.cpp server log"), mark("The log of the llama.cpp server")),
     _data("steering-worker.log", LOGS, WHOLE, mark("Steering worker log"), mark("The log of the steering worker")),
+    _data("llamacpp-reranker.log", LOGS, WHOLE, mark("Reranker server log"),
+          mark("The log of the llama.cpp server of the document reranker")),
     _data("expert_calls.jsonl", LOGS, WHOLE, mark("Expert calls log"), mark("The calls made to the expert models")),
     _data("bench", RESULTS, CHILDREN, mark("Benchmark results"), mark("Results of the benchmarks"), _RESULTS_NOTE),
     _data("eval", RESULTS, CHILDREN, mark("Evaluation results"), mark("Results of the evaluations"), _RESULTS_NOTE),

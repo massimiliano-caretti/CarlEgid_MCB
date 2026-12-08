@@ -170,7 +170,7 @@ STORES: tuple[Store, ...] = (
     Store("location_last.json", EXCLUDE, "the last place found by the IP lookup, found again at the next start "
                                          "(a backup restored elsewhere would carry an old place)"),
     *_stores(EXCLUDE, "logs and traces", "logs", "traces", "comfyui.log", "llamacpp-server.log", "steering-worker.log",
-             "expert_calls.jsonl"),
+             "llamacpp-reranker.log", "expert_calls.jsonl"),
     *_stores(EXCLUDE, "measurements re-learned automatically", "token_calibration.json", "context_calibration.json",
              "context_growth.json", "context_needs.json", "strategy_speeds.json", "stt_speed.json",
              "tool_call_stats.json", "tool_reliability.json", "harness_outcomes.json", "model_tasks.json",

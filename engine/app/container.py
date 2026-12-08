@@ -169,11 +169,6 @@ def _knowledge(settings: Settings, database: Database, ollama: OllamaClient, vis
                           options=settings.knowledge, vision=vision, gpu_probe=query_gpu_memory)
 
 
-def _reranker_llama(settings: Settings, llamacpp):
-    from engine.knowledge.reranker_server import llama_config
-    return llama_config(settings, llamacpp)
-
-
 def _cold_notes_after(settings) -> float | None:
     """ollama.cold_drops_past_notes: the keep_alive in seconds (a turn after it drops the past turns' notes), else None;
     ollama.latest_note_only: 0 (every turn drops them: only the note of now stays)."""
@@ -478,6 +473,7 @@ def _attach_residency(services: EngineServices) -> None:
             component.residency = services.residency
     if services.knowledge is not None:
         # IMAP mailbox sources (engine/knowledge/mail_source.py): mirrors under data/knowledge_mail, account of `email`
+        from importlib import import_module
         from engine.knowledge.mail_source import MailSyncer
         from engine.security.auth.user_groups import collection_gate
 
@@ -487,8 +483,8 @@ def _attach_residency(services: EngineServices) -> None:
         services.knowledge.browsing_dir = services.settings.paths.data_dir / "knowledge_browsing"
         # The groups' limit on the collections other accounts share (FEAT-19): listed and searched only when allowed
         services.knowledge.collection_gate = collection_gate(services)
-        # The reranker's llama-server: the llama.cpp backend's build, read at the first rerank (reranker_server.py)
-        services.knowledge.reranker_llama = lambda: _reranker_llama(services.settings, services.llamacpp)
+        services.knowledge.reranker_llama = lambda: import_module("engine.knowledge.reranker_server").llama_config(
+            services.settings, services.llamacpp)    # the reranker's llama-server: imported at the first rerank
 
 
 def _chat_database(settings: Settings) -> Database:
