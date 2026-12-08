@@ -24,6 +24,7 @@ from engine.coding.verification.app_check.common import (
     WINDOW,
 )
 from engine.coding.verification.app_check.launch import terminate
+from engine.core.platform import spawn
 
 
 # --------------------------------------------------------------------------- #
@@ -169,7 +170,7 @@ async def inspect_page(url: str, screenshot: Path | None = None, timeout_s: floa
         "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", "--disable-sync",
         "--disable-component-update", f"--user-data-dir={profile}", "--remote-debugging-port=0",
         f"--window-size={WINDOW[0]},{WINDOW[1]}"], [profile])
-    process = await asyncio.create_subprocess_exec(
+    process = await spawn.start(                    # off the loop (PERF1): no uvloop fork of the whole engine
         *command, "about:blank", stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **options)
     reader: asyncio.Task | None = None
     try:

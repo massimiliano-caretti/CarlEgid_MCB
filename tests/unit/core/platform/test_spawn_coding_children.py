@@ -81,3 +81,41 @@ def test_the_python_kernel_starts_off_the_loop(no_loop_fork, monkeypatch, tmp_pa
     asyncio.run(python_session.KernelManager()._start("chat", Path(sys.executable), tmp_path, "workspace"))
     assert seen["argv"][:2] == (sys.executable, str(python_session.KERNEL_SCRIPT))
     assert seen["kwargs"]["limit"] == python_session.REPLY_LIMIT_BYTES and seen["kwargs"]["start_new_session"]
+
+
+def test_a_remote_command_and_a_project_setup_step_start_off_the_loop(no_loop_fork, tmp_path):
+    """The ssh client of every remote command (coding/remote/transport.py) and an environment's setup command."""
+    from engine.coding.remote.address import RemoteAddress
+    from engine.coding.remote.transport import SystemSshTransport
+    from engine.sandbox.environments.setup import process_runner
+
+    transport = SystemSshTransport(RemoteAddress("build", "/srv/app", "max", 22), SimpleNamespace(), [], None)
+    log = tmp_path / "setup" / "log.txt"
+
+    async def scenario():
+        fed = await transport._exec(["sh", "-c", "tr a-z A-Z; echo err >&2; exit 3"], b"remote", 30, 1000)
+        cut = await transport._exec(["sh", "-c", "printf 0123456789"], None, 30, 4)
+        setup = await process_runner(["sh", "-c", "echo installed"], tmp_path, dict(os.environ), 30, log)
+        late = await process_runner(["sh", "-c", "sleep 30"], tmp_path, dict(os.environ), 0.3, log)
+        return fed, cut, setup, late
+    fed, cut, setup, late = asyncio.run(scenario())
+    assert (fed.exit_status, fed.stdout, fed.stderr, fed.truncated) == (3, b"REMOTE", b"err\n", False)
+    assert cut.stdout == b"0123" and cut.truncated is True
+    assert setup == 0 and late == -1 and "installed" in log.read_text() and "setup stopped" in log.read_text()
+
+
+def test_the_app_check_browser_starts_off_the_loop(no_loop_fork, monkeypatch):
+    from engine.coding.verification.app_check import browser
+    from engine.tools.web import headless_browser
+
+    started = []
+
+    async def start(*argv, **kwargs):
+        started.append(argv)
+        raise browser.BrowserUnavailable("stopped here: only the start is checked")
+    monkeypatch.setattr(browser.spawn, "start", start)
+    monkeypatch.setattr(headless_browser, "find_browser", lambda: "/usr/bin/chromium")
+    monkeypatch.setattr(headless_browser, "browser_command", lambda program, flags, readable: [program, *flags])
+    with pytest.raises(browser.BrowserUnavailable, match="stopped here"):
+        asyncio.run(browser.inspect_page("http://127.0.0.1:1/", timeout_s=5))
+    assert started and started[0][0] == "/usr/bin/chromium" and started[0][-1] == "about:blank"
