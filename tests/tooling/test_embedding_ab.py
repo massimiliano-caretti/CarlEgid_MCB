@@ -66,6 +66,36 @@ def test_prompts_follow_the_role_and_plain_models_get_the_text_as_is():
     assert plain_backend.calls == [["where is x"]]          # sent once, as it is
 
 
+def test_qwen3_prompts_instruct_the_queries_only():
+    backend = FakeBackend()
+    qwen = ab.Embedder("q", backend, prompts="qwen3")
+    run(qwen.embed("q", ["a document"]))
+    qwen.role = "query"
+    run(qwen.embed("q", ["where is x"]))
+    qwen.task = "code retrieval"
+    run(qwen.embed("q", ["where is y", "Instruct: given already\nQuery:z"]))
+    search, code = ab.QWEN3_INSTRUCTIONS["search result"], ab.QWEN3_INSTRUCTIONS["code retrieval"]
+    assert backend.calls == [["a document"], [f"Instruct: {search}\nQuery:where is x"],
+                             [f"Instruct: {code}\nQuery:where is y", "Instruct: given already\nQuery:z"]]
+
+
+def test_the_ollama_backend_can_keep_the_model_on_the_cpu(monkeypatch):
+    import engine.llm.backends.ollama_client as client_module
+
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, url):
+            self.embedding_device = "gpu"
+
+        async def embed(self, model, texts):
+            seen["device"] = self.embedding_device
+            return [[1.0] for _ in texts]
+
+    monkeypatch.setattr(client_module, "OllamaClient", FakeClient)
+    assert run(ab.backend_from("ollama:bge-m3", "http://x", "cpu")(["t"])) == [[1.0]] and seen["device"] == "cpu"
+
+
 def test_a_matryoshka_variant_reuses_the_vectors_and_renormalises():
     backend = FakeBackend()
     full = ab.Embedder("g-768", backend, prompts="gemma", dim=None)
@@ -164,7 +194,7 @@ def test_main_writes_only_under_the_label_folder(tmp_path, monkeypatch):
         return {"tools": {"summary": {"rr": 1.0}, "rows": [{"id": "t1", "rr": 1.0}]}}
 
     monkeypatch.setattr(tasks, "run_all", fake_run_all)
-    monkeypatch.setattr(ab, "backend_from", lambda spec, url: FakeBackend())
+    monkeypatch.setattr(ab, "backend_from", lambda spec, url, device="gpu": FakeBackend())
     code = ab.main(["--a", "base=ollama:m", "--b", "cand=server:http://x", "--b-dims", "64,8", "--tasks", "tools",
                     "--out-root", str(tmp_path), "--label", "run1"])
     report = json.loads((tmp_path / "run1" / "results.json").read_text())

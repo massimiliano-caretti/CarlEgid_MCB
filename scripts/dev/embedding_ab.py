@@ -51,6 +51,11 @@ BATCH = 16
 BOOTSTRAP = 2000
 GEMMA_QUERY = "task: {task} | query: {text}"
 GEMMA_DOCUMENT = "title: none | text: {text}"
+# Qwen3-Embedding (model card, huggingface.co/Qwen/Qwen3-Embedding-0.6B): an English one-sentence instruction on the
+# QUERY side only ("Instruct: {task}\nQuery:{query}"); documents are embedded as they are
+QWEN3_QUERY = "Instruct: {instruction}\nQuery:{text}"
+QWEN3_INSTRUCTIONS = {"search result": "Given a web search query, retrieve relevant passages that answer the query",
+                      "code retrieval": "Given a question about a code base, retrieve the code that answers it"}
 
 Backend = Callable[[list[str]], Awaitable[list[list[float]]]]
 
@@ -92,8 +97,8 @@ class Health:
 class Embedder:
     """
     One model as CarlEgid's code sees it (`await embed(model, texts)`). `role` (document | query) and `task` are set
-    by the task before each phase; `prompts` = "gemma" applies the EmbeddingGemma 2 prefixes, None sends the text
-    as it is. `dim` truncates (Matryoshka) and renormalises. `shared` reuses the cache, health and timings of
+    by the task before each phase; `prompts` = "gemma" applies the EmbeddingGemma 2 prefixes, "qwen3" the
+    Qwen3-Embedding query instruction (documents unchanged), None sends the text as it is. `dim` truncates (Matryoshka) and renormalises. `shared` reuses the cache, health and timings of
     another Embedder of the same model (the 256-d variant of a 768-d one).
     """
 
@@ -106,6 +111,10 @@ class Embedder:
         self.calls: list[tuple[int, float]] = shared.calls if shared else []      # (texts, seconds) of model calls
 
     def prompted(self, text: str) -> str:
+        if self.prompts == "qwen3":
+            if self.role != "query" or text.startswith("Instruct: "):          # documents: as they are
+                return text
+            return QWEN3_QUERY.format(instruction=QWEN3_INSTRUCTIONS[self.task], text=text)
         if self.prompts != "gemma" or text.startswith(("task: ", "title: ")):   # already prompted by CarlEgid's code
             return text
         if self.role == "query":
@@ -155,10 +164,11 @@ def percentile_ms(sorted_seconds: list[float], q: float) -> float | None:
     return round(sorted_seconds[min(len(sorted_seconds) - 1, int(q * len(sorted_seconds)))] * 1000, 1)
 
 
-def ollama_backend(model: str, url: str) -> Backend:
-    """CarlEgid's own client (engine/llm/backends/ollama_client.py): the call the engine makes."""
+def ollama_backend(model: str, url: str, device: str = "gpu") -> Backend:
+    """CarlEgid's own client (engine/llm/backends/ollama_client.py): the call the engine makes ("cpu": num_gpu 0)."""
     from engine.llm.backends.ollama_client import OllamaClient
     client = OllamaClient(url)
+    client.embedding_device = device
 
     async def call(texts: list[str]) -> list[list[float]]:
         return await client.embed(model, texts)            # Embedder sends each text once: its cache never answers
@@ -178,10 +188,10 @@ def server_backend(url: str, timeout_s: float = 300) -> Backend:
     return call
 
 
-def backend_from(spec: str, ollama_url: str) -> Backend:
+def backend_from(spec: str, ollama_url: str, device: str = "gpu") -> Backend:
     kind, _, value = spec.partition(":")
     if kind == "ollama":
-        return ollama_backend(value, ollama_url)
+        return ollama_backend(value, ollama_url, device)
     if kind == "server":
         return server_backend(value)
     raise ValueError(f"backend {spec!r}: use ollama:<model> or server:<url>")
@@ -272,12 +282,13 @@ def embedders(args) -> list[Embedder]:
     """A, then B at each of its dimensions (the shorter ones share the first one's vectors)."""
     label_a, spec_a = args.a
     label_b, spec_b = args.b
-    out = [Embedder(label_a, backend_from(spec_a, args.ollama_url), args.a_prompts)]
+    device = getattr(args, "ollama_device", "gpu")
+    out = [Embedder(label_a, backend_from(spec_a, args.ollama_url, device), args.a_prompts)]
     dims = [int(d) for d in (args.b_dims or "").split(",") if d.strip()] or [None]
     first = None
     for dim in dims:
         label = f"{label_b}-{dim}" if dim else label_b
-        current = Embedder(label, backend_from(spec_b, args.ollama_url), args.b_prompts, dim, shared=first)
+        current = Embedder(label, backend_from(spec_b, args.ollama_url, device), args.b_prompts, dim, shared=first)
         first = first or current
         out.append(current)
     return out
@@ -301,11 +312,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", help="write data/bench/embeddings/<label>/results.json")
     parser.add_argument("--a", type=parse_model, required=True, help="baseline: LABEL=ollama:<model>|server:<url>")
     parser.add_argument("--b", type=parse_model, required=True, help="candidate: LABEL=ollama:<model>|server:<url>")
-    parser.add_argument("--a-prompts", choices=["gemma"], default=None)
-    parser.add_argument("--b-prompts", choices=["gemma"], default=None)
+    parser.add_argument("--a-prompts", choices=["gemma", "qwen3"], default=None)
+    parser.add_argument("--b-prompts", choices=["gemma", "qwen3"], default=None)
     parser.add_argument("--b-dims", default="", help="Matryoshka dimensions of B, e.g. 768,256")
     parser.add_argument("--tasks", default="code,owner,documents,routing,tools")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    parser.add_argument("--ollama-device", choices=["gpu", "cpu"], default="gpu",
+                        help="cpu = Ollama embeds with num_gpu 0 (never takes the VRAM of a loaded chat model)")
     parser.add_argument("--owner-db", type=Path, help="a COPY of the owner's database (opened read-only)")
     parser.add_argument("--owner-queries", type=Path, help="labelled owner queries (JSON, kept under data/)")
     parser.add_argument("--out-root", type=Path, default=OUT_ROOT)
