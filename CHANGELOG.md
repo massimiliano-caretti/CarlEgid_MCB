@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0636 - 2026-12-08
+- When Parakeet is switched off (the default), CarlEgid no longer loads its code at start-up: start-up loads exactly
+  the same parts as before G:001.0634. A new test checks that the features that are off (Parakeet, the llama.cpp
+  reranker, Granite-Docling, the media helpers) are never loaded at start-up.
+
 ## G:001.0635 - 2026-12-08
 - Tests only, no change for the user: 13 tests that sometimes failed on a busy computer are now steady. Some measured
   time on the wall clock (now the CPU time or a fixed number of calls), some depended on the minute changing during
