@@ -37,11 +37,10 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
-from engine.core.service_views import ForgeAccess, SettingsView
+from engine.core.service_views import ForgeAccess, ForgeReviews, SettingsView
 
 if TYPE_CHECKING:
     from engine.integrations.forge.base import ForgeClient, PullRequest
-    from engine.app.container import EngineServices
 
 logger = logging.getLogger(__name__)
 
@@ -375,7 +374,7 @@ async def default_client(services: SettingsView, repo: Path) -> "ForgeClient":
 class ForgeWatcher:
     """The scheduler job (tick), the discovery (poll), the review of the queue and the posting of a draft."""
 
-    def __init__(self, services: "EngineServices", client_factory: ClientFactory | None = None,
+    def __init__(self, services: ForgeReviews, client_factory: ClientFactory | None = None,
                  review: ReviewFunction | None = None, clock: Callable[[], float] = time.time):
         self._services = services
         self._client_factory = client_factory or (lambda repo: default_client(services, repo))
@@ -581,7 +580,7 @@ class ForgeWatcher:
         return self.store.update_draft(draft_id, status=DISMISSED) or {}
 
 
-def forge_watcher(services: "EngineServices") -> ForgeWatcher:
+def forge_watcher(services: ForgeReviews) -> ForgeWatcher:
     watcher = getattr(services, "forge_watcher", None)
     if watcher is None:
         watcher = ForgeWatcher(services)

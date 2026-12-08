@@ -42,7 +42,7 @@ building it; follow them literally.
   imports no engine package; storage, llm and sandbox stay below the rest (llm | sandbox above storage above core).
   A new upward import fails: move the code down; its ignore_imports list only shrinks.
 - Service views (AR-11): a function that needs a few engine services declares the narrowest view of
-  engine/core/service_views.py (ModelAccess, ConversationStorage, MemoryKnowledge, PermissionsSandbox, MediaBackends,
+  engine/core/service_views (groups.py, unions.py; ModelAccess, ConversationStorage, MemoryKnowledge, PermissionsSandbox, MediaBackends,
   ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, BrowserAccess, EditorAccess,
   BackupAccess, ChatActivity, MessagingChannels, ForgeAccess, SettingsView, or a union such as ChatMemory, ChatModels, ChatContext,
   ChatAgenda, ToolTurn, ChatWorkspace, McpTools, Channels, UserExtensions, PresenceMemory, ModelTools, TurnReview,
@@ -53,7 +53,9 @@ building it; follow them literally.
   (`services: SettingsView = context.services`): no `context.services.` is left in engine/ and the count stays at
   zero (tests/unit/core/test_service_views.py); an unannotated `services = context.services` is the whole container
   under another name, kept only where it is handed on whole (a ToolContext, AgentLoop or IsolatedServices of its own),
-  and that count only shrinks too.
+  and that count only shrinks too. A function taking the `services` parameter declares a view as well: the
+  composition root (container, main, warm_up's start-up) and the classes holding the container for every tool
+  (ChatRunner, AgentLoop, SchedulerService) are the only ones left (tests/support/whole_container.py).
 - Interface types (AR-34, no build step): a JS file starting with `// @ts-check` is type-checked (strict false) and
   listed in `interface/jsconfig.json`; the list only grows (tests/interface/test_js_types.py). Stream events and API
   payloads are typed by `interface/js/types/*.d.ts`, generated from docs/stream_events.schema.json and

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from engine.api.contracts import typed
 from engine.api.contracts.records import StatusLine
 from engine.api.dependencies import current_user_id, get_access, get_services, require_owner
-from engine.app.container import EngineServices
+from engine.core.service_views import ConversationStorage
 from engine.security.auth.access_policy import Access
 
 router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(require_owner)])
@@ -32,7 +32,7 @@ class StatusLineBody(BaseModel):
 
 @router.post("/status-line", **typed(StatusLine))
 async def status_line(body: StatusLineBody, user_id: str | None = Depends(current_user_id),
-                      access: Access = Depends(get_access), services: EngineServices = Depends(get_services)):
+                      access: Access = Depends(get_access), services: ConversationStorage = Depends(get_services)):
     from engine.coding.workspace import status_line as script
 
     conversation = services.conversations.get_conversation(body.conversation_id)

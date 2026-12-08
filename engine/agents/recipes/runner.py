@@ -35,7 +35,7 @@ from engine.agents.recipes.step_cache import StepCache, run_key, step_key
 from engine.core import stream_events
 from engine.core.service_views import ModelAccess
 from engine.core.i18n import msg
-from engine.core.service_views import SettingsView
+from engine.core.service_views import SettingsView, ToolTurn
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ CheckRunner = Callable[[str, Path, float], Awaitable[tuple[int, str, str]]]
 FORWARDED_STEP_EVENTS = ("status", "permission_request", "permission_resolved")
 
 
-def check_context(services, conversation: dict, user_id: str | None, restricted: bool):
+def check_context(services: ToolTurn, conversation: dict, user_id: str | None, restricted: bool):
     """The ToolContext of the checks: the chat's folders and its open project (never for a network user)."""
     from engine.tools.framework.base import ToolContext
 
@@ -189,7 +189,7 @@ def results_block(steps: list[dict]) -> str:
     return "\n\n".join(parts)
 
 
-async def _sub_steps(chat_runner, services, rendered: RenderedRecipe, cache: StepCache, state: dict,
+async def _sub_steps(chat_runner, services: ToolTurn, rendered: RenderedRecipe, cache: StepCache, state: dict,
                      run_options: dict) -> AsyncIterator[str]:
     """Runs (or reuses) every sub-recipe in order; fills state["steps"] and, on the first failure, state["failure"]."""
     subs = rendered.recipe.sub_recipes
@@ -229,7 +229,7 @@ async def _sub_steps(chat_runner, services, rendered: RenderedRecipe, cache: Ste
         state["steps"].append({**cache.get(key), "cached": False})
 
 
-async def run_recipe(chat_runner, services, rendered: RenderedRecipe, *, user_id: str | None,
+async def run_recipe(chat_runner, services: ToolTurn, rendered: RenderedRecipe, *, user_id: str | None,
                      user_display_name: str | None = None, restricted: bool = False, conversation_id: str | None = None,
                      project_folder: Path | None = None, model: str | None = None, autonomous: bool = False,
                      language: str | None = None, check_runner: CheckRunner | None = None,

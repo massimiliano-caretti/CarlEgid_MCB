@@ -1,6 +1,6 @@
 """
 The modules that receive the WHOLE container (C3): a function or method of the module takes a `services` parameter
-typed EngineServices, Any, object or nothing at all, instead of a narrow view of engine/core/service_views.py.
+typed EngineServices, Any, object or nothing at all, instead of a narrow view of engine/core/service_views.
 Counted per subsystem (the first two folders under engine/), as modules and as functions (a module that has to keep
 one such function, because it builds a ToolContext, still narrows the others); tests/unit/core/test_service_views.py
 keeps every count from growing, and asks for the baselines to be lowered when one falls.

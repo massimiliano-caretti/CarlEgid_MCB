@@ -1,5 +1,5 @@
 """
-The narrow service views (AR-11, engine/core/service_views.py): EngineServices satisfies every view structurally,
+The narrow service views (AR-11, engine/core/service_views): EngineServices satisfies every view structurally,
 each member carries exactly the container's type, every type of the container resolves (no `Any` left), and the
 count of `context.services.` uses, of the unannotated `services = context.services` bindings and the modules
 receiving the whole container (per subsystem) only shrink.
@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[3]
 CONTEXT_SERVICES_USES = 0
 # `services = context.services` without a view: the whole container under another name. The ones left hand it on whole:
 # a ToolContext or AgentLoop of their own (delegation/fork.py, run_records.py), the IsolatedServices of an attempt
-# (arena_runner/running.py, scoring.py, team_mode.py), the EnvironmentServices of a container task
-# (container_tasks.py) and recipes.runner.check_context (workflows/starter.py command_work).
-BARE_CONTEXT_SERVICES = 7
+# (arena_runner/running.py, scoring.py, team_mode.py) and the EnvironmentServices of a container task
+# (container_tasks.py).
+BARE_CONTEXT_SERVICES = 6
 BARE_BINDING = re.compile(r"^\s*(self\.)?services\s*=\s*context\.services\s*(#.*)?$", re.MULTILINE)
 
 
@@ -59,8 +59,9 @@ def test_every_type_resolves_and_none_is_any():
     hints = typing.get_type_hints(EngineServices, globalns=_namespace(container))
     assert len(hints) >= 70
     assert [name for name, hint in hints.items() if hint is typing.Any] == []
+    namespace = {**_namespace(service_views.groups), **_namespace(service_views.unions)}
     for view in VIEWS:
-        typing.get_type_hints(view, globalns=_namespace(service_views))
+        typing.get_type_hints(view, globalns=namespace)
 
 
 def test_the_built_container_is_every_view(services):
@@ -91,7 +92,7 @@ def test_modules_receiving_the_whole_container_only_fall():
     from tests.support import whole_container
 
     grown, fallen = whole_container.compare(whole_container.counts(), whole_container.baseline())
-    assert not grown, f"more modules take the whole container (pass a view of engine/core/service_views.py): {grown}"
+    assert not grown, f"more modules take the whole container (pass a view of engine/core/service_views): {grown}"
     assert not fallen, f"fewer now: run `python -m tests.support.whole_container --record` ({fallen})"
 
 
@@ -101,5 +102,5 @@ def test_functions_receiving_the_whole_container_only_fall():
 
     now, before = whole_container.counts(functions=True), whole_container.baseline(functions=True)
     grown, fallen = whole_container.compare(now, before)
-    assert not grown, f"more functions take the whole container (pass a view of engine/core/service_views.py): {grown}"
+    assert not grown, f"more functions take the whole container (pass a view of engine/core/service_views): {grown}"
     assert not fallen, f"fewer now: run `python -m tests.support.whole_container --record` ({fallen})"

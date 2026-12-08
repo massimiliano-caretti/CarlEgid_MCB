@@ -32,9 +32,8 @@ from engine.core.ids import new_id
 from engine.llm.context.context_builder import estimate_tokens
 from engine.agents.chat.context_ring import idle_context, on_ceiling
 from engine.llm.residency.warm_state import chat_state
-from engine.app.container import EngineServices
 from engine.core.service_views import (
-    ChatContext, ChatMedia, ChatMemory, ChatModels, ChatSettings, ChatWorkspace, ConversationStorage,
+    ChatContext, ChatDeletion, ChatMedia, ChatMemory, ChatModels, ChatSettings, ChatWorkspace, ConversationStorage,
 )
 from engine.api.contracts.conversations import (
     Checkpoint, CompactResult, ContextBreakdown, Conversation, ConversationDetail, ConversationListItem,
@@ -212,7 +211,7 @@ async def attached_to_conversation(conversation_id: str, user_id: str | None = D
 
 @router.delete("/{conversation_id}", **typed(DeletedConversation))
 async def delete_conversation(conversation_id: str, worktree: str | None = None, recordings: str | None = None,
-                              access: Access = Depends(get_access), services: EngineServices = Depends(get_services),
+                              access: Access = Depends(get_access), services: ChatDeletion = Depends(get_services),
                               runner: ChatRunner = Depends(get_chat_runner)):
     """
     Deletes the chat. A chat with an isolated worktree or recordings is deleted only when the request says what to do
@@ -308,7 +307,7 @@ async def follow_up_suggestions(conversation_id: str, user_id: str | None = Depe
 
 @router.post("/{conversation_id}/compact", **typed(CompactResult))
 async def compact_conversation(conversation_id: str, user_id: str | None = Depends(current_user_id),
-                               access: Access = Depends(get_access), services: EngineServices = Depends(get_services),
+                               access: Access = Depends(get_access), services: ChatContext = Depends(get_services),
                                runner: ChatRunner = Depends(get_chat_runner)):
     """
     "/compact": the chat's main model summarises the conversation now (engine/agents/chat/compaction.py). The owner of the

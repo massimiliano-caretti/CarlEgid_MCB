@@ -35,7 +35,7 @@ from engine.coding.workspace.terminal_feed import CHUNK_BYTES, BACKLOG_BYTES, Us
 from engine.core import stream_events
 from engine.core.ids import new_id
 from engine.tools.framework.base import ToolContext, ToolResult
-from engine.core.service_views import ConversationStorage, PermissionsSandbox, SandboxJobs
+from engine.core.service_views import ChatWorkspace, ConversationStorage, PermissionsSandbox, SandboxJobs, ToolTurn
 
 AGENT_LABEL = "terminal"
 TOOL = "shell_session"
@@ -134,7 +134,7 @@ def code_folder(services: ConversationStorage, conversation: dict) -> Path | Non
     return active_root(services, conversation, path) or path
 
 
-def terminal_context(services, conversation: dict, user_id: str | None, emit: Emit) -> ToolContext:
+def terminal_context(services: ChatWorkspace, conversation: dict, user_id: str | None, emit: Emit) -> ToolContext:
     root = code_folder(services, conversation)
     context = ToolContext(conversation_id=conversation["id"], model_name="", services=services, emit=emit,
                           computer_access=True, user_id=user_id, restricted=False, project_root=root)
@@ -158,7 +158,7 @@ def outcome(result: ToolResult) -> tuple[bool, int | None, str, str]:
     return False, None, text, ""
 
 
-async def run_user_command(services, conversation: dict, user_id: str | None, command: str,
+async def run_user_command(services: ToolTurn, conversation: dict, user_id: str | None, command: str,
                            emit: Emit) -> dict[str, Any]:
     """The person's command (module docstring); the terminal_result payload."""
     command = (command or "").strip()

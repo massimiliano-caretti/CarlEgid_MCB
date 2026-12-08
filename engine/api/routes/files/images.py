@@ -17,10 +17,9 @@ from engine.api.dependencies import current_user_id, get_access, get_chat_runner
 from engine.api.network_limits import heavy_slot
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
-from engine.app.container import EngineServices
 from engine.tools.framework.base import ToolContext
 from engine.tools.media.image_edit import EditImageTool
-from engine.core.service_views import ModelAccess
+from engine.core.service_views import MediaToolTurn, ModelAccess
 
 router = APIRouter(prefix="/api/images", tags=["images"])
 
@@ -47,13 +46,14 @@ async def english_prompt(services: ModelAccess, instruction: str) -> str:
 async def edit_painted_area(file_id: str = Form(...), instruction: str = Form(...), strength: float = Form(DEFAULT_MASKED_STRENGTH),
                             mask: UploadFile = File(...), user_id: str | None = Depends(current_user_id),
                             access: Access = Depends(get_access),
-                            services: EngineServices = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
+                            services: MediaToolTurn = Depends(get_services),
+                            runner: ChatRunner = Depends(get_chat_runner)):
     async with heavy_slot(services.settings, access):              # network users: one image edit at a time
         return await _edit_painted_area(file_id, instruction, strength, mask, user_id, services, runner)
 
 
 async def _edit_painted_area(file_id: str, instruction: str, strength: float, mask: UploadFile, user_id: str | None,
-                             services: EngineServices, runner: ChatRunner) -> dict:
+                             services: MediaToolTurn, runner: ChatRunner) -> dict:
     source = services.files.get(file_id)
     if not source or not Path(source["path"]).exists():
         raise HTTPException(status_code=404, detail=msg("Image not found"))

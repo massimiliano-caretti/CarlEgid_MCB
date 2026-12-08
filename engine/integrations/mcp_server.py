@@ -66,7 +66,7 @@ from engine.core.ids import new_id
 from engine.core.settings import integration_options
 from engine.tools.framework.base import ERROR_PROTOCOL, Tool, ToolContext, ToolResult
 from engine.tools.framework.validation import OUTPUT_STRICT
-from engine.core.service_views import McpTools, PermissionsSandbox
+from engine.core.service_views import McpCall, McpTools, PermissionsSandbox
 
 logger = logging.getLogger(__name__)
 
@@ -279,7 +279,7 @@ def result_event(name: str, result: ToolResult) -> dict[str, Any]:
     return event
 
 
-def call_context(services, conversation: dict, user_id: str | None,
+def call_context(services: PermissionsSandbox, conversation: dict, user_id: str | None,
                  emit: Callable[[stream_events.StreamEvent], Awaitable[None]], tools: dict[str, Tool]) -> ToolContext:
     """The ToolContext of an MCP call: the owner's chat, its code folder, nobody at the CarlEgid window."""
     folder = conversation.get("code_folder")
@@ -295,7 +295,7 @@ def call_context(services, conversation: dict, user_id: str | None,
     return context
 
 
-async def run_call(services, conversation: dict, user_id: str | None, name: str, arguments: Any,
+async def run_call(services: McpCall, conversation: dict, user_id: str | None, name: str, arguments: Any,
                    emit: Callable[[stream_events.StreamEvent], Awaitable[None]], read_only: bool = False) -> ToolResult:
     """One MCP tools/call through the full permission path (see the module docstring)."""
 

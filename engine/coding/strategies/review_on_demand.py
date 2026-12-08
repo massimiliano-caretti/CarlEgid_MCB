@@ -19,7 +19,7 @@ import os
 import subprocess
 from pathlib import Path
 from typing import Any
-from engine.core.service_views import ConversationStorage
+from engine.core.service_views import ChatModels, ConversationStorage
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +141,7 @@ def project_for(services: ConversationStorage, conversation_id: str | None, path
     return conversation, root
 
 
-async def review_working_tree(services, conversation_id: str | None, path: str | None, user_id: str | None,
+async def review_working_tree(services: ChatModels, conversation_id: str | None, path: str | None, user_id: str | None,
                               max_seconds: float | None = None, session_factory=None) -> dict:
     """
     The review of the project's uncommitted changes: findings with file and line, plus a summary.

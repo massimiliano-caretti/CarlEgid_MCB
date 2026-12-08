@@ -20,14 +20,14 @@ NO_USER_WIKI = ("the wiki is the owner's: other accounts get one of their own on
 
 
 def options_of(context: ToolContext):
-    services: SettingsView = context.services          # only the settings (engine/core/service_views.py)
+    services: SettingsView = context.services          # only the settings (engine/core/service_views)
     return getattr(services.settings, "llm_wiki", None)
 
 
 def _is_owner(context: ToolContext) -> bool:
     from engine.security.auth.access_policy import user_is_owner
 
-    services: ConversationStorage = context.services   # the users and the settings (engine/core/service_views.py)
+    services: ConversationStorage = context.services   # the users and the settings (engine/core/service_views)
     users = getattr(services, "users", None)
     user = users.get(context.user_id) if users is not None and context.user_id else None
     return not getattr(context, "restricted", False) and user_is_owner(user)
