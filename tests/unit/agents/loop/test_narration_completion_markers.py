@@ -97,11 +97,11 @@ def test_bounded_verdicts_match_difflib_on_every_pair():
 
 def test_a_long_turn_of_long_narrations_stays_fast_and_off_the_event_loop():
     """
-    CPU times, not wall-clock gaps: on a loaded machine (load 70 on 20 threads) the whole process waits for a core and the
-    heartbeats drifted past 0.3 s apart. What is checked instead: the comparisons of a long turn run in a worker thread
-    (never on the loop's thread), the loop's own CPU between two heartbeats stays small, and the turn costs a few
-    seconds of CPU at most. Each narration is its own step, as in a turn (the model's next answer comes in between):
-    the short ones observed inline back to back added up to ~0.25 s without a heartbeat.
+    CPU times, not wall-clock gaps: on a loaded machine (load 70 on 20 threads) the whole process waits for a core and
+    the heartbeats drifted past 0.3 s apart. What is checked instead: the comparisons of a long turn run in a worker
+    thread (never on the loop's thread), the loop's own CPU between two heartbeats stays small, and the turn costs a
+    few seconds of CPU at most. Each narration is its own step, as in a turn (the model's next answer comes in
+    between): the short ones observed inline back to back added up to ~0.25 s without a heartbeat.
     """
     import asyncio
     import random

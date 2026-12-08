@@ -128,7 +128,8 @@ def test_the_sdk_client_over_http_with_a_permission_asked_on_the_stream(served):
                     assert names == {"echo", "weather", "broken", "guarded", "slow"}
                     assert (await session.call_tool("echo", {"text": "hi"})).content[0].text == "hi"
                     guarded = await session.call_tool("guarded", {"text": "ok"})      # elicitation over SSE
-                    assert not guarded.is_error and guarded.content[0].text == "ok", (guarded.content, transport.err.getvalue())
+                    assert not guarded.is_error and guarded.content[0].text == "ok", (guarded.content,
+                                                                                      transport.err.getvalue())
                     weather = await session.call_tool("weather", {})
                     assert weather.structured_content == {"temperature": 22.5, "conditions": "cloudy"}
                     with pytest.raises(MCPError):
@@ -247,7 +248,8 @@ def test_a_permission_asked_after_the_stream_started_reaches_the_client_at_once(
     assert status == 200, body
     session = headers["Mcp-Session-Id"]
     engine.late = 0.5                                         # the question comes after the stream's first look
-    call = {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "guarded", "arguments": {"text": "late"}}}
+    call = {"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+            "params": {"name": "guarded", "arguments": {"text": "late"}}}
     request = urllib.request.Request(url, data=json.dumps(call).encode(), method="POST", headers={
         "Content-Type": "application/json", "Authorization": "Bearer gk_full", "Mcp-Session-Id": session,
         "Accept": "application/json, text/event-stream"})
