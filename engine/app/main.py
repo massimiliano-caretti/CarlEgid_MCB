@@ -183,6 +183,7 @@ async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | 
 
     await step("Avatar instance", stop_avatar)
     await step("llama.cpp server", method(services.llamacpp, "shutdown"))  # optional llama.cpp server (only if CarlEgid started one)
+    await step("reranker server", method(getattr(services, "knowledge", None), "shutdown_reranker"))   # if started
     await step("steering worker", method(services.steering, "shutdown"))   # optional steering worker (only if a steered model was used)
     await step("Ollama client", method(services.ollama, "aclose"))            # pooled HTTP connections to Ollama
     await step("memory files", method(services.long_term_memory, "flush_mirror"))   # files still waiting for their debounced write

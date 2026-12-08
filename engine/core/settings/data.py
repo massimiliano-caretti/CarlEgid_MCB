@@ -112,9 +112,21 @@ class MemorySettings:
 class KnowledgeSettings:
     """Private-document search (engine/knowledge/): retrieval, reranking, OCR, grounding of document answers."""
     contextual_headers: bool = True          # title / section path / date prepended to every chunk before embedding
-    reranker: str = "auto"                   # auto (cross-encoder when one is installed) | off
-    reranker_model: str = ""                 # "" = detect (bge-reranker / cross-encoder already on disk, or Ollama)
+    # auto (the first available: llamacpp, local, ollama) | llamacpp | local | ollama (only that one) | off
+    reranker: str = "auto"
+    # "" = detect (a reranker GGUF in paths.models_dir / the Hub cache, a bge-reranker / cross-encoder on disk, or an
+    # Ollama *rerank* model); a .gguf path (or a folder holding one) = that GGUF on llama-server
+    reranker_model: str = ""
     rerank_candidates: int = 24              # fused candidates the cross-encoder reorders
+    # The reranker's own llama-server --reranking (engine/knowledge/reranker_server.py): started at the first rerank,
+    # never with the engine
+    reranker_gpu_layers: int = 0             # 0 = CPU only (the GPUs hidden: never the chat model's VRAM); -1 = all
+    reranker_threads: int = 0                # 0 = min(8, half of the logical CPUs)
+    reranker_context: int = 4096             # tokens: one slot of 2048 per (question, excerpt) pair, 2 slots
+    reranker_idle_s: float = 300             # stopped after this much time without a rerank (0 = with the engine)
+    # Seconds a rerank on it may take: once its speed is measured, only the first candidates that fit (at least 4);
+    # a request over 3x this (15 s at least) keeps the fused order. 0 = every candidate, no budget
+    reranker_budget_s: float = 5
     ocr: str = "auto"                        # auto (Tesseract, else the vision model if it fits) | tesseract | vision | off
     pdf_extractor: str = "auto"              # FEAT-22: auto | pypdf | pdftotext | docling (loaders/documents/pdf.py)
     ocr_images: bool = True                  # index images of documents (photos, scans) through OCR

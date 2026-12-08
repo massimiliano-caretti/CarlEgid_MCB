@@ -1626,9 +1626,20 @@ memory:
 
 knowledge:                             # private-document search (Documents panel, search_documents)
   contextual_headers: true             # title, section path and date prepended to each chunk before embedding
-  reranker: auto                       # auto: a cross-encoder (bge-reranker...) when one is installed | off; never downloaded
-  reranker_model: ""                   # "" = detect (sentence-transformers/FlagEmbedding model on disk, or an Ollama *rerank* model)
+  reranker: auto                       # auto: the first available of llamacpp (a reranker GGUF on llama-server --reranking),
+                                       # local (sentence-transformers / FlagEmbedding), ollama | llamacpp | local | ollama
+                                       # (only that one) | off; never downloaded
+  reranker_model: ""                   # "" = detect (a *rerank* GGUF in paths.models_dir or the Hugging Face cache, a
+                                       # sentence-transformers model on disk, or an Ollama *rerank* model); a .gguf path
   rerank_candidates: 24                # fused candidates the reranker reorders (fewer on the CPU)
+  reranker_gpu_layers: 0               # the reranker's llama-server: 0 = CPU only (never the chat model's VRAM), -1 = all
+                                       # layers on the GPU (stopped before a ComfyUI generation), N = N layers
+  reranker_threads: 0                  # its CPU threads (0 = min(8, half of the logical CPUs))
+  reranker_context: 4096               # its context: one 2048-token slot per (question, excerpt) pair
+  reranker_idle_s: 300                 # stopped after this many seconds without a rerank (0 = only with the engine);
+                                       # started at the first rerank, never with the engine
+  reranker_budget_s: 5                 # seconds a rerank on it may take: at the measured speed only the first candidates
+                                       # that fit (at least 4); over 3x this (15 s at least) the fused order (0 = no budget)
   ocr: auto                            # scanned PDFs and images: auto (Tesseract, else the vision model when it fits) | tesseract | vision | off
   pdf_extractor: auto                  # FEAT-22: the text of a PDF: auto (pypdf; a poor text layer read again by Docling when installed, else Poppler's pdftotext in a sandbox: the reading order of columns) | pypdf | pdftotext | docling
   ocr_images: true                     # index images of documents through OCR

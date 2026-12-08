@@ -14,13 +14,13 @@ imports.
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 343 | core 329, coding 177, llm 109, tools 98, assistant 52, storage 38, memory 37, security 34, domains 27, integrations 10, sandbox 8, knowledge 7, formats 3, maintenance 2 | 10 |
 | api | 0 | 229 | core 315, security 109, integrations 80, assistant 79, agents 72, formats 51, llm 45, tools 33, domains 28, storage 27, coding 26, memory 23, app 16, sandbox 10, maintenance 7, knowledge 6 | 3 |
-| app | 0 | 18 | core 45, integrations 30, assistant 18, agents 17, llm 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
+| app | 0 | 18 | core 45, integrations 30, assistant 18, agents 17, llm 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, maintenance 4, sandbox 4, knowledge 3, tools 3, formats 2 | 4 |
 | assistant | 0 | 234 | core 160, tools 30, agents 25, memory 21, storage 19, domains 13, formats 11, llm 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 325 | core 136, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1196 | tools 694, core 439, formats 266, coding 46, storage 36, security 31, sandbox 26, agents 25, integrations 22, llm 20, assistant 10, knowledge 8, memory 2 | 10 |
 | formats | 0 | 362 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 177 | core 187, security 31, agents 23, tools 21, coding 19, storage 18, domains 9, assistant 6, memory 5, formats 4, sandbox 4, knowledge 1 | 10 |
-| knowledge | 0 | 37 | formats 28, core 17, coding 6, agents 3, security 3, tools 3, llm 2, sandbox 2, storage 2 | 9 |
+| knowledge | 0 | 38 | formats 28, core 18, coding 6, llm 5, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 39 | core 56, storage 14, domains 6, llm 6, app 5, coding 5, memory 4, formats 3, security 3, tools 3, api 2, integrations 2, sandbox 2, assistant 1, knowledge 1 | 3 |
 | memory | 0 | 60 | core 59, llm 26, storage 15, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 63 | core 66, tools 10, storage 8, sandbox 7, coding 5, integrations 3, agents 2, domains 2, assistant 1 | 13 |
@@ -81,7 +81,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| container | integrations 20, llm 13, storage 13, assistant 12, agents 11, core 9, memory 9, security 8, coding 6, maintenance 3, tools 3, domains 2, formats 2, knowledge 2, sandbox 1 |
+| container | integrations 20, llm 13, storage 13, assistant 12, agents 11, core 9, memory 9, security 8, coding 6, knowledge 3, maintenance 3, tools 3, domains 2, formats 2, sandbox 1 |
 | features | core 2 |
 | idle_restart | core 2 |
 | launch | core 2 |
@@ -240,6 +240,7 @@ imports.
 | loaders | formats 28, sandbox 2, core 1, tools 1 |
 | mail_source | security 2, core 1 |
 | ocr | core 1, tools 1 |
+| reranker_server | llm 3, core 1 |
 | retrieval | agents 1, coding 1 |
 | share_check | coding 1 |
 | text_chunker | coding 1 |

@@ -351,13 +351,16 @@ async def capabilities(services: MemoryKnowledge = Depends(get_services)):
     reranker = await knowledge.reranker.status()
     settings = services.settings.knowledge
     ram_mb, vram_mb = memory_free_mb()
+    llama_server = None if reranker.available else await knowledge.reranker.llama_server()
+    models_dir = str(getattr(getattr(services.settings, "paths", None), "models_dir", "") or "") or None
+    guide = install_guide(ram_mb, vram_mb, models_dir=models_dir, llama_server=llama_server)
     return {
         "ocr": {"mode": settings.ocr, "tesseract": bool(tesseract_program()), "pdftoppm": bool(which("pdftoppm")),
                 "install": {"tesseract": install_hint("tesseract"), "pdftoppm": install_hint("pdftoppm")}},
         "reranker": {"mode": settings.reranker, **reranker.to_dict(),
-                     "install": "pip install sentence-transformers  # then place a bge-reranker model in the "
-                                "Hugging Face cache; CarlEgid never downloads it",
-                     "guide": install_guide(ram_mb, vram_mb)},
+                     "install": " && ".join(guide["steps"]) + "  # a reranker GGUF for llama.cpp's llama-server; "
+                                "CarlEgid never downloads it",
+                     "guide": guide},
         "contextual_headers": settings.contextual_headers,
         "formats": sorted(supported_extensions()),
         "unavailable_formats": unavailable_formats(),

@@ -48,6 +48,30 @@ semantic (`bge-m3`) and text search; answers cite file and position and carry an
 ranks, sentences not backed by the documents). `read_document` reads one document in full within the context limit;
 a per-chat "Documents only" switch keeps the answer to the documents. Code: `engine/knowledge/`.
 
+The top candidates of a search are reordered by a cross-encoder reranker when one is on this computer (never
+downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
+
+| Backend | What it needs | Where it runs |
+|---|---|---|
+| `llamacpp` (preferred) | a reranker GGUF in `paths.models_dir` or the Hugging Face cache (a file or folder name with "rerank", or `knowledge.reranker_model` pointing at a `.gguf`) and llama.cpp's `llama-server` | its own `llama-server --reranking` (`POST /v1/rerank`), on the CPU by default: it never takes the chat model's VRAM; started at the first rerank, stopped after `knowledge.reranker_idle_s` |
+| `local` | `sentence-transformers` or `FlagEmbedding` in the engine's Python and a model on disk | GPU when it fits, else CPU |
+| `ollama` | an Ollama model with "rerank" in its name | asked yes / no per excerpt, only when it fits beside the loaded models |
+
+Suggested model: Qwen3-Reranker-0.6B, Q8_0 GGUF (0.64 GB, Apache-2.0, multilingual), about 1.3 GB of RAM while its
+server runs:
+
+```bash
+huggingface-cli download ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF qwen3-reranker-0.6b-q8_0.gguf --local-dir ~/models/Qwen3-Reranker-0.6B
+```
+
+Settings (`knowledge:`): `reranker_gpu_layers` (0 = CPU only, the GPUs hidden from the server; -1 = every layer on the
+GPU, then a ComfyUI generation stops it first), `reranker_threads`, `reranker_context` (one 2048-token slot per
+question + excerpt pair; passages are cut to fit), `reranker_idle_s`, `reranker_budget_s` (seconds a rerank may take:
+once the server's speed is measured only the candidates that fit are reranked, at least 4; a CPU too busy for even
+those keeps the fused order). A failing server is logged once and left out for 10 minutes: the next backend, else the
+fused order; a search never fails because of the reranker. Checks: `scripts/bench/reranker_live_check.py` (timings
+on this computer) and `scripts/bench/rag_rerank_ab.py` (the document benchmark with and without the reranker).
+
 ## Images, video, music, speech
 
 ```text

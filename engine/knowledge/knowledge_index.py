@@ -122,6 +122,9 @@ class KnowledgeIndex(SourcesMixin, CollectionsMixin, IndexingMixin, SearchMixin)
         self.residency = residency                 # wired by services (engine/llm/residency/residency.py)
         self._gpu_probe = gpu_probe
         self._reranker = None
+        # () -> the reranker's llama-server configuration (reranker_server.llama_config; wired by services, None = no
+        # llamacpp reranker backend)
+        self.reranker_llama = None
         self.evidence = EvidenceRegistry()         # searches of the turn in progress, per chat (evidence card)
         self.mail_syncer = None                    # engine/knowledge/mail_source.MailSyncer (wired by services)
         self.mail_dir: Path | None = None          # where the mirrors of the mailbox sources live (data/knowledge_mail)
