@@ -34,7 +34,7 @@ from engine.api.contracts import typed
 from engine.api.contracts.models_engines import ModelsAndEngines, ModelsAndEnginesChanged
 from engine.api.dependencies import get_access, get_services, require_owner
 from engine.core.i18n import msg
-from engine.core.service_views import ModelAccess
+from engine.core.service_views import ModelAccess, TaskEngines
 
 router = APIRouter(prefix="/api/models-and-engines", tags=["models"], dependencies=[Depends(require_owner)])
 
@@ -45,7 +45,7 @@ class TaskChoiceChange(BaseModel):
 
 
 @router.get("", **typed(ModelsAndEngines))
-async def models_and_engines(services: ModelAccess = Depends(get_services), access: Any = Depends(get_access)):
+async def models_and_engines(services: TaskEngines = Depends(get_services), access: Any = Depends(get_access)):
     from engine.api import models_engines
 
     return await models_engines.page(services, access.user_id)
@@ -64,7 +64,7 @@ def _write(services: ModelAccess, key: str, value: Any) -> str | None:
 
 
 @router.put("", **typed(ModelsAndEnginesChanged))
-async def change(body: TaskChoiceChange, services: ModelAccess = Depends(get_services),
+async def change(body: TaskChoiceChange, services: TaskEngines = Depends(get_services),
                  access: Any = Depends(get_access)):
     from engine.api import models_engines
 
@@ -80,7 +80,7 @@ async def change(body: TaskChoiceChange, services: ModelAccess = Depends(get_ser
     return {**page, "written": body.key if changed else "", "backup": backup}
 
 
-async def _answer(services: ModelAccess, user_id: str | None, proposal_id: str, accept: bool) -> dict[str, Any]:
+async def _answer(services: TaskEngines, user_id: str | None, proposal_id: str, accept: bool) -> dict[str, Any]:
     """The owner's answer to the page's coding model proposal, then the page again."""
     from engine.api import coding_model_proposal as proposals, models_engines
 
@@ -101,12 +101,12 @@ ProposalId = Annotated[str, Path(max_length=64)]
 
 
 @router.post("/coding-proposal/{proposal_id}/accept", **typed(ModelsAndEnginesChanged))
-async def accept_coding_model(proposal_id: ProposalId, services: ModelAccess = Depends(get_services),
+async def accept_coding_model(proposal_id: ProposalId, services: TaskEngines = Depends(get_services),
                               access: Any = Depends(get_access)):
     return await _answer(services, access.user_id, proposal_id, accept=True)
 
 
 @router.post("/coding-proposal/{proposal_id}/dismiss", **typed(ModelsAndEnginesChanged))
-async def dismiss_coding_model(proposal_id: ProposalId, services: ModelAccess = Depends(get_services),
+async def dismiss_coding_model(proposal_id: ProposalId, services: TaskEngines = Depends(get_services),
                                access: Any = Depends(get_access)):
     return await _answer(services, access.user_id, proposal_id, accept=False)

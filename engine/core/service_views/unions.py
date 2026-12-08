@@ -320,3 +320,9 @@ class MediaJobs(ChatMedia, ModelJobs, Protocol):
 class ForgeReviews(ForgeAccess, ChatModels, Scheduling, Protocol):
     """The forge watcher (engine/integrations/forge/watcher.py): the watched repositories and their drafts, the review
     panel on the chat's models while the engine is idle, the scheduler job and the inbox notice of a ready review."""
+
+
+@runtime_checkable
+class TaskEngines(ModelMedia, MemoryKnowledge, Protocol):
+    """Settings > Models and engines (engine/api/models_engines.py): every task's model and engine, the language
+    models and their engines, the knowledge index's reranker, speech and ComfyUI."""

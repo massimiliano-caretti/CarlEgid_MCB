@@ -25,7 +25,8 @@ from engine.core.service_views.unions import (ModelTools, ChatMemory, ChatModels
     ChatMedia, ChatAgents, SpokenAnswer, ModelMedia, SandboxJobs, ChatProcesses, ChatRemoval, SandboxMedia,
     ChatPresence, FeedbackTurn, UnattendedRun, ProjectSetup, AccountData, AgentTools, PresenceMedia, BackgroundWork,
     AgentJobs, ChatWake, MemoryTools, BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence,
-    ForgeWork, ChatSettings, ModelJobs, ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews)
+    ForgeWork, ChatSettings, ModelJobs, ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews,
+    TaskEngines)
 
 VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, PermissionsSandbox, MediaBackends,
          ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, ChatMemory, ChatModels, ChatContext,
@@ -36,4 +37,4 @@ VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, Permis
          SandboxJobs, ChatProcesses, SandboxMedia, ProjectSetup, ForgeAccess, BackgroundWork, ChatWake, MemoryTools,
          BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence, ForgeWork,
          ChatSettings, ModelJobs, CompatMedia, AgentTools, PresenceMedia,
-         ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews)
+         ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews, TaskEngines)

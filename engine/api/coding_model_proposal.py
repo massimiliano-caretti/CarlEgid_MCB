@@ -53,6 +53,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from engine.core.service_views import ModelAccess
+
 logger = logging.getLogger(__name__)
 
 KEY = "router.agent_model"              # the setting an accepted proposal writes
@@ -319,7 +321,7 @@ def candidates(runs: dict[str, Run], current: str, installed: set[str], suite: f
 # Fit, and the proposal of the page
 # --------------------------------------------------------------------------- #
 
-async def fit_here(services: Any, info: Any) -> dict[str, Any] | None:
+async def fit_here(services: ModelAccess, info: Any) -> dict[str, Any] | None:
     """Where the model would run on this computer (gpu / split / cpu, "" = not estimated); None = too big."""
     from engine.llm.residency.gpu_memory import query_ram_memory
     from engine.llm.residency.memory_planner import RAM_RESERVE_MB, RAM_RESERVE_RATIO
@@ -345,7 +347,7 @@ def results_file(settings: Any) -> Path:
     return Path(settings.paths.data_dir) / "bench" / "results.jsonl"
 
 
-async def proposal(services: Any, installed: dict[str, Any] | None, coding: str) -> dict[str, Any] | None:
+async def proposal(services: ModelAccess, installed: dict[str, Any] | None, coding: str) -> dict[str, Any] | None:
     """The page's coding model proposal (None: none, or not knowable now). `installed`: the registry's models by
     name (None = the list was not read); `coding`: the coding row's model."""
     settings = services.settings

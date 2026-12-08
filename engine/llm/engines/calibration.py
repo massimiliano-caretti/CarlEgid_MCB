@@ -40,6 +40,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from engine.core.service_views import ModelJobs
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, VLLM
 from engine.llm.engines import identity
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, CalibrationStore, Result
@@ -98,7 +99,7 @@ def weights_key(weights: identity.Weights) -> str:
 
 
 class Calibrator:
-    def __init__(self, services: Any, selector: Any, *, driver: Any = None,
+    def __init__(self, services: ModelJobs, selector: Any, *, driver: Any = None,
                  gpu_probe: Callable[[], Any] | None = None, clock: Callable[[], float] = time.time):
         from engine.llm.engines.calibration_driver import EngineDriver
 
@@ -488,7 +489,7 @@ class _NoLease:
 _NO_LEASE = _NoLease()
 
 
-def calibrator_of(services: Any) -> Calibrator:
+def calibrator_of(services: ModelJobs) -> Calibrator:
     """The selector's calibrator, made at its first use (the accepted proposals installed then, selector on)."""
     from engine.llm.engines.registry import selector_of
 
