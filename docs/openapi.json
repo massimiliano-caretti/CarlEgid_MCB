@@ -11369,7 +11369,7 @@
      "proposal": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/Proposal"
+        "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
        },
        {
         "type": "null"
@@ -12163,7 +12163,7 @@
      "proposal": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/Proposal"
+        "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
        },
        {
         "type": "null"
@@ -17957,29 +17957,32 @@
     "title": "PronunciationPreviewRequest",
     "type": "object"
    },
-   "Proposal": {
+   "Proposals": {
     "additionalProperties": true,
-    "description": "A proposal card (\"Make this a rule?\", project knowledge, skills; engine/memory/proposals.py public()).",
     "properties": {
-     "id": {
-      "title": "Id",
-      "type": "string"
+     "calibration": {
+      "additionalProperties": true,
+      "title": "Calibration",
+      "type": "object"
      },
-     "kind": {
-      "title": "Kind",
-      "type": "string"
+     "proposals": {
+      "items": {
+       "$ref": "#/components/schemas/engine__api__routes__system__engines__Proposal"
+      },
+      "title": "Proposals",
+      "type": "array"
      },
-     "status": {
-      "title": "Status",
-      "type": "string"
+     "selector": {
+      "title": "Selector",
+      "type": "boolean"
      }
     },
     "required": [
-     "id",
-     "kind",
-     "status"
+     "selector",
+     "calibration",
+     "proposals"
     ],
-    "title": "Proposal",
+    "title": "Proposals",
     "type": "object"
    },
    "Provider": {
@@ -26716,7 +26719,7 @@
      "proposal": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/Proposal"
+        "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
        },
        {
         "type": "null"
@@ -26907,6 +26910,31 @@
      "active"
     ],
     "title": "WorktreeState",
+    "type": "object"
+   },
+   "engine__api__contracts__records__Proposal": {
+    "additionalProperties": true,
+    "description": "A proposal card (\"Make this a rule?\", project knowledge, skills; engine/memory/proposals.py public()).",
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "status"
+    ],
+    "title": "Proposal",
     "type": "object"
    },
    "engine__api__routes__chat__arena__ApplyBody": {
@@ -28040,6 +28068,62 @@
      }
     },
     "title": "ProfileBody",
+    "type": "object"
+   },
+   "engine__api__routes__system__engines__Proposal": {
+    "additionalProperties": true,
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "gain": {
+      "additionalProperties": true,
+      "title": "Gain",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "measured": {
+      "additionalProperties": true,
+      "title": "Measured",
+      "type": "object"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "today": {
+      "title": "Today",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "model",
+     "engine",
+     "target",
+     "today",
+     "status",
+     "created_at",
+     "gain",
+     "measured"
+    ],
+    "title": "Proposal",
     "type": "object"
    },
    "engine__api__routes__system__invites__ModeBody": {
@@ -43595,6 +43679,121 @@
     ]
    }
   },
+  "/api/engines/proposals": {
+   "get": {
+    "operationId": "engine_proposals_api_engines_proposals_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Proposals"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Engine Proposals",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/api/engines/proposals/{proposal_id}/accept": {
+   "post": {
+    "operationId": "accept_proposal_api_engines_proposals__proposal_id__accept_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "title": "Proposal Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Proposals"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Accept Proposal",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/api/engines/proposals/{proposal_id}/dismiss": {
+   "post": {
+    "operationId": "dismiss_proposal_api_engines_proposals__proposal_id__dismiss_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "title": "Proposal Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Proposals"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Dismiss Proposal",
+    "tags": [
+     "models"
+    ]
+   }
+  },
   "/api/engines/{name}/start": {
    "post": {
     "operationId": "start_engine_api_engines__name__start_post",
@@ -56048,7 +56247,7 @@
        "application/json": {
         "schema": {
          "items": {
-          "$ref": "#/components/schemas/Proposal"
+          "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
          },
          "title": "Response List Proposals Api Proposals Get",
          "type": "array"
@@ -56096,7 +56295,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Proposal"
+         "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
         }
        }
       },
@@ -56152,7 +56351,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Proposal"
+         "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
         }
        }
       },
@@ -56198,7 +56397,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Proposal"
+         "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
         }
        }
       },

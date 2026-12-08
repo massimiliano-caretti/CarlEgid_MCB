@@ -212,6 +212,18 @@ def test_system_jobs_follow_the_profile(isolated_settings):
                                "To-do reminders"]
 
 
+def test_the_engine_calibration_job_only_with_the_selector_on(isolated_settings):
+    from engine.main import create_app
+
+    isolated_settings.engines.selector = True
+    try:
+        with TestClient(create_app(), client=LOCAL) as owner:
+            names = [job["name"] for job in owner.get("/api/jobs/system").json()]
+    finally:
+        isolated_settings.engines.selector = False
+    assert names[names.index("Update check") + 1] == "Engine calibration" and len(names) == len(FULL_JOBS) + 1
+
+
 def test_every_route_is_warmed_at_start_up(isolated_settings):
     """I219-18: the first request to a late route built ~324 route schemas on the loop (250 ms); warmed in a thread."""
     from engine.app.warm_up import warm_routes

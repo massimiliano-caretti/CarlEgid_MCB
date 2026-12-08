@@ -249,6 +249,12 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # today's choice until this machine is calibrated. false = every turn as before
   start_timeout_s: 600                 # a colibrì / vLLM CarlEgid starts must answer GET /health within this
   stop_timeout_s: 20                   # stopping one CarlEgid started: SIGINT, then SIGTERM after this many seconds
+  calibration: true                    # with the selector on: the engines serving the same weights of a model in use
+                                       # are measured (a short benchmark) while the GPU is free; a clearly faster one
+                                       # is only PROPOSED, nothing changes until you accept it. false = never measured
+                                       # (its job is added at the engine's start when both are on)
+  calibration_idle_s: 600              # the GPU free this long first (no chat, generation, job or other program)
+  calibration_max_age_days: 30         # a measure older than this is taken again (a new engine version: at once)
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

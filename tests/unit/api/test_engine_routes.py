@@ -151,3 +151,29 @@ def test_owner_only_routes(client):
         assert remote.get("/api/engines").status_code in (401, 403)
         assert remote.post("/api/engines/colibri/start").status_code in (401, 403)
         assert remote.post("/api/engines/colibri/stop").status_code in (401, 403)
+        assert remote.get("/api/engines/proposals").status_code in (401, 403)
+        assert remote.post("/api/engines/proposals/p1/accept").status_code in (401, 403)
+        assert remote.post("/api/engines/proposals/p1/dismiss").status_code in (401, 403)
+
+
+def test_a_proposal_is_decided_by_the_owner_only_with_the_selector_on(client):
+    test_client, services = client
+    fake_servers(services)
+    answer = test_client.get("/api/engines/proposals")
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body["selector"] is False and body["proposals"] == [] and body["calibration"]["running"] is False
+    assert test_client.post("/api/engines/proposals/p1/accept").status_code == 409
+    services.settings.engines.selector = True
+    assert test_client.post("/api/engines/proposals/p1/accept").status_code == 404
+    from engine.llm.engines.calibration import calibrator_of
+
+    calibrator_of(services).store.put_proposal({
+        "id": "p1", "group": "k", "model": "qwen3.5:9b", "engine": "ollama", "target": "qwen3.5:9b",
+        "today": "llamacpp", "status": "open", "created_at": 1.0, "gain": {"decode_pct": 20.0}, "measured": {}})
+    accepted = test_client.post("/api/engines/proposals/p1/accept")
+    assert accepted.status_code == 200, accepted.text
+    assert [row["status"] for row in accepted.json()["proposals"]] == ["accepted"]
+    assert test_client.get("/api/models/qwen3.5:9b/engine").json()["preference"] == "ollama"
+    again = test_client.post("/api/engines/proposals/p1/dismiss")
+    assert again.status_code == 409 and "already accepted" in again.text

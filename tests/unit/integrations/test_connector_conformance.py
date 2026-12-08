@@ -576,6 +576,7 @@ SYSTEM_JOBS = {
     "Learning from feedback": None, "Nightly batch jobs": None, "To-do reminders": None, "Briefing cards": None,
     "Presence": None,
     "Update check": None,                     # engine/maintenance: off by default, one GitHub read, WEB button
+    "Engine calibration": None,               # engine/llm/engines: engines.selector off by default, local engines only
 }
 
 

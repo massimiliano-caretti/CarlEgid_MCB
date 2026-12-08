@@ -12,6 +12,11 @@ called; with the selector off the routes read (the engines, a model's options) a
                                      weights; PUT {engine: auto | ollama | llamacpp | colibri | vllm}, refused (409)
                                      when the selector is off or that engine cannot serve the model. A user connected
                                      from the network gets colibrì and vLLM as unavailable (never theirs)
+  GET  /api/engines/proposals        owner: the calibration (block E2: running, last run, why it stopped) and its
+                                     proposals ("this engine is faster for these weights: use it?"), the open first
+  POST /api/engines/proposals/{id}/accept    owner: the proposal's engine written as his choice for the model (the
+  POST /api/engines/proposals/{id}/dismiss   same check as PUT .../engine); dismissed = not proposed again until an
+                                     engine's build changes. 409 with the selector off or a proposal already decided
 """
 
 from __future__ import annotations
@@ -75,6 +80,24 @@ class EngineOutcome(Contract):
     reason: str
     started: bool
     model_id: str
+
+
+class Proposal(Contract):
+    id: str
+    model: str                      # the model the proposal is for
+    engine: str                     # the faster engine
+    target: str                     # the name these weights have on it
+    today: str                      # the engine used today
+    status: str                     # open | accepted | dismissed
+    created_at: float
+    gain: dict[str, Any]            # decode_pct, ttft_delta_s, prompt_pct, turn_gain_s, extra_load_s, break_even_turns
+    measured: dict[str, Any]        # engine -> ttft_s, decode_tps, prompt_tps, load_s, measured_at, build
+
+
+class Proposals(Contract):
+    selector: bool
+    calibration: dict[str, Any]     # enabled, running, model, engine, last_run_at, last_outcome, stopped_because ...
+    proposals: list[Proposal]
 
 
 def _selector(services: ModelAccess):
@@ -166,3 +189,43 @@ async def set_model_engine(model: str, body: EngineChange, services: ModelAccess
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     return await _model_engine(services, access, model)
+
+
+def _proposals(services: ModelAccess) -> dict:
+    from engine.llm.engines.calibration import calibrator_of
+
+    calibrator = calibrator_of(services)
+    return {"selector": _selector(services).on, "calibration": calibrator.status(), "proposals": calibrator.listing()}
+
+
+@router.get("/api/engines/proposals", dependencies=[Depends(require_owner)], **typed(Proposals))
+async def engine_proposals(services: ModelAccess = Depends(get_services)):
+    return _proposals(services)                 # a small file read (its mtime cached)
+
+
+async def _decide(services: ModelAccess, access: Any, proposal_id: str, accept: bool) -> dict:
+    from engine.llm.engines.calibration import calibrator_of
+
+    if not _selector(services).on:
+        raise HTTPException(status_code=409, detail="The engine selector is off (engines.selector)")
+    try:
+        await calibrator_of(services).decide(proposal_id, accept, access.user_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"No such proposal: {proposal_id}") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return _proposals(services)                 # a small file read (its mtime cached)
+
+
+@router.post("/api/engines/proposals/{proposal_id}/accept", dependencies=[Depends(require_owner)],
+             **typed(Proposals))
+async def accept_proposal(proposal_id: str, services: ModelAccess = Depends(get_services),
+                          access: Any = Depends(get_access)):
+    return await _decide(services, access, proposal_id, True)
+
+
+@router.post("/api/engines/proposals/{proposal_id}/dismiss", dependencies=[Depends(require_owner)],
+             **typed(Proposals))
+async def dismiss_proposal(proposal_id: str, services: ModelAccess = Depends(get_services),
+                           access: Any = Depends(get_access)):
+    return await _decide(services, access, proposal_id, False)

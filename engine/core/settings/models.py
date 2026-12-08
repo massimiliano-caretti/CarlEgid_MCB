@@ -147,10 +147,17 @@ class EnginesSettings:
     (CarlEgid's llama-server), colibrì and vLLM, chosen per user (GET/PUT /api/models/{model}/engine). Off = every
     turn exactly as before, no preference read, no engine started. With it on, "auto" is still today's choice until a
     calibration of this machine exists (engine/llm/engines/routing.py choose_engine).
+
+    calibration (block E2, engine/llm/engines/calibration.py; only with the selector on): while the GPU stays free,
+    the engines that serve the same weights of a model in use are measured (a short benchmark each); a clearly faster
+    one is PROPOSED to the owner (GET /api/engines/proposals) and nothing changes until he accepts it.
     """
     selector: bool = False
     start_timeout_s: float = 600              # a started colibrì / vLLM must answer GET /health within this
     stop_timeout_s: float = 20                # after SIGINT, then as much again after SIGTERM
+    calibration: bool = True                  # with the selector on at start: measure the engines while the GPU is free
+    calibration_idle_s: float = 600           # the GPU free (no turn, generation, job or other program) this long first
+    calibration_max_age_days: float = 30      # a measure older than this is taken again
 
 
 @dataclass
