@@ -36,6 +36,9 @@ NETWORK_REACHABLE = {
                                     "GET /api/system/agents-block", "PUT /api/system/agents-block"},
     # CarlEgid's version: names the software, nothing of anyone (every client compares it with its own)
     "routes.system.version": {"GET /api/version"},
+    # the engine selector: each user reads and sets HIS OWN engine per model (engine_preferences.json keyed by his
+    # id); a network user gets colibrì / vLLM as unavailable and can never choose them (routes/system/engines.py)
+    "routes.system.engines": {"GET /api/models/{model:path}/engine", "PUT /api/models/{model:path}/engine"},
     # the "Earth from orbit" wallpaper of every user (engine/integrations/earth_live.py): public data only (the ISS's
     # elements, today's NASA cloud map), nothing about any user; off with interface.earth_live
     "routes.system.earth": {"GET /api/earth/iss", "GET /api/earth/clouds"},

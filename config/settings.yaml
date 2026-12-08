@@ -226,6 +226,10 @@ remote_models:                         # OPTIONAL: your own OpenAI-compatible en
     api_key_env: ""                    # the environment variable with colibrì's key (e.g. COLI_API_KEY); "" = none
     context_window: 0                  # 0 = from its model list, else ollama.num_ctx
     timeout_s: 600                     # seconds between two streamed pieces (experts streamed from disk are slow)
+    model_path: ""                     # engine selector (engines.selector): the .colibri folder (`coli import` of a
+                                       # GGUF), or a folder of them, CarlEgid may start colibrì with; "" = never
+    model_id: ""                       # the name it serves ("" = the folder's name). start_command: the command
+                                       # tested on this machine ({model_path} {model_id} {host} {port}, no shell)
   vllm:                                # OPTIONAL: a vLLM server (`vllm serve`) on THIS computer (docs/CLIENTS.md)
     enabled: false                     # its models as "<model>@vllm": never the router, never network users,
                                        # nothing leaves this computer. vLLM reserves its VRAM when it starts: on an
@@ -236,6 +240,15 @@ remote_models:                         # OPTIONAL: your own OpenAI-compatible en
                                        # 0 = ollama.num_ctx
     timeout_s: 300                     # seconds between two streamed pieces
     vision: false                      # images sent to it (only for a multimodal model)
+    model_path: ""                     # engine selector: the Hugging Face folder CarlEgid may start vLLM with
+    model_id: ""                       # its --served-model-name ("" = the folder's name); start_command: the tested
+                                       # `vllm serve` command of docs/CLIENTS.md ({model_path} {model_id} {host} {port})
+
+engines:                               # OPTIONAL: the engine selector (docs/CLIENTS.md "Choosing the engine")
+  selector: false                      # per chat model and user: Auto or Ollama / llama.cpp / colibrì / vLLM. Auto =
+                                       # today's choice until this machine is calibrated. false = every turn as before
+  start_timeout_s: 600                 # a colibrì / vLLM CarlEgid starts must answer GET /health within this
+  stop_timeout_s: 20                   # stopping one CarlEgid started: SIGINT, then SIGTERM after this many seconds
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

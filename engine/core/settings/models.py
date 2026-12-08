@@ -132,6 +132,27 @@ class LlamaCppSettings:
     local_models: dict[str, dict] = field(default_factory=dict)
 
 
+# The commands tested on this machine (docs/CLIENTS.md "Choosing the engine"); {host} and {port} come from the url
+COLIBRI_START_COMMAND = ("cd ~/colibri/c && /usr/bin/python3 ./coli serve --model {model_path} --host {host} "
+                         "--port {port} --model-id {model_id} --ctx 16384 --gpu auto --auto-tier")
+VLLM_START_COMMAND = ("~/miniforge3/envs/carlegid_vllm/bin/vllm serve {model_path} --host {host} --port {port} "
+                      "--served-model-name {model_id} --gpu-memory-utilization 0.85 --max-model-len 8192 "
+                      "--enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3")
+
+
+@dataclass
+class EnginesSettings:
+    """
+    The engine selector (engine/llm/engines/): for each chat model "auto" or a manual engine among Ollama, llama.cpp
+    (CarlEgid's llama-server), colibrì and vLLM, chosen per user (GET/PUT /api/models/{model}/engine). Off = every
+    turn exactly as before, no preference read, no engine started. With it on, "auto" is still today's choice until a
+    calibration of this machine exists (engine/llm/engines/routing.py choose_engine).
+    """
+    selector: bool = False
+    start_timeout_s: float = 600              # a started colibrì / vLLM must answer GET /health within this
+    stop_timeout_s: float = 20                # after SIGINT, then as much again after SIGTERM
+
+
 @dataclass
 class ColibriSettings:
     """
@@ -145,6 +166,13 @@ class ColibriSettings:
     api_key_env: str = ""                     # the environment variable holding the key (COLI_API_KEY); "" = no key
     context_window: int = 0                   # tokens; 0 = from its model list, else ollama.num_ctx
     timeout_s: float = 600                    # seconds between two streamed pieces (big models stream from disk)
+    # The engine selector (engines.selector, engine/llm/engines/lifecycle.py) may start and stop a colibrì server of
+    # its own: this command, {model_path} {model_id} {host} {port} filled in (host and port from `url`), run without a
+    # shell (a leading "cd DIR &&" is its working folder). model_path: a .colibri folder (`coli import` of a GGUF), or
+    # a folder holding several; model_id: the name it serves ("" = the folder's name). "" = never started by CarlEgid
+    start_command: str = COLIBRI_START_COMMAND
+    model_path: str = ""
+    model_id: str = ""
 
 
 @dataclass
@@ -161,6 +189,12 @@ class VllmSettings:
                                               # 0 = ollama.num_ctx
     timeout_s: float = 300                    # seconds between two streamed pieces
     vision: bool = False                      # images sent as image_url parts (a multimodal model only)
+    # The engine selector may start and stop a vLLM server of its own (as remote_models.colibri.start_command):
+    # model_path a Hugging Face folder (safetensors / compressed-tensors), model_id its --served-model-name ("" = the
+    # folder's name). "" model_path = never started by CarlEgid
+    start_command: str = VLLM_START_COMMAND
+    model_path: str = ""
+    model_id: str = ""
 
 
 LOCAL_SERVER_SETTINGS = {"colibri": ColibriSettings, "vllm": VllmSettings}   # remote_models.<name>: local_server.py

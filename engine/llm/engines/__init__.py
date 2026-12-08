@@ -1,0 +1,40 @@
+"""
+The engine selector (engines.selector, off by default): which program serves a chat model's weights.
+
+For each chat model a user chooses "auto" or a manual engine:
+
+  ollama     Ollama (the default path of every Ollama model)
+  llamacpp   CarlEgid's own llama-server (engine/llm/backends/llamacpp/): it reads an Ollama model's blob or a GGUF of
+             llamacpp.local_models
+  colibri    a colibrì server on this computer (remote_models.colibri): it serves a `coli import` of a GGUF
+  vllm       a vLLM server on this computer (remote_models.vllm): it serves Hugging Face folders, never a GGUF
+
+The same weights can be served by several engines only when they read the SAME file (identity.py): Ollama, llama.cpp
+and colibrì all read GGUF, so an Ollama model, a GGUF of the models folder and its colibrì import are one model when
+their files match; vLLM reads other files and is never offered as "the same model" (another quantisation is another
+model).
+
+  identity.py      the weights of a model (its GGUF, size, quick fingerprint) and which models of the other engines
+                   share them
+  registry.py      the engines (installed, switched on, running, VRAM, the process CarlEgid owns) and, for a model,
+                   the engines that can serve it with the reason when one cannot (cheap, lazy: nothing at start-up)
+  lifecycle.py     starts and stops colibrì / vLLM, ONLY the processes CarlEgid started itself (data/engines/owned.json)
+  preferences.py   the per-user choice of each model (data/engine_preferences.json, versioned, migrated in place)
+  routing.py       a chat turn's engine: a manual choice is honoured (the engine started when needed, else the turn
+                   goes on the default path with a status event); "auto" asks choose_engine, which is today's choice
+                   until the calibration of block E2 exists
+  turn_route.py    the turn's choice as a context variable, read by the llama.cpp backend (no import at start-up)
+
+This package imports nothing heavy: the llama.cpp backend reads turn_route only once a route was bound.
+"""
+
+from __future__ import annotations
+
+AUTO = "auto"
+OLLAMA, LLAMACPP, COLIBRI, VLLM = "ollama", "llamacpp", "colibri", "vllm"
+ENGINES = (OLLAMA, LLAMACPP, COLIBRI, VLLM)
+CHOICES = (AUTO, *ENGINES)
+LABELS = {OLLAMA: "Ollama", LLAMACPP: "llama.cpp", COLIBRI: "colibrì", VLLM: "vLLM"}
+SERVERS = (COLIBRI, VLLM)           # the engines CarlEgid may start and stop as processes of its own (lifecycle.py)
+
+__all__ = ["AUTO", "CHOICES", "COLIBRI", "ENGINES", "LABELS", "LLAMACPP", "OLLAMA", "SERVERS", "VLLM"]

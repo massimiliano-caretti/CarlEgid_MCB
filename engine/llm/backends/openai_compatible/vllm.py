@@ -14,7 +14,8 @@ vLLM's --served-model-name). What is vLLM's own:
     stops, whether it answers or not. On an 8 GB card it cannot run beside an Ollama or llama-server model: start
     vLLM for a vLLM chat, stop it (Ctrl+C) before going back to the other models.
 
-CarlEgid does not install, start or stop vLLM (docs/CLIENTS.md has the command tested on this machine).
+CarlEgid does not install vLLM; it starts and stops it only with the engine selector on (engines.selector,
+engine/llm/engines/lifecycle.py; docs/CLIENTS.md has the command tested on this machine).
 """
 
 from __future__ import annotations

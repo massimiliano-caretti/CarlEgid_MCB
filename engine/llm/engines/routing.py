@@ -1,0 +1,212 @@
+"""
+The engine of a chat turn (the engine selector, engines.selector; called at the start of the turn by
+engine/agents/chat/turn_phases/prepare.py, before the GPU room is made for the model).
+
+  the user's choice for the model (preferences.py)
+    manual engine  -> that engine: colibrì / vLLM started when needed (lifecycle.py) and the turn's model becomes the
+                      name the engine serves these weights as ("<id>@colibri"); Ollama / llama.cpp bound for the turn
+                      (turn_route.py). When the engine cannot serve the turn (not installed, other weights, a start
+                      that failed) the turn goes on the default path, exactly as today, with a status event saying why
+    "auto"         -> choose_engine(model, context). Until a calibration of this machine exists (block E2) it returns
+                      today's choice and nothing at all happens: no option read, no binding, no probe
+
+The seam for block E2: set_calibration(table) installs a function ChoiceContext -> engine | None. Its inputs are the
+prompt length, the engine holding the GPU now and the cost of a switch per engine (seconds; the table fills them from
+its own measurements); its answer is honoured only when that engine can serve these weights now (context.options).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import asdict, dataclass, field
+from typing import Any, Awaitable, Callable
+
+from engine.core.service_views import ModelAccess
+from engine.llm.engines import AUTO, ENGINES, LABELS, LLAMACPP, OLLAMA, SERVERS
+from engine.llm.engines import turn_route
+from engine.llm.engines.registry import EngineSelector, selector_of
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ChoiceContext:
+    """What "auto" decides from (block E2's calibration table reads it)."""
+    model: str
+    kind: str                                    # the engine the model natively belongs to
+    today: str                                   # the engine today's code would use
+    options: tuple[str, ...] = ()                # the engines that can serve these weights now
+    prompt_tokens: int = 0                       # the turn's prompt so far (0 = not known yet)
+    loaded_engine: str = ""                      # the engine holding the GPU now ("" = none / not known)
+    switch_cost_s: dict[str, float] = field(default_factory=dict)   # engine -> seconds to switch to it (E2)
+
+
+@dataclass
+class EngineChoice:
+    engine: str
+    calibrated: bool                             # False = today's choice
+    reason: str
+
+
+Calibration = Callable[[ChoiceContext], "str | None"]
+_calibration: Calibration | None = None
+
+
+def set_calibration(table: Calibration | None) -> None:
+    """Block E2: the measured table of this machine (None = none: "auto" is today's choice)."""
+    global _calibration
+    _calibration = table
+
+
+def calibrated() -> bool:
+    return _calibration is not None
+
+
+def choose_engine(model: str, context: ChoiceContext) -> EngineChoice:
+    """The engine "auto" picks for this turn: the calibration's answer when it is one of context.options, else
+    today's choice (always today's while no calibration is installed)."""
+    table = _calibration
+    if table is not None:
+        try:
+            picked = table(context)
+        except Exception as exc:                 # a broken table never breaks a turn
+            logger.warning("Engine calibration failed for %s: %s", model, exc)
+            picked = None
+        if picked in context.options and picked != context.today:
+            return EngineChoice(str(picked), True, "measured faster on this machine")
+    return EngineChoice(context.today, False, "today's choice")
+
+
+@dataclass
+class Route:
+    model: str                                   # the model the turn asked for
+    engine: str                                  # the engine that serves it in this turn
+    target: str                                  # the name of these weights on that engine
+    manual: bool                                 # the user's choice (False = auto)
+    fallback: str = ""                           # why the choice is not honoured ("" = honoured)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+async def _loaded_engine(selector: EngineSelector) -> str:
+    """The engine holding the GPU now, from what CarlEgid knows without asking anyone."""
+    for engine in SERVERS:
+        if selector.lifecycle.owned(engine) is not None:
+            return engine
+    backend = getattr(selector._services, "llamacpp", None)
+    return LLAMACPP if getattr(backend, "_server", None) is not None else ""
+
+
+async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, restricted: bool,
+                  prompt_tokens: int = 0) -> Route | None:
+    """The turn's route for `model`; None = today's path, untouched."""
+    choice = selector.preferences.get(user_id, model)
+    if choice not in ENGINES and choice != AUTO:
+        return None
+    if choice == AUTO and not calibrated():
+        return None                              # today's choice: nothing is read or bound
+    kind = await selector.kind(model)
+    if not kind:
+        return None
+    today = selector.today(model, kind)
+    if choice == AUTO:
+        options = await selector.options(model, restricted=restricted, probe=False)
+        context = ChoiceContext(model=model, kind=kind, today=today, prompt_tokens=prompt_tokens,
+                                options=tuple(option.engine for option in options if option.available),
+                                loaded_engine=await _loaded_engine(selector))
+        decided = choose_engine(model, context)
+        if not decided.calibrated:
+            return None
+        engine, manual = decided.engine, False
+    else:
+        engine, manual = choice, True
+    option = await selector.option(model, engine, restricted=restricted, probe=engine in SERVERS)
+    if not option.available:
+        return Route(model=model, engine=today, target=model, manual=manual, fallback=option.reason)
+    return Route(model=model, engine=engine, target=option.target, manual=manual)
+
+
+def _status(text: str):
+    from engine.core import stream_events
+
+    return stream_events.status(text)
+
+
+async def apply(services: ModelAccess, info: Any, request: Any, emit: Callable[[Any], Awaitable[None]]) -> Any:
+    """
+    The turn's model after its engine is chosen (the ModelInfo to use: `info` itself on today's path). With the
+    selector off nothing happens. Never raises: any failure is the default path with a status event.
+    """
+    selector = selector_of(services)
+    if not selector.on:
+        return info
+    turn_route.clear()                           # this turn's routes only
+    model = info.name
+    try:
+        route = await resolve(selector, model, user_id=getattr(request, "user_id", None),
+                              restricted=bool(getattr(request, "restricted", False)))
+        if route is None:
+            return info
+        if route.fallback:
+            if route.manual:
+                await emit(_status(f"{LABELS.get(route.engine, route.engine)} is used for {model}: the chosen engine "
+                                   f"cannot serve it ({route.fallback})."))
+            return info
+        if route.engine in SERVERS:
+            return await _on_server(services, selector, info, route, emit)
+        return await _on_local(services, info, route, emit)
+    except Exception as exc:                     # never a broken turn: today's path
+        logger.warning("Engine selector failed for %s: %s", model, exc, exc_info=True)
+        return info
+
+
+async def _fall_back(emit, info: Any, engine: str, reason: str) -> Any:
+    await emit(_status(f"{LABELS.get(engine, engine)} not used for {info.name} ({reason}): answering on the default "
+                       f"path."))
+    return info
+
+
+async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any, route: Route, emit) -> Any:
+    """colibrì / vLLM: running (started when needed), then the turn's model is the server's name of these weights."""
+    label, model_id = LABELS[route.engine], route.target.rpartition("@")[0]
+    if not await selector.lifecycle.probe.healthy(selector.lifecycle.url(route.engine)):
+        await emit(_status(f"Starting {label} for {info.name} (the other models leave the GPU first)..."))
+    outcome = await selector.lifecycle.ensure(route.engine, model_id)
+    if not outcome.ok:
+        return await _fall_back(emit, info, route.engine, outcome.reason)
+    remote = getattr(services, "remote_models", None)
+    if remote is not None and route.engine in getattr(remote, "endpoints", {}):
+        await remote.probe(route.engine)         # its model list read now (it may have just started)
+        services.models.sync_extra()
+    found = await services.models.get(route.target)
+    if found is None:
+        return await _fall_back(emit, info, route.engine, f"{label} does not list {model_id}")
+    if found.name != info.name:
+        await emit(_status(f"Answering with {label} ({found.name})."))
+    return found
+
+
+async def _on_local(services: ModelAccess, info: Any, route: Route, emit) -> Any:
+    """Ollama / llama.cpp: the weights' name on that engine, bound for this turn (turn_route.py)."""
+    found = info if route.target == info.name else await services.models.get(route.target)
+    if found is None:
+        return await _fall_back(emit, info, route.engine, f"{route.target} is not listed")
+    if route.engine == LLAMACPP:
+        backend = getattr(services, "llamacpp", None)
+        if backend is None:
+            return await _fall_back(emit, info, route.engine, "no llama.cpp backend")
+        backend.route_turns()                    # it asks turn_route from now on (the Ollama client calls it)
+
+    async def told(reason: str) -> None:
+        await emit(_status(f"{LABELS[route.engine]} did not serve {found.name} ({reason}): answered by Ollama."))
+
+    turn_route.bind(turn_route.Binding(model=found.name, engine=route.engine,
+                                       on_fallback=told if route.engine != OLLAMA else None))
+    if found.name != info.name:
+        await emit(_status(f"Answering with {LABELS[route.engine]} ({found.name})."))
+    return found
+
+
+__all__ = ["ChoiceContext", "EngineChoice", "Route", "apply", "calibrated", "choose_engine", "resolve",
+           "set_calibration"]

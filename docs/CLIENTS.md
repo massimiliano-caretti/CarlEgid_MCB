@@ -177,7 +177,8 @@ start` with no agent still starts CarlEgid.
 colibrì (`coli serve`) is a separate program that serves models on this computer with an OpenAI-compatible API
 (`/v1/chat/completions`, `/v1/models`, health at `GET /health`, default API port 8000). CarlEgid can use a running
 colibrì server as one more local backend: its models appear in the model menu as `<model>@colibri`. CarlEgid does not
-install, build or start colibrì; nothing about its speed on this computer has been measured yet.
+install or build colibrì, and starts it only with the engine selector on ("Choosing the engine" below);
+nothing about its speed on this computer has been measured yet.
 
 1. Start colibrì yourself, on the loopback address: `coli serve` (API on `http://127.0.0.1:8000`). With a key, export
    it first (`export COLI_API_KEY=...`) in the shell that starts both programs.
@@ -215,7 +216,8 @@ vLLM (`vllm serve`) serves a Hugging Face model folder on this computer with an 
 server exactly like colibrì above (engine/llm/backends/openai_compatible/local_server.py): loopback address only,
 health first, its models as `<model>@vllm` (the name is vLLM's `--served-model-name`), tool calls on, never the
 automatic router or network users, no confidential-chat dialog, the GPU coordinator's shared use and the chat's
-priority over a fine-tuning run. CarlEgid does not install, start or stop vLLM.
+priority over a fine-tuning run. CarlEgid does not install vLLM; it starts and stops it only with the engine selector
+on ("Choosing the engine" below).
 
 1. Start vLLM yourself, on the loopback address and port 8787. The command tested on this machine (the shared
    `carlegid_vllm` environment, an 8 GB GPU):
@@ -250,6 +252,72 @@ it until it stops, whether it answers or not. On the 8 GB card it cannot share t
 model: one of them fails to load or runs out of memory. Start vLLM for a vLLM chat and stop it before using the other
 models (an image / video / music generation still waits for a vLLM answer to end, but it cannot free vLLM's memory).
 A chat with a stopped server ends with the error (it names `vllm serve`); it never falls back to another model.
+With the engine selector on (next section), CarlEgid can also start and stop vLLM itself.
+
+### Choosing the engine (`engines.selector`, off by default)
+
+The same chat model can often be served by more than one program. The engine selector lets each user choose, per chat
+model, **Auto** or one engine: Ollama, llama.cpp (CarlEgid's own `llama-server`), colibrì or vLLM. With
+`engines.selector: false` (the default) nothing changes: no choice is read, no engine is started.
+
+**Auto** is CarlEgid's choice of today (Ollama, or llama.cpp for a model switched on for it in Settings > Models)
+until this computer has been measured: a later release fills a calibration table (prompt length, the engine that holds
+the GPU now, the cost of a switch) and Auto then picks the fastest engine that can serve the same weights.
+
+**Same weights only.** Two engines serve "the same model" only when they read the same file, never another
+quantisation:
+
+| The model | Served by | How CarlEgid knows it is the same file |
+|---|---|---|
+| an Ollama model | Ollama, llama.cpp | llama.cpp reads Ollama's own blob |
+| a GGUF of `llamacpp.local_models` (in `~/00_MODELLI_LLM`) | llama.cpp, Ollama, colibrì | same file, or same size and same quick fingerprint (the first and last MiB) as the Ollama blob or the GGUF a colibrì import names |
+| a colibrì import (`coli import <gguf>` -> `<name>.colibri/gguf.json`) | colibrì, and the engines of its GGUF | its `gguf.json` names the GGUF and its size |
+| a vLLM model (a Hugging Face folder) | vLLM only | vLLM reads safetensors, not a GGUF: never offered for a GGUF model |
+
+**Manual choice.** The turn uses that engine. colibrì and vLLM are started when they are not running (below); the
+chat then answers with the server's name of the same weights (`<id>@colibri`). When the engine cannot serve the turn
+(not installed, other weights, a start that failed, llama-server out of memory) the turn goes on as today and a status
+line in the chat says why. colibrì and vLLM are never offered to users connected from the network.
+
+**Starting colibrì and vLLM.** One GPU engine at a time on an 8 GB card: before a start CarlEgid stops the other
+server it started, stops its own llama-server when idle (never in the middle of a request: then nothing starts) and
+asks Ollama to unload its models; then it runs the start command on the loopback address and the port of the
+server's `url`, and waits for `GET /health` (`engines.start_timeout_s`, 600 s). A start that exits or does not answer
+in time is stopped and the turn goes on with Ollama. CarlEgid stops ONLY the processes it started itself (their pid
+and start time are in `data/engines/owned.json`; their output in `data/engines/<name>.log`): `SIGINT` to the process
+group, `SIGTERM` after `engines.stop_timeout_s`; a server you started by hand is used when it serves the wanted model
+and is never stopped. The engine's shutdown stops the servers it started.
+
+```yaml
+engines:
+  selector: true
+remote_models:
+  colibri:
+    enabled: true
+    url: http://127.0.0.1:8788/v1                          # the port CarlEgid starts it on
+    model_path: ~/colibri-models                           # one .colibri folder, or a folder of them
+  vllm:
+    enabled: true
+    url: http://127.0.0.1:8787/v1
+    model_path: ~/00_MODELLI_LLM/<hugging-face-folder>
+    model_id: <name>                                       # its --served-model-name ("" = the folder's name)
+```
+
+The start commands default to the ones tested on this machine (`remote_models.<name>.start_command`, run without a
+shell; `{model_path}`, `{model_id}`, `{host}`, `{port}` are filled in): colibrì
+`cd ~/colibri/c && /usr/bin/python3 ./coli serve --model {model_path} --host {host} --port {port} --model-id {model_id}
+--ctx 16384 --gpu auto --auto-tier`, vLLM the `vllm serve` command above.
+
+The routes (owner only unless noted):
+
+| Route | What it does |
+|---|---|
+| `GET /api/engines` | each engine: installed, switched on, running, its models, VRAM when known, the process CarlEgid owns |
+| `POST /api/engines/{colibri,vllm}/start`, `.../stop` | start (the other GPU models leave first) / stop one CarlEgid started |
+| `GET /api/models/{model}/engine` (every user) | the user's own choice, today's engine, each engine's option with its reason when unavailable |
+| `PUT /api/models/{model}/engine` (every user) | `{"engine": "auto" \| "ollama" \| "llamacpp" \| "colibri" \| "vllm"}`; refused (409) when off or when that engine cannot serve the model |
+
+The choices live in `data/engine_preferences.json` (per user; Auto is never stored).
 
 ### Fine-tuning with the OpenAI API (`/v1/files`, `/v1/fine_tuning/jobs`)
 

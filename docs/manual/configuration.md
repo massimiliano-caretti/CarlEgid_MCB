@@ -35,6 +35,7 @@ measured and switched on later. Treat one you switch on as experimental.
 | `llamacpp.local_models` | `{}` | GGUF files served by CarlEgid's own llama-server, without Ollama |
 | `remote_models.enabled`, `.anthropic`, `.openrouter` | `false` | your own OpenAI-compatible endpoints or cloud providers as chat models: the conversation then leaves this computer |
 | `remote_models.colibri.enabled`, `.vllm.enabled` | `false` | a colibrì or vLLM server you start yourself on this computer (loopback only) as chat models `<model>@colibri`, `<model>@vllm`: nothing leaves this computer ([CLIENTS.md](../CLIENTS.md)) |
+| `engines.selector` | `false` | per chat model and user, Auto or a manual engine (Ollama, llama.cpp, colibrì, vLLM); Auto = today's choice; colibrì / vLLM started and stopped only when CarlEgid started them ([CLIENTS.md](../CLIENTS.md) "Choosing the engine") |
 | `comfyui.base_url` | `http://127.0.0.1:8188` | images, video, music |
 
 ## What leaves this computer

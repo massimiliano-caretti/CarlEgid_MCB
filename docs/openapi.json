@@ -9062,6 +9062,204 @@
     "title": "EnableRequest",
     "type": "object"
    },
+   "EngineChange": {
+    "properties": {
+     "engine": {
+      "maxLength": 20,
+      "title": "Engine",
+      "type": "string"
+     }
+    },
+    "required": [
+     "engine"
+    ],
+    "title": "EngineChange",
+    "type": "object"
+   },
+   "EngineOptionRow": {
+    "additionalProperties": true,
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "running": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Running"
+     },
+     "startable": {
+      "title": "Startable",
+      "type": "boolean"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "engine",
+     "label",
+     "available",
+     "reason",
+     "target",
+     "running",
+     "startable"
+    ],
+    "title": "EngineOptionRow",
+    "type": "object"
+   },
+   "EngineOutcome": {
+    "additionalProperties": true,
+    "properties": {
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "model_id": {
+      "title": "Model Id",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "started": {
+      "title": "Started",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok",
+     "engine",
+     "reason",
+     "started",
+     "model_id"
+    ],
+    "title": "EngineOutcome",
+    "type": "object"
+   },
+   "EngineRow": {
+    "additionalProperties": true,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "installed": {
+      "title": "Installed",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "owned": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owned"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "vram_mb": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vram Mb"
+     }
+    },
+    "required": [
+     "name",
+     "label",
+     "installed",
+     "enabled",
+     "running",
+     "models",
+     "vram_mb",
+     "owned",
+     "reason"
+    ],
+    "title": "EngineRow",
+    "type": "object"
+   },
+   "Engines": {
+    "additionalProperties": true,
+    "properties": {
+     "calibrated": {
+      "title": "Calibrated",
+      "type": "boolean"
+     },
+     "engines": {
+      "items": {
+       "$ref": "#/components/schemas/EngineRow"
+      },
+      "title": "Engines",
+      "type": "array"
+     },
+     "selector": {
+      "title": "Selector",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "selector",
+     "calibrated",
+     "engines"
+    ],
+    "title": "Engines",
+    "type": "object"
+   },
    "EntryBody": {
     "properties": {
      "content": {
@@ -14653,6 +14851,43 @@
      "family_sampling"
     ],
     "title": "ModelChatOptions",
+    "type": "object"
+   },
+   "ModelEngine": {
+    "additionalProperties": true,
+    "properties": {
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/EngineOptionRow"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "preference": {
+      "title": "Preference",
+      "type": "string"
+     },
+     "selector": {
+      "title": "Selector",
+      "type": "boolean"
+     },
+     "today": {
+      "title": "Today",
+      "type": "string"
+     }
+    },
+    "required": [
+     "model",
+     "selector",
+     "preference",
+     "today",
+     "options"
+    ],
+    "title": "ModelEngine",
     "type": "object"
    },
    "MusicModel": {
@@ -43329,6 +43564,121 @@
     "web"
    ]
   },
+  "/api/engines": {
+   "get": {
+    "operationId": "engines_api_engines_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Engines"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Engines",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/api/engines/{name}/start": {
+   "post": {
+    "operationId": "start_engine_api_engines__name__start_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EngineOutcome"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Engine",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/api/engines/{name}/stop": {
+   "post": {
+    "operationId": "stop_engine_api_engines__name__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EngineOutcome"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Stop Engine",
+    "tags": [
+     "models"
+    ]
+   }
+  },
   "/api/features": {
    "get": {
     "description": "The profile and the features that run (engine/app/features.py): the interface hides what is not there.",
@@ -52329,6 +52679,98 @@
      }
     },
     "summary": "Save Remote Secret",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/api/models/{model}/engine": {
+   "get": {
+    "operationId": "model_engine_api_models__model__engine_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "model",
+      "required": true,
+      "schema": {
+       "title": "Model",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelEngine"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Model Engine",
+    "tags": [
+     "models"
+    ]
+   },
+   "put": {
+    "operationId": "set_model_engine_api_models__model__engine_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "model",
+      "required": true,
+      "schema": {
+       "title": "Model",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EngineChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelEngine"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Model Engine",
     "tags": [
      "models"
     ]
