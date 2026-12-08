@@ -9,7 +9,7 @@
  *                helpers' folders only when the owner ticks them; models shown, never freeable) with the sizes this
  *                engine last measured, shown at once
  *   the sizes    GET /api/cache-cleanup/sizes (Server-Sent Events, one event per item, drawn at most every RENDER_MS):
- *                read-only, it waits while a chat turn or a person's free time runs; closed with the page
+ *                read-only, it waits while a chat turn runs; closed with the page
  *   freeing      POST /api/cache-cleanup/plan -> the confirmation lists every entry that would move, what stays in
  *                use and what is refused -> only "Move to the Trash" sends POST /api/cache-cleanup/free with the
  *                plan's one-time token. The space comes back when the Trash is emptied; until then all can be restored
