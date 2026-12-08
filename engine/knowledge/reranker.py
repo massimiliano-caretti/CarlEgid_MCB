@@ -45,7 +45,6 @@ DETECT_TTL_S = 300
 FAILURE_COOLDOWN_S = 600
 LLAMACPP_CPU_MAX_CANDIDATES = 16          # llama-server on the CPU (scripts/bench/reranker_live_check.py); fewer when
 LLAMACPP_CPU_PASSAGE_CHARS = 900          # knowledge.reranker_budget_s would be exceeded at the measured speed
-MIN_TIMEOUT_S = 15.0
 QUERY_CHARS = 600
 OLLAMA_RERANK_PROMPT = (
     "Judge whether the Document answers the Query. Answer only \"yes\" or \"no\".\n\n"
@@ -279,8 +278,7 @@ class Reranker:
         limit = passage_limit(self._llama.context, query, cap)
         passages = [passage[:limit] for passage in passages]
         budget = float(getattr(self._llama, "budget_s", 0) or 0)
-        timeout = float(getattr(self._llama, "timeout_s", 0) or 0) or (
-            max(MIN_TIMEOUT_S, budget * 3) if budget > 0 else MIN_TIMEOUT_S * 4)
+        timeout = self._llama.request_limit_s       # a request's limit, and the wait for the server's start
         affordable = getattr(self._server, "affordable", None)
         count = affordable(query, passages, budget, timeout) if affordable else len(passages)
         if count == 0:                              # the CPU is too busy now: the fused order, no request
@@ -328,11 +326,14 @@ class Reranker:
             return None
         status = await self.status()
         if status.backend == LLAMACPP:
-            from engine.knowledge.reranker_server import RerankTimeout
+            from engine.knowledge.reranker_server import RerankNotReady, RerankTimeout
             head = candidates[:self._limit(status)]
             try:
                 scores = await self._llama_scores(query, [text for _, text in head])
                 return self._reordered(candidates, scores, len(scores))   # the budget may have taken fewer
+            except RerankNotReady as exc:             # its llama-server still starting: the fused order this time
+                logger.info("Reranking with llama-server skipped (fused order kept): %s", exc)
+                return None
             except RerankTimeout as exc:              # a loaded CPU: the fused order now, fewer candidates next time
                 self._warn_once(f"Reranking with llama-server too slow now (fused order kept): {exc}")
                 return None

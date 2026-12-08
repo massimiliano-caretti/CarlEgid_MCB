@@ -73,7 +73,8 @@ Settings (`knowledge:`): `reranker_gpu_layers` (0 = CPU only, the GPUs hidden fr
 GPU, then a ComfyUI generation stops it first), `reranker_threads`, `reranker_context` (one 2048-token slot per
 question + excerpt pair; passages are cut to fit), `reranker_idle_s`, `reranker_budget_s` (seconds a rerank may take:
 once the server's speed is measured only the candidates that fit are reranked, at least 4; a CPU too busy for even
-those keeps the fused order). A failing server is logged once and left out for 10 minutes: the next backend, else the
+those keeps the fused order; a search waits for the server's start at most 3x this, 15 s at least, then keeps the
+fused order while the server goes on starting for the next search). A failing server is logged once and left out for 10 minutes: the next backend, else the
 fused order; a search never fails because of the reranker. Checks: `scripts/bench/reranker_live_check.py` (timings
 on this computer) and `scripts/bench/rag_rerank_ab.py` (the document benchmark with and without the reranker).
 

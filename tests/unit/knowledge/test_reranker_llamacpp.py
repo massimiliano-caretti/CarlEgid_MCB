@@ -211,7 +211,9 @@ def test_gpu_layers_offload_take_a_shared_gpu_use_and_yield_to_a_generation(tmp_
     run(server.rerank("q", ["a", "b"]))
     args = processes[0].args
     assert args[args.index("-ngl") + 1] == "999" and "--device" not in args and processes[0].env is None
-    assert gpu.shared_uses == 1 and gpu.hooks == [server.stop]
+    assert gpu.shared_uses == 2 and gpu.hooks == [server.stop]     # the start (in the background), the request
+    run(server.rerank("q", ["a", "b"]))
+    assert gpu.shared_uses == 3 and len(processes) == 1            # running: the request only
     run(gpu.hooks[0]())                                    # a ComfyUI generation takes the GPU: the server stops
     assert processes[0].stopped and gpu.hooks == []
     cpu_gpu = Gpu()

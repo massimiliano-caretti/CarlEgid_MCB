@@ -125,7 +125,8 @@ class KnowledgeSettings:
     reranker_context: int = 4096             # tokens: one slot of 2048 per (question, excerpt) pair, 2 slots
     reranker_idle_s: float = 300             # stopped after this much time without a rerank (0 = with the engine)
     # Seconds a rerank on it may take: once its speed is measured, only the first candidates that fit (at least 4);
-    # a request over 3x this (15 s at least) keeps the fused order. 0 = every candidate, no budget
+    # a request over 3x this (15 s at least) keeps the fused order, and a search waits that long at most for the
+    # server's start (then the fused order; it goes on starting for the next search). 0 = every candidate, no budget
     reranker_budget_s: float = 5
     ocr: str = "auto"                        # auto (Tesseract, else the vision model) | tesseract | vision | granite_docling | off
     pdf_extractor: str = "auto"              # FEAT-22: auto | pypdf | pdftotext | docling | granite_docling (documents/pdf.py)

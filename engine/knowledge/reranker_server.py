@@ -10,10 +10,14 @@ CarlEgid, never one already running), a free local port (server_args.free_port),
   CPU by default   knowledge.reranker_gpu_layers 0: the GPUs are hidden from the child (CUDA_VISIBLE_DEVICES="",
                    --device none when the build lists it, -ngl 0), so it never takes the chat model's VRAM and takes
                    no GPU use; > 0 (or -1 = every layer) offloads layers, then a ComfyUI generation stops it first
-                   (gpu_coordinator release hook) and each request is a shared GPU use, its start included: it
-                   never loads its model under a generation, and a request that waited for one finds a server
-                   started after it.
-  lazy             started at the first rerank, never at the engine's start; stopped after
+                   (gpu_coordinator release hook), and its start and each request are shared GPU uses: it never
+                   loads its model under a generation, and a request never asks a server a generation stopped (it
+                   starts again for the next search).
+  lazy             started at the first rerank, never at the engine's start, in the background: a search waits for
+                   the start at most the request's limit (LlamaRerankConfig.request_limit_s: 3x
+                   knowledge.reranker_budget_s, 15 s at least), then keeps the fused order (RerankNotReady) while
+                   the server goes on starting for the next search; a search stopped while it waits, with no other
+                   search waiting, stops the start (no server left for nobody). Stopped after
                    knowledge.reranker_idle_s without a request (0 = with the engine only) and with the engine.
   one call         every candidate in one /v1/rerank request; each (query, passage) pair fits one slot of
                    SLOT_TOKENS (the query and the passages are cut so that even one token per character fits).
@@ -41,6 +45,7 @@ MIN_CANDIDATES = 4                   # a time budget never reranks fewer than th
 PROBE_AFTER_S = 120.0                # a CPU too busy to rerank even those: measured again after this
 START_TIMEOUT_S = 120.0
 REQUEST_TIMEOUT_S = 120.0
+MIN_LIMIT_S = 15.0                   # a request's limit (and a search's wait for the start) with a budget: at least
 HELP_TIMEOUT_S = 30.0
 DEFAULT_THREADS_CAP = 8
 GGUF_SCAN_DEPTH = ("*.gguf", "*/*.gguf", "*/*/*.gguf", "*/*/*/*.gguf")   # a models folder or a Hub cache snapshot
@@ -67,6 +72,15 @@ class LlamaRerankConfig:
     @property
     def on_cpu(self) -> bool:
         return int(self.gpu_layers) == 0
+
+    @property
+    def request_limit_s(self) -> float:
+        """A request's limit, and how long a search waits for the server's start: timeout_s, else 3x the budget
+        (MIN_LIMIT_S at least), else 4x MIN_LIMIT_S without a budget."""
+        if float(self.timeout_s or 0) > 0:
+            return float(self.timeout_s)
+        budget = float(self.budget_s or 0)
+        return max(MIN_LIMIT_S, budget * 3) if budget > 0 else MIN_LIMIT_S * 4
 
 
 def default_threads() -> int:
@@ -199,6 +213,11 @@ class RerankTimeout(RuntimeError):
     """The server did not answer in time (a loaded CPU): the fused order this time, the server stays."""
 
 
+class RerankNotReady(RuntimeError):
+    """The server was not ready within the request's limit (its first start, a start after an idle stop or a
+    generation): the fused order this time, the server goes on starting for the next search."""
+
+
 class RerankerServer:
     """One llama-server --reranking child for one GGUF: started on the first request, stopped when idle."""
 
@@ -215,6 +234,9 @@ class RerankerServer:
         self._active = 0
         self._last_used = 0.0
         self._watcher: asyncio.Task | None = None
+        self._starting: asyncio.Task | None = None      # the start in the background (it outlives a search)
+        self._start_error: BaseException | None = None  # its failure, when no search waited for it any more
+        self._waiting = 0                               # searches waiting for that start now
         self.started_s = 0.0                      # seconds the last start took (load + ready)
         self.chars_per_s = 0.0                    # measured scoring speed (0 = not measured yet)
         self.measured_at = 0.0
@@ -313,9 +335,14 @@ class RerankerServer:
 
     async def rerank(self, query: str, passages: list[str], timeout_s: float = REQUEST_TIMEOUT_S) -> list[float]:
         """Scores of the passages (higher = more relevant), in their order. Raises on any failure (RerankTimeout
-        when it took longer than timeout_s: the server stays, the speed measured is lowered)."""
+        when it took longer than timeout_s: the server stays, the speed measured is lowered; RerankNotReady when the
+        server was not ready within config.request_limit_s: it goes on starting)."""
+        await self._started(self.config.request_limit_s)
         async with self._gpu_use():
-            base_url = await self._ensure()
+            if not self.running:                  # stopped since (a generation took the GPU, it died): no request
+                self._start()
+                raise RerankNotReady("llama-server stopped meanwhile: it starts again for the next search")
+            base_url = self._process.base_url
             self._active += 1
             started = self._clock()
             chars = sum(len(query) + len(passage) + PAIR_OVERHEAD_CHARS for passage in passages)
@@ -338,9 +365,49 @@ class RerankerServer:
         self._measured(chars, self._clock() - started)
         return scores
 
+    async def _started(self, wait_s: float) -> None:
+        """Returns once the server runs: a start in the background waited for at most wait_s (RerankNotReady). The
+        failure of a start no search waited for any more is raised here, at the next search."""
+        if self.running:
+            return
+        error, self._start_error = self._start_error, None
+        if error is not None:
+            raise error
+        starting = self._start()
+        self._waiting += 1
+        try:
+            await asyncio.wait({starting}, timeout=wait_s)
+        except asyncio.CancelledError:
+            if self._waiting == 1 and not starting.done():   # stopped, no other search waits: the start ends (and
+                starting.cancel()                            # stops the program it began: no server for nobody)
+                await asyncio.wait({starting})
+            raise
+        finally:
+            self._waiting -= 1
+        if not starting.done():
+            raise RerankNotReady(f"llama-server not ready within {wait_s:.0f} s: it goes on starting for the next "
+                                 "search")
+        self._start_error = None                     # this search reports it
+        starting.result()
+
+    def _start(self) -> asyncio.Task:
+        """The start in the background, one at a time."""
+        if self._starting is None or self._starting.done():
+            self._starting = asyncio.ensure_future(self._start_now())
+            self._starting.add_done_callback(self._start_done)
+        return self._starting
+
+    async def _start_now(self) -> str:
+        async with self._gpu_use():                  # with GPU layers: never started under a generation
+            return await self._ensure()
+
+    def _start_done(self, task: asyncio.Task) -> None:
+        if not task.cancelled() and task.exception() is not None:
+            self._start_error = task.exception()
+
     @contextlib.asynccontextmanager
     async def _gpu_use(self):
-        """With GPU layers the start and the request are one shared GPU use (a ComfyUI generation waits for them,
+        """With GPU layers the start and each request are shared GPU uses (a ComfyUI generation waits for them,
         they wait for it); on the CPU nothing is taken."""
         if self.config.on_cpu or self._gpu is None:
             yield
@@ -391,4 +458,7 @@ class RerankerServer:
     async def shutdown(self) -> None:
         if self._watcher is not None and not self._watcher.done():
             self._watcher.cancel()
+        if self._starting is not None and not self._starting.done():
+            self._starting.cancel()                  # a start in the background stops the program it began
+            await asyncio.wait({self._starting})
         await self.stop()
