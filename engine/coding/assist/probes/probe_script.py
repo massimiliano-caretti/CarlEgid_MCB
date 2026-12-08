@@ -17,8 +17,9 @@ its dotted name so relative imports work; anything else is loaded from its file 
   differential  the same inputs on the OLD version of the module (loaded from a copy under a private name, inside
                 the same package so its relative imports resolve) and the new one; the new one runs twice so a
                 non-deterministic function is recognized and not compared.
-  complexity    the sized parameters at geometric sizes, best of several repetitions (time.perf_counter, garbage
-                collector paused), stopping early when a call exceeds the time cap.
+  complexity    the sized parameters at geometric sizes, best of several repetitions (garbage collector paused),
+                stopping early when a call exceeds the time cap (wall). Timed in CPU time (time.process_time), as a
+                busy machine stretches long calls more than short ones; Windows counts it in 15.6 ms ticks: wall time.
 
 Coroutines are run with asyncio.run, generators are consumed (first 1000 items). stdout / stderr of the target are
 discarded, stdin is empty. The result JSON (config["output"]) is rewritten after every target, so a process killed
@@ -55,6 +56,7 @@ MAX_BATCH = 200
 BUILD_BUDGET_S = 0.02                   # argument building allowed per timed batch
 REPEATED_TIMEOUTS = 2                   # after this many timeouts in a function, the next calls get SHORT_TIMEOUT_S
 SHORT_TIMEOUT_S = 0.25
+CLOCK = time.perf_counter if os.name == "nt" else time.process_time     # complexity timings (module docstring)
 ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
 LETTERS = "abcdefghijklmnopqrstuvwxyz"
 SKIP_DIRS = ("site-packages", "dist-packages", ".venv", "venv", "node_modules")
@@ -438,25 +440,27 @@ def _settle(value):
 
 def timed_batch(function, calls, alarm, timeout_s):
     """
-    (kind, payload, seconds per call) of len(calls) back-to-back calls: the timer wraps only the loop (the alarm,
-    the output redirection and the argument building stay outside it); garbage collector paused.
+    (kind, payload, seconds per call on CLOCK) of len(calls) back-to-back calls: the timer wraps only the loop (the
+    alarm, the output redirection and the argument building stay outside it); garbage collector paused. A timeout
+    (the alarm: wall time) gives the CLOCK time spent per call of the batch, a lower bound on the same clock.
     """
     sink = io.StringIO()
     gc.collect()
     gc.disable()
+    started = None
     try:
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             alarm.arm(timeout_s)
             try:
-                started = time.perf_counter()
+                started = CLOCK()
                 for args, kwargs in calls:
                     _settle(function(*args, **kwargs))
-                seconds = (time.perf_counter() - started) / max(1, len(calls))
+                seconds = (CLOCK() - started) / max(1, len(calls))
             finally:
                 alarm.disarm()
         return "ret", None, seconds
     except ProbeTimeout:
-        return "timeout", None, timeout_s
+        return "timeout", None, (CLOCK() - started if started is not None else 0.0) / max(1, len(calls))
     except BaseException as exc:
         return "exc", exc, 0.0
     finally:
@@ -480,7 +484,7 @@ def _measure(function, plan, n, repeats, cap, alarm):
         kind, payload, seconds = timed_batch(function, calls, alarm, cap)
         calls = []
         if kind == "timeout":
-            return {"n": n, "s": cap, "timeout": True}
+            return {"n": n, "s": seconds, "timeout": True, "cap": cap}
         if kind == "exc":
             return {"n": n, "raised": type(payload).__name__, "m": str(payload)[:120]}
         best = seconds if best is None else min(best, seconds)

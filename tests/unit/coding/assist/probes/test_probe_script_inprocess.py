@@ -348,6 +348,19 @@ def test_complexity_points_and_stops(project, alarm, monkeypatch):
     assert late["stopped"] == "time budget" and late["points"] == []
 
 
+def test_complexity_timings_are_cpu_time(alarm):
+    """
+    A loaded machine stretches the wall time of long calls more than that of short ones (an O(n^2) function measured
+    ~O(n^3) under a load average of 50): the timings count CPU time, so time spent off the CPU is not counted, and a
+    timeout (the wall-clock alarm) is a lower bound on that same clock, with the cap kept for the message.
+    """
+    assert ps.CLOCK is time.process_time                          # POSIX (this module needs SIGALRM)
+    kind, _, seconds = ps.timed_batch(lambda: time.sleep(0.05), [((), {})], alarm, 1.0)
+    assert kind == "ret" and seconds < 0.025                      # 50 ms asleep, almost no CPU time
+    point = ps._measure(lambda n: time.sleep(5), {"args": [V], "kwargs": {}}, 8, 3, 0.05, alarm)
+    assert point["timeout"] and point["cap"] == 0.05 and 0 <= point["s"] < 0.025
+
+
 def test_write_result_retries_and_falls_back(tmp_path, monkeypatch):
     config = {"output": str(tmp_path / "result.json")}
     ps.write_result(config, {"targets": [1], "when": object()})

@@ -246,8 +246,8 @@ def test_complexity_flags_quadratic_and_not_linear(tmp_path):
         slow, = _of(report, name, COMPLEXITY)
         assert "O(n^2)" in slow.text and "Typical fixes" in slow.text, slow.text
     assert not _of(report, "total", COMPLEXITY)
-    # Real timings: under load a linear function can measure a little above exponent 1 ("O(n log n)"); what matters
-    # is that it is never classified as super-linear (and so never flagged)
+    # Real timings (CPU time: a loaded machine no longer bends an O(n^2) into "O(n^3)"): a busy machine can still put
+    # a linear function a little above exponent 1 ("O(n log n)"); it is never classified as super-linear (flagged)
     summary = report.summaries["calc.py:total"]
     assert any(label in summary for label in ("O(n)", "O(n log n)", "too fast")), summary
     assert "O(n^2)" not in summary and "O(n^3)" not in summary
@@ -259,7 +259,7 @@ def test_complexity_first_size_too_slow(tmp_path):
     root = _project(tmp_path, code, "fibo.py")
     report, _ = _run_script(root, [(root / "fibo.py", None)], modes=("complexity",), complexity_cap_s=0.2)
     slow, = _of(report, "fib", COMPLEXITY)
-    assert "n=128" in slow.text and "did not finish" in slow.text
+    assert "n=128" in slow.text and "did not finish within 0.2 s" in slow.text     # the cap, not the CPU time spent
 
 
 def test_differential_reports_changed_return_value_in_a_package(tmp_path):
@@ -376,6 +376,15 @@ def test_fit_growth_is_robust():
     assert complexity_findings(target, {"points": linear})[0] == []
     small_quadratic = [{"n": n, "s": 1e-13 * n * n} for n in (256, 512, 1024, 2048, 4096)]
     assert complexity_findings(target, {"points": small_quadratic})[0] == []      # still fast at n=100 000
+    # A call stopped by the cap while it had little CPU (a busy machine): its lower bound never lowers the growth
+    starved = quadratic[:4] + [{"n": 4096, "s": 0.01, "timeout": True}]
+    assert fit_growth(starved[:4] + [dict(starved[4], timeout=False)]).exponent < 1.7    # as a measurement: too low
+    fit = fit_growth(starved)
+    assert abs(fit.exponent - 2) < 0.01 and abs(fit.robust - 2) < 0.01 and fit.label == "O(n^2)"
+    flagged, _ = complexity_findings(target, {"points": starved})
+    assert flagged and "~O(n^2)" in flagged[0].text and ">= 0.01 s at n=4096" in flagged[0].text
+    steep = quadratic[:4] + [{"n": 4096, "s": 50.0, "timeout": True}]                # a lower bound still raises it
+    assert fit_growth(steep).exponent > 2.5
 
 
 def test_note_respects_the_budget_and_orders_warnings_first():
