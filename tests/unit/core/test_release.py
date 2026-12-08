@@ -58,15 +58,16 @@ def test_release_frees_only_what_is_idle(services, monkeypatch):
     monkeypatch.setattr(kernels, "reset", reset)
     unloaded = []
 
-    async def running():
-        return [{"name": "qwen3.5:4b"}]
+    from engine.llm.engines import ollama_owners
 
-    async def unload_all():
-        unloaded.append("qwen3.5:4b")
-        return ["qwen3.5:4b"]
+    async def held(ollama, mine=(), now=None):          # Ollama is shared: only CarlEgid's own model is released
+        return ollama_owners.Held(own=["qwen3.5:4b"], foreign=["other-app:7b"])
 
-    monkeypatch.setattr(services.ollama, "list_running", running)
-    monkeypatch.setattr(services.ollama, "unload_all", unload_all)
+    async def unload_model(name):
+        unloaded.append(name)
+
+    monkeypatch.setattr(ollama_owners, "held", held)
+    monkeypatch.setattr(services.ollama, "unload_model", unload_model)
     services.residency = SimpleNamespace(turn_active=True)
 
     async def scenario():
@@ -81,7 +82,7 @@ def test_release_frees_only_what_is_idle(services, monkeypatch):
     assert freed["Ollama models"] == [] and unloaded == []           # a chat turn runs: its model stays
     services.residency = SimpleNamespace(turn_active=False)
     freed = {row["name"]: row["freed"] for row in asyncio.run(build_registry(services).release_idle())}
-    assert freed["Ollama models"] == ["qwen3.5:4b"]
+    assert freed["Ollama models"] == ["qwen3.5:4b"] and unloaded == ["qwen3.5:4b"]
 
 
 def test_the_routes_are_the_owners(isolated_settings):

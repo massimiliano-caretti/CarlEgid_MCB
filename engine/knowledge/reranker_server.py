@@ -437,6 +437,17 @@ class RerankerServer:
             await self.stop_locked()
             return True
 
+    async def release(self) -> int:
+        """Settings > release: stops the server now unless a request uses it (1 when it stopped)."""
+        if self._process is None or self._active:
+            return 0
+        async with self._lock:
+            if self._active or self._process is None:
+                return 0
+            logger.info("Reranker llama-server stopped (Settings > release)")
+            await self.stop_locked()
+            return 1
+
     async def _watch(self) -> None:
         period = max(1.0, min(30.0, self.config.idle_s / 4))
         while self._process is not None:

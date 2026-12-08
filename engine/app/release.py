@@ -7,18 +7,25 @@ the profile runs. "Release" frees only what is idle now; each component's own id
   browser sessions (browser)                             closed (a chat reopens its browser on its next request)
   accurate speech model / cloned-voice worker (voice)    freed unless a transcription / a synthesis is running
   ComfyUI memory (media)                                 its models freed from the GPU (only a ComfyUI CarlEgid started)
+  reranker server / Granite-Docling worker (knowledge)   stopped unless a search / a page is using it (started again
+                                                         at the next one); never imported here when never used
   background sub-agents (core)                           listed while they run; always in use, never freed here
-  Ollama models (core)                                   unloaded while no chat turn runs (the next turn loads again)
+  Ollama models (core)                                   CarlEgid's own (engine/llm/engines/ollama_owners.py) unloaded
+                                                         while no chat turn runs; another program's are never touched
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
+import sys
 from typing import Any
 
 from engine.core.features import active
 from engine.core.releasable import Releasable, ReleaseRegistry
 from engine.core.service_views import ChatActivity, IdleComponents, MediaBackends, ModelAccess
+
+logger = logging.getLogger(__name__)
 
 
 def _counted(count, release):
@@ -63,6 +70,9 @@ def build_registry(services: IdleComponents) -> ReleaseRegistry:
         registry.register(_cloned_voice())
     if "media" in running and services.comfy is not None:
         registry.register(_comfyui(services))
+    if "knowledge" in running:
+        registry.register(_reranker_server(services))
+        registry.register(_granite_docling())
     registry.register(_background_agents(services))
     registry.register(_ollama_models(services))
     return registry
@@ -114,6 +124,35 @@ def _comfyui(services: MediaBackends) -> Releasable:
     return Releasable("ComfyUI memory", "media", loaded, release)
 
 
+def _reranker_server(services: Any) -> Releasable:
+    def reranker():
+        return getattr(getattr(services, "knowledge", None), "_reranker", None)    # never made here
+
+    def loaded() -> int:
+        return int(bool(getattr(reranker(), "server_running", False)))
+
+    async def release() -> int:
+        stop = getattr(reranker(), "release", None)
+        return await stop() if stop is not None else 0
+    return Releasable("Reranker server", "knowledge", loaded, release)
+
+
+def _granite_docling() -> Releasable:
+    def workers() -> list:
+        module = sys.modules.get("engine.knowledge.granite_docling")    # not imported: no worker was ever made
+        if module is None:
+            return []
+        with module._WORKERS_LOCK:
+            return list(module._WORKERS.values())
+
+    def loaded() -> int:
+        return sum(int(worker.running) for worker in workers())
+
+    def release() -> int:                             # a page being read keeps its worker (yield_gpu)
+        return sum(worker.yield_gpu() for worker in workers())
+    return Releasable("Granite-Docling worker", "knowledge", loaded, lambda: asyncio.to_thread(release))
+
+
 def _background_agents(services: ChatActivity) -> Releasable:
     """delegate_task(background=true) runs hold their loop and transcript while they work or queue: always in use,
     nothing idle to free (they end by themselves, or are stopped through the chat's background tasks)."""
@@ -127,12 +166,23 @@ def _background_agents(services: ChatActivity) -> Releasable:
 
 
 def _ollama_models(services: ModelAccess) -> Releasable:
-    async def loaded() -> list[str]:
-        return [str(model.get("name") or model.get("model")) for model in await services.ollama.list_running()]
+    async def own() -> list[str]:
+        from engine.llm.engines.ollama_owners import held
+
+        try:
+            return (await held(services.ollama)).own  # Ollama is shared: another program's models are not ours
+        except Exception as exc:                      # Ollama stopped or not answering: nothing of ours is loaded
+            logger.debug("Release: Ollama's loaded models not read: %s", exc)
+            return []
 
     async def release() -> list[str]:
         residency = getattr(services, "residency", None)
         if residency is not None and residency.turn_active:
             return []                                 # a chat turn is running: its model stays
-        return await services.ollama.unload_all()
-    return Releasable("Ollama models", "core", loaded, release)
+        names = await own()
+        for name in names:
+            await services.ollama.unload_model(name)
+        if names:
+            logger.info("CarlEgid's Ollama models unloaded (Settings > release): %s", ", ".join(names))
+        return names
+    return Releasable("Ollama models", "core", own, release)

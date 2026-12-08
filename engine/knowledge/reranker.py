@@ -290,6 +290,10 @@ class Reranker:
         """The reranker's llama-server CarlEgid started is alive now (no probe: Settings > Models and engines)."""
         return bool(self._server is not None and self._server.running)
 
+    async def release(self) -> int:
+        """Settings > release: the llama-server stopped unless a search uses it (the next search starts it again)."""
+        return await self._server.release() if self._server is not None else 0
+
     async def llama_server(self) -> bool | None:
         """Whether llama.cpp's llama-server is on this computer (the install guide); None when not wired here."""
         if self._llama is None:
