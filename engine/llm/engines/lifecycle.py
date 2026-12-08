@@ -11,8 +11,9 @@ started itself.
 Start (ensure): a server that already answers GET /health and serves the wanted model is used as it is, whoever
 started it. Otherwise, when remote_models.<engine>.start_command and .model_path are set: one GPU engine at a time on
 the card, so first the other engine CarlEgid started is stopped, CarlEgid's own llama-server is stopped when idle
-(never in the middle of a request or a turn that holds it: then nothing starts) and Ollama is asked to unload its
-models (keep_alive 0, through the existing client); then the command runs, without a shell, in a new process group,
+(never in the middle of a request or a turn that holds it: then nothing starts) and Ollama is asked to unload
+CarlEgid's own models (keep_alive 0, through the existing client; a model another program loaded on the GPU is never
+unloaded: then nothing starts, ollama_owners.py); then the command runs, without a shell, in a new process group,
 on the loopback address and the port of remote_models.<engine>.url, and GET /health is polled until
 engines.start_timeout_s. A process that exits, or does not answer in time, is stopped and the reason returned: the
 caller falls back to Ollama (routing.py). A server that runs ANOTHER model and was not started by CarlEgid is left
@@ -314,7 +315,18 @@ class EngineLifecycle:
         return await self._start(engine, *plan)
 
     async def _free_gpu(self, engine: str) -> str:
-        """One GPU engine at a time: the other server CarlEgid started, its idle llama-server, Ollama's models."""
+        """One GPU engine at a time: the other server CarlEgid started, its idle llama-server, CarlEgid's own models of
+        Ollama. Another program's model on the GPU: nothing is stopped, nothing starts (the reason says why)."""
+        from engine.llm.engines.ollama_owners import Held, held
+
+        found = Held()
+        if self._ollama is not None:
+            try:
+                found = await held(self._ollama)
+            except Exception as exc:                       # Ollama down: nothing of it on the GPU
+                logger.debug("Ollama's models not read: %s", exc)
+        if found.foreign:
+            return f"{found.reason()}: {LABELS[engine]} not started"
         for other in SERVERS:
             owned = self.owned(other) if other != engine else None
             if owned is not None:
@@ -328,8 +340,9 @@ class EngineLifecycle:
                 return "CarlEgid's llama-server is answering a request: nothing started"
         if self._ollama is not None:
             try:
-                await self._ollama.unload_all()            # keep_alive 0 for every loaded model
-                deadline = self._clock() + UNLOAD_WAIT_S
+                for name in found.own:                     # keep_alive 0 for CarlEgid's own loaded models
+                    await self._ollama.unload_model(name)
+                deadline = self._clock() + UNLOAD_WAIT_S   # ... and those leaving already free their VRAM
                 while self._clock() < deadline and any(
                         int(m.get("size_vram") or 0) for m in await self._ollama.loaded_models(max_age=0)):
                     await self._sleep(0.5)

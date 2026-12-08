@@ -5,7 +5,8 @@ opens, its strings in its own page catalog); one GET draws a row per task in the
 warning on the audio separation only; a choice is one PUT of {key, value}; the chat models' engine is the selector's
 per-model preference (PUT /api/models/{model}/engine, the chat bar's), disabled with the reason while the selector is
 off, its unavailable engines disabled once their options are read; a measured proposal is shown with Accept /
-Dismiss, and an engine without the proposal routes (404) shows none and no error.
+Dismiss (a proposal back also says the engine accepted earlier is slower now), and an engine without the proposal
+routes (404) shows none and no error.
 """
 
 from __future__ import annotations
@@ -168,3 +169,32 @@ console.log(JSON.stringify({ faster: drawn.includes("llama.cpp is faster than Ol
   speeds: drawn.includes("llama.cpp: 38 tokens/s · Ollama: 31 tokens/s"), decided: drawn.includes("old:1b") }));
 """)
     assert out == {"faster": True, "speeds": True, "decided": False}
+
+
+@needs_node
+def test_a_proposal_back_says_the_accepted_engine_is_slower_now():
+    out = run_page("""
+const measured = { ollama: { decode_tps: 50.2 }, colibri: { decode_tps: 40.1 } };
+const client = fakeClient({ "/api/engines/proposals/p2/": { ok: true },
+  "/api/engines/proposals": { selector: true, calibration: { enabled: true }, proposals: [
+    { id: "p2", model: "qwen3.5:4b", engine: "ollama", target: "qwen3.5:4b", today: "colibri", status: "open",
+      replaces: "p1", created_at: 2, gain: { decode_pct: 25 }, measured },
+    { id: "p3", model: "qwen3.5:9b", engine: "llamacpp", target: "qwen3.5:9b", today: "ollama", status: "open",
+      created_at: 3, gain: {}, measured: {} },
+    { id: "p1", model: "qwen3.5:4b", engine: "colibri", target: "Qwen-Q4@colibri", today: "ollama", status: "accepted",
+      still_faster: false, created_at: 1, gain: {}, measured }] },
+  "/api/models-and-engines": PAGE(true), "/api/models/": { options: [] } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const chat = text(rowOf(box, "chat"));
+const drawn = text(box);
+await buttonsNamed(rowOf(box, "chat"), "Accept")[0].click(); await wait(5);
+console.log(JSON.stringify({ faster: chat.includes("Ollama is faster than colibrì for qwen3.5:4b"),
+  slower: chat.includes("You accepted colibrì earlier: measured again, it is slower now."),
+  speeds: chat.includes("Ollama: 50 tokens/s · colibrì: 40 tokens/s"),
+  once: drawn.split("You accepted").length - 1,
+  boxes: walk(box).filter((n) => n.className.includes("models-engines-proposal")).length,
+  posts: client.calls.filter((c) => c.method === "POST").map((c) => c.path) }));
+""")
+    assert out == {"faster": True, "slower": True, "speeds": True, "once": 1, "boxes": 2,
+                   "posts": ["/api/engines/proposals/p2/accept"]}

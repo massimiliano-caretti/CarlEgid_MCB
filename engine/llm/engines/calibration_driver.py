@@ -3,14 +3,18 @@ How the engine calibration measures one engine on one set of weights (block E2):
 takes (services.ollama.chat_stream, the turn's engine bound in turn_route; colibrì / vLLM started by lifecycle.py), so
 what is measured is what a turn would get.
 
-  prepare   the engine cold: Ollama's models unloaded, CarlEgid's idle llama-server stopped, a colibrì / vLLM server
-            started by lifecycle.ensure (ONLY with the start command the owner configured; a server another program
-            runs is used as it is and never stopped)
+  prepare   the engine cold: CarlEgid's own Ollama models unloaded (ONLY its own: ollama_owners.py; a model of
+            another program on the GPU raises GpuTaken, the run stops and the calibration waits), CarlEgid's idle
+            llama-server stopped, a colibrì / vLLM server started by lifecycle.ensure (ONLY with the start command the
+            owner configured; a server another program runs is used as it is and never stopped)
   load      a one-token answer from cold: the seconds a switch to this engine costs
   samples   PROMPTS, each NUM_PREDICT tokens at temperature 0: time to the first token, decode tokens per second
-            (the tokens after the first over the seconds after the first), prompt tokens per second
+            (the tokens after the first over the seconds after the first), prompt tokens per second; each answer
+            must come from the engine measured (OllamaClient.served_by): a llama.cpp request that fell back to Ollama,
+            or an "ollama" one that llama-server took (a YaRN or local model), is a failed measure, never a second
+            measure of the same program under another engine's name
   finish    what it started is stopped: the server it started, the llama-server it started, the Ollama model it
-            loaded (shielded: a cancelled run still cleans up)
+            loaded while it is still CarlEgid's own (shielded: a cancelled run still cleans up)
 
 EngineDriver is the real one; the tests give the calibrator a fake with the same three methods.
 """
@@ -26,8 +30,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from engine.llm.engines import LLAMACPP, OLLAMA, SERVERS
+from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS
 from engine.llm.engines.calibration_store import Result
+from engine.llm.engines.ollama_owners import Held, held
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +49,11 @@ PROMPTS = (
     ("long", _TEXT * 6 + "\nSummarise the text above in three sentences."),
 )
 WARM_UP = "Say OK."
+SERVED_BY = {OLLAMA: "", LLAMACPP: "llamacpp"}     # OllamaClient.served_by of an answer of each engine ("" = Ollama)
+
+
+class GpuTaken(Exception):
+    """Another program's model is on the GPU: nothing is measured, the run stops and the calibration waits."""
 
 
 @dataclass
@@ -99,18 +109,20 @@ class EngineDriver:
 
     # ------------------------------------------------------------------ one engine
     async def measure(self, engine: str, target: str) -> Result:
-        """One engine's measure of `target` (never raises but for a cancellation)."""
+        """One engine's measure of `target` (never raises but for a cancellation and GpuTaken: nothing measured, the
+        calibration waits)."""
         prepared = Prepared(engine, target)
         try:
             await self.prepare(prepared)
             if not prepared.ok:
                 return Result(engine=engine, target=target, ok=False, error=prepared.reason)
             started = self._clock()
-            await self._request(target, WARM_UP, {**OPTIONS, "num_predict": 1})
+            await self._request(target, WARM_UP, {**OPTIONS, "num_predict": 1}, engine)
             load_s = prepared.start_s + (self._clock() - started)
-            samples = [{"prompt": name, **await self._request(target, text, OPTIONS)} for name, text in PROMPTS]
+            samples = [{"prompt": name, **await self._request(target, text, OPTIONS, engine)}
+                       for name, text in PROMPTS]
             return summarise(engine, target, samples, load_s)
-        except asyncio.CancelledError:
+        except (asyncio.CancelledError, GpuTaken):
             raise
         except Exception as exc:
             logger.info("Engine calibration: %s on %s not measured: %s", target, engine, exc)
@@ -125,6 +137,10 @@ class EngineDriver:
         engine, target = prepared.engine, prepared.target
         ollama, backend = self._services.ollama, getattr(self._services, "llamacpp", None)
         prepared.llamacpp_running = getattr(backend, "_server", None) is not None
+        found = await self._held(engine in SERVERS)
+        if found.foreign:
+            prepared.ok, prepared.reason = False, found.reason()    # finish unloads nothing of it
+            raise GpuTaken(found.reason())
         if engine in SERVERS:
             started = self._clock()
             outcome = await self._selector.lifecycle.ensure(engine, target.rpartition("@")[0])
@@ -140,9 +156,9 @@ class EngineDriver:
             await remote.probe(engine)               # its model list read now (it may have just started)
             self._services.models.sync_extra()
             return prepared
-        loaded = await ollama.loaded_models(max_age=0)
-        prepared.ollama_loaded = any(target in (item.get("name"), item.get("model")) for item in loaded)
-        await ollama.unload_all()                    # cold: the switch is measured from an empty GPU
+        prepared.ollama_loaded = found.owns(target)
+        for name in found.own:                       # cold: the switch is measured from a GPU free of CarlEgid's models
+            await ollama.unload_model(name)
         if backend is not None:
             if getattr(backend, "_server", None) is not None:
                 await backend.yield_to_chat("\x00engine-calibration", 0.0)   # an idle server of any model stops
@@ -166,12 +182,24 @@ class EngineDriver:
                 if backend is not None and getattr(backend, "_server", None) is not None:
                     await backend.yield_to_chat("\x00engine-calibration", 0.0)
             elif prepared.engine == OLLAMA and prepared.ok and not prepared.ollama_loaded:
-                await self._services.ollama.unload_model(prepared.target)
+                if (await self._held(False)).owns(prepared.target):     # another program used it since: left alone
+                    await self._services.ollama.unload_model(prepared.target)
         except Exception as exc:
             logger.warning("Engine calibration: %s not cleaned up after its measure: %s", prepared.engine, exc)
 
-    async def _request(self, target: str, text: str, options: dict[str, Any]) -> dict[str, Any]:
-        """One streamed answer: its first token, its tokens and their seconds."""
+    async def _held(self, quiet: bool) -> Held:
+        """Ollama's models, CarlEgid's and another program's (ollama_owners.py); `quiet`: an Ollama that does not
+        answer holds nothing (a colibrì / vLLM measure needs no Ollama)."""
+        try:
+            return await held(self._services.ollama)
+        except Exception:
+            if not quiet:
+                raise
+            return Held()
+
+    async def _request(self, target: str, text: str, options: dict[str, Any], engine: str = "") -> dict[str, Any]:
+        """One streamed answer: its first token, its tokens and their seconds. RuntimeError when another engine than
+        `engine` answered (OllamaClient.served_by: a fallback, a model llama-server always serves)."""
         started, first, last, chunks, final = self._clock(), None, None, 0, {}
 
         async def read() -> None:
@@ -186,9 +214,17 @@ class EngineDriver:
                 if chunk.get("done"):
                     final = chunk
 
+        served = getattr(self._services.ollama, "served_by", None)
+        served = served if isinstance(served, dict) and engine in SERVED_BY else None
+        if served is not None:
+            served.pop(target, None)                 # this answer's program, never an earlier call's
         await asyncio.wait_for(read(), timeout=REQUEST_TIMEOUT_S)
         if first is None:
             raise RuntimeError("no token answered")
+        if served is not None and served.get(target, SERVED_BY[engine]) != SERVED_BY[engine]:
+            other = served[target] or OLLAMA
+            raise RuntimeError(f"{LABELS.get(other, other)} answered, not {LABELS[engine]}: not measured as "
+                               f"{LABELS[engine]}")
         return {"ttft_s": first - started, "decode_s": max(0.0, last - first),
                 "eval_tokens": int(final.get("eval_count") or chunks),
                 "prompt_tokens": int(final.get("prompt_eval_count") or 0)}
@@ -214,4 +250,4 @@ def _rounded(samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
             for sample in samples]
 
 
-__all__ = ["EngineDriver", "NUM_PREDICT", "PROMPTS", "Prepared", "summarise"]
+__all__ = ["EngineDriver", "GpuTaken", "NUM_PREDICT", "PROMPTS", "Prepared", "summarise"]

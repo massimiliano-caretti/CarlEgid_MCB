@@ -5,15 +5,18 @@ called; with the selector off the routes read (the engines, a model's options) a
 
   GET  /api/engines                  owner: each engine (installed, switched on, running, VRAM, the process CarlEgid
                                      owns) and whether "auto" is calibrated on this machine
-  POST /api/engines/{name}/start     owner: colibrì / vLLM started with remote_models.<name>.start_command (the other
-  POST /api/engines/{name}/stop      GPU models leave first); stopped only when CarlEgid started it
+  POST /api/engines/{name}/start     owner: colibrì / vLLM started with remote_models.<name>.start_command (CarlEgid's
+  POST /api/engines/{name}/stop      other GPU models leave first; another program's model on Ollama: not started);
+                                     stopped only when CarlEgid started it
   GET  /api/models/{model}/engine    the signed-in user's (or the local owner's) own choice for the model, today's
   PUT  /api/models/{model}/engine    engine and every engine's option with the reason when it cannot serve these
                                      weights; PUT {engine: auto | ollama | llamacpp | colibri | vllm}, refused (409)
                                      when the selector is off or that engine cannot serve the model. A user connected
                                      from the network gets colibrì and vLLM as unavailable (never theirs)
   GET  /api/engines/proposals        owner: the calibration (block E2: running, last run, why it stopped) and its
-                                     proposals ("this engine is faster for these weights: use it?"), the open first
+                                     proposals ("this engine is faster for these weights: use it?"), the open first;
+                                     a proposal back to the engine an accepted one replaced, when the accepted engine
+                                     now measures slower, names that accepted proposal ("replaces")
   POST /api/engines/proposals/{id}/accept    owner: the proposal's engine written as his choice for the model (the
   POST /api/engines/proposals/{id}/dismiss   same check as PUT .../engine); dismissed = not proposed again until an
                                      engine's build changes. 409 with the selector off or a proposal already decided

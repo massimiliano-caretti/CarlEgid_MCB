@@ -2,7 +2,9 @@
 The engine calibration (engine/llm/engines/calibration.py) with fake services and a fake driver: no GPU, no server,
 no model. It does nothing with the selector or engines.calibration off; it waits for the GPU to stay free; it measures
 only the engines that serve the SAME weights (never one the owner did not configure), today's first; a faster engine
-becomes a proposal and changes nothing until it is accepted; a turn, a generation or another program stops a run,
+becomes a proposal and changes nothing until it is accepted (and an accepted engine measured clearly slower later is
+proposed back, again only a proposal); a turn, a generation or another program stops a run (its GPU memory, or a
+model of its own on the same Ollama: never unloaded, the calibration waits; the GPU's utilisation is the run's own),
 which cleans up and keeps what it measured; a stale or failed measure is taken again, a fresh one never.
 """
 
@@ -16,11 +18,13 @@ import pytest
 
 from engine.core.settings.models import ColibriSettings, EnginesSettings, VllmSettings
 from engine.llm.engines import identity, routing
-from engine.llm.engines.calibration import LEASE, Calibrator, calibrator_of, weights_key
+from engine.llm.engines.calibration import LEASE, Calibrator, calibrator_of, foreign_gpu_use, weights_key
+from engine.llm.engines.calibration_driver import GpuTaken
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, FILE_NAME, Result, VERSION
 from engine.llm.engines.preferences import LOCAL_USER
 from engine.llm.engines.registry import selector_of
 from engine.llm.residency.gpu_coordinator import GpuCoordinator
+from tests.support.ollama_owner_fakes import LoadedModels
 
 BLOB = "sha256-" + "ab" * 32
 SPEEDS = {"ollama": 50.0, "llamacpp": 54.0, "colibri": 70.0}
@@ -70,12 +74,14 @@ class Residency:
 
 
 class FakeDriver:
-    """The two methods of EngineDriver; `gate` (an Event) holds the measures of the engines in `hold` until set."""
+    """The two methods of EngineDriver; `gate` (an Event) holds the measures of the engines in `hold` until set;
+    the engines of `taken` find another program's model on the GPU (GpuTaken)."""
 
     def __init__(self, speeds=None):
         self.speeds, self.calls, self.cleaned, self.builds = dict(speeds or SPEEDS), [], [], {}
         self.gate: asyncio.Event | None = None
         self.hold = set(SPEEDS)
+        self.taken: dict[str, str] = {}
 
     async def build(self, engine):
         return self.builds.get(engine, "b1")
@@ -83,6 +89,8 @@ class FakeDriver:
     async def measure(self, engine, target):
         self.calls.append((engine, target))
         try:
+            if engine in self.taken:
+                raise GpuTaken(self.taken[engine])
             if self.gate is not None and engine in self.hold:
                 await self.gate.wait()
             speed = self.speeds.get(engine)
@@ -120,7 +128,7 @@ def world(tmp_path):
         remote_models=SimpleNamespace(colibri=ColibriSettings(enabled=True, url="http://127.0.0.1:8788/v1",
                                                               model_path=str(folder)), vllm=VllmSettings()))
 
-    class Ollama:
+    class Ollama(LoadedModels):
         gpu = GpuCoordinator()
 
         async def show_model(self, model):
@@ -193,6 +201,40 @@ def test_another_program_on_the_gpu_postpones_the_run(world):
     world.calibrator._gpu_probe = busy_gpu
     assert measured_after_idle(world) == "busy: another program uses the GPU (python, 5000 MB)"
     assert world.driver.calls == [] and world.calibrator._free_since is None
+
+
+def test_another_programs_model_on_ollama_postpones_the_run_and_stays(world):
+    ollama = world.services.ollama
+    ollama.load("judge:7b", owner="other")              # another application keeps it warm on the same Ollama
+    ollama.load("quill:q4")                             # CarlEgid's own, idle: it would move
+    assert measured_after_idle(world) == "busy: another program's model judge:7b is loaded on Ollama (CarlEgid " \
+                                         "never unloads it)"
+    assert world.driver.calls == [] and world.calibrator._free_since is None and ollama.unloaded == []
+    ollama.leaving("judge:7b")                          # it leaves by itself: the run may start
+    assert measured_after_idle(world).startswith("measured: quill:q4")
+
+
+def test_another_programs_model_found_by_a_measure_stops_the_run_without_a_result(world):
+    world.driver.taken["llamacpp"] = "another program's model judge:7b is loaded on Ollama (CarlEgid never unloads it)"
+    outcome = measured_after_idle(world)
+    assert outcome == "stopped (another program's model judge:7b is loaded on Ollama (CarlEgid never unloads it)): " \
+                      "quill:q4 on Ollama"
+    assert [engine for engine, _ in world.driver.calls] == ["ollama", "llamacpp"]
+    group = next(iter(world.calibrator.store.groups().values()))
+    assert set(group["results"]) == {"ollama"} and world.calibrator._free_since is None
+
+
+def test_the_gpus_utilisation_during_a_run_is_the_runs_own(world, monkeypatch):
+    from engine.llm.residency import contention
+
+    async def command(args):
+        return "95" if any("utilization" in part for part in args) else ""
+
+    monkeypatch.setattr(contention, "run_command", command)
+    assert asyncio.run(foreign_gpu_use()) == "the GPU is 95% busy"
+    assert asyncio.run(foreign_gpu_use(utilisation=False)) == ""
+    plain = Calibrator(world.services, world.selector, driver=FakeDriver(), clock=world.clock)
+    assert asyncio.run(plain._gpu_probe()) == "the GPU is 95% busy" and asyncio.run(plain._run_probe()) == ""
 
 
 def test_a_scheduled_task_or_a_request_postpones_it(world):
@@ -308,6 +350,44 @@ def test_an_accepted_engine_measured_slower_is_no_longer_used_by_auto(world):
     assert routing.choose_engine("quill:q4", context).engine == "ollama"
 
 
+def _accepted_then_updated(world, speed):
+    """colibrì proposed and accepted by the owner, then updated (another build) and measured again at `speed`."""
+    measured_after_idle(world)
+    [proposal] = world.calibrator.listing()
+    asyncio.run(world.calibrator.decide(proposal["id"], True, None))
+    world.driver.speeds["colibri"], world.driver.builds["colibri"] = speed, "b2"
+    world.calibrator._plan = None
+    world.clock.now += 601
+    assert tick(world) == "measured: quill:q4 on colibrì"
+    return proposal
+
+
+def test_an_accepted_engine_measured_clearly_slower_is_proposed_back(world):
+    accepted = _accepted_then_updated(world, 40.0)
+    back, before = world.calibrator.listing()
+    assert back["status"] == OPEN and back["engine"] == "ollama" and back["today"] == "colibri"
+    assert back["replaces"] == accepted["id"] and back["measured"]["colibri"]["build"] == "b2"
+    assert before["id"] == accepted["id"] and before["status"] == ACCEPTED and before["still_faster"] is False
+    assert world.selector.preferences.get(None, "quill:q4") == "colibri"          # nothing changed by itself
+    asyncio.run(world.calibrator.decide(back["id"], True, None))
+    assert world.selector.preferences.get(None, "quill:q4") == "ollama"
+    world.clock.now += 31 * 86400                                               # measured again: nothing new
+    world.calibrator._plan = None
+    tick(world)
+    assert [p["status"] for p in world.calibrator.listing()] == [ACCEPTED, ACCEPTED]
+
+
+def test_no_proposal_back_once_the_owner_chose_otherwise(world):
+    _accepted_then_updated(world, 40.0)
+    assert len(world.calibrator.listing()) == 2                                 # the proposal back
+    world.selector.preferences.set(None, "quill:q4", "auto")                    # auto drops a slower engine itself
+    world.calibrator._plan = None
+    world.clock.now += 31 * 86400
+    tick(world)
+    [accepted] = world.calibrator.listing()
+    assert accepted["status"] == ACCEPTED and accepted["still_faster"] is False
+
+
 def test_an_open_proposal_no_longer_holding_is_withdrawn(world):
     measured_after_idle(world)
     assert len(world.calibrator.listing()) == 1
@@ -342,6 +422,18 @@ def test_a_turn_stops_the_run_which_cleans_up(world):
     assert world.driver.cleaned == ["ollama"] and world.services.ollama.gpu.background_holders == []
     group = next(iter(world.calibrator.store.groups().values()))
     assert group["results"] == {} and world.calibrator._free_since is None
+
+
+def test_another_programs_model_loaded_during_a_run_stops_it(world):
+    async def judge():
+        world.services.ollama.load("quill:q4", owner="other")    # the model measured: the run's own, not a reason
+        world.services.ollama.load("judge:7b", owner="other")
+        world.clock.now += 10                                    # the watchdog's look at the other programs
+
+    outcome = asyncio.run(_run_until_stopped(world, judge))
+    assert outcome == "stopped (another program's model judge:7b is loaded on Ollama (CarlEgid never unloads it)): " \
+                      "quill:q4 on no engine"
+    assert world.driver.cleaned == ["ollama"] and world.services.ollama.unloaded == []
 
 
 def test_a_generation_preempts_the_run_through_its_lease(world):

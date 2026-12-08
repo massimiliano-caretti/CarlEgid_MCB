@@ -186,7 +186,7 @@ async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any,
     """colibrì / vLLM: running (started when needed), then the turn's model is the server's name of these weights."""
     label, model_id = LABELS[route.engine], route.target.rpartition("@")[0]
     if not await selector.lifecycle.probe.healthy(selector.lifecycle.url(route.engine)):
-        await emit(_status(f"Starting {label} for {info.name} (the other models leave the GPU first)..."))
+        await emit(_status(f"Starting {label} for {info.name} (CarlEgid's other models leave the GPU first)..."))
     outcome = await selector.lifecycle.ensure(route.engine, model_id)
     if not outcome.ok:
         return await _fall_back(emit, info, route.engine, outcome.reason)

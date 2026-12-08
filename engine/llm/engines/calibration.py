@@ -8,25 +8,30 @@ When (tick(), the system job "Engine calibration" of engine/app/main.py every EN
   - the selector and engines.calibration on (off: the job returns before importing this module);
   - the GPU free for engines.calibration_idle_s in a row: no benchmark (quiet mode), CarlEgid idle (no turn for the
     residency's idle time), no generation, no other background GPU job, no model request, no scheduled task, and
-    then, before a run, no other program on the GPU (nvidia-smi: FOREIGN_MB, BUSY_UTILISATION);
+    then, before a run, no other program on the GPU (nvidia-smi: FOREIGN_MB, BUSY_UTILISATION) and no other
+    program's model on the GPU through the same Ollama (ollama_owners.py: CarlEgid unloads only its own models);
   - something to measure: a group whose engine has no result of this machine and build, or one older than
     engines.calibration_max_age_days (a failed one after ERROR_RETRY_S).
 One group per tick: today's engine first, then the others (calibration_driver.py).
 
 Never in the way: the run holds a preemptible GPU lease ("engine calibration", gpu_coordinator.py), so a turn whose
 model is not loaded whole and every generation ask it to stop; a watchdog stops it as soon as a turn starts, a
-generation or another background job comes, quiet mode begins or another program takes the GPU. A stopped run cleans
-up (the server it started, the llama-server and the Ollama model it loaded) and keeps what it measured.
+generation or another background job comes, quiet mode begins or another program takes the GPU (its memory, or a
+model of its own on Ollama; the GPU's utilisation is the run's own then and is not read). A stopped run cleans up (the
+server it started, the llama-server and the Ollama model it loaded) and keeps what it measured.
 
 Nothing changes by itself: a clearly faster engine becomes a proposal (GET /api/engines/proposals); accepting it
 writes the owner's preference (preferences.py) and lets "auto" use that engine when it still measures faster and the
-switch pays (proposals.AutoTable).
+switch pays (proposals.AutoTable). When an accepted engine, still the owner's choice, later measures clearly slower
+than the engine it replaced (an engine updated, measured again), a proposal back to that engine says so ("replaces":
+the accepted proposal); again nothing changes until the owner accepts it.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import logging
 import time
 from dataclasses import dataclass, field
@@ -60,8 +65,9 @@ class Group:
     weights: dict[str, Any] = field(default_factory=dict)
 
 
-async def foreign_gpu_use() -> str:
-    """Why another program keeps the GPU busy ("" = it does not, or there is no NVIDIA GPU to ask)."""
+async def foreign_gpu_use(utilisation: bool = True) -> str:
+    """Why another program keeps the GPU busy ("" = it does not, or there is no NVIDIA GPU to ask). `utilisation`
+    False during a run: the GPU is busy with the run's own requests then, only the other programs' memory counts."""
     from engine.core.platform.os_support import nvidia_smi
     from engine.llm.residency import contention
 
@@ -72,6 +78,8 @@ async def foreign_gpu_use() -> str:
                if p.used_mb >= FOREIGN_MB]
     if foreign:
         return f"another program uses the GPU ({foreign[0].name}, {foreign[0].used_mb} MB)"
+    if not utilisation:
+        return ""
     shares = [int(cell) for cell in (await contention.run_command(
         [smi, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"])).split() if cell.strip().isdigit()]
     if shares and max(shares) >= BUSY_UTILISATION:
@@ -94,6 +102,7 @@ class Calibrator:
         self.store = CalibrationStore(services.settings.paths.data_dir)
         self.driver = driver if driver is not None else EngineDriver(services, selector)
         self._gpu_probe, self._clock = gpu_probe or foreign_gpu_use, clock
+        self._run_probe = gpu_probe or functools.partial(foreign_gpu_use, utilisation=False)
         self._free_since: float | None = None
         self._plan: tuple[float, list[tuple[Group, list[str]]]] | None = None
         self._builds: dict[str, str] = {}
@@ -154,7 +163,18 @@ class Calibrator:
 
     async def busy(self) -> str:
         """Why the GPU is not free for a run now ("" = free), the other programs included."""
-        return self._quick_busy() or await self._gpu_probe()
+        return self._quick_busy() or await self._foreign_models() or await self._gpu_probe()
+
+    async def _foreign_models(self, mine: Any = ()) -> str:
+        """Why Ollama's models keep the GPU from a run: another program's model on it (ollama_owners.py; `mine`: the
+        models the run measures). "" = none, or Ollama does not answer (then nothing of it is on the GPU)."""
+        from engine.llm.engines.ollama_owners import held
+
+        try:
+            return (await held(getattr(self._services, "ollama", None), mine)).reason()
+        except Exception as exc:
+            logger.debug("Engine calibration: Ollama's models not read: %s", exc)
+            return ""
 
     # ------------------------------------------------------------------ the job
     async def tick(self) -> str:
@@ -305,7 +325,7 @@ class Calibrator:
                 lease.holding(True)
             self._work = asyncio.create_task(self._measure(group, engines, measured))
             try:
-                await self._watch(self._work, lease)
+                await self._watch(self._work, lease, set(group.members.values()))
             finally:
                 if not self._work.done():
                     self._work.cancel()
@@ -323,8 +343,8 @@ class Calibrator:
         logger.info("Engine calibration %s", outcome)
         return outcome
 
-    async def _watch(self, work: asyncio.Task, lease: Any) -> None:
-        """Waits for the run; stops it when the GPU is wanted (module docstring)."""
+    async def _watch(self, work: asyncio.Task, lease: Any, mine: Any = ()) -> None:
+        """Waits for the run; stops it when the GPU is wanted (module docstring; `mine`: the models it measures)."""
         next_foreign = self._clock() + FOREIGN_EVERY_S
         while not work.done():
             done, _ = await asyncio.wait({work}, timeout=WATCH_S)
@@ -333,7 +353,7 @@ class Calibrator:
             reason = self._quick_busy(lease if lease is not None else _NO_LEASE)
             if not reason and self._clock() >= next_foreign:
                 next_foreign = self._clock() + FOREIGN_EVERY_S
-                reason = await self._gpu_probe()
+                reason = await self._run_probe() or await self._foreign_models(mine)
             if reason:
                 self.cancel(reason)
                 await asyncio.wait({work}, timeout=LEASE_WAIT_S)
@@ -342,13 +362,19 @@ class Calibrator:
             logger.warning("Engine calibration failed: %s", work.exception())
 
     async def _measure(self, group: Group, engines: list[str], measured: list[str]) -> None:
+        from engine.llm.engines.calibration_driver import GpuTaken
+
         machine = await self._machine_key()
         for engine in engines:
             self.state["engine"] = engine
             build = self._builds.get(engine)
             if build is None:
                 build = self._builds[engine] = await self.driver.build(engine)
-            result = await self.driver.measure(engine, group.members[engine])
+            try:
+                result = await self.driver.measure(engine, group.members[engine])
+            except GpuTaken as exc:                      # another program's model: no result, the run waits
+                self.state["stopped_because"] = str(exc)
+                return
             result.machine, result.build, result.measured_at = machine, build, self._clock()
             self.store.put_result(group.key, result)
             measured.append(engine)
@@ -362,25 +388,47 @@ class Calibrator:
 
     def propose(self, group: Group) -> dict[str, Any] | None:
         """The group's proposal from its fresh results: a new one is recorded, an open one no longer holding is
-        withdrawn, an accepted one is marked when the latest measures no longer find it faster."""
+        withdrawn, an accepted one is marked when the latest measures no longer find it faster (and, when its engine
+        is still its decider's choice and now measures clearly slower, a proposal back: _backs)."""
         stored = self.store.groups().get(group.key) or {}
         results = self._fresh(group.key)
         proposal = best_proposal(group.key, stored, results)
         mine = [p for p in self.store.proposals().values() if p.get("group") == group.key]
-        self.store.drop_proposals([p["id"] for p in mine if p.get("status") == OPEN
-                                   and (proposal is None or p["id"] != proposal["id"])])
-        known = self.store.proposals().get(proposal["id"]) if proposal else None
-        if proposal is not None and (known is None or known.get("status") == OPEN):
-            self.store.put_proposal({**proposal, "created_at": (known or proposal)["created_at"]})
-            if known is None:
-                logger.info("Engine calibration: %s is faster for %s on this machine (proposed)",
-                            LABELS.get(proposal["engine"], proposal["engine"]), group.model)
+        found = {p["id"]: p for p in [proposal, *self._backs(group.key, stored, results, mine)] if p is not None}
+        self.store.drop_proposals([p["id"] for p in mine if p.get("status") == OPEN and p["id"] not in found])
+        for item in found.values():
+            known = self.store.proposals().get(item["id"])
+            if known is None or known.get("status") == OPEN:
+                self.store.put_proposal({**item, "created_at": (known or item)["created_at"]})
+                if known is None:
+                    logger.info("Engine calibration: %s is faster than %s for %s on this machine (proposed%s)",
+                                LABELS.get(item["engine"], item["engine"]), LABELS.get(item["today"], item["today"]),
+                                group.model, ", back from the accepted one" if item.get("replaces") else "")
         for accepted in (p for p in mine if p.get("status") == ACCEPTED):
             still = faster(results.get(accepted.get("today")), results.get(accepted.get("engine"))) is not None
             if accepted.get("still_faster", True) != still:
                 self.store.put_proposal({**accepted, "still_faster": still})
         self.install()
         return proposal
+
+    def _backs(self, key: str, stored: dict[str, Any], results: dict[str, Result],
+               mine: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The proposals back: for each accepted proposal whose engine its decider still uses for the model, the
+        engine it replaced when that one now measures clearly faster (best_proposal with the accepted engine as
+        today's). "replaces" names the accepted proposal; the owner decides, as for any proposal."""
+        members, backs = stored.get("members") or {}, {}
+        for accepted in mine:
+            engine, before = str(accepted.get("engine") or ""), str(accepted.get("today") or "")
+            if accepted.get("status") != ACCEPTED or engine not in members or before not in members:
+                continue
+            choices = self._selector.preferences.choices(accepted.get("decided_by"))
+            if choices.get(str(accepted.get("model") or "")) != engine:
+                continue                                 # chosen otherwise since (auto drops a slower engine itself)
+            back = best_proposal(key, {**stored, "today": engine,
+                                       "members": {before: members[before], engine: members[engine]}}, results)
+            if back is not None:
+                backs[back["id"]] = {**back, "replaces": accepted["id"]}
+        return list(backs.values())
 
     def listing(self) -> list[dict[str, Any]]:
         """Every proposal, the open ones first, then the newest."""

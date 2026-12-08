@@ -7068,6 +7068,7 @@
  "Yes, do it",
  "Yesterday",
  "You",
+ "You accepted {engine} earlier: measured again, it is slower now.",
  "You already have {count} answers in progress: wait for them to finish",
  "You already own this project",
  "You are connecting from another device: sign in with your account. Chats, memory and files stay personal.",
