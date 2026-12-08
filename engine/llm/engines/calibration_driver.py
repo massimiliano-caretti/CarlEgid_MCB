@@ -30,6 +30,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from engine.core.service_views import ModelAccess
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS
 from engine.llm.engines.calibration_store import Result
 from engine.llm.engines.ollama_owners import Held, held
@@ -71,7 +72,7 @@ class Prepared:
 
 
 class EngineDriver:
-    def __init__(self, services: Any, selector: Any, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, services: ModelAccess, selector: Any, clock: Callable[[], float] = time.monotonic):
         self._services, self._selector, self._clock = services, selector, clock
         self._ollama_version: str | None = None
 

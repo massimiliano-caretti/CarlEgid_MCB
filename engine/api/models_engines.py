@@ -38,6 +38,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from engine.core.service_views import (MediaBackends, MemoryKnowledge, ModelAccess, ModelMemory, SettingsView,
+    TaskEngines)
+
 logger = logging.getLogger(__name__)
 
 DETECT_WAIT_S = 1.0                 # the reranker's first detection: waited for at most this long (then "not known")
@@ -111,7 +114,7 @@ def _exists(path: Any) -> bool:
 class Known:
     """The model list and the loaded models, read once per page: from the caches when they are warm."""
 
-    def __init__(self, services: Any):
+    def __init__(self, services: ModelAccess):
         self.services = services
         self.models: dict[str, Any] = {}
         self.listed = False
@@ -159,7 +162,7 @@ def chat_models(settings: Any) -> tuple[str, str]:
     return str(router.fast_model or default), str(router.agent_model or router.fast_model or default)
 
 
-async def _engine_of(services: Any, known: Known, model: str, user_id: str | None) -> tuple[str, str, bool]:
+async def _engine_of(services: ModelAccess, known: Known, model: str, user_id: str | None) -> tuple[str, str, bool]:
     """(the engine serving `model` now, the user's choice, the selector is on)."""
     from engine.llm.engines import AUTO, LABELS
     from engine.llm.engines.registry import selector_of
@@ -173,7 +176,7 @@ async def _engine_of(services: Any, known: Known, model: str, user_id: str | Non
     return LABELS.get(engine, ""), preference, selector.on
 
 
-async def language_rows(services: Any, known: Known, user_id: str | None) -> list[dict[str, Any]]:
+async def language_rows(services: ModelAccess, known: Known, user_id: str | None) -> list[dict[str, Any]]:
     from engine.llm.engines.routing import calibrated
 
     settings = services.settings
@@ -217,7 +220,7 @@ async def _reranker_status(reranker: Any) -> Any:
         return None
 
 
-async def reranker_row(services: Any) -> dict[str, Any]:
+async def reranker_row(services: MemoryKnowledge) -> dict[str, Any]:
     options = services.settings.knowledge
     mode = str(options.reranker or "auto")
     knowledge = getattr(services, "knowledge", None)
@@ -269,7 +272,7 @@ def pdf_row(settings: Any) -> dict[str, Any]:
 # Speech: transcription, voice, audio separation
 # --------------------------------------------------------------------------- #
 
-def transcription_row(services: Any) -> dict[str, Any]:
+def transcription_row(services: MediaBackends) -> dict[str, Any]:
     from engine.assistant.speech import parakeet_worker
     from engine.assistant.speech.speech_to_text import ACCURATE, FAST, PARAKEET
 
@@ -292,7 +295,7 @@ def transcription_row(services: Any) -> dict[str, Any]:
                 installed=bool(stt.fast_model_on_disk()), measured=bool(measured), detail=detail)
 
 
-def voice_row(services: Any) -> dict[str, Any]:
+def voice_row(services: SettingsView) -> dict[str, Any]:
     from engine.assistant.speech import clone_engines
 
     speech = services.settings.speech
@@ -324,7 +327,7 @@ def separation_row(settings: Any) -> dict[str, Any]:
 # Generation: image, video, music (ComfyUI)
 # --------------------------------------------------------------------------- #
 
-def generation_rows(services: Any) -> list[dict[str, Any]]:
+def generation_rows(services: MediaBackends) -> list[dict[str, Any]]:
     comfyui = services.settings.comfyui
     if getattr(services, "comfy", None) is None:
         return [_row(task, available=False) for task in ("image", "video", "music")]
@@ -373,7 +376,7 @@ async def _safe_async(task: str, build) -> list[dict[str, Any]]:
         return [_row(task, detail=f"not read: {exc}")]
 
 
-async def page(services: Any, user_id: str | None) -> dict[str, Any]:
+async def page(services: TaskEngines, user_id: str | None) -> dict[str, Any]:
     """Every task's row (TASKS order) and the selector's state."""
     from engine.llm.engines.routing import calibrated
 
@@ -399,7 +402,7 @@ async def page(services: Any, user_id: str | None) -> dict[str, Any]:
     return {"selector": selector, "calibrated": calibrated(), "tasks": rows, "coding_proposal": proposal[0]}
 
 
-async def coding_proposal(services: Any, known: Known) -> dict[str, Any] | None:
+async def coding_proposal(services: ModelAccess, known: Known) -> dict[str, Any] | None:
     """The coding model measured better on this computer (coding_model_proposal.py); None on any failure."""
     from engine.api import coding_model_proposal
 
@@ -448,7 +451,7 @@ def write(settings: Any, key: str, value: Any, local_path: Path, backup_dir: Pat
     return str(backup) if backup else None
 
 
-async def after_write(services: Any, key: str) -> None:
+async def after_write(services: ModelMemory, key: str) -> None:
     """What a running service must do for a choice to apply now: the reranker is made again with the new mode; the
     router takes the new coding model (it keeps its own copy of router.agent_model)."""
     knowledge = getattr(services, "knowledge", None)

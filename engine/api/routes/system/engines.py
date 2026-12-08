@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 
 from engine.api.contracts import Contract, typed
 from engine.api.dependencies import get_access, get_services, require_owner
-from engine.core.service_views import ModelAccess
+from engine.core.service_views import ModelAccess, ModelJobs
 
 router = APIRouter(tags=["models"])
 
@@ -194,7 +194,7 @@ async def set_model_engine(model: str, body: EngineChange, services: ModelAccess
     return await _model_engine(services, access, model)
 
 
-def _proposals(services: ModelAccess) -> dict:
+def _proposals(services: ModelJobs) -> dict:
     from engine.llm.engines.calibration import calibrator_of
 
     calibrator = calibrator_of(services)
@@ -202,11 +202,11 @@ def _proposals(services: ModelAccess) -> dict:
 
 
 @router.get("/api/engines/proposals", dependencies=[Depends(require_owner)], **typed(Proposals))
-async def engine_proposals(services: ModelAccess = Depends(get_services)):
+async def engine_proposals(services: ModelJobs = Depends(get_services)):
     return _proposals(services)                 # a small file read (its mtime cached)
 
 
-async def _decide(services: ModelAccess, access: Any, proposal_id: str, accept: bool) -> dict:
+async def _decide(services: ModelJobs, access: Any, proposal_id: str, accept: bool) -> dict:
     from engine.llm.engines.calibration import calibrator_of
 
     if not _selector(services).on:
@@ -222,13 +222,13 @@ async def _decide(services: ModelAccess, access: Any, proposal_id: str, accept: 
 
 @router.post("/api/engines/proposals/{proposal_id}/accept", dependencies=[Depends(require_owner)],
              **typed(Proposals))
-async def accept_proposal(proposal_id: str, services: ModelAccess = Depends(get_services),
+async def accept_proposal(proposal_id: str, services: ModelJobs = Depends(get_services),
                           access: Any = Depends(get_access)):
     return await _decide(services, access, proposal_id, True)
 
 
 @router.post("/api/engines/proposals/{proposal_id}/dismiss", dependencies=[Depends(require_owner)],
              **typed(Proposals))
-async def dismiss_proposal(proposal_id: str, services: ModelAccess = Depends(get_services),
+async def dismiss_proposal(proposal_id: str, services: ModelJobs = Depends(get_services),
                            access: Any = Depends(get_access)):
     return await _decide(services, access, proposal_id, False)
