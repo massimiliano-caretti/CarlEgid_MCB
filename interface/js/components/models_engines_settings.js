@@ -1,0 +1,235 @@
+/**
+ * Settings > Models and engines (the owner's page, engine selector block E3a): one row per task (chat,
+ * coding, vision, document search, reranker, PDF reading, transcription, voice, audio separation, image / video /
+ * music generation) with the model in use, the engine, Automatic or a manual choice, and the state (installed / in
+ * use / measured). Loaded with its translations (i18n/pages/models_engines) the first time the section opens: nothing
+ * at start-up, and the engine reads only what its services already know (engine/api/models_engines.py).
+ *
+ *   GET  /api/models-and-engines                  the rows
+ *   PUT  /api/models-and-engines {key, value}     a choice (written into settings.local.yaml with a backup)
+ *   GET  /api/models/{model}/engine               a chat model's engines (available or why not), asked after drawing
+ *   PUT  /api/models/{model}/engine {engine}      a chat model's engine: the same choice the chat bar shows
+ *   GET  /api/engines/proposals                   an engine measured faster for a model on Automatic (block E2);
+ *   POST /api/engines/proposals/{id}/accept       left out without a word when this engine has no such route (404)
+ *   POST /api/engines/proposals/{id}/dismiss
+ */
+
+import { mark, t } from "../i18n/index.js";
+import { loadPageCatalog } from "../i18n/page_catalog.js";
+import { clear, el } from "../utils/dom.js";
+import { showToast } from "./toast.js";
+
+const BASE = "/api/models-and-engines";
+const PROPOSALS = "/api/engines/proposals";
+const ENGINE_CHOICE = "engine";
+const TASKS = {
+  chat: mark("Chat"),
+  coding: mark("Coding"),
+  vision: mark("Vision (images)"),
+  embedding: mark("Document search (embedding)"),
+  reranker: mark("Document search: reranker"),
+  pdf: mark("PDF reading"),
+  transcription: mark("Transcription (speech to text)"),
+  voice: mark("Voice (text to speech)"),
+  separation: mark("Audio separation"),
+  image: mark("Image generation"),
+  video: mark("Video generation"),
+  music: mark("Music generation"),
+};
+const CHOICE_LABELS = {
+  [ENGINE_CHOICE]: mark("Engine"),
+  "knowledge.reranker": mark("Engine"),
+  "knowledge.pdf_extractor": mark("Text of the PDF"),
+  "knowledge.ocr": mark("Scanned pages (OCR)"),
+  "knowledge.granite_docling": mark("Granite-Docling for hard documents (slow on the CPU)"),
+  "speech.stt_parakeet": mark("Engine"),
+  "audio.separation_device": mark("Device"),
+  "comfyui.music_generator": mark("Song generator"),
+};
+// Values shown as they are: names of programs and models
+const NAMES = { ollama: "Ollama", llamacpp: "llama.cpp", colibri: "colibrì", vllm: "vLLM", local: "sentence-transformers",
+  pypdf: "pypdf", pdftotext: "Poppler pdftotext", docling: "Docling", granite_docling: "Granite-Docling v2",
+  tesseract: "Tesseract", cpu: "CPU", cuda: "GPU (CUDA)", ace_step_v1: "ACE-Step v1 3.5B", ace_step_15: "ACE-Step 1.5 turbo" };
+const VALUES = { auto: mark("Automatic"), off: mark("Off"), vision: mark("the vision model") };
+const PARAKEET = {
+  off: mark("faster-whisper (Parakeet off)"),
+  fast: mark("Parakeet for the voice input and quick transcriptions"),
+  accurate: mark("Parakeet for the accurate transcriptions"),
+  both: mark("Parakeet for every transcription"),
+};
+const REASONS = {
+  selector_off: mark("Switch on the engine selector above to choose the engine."),
+  feature_off: mark("Not part of this profile."),
+  not_configured: mark("Not configured (comfyui.music_model)."),
+};
+const LICENCE = mark("Licence warning: the separation code is MIT, but the model weights have no clear licence (htdemucs was trained on research-only data; the BS-RoFormer checkpoint publishes none). Use the separated tracks for personal, non-commercial purposes only.");
+
+/** @param {string} key @param {any} value */
+function valueLabel(key, value) {
+  if (key === "speech.stt_parakeet" && PARAKEET[value]) return t(PARAKEET[value]);
+  if (VALUES[value]) return t(VALUES[value]);
+  return NAMES[value] || String(value);
+}
+
+/** The row's state: installed / not installed, in use, measured (what is not known is not shown). */
+function stateText(row) {
+  const parts = [];
+  if (row.installed === true) parts.push(t("installed"));
+  if (row.installed === false) parts.push(t("not installed"));
+  if (row.in_use === true) parts.push(t("in use"));
+  if (row.measured === true) parts.push(t("measured on this computer"));
+  if (row.measured === false && (row.task === "chat" || row.task === "coding")) parts.push(t("not measured yet"));
+  return parts.join(" · ");
+}
+
+/** A chat model's engines from GET /api/models/{model}/engine: unavailable ones disabled, with their reason. */
+async function markEngines(select, model, client) {
+  let answer;
+  try { answer = await client.request(`/api/models/${encodeURIComponent(model)}/engine`); } catch { return; }
+  for (const option of answer.options || []) {
+    const node = [...select.children].find((item) => item.value === option.engine);
+    if (!node || option.available) continue;
+    node.disabled = true;
+    node.title = option.reason;
+    node.textContent = `${option.label} (${t("not available")})`;
+  }
+}
+
+/** One choice of a row: a checkbox (true / false) or a list; `save` writes it and draws the page again. */
+function choiceField(choice, client, save) {
+  const label = t(CHOICE_LABELS[choice.key] || "Engine");
+  if (typeof choice.value === "boolean") {
+    const box = el("input", { type: "checkbox", checked: choice.value, disabled: !choice.editable });
+    box.addEventListener("change", () => save(choice, box.checked, () => { box.checked = !box.checked; }));
+    return el("label.checkbox-row", {}, [box, label]);
+  }
+  const installed = choice.installed ? new Set(choice.installed) : null;
+  const select = el("select", { disabled: !choice.editable, "aria-label": label }, choice.options.map((value) =>
+    el("option", { value, selected: value === choice.value, disabled: Boolean(installed && !installed.has(value) && value !== choice.value),
+      text: installed && !installed.has(value) ? `${valueLabel(choice.key, value)} (${t("not installed")})` : valueLabel(choice.key, value) })));
+  const before = String(choice.value);
+  select.addEventListener("change", () => save(choice, select.value, () => { select.value = before; }));
+  if (choice.key === ENGINE_CHOICE && choice.editable && choice.model) markEngines(select, choice.model, client);
+  return el("label.form-field", {}, [label, select]);
+}
+
+function taskCard(row, client, save, proposals) {
+  const title = t(TASKS[row.task] || row.task);
+  if (!row.available) {
+    return el("div.memory-item.models-engines-row", { "data-task": row.task }, [
+      el("div.memory-item-header", {}, [el("strong", { text: title }), el("span.muted", { text: t("Not part of this profile.") })])]);
+  }
+  const model = row.model ? [row.model, ...row.also].join(" · ") : (row.also.length ? row.also.join(" · ") : "—");
+  const fields = row.choices.map((choice) => choiceField(choice, client, save));
+  const reasons = [...new Set(row.choices.filter((choice) => !choice.editable && REASONS[choice.reason]).map((choice) => t(REASONS[choice.reason])))];
+  return el("div.memory-item.models-engines-row", { "data-task": row.task }, [
+    el("div.memory-item-header", {}, [el("strong", { text: title }), el("span.muted", { text: stateText(row) })]),
+    el("p.muted", { text: `${t("Model")}: ${model}` }),
+    el("p.muted", { text: `${t("Engine")}: ${row.engine || "—"}` }),
+    fields.length ? el("div.form-row", {}, fields) : el("p.muted", { text: t("Only one engine for this task: nothing to choose.") }),
+    ...reasons.map((text) => el("p.muted", { text })),
+    row.detail ? el("p.muted", { text: row.detail === "checking" ? t("Still checking: open the page again in a moment.") : row.detail }) : null,
+    row.licence ? el("p.error-box.models-engines-licence", { text: t(LICENCE) }) : null,
+    ...proposals.map((item) => item.element),
+  ].filter(Boolean));
+}
+
+let proposalsMissing = false;              // this engine answered 404: not asked again while the page lives
+
+/** The proposals of block E2 (null: this engine has none of those routes; nothing is shown). */
+async function loadProposals(client) {
+  if (proposalsMissing) return null;
+  try {
+    const answer = await client.request(PROPOSALS);
+    const list = Array.isArray(answer) ? answer : answer?.proposals;
+    return Array.isArray(list) ? list.filter((item) => item && item.id !== undefined) : [];
+  } catch (error) {
+    if (error?.status === 404) proposalsMissing = true;
+    return null;
+  }
+}
+
+function proposalBox(proposal, client, redraw) {
+  const engine = NAMES[proposal.engine] || proposal.label || proposal.engine || "";
+  const text = proposal.current
+    ? t("Measured on this computer: {engine} is faster than {current} for {model}.", { engine, current: NAMES[proposal.current] || proposal.current, model: proposal.model || "" })
+    : t("Measured on this computer: {engine} is faster for {model}.", { engine, model: proposal.model || "" });
+  const act = async (action, button) => {
+    button.disabled = true;
+    try {
+      await client.request(`${PROPOSALS}/${encodeURIComponent(String(proposal.id))}/${action}`, { method: "POST" });
+      if (action === "accept") showToast(t("Engine changed for {model}: {engine}", { model: proposal.model || "", engine }));
+      await redraw();
+    } catch (error) { button.disabled = false; showToast(error.message, { error: true }); }
+  };
+  const accept = el("button.button.small.primary", { text: t("Accept"), onclick: () => act("accept", accept) });
+  const dismiss = el("button.button.small", { text: t("Dismiss"), onclick: () => act("dismiss", dismiss) });
+  const detail = proposal.detail || proposal.reason || "";
+  return { model: proposal.model || "", element: el("div.models-engines-proposal", {}, [
+    el("p", { text }), detail ? el("p.muted", { text: detail }) : null, el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
+}
+
+function selectorBox(page, save) {
+  const box = el("input", { type: "checkbox", checked: page.selector });
+  box.addEventListener("change", () => save({ key: "engines.selector" }, box.checked, () => { box.checked = !box.checked; }));
+  return el("div.models-engines-selector", {}, [
+    el("label.checkbox-row", {}, [box, t("Choose the engine of each chat model (engine selector)")]),
+    el("p.muted", { text: page.calibrated
+      ? t("Automatic uses what was measured on this computer. Your choice here is the same one the chat bar shows.")
+      : t("Off: every chat runs exactly as before. Automatic is today's choice until this computer has been measured. Your choice here is the same one the chat bar shows.") }),
+  ]);
+}
+
+/**
+ * Renders the page into `box` (the folded section under the heading Settings > Models and engines).
+ * @param {HTMLElement} box
+ * @param {any} client
+ */
+export async function renderModelsAndEngines(box, client) {
+  await loadPageCatalog("models_engines");
+  const body = el("div.models-engines");
+  box.append(body);
+  let busy = false;
+
+  const save = async (choice, value, undo) => {
+    if (busy) { undo(); return; }
+    busy = true;
+    try {
+      if (choice.key === ENGINE_CHOICE) {
+        await client.request(`/api/models/${encodeURIComponent(choice.model)}/engine`, { method: "PUT", body: { engine: value } });
+        draw(await client.request(BASE), await loadProposals(client));
+      } else {
+        draw(await client.request(BASE, { method: "PUT", body: { key: choice.key, value } }), await loadProposals(client));
+      }
+      showToast(t("Saved"));
+    } catch (error) { undo(); showToast(error.message, { error: true }); }
+    busy = false;
+  };
+
+  const refresh = async () => {
+    try {
+      const [page, proposals] = await Promise.all([client.request(BASE), loadProposals(client)]);
+      draw(page, proposals);
+    } catch (error) { clear(body); body.append(el("p.error-box", { text: error.message })); }
+  };
+
+  function draw(page, proposals) {
+    const boxes = (proposals || []).map((proposal) => proposalBox(proposal, client, refresh));
+    const placed = new Set();
+    const cards = page.tasks.map((row) => {
+      const mine = boxes.filter((item) => !placed.has(item) && item.model && item.model === row.model && (row.task === "chat" || row.task === "coding"));
+      mine.forEach((item) => placed.add(item));
+      return taskCard(row, client, save, mine);
+    });
+    const rest = boxes.filter((item) => !placed.has(item));
+    body.replaceChildren(
+      el("p.muted", { text: t("One row per task: the model in use, the engine that runs it, Automatic or your choice, and its state. Opening this page loads no model.") }),
+      selectorBox(page, save),
+      ...(rest.length ? [el("strong", { text: t("Measured on this computer") }), ...rest.map((item) => item.element)] : []),
+      ...cards,
+      el("button.button.small", { style: "margin-top:8px", text: t("Check again"), onclick: refresh }));
+  }
+
+  body.append(el("p.muted", { text: t("Checking...") }));
+  await refresh();
+}

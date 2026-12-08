@@ -39,6 +39,10 @@ export async function renderLlamaCppSettings(body, client) {
     const { renderLlamaCppSwitches } = await import("./llamacpp_switches.js");
     await renderLlamaCppSwitches(switches, client);
   });
+  // Settings > Models and engines (E3a): one row per task (model, engine, Automatic or a choice, state), loaded at
+  // its first opening
+  body.append(el("h3", { text: t("Models and engines") }),
+    lazySection(t("Show"), async (box) => (await import("./models_engines_settings.js")).renderModelsAndEngines(box, client)));
   body.append(el("h3", { text: t("Models") }),
     el("p.muted", { text: t("Accelerated backend for large Mixture-of-Experts models (llama.cpp): attention and KV cache on the GPU, experts in RAM. Off by default; used only for the models you enable and only when it applies, otherwise Ollama is used as before.") }),
     section, switches,
