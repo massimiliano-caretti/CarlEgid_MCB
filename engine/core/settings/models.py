@@ -70,6 +70,10 @@ class LlamaCppSettings:
     # on the GPU (KV cache VRAM pushes experts to the CPU and slows generation). false = the planner's context (as before)
     context_for_speed: bool = True
     n_cpu_moe: int | str = "auto"       # "auto" = computed from the free VRAM; a number = layers whose experts stay in RAM
+    # llama.cpp's op offload (prompt batches copy RAM experts to the GPU): auto = --no-op-offload only when experts stay
+    # in RAM and the copies would not fit (a looped MoE's loop layers, engine/llm/backends/llamacpp/profile.py);
+    # on = never passed; off = always passed (when this llama-server lists it)
+    op_offload: str = "auto"
     cache_type: str = "q8_0"            # KV cache type (f16, q8_0, q4_0)
     flash_attn: bool = True
     parallel: int = 1                   # slots: 1 = the whole context for each request (others queue)

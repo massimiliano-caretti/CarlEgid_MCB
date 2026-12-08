@@ -1,4 +1,5 @@
-"""What a GGUF model needs: tensor sizes, KV cache, compute buffer, CPU offload of MoE experts."""
+"""What a GGUF model needs: tensor sizes, KV cache, compute buffer, CPU offload of MoE experts (which layers:
+moe_placement.py), and whether llama.cpp's op offload still fits beside them."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 from engine.llm.context.kv_cache import KvLayout, attention_widths_from_tensors, kv_layout
 
 from engine.llm.backends.llamacpp.common import MB
+from engine.llm.backends.llamacpp.moe_placement import cpu_expert_layers, gpu_expert_bytes, layer_runs, runs_of
 
 
 EXPERT_TENSOR = re.compile(r"^blk\.(\d+)\.ffn_[a-z_]*_exps\.")
@@ -49,6 +51,7 @@ class ModelProfile:
     kv: KvLayout | None = None                        # KV cache per token at f16 (hybrid / sliding-window aware)
     layer_bytes: list[int] = field(default_factory=list)    # all the bytes of every layer (dense GPU plan: -ngl)
     output_bytes: int = 0                             # the output head (on the GPU only when every layer is)
+    layer_runs: list[int] = field(default_factory=list)     # times each layer runs per token ([] = once each)
 
     @property
     def is_moe(self) -> bool:
@@ -126,6 +129,7 @@ def profile_from_show(name: str, shown: dict, file_bytes: int) -> ModelProfile:
     profile.expert_bytes, profile.dense_bytes = experts, dense
     profile.layer_bytes = layers if any(layers) else []
     profile.block_count = profile.block_count or len(experts)
+    profile.layer_runs = layer_runs(info, architecture, profile.block_count)     # a looped architecture's passes
     layout = kv_layout(info, "f16", attention_widths_from_tensors(tensors))
     profile.kv = layout if layout.known else None
     return profile
@@ -176,22 +180,81 @@ def auto_reserve_mb(total_vram_mb: int) -> int:
     return max(1024, int(total_vram_mb * 0.08))
 
 
+def expert_budget_bytes(profile: ModelProfile, available_vram_mb: int, context: int, cache_type: str,
+                        reserve_mb: int) -> int:
+    """VRAM left for routed experts once the reserve, KV cache, compute buffers and dense part are counted."""
+    return (available_vram_mb - reserve_mb) * MB - kv_cache_bytes(profile, context, cache_type) \
+        - compute_buffer_bytes(context) - profile.dense_bytes
+
+
 def plan_cpu_moe(profile: ModelProfile, available_vram_mb: int, context: int, cache_type: str,
                  reserve_mb: int) -> int | None:
     """
-    How many layers keep their experts in RAM (--n-cpu-moe N: the first N layers).
-    0 = the whole model fits (llama.cpp brings nothing over Ollama); None = not even
-    attention + KV cache fit in the VRAM.
+    How many layers keep their experts in RAM; WHICH ones is moe_placement.cpu_expert_layers (the first N layers,
+    --n-cpu-moe N, unless a looped model's loop layers go to the GPU first). 0 = the whole model fits (llama.cpp
+    brings nothing over Ollama); None = not even attention + KV cache fit in the VRAM.
     """
-    budget = (available_vram_mb - reserve_mb) * MB - kv_cache_bytes(profile, context, cache_type) \
-        - compute_buffer_bytes(context) - profile.dense_bytes
+    budget = expert_budget_bytes(profile, available_vram_mb, context, cache_type, reserve_mb)
     if budget < 0:
         return None
-    experts = profile.expert_bytes or [0] * profile.block_count
-    for cpu_layers in range(len(experts) + 1):
-        if sum(experts[cpu_layers:]) <= budget:
+    count = len(profile.expert_bytes) or profile.block_count
+    for cpu_layers in range(count + 1):
+        if gpu_expert_bytes(profile, cpu_layers) <= budget:
             return cpu_layers
-    return len(experts)
+    return count
+
+
+# llama.cpp's op offload: for a prompt batch, an op whose weights sit in RAM runs on the GPU with the weights copied
+# there. The copy of a layer that runs again later in the same graph (a loop's next pass) stays allocated until its
+# last pass, so every such layer's copy is held together in the compute buffer. Measured with Inkling-2-Mini (loop
+# layers 6-17, 3 passes, every expert in RAM, 16k context): a 7,840 MiB compute buffer = the loop layers' experts
+# (7,528 MiB) + the usual buffer; the start failed on 8 GB and worked with --no-op-offload (2.2 GB, colibrì comparison
+# of 2026-12-08). A layer that runs once frees its copy before the next one: inside the usual estimate.
+NO_OP_OFFLOAD = "--no-op-offload"
+OP_OFFLOAD_MODES = ("auto", "on", "off")
+
+
+def op_offload_copy_bytes(profile: ModelProfile, cpu_layers: int) -> int:
+    """VRAM the op offload holds beyond the usual compute buffer: RAM experts of layers that run twice or more."""
+    experts = profile.expert_bytes or []
+    return sum(experts[layer] for layer in cpu_expert_layers(profile, cpu_layers)
+               if layer < len(experts) and runs_of(profile, layer) > 1)
+
+
+def op_offload_fits(profile: ModelProfile, cpu_layers: int, available_vram_mb: int, context: int, cache_type: str,
+                    reserve_mb: int) -> bool:
+    """The op offload's copies fit in what the plan leaves free (always true for a model whose layers run once)."""
+    copies = op_offload_copy_bytes(profile, cpu_layers)
+    if copies <= 0:
+        return True
+    left = expert_budget_bytes(profile, available_vram_mb, context, cache_type, reserve_mb) \
+        - gpu_expert_bytes(profile, cpu_layers)
+    return copies <= left
+
+
+def op_offload_mode(value) -> str:
+    """llamacpp.op_offload as auto | on | off (YAML reads a bare on / off as a boolean)."""
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    text = str(value or "auto").strip().lower()
+    return text if text in OP_OFFLOAD_MODES else "auto"
+
+
+def op_offload_args(mode, features, profile: ModelProfile, cpu_layers: int, available_vram_mb: int, context: int,
+                    cache_type: str, reserve_mb: int) -> list[str]:
+    """
+    ["--no-op-offload"] when this llama-server lists the option and either llamacpp.op_offload is off, or it is auto,
+    experts stay in RAM and the op offload's copies would not fit (op_offload_fits); [] otherwise (on: llama.cpp's
+    default, kept; an ordinary MoE never needs it, so its command line is unchanged).
+    """
+    mode = op_offload_mode(mode)
+    if mode == "on" or not features.has(NO_OP_OFFLOAD):
+        return []
+    if mode == "off":
+        return [NO_OP_OFFLOAD]
+    if cpu_layers > 0 and not op_offload_fits(profile, cpu_layers, available_vram_mb, context, cache_type, reserve_mb):
+        return [NO_OP_OFFLOAD]
+    return []
 
 
 def plan_gpu_layers(profile: ModelProfile, available_vram_mb: int, context: int, cache_type: str, reserve_mb: int,
