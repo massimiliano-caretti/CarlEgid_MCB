@@ -44,6 +44,9 @@ DATABASE_CHECKPOINT_INTERVAL_S = 24 * 3600
 # updates.notify (FEAT-2): the update check looks every 15 minutes (the first look 15 minutes after start) whether its
 # daily check is due (engine/app/updates.py NOTICE_INTERVAL_S)
 UPDATE_NOTICE_TICK_S = 900
+# engines.selector (off by default): the engine calibration looks this often whether the GPU stayed free and something
+# is left to measure (engine/llm/engines/calibration.py)
+ENGINE_CALIBRATION_TICK_S = 120
 # Shutdown (AR-18): each awaited stop step gets this long, then it is cancelled (with a short grace) and logged
 SHUTDOWN_STEP_DEADLINE_S = 10.0
 SHUTDOWN_CANCEL_GRACE_S = 1.0
@@ -223,6 +226,22 @@ def register_system_jobs(services: EngineServices) -> None:
         await asyncio.to_thread(update_notice[0].run_if_due)
 
     services.scheduler.add_system_job(mark("Update check"), UPDATE_NOTICE_TICK_S, check_updates_if_due)
+
+    def engine_calibration_on() -> bool:
+        engines = getattr(services.settings, "engines", None)
+        return bool(getattr(engines, "selector", False)) and bool(getattr(engines, "calibration", True))
+
+    async def calibrate_engines() -> None:
+        # engines.selector (off by default) + engines.calibration: while the GPU stays free, the engines of the same
+        # weights measured and a faster one proposed (engine/llm/engines/calibration.py); switched off: returns at once
+        if not engine_calibration_on():
+            return
+        from engine.llm.engines.calibration import calibrator_of
+
+        logger.debug("Engine calibration: %s", await calibrator_of(services).tick())
+
+    if engine_calibration_on():                        # off (the default): no job, nothing imported (as Garmin's)
+        services.scheduler.add_system_job(mark("Engine calibration"), ENGINE_CALIBRATION_TICK_S, calibrate_engines)
 
     from engine.maintenance.embedding_migration import migrate_embeddings_if_needed
     services.scheduler.start_background_job(

@@ -2669,7 +2669,7 @@ export type InitBody = {
 export type InitDraft = {
   exists: boolean;
   project_root: string;
-  proposal: Proposal | null;
+  proposal: EngineApiContractsRecordsProposal | null;
   [key: string]: any;
 };
 
@@ -2853,7 +2853,7 @@ export type KnowledgeCapabilities = {
 };
 
 export type KnowledgeProposed = {
-  proposal: Proposal | null;
+  proposal: EngineApiContractsRecordsProposal | null;
   [key: string]: any;
 };
 
@@ -4250,11 +4250,10 @@ export type PronunciationPreviewRequest = {
   [key: string]: any;
 };
 
-/** A proposal card ("Make this a rule?", project knowledge, skills; engine/memory/proposals.py public()). */
-export type Proposal = {
-  id: string;
-  kind: string;
-  status: string;
+export type Proposals = {
+  calibration: Record<string, any>;
+  proposals: Array<EngineApiRoutesSystemEnginesProposal>;
+  selector: boolean;
   [key: string]: any;
 };
 
@@ -6290,7 +6289,7 @@ export type WorkflowCatalogue = {
 };
 
 export type WorkflowRecordingResult = {
-  proposal: Proposal | null;
+  proposal: EngineApiContractsRecordsProposal | null;
   recording: boolean;
   [key: string]: any;
 };
@@ -6339,6 +6338,14 @@ export type WorktreeState = {
   branch?: string | null;
   main?: string | null;
   path?: string | null;
+  [key: string]: any;
+};
+
+/** A proposal card ("Make this a rule?", project knowledge, skills; engine/memory/proposals.py public()). */
+export type EngineApiContractsRecordsProposal = {
+  id: string;
+  kind: string;
+  status: string;
   [key: string]: any;
 };
 
@@ -6626,6 +6633,19 @@ export type EngineApiRoutesSystemAuthProfileBody = {
   display_name?: string | null;
   gender?: string | null;
   new_password?: string | null;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesSystemEnginesProposal = {
+  created_at: number;
+  engine: string;
+  gain: Record<string, any>;
+  id: string;
+  measured: Record<string, any>;
+  model: string;
+  status: string;
+  target: string;
+  today: string;
   [key: string]: any;
 };
 

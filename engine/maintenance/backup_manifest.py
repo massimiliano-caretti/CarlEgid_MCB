@@ -72,6 +72,9 @@ STORES: tuple[Store, ...] = (
     Store("engine_preferences.json", INCLUDE, "the engine chosen per model (Settings > Models: Auto, Ollama, "
           "llama.cpp, colibrì, vLLM)"),
     Store("engines", EXCLUDE, "the colibrì / vLLM processes CarlEgid started (pids of this run) and their logs"),
+    Store("engine_calibration.json", EXCLUDE, "the engines measured on this machine and the proposals made from them "
+          "(engine/llm/engines/calibration_store.py): re-measured by itself; an accepted choice is in "
+          "engine_preferences.json"),
     Store("corrections", INCLUDE, "the registry of the persons' corrected errors (counts kept for ever, the last lines "
           "per kind): history that cannot be re-created"),
     Store("network_block.json", INCLUDE, "the users who blocked their Internet with the WEB button (kept after a restart)"),

@@ -22,8 +22,12 @@ model).
   preferences.py   the per-user choice of each model (data/engine_preferences.json, versioned, migrated in place)
   routing.py       a chat turn's engine: a manual choice is honoured (the engine started when needed, else the turn
                    goes on the default path with a status event); "auto" asks choose_engine, which is today's choice
-                   until the calibration of block E2 exists
+                   unless the calibration covers the model
   turn_route.py    the turn's choice as a context variable, read by the llama.cpp backend (no import at start-up)
+  calibration.py   block E2: while the GPU is free, a short benchmark of each engine of the same weights
+                   (calibration_driver.py), stored in data/engine_calibration.json (calibration_store.py); a clearly
+                   faster engine becomes a proposal the owner accepts or dismisses (proposals.py), and only an
+                   accepted one is used by "auto" (engines.calibration, the system job "Engine calibration")
 
 This package imports nothing heavy: the llama.cpp backend reads turn_route only once a route was bound.
 """

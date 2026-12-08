@@ -1,0 +1,221 @@
+"""
+How one engine is measured (engine/llm/engines/calibration_driver.py) with fakes (no model, no server, no GPU): the
+engine made cold, the turn's binding while the requests run, the speeds from the streamed tokens, and what the measure
+started stopped afterwards: the colibrì server it started (never one already running), the llama-server it started,
+the Ollama model it loaded; a failed start or request is a failed result, never an exception.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from engine.llm.engines import turn_route
+from engine.llm.engines.calibration_driver import NUM_PREDICT, PROMPTS, EngineDriver, summarise
+from engine.llm.engines.lifecycle import Outcome
+
+
+class Clock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+class Ollama:
+    """chat_stream answers `tokens` tokens: the first after `ttft` seconds, then one every `step` seconds."""
+
+    def __init__(self, clock, loaded=(), tokens=NUM_PREDICT, ttft=0.3, step=0.02):
+        self.clock, self.loaded, self.tokens, self.ttft, self.step = clock, list(loaded), tokens, ttft, step
+        self.unloaded, self.unloaded_all, self.requests, self.fail = [], 0, [], None
+        self.routes: list = []
+
+    async def loaded_models(self, max_age=0):
+        return [{"name": name} for name in self.loaded]
+
+    async def unload_all(self):
+        self.unloaded_all += 1
+        self.loaded = []
+
+    async def unload_model(self, model):
+        self.unloaded.append(model)
+
+    async def chat_stream(self, model, messages, tools=None, think=None, options=None):
+        self.requests.append((model, options["num_predict"]))
+        self.routes.append(turn_route.current(model))
+        if self.fail:
+            raise self.fail
+        count = min(self.tokens, options["num_predict"])
+        for index in range(count):
+            self.clock.now += self.ttft if index == 0 else self.step
+            yield {"message": {"content": "x"}, "done": False}
+        yield {"message": {"content": ""}, "done": True, "eval_count": count, "prompt_eval_count": 250}
+
+
+class Llama:
+    def __init__(self, running=False):
+        self._server = object() if running else None
+        self.routed, self.yielded = False, []
+
+    def route_turns(self):
+        self.routed = True
+
+    async def yield_to_chat(self, model, idle_s):
+        self.yielded.append(model)
+        self._server = None
+
+    def binary(self):
+        return None
+
+
+class Lifecycle:
+    def __init__(self, outcome):
+        self.outcome, self.ensured, self.stopped = outcome, [], []
+
+    async def ensure(self, engine, model_id=""):
+        self.ensured.append((engine, model_id))
+        return self.outcome
+
+    async def stop(self, engine):
+        self.stopped.append(engine)
+        return Outcome(True, engine)
+
+    def config(self, engine):
+        return SimpleNamespace(start_command="coli serve {model_path}", model_path="/m", url="http://127.0.0.1:8788/v1")
+
+
+class Remote:
+    endpoints = {"colibri": object()}
+
+    def __init__(self):
+        self.probed = []
+
+    async def probe(self, name):
+        self.probed.append(name)
+
+
+def driver(clock, *, ollama=None, llama=None, outcome=None, remote=True):
+    services = SimpleNamespace(ollama=ollama or Ollama(clock), llamacpp=llama, models=SimpleNamespace(
+        sync_extra=lambda: None), remote_models=Remote() if remote else None)
+    selector = SimpleNamespace(lifecycle=Lifecycle(outcome or Outcome(True, "colibri", started=True)))
+    return EngineDriver(services, selector, clock=clock), services, selector
+
+
+def test_summarise_takes_medians_and_the_longest_prompt():
+    samples = [{"ttft_s": 0.2, "decode_s": 1.0, "eval_tokens": 51, "prompt_tokens": 20},
+               {"ttft_s": 0.4, "decode_s": 2.0, "eval_tokens": 81, "prompt_tokens": 30},
+               {"ttft_s": 0.8, "decode_s": 1.0, "eval_tokens": 41, "prompt_tokens": 400}]
+    result = summarise("ollama", "m", samples, 3.0)
+    assert result.ok and result.ttft_s == 0.4 and result.decode_tps == 40.0
+    assert result.prompt_tps == pytest.approx(500.0) and result.load_s == 3.0 and len(result.samples) == 3
+    assert not summarise("ollama", "m", [{"ttft_s": 0.2, "decode_s": 0.0, "eval_tokens": 1, "prompt_tokens": 5}],
+                         1.0).ok
+
+
+def test_a_colibri_server_started_for_the_measure_is_stopped_after_it():
+    clock = Clock()
+    measuring, services, selector = driver(clock)
+    result = asyncio.run(measuring.measure("colibri", "Quill@colibri"))
+    assert result.ok and result.decode_tps == pytest.approx(1 / 0.02) and result.ttft_s == pytest.approx(0.3)
+    assert selector.lifecycle.ensured == [("colibri", "Quill")] and selector.lifecycle.stopped == ["colibri"]
+    assert services.remote_models.probed == ["colibri"] and services.ollama.unloaded_all == 0
+    assert services.ollama.requests[0] == ("Quill@colibri", 1) and len(services.ollama.requests) == 1 + len(PROMPTS)
+
+
+def test_a_server_already_running_is_used_and_left_running():
+    clock = Clock()
+    measuring, _, selector = driver(clock, outcome=Outcome(True, "colibri", started=False))
+    assert asyncio.run(measuring.measure("colibri", "Quill@colibri")).ok
+    assert selector.lifecycle.stopped == []
+
+
+def test_a_server_that_cannot_start_is_a_failed_result():
+    clock = Clock()
+    measuring, services, selector = driver(clock, outcome=Outcome(False, "colibri", "no model to start it with"))
+    result = asyncio.run(measuring.measure("colibri", "Quill@colibri"))
+    assert not result.ok and result.error == "no model to start it with"
+    assert services.ollama.requests == [] and selector.lifecycle.stopped == []
+
+
+def test_ollama_is_measured_cold_bound_for_the_measure_and_unloaded_after_it():
+    clock = Clock()
+    llama = Llama(running=True)
+    measuring, services, _ = driver(clock, ollama=Ollama(clock, loaded=["other:1b"]), llama=llama)
+    result = asyncio.run(measuring.measure("ollama", "quill:q4"))
+    assert result.ok and services.ollama.unloaded_all == 1 and services.ollama.unloaded == ["quill:q4"]
+    assert set(services.ollama.routes) == {"ollama"} and llama.routed and llama.yielded == ["\x00engine-calibration"]
+    assert turn_route.current("quill:q4") is None
+
+
+def test_a_model_loaded_before_stays_loaded():
+    clock = Clock()
+    measuring, services, _ = driver(clock, ollama=Ollama(clock, loaded=["quill:q4"]))
+    assert asyncio.run(measuring.measure("ollama", "quill:q4")).ok
+    assert services.ollama.unloaded == []
+
+
+def test_llamacpp_started_for_the_measure_is_stopped_after_it():
+    clock = Clock()
+    llama = Llama(running=False)
+    ollama = Ollama(clock)
+    measuring, services, _ = driver(clock, ollama=ollama, llama=llama)
+
+    async def stream(model, messages, tools=None, think=None, options=None):
+        llama._server = object()                         # the request started llama-server
+        async for chunk in Ollama.chat_stream(ollama, model, messages, tools, think, options):
+            yield chunk
+
+    services.ollama.chat_stream = stream
+    assert asyncio.run(measuring.measure("llamacpp", "quill:q4")).ok
+    assert set(ollama.routes) == {"llamacpp"} and llama.yielded == ["\x00engine-calibration"]
+
+
+def test_llamacpp_without_its_backend_is_a_failed_result():
+    clock = Clock()
+    measuring, services, _ = driver(clock)
+    result = asyncio.run(measuring.measure("llamacpp", "quill:q4"))
+    assert not result.ok and "not part of this profile" in result.error and services.ollama.requests == []
+
+
+def test_a_failed_request_is_a_failed_result_and_still_cleans_up():
+    clock = Clock()
+    ollama = Ollama(clock)
+    ollama.fail = RuntimeError("model crashed")
+    measuring, _, selector = driver(clock, ollama=ollama)
+    result = asyncio.run(measuring.measure("colibri", "Quill@colibri"))
+    assert not result.ok and "model crashed" in result.error and selector.lifecycle.stopped == ["colibri"]
+
+
+def test_a_cancelled_measure_cleans_up():
+    clock = Clock()
+    measuring, services, selector = driver(clock)
+    gate = asyncio.Event()
+
+    async def stream(model, messages, tools=None, think=None, options=None):
+        await gate.wait()
+        yield {"done": True}
+
+    services.ollama.chat_stream = stream
+
+    async def scenario():
+        task = asyncio.create_task(measuring.measure("colibri", "Quill@colibri"))
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(0.01)
+
+    asyncio.run(scenario())
+    assert selector.lifecycle.stopped == ["colibri"]
+
+
+def test_builds():
+    clock = Clock()
+    measuring, services, _ = driver(clock, llama=Llama())
+    first = asyncio.run(measuring.build("colibri"))
+    assert len(first) == 16 and asyncio.run(measuring.build("llamacpp")) == ""
+    services.ollama._base_url = ""
+    assert asyncio.run(measuring.build("ollama")) == ""

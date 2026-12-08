@@ -60,9 +60,13 @@ class EngineSelector:
         self.lifecycle = EngineLifecycle(data_dir, lambda: services.settings, ollama=getattr(services, "ollama", None),
                                          llamacpp=lambda: getattr(services, "llamacpp", None))
         self._weights: dict[str, tuple[float, identity.Weights | None]] = {}
+        self.calibrator: Any = None      # calibration.Calibrator, made by calibrator_of at its first use (block E2)
 
     async def shutdown(self) -> None:
-        """The engine stops: the colibrì / vLLM servers CarlEgid started stop too (never another program's)."""
+        """The engine stops: a calibration run stops (it cleans up), then the colibrì / vLLM servers CarlEgid started
+        stop too (never another program's)."""
+        if self.calibrator is not None:
+            await self.calibrator.shutdown()
         await self.lifecycle.shutdown()
 
     # ------------------------------------------------------------------ settings and parts

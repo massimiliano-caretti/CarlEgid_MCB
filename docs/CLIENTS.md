@@ -265,9 +265,29 @@ The same chat model can often be served by more than one program. The engine sel
 model, **Auto** or one engine: Ollama, llama.cpp (CarlEgid's own `llama-server`), colibrì or vLLM. With
 `engines.selector: false` (the default) nothing changes: no choice is read, no engine is started.
 
-**Auto** is CarlEgid's choice of today (Ollama, or llama.cpp for a model switched on for it in Settings > Models)
-until this computer has been measured: a later release fills a calibration table (prompt length, the engine that holds
-the GPU now, the cost of a switch) and Auto then picks the fastest engine that can serve the same weights.
+**Auto** is CarlEgid's choice of today (Ollama, or llama.cpp for a model switched on for it in Settings > Models),
+and it never changes by itself: a faster engine is only proposed (below). Once the owner accepts a proposal, Auto may
+use that engine for these weights, turn by turn, while the latest measures still find it faster and only when the
+switch pays (the engine that holds the GPU now, the cold start of the other, counted over a few turns).
+
+**Calibration** (`engines.calibration`, on with the selector). While the GPU stays free (`engines.calibration_idle_s`,
+600 s: no chat turn, no generation, no fine-tuning run, no scheduled task, no other program on the GPU), CarlEgid
+measures the engines that serve the SAME weights of a model in use (the default model, the models with a chosen
+engine, the models used lately): a cold one-token answer (the cost of a switch), then three short fixed prompts (time
+to the first token, tokens per second written and read). One model at a time; today's engine first. A turn, a
+generation or another program on the GPU stops the measure at once: what it started is stopped (a colibrì / vLLM
+server only when the calibration started it, with the configured start command; a server you started is used as it
+is), and what it measured is kept. A measure is taken again after `engines.calibration_max_age_days` (30), at once for
+a new engine version or another computer, and a failed one after a day. The results are in
+`data/engine_calibration.json` (versioned; a file of a newer CarlEgid is ignored and never rewritten). Its system
+job ("Engine calibration") is added at the engine's start only when the selector and the calibration are both on:
+switched on later, it starts at the next start; switched off, it stops at once.
+
+**Proposals.** An engine is proposed when it writes at least 15% faster, its first token is not later (5% + 50 ms of
+noise), it reads the prompt no more than 10% slower, and its slower cold start is won back within 5 turns. Accepting
+writes the owner's own choice for the model (as `PUT .../engine`); dismissing it means it is not proposed again until
+an engine's version changes. An accepted engine that later measures slower is marked `still_faster: false` and Auto
+stops using it.
 
 **Same weights only.** Two engines serve "the same model" only when they read the same file, never another
 quantisation:
@@ -321,6 +341,8 @@ The routes (owner only unless noted):
 | `POST /api/engines/{colibri,vllm}/start`, `.../stop` | start (the other GPU models leave first) / stop one CarlEgid started |
 | `GET /api/models/{model}/engine` (every user) | the user's own choice, today's engine, each engine's option with its reason when unavailable |
 | `PUT /api/models/{model}/engine` (every user) | `{"engine": "auto" \| "ollama" \| "llamacpp" \| "colibri" \| "vllm"}`; refused (409) when off or when that engine cannot serve the model |
+| `GET /api/engines/proposals` | the calibration (running, last run, why it stopped) and its proposals, the open ones first |
+| `POST /api/engines/proposals/{id}/accept`, `.../dismiss` | the owner's answer; refused (409) when off or already decided |
 
 The choices live in `data/engine_preferences.json` (per user; Auto is never stored).
 

@@ -161,6 +161,13 @@ class SpeedStore:
                 self._dirty = True
         self.save(force=False)
 
+    def recent_models(self, limit: int = 20) -> list[str]:
+        """The plain names of the models measured here, the most recently updated first (the engine calibration)."""
+        with self._lock:
+            rows = sorted(((float(value.get("updated_at") or 0.0), key.rsplit("|", 1)[0])
+                           for key, value in self._entries.items()), reverse=True)
+        return list(dict.fromkeys(plain(identity) for _, identity in rows if identity))[:max(0, limit)]
+
     def recent_gen_speeds(self, model: str, machine: str) -> list[float]:
         """The generation speeds of the model's latest calls on this machine (slow-mode detection)."""
         with self._lock:

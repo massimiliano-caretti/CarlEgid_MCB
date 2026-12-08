@@ -7,12 +7,15 @@ engine/agents/chat/turn_phases/prepare.py, before the GPU room is made for the m
                       name the engine serves these weights as ("<id>@colibri"); Ollama / llama.cpp bound for the turn
                       (turn_route.py). When the engine cannot serve the turn (not installed, other weights, a start
                       that failed) the turn goes on the default path, exactly as today, with a status event saying why
-    "auto"         -> choose_engine(model, context). Until a calibration of this machine exists (block E2) it returns
-                      today's choice and nothing at all happens: no option read, no binding, no probe
+    "auto"         -> choose_engine(model, context). Until a calibration of this machine is installed, and for every
+                      model it does not cover, it returns today's choice and nothing at all happens: no option read,
+                      no binding, no probe
 
-The seam for block E2: set_calibration(table) installs a function ChoiceContext -> engine | None. Its inputs are the
+Block E2 (calibration.py): set_calibration(table) installs a function ChoiceContext -> engine | None (proposals.
+AutoTable: only engines the owner accepted, still measured faster, and only when the switch pays). Its inputs are the
 prompt length, the engine holding the GPU now and the cost of a switch per engine (seconds; the table fills them from
 its own measurements); its answer is honoured only when that engine can serve these weights now (context.options).
+A table with a covers(model) method is asked first: a model it does not cover is today's path, read nothing.
 """
 
 from __future__ import annotations
@@ -62,6 +65,18 @@ def calibrated() -> bool:
     return _calibration is not None
 
 
+def covers(model: str) -> bool:
+    """The installed table may answer for `model` (a table without covers() is asked for every model)."""
+    table = _calibration
+    if table is None:
+        return False
+    check = getattr(table, "covers", None)
+    try:
+        return True if check is None else bool(check(model))
+    except Exception:                            # a broken table never breaks a turn: today's choice
+        return False
+
+
 def choose_engine(model: str, context: ChoiceContext) -> EngineChoice:
     """The engine "auto" picks for this turn: the calibration's answer when it is one of context.options, else
     today's choice (always today's while no calibration is installed)."""
@@ -104,7 +119,7 @@ async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, 
     choice = selector.preferences.get(user_id, model)
     if choice not in ENGINES and choice != AUTO:
         return None
-    if choice == AUTO and not calibrated():
+    if choice == AUTO and not covers(model):
         return None                              # today's choice: nothing is read or bound
     kind = await selector.kind(model)
     if not kind:
@@ -208,5 +223,5 @@ async def _on_local(services: ModelAccess, info: Any, route: Route, emit) -> Any
     return found
 
 
-__all__ = ["ChoiceContext", "EngineChoice", "Route", "apply", "calibrated", "choose_engine", "resolve",
+__all__ = ["ChoiceContext", "EngineChoice", "Route", "apply", "calibrated", "choose_engine", "covers", "resolve",
            "set_calibration"]
