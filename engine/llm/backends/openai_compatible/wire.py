@@ -6,7 +6,14 @@ The conversion is the one of the llama.cpp backend (engine/llm/backends/llamacpp
 is a deterministic function of the messages: every step of a turn is a prefix extension of the previous request
 (the prompt-cache contract; providers cache prefixes by themselves, no provider-specific hint is sent). Only the
 options of the OpenAI API are sent: llama-server's extras (cache_prompt, top_k, repeat_penalty...) and num_ctx are
-not, and `think` has no portable equivalent.
+not, and `think` has no portable equivalent: a remote provider gets no reasoning field. A server on this computer
+(local_server.py) gets the request's `think` in the fields it reads (reasoning_fields, Endpoint.reasoning):
+
+  think    colibrì (EFFORT_FIELD)                       vLLM (TEMPLATE_SWITCH)
+  None     nothing (the server's default)               nothing (the server's default)
+  False    enable_thinking: false                       chat_template_kwargs: {enable_thinking: false}
+  True     reasoning_effort: the turn's effort          chat_template_kwargs: {enable_thinking: true}
+           (fast low, normal medium, deep / heavy high)
 """
 
 from __future__ import annotations
@@ -14,6 +21,7 @@ from __future__ import annotations
 from typing import Any
 
 from engine.llm.backends.llamacpp.openai_bridge import REASONING, StreamMapper, _ollama_tool_calls, openai_payload
+from engine.llm.backends.openai_compatible.endpoints import EFFORT_FIELD, TEMPLATE_SWITCH
 
 # CarlEgid option -> OpenAI field (the rest is dropped)
 OPTIONS = {"temperature": "temperature", "top_p": "top_p", "presence_penalty": "presence_penalty",
@@ -21,6 +29,10 @@ OPTIONS = {"temperature": "temperature", "top_p": "top_p", "presence_penalty": "
 LLAMA_ONLY = ("cache_prompt", "chat_template_kwargs")
 CONTEXT_KEYS = ("context_length", "context_window", "max_context_length", "max_model_len", "max_input_tokens")
 IMAGE_TYPES = (("/9j/", "image/jpeg"), ("iVBOR", "image/png"), ("R0lG", "image/gif"), ("UklG", "image/webp"))
+# The turn's effort (CarlEgid's names, Claude's too: engine/agents/strategy/effort_names.py) -> reasoning_effort
+EFFORT_LEVELS = {"fast": "low", "normal": "medium", "deep": "high", "heavy": "high",
+                 "low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}
+DEFAULT_LEVEL = "medium"                  # no turn or "auto": the effort a turn has by default (normal)
 
 
 # --------------------------------------------------------------------------- #
@@ -48,8 +60,28 @@ def _with_images(original: list[dict], converted: list[dict]) -> list[dict]:
     return out
 
 
+def reasoning_level(effort: str | None) -> str:
+    """reasoning_effort of a turn's effort: low / medium / high (anything unknown: medium, the normal effort's)."""
+    return EFFORT_LEVELS.get(str(effort or "").strip().lower(), DEFAULT_LEVEL)
+
+
+def reasoning_fields(style: str, think: bool | None, effort: str | None = None) -> dict[str, Any]:
+    """The request fields that carry `think` to a server of this `style` (Endpoint.reasoning; see the table above).
+    {} without a style (a remote provider) or without a choice (think None)."""
+    if think is None or not style:
+        return {}
+    if style == EFFORT_FIELD:
+        return {"reasoning_effort": reasoning_level(effort)} if think else {"enable_thinking": False}
+    if style == TEMPLATE_SWITCH:
+        return {"chat_template_kwargs": {"enable_thinking": bool(think)}}
+    return {}
+
+
 def request_payload(model: str, messages: list[dict], tools: list[dict] | None, options: dict | None, *,
-                    stream: bool, format: dict | str | None = None, vision: bool = False) -> dict[str, Any]:
+                    stream: bool, format: dict | str | None = None, vision: bool = False,
+                    think: bool | None = None, reasoning: str = "", effort: str | None = None) -> dict[str, Any]:
+    """reasoning: the endpoint's style (Endpoint.reasoning, "" = no reasoning field: remote providers); think and
+    effort: the request's flag and the turn's effort, carried by reasoning_fields."""
     payload = openai_payload(model, messages, tools, None, None, stream, format)
     for name in LLAMA_ONLY:
         payload.pop(name, None)
@@ -67,6 +99,7 @@ def request_payload(model: str, messages: list[dict], tools: list[dict] | None, 
                 payload["max_tokens"] = value
         elif name in OPTIONS and value is not None:
             payload[OPTIONS[name]] = value
+    payload.update(reasoning_fields(reasoning, think, effort))
     return payload
 
 
@@ -117,5 +150,5 @@ def listed_models(body: Any) -> list[tuple[str, int | None]]:
     return found
 
 
-__all__ = ["OPTIONS", "StreamMapper", "answer_message", "listed_models", "normalised_chunk", "request_payload",
-           "usage_fields"]
+__all__ = ["EFFORT_LEVELS", "OPTIONS", "StreamMapper", "answer_message", "listed_models", "normalised_chunk",
+           "reasoning_fields", "reasoning_level", "request_payload", "usage_fields"]

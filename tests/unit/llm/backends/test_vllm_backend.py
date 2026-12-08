@@ -165,7 +165,7 @@ def test_on_and_running_lists_its_models_with_max_model_len():
     infos = {info.name: info for info in backend.model_infos()}
     assert set(infos) == {"qwen3-4b@vllm"}
     info = infos["qwen3-4b@vllm"]
-    assert info.context_length == 8192 and info.capabilities == ["tools"] and info.source == "remote"
+    assert info.context_length == 8192 and info.capabilities == ["tools", "thinking"] and info.source == "remote"
     name = "qwen3-4b@vllm"
     assert backend.handles(name) and backend.uses_local_gpu(name) and backend.stays_local(name)
     assert not backend.routable(name) and not backend.network_allowed(name) and not backend.owner_only(name)
@@ -181,7 +181,7 @@ def test_vision_and_the_configured_context_window():
         infos = {info.name: info for info in backend.model_infos()}
     finally:
         MODELS["data"].pop()
-    assert infos["qwen3-4b@vllm"].capabilities == ["tools", "vision"]
+    assert infos["qwen3-4b@vllm"].capabilities == ["tools", "vision", "thinking"]
     assert infos["qwen3-4b@vllm"].context_length == 8192 and infos["no-length@vllm"].context_length == 4096
 
 

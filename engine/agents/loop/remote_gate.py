@@ -59,6 +59,12 @@ def bind(tool_context: Any) -> None:
     _turn.set(tool_context)
 
 
+def turn_effort() -> str:
+    """The bound turn's effort (fast / normal / deep / heavy), "" outside a turn: a local server's reasoning level
+    (engine/llm/backends/openai_compatible/wire.py reasoning_fields, injected as the backend's `effort`)."""
+    return str(getattr(_turn.get(), "effort", "") or "")
+
+
 def _state(context: Any) -> dict:
     state = getattr(context, STATE_ATTRIBUTE, None)
     if state is None:
@@ -177,4 +183,4 @@ async def _ask(context: Any, permissions: Any, model: str, destination: str, cat
                                  "request was not approved.", model=model))
 
 
-__all__ = ["PERMISSION_TOOL", "RemoteModelRefused", "attach_settings", "before_send", "bind"]
+__all__ = ["PERMISSION_TOOL", "RemoteModelRefused", "attach_settings", "before_send", "bind", "turn_effort"]

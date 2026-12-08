@@ -14,6 +14,9 @@ apart from the owner's endpoints (remote_models.endpoints) and the panel's provi
     running lists nothing and logs one line when its state changes (no error at every refresh);
   - tool calls on; never the automatic router, never a user connected from the network; the confidential-chat
     dialog is not asked (nothing leaves this computer, engine/agents/loop/remote_gate.py);
+  - the turn's reasoning choice reaches it as it reaches an Ollama model: its models are listed with the "thinking"
+    capability, so the agent loop decides `think` per request (effort, adaptive thinking), and each server gets it in
+    the fields it reads (LocalServer.reasoning, wire.reasoning_fields); a request without a choice sends none;
   - its own GPU / RAM (Endpoint.local_gpu): the server loads and holds the model itself, and CarlEgid cannot unload
     it. What CarlEgid does:
       * every request takes the GPU coordinator's shared use (as llama-server does), so a ComfyUI generation (images,
@@ -38,7 +41,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from engine.llm.backends.openai_compatible.endpoints import OPENAI, Endpoint
+from engine.llm.backends.openai_compatible.endpoints import EFFORT_FIELD, OPENAI, TEMPLATE_SWITCH, Endpoint
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +56,23 @@ class LocalServer:
     label: str                    # what the panel and the messages call it
     default_url: str              # its OpenAI-compatible base when the setting leaves the address empty
     start_command: str            # named when it does not answer ("start it with `...`")
+    reasoning: str = ""           # how it takes the turn's reasoning choice (endpoints.EFFORT_FIELD / TEMPLATE_SWITCH,
+                                  # wire.reasoning_fields); "" = nothing sent, the server's own default
 
 
+# The reasoning fields each server reads (read in their code, 2026-12-08):
+#   colibrì  its API reasons only when asked (`reasoning_effort` other than none / off, or `enable_thinking: true`),
+#            except the families whose template thinks by default (Qwen3.8, Muse, GLM-5.3, MiMo, LFM3, Qwen4).
+#            On: `reasoning_effort` low / medium / high (every family accepts these three; "none" is refused by
+#            Mistral-Large-4); off: `enable_thinking: false` (the lowest effort where a family cannot switch off).
+#   vLLM     a Qwen3-style template thinks by default; `chat_template_kwargs.enable_thinking` switches it (a template
+#            without the variable ignores it), as CarlEgid's own llama-server is asked. No `reasoning_effort`: a
+#            Mistral tokenizer refuses it before v15. A Mistral tokenizer (--tokenizer-mode mistral) refuses any
+#            chat_template_kwargs: serve such a model with the HF tokenizer.
 COLIBRI = LocalServer(name="colibri", label="colibrì", default_url="http://127.0.0.1:8000/v1",
-                      start_command="coli serve")
-VLLM = LocalServer(name="vllm", label="vLLM", default_url="http://127.0.0.1:8787/v1", start_command="vllm serve")
+                      start_command="coli serve", reasoning=EFFORT_FIELD)
+VLLM = LocalServer(name="vllm", label="vLLM", default_url="http://127.0.0.1:8787/v1", start_command="vllm serve",
+                   reasoning=TEMPLATE_SWITCH)
 SERVERS: dict[str, LocalServer] = {server.name: server for server in (COLIBRI, VLLM)}
 
 
@@ -113,7 +128,8 @@ def server_endpoints(server: LocalServer, section: Any) -> dict[str, Endpoint]:
                                   tools=True, vision=bool(getattr(config, "vision", False)), owner_only=False,
                                   local_gpu=True, context_window=int(getattr(config, "context_window", 0) or 0),
                                   timeout_s=float(getattr(config, "timeout_s", 0) or 600),
-                                  api_key_env=str(getattr(config, "api_key_env", "") or "").strip())}
+                                  api_key_env=str(getattr(config, "api_key_env", "") or "").strip(),
+                                  reasoning=server.reasoning)}
 
 
 def local_server_endpoints(section: Any) -> dict[str, Endpoint]:
