@@ -69,6 +69,9 @@ STORES: tuple[Store, ...] = (
     Store("voice_tempo.json", INCLUDE, "how fast the reading voice speaks, per user (the companion window's slider)"),
     Store("assistant_identity.json", INCLUDE, "the assistant's gender chosen by the owner (Settings)"),
     Store("mcp_web.json", INCLUDE, "MCP-W switched on or off by the owner"),
+    Store("engine_preferences.json", INCLUDE, "the engine chosen per model (Settings > Models: Auto, Ollama, "
+          "llama.cpp, colibrì, vLLM)"),
+    Store("engines", EXCLUDE, "the colibrì / vLLM processes CarlEgid started (pids of this run) and their logs"),
     Store("corrections", INCLUDE, "the registry of the persons' corrected errors (counts kept for ever, the last lines "
           "per kind): history that cannot be re-created"),
     Store("network_block.json", INCLUDE, "the users who blocked their Internet with the WEB button (kept after a restart)"),

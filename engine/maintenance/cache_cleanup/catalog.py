@@ -90,7 +90,7 @@ BY_ID: dict[str, Item] = {item.id: item for item in ITEMS}
 
 # The manifest's exclude stores that are never offered, and why (test_catalog.py keeps this list complete)
 NEVER_OFFERED: dict[str, str] = {
-    **dict.fromkeys(("run", "mcp", "notify"), "runtime state of the running engine"),
+    **dict.fromkeys(("run", "mcp", "notify", "engines"), "runtime state of the running engine"),
     "deletion_snapshots": "the deletion guard's safety net",
     "model_conversions": "a few bytes of measured conversion speeds (UNS-27): nothing worth freeing",
     **dict.fromkeys(("backups", "trash"), "the backups and the Trash themselves"),
