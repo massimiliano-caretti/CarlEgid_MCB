@@ -96,7 +96,13 @@ tqdm (MPL-2.0). Every other transitive package of the engine lock is MIT, BSD-2/
 
 chatterbox-tts (MIT; its outputs carry an audio watermark), torch (BSD-3-Clause), transformers (Apache-2.0),
 opentelemetry-sdk (Apache-2.0). In the voice environment, transitive: pykakasi (GPL-3.0-or-later), soxr
-(LGPL-2.1-or-later), the NVIDIA CUDA wheels (NVIDIA's proprietary license). Development only (`requirements/dev.txt`):
+(LGPL-2.1-or-later), the NVIDIA CUDA wheels (NVIDIA's proprietary license).
+
+Audio separation environment (`audio.separation_python`, by default `carlegid_media`, a venv over the agent's
+environment; the separate_audio tool and the music agent's stems / karaoke): python-audio-separator (MIT), which
+contains Demucs's code (MIT, Meta) and the UVR / BS-RoFormer inference code (MIT); librosa (ISC), soundfile
+(BSD-3-Clause), audioread (MIT), torch (BSD-3-Clause). CarlEgid only runs it, in the task sandbox with the network
+off; the model weights are in section 4. Development only (`requirements/dev.txt`):
 ruff (MIT), import-linter (BSD-2-Clause).
 
 The media environment `carlegid_media` (`requirements/media.txt`, over the agent's environment): transformers
@@ -151,6 +157,8 @@ Model Hub with a confirmation per file, ComfyUI), and by doing so accepts that m
 | Vosk small Italian | wake word (default) | Apache-2.0 |
 | Chatterbox | custom voices (optional) | MIT (outputs watermarked) |
 | Real-ESRGAN x4plus | image upscaling | BSD-3-Clause |
+| htdemucs (Demucs v4, `955717e8-8726e21a.th`) | audio separation into 4 stems | **unclear**: the code is MIT, but the weights were trained with MUSDB18, which its maintainer describes as research-only data (the 6-stem model is likely CC BY-NC) |
+| BS-RoFormer vocals (UVR checkpoint `model_bs_roformer_ep_317_sdr_12.9755`) | vocals / instrumental separation | **unclear**: no license is published for the checkpoint |
 | U²-Net (rembg), RapidOCR models | background removal, OCR | Apache-2.0 |
 
 Attribution required by CC-BY-4.0: "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0
@@ -162,6 +170,10 @@ Models that are only named as options or presets carry restrictions of their own
 Gemma / EmbeddingGemma (Gemma Terms of Use), Llama 3.x (Llama Community License and acceptable-use policy), SDXL
 (CreativeML Open RAIL++-M), FLUX variants (some non-commercial), LTX-Video (LTXV Open Weights license), ACE-Step 1.5
 (check the card: one component is reported under the Qwen Research License), gpt-oss and Devstral (Apache-2.0).
+
+The two separation models above are on by the owner's decision (2026-12-08) with a visible warning: the
+separate_audio tool's description and the first result of each account, the Media studio's Separate action, the
+music agent and `config/settings.yaml` say that the separated tracks are for personal, non-commercial use.
 
 ## 5. Copyleft items and what they mean
 

@@ -45,15 +45,16 @@ class MusicAudioTool(_MusicTool):
     path_scope = "file_read"
     description = ("Makes NEW audio files from a recording in the chat's outputs folder (the source is not changed): "
                    "practice tracks (slower / faster with the pitch kept, another key, a looped section), mastering to "
-                   "a platform's loudness, clean-up / mix chains, stems and karaoke backing tracks (Demucs), audio -> "
+                   "a platform's loudness, clean-up / mix chains, stems and karaoke backing tracks, audio -> "
                    "MIDI (Basic Pitch). To measure a song (key, tempo, LUFS) use music_analyse; to read sung notes use "
                    "music_pitch. Loudness: ffmpeg loudnorm (EBU R128, two passes, true-peak ceiling -1 dBTP), "
                    "measured before and after. Tempo / key: the Rubber Band filter when the ffmpeg build has it, "
                    "else atempo + resampling (lower quality; the result names the engine). Uses ffmpeg (practice, "
-                   "master, process), Demucs with its htdemucs model already on disk (stems, karaoke; CarlEgid never "
-                   "downloads it) and Basic Pitch (to_midi) when installed; availability: see doctor / capability "
-                   "discovery. The programs run in the task sandbox with the network off. Returns JSON with the new "
-                   "files. Arguments of each action: find_tools 'music_audio <action>'.")
+                   "master, process), audio-separator with its models already on disk (stems: htdemucs; karaoke: "
+                   "BS-RoFormer; never downloaded; weights' licence unclear: personal use) and Basic Pitch (to_midi) "
+                   "when installed; availability: see doctor / capability discovery. The programs run in the task "
+                   "sandbox with the network off. Returns JSON with the new files. Arguments of each action: "
+                   "find_tools 'music_audio <action>'.")
     annotations = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                                   open_world_hint=False)
     operation_key = "action"
@@ -166,34 +167,35 @@ class MusicAudioTool(_MusicTool):
         return ToolResult(_json({"file": str(target), "filters": chain, "loudness": loudness}), files=[target])
 
     def _stems(self, source: Path, arguments: dict, context: ToolContext, karaoke: bool) -> ToolResult:
+        """Stems (htdemucs) or karaoke (BS-RoFormer vocals + instrumental): the separate_audio tool's own core
+        (engine/tools/media/separation.py), on the CPU, in the task sandbox."""
         from engine.domains.arts.music import MusicError
-        from engine.domains.arts.music.practice import demucs_command, demucs_model_present, demucs_outputs, torch_checkpoints
+        from engine.tools.media import separation
 
-        problem = _require(context, ["demucs"])
+        services: SettingsView = context.services
+        settings = services.settings
+        mode = "vocals" if karaoke else "stems"
+        problem = separation.problem(settings, mode)
         if problem:
             return ToolResult.failure(problem)
-        if not demucs_model_present():
-            return ToolResult.failure(
-                "The Demucs model (htdemucs, about 80 MB, MIT) is not on this computer and CarlEgid never downloads "
-                "it by itself. Ask the user for permission; with it, the user runs once, with the network on: "
-                f"`{agent_python(context)} -m demucs -n htdemucs <any short audio file>` (it is saved in "
-                f"{torch_checkpoints()}). Then record it in TO_DO_INSTAL/TO_DO_INSTAL.md.")
-        python = agent_python(context)
+        model = separation.model_for(settings, mode)
+        python = separation.separation_python(settings)
         folder = _output(context, f"{source.stem}_{'karaoke' if karaoke else 'stems'}", "")
         folder.mkdir(parents=True)
-        readable = [source, Path(python).resolve().parent.parent, torch_checkpoints()]
-        prefix = _prefix(context, python, readable)
-        run = _common_module._run(demucs_command(python, source, folder, karaoke), prefix,
-                   float(music_settings(context).stems_timeout_s))
-        stems = demucs_outputs(folder, source)
-        if run.returncode != 0 or not stems:
-            raise MusicError(f"Demucs failed: {(run.stderr or run.stdout).strip()[-600:]}")
-        result = {"folder": str(folder), "stems": {p.stem: str(p) for p in stems}, "model": "htdemucs (Demucs)"}
+        prefix = _prefix(context, str(python), separation.readable_paths(python, model, source))
+        timeout = float(music_settings(context).stems_timeout_s)
+        try:
+            result = separation.run_separation(source, folder, mode, settings, "cpu", "auto",
+                                               lambda command: _common_module._run(command, prefix, timeout))
+        except separation.SeparationError as exc:
+            raise MusicError(str(exc)) from exc
+        if separation.first_licence_notice(settings, context.user_id):
+            result["licence_warning"] = separation.LICENCE_WARNING
         if karaoke:
-            result["backing_track"] = str(next((p for p in stems if p.stem == "no_vocals"), ""))
+            result["backing_track"] = result["stems"].get("instrumental", "")
             result["next"] = ("Synced lyrics: music_create action=lrc with the line times; the lyrics themselves "
                               "only from the user or a licensed source (copyright).")
-        return ToolResult(_json(result), files=stems)
+        return ToolResult(_json(result), files=[Path(path) for path in result["stems"].values()])
 
     def _to_midi(self, source: Path, context: ToolContext) -> ToolResult:
         from engine.domains.arts.music import MusicError

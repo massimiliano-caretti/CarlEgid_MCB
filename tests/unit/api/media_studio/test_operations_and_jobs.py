@@ -2,7 +2,7 @@
 UNS-11: the Media studio's catalogue and job registry without the app: only the fields an operation lists reach its
 tool (coerced, empty ones dropped, nested options and tags filtered), a missing file is named, the text's paragraphs
 become translation segments; the registry keeps the newest jobs, wakes its listeners, stops one job or a chat's;
-the GPU admission waits for the chat turns in progress before a generation and holds shared use for Demucs; the
+the GPU admission waits for the chat turns in progress before a generation and holds shared use for the cloned voice; the
 page's text never names this computer's folders.
 """
 
@@ -53,7 +53,8 @@ def test_files_bad_values_and_segments():
 def test_every_operation_names_a_known_tab_and_gpu_use():
     assert {op.tab for op in OPERATIONS.values()} == {"audio", "translate", "video"}
     assert {op.gpu for op in OPERATIONS.values()} <= {"", "generation", "shared", "recognition"}
-    assert OPERATIONS["music"].gpu == "generation" and OPERATIONS["separate_stems"].gpu == "shared"
+    assert OPERATIONS["music"].gpu == "generation" and OPERATIONS["speak_voice"].gpu == "shared"
+    assert OPERATIONS["separate_stems"].gpu == ""             # separate_audio takes the GPU itself, only when free
 
 
 def test_the_page_text_names_no_folder_of_this_computer(tmp_path):
@@ -109,7 +110,7 @@ class _Gpu:
         yield
 
 
-def test_a_generation_waits_for_the_chat_turn_and_demucs_shares_the_gpu(monkeypatch):
+def test_a_generation_waits_for_the_chat_turn_and_the_cloned_voice_shares_the_gpu(monkeypatch):
     from engine.api.compat import gpu_admission
 
     monkeypatch.setattr(gpu_admission, "POLL_S", 0.01)
@@ -130,7 +131,7 @@ def test_a_generation_waits_for_the_chat_turn_and_demucs_shares_the_gpu(monkeypa
         async with runner._admitted(services, owner, OPERATIONS["music"], lambda: told.append("waiting")):
             waited = residency.turn_active is False
         await ending
-        async with runner._admitted(services, owner, OPERATIONS["separate_stems"], lambda: told.append("again")):
+        async with runner._admitted(services, owner, OPERATIONS["speak_voice"], lambda: told.append("again")):
             pass
         async with runner._admitted(services, owner, OPERATIONS["convert"], lambda: told.append("cpu")):
             pass

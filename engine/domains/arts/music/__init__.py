@@ -16,7 +16,7 @@ model.
   lyrics.py       syllables and metre (Italian metric syllables with synalepha, English), rhymes, singable
                   translation check, synced lyrics (.lrc)
   practice.py     ffmpeg / Rubber Band commands: slow down, change key, loop a section, click track, loudness (LUFS)
-                  and mastering to a platform target, clean-up chains; Demucs stems, Basic Pitch, Chromaprint
+                  and mastering to a platform target, clean-up chains; Basic Pitch, Chromaprint
   sonify.py       data sonification by parameter mapping: the peaks of a spectrum or a numeric series become notes
                   (x -> pitch in a key, intensity -> velocity and length), with the table of which point became
                   which note

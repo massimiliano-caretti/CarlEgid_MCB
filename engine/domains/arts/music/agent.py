@@ -5,7 +5,7 @@ Offered on demand only (engine/domains/framework/on_demand.py): specific words o
 vocalizzi, solfeggio, karaoke, accordi, BPM, LUFS, MusicXML, ChordPro...), the music file formats (.musicxml, .mid,
 .ly, .gp5, .cho, .rpp, .sf2, .lrc...) or "@music". Golden rule: keys, chords, tempos, intonation, ranges and
 transpositions are computed by programs (engine/domains/arts/music, engine/formats/midi, engine/formats/notation, engine/formats/musician_files, ffmpeg,
-Demucs, Basic Pitch, fpcalc), never by the model. Its own tools are in engine/domains/arts/music/tools/; the existing music
+audio-separator, Basic Pitch, fpcalc), never by the model. Its own tools are in engine/domains/arts/music/tools/; the existing music
 tools (create_score, create_midi, create_chord_sheet, convert_tablature, create_daw_project, instrument, audio_file,
 generate_music, the voice tools) keep working in the main loop exactly as before and are also the agent's tools. One
 simple read stays in the main loop as a keyword-only tool (music_theory: "trasponi questi accordi in Re").
@@ -71,13 +71,13 @@ AGENT = load_agent(
         Dependency("parselmouth", "Praat (parselmouth)", ENGINE, "parselmouth", "voice measures: jitter, shimmer, "
                    "harmonics-to-noise ratio", "GPL-3.0+", {"any": ENGINE_PIP.format(name="praat-parselmouth")},
                    url="https://parselmouth.readthedocs.io"),
-        Dependency("demucs", "Demucs", PYTHON, "demucs", "stem separation: vocals / drums / bass / other, karaoke "
-                   "backing tracks (needs PyTorch, about 2 GB)", "MIT", {"any": AGENT_PIP.format(name="demucs")},
-                   url="https://github.com/adefossez/demucs"),
-        Dependency("demucs_model", "Demucs model htdemucs", PATH, "~/.cache/torch/hub/checkpoints/955717e8-8726e21a.th",
-                   "the weights Demucs separates with (about 80 MB, downloaded once only with the user's OK)", "MIT",
-                   {"any": "with the user's OK, once with the network on: python -m demucs -n htdemucs <any audio "
-                           "file>   (in the agent's environment)"}, url="https://github.com/adefossez/demucs"),
+        Dependency("audio_separator", "audio-separator", PYTHON, "audio_separator", "stems (htdemucs) and karaoke "
+                   "backing tracks (BS-RoFormer), also the separate_audio tool; the models stay in "
+                   "<paths.models_dir>/htdemucs and /BS-RoFormer-vocals, never downloaded",
+                   "MIT (code); model weights: licence unclear, personal non-commercial use",
+                   {"any": "python -m pip install audio-separator   (in the environment of audio.separation_python)"},
+                   url="https://github.com/nomadkaraoke/python-audio-separator",
+                   python_setting="audio.separation_python"),
         Dependency("basic_pitch", "Basic Pitch", PYTHON, "basic_pitch", "audio -> MIDI transcription (its model is "
                    "inside the package)", "Apache-2.0", {"any": AGENT_PIP.format(name="basic-pitch")},
                    url="https://github.com/spotify/basic-pitch"),

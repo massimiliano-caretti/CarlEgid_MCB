@@ -24,7 +24,7 @@ The interface can also be installed from the browser as an app (PWA), or added t
 | Projects | a code folder bound to a chat: paths, searches and tests run there; every turn is a restore point |
 | Library (`/library`) | custom agents, saved prompts with `{{variables}}`, recipes |
 | More > Training and models | Training, Model Arena, Model Hub, Synthetic data (owner only) |
-| More > Media | Media studio: speak, clone a voice with consent, music, transcribe, translate, video |
+| More > Media | Media studio: speak, clone a voice with consent, music, transcribe, separate a song into vocals / parts (models' licence unclear: personal use), translate, video |
 | More > System | API monitor, Cache cleanup, Command palette (Ctrl+P / Cmd+P) |
 | Settings | models, permissions, connectors, integrations and API keys, users and network, appearance, Health |
 

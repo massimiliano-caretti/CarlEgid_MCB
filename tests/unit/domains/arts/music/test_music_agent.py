@@ -294,15 +294,18 @@ def test_stems_say_what_is_missing_and_never_download(services, tmp_path, monkey
     song = write_wav(tmp_path / "song.wav", tone(60, 1.0))
     context, _events = _context(services)
     _no_programs(monkeypatch)
+    services.settings.audio.separation_python = str(tmp_path / "no_env" / "bin" / "python")
     missing = _run(MusicAudioTool(), {"action": "stems", "path": str(song)}, context)
-    assert not missing.ok and "Demucs is not installed: ask the user" in missing.output
-    dependencies.clear_cache()
-    monkeypatch.setattr(dependencies, "_agent_modules", lambda python, names: frozenset({"demucs"}))
-    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
+    assert not missing.ok and "separation environment is not installed" in missing.output
+    python = tmp_path / "media_env" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    services.settings.audio.separation_python = str(python)
+    services.settings.audio.separation_models_dir = str(tmp_path / "models")
     started = []
     monkeypatch.setattr("engine.domains.arts.music.tools.common._run", lambda *a, **k: started.append(a))
     no_model = _run(MusicAudioTool(), {"action": "karaoke", "path": str(song)}, context)
-    assert not no_model.ok and "never downloads" in no_model.output and "permission" in no_model.output
+    assert not no_model.ok and "never downloads" in no_model.output and "BS-RoFormer-vocals" in no_model.output
     assert not started and not list((context.workspace / "outputs").glob("*karaoke*"))
 
 

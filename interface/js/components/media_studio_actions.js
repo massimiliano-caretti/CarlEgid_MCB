@@ -123,13 +123,15 @@ export const ACTIONS = {
         return { operation: mode, args: {}, files };
       } },
     { id: "separate", label: mark("Separate"), ops: ["separate_stems", "separate_karaoke"],
-      hint: mark("A song split into its parts (Demucs, on this computer)."),
+      hint: mark("A song split into its parts on this computer. The models' licence is unclear: personal, non-commercial use only."),
       fields: [
         SOURCE,
-        { name: "mode", kind: "select", label: mark("Parts"), options: [["separate_stems", mark("Vocals, drums, bass and other")],
-          ["separate_karaoke", mark("Vocals and the backing track")]] },
+        { name: "mode", kind: "select", label: mark("Parts"), options: [["separate_karaoke", mark("Vocals and the backing track")],
+          ["separate_stems", mark("Vocals, drums, bass and other")]] },
+        { name: "quality", kind: "select", label: mark("Quality"), options: [["", mark("Automatic (best on the GPU)")],
+          ["fast", mark("Fast")], ["best", mark("Accurate (slower)")]] },
       ],
-      submit: (v) => ({ operation: v.mode || "separate_stems", args: {}, files: one(v) }) },
+      submit: (v) => ({ operation: v.mode || "separate_karaoke", args: pick(v, "quality"), files: one(v) }) },
     { id: "convert", label: mark("Convert"), ops: ["convert"], hint: mark("Another format, a part of it, or the sound of a video."),
       fields: [
         { ...SOURCE, accept: "media" },

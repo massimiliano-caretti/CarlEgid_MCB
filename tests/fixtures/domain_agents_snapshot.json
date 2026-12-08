@@ -10522,8 +10522,8 @@
     "boundary": "music theory, singing, scores and MIDI, recording and audio mastering of songs; the sound of a film belongs to film",
     "can_call": [],
     "dependencies": {
-     "chars": 9226,
-     "sha256": "3a4103b93d3f8aa121543d01dd07f9f19a0035c6db28036a2c2224874eed6311"
+     "chars": 8933,
+     "sha256": "7f7a01ef7f7f7514856119eb757b86e4600c72033ea18dc0069e93d52e7c4d70"
     },
     "description": "music and singing expert: vocal range and indicative voice type, intonation checked note by note, vibrato, stability and phrase lengths, warm-ups, transposition to the singer's key, ear training and sight-singing, lyrics metre and rhymes, karaoke and stems, key / BPM / chords / sections of songs, practice tracks (slower, another key, loops), click tracks, clean-up and mastering to platform loudness (LUFS), scores, MIDI, chord sheets and tabs, DAW projects, music theory and Camelot keys",
     "effort": "",
@@ -10581,7 +10581,7 @@
     ],
     "inputs": "Recordings of the user's singing or playing (WAV / FLAC / MP3 / M4A / OGG), a target melody as MIDI, a score or a note list, song audio, lyrics text, or music files (MusicXML, MIDI, LilyPond, Guitar Pro, ChordPro, DAW projects).",
     "label": "Music",
-    "limits": "Pitch, key, tempo, chords and sections are signal-processing estimates and the voice type is indicative only (a teacher decides); vocal-health advice is general, not a diagnosis. Stems and karaoke need Demucs and its model (downloaded only with the user's OK), audio-to-MIDI Basic Pitch, engraving LilyPond or MuseScore, real-instrument sound FluidSynth with a SoundFont, sheet-music recognition Audiveris, each when installed.",
+    "limits": "Pitch, key, tempo, chords and sections are signal-processing estimates and the voice type is indicative only (a teacher decides); vocal-health advice is general, not a diagnosis. Stems and karaoke need the audio-separator environment and its models on disk (never downloaded; weights' licence unclear: personal use), audio-to-MIDI Basic Pitch, engraving LilyPond or MuseScore, real-instrument sound FluidSynth with a SoundFont, sheet-music recognition Audiveris, each when installed.",
     "main_keywords": "\\bcamelot\\b|traspo\\w* (?:la canzone|il brano|gli accordi|la melodia|in (?:do|re|mi|fa|sol|la|si)\\b)|transpos\\w* (?:the |this |these |my )?(?:song|chords?|melody|piece|tune)|giro di accordi|chord progression|accordi (?:della canzone|del brano|per chitarra|in (?:do|re|mi|fa|sol|la|si)\\b)|scala (?:maggiore|minore|cromatica|pentatonica|blues|dorica|misolidia)|(?:major|minor|pentatonic|blues|dorian|mixolydian) scale|circolo delle quinte|circle of fifths|tonalit[àa] relativ|relative (?:major|minor)|intervallo (?:tra|fra) |interval between [a-g]|note dell'accordo|notes (?:of|in) the chord",
     "main_tools": [
      "engine.domains.arts.music.tools.theory.MusicTheoryTool"
@@ -10596,8 +10596,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 7584,
-     "sha256": "d592ee07778a53288a2a3713f664308fbf5a727b3eeec745cc38c2ef54e6ee71"
+     "chars": 7706,
+     "sha256": "f730e30744161648c90b560b9a41b1d56f6fac81c64e04d32c3f2fe88a771f1f"
     },
     "produces": "Measured reports (notes with cents, range, key, BPM, chords, loudness) with PNG charts and JSON, and new files in the outputs folder: WAV / FLAC / MP3 practice and mastered tracks, stems, MIDI, MusicXML / PDF scores, chord sheets, .lrc lyrics, exercises; source files are never changed.",
     "report_check": null,
@@ -10813,8 +10813,8 @@
    },
    "offer_line": "domain agent (Music): music and singing expert: vocal range and indicative voice type, intonation checked note by note, vibrato, stability and phrase lengths, warm-ups, transposition to the singer's key, ear training and sight-singing, lyrics metre and rhymes, karaoke and stems, key / BPM / chords / sections of songs, practice tracks (slower, another key, loops), click tracks, clean-up and mastering to platform loudness (LUFS), scores, MIDI, chord sheets and tabs, DAW projects, music theory and Camelot keys",
    "role_prompt": {
-    "chars": 10647,
-    "sha256": "4f3e692ac8573a064c4adc0e1ca2a0fbba6f24df5da94164ed9e5a5d7dbe2037"
+    "chars": 10825,
+    "sha256": "5c5775f5daff8e8a5feddc12ebef9c6a2b1216448e57ac2f9833a561fbb928d6"
    },
    "run": {
     "extra_tools": [

@@ -173,6 +173,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("media", "engine.tools.media.video:AddAudioToVideoTool"),
     ("media", "engine.tools.media.generation:GenerateMusicTool"),
     ("media", "engine.tools.media.generation:TextToAudioTool"),
+    ("media", "engine.tools.media.separation:SeparateAudioTool"),       # vocals / stems (owner, 2026-12-08)
     ("voice", "engine.tools.media.generation:TranscribeAudioTool"),
     ("voice", "engine.tools.media.voices:SaveVoiceTool"),
     ("voice", "engine.tools.media.voices:ListVoicesTool"),

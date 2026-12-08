@@ -12,7 +12,7 @@ by construction (a sine of 220 Hz is A3; a tone 40 cents sharp is 40 cents sharp
   analysis                key, tempo and chords of a synthetic progression
   lyrics                  Italian metric syllables (synalepha, tronca), rhyme schemes, LRC read / write
   practice                ffmpeg filter chains, loudness parsing and targets, click track, fingerprint similarity,
-                          Demucs model location and commands
+                          Basic Pitch and fpcalc commands
 """
 
 from __future__ import annotations
@@ -448,7 +448,7 @@ def test_loudness_targets_and_parsing():
         "highpass=f=80,loudnorm=I=-14")
 
 
-def test_click_track_fingerprints_and_demucs(tmp_path, monkeypatch):
+def test_click_track_fingerprints_and_commands(tmp_path):
     from engine.domains.arts.music import practice
 
     info = practice.click_track(tmp_path / "click.wav", 120, 4, 2)
@@ -460,13 +460,6 @@ def test_click_track_fingerprints_and_demucs(tmp_path, monkeypatch):
     assert practice.fingerprint_similarity([0, 0, 0] + a, a) == 1.0                  # found at its offset
     assert practice.fingerprint_similarity(a, [x ^ 0xFFFFFFFF for x in a]) < 0.6
     assert practice.fingerprint_similarity([1, 2], a) == 0.0
-    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
-    assert not practice.demucs_model_present()
-    (tmp_path / "torch" / "hub" / "checkpoints").mkdir(parents=True)
-    (tmp_path / "torch" / "hub" / "checkpoints" / practice.DEMUCS_SIGNATURE).write_bytes(b"x")
-    assert practice.demucs_model_present()
-    command = practice.demucs_command("/env/bin/python", Path("song.mp3"), tmp_path, True)
-    assert command[:5] == ["/env/bin/python", "-m", "demucs", "-n", "htdemucs"] and "--two-stems=vocals" in command
     assert practice.basic_pitch_command("py", Path("a.wav"), tmp_path)[-2:] == [str(tmp_path), "a.wav"]
     assert practice.parse_fpcalc('{"duration": 3.0, "fingerprint": "AQAA"}')["fingerprint"] == "AQAA"
     with pytest.raises(MusicError):
