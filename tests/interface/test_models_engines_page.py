@@ -149,3 +149,22 @@ console.log(JSON.stringify({ inChat: inChat.includes("llama.cpp is faster than O
 """)
     assert out["inChat"] and out["apart"]
     assert out["posts"] == ["/api/engines/proposals/p1/accept", "/api/engines/proposals/p2/dismiss"]
+
+
+@needs_node
+def test_block_e2s_answer_shows_only_open_proposals_with_their_speeds():
+    out = run_page("""
+const measured = { llamacpp: { decode_tps: 38.4, ttft_s: 0.3 }, ollama: { decode_tps: 31.2, ttft_s: 0.4 } };
+const client = fakeClient({ "/api/engines/proposals": { selector: true, calibration: { enabled: true }, proposals: [
+    { id: "p1", model: "qwen3.5:4b", engine: "llamacpp", target: "qwen3.5-4b", today: "ollama", status: "open",
+      created_at: 2, gain: { decode_pct: 23 }, measured },
+    { id: "p0", model: "old:1b", engine: "llamacpp", target: "old-1b", today: "ollama", status: "dismissed",
+      created_at: 1, gain: {}, measured: {} }] },
+  "/api/models-and-engines": PAGE(true), "/api/models/": { options: [] } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const drawn = text(box);
+console.log(JSON.stringify({ faster: drawn.includes("llama.cpp is faster than Ollama for qwen3.5:4b"),
+  speeds: drawn.includes("llama.cpp: 38 tokens/s · Ollama: 31 tokens/s"), decided: drawn.includes("old:1b") }));
+""")
+    assert out == {"faster": True, "speeds": True, "decided": False}

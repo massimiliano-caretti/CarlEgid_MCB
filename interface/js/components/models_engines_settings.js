@@ -142,17 +142,26 @@ async function loadProposals(client) {
   try {
     const answer = await client.request(PROPOSALS);
     const list = Array.isArray(answer) ? answer : answer?.proposals;
-    return Array.isArray(list) ? list.filter((item) => item && item.id !== undefined) : [];
+    const open = (item) => item && item.id !== undefined && (item.status === undefined || item.status === "open");
+    return Array.isArray(list) ? list.filter(open) : [];     // block E2 also lists the accepted and dismissed ones
   } catch (error) {
     if (error?.status === 404) proposalsMissing = true;
     return null;
   }
 }
 
+/** "llama.cpp: 38 tokens/s · Ollama: 31 tokens/s" from block E2's measurements ("" when not measured). */
+function speeds(proposal, current) {
+  const rate = (name) => proposal.measured?.[name]?.decode_tps;
+  return [proposal.engine, current].filter((name) => name && Number.isFinite(rate(name)))
+    .map((name) => `${NAMES[name] || name}: ${t("{rate} tokens/s", { rate: Math.round(rate(name)) })}`).join(" · ");
+}
+
 function proposalBox(proposal, client, redraw) {
   const engine = NAMES[proposal.engine] || proposal.label || proposal.engine || "";
-  const text = proposal.current
-    ? t("Measured on this computer: {engine} is faster than {current} for {model}.", { engine, current: NAMES[proposal.current] || proposal.current, model: proposal.model || "" })
+  const current = proposal.current || proposal.today;                    // block E2 calls it "today"
+  const text = current
+    ? t("Measured on this computer: {engine} is faster than {current} for {model}.", { engine, current: NAMES[current] || current, model: proposal.model || "" })
     : t("Measured on this computer: {engine} is faster for {model}.", { engine, model: proposal.model || "" });
   const act = async (action, button) => {
     button.disabled = true;
@@ -164,7 +173,7 @@ function proposalBox(proposal, client, redraw) {
   };
   const accept = el("button.button.small.primary", { text: t("Accept"), onclick: () => act("accept", accept) });
   const dismiss = el("button.button.small", { text: t("Dismiss"), onclick: () => act("dismiss", dismiss) });
-  const detail = proposal.detail || proposal.reason || "";
+  const detail = proposal.detail || proposal.reason || speeds(proposal, current);
   return { model: proposal.model || "", element: el("div.models-engines-proposal", {}, [
     el("p", { text }), detail ? el("p.muted", { text: detail }) : null, el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
 }
