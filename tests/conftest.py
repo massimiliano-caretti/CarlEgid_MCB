@@ -82,6 +82,14 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
             default = (versioned.get(section) or {}).get(key)
             if default is not None and isinstance(config.get(section), dict):
                 config[section][key] = default
+    # the chat and coding models this computer chose (settings.local.yaml): the versioned ones, which the route and
+    # page tests name (Settings > Models and engines: the coding row is router.agent_model)
+    if isinstance(config.get("router"), dict):
+        for key in ("fast_model", "agent_model", "conversation_model"):
+            if key in (versioned.get("router") or {}):
+                config["router"][key] = versioned["router"][key]
+            else:
+                config["router"].pop(key, None)
     # the owner's chats that talk to each other (settings.local.yaml, 2026-11-06): the versioned defaults (off), or the
     # tests of a message stored in an idle chat would see it start a turn
     if isinstance(config.get("server"), dict):
