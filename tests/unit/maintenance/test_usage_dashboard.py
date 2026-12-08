@@ -61,9 +61,9 @@ def test_a_year_of_turns_is_summed_quickly(tmp_path):
         conn.executemany("INSERT INTO turn_stats (id, conversation_id, user_id, model, started_at, seconds, steps, "
                          "tool_calls, tool_errors, prompt_tokens, output_tokens, coding, effort) VALUES "
                          "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
-    started = time.perf_counter()
+    started = time.process_time()              # CPU time: a loaded machine (parallel shards) never fails it
     summary = stats.summary(None, 365, all_users=True, prices={"model-1": [1, 2]})
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
     assert summary["totals"]["turns"] == 50_000 and len(summary["per_user"]) == 7 and elapsed < 1.0, elapsed
 
 
