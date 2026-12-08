@@ -7,7 +7,8 @@ that runs no temporary chat is untouched):
   - writes: an audit hook (sys.addaudithook) refuses, with PermissionError, every file created or changed by this
     process for a temporary chat inside CarlEgid's data folder or the system's temporary folder but outside the
     chat's own TEMPORARY_CHAT folder, or inside that folder's .carlegid/ (its manifest, written only as trusted())
-    (open for writing, mkdir, rename / replace, copy, link, truncate). The writers of the engine catch OSError: what
+    (open for writing, mkdir, rename / replace, copy, link, truncate); the project the turn has open is changed even
+    inside the system's temporary folder (temporary_scope.open_projects). The writers of the engine catch OSError: what
     they would have kept is simply not kept. Reads are never refused, removals only of that .carlegid/ (or of a folder
     holding it).
 
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import threading
 
+from engine.core import temporary_scope
 from engine.storage.temporary_chat import registry, scope
 
 logger = logging.getLogger(__name__)
@@ -153,16 +155,26 @@ def _inside_of(path: str, folder: str) -> bool:
 def refused(target: str, root) -> bool:
     """
     True for a path in a protected folder (the data folder, the system's temporary folder) outside `root`, and for
-    CarlEgid's own part of `root` (its manifest: manifest.own_part, written only as trusted()).
+    CarlEgid's own part of `root` (its manifest: manifest.own_part, written only as trusted()). A project the turn has
+    open inside the system's temporary folder (temporary_scope.open_projects) is changed there as anywhere else.
     """
     resolved = os.path.realpath(target)
     if _inside_of(resolved, os.path.realpath(root)):
         from engine.storage.temporary_chat.manifest import own_part
         return _inside_of(resolved, os.path.realpath(own_part(root)))
-    protected = [system_temp_dir()]
-    if registry.data_dir() is not None:
-        protected.append(os.fspath(registry.data_dir()))
-    return any(_inside_of(resolved, os.path.realpath(folder)) for folder in protected)
+    if registry.data_dir() is not None and _inside_of(resolved, os.path.realpath(registry.data_dir())):
+        return True
+    temp = os.path.realpath(system_temp_dir())
+    return _inside_of(resolved, temp) and not _in_open_project(resolved, temp)
+
+
+def _in_open_project(resolved: str, temp: str) -> bool:
+    """Inside a project folder the turn has open that lies inside (never is, nor holds) the system's temporary folder."""
+    for folder in temporary_scope.projects():
+        project = os.path.realpath(folder)
+        if project != temp and _inside_of(project, temp) and _inside_of(resolved, project):
+            return True
+    return False
 
 
 def _tell(conversation_id: str, target: str) -> None:

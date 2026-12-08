@@ -35,7 +35,7 @@ from engine.agents.runs.turn_journal import turn_options
 from engine.agents.runs import task_store as runs
 from engine.agents.delegation import turn as delegation_state
 from engine.agents.strategy import turn_classification as turn_classes
-from engine.core import stream_events
+from engine.core import stream_events, temporary_scope
 from engine.core.perf import PHASES
 from engine.core.i18n import msg
 from engine.security.permissions import request_rules
@@ -184,6 +184,8 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     turn.extra_roots = extra_roots_for(turn.conversation, request.restricted, turn.project_root)
     for root in turn.extra_roots:
         services.guard.for_conversation(conversation_id).trust_folder(root)
+    # A temporary chat's turn changes them even inside the system's temporary folder (write_guard; nothing otherwise)
+    temporary_scope.open_projects([turn.project_root, *turn.extra_roots])
     # "" = no isolated worktree
     turn.worktree_note = chat_worktree.note_for(services, turn.conversation, turn.project_root)
     # Permission preset / toolbox of the chat's project (engine/agents/tool_choice/toolbox.py): None = nothing changes

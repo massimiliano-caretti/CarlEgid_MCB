@@ -2,7 +2,8 @@
 Per-model outcomes of the edit tools (data/edit_stats.json): successes and failures of edit_file, multi_edit,
 apply_patch, replace_symbol, write_file and the near-match rescues (edit_file_near), recorded by the agent loop after
 every edit call. Read by the edit format (engine/coding/assist/edit_format.py, which re-exports these names) and by the
-model card's loop fit (model_card.py): a measurement of the model, so it lives with the model catalogue.
+model card's loop fit (model_card.py): a measurement of the model, so it lives with the model catalogue. A temporary
+chat's edits are not measured (docs/TEMPORARY_CHAT.md).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import time
 from pathlib import Path
 
 from engine.core.service_views import SettingsView
+from engine.core.temporary_scope import keeps_nothing
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +62,8 @@ class EditStats:
             logger.info("Edit statistics not saved: %s", exc)
 
     def record(self, model: str, tool: str, ok: bool) -> None:
-        if not model or tool not in EDIT_STAT_OUTCOMES:
-            return
+        if not model or tool not in EDIT_STAT_OUTCOMES or keeps_nothing():
+            return                                    # a temporary chat's edit: not counted (a later save keeps it)
         with self._lock:
             data = self._load()
             entry = data.setdefault(model, {})

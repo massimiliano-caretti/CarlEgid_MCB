@@ -307,7 +307,12 @@ def create_session(loop) -> VerificationSession | None:
         if not root.is_dir():
             return None
         base = Path(services.settings.paths.data_dir) / "verification"
-        work_dir = base / "work" / context.conversation_id
+        # A temporary chat's turn (docs/TEMPORARY_CHAT.md): its work folder in the chat's tmp/ (the write guard refuses
+        # the data folder) and the project's measured history read, never saved
+        from engine.core.temporary_scope import current as temporary_chat
+        temporary = temporary_chat()
+        work_dir = Path(temporary.tmp_dir) / "verification" if temporary is not None \
+            else base / "work" / context.conversation_id
         work_dir.mkdir(parents=True, exist_ok=True)
         session = VerificationSession(
             root, level=level, max_seconds=float(getattr(settings, "verification_max_s", 0) or 0),
@@ -321,7 +326,7 @@ def create_session(loop) -> VerificationSession | None:
             register_file=lambda path: services.files.register(context.conversation_id, path, origin="generated"),
             security=security_options(settings),
             light_baseline=bool(getattr(settings, "verification_light_baseline", False)),
-            test_integrity=bool(getattr(settings, "test_integrity_guard", True)),
+            test_integrity=bool(getattr(settings, "test_integrity_guard", True)), keep_history=temporary is None,
             # the project's own linters (node_modules eslint / tsc) only in a project the user trusts
             local_tools=lambda: _project_trusted(root, services.settings))
         if getattr(session, "static", None) is not None:
