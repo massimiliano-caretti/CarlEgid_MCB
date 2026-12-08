@@ -1,6 +1,7 @@
 """
 A user's OpenAI-compatible endpoint as a main chat model (remote_models: off by default; backend.py says how it plugs
-in, endpoints.py how the models are named, wire.py the wire format, errors.py the failures).
+in, endpoints.py how the models are named, wire.py the wire format, errors.py the failures; local_server.py a model
+server on this computer: colibri.py, vllm.py).
 """
 # ruff: noqa: F401
 
