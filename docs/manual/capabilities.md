@@ -104,7 +104,7 @@ accurate (`speech.stt_model_accurate`, default `large-v3`, local files only), bo
 Parakeet-TDT-0.6B-v3 (25 European languages, Italian included; punctuation, capitals and word times) can replace
 faster-whisper for either quality: `speech.stt_parakeet: off | fast | accurate | both` (off by default). It runs in its
 own worker with the `carlegid_vllm` environment (`speech.parakeet_python`: torch and transformers 5.22 or later)
-from the local folder `speech.parakeet_model` (default `~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3`: `model.safetensors`,
+from the local folder `speech.parakeet_model` (default `<paths.models_dir>/parakeet-tdt-0.6b-v3`: `model.safetensors`,
 `config.json`, the tokenizer and processor files; never downloaded), on the GPU when it has 2.5 GB free at the start
 (`speech.parakeet_device: auto | cpu | cuda`; never while a ComfyUI generation or a fine-tuning run holds the GPU, and
 a generation stops it first), and stops after `speech.stt_fast_idle_s` unused. A language outside its

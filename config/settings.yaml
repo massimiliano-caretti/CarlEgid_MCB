@@ -2098,7 +2098,7 @@ speech:
   stt_fast_idle_s: 900                 # the fast model too (0 = kept loaded); loaded again when the mic is pressed
   stt_parakeet: "off"                  # NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages) instead of faster-whisper for: off | fast | accurate | both; falls back to faster-whisper on any failure
   parakeet_python: ""                  # its environment (torch + transformers >= 5.22 with the Parakeet classes); "" = ~/miniforge3/envs/carlegid_vllm/bin/python
-  parakeet_model: ""                   # its local folder (model.safetensors, config.json, tokenizer files; never downloaded); "" = ~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3
+  parakeet_model: ""                   # its local folder (model.safetensors, config.json, tokenizer files; never downloaded); "" = <paths.models_dir>/parakeet-tdt-0.6b-v3
   parakeet_device: auto                # auto (the GPU when it has 2.5 GB free now, else the CPU) | cpu | cuda
   tts_idle_s: 900                      # a Piper voice is freed after this long unused (0 = kept loaded)
   tts_default_voice: paola

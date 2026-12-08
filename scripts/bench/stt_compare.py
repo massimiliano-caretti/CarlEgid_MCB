@@ -181,10 +181,10 @@ def run_whisper(name: str, clips, device: str) -> dict:
 def run_parakeet(clips, device: str) -> dict:
     from engine.assistant.speech import parakeet_worker
 
-    worker = parakeet_worker.ParakeetWorker(idle_s=0, device=device)
+    worker = parakeet_worker.ParakeetWorker(folder=MODELS / parakeet_worker.MODEL_FOLDER, idle_s=0, device=device)
     reason = worker.missing()
     if reason:
-        return {"engine": parakeet_worker.LABEL, "skipped": f"{reason} missing ({parakeet_worker.MODEL_DIR})"}
+        return {"engine": parakeet_worker.LABEL, "skipped": f"{reason} missing ({worker.folder})"}
     started = time.monotonic()
     if not worker.warm():
         return {"engine": parakeet_worker.LABEL, "skipped": "the worker did not start (see the engine log)"}

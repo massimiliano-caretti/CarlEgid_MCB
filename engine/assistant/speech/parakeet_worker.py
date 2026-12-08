@@ -4,7 +4,7 @@ speech-to-text engine next to faster-whisper (speech.stt_parakeet: off | fast | 
 It runs in the carlegid_vllm environment (torch + transformers with the Parakeet classes) through
 engine/sandbox/helpers/parakeet_stt.py: one worker kept loaded while it is used and stopped after the idle time; the
 engine never imports torch for it. Nothing is installed or downloaded: the model folder must already be on this
-computer (speech.parakeet_model).
+computer (speech.parakeet_model, else model_dir(): <paths.models_dir>/parakeet-tdt-0.6b-v3).
 
   missing(python, folder)       "" when the engine can run here, else ENVIRONMENT | HELPER | MODELS
   speaks(language)              True when the language (a code such as "it", or "" = detected) is one of its 25
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 HELPER = Path(__file__).resolve().parents[2] / "sandbox" / "helpers" / "parakeet_stt.py"
 PYTHON = Path.home() / "miniforge3" / "envs" / "carlegid_vllm" / "bin" / "python"
-MODEL_DIR = Path.home() / "00_MODELLI_LLM" / "parakeet-tdt-0.6b-v3"
+MODEL_FOLDER = "parakeet-tdt-0.6b-v3"                # in paths.models_dir (model_dir) unless speech.parakeet_model
 LABEL = "parakeet-tdt-0.6b-v3"
 MODEL_FILES = ("model.safetensors", "config.json")
 TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")      # either is enough for AutoTokenizer
@@ -56,6 +56,19 @@ SAMPLE_RATE = 16000
 
 class ParakeetError(RuntimeError):
     """Parakeet cannot transcribe now (environment, model, worker failure)."""
+
+
+def model_dir(models_dir: str | Path | None = None) -> Path:
+    """The model folder when speech.parakeet_model is empty: <paths.models_dir>/MODEL_FOLDER (without models_dir the
+    engine's settings say it; ~/models, the setting's default, when they cannot be read)."""
+    if models_dir is None:
+        try:
+            from engine.core.settings import get_settings
+
+            models_dir = get_settings().paths.models_dir
+        except Exception:                               # no readable configuration (a script): the default folder
+            models_dir = None
+    return Path(models_dir or Path.home() / "models").expanduser() / MODEL_FOLDER
 
 
 def missing(python: Path, folder: Path, helper: Path = HELPER) -> str:
@@ -99,9 +112,10 @@ def choose_device(setting: str, free_vram: Callable[[], int | None] = _free_vram
 
 
 class ParakeetWorker:
-    def __init__(self, python: Path = PYTHON, folder: Path = MODEL_DIR, helper: Path = HELPER, idle_s: float = 900.0,
-                 device: str = "auto", free_vram: Callable[[], int | None] = _free_vram_mb):
-        self._python, self._folder, self._helper = Path(python), Path(folder), Path(helper)
+    def __init__(self, python: Path = PYTHON, folder: Path | None = None, helper: Path = HELPER,
+                 idle_s: float = 900.0, device: str = "auto", free_vram: Callable[[], int | None] = _free_vram_mb):
+        self._python, self._helper = Path(python), Path(helper)
+        self._folder = Path(folder) if folder is not None else model_dir()   # None: <paths.models_dir>/MODEL_FOLDER
         self._idle_s, self._device_setting, self._free_vram = idle_s, device, free_vram
         self._process: subprocess.Popen | None = None
         self._lock = threading.Lock()
@@ -110,6 +124,10 @@ class ParakeetWorker:
         self._state = threading.Lock()              # _process swaps and _in_use (yield_gpu takes no _lock)
         self._in_use = False                        # a request is running (inside its GPU use)
         self._lease = None                          # helper_gpu.HelperLease, made at the first request
+
+    @property
+    def folder(self) -> Path:
+        return self._folder
 
     def missing(self) -> str:
         return missing(self._python, self._folder, self._helper)
@@ -291,5 +309,5 @@ class ParakeetWorker:
             logger.info("Parakeet speech worker stopped")
 
 
-__all__ = ["ATTRIBUTION", "LABEL", "LANGUAGES", "MODEL_DIR", "PYTHON", "ParakeetError", "ParakeetWorker",
-           "choose_device", "missing", "speaks"]
+__all__ = ["ATTRIBUTION", "LABEL", "LANGUAGES", "MODEL_FOLDER", "PYTHON", "ParakeetError", "ParakeetWorker",
+           "choose_device", "missing", "model_dir", "speaks"]

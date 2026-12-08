@@ -23,7 +23,7 @@ class SpeechSettings:
     # parakeet_model folder; any failure falls back to faster-whisper (logged once)
     stt_parakeet: str = "off"
     parakeet_python: str = ""             # "" = ~/miniforge3/envs/carlegid_vllm/bin/python
-    parakeet_model: str = ""              # "" = ~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3
+    parakeet_model: str = ""              # "" = <paths.models_dir>/parakeet-tdt-0.6b-v3
     parakeet_device: str = "auto"         # auto (the GPU when it has room now, else the CPU) | cpu | cuda
     tts_idle_s: float = 900               # a Piper voice is freed after this long unused (0 = kept loaded)
     tts_default_voice: str = "paola"

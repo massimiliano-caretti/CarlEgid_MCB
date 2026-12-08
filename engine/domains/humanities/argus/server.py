@@ -164,6 +164,7 @@ def service_from_settings(settings, user: str = "", model: str = "", depth: str 
     chosen = model or getattr(section, "model", "") or settings.ollama.default_model
     gateway = OllamaGateway(OllamaClient(settings.ollama.base_url), chosen,
                             num_ctx=int(getattr(section, "num_ctx", 8192) or 8192))
-    stt = SpeechToText(settings.speech, speed_file=Path(settings.paths.data_dir) / "stt_speed.json")
+    stt = SpeechToText(settings.speech, speed_file=Path(settings.paths.data_dir) / "stt_speed.json",
+                       models_dir=settings.paths.models_dir)
     return ArgusService(gateway, ArgusConfig.from_settings(settings), AnalysisStore(settings.paths.data_dir, user or None),
                         stt)

@@ -324,8 +324,26 @@ def test_the_worker_is_built_from_the_settings(monkeypatch, tmp_path):
     built = stt.parakeet_worker()
     assert built._python == Path(sys.executable) and built._folder == folder
     assert built._device_setting == "cpu" and built._idle_s == 12
-    default = SpeechToText(SpeechSettings()).parakeet_worker()
-    assert default._python == parakeet_worker.PYTHON and default._folder == parakeet_worker.MODEL_DIR
+    default = SpeechToText(SpeechSettings(), models_dir=tmp_path / "models").parakeet_worker()
+    assert default._python == parakeet_worker.PYTHON
+    assert default.folder == tmp_path / "models" / "parakeet-tdt-0.6b-v3"      # <paths.models_dir>/<the model>
+
+
+def test_the_default_model_folder_follows_paths_models_dir(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from engine.core import settings as settings_module
+
+    engine = SimpleNamespace(paths=SimpleNamespace(models_dir=tmp_path / "shared models"))
+    monkeypatch.setattr(settings_module, "get_settings", lambda: engine)
+    assert parakeet_worker.model_dir() == tmp_path / "shared models" / parakeet_worker.MODEL_FOLDER
+    assert ParakeetWorker().folder == tmp_path / "shared models" / "parakeet-tdt-0.6b-v3"   # never a literal path
+    assert parakeet_worker.model_dir("~/elsewhere") == Path.home() / "elsewhere" / "parakeet-tdt-0.6b-v3"
+
+    def unreadable():
+        raise RuntimeError("no configuration")
+    monkeypatch.setattr(settings_module, "get_settings", unreadable)
+    assert parakeet_worker.model_dir() == Path.home() / "models" / "parakeet-tdt-0.6b-v3"    # the setting's default
 
 
 def test_the_switch_is_registered_as_off():

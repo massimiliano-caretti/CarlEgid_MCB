@@ -557,7 +557,7 @@ def _build_core_services(settings: Settings) -> EngineServices:
         personas=PersonaStore(paths.data_dir / "personas.json"),
         output_styles=OutputStyleStore(paths.data_dir / "output_styles.json"),
         title_generator=TitleGenerator(ollama, settings.ollama.title_model),
-        stt=SpeechToText(settings.speech, speed_file=paths.data_dir / "stt_speed.json"),
+        stt=SpeechToText(settings.speech, speed_file=paths.data_dir / "stt_speed.json", models_dir=paths.models_dir),
         tts=TextToSpeech(settings.speech, aligned_dir=media_home.media_of(media_home.system_home(paths.data_dir))
                          / media_places.PIPER, lexicon_dir=paths.data_dir,
                          aligned_legacy=paths.data_dir / "cache" / "piper_aligned"),

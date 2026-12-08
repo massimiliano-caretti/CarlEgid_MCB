@@ -210,8 +210,9 @@ class SpeedLog:
 
 
 class SpeechToText:
-    def __init__(self, settings: SpeechSettings, speed_file: Path | None = None):
+    def __init__(self, settings: SpeechSettings, speed_file: Path | None = None, models_dir: Path | None = None):
         self._settings = settings
+        self._models_dir = models_dir        # paths.models_dir, for Parakeet (None = the engine's settings)
         self._model = None                   # the fast model (voice input, quick transcriptions)
         self._accurate = None                # the accurate model, loaded on demand and freed when idle
         self._lock = threading.Lock()
@@ -254,7 +255,7 @@ class SpeechToText:
             module = _parakeet()
             self._parakeet = module.ParakeetWorker(
                 resolve_executable(python) if python else module.PYTHON,
-                Path(folder).expanduser() if folder else module.MODEL_DIR,
+                Path(folder).expanduser() if folder else module.model_dir(self._models_dir),
                 idle_s=self._fast_idle_s(), device=str(getattr(self._settings, "parakeet_device", "auto") or "auto"))
         return self._parakeet
 
