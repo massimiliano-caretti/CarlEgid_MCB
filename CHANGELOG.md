@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0635 - 2026-12-08
+- Tests only, no change for the user: 13 tests that sometimes failed on a busy computer are now steady. Some measured
+  time on the wall clock (now the CPU time or a fixed number of calls), some depended on the minute changing during
+  the test (the clock is now frozen there), one wrote two files in an order that the engine's start-up could catch
+  half done. Under heavy load they passed 10 runs out of 10 (the ones that failed before: 8 or 9 out of 10).
+
 ## G:001.0634 - 2026-12-08
 - New tool `separate_audio`: splits a song into vocals and instrumental (BS-RoFormer) or into vocals, drums, bass
   and other (htdemucs), on the GPU when it is free, otherwise on the CPU, with the network off. The model weights'
