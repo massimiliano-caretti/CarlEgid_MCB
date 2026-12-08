@@ -17,6 +17,12 @@ the narrower path for a caller that has no loop and nobody to ask.
       (engine/storage/temporary_chat: its writes stay in its folder, ComfyUI keeps nothing); a caller already inside
       it (the Media studio) is left as it is.
 
+      Every call runs inside one ProcessScope (engine/core/platform/processes.py), as a model's call does
+      (engine/agents/loop/tools.py): a call that is stopped (the Media studio's Stop, a cancelled scheduled job)
+      ends the programs its tool started from its threads, whole trees, at once (an audio separation, a render
+      would run on for nobody otherwise). A tool that opens its own scope (separate_audio: its program ends before
+      its GPU use is given back) nests inside this one: each scope ends its own programs.
+
   ORIGINS  scheduler / api / mcp / internal. "mcp" names the MCP server's calls, which go through run_call
            (engine/integrations/mcp_server.py: the full dialog path), never through here.
 
@@ -31,6 +37,7 @@ import asyncio
 import logging
 from typing import Any
 
+from engine.core.platform.processes import ProcessScope
 from engine.core.temporary_scope import running_tool
 from engine.tools.framework.temporary_refusal import with_notes
 from engine.agents.loop.argument_check import structured_check
@@ -62,7 +69,7 @@ async def invoke_tool(services: ToolTurn, context: ToolContext, name: str, argum
     from engine.storage import temporary_chat
 
     layout = None if active() else temporary_chat.layout_of(getattr(context, "conversation_id", None))
-    with temporary_chat.turn(layout):                   # None (an ordinary chat): nothing changes
+    with temporary_chat.turn(layout), ProcessScope():   # None (an ordinary chat): nothing changes
         return await _invoke(services, context, name, arguments, origin, tool)
 
 

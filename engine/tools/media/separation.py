@@ -18,9 +18,10 @@ first separation of each account returns the full warning, every result a short 
 The core (run_separation) is synchronous and takes the program runner of its caller: the separate_audio tool below
 (the GPU when it is free, else the CPU; status lines while it works) and the music agent's stems / karaoke
 (engine/domains/arts/music/tools/audio.py) run the same code. A failed, timed-out or stopped run removes the new
-folder it made (only that folder: nothing of the user is ever touched). The tool opens its own ProcessScope: the
-Media studio and the scheduled calls (engine/agents/loop/invoke.py) have none, and a stopped separation must end
-its program there too (up to an hour of CPU / GPU otherwise).
+folder it made (only that folder: nothing of the user is ever touched). The tool opens its own ProcessScope, nested
+in its caller's (a model's turn, or invoke_tool for the Media studio and the scheduled calls: engine/agents/loop/
+invoke.py), so that a stopped separation ends its program before its shared GPU use is given back (up to an hour of
+CPU / GPU otherwise).
 """
 
 from __future__ import annotations
