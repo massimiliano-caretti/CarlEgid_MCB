@@ -9,7 +9,7 @@ updating (a package to install, a setting to write) is a line `- Action: ...`: t
 
 ## G:001.0630 - 2026-12-08
 - The interface speaks seven more languages: Polish, Swedish, Greek, Romanian, Czech, Hungarian and Ukrainian (Settings >
-  Appearance > Language), every string translated. They are machine translations not yet reviewed by native readers:
+  General > Language), every string translated. They are machine translations not yet reviewed by native readers:
   reports of wrong words are welcome.
 - Voice commands (slower, faster, shorter, longer, reset, stop, continue) work in those languages and in Dutch and
   Korean too; Japanese and Korean commands with accent marks are now recognised.
