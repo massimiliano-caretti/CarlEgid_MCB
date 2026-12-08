@@ -1,10 +1,11 @@
 """
 Growth of the running time with the input size, from the probe's timings (gap item 10: algorithms & complexity).
 
-The probe script times the function at geometric sizes (best of several repetitions, garbage collector paused).
-Here:
+The probe script times the function at geometric sizes (best of several repetitions, garbage collector paused) in
+CPU time where the platform counts it finely (probe_script.CLOCK). Here:
   - points below the timer's useful resolution (MIN_TIME_S) are ignored; a call that hit the time cap counts as a
-    lower bound; at least 3 points are needed for a fit
+    lower bound (the time it had spent, on the same clock) that can raise the exponents, never lower them; at least
+    3 points are needed for a fit
   - the exponent is the least-squares slope of log(time) on log(n); a robust Theil-Sen slope (median of the pairwise
     slopes) is computed too and BOTH must reach the threshold before anything is flagged (noise never flags alone)
   - classification ~O(1) / O(log n) / O(n) / O(n log n) / O(n^2) / O(n^3) / exponential-ish (local slopes that keep
@@ -92,6 +93,13 @@ def fit_growth(points: list[dict], min_time: float = MIN_TIME_S) -> GrowthFit:
     ys = [math.log(s) for _, s, _ in measured]
     fit.exponent = _least_squares(xs, ys)
     fit.robust = _theil_sen(xs, ys)
+    exact = [i for i, point in enumerate(measured) if not point[2]]
+    if MIN_POINTS <= len(exact) < len(measured):
+        # A lower bound never lowers the growth: a call stopped by the wall-clock cap on a busy machine may have had
+        # little CPU time (n=2048 at 0.046 s after 0.037 s at n=1024 made an O(n^2) function look O(n^1.7))
+        exact_xs, exact_ys = [xs[i] for i in exact], [ys[i] for i in exact]
+        fit.exponent = max(fit.exponent, _least_squares(exact_xs, exact_ys))
+        fit.robust = max(fit.robust, _theil_sen(exact_xs, exact_ys))
     local = [(ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) for i in range(len(xs) - 1) if xs[i + 1] != xs[i]]
     fit.label = classify(fit.exponent, local)
     return fit
@@ -122,8 +130,8 @@ def complexity_findings(target: dict, result: dict | None, *, target_n: int = DE
     label = plan.get("label") or target["id"]
     first = points[0] if points else None
     if first and first.get("timeout") and len(points) == 1:
-        text = (f"{label}: one call with n={first['n']} (size of {params}) did not finish within "
-                f"{_duration(float(first['s']))}. {FIXES}")
+        text = (f"{label}: one call with n={first['n']} (size of {params}) did not finish within "      # the wall cap
+                f"{_duration(float(first.get('cap') or first['s']))}. {FIXES}")
         return [ProbeFinding(COMPLEXITY, WARNING, target["id"], text, label)], f"growth: n={first['n']} too slow"
     if fit.exponent is None:
         if fit.too_fast:
