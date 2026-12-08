@@ -1255,6 +1255,7 @@ agent:
     save_voice: ask
     list_voices: auto
     speak_with_voice: auto
+    separate_audio: auto      # new files in outputs; the source is only read
     write_file: auto          # without asking only in the working folder and in the open project
     edit_file: auto           # (same: elsewhere it always asks for permission)
     multi_edit: auto
@@ -1939,6 +1940,14 @@ audio:                                 # audio files, playlists, cue sheets, tra
   audition_max_seconds: 20             # longest audition
   audition_sample_rate: 44100
   audition_timeout_s: 60               # time limit of each FluidSynth / ffmpeg run of an audition (sandboxed, network off)
+  # separate_audio (vocals / instrumental with BS-RoFormer, vocals / drums / bass / other with htdemucs): python-audio-separator
+  # (MIT) in its own environment, sandboxed, network off, models already on disk (never downloaded by CarlEgid).
+  # The model WEIGHTS have no clear licence (htdemucs trained on research-only MUSDB data; the UVR BS-RoFormer
+  # checkpoint publishes none): personal, non-commercial use (docs/THIRD_PARTY_NOTICES.md)
+  separation_python: ~/miniforge3/envs/carlegid_media/bin/python
+  separation_models_dir: ""            # folder holding BS-RoFormer-vocals/ and htdemucs/; "" = paths.models_dir
+  separation_device: auto              # auto = the GPU when no generation holds it and it has room, else the CPU | cpu | cuda
+  separation_timeout_s: 3600           # time limit of one separation (a CPU takes about the song's length or more)
 
 signatures:                            # digital signatures (.p7m/.p7s/.tsd/.m7m/.tsr, signed PDF / XML), PEC, PCT: digital_signature, pec_mail, pct_check
   max_file_mb: 512                     # larger signed files / PEC messages are not read
@@ -2674,7 +2683,7 @@ music:                                 # Music domain agent (engine/domains/arts
   max_analysis_s: 900                  # longest part of a recording analysed (pitch, voice, key / tempo / chords)
   loudness_target_lufs: -14.0          # mastering target when no platform is named (Spotify / YouTube reference)
   process_timeout_s: 900               # time limit of one ffmpeg / Basic Pitch run
-  stems_timeout_s: 3600                # time limit of one Demucs separation (slow on a CPU)
+  stems_timeout_s: 3600                # time limit of one stems / karaoke separation (slow on a CPU)
   acoustid_lookup: true                # song identification may ask AcoustID online, always after your OK (consent)
 
 fabrication:                           # Digital Fabrication agent (engine/domains/engineering/fabrication): 3D printing (FDM, resin) and CNC

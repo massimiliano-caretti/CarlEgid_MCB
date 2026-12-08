@@ -90,6 +90,11 @@ def _missing(services: MediaBackends, need: str) -> str:
         return "" if voice_python(settings).exists() else msg("The voice cloning environment is not installed")
     if need == "piper":
         return "" if services.tts.available_voices() else msg("No voice for reading aloud is installed")
+    if need in ("separation_stems", "separation_vocals"):
+        from engine.tools.media.separation import problem
+
+        absent = problem(settings, need.split("_", 1)[1])
+        return msg("The audio separation environment or its model is not on this computer") if absent else ""
     if need == "mt_engine":
         translation = getattr(settings, "translation", None)
         engine = str(getattr(translation, "mt_engine", "auto") or "auto")

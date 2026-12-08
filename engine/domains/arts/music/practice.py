@@ -7,8 +7,8 @@ Practice and production through free programs (the numbers they print are what t
                 peak, range) and two-pass normalisation to a platform target, clean-up / mix chains (high-pass,
                 FFT denoiser, de-click, de-clip, parametric EQ, compressor, simple echo-reverb, limiter)
   click track   a metronome WAV generated here (accented first beat)
-  Demucs        stems (vocals / drums / bass / other, or vocals + accompaniment for karaoke), run by the agent's
-                Python when installed and its model is already on disk (never downloaded by CarlEgid)
+  separation    stems (vocals / drums / bass / other: htdemucs) and karaoke (vocals + instrumental: BS-RoFormer):
+                the separate_audio tool's core, engine/tools/media/separation.py (models on disk, never downloaded)
   Basic Pitch   audio -> MIDI (its model ships inside the package)
   Chromaprint   fpcalc fingerprints: song identification (with AcoustID, online, consent) and duplicates offline
 Commands are built here and run by the tools inside the task sandbox (network off, inputs readable, the outputs
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import subprocess
 import wave
@@ -40,8 +39,6 @@ CODECS = {".wav": ["-c:a", "pcm_s24le"], ".flac": ["-c:a", "flac"], ".mp3": ["-c
           ".opus": ["-c:a", "libopus", "-b:a", "192k"], ".aiff": ["-c:a", "pcm_s24be"]}
 DENOISE = {"light": 6, "medium": 12, "strong": 20}
 WORK_RATE = 44100
-DEMUCS_MODEL = "htdemucs"
-DEMUCS_SIGNATURE = "955717e8-8726e21a.th"      # the htdemucs weights in torch's hub cache
 
 
 # --------------------------------------------------------------------------- #
@@ -302,30 +299,8 @@ def click_track(target: Path, bpm: float, beats_per_bar: int = 4, bars: int = 8,
 
 
 # --------------------------------------------------------------------------- #
-# Demucs, Basic Pitch, Chromaprint
+# Basic Pitch, Chromaprint (separation: engine/tools/media/separation.py)
 # --------------------------------------------------------------------------- #
-
-def torch_checkpoints() -> Path:
-    home = os.environ.get("TORCH_HOME") or os.path.join(os.environ.get("XDG_CACHE_HOME") or
-                                                        os.path.expanduser("~/.cache"), "torch")
-    return Path(home) / "hub" / "checkpoints"
-
-
-def demucs_model_present() -> bool:
-    return (torch_checkpoints() / DEMUCS_SIGNATURE).is_file()
-
-
-def demucs_command(python: str, source: Path, folder: Path, two_stems: bool) -> list[str]:
-    command = [python, "-m", "demucs", "-n", DEMUCS_MODEL, "-o", str(folder)]
-    if two_stems:
-        command.append("--two-stems=vocals")
-    return command + [str(source)]
-
-
-def demucs_outputs(folder: Path, source: Path) -> list[Path]:
-    stems = folder / DEMUCS_MODEL / source.stem
-    return sorted(stems.glob("*.wav")) if stems.is_dir() else []
-
 
 BASIC_PITCH_CODE = "import sys; from basic_pitch.predict import main; sys.argv[0] = 'basic-pitch'; main()"
 

@@ -21,8 +21,8 @@ produces: >-
   sheets, .lrc lyrics, exercises; source files are never changed.
 limits: >-
   Pitch, key, tempo, chords and sections are signal-processing estimates and the voice type is indicative only (a
-  teacher decides); vocal-health advice is general, not a diagnosis. Stems and karaoke need Demucs and its model
-  (downloaded only with the user's OK), audio-to-MIDI Basic Pitch, engraving LilyPond or MuseScore, real-instrument
+  teacher decides); vocal-health advice is general, not a diagnosis. Stems and karaoke need the audio-separator environment and its models
+  on disk (never downloaded; weights' licence unclear: personal use), audio-to-MIDI Basic Pitch, engraving LilyPond or MuseScore, real-instrument
   sound FluidSynth with a SoundFont, sheet-music recognition Audiveris, each when installed.
 triggers:
   # Italian
@@ -319,7 +319,7 @@ TOOLS, never from memory or estimation. If a tool cannot compute something, say 
 6. Lyrics: `music_lyrics action=analyse` for syllables / metre (Italian metric syllables with synalepha) and rhyme
    schemes; `action=compare` for singable translations (match the syllables line by line, keep stressed syllables on
    strong beats). Write lyrics yourself only as suggestions; the counts come from the tool.
-7. Karaoke: `music_audio action=karaoke` (Demucs) for the backing track; `music_create action=lrc` for synced lyrics.
+7. Karaoke: `music_audio action=karaoke` (BS-RoFormer) for the backing track; `music_create action=lrc` for synced lyrics.
    Lyrics of published songs are copyrighted: use the user's own text or licensed sources, do not reproduce them.
 8. Choir parts: `create_score` with layout satb-2 / satb-4 and the parts as MIDI; the user's part can be rendered
    louder in a separate create_midi score.
@@ -369,7 +369,8 @@ from one REAL data point. `generate_music` uses no data and is never the tool fo
   reverb, limiter) and `action=master` for loudness: Spotify / YouTube / Tidal / Amazon -14 LUFS, Apple Music -16,
   Deezer -15, podcasts -16, broadcast EBU R128 -23 (published references: platforms change them). Report the
   measured before / after values; true peak stays under -1 dBTP.
-- Stems: `music_audio action=stems` (Demucs). Its model is never downloaded by CarlEgid: ask the user first.
+- Stems: `music_audio action=stems` (htdemucs). Models are never downloaded by CarlEgid; their weights' licence
+  is unclear (research-only training data): tell the user the stems are for personal, non-commercial use.
 - DJ basics: Camelot codes from `music_theory action=camelot`, BPM from `music_analyse`.
 - Library: `music_identify folder=` finds duplicates (nothing deleted: the user decides); `music_identify online=true`
   identifies a song through AcoustID only after the user's OK; `audio_file` edits tags into a copy.
@@ -378,5 +379,5 @@ from one REAL data point. `generate_music` uses no data and is never the tool fo
 - Rights and distribution (SIAE, distributors, platforms, royalty-free licences, sync licences for video): give the
   official sources (siae.it, the platform's help pages) and say the rules change; this is not legal advice.
 - Voice cloning (save_voice / speak_with_voice): ONLY the user's own voice or a person who consented.
-- Say which program computed what (e.g. "Rubber Band via ffmpeg", "CarlEgid YIN", "Demucs htdemucs") and what is
+- Say which program computed what (e.g. "Rubber Band via ffmpeg", "CarlEgid YIN", "htdemucs", "BS-RoFormer") and what is
   missing on this computer with its install command; never install anything.

@@ -419,6 +419,13 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"tracker module|modulo tracker|(?<!go)\.mod\b|\.xm\b|\.s3m\b|impulse tracker|fasttracker|protracker|"
      r"scream ?tracker|étiquettes? (id3|audio)|etiquetas? (id3|de audio)|теги (mp3|аудио)|音频标签|タグ編集",
      ("audio_file", "inspect_file")),
+    # Source separation (separate_audio): the voice / the instruments of a song taken apart (several languages)
+    (r"\b(separ|isol|estra|togli|rimuov|elimin|remov|extract|split|strip|sépar|extrai|supprim|aisl|quit|trenn|"
+     r"entfern|isolier)\w* (la |le |il |i |the |a |die |den )?(voc[ei]|parte vocale|cantato|batteria|vocals?|voice|"
+     r"singing|drums|voix|voz|stimme|gesang)\b|\bvocal remover|\bacapella\b|\ba cappella (version|track)|"
+     r"base (karaoke|strumentale)|versione strumentale|instrumental (version|track)|backing track|"
+     r"\b(audio|music|song|track) stems?\b|\b(in|into) stems\b|stem separation|separazione (delle )?(tracce|sorgenti)|"
+     r"source separation|\b(stimme|gesang) (trennen|isolieren|entfernen|extrahieren)", ("separate_audio",)),
     # Instruments: SoundFonts, SFZ, FluidSynth auditions
     (r"soundfont|sound font|\.sf[23]\b|\bsf[23] (file|font)|\.sfz\b|\bsfz\b|fluidsynth|banco di suoni|banque de sons",
      ("instrument", "inspect_file")),
@@ -520,7 +527,7 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "pec_mail", "pct_check", "word_revisions", "pdf_redaction_check", "science_db", "math", "edit_notebook",
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
-    "artifact_list", "sh3d_edit"})
+    "artifact_list", "sh3d_edit", "separate_audio"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [

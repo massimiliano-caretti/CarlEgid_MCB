@@ -92,3 +92,9 @@ class AudioSettings:
     audition_max_seconds: float = 20.0       # longest audition
     audition_sample_rate: int = 44100
     audition_timeout_s: float = 60           # time limit of a FluidSynth / ffmpeg run of an audition
+    # Source separation (the separate_audio tool, engine/tools/media/separation.py): python-audio-separator in its
+    # own environment, models already on disk (never downloaded). Model weights' licence unclear: personal use
+    separation_python: str = "~/miniforge3/envs/carlegid_media/bin/python"
+    separation_models_dir: str = ""          # holds BS-RoFormer-vocals/ and htdemucs/; "" = paths.models_dir
+    separation_device: str = "auto"          # auto = the GPU when it is free and has room, else the CPU | cpu | cuda
+    separation_timeout_s: float = 3600       # time limit of one separation (slow on a CPU)

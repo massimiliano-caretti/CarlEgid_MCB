@@ -130,6 +130,7 @@ Tokens: main / first rewrite / now. Lint: findings on main -> now.
 | generate_image | media (generation) | 282 / 348 / 258 | 2 -> 0 | - | description and property texts shortened |
 | generate_music | media (generation) | 194 / 296 / 194 | 2 -> 0 | - | description and property texts shortened; 2026-10-16: text-to-music, uses no data (sonification is music_create sonify) |
 | generate_video | media (generation) | 346 / 578 / 312 | 3 -> 0 | - | `audio` enum removed (aliases pass; run() refuses unknown modes); model named by comfyui.video_model |
+| separate_audio | media (separation) | - / - / 296 | 0 -> 0 | - | new 2026-12-08 (owner: a general tool, on, licence warning): vocals + instrumental (BS-RoFormer) or 4 stems (htdemucs) through audio-separator, GPU when free else CPU; keyword-only |
 | text_to_audio | media (generation) | 169 / 272 / 166 | 3 -> 0 | - | description and property texts shortened |
 | transcribe_audio | media (generation) | 168 / 292 / 167 | 1 -> 0 | - | description and property texts shortened |
 | convert_graphic | media (graphics) | 749 / 836 / 731 | 4 -> 0 | - | description and property texts shortened |

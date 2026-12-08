@@ -628,6 +628,10 @@
    "tokens": 206,
    "owner_ok": "2026-10-23 owner: CarlEgid may message him on his paired Telegram (keyword-only tool)"
   },
+  "separate_audio": {
+   "tokens": 296,
+   "owner_ok": "2026-12-08 owner: audio source separation as a GENERAL CarlEgid tool, active, with a visible licence warning (separate_audio: BS-RoFormer vocals, htdemucs 4 stems; keyword-only, joins default_tools)"
+  },
   "sh3d_edit": {
    "tokens": 270,
    "owner_ok": "2026-11-19 owner: CarlEgid edits Sweet Home 3D houses from the chat, always into a new copy (\"vorrei che carlegid potesse lavorarci dentro\"; 270 tokens approved: \"Approvo\"); keyword-only"
@@ -743,8 +747,8 @@
  },
  "sets": {
   "default_tools": {
-   "tokens": 48348,
-   "owner_ok": "2026-11-15 owner: Artifacts ('Artefatti', docs/ARTIFACTS.md §6): all five artifact tools approved explicitly (\"Sì, approvo tutti\"); keyword-only: the five tools join default_tools()"
+   "tokens": 49557,
+   "owner_ok": "2026-12-08 owner: audio source separation as a GENERAL CarlEgid tool, active, with a visible licence warning (separate_audio: BS-RoFormer vocals, htdemucs 4 stems; keyword-only, joins default_tools)"
   },
   "domain:academic": {
    "tokens": 8369,

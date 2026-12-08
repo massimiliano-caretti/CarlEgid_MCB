@@ -32,7 +32,7 @@ class MusicSettings:
     max_analysis_s: float = 900              # longest part of a recording analysed (pitch, voice, key / tempo)
     loudness_target_lufs: float = -14.0      # mastering target when no platform / value is given (streaming default)
     process_timeout_s: float = 900           # time limit of one ffmpeg / Basic Pitch run
-    stems_timeout_s: float = 3600            # time limit of one Demucs run (CPU separation is slow)
+    stems_timeout_s: float = 3600            # time limit of one stems / karaoke separation (slow on a CPU)
     acoustid_lookup: bool = True             # music_identify may ask AcoustID online (always with the user's OK first)
 
 

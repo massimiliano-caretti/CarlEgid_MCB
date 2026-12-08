@@ -9,8 +9,10 @@ The Media studio's catalogue (UNS-11): each page action names the chat tool it c
                            (the tool's own default), and the tool's strict argument check validates the rest
   Operation.files          page file field -> path argument: a file id of the studio chat becomes its path there
   Operation.gpu            "" CPU only | GENERATION (ComfyUI: waits for the chat turns in progress, then the tool holds
-                           GpuCoordinator.exclusive) | SHARED (Demucs, the cloned voice: waits for the chat turns,
-                           then shared GPU use) | RECOGNITION (speech recognition: shared use when it runs on CUDA)
+                           GpuCoordinator.exclusive) | SHARED (the cloned voice: waits for the chat turns, then
+                           shared GPU use) | RECOGNITION (speech recognition: shared use when it runs on CUDA);
+                           separate_audio picks the GPU or the CPU and holds its own slot
+                           (engine/tools/media/separation.py)
   Operation.needs          what readiness.py checks before the page offers it
 
 arguments(operation, args, paths) builds the tool's arguments; ValueError names the field a person must fix.
@@ -82,10 +84,10 @@ OPERATIONS: dict[str, Operation] = {op.id: op for op in (
               files={"file": "path"}),
     Operation("waveform", AUDIO, "audio_file", fixed={"action": "waveform"}, files={"file": "path"}),
     Operation("spectrogram", AUDIO, "audio_file", fixed={"action": "spectrogram"}, files={"file": "path"}),
-    Operation("separate_stems", AUDIO, "music_audio", agent="music", fixed={"action": "stems"},
-              files={"file": "path"}, gpu=SHARED),
-    Operation("separate_karaoke", AUDIO, "music_audio", agent="music", fixed={"action": "karaoke"},
-              files={"file": "path"}, gpu=SHARED),
+    Operation("separate_stems", AUDIO, "separate_audio", fixed={"mode": "stems"}, fields=_same("quality"),
+              files={"file": "file"}, needs=("separation_stems",)),
+    Operation("separate_karaoke", AUDIO, "separate_audio", fixed={"mode": "vocals"}, fields=_same("quality"),
+              files={"file": "file"}, needs=("separation_vocals",)),
     Operation("convert", AUDIO, "audio_file", fixed={"action": "convert"},
               fields={"format": ("format", TEXT), "bitrate_kbps": ("bitrate_kbps", INT),
                       "sample_rate": ("sample_rate", INT), "channels": ("channels", INT),

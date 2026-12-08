@@ -15,6 +15,6 @@ synthesises, transcribes, separates or translates by itself.
     jobs.py         the running actions in memory: state, the tool's own status lines, results; one asyncio task
                     each, stopped on request; listeners woken for the page's event stream
     runner.py       one action: the GPU admission (generations wait for the chat turns in progress, then the tool
-                    takes the coordinator; Demucs and the cloned voice share it; recognition on CUDA shares it), the
+                    takes the coordinator; the cloned voice shares it; recognition on CUDA shares it), the
                     temporary chat's scope, invoke_tool, the produced files registered in the chat
 """

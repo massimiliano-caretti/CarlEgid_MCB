@@ -1,6 +1,6 @@
 """
 Tools of the "music" domain agent (engine/domains/arts/music/agent.py): every note, key, tempo, cent and LUFS value
-is computed by engine/domains/arts/music (numpy) or by a free program (ffmpeg / Rubber Band, Demucs, Basic Pitch, fpcalc), never
+is computed by engine/domains/arts/music (numpy) or by a free program (ffmpeg / Rubber Band, audio-separator, Basic Pitch, fpcalc), never
 written by the model.
 
   music_theory      scales, chords, intervals, diatonic chords, key of a progression, chord transposition, Camelot,
@@ -16,7 +16,7 @@ written by the model.
                     transposed MIDI files / scores (MusicXML), data sonification (real data mapped to notes): new
                     files in the outputs folder
   music_audio       practice tracks (slower, another key, loops), mastering to a platform's loudness, clean-up / mix
-                    chains, stems and karaoke backing tracks (Demucs), audio -> MIDI (Basic Pitch)
+                    chains, stems and karaoke backing tracks (separate_audio's core), audio -> MIDI (Basic Pitch)
   music_identify    Chromaprint fingerprints: duplicates offline; AcoustID / MusicBrainz online only with consent
 
 Reads never change the source; writes go to the chat's outputs folder with names that replace nothing; programs run

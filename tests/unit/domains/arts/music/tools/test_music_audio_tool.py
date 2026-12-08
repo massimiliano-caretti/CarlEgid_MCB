@@ -1,12 +1,13 @@
 """
 L5.3c - the music_audio tool (engine/domains/arts/music/tools/audio.py) with the external programs faked (ffmpeg,
-Demucs and Basic Pitch never start; the fake writes the files they would write):
+the separation helper and Basic Pitch never start; the fake writes the files they would write):
 
   - practice: the output name per option, the format chosen, the ffmpeg engine reported; ffmpeg missing / failing
     (its own empty output removed);
   - master: two-pass loudness, a platform target, the note when the target is not reached;
   - process: the filter chain with and without a loudness target;
-  - stems / karaoke: the Demucs model required on disk, the stems listed, the backing track; Demucs failing;
+  - stems / karaoke: separate_audio's core (engine/tools/media/separation.py): its environment and models required
+    on disk, htdemucs stems / BS-RoFormer backing track listed, a failure removing the new folder;
   - to_midi: the transcribed MIDI summarised; Basic Pitch failing; an unknown action; the agent's Python.
 """
 
@@ -20,7 +21,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.core.settings import MusicSettings
+from engine.core.settings import AudioSettings, MusicSettings
 from engine.domains.arts.music import MusicError, practice
 from engine.domains.arts.music.tools import audio
 from engine.domains.arts.music.tools import common
@@ -43,11 +44,15 @@ class Programs:
             measured_file = Path(command[command.index("-i") + 1])
             values = dict(MEASURED, input_i=self.after_lufs) if measured_file.parent.name == "outputs" else MEASURED
             stderr = "frame info\n" + json.dumps(values)
-        elif "demucs" in command and self.write:
-            folder = Path(command[command.index("-o") + 1]) / practice.DEMUCS_MODEL / Path(command[-1]).stem
-            folder.mkdir(parents=True)
-            for stem in (("vocals", "no_vocals") if "--two-stems=vocals" in command else ("drums", "bass")):
-                (folder / f"{stem}.wav").write_bytes(b"RIFF")
+        elif command[1].endswith("audio_separation.py"):
+            folder, mode, stem = Path(command[3]), command[4], command[-1]
+            names = ("vocals", "instrumental") if mode == "vocals" else ("vocals", "drums", "bass", "other")
+            files = [folder / f"{stem}_{name}.wav" for name in names] if self.write else []
+            for path in files:
+                path.write_bytes(b"RIFF")
+            result = {"ok": True, "files": [str(f) for f in files]} if self.write else {"ok": False, "error": stderr}
+            return subprocess.CompletedProcess(command, self.returncode, stdout="@@RESULT " + json.dumps(result),
+                                               stderr=stderr)
         elif "-c" in command and self.write:                             # Basic Pitch
             _midi(Path(command[-2]) / "song_basic_pitch.mid")
         elif self.write:
@@ -72,7 +77,12 @@ def song(tmp_path):
 
 @pytest.fixture
 def context(tmp_path, monkeypatch):
-    settings = SimpleNamespace(music=MusicSettings(), agent=SimpleNamespace(python_executable="/opt/py/bin/python"))
+    python = tmp_path / "media_env" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    settings = SimpleNamespace(music=MusicSettings(), agent=SimpleNamespace(python_executable="/opt/py/bin/python"),
+                               audio=AudioSettings(separation_python=str(python),
+                                                   separation_models_dir=str(tmp_path / "models")))
     monkeypatch.setattr(audio, "_path", lambda arguments, context: Path(arguments["path"]))
     for module in (audio, common):
         monkeypatch.setattr(module, "_ffmpeg", lambda context: "/usr/bin/ffmpeg", raising=False)
@@ -163,32 +173,42 @@ def test_process_refuses_filters_the_ffmpeg_build_lacks(monkeypatch, context, so
     assert not result.ok and "lacks the filter(s): highpass" in result.output
 
 
-def test_stems_need_the_model_on_disk(monkeypatch, context, song, tmp_path):
-    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
+def _models(root: Path) -> None:
+    for name in ("BS-RoFormer-vocals/model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+                 "BS-RoFormer-vocals/model_bs_roformer_ep_317_sdr_12.9755.yaml",
+                 "htdemucs/htdemucs.yaml", "htdemucs/955717e8-8726e21a.th"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(b"weights")
+
+
+def test_stems_need_the_environment_and_the_models_on_disk(monkeypatch, context, song, tmp_path):
     fake = programs(monkeypatch)
     refused = run({"action": "stems", "path": str(song)}, context)
-    assert not refused.ok and "never downloads" in refused.output and "/opt/py/bin/python -m demucs" in refused.output
+    assert not refused.ok and "never downloads" in refused.output and "htdemucs.yaml" in refused.output
     assert fake.commands == []
-    monkeypatch.setattr(audio, "_require", lambda context, keys: "Demucs is not installed: ask the user")
-    assert "not installed" in run({"action": "karaoke", "path": str(song)}, context).output
+    _models(tmp_path / "models")
+    context.services.settings.audio.separation_python = str(tmp_path / "nowhere" / "python")
+    missing = run({"action": "karaoke", "path": str(song)}, context)
+    assert not missing.ok and "environment is not installed" in missing.output and fake.commands == []
 
 
-def test_stems_and_karaoke(monkeypatch, context, song, tmp_path):
-    checkpoints = tmp_path / "torch" / "hub" / "checkpoints"
-    checkpoints.mkdir(parents=True)
-    (checkpoints / practice.DEMUCS_SIGNATURE).write_bytes(b"weights")
-    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
+def test_stems_and_karaoke_run_the_separation_core(monkeypatch, context, song, tmp_path):
+    _models(tmp_path / "models")
     fake = programs(monkeypatch)
     stems = json.loads(run({"action": "stems", "path": str(song)}, context).output)
-    assert set(stems["stems"]) == {"bass", "drums"} and "backing_track" not in stems
-    assert Path(stems["folder"]).name == "Song_stems" and fake.commands[0][:3] == ["/opt/py/bin/python", "-m", "demucs"]
+    assert set(stems["stems"]) == {"vocals", "drums", "bass", "other"} and "backing_track" not in stems
+    assert Path(stems["folder"]).name == "Song_stems" and stems["model"].startswith("htdemucs")
+    command = fake.commands[0]
+    assert command[1].endswith("audio_separation.py") and command[4] == "stems" and command[6:8] == ["cpu", "fast"]
+    assert "licence unclear" in stems["licence"]
     karaoke = run({"action": "karaoke", "path": str(song)}, context)
     data = json.loads(karaoke.output)
-    assert Path(data["backing_track"]).name == "no_vocals.wav" and "lrc" in data["next"]
-    assert len(karaoke.files) == 2
+    assert Path(data["backing_track"]).name == "Song_instrumental.wav" and "lrc" in data["next"]
+    assert len(karaoke.files) == 2 and fake.commands[1][4] == "vocals" and "BS-RoFormer" in data["model"]
     programs(monkeypatch, returncode=1, write=False, stderr="out of memory")
     failed = run({"action": "stems", "path": str(song)}, context)
-    assert not failed.ok and failed.output == "ERROR: Demucs failed: out of memory"
+    assert not failed.ok and failed.output == "ERROR: the separation failed: out of memory"
+    assert not (song.parent / "ws" / "outputs" / "Song_stems_2").exists()      # the failed run's folder is gone
 
 
 def test_to_midi(monkeypatch, context, song):

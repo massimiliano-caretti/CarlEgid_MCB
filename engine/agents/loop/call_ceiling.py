@@ -38,7 +38,7 @@ LONG_BY_NATURE = frozenset({
     # generators and media work
     "generate_video", "extend_video", "generate_music", "add_audio_to_video", "analyze_video", "transcribe_audio",
     "music_create", "music_audio", "text_to_audio", "speak_with_voice", "upscale_image", "graphics_batch",
-    "ocr_document",
+    "ocr_document", "separate_audio",
     # training, builds, benches
     "ml_train", "finetune_run", "carlegid_train_lora", "elx_bench", "elx_build", "academic_build", "compile_latex",
     # installs, downloads, syncs, scans

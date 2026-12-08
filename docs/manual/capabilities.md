@@ -62,6 +62,7 @@ Read this paragraph aloud.            Transcribe meeting.m4a with timestamps.
 | `generate_video`, `extend_video`, `add_audio_to_video` | text / image to video | ComfyUI (default Wan 2.2 TI2V 5B) |
 | `generate_music` | music with or without lyrics | ComfyUI (ACE-Step) |
 | `text_to_audio`, `transcribe_audio` | speech synthesis, speech to text | Piper / Kokoro; faster-whisper |
+| `separate_audio` | a song split into vocals + instrumental, or vocals / drums / bass / other (weights' licence unclear: personal use) | audio-separator (BS-RoFormer, htdemucs) |
 | `save_voice`, `speak_with_voice` | a custom voice from a sample | Chatterbox (optional environment); asks you to declare consent |
 | `ocr_document` | text from scans | a vision model or RapidOCR |
 

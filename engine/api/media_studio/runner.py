@@ -8,8 +8,9 @@ the studio chat.
         1. the network user's heavy-job slot (engine/api/network_limits.py), or the speech slot for recognition
         2. the GPU admission of engine/api/compat/gpu_admission.py: a generation first waits for the chat turns in
            progress (then the tool queues on GpuCoordinator.exclusive, unloading the language models as in a chat);
-           Demucs and the cloned voice wait for them too and then hold shared GPU use; recognition on CUDA holds
-           shared use. A person's answer is never evicted by the studio
+           the cloned voice waits for them too and then holds shared GPU use; recognition on CUDA holds shared
+           use; separate_audio takes the GPU itself only when it is free (else the CPU). A person's answer is never
+           evicted by the studio
         3. a temporary studio chat's scope (engine/storage/temporary_chat: its writes stay in its folder)
         4. invoke_tool(..., ORIGIN_API): the page's click is the consent, as for the Training page
         5. the produced files registered in the chat; the text without this computer's folders
