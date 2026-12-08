@@ -1,14 +1,15 @@
 """
 Response contracts of Settings > Models and engines (engine/api/routes/system/models_engines.py, the rows of
 engine/api/models_engines.py): one row per task with its model, its engine, the choices the page may change and the
-state (installed / in use / measured; None = not known without a probe).
+state (installed / in use / measured; None = not known without a probe), and the coding model the coding bench
+measured better on this computer.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from engine.api.contracts import Contract
+from engine.api.contracts import Contract, Number
 
 
 class TaskChoice(Contract):
@@ -36,10 +37,48 @@ class TaskRow(Contract):
     available: bool             # False: the feature is not part of this profile
 
 
+class CodingBenchSide(Contract):
+    """One model's coding bench run on this computer, counted on the tasks both runs graded."""
+    model: str
+    run: str                    # the bench run (data/bench/runs/<run>)
+    label: str
+    measured_at: str            # the run's day (YYYY-MM-DD)
+    tasks: int
+    passed: int
+    false_done: int             # claimed done, hidden tests failed
+    median_s: Number            # median seconds per task
+    peak_vram_mb: int | None    # the machine's peaks during the run (other programs included)
+    peak_ram_mb: int | None
+
+
+class CodingModelFit(Contract):
+    where: str                  # gpu | split | cpu | "" (not estimated: the run on this computer is the evidence)
+    needed_mb: int              # the memory planner's weights + KV cache of the coding context (0 = not estimated)
+    gpu_mb: int
+    ram_mb: int                 # the RAM the planner leaves usable
+
+
+class CodingModelProposal(Contract):
+    """A coding model the coding bench measured on this computer that clearly beats router.agent_model
+    (engine/api/coding_model_proposal.py): nothing changes until the owner accepts it."""
+    id: str
+    key: str                    # router.agent_model: what accepting writes
+    model: str                  # the proposed model (its installed name)
+    suite: str                  # v2
+    tasks: int                  # the tasks both runs graded
+    only_candidate: int         # passed by the proposed model only
+    only_current: int           # passed by the current model only
+    p_value: Number             # one-sided exact McNemar test on those tasks
+    current: CodingBenchSide
+    candidate: CodingBenchSide
+    fit: CodingModelFit
+
+
 class ModelsAndEngines(Contract):
     selector: bool              # engines.selector
     calibrated: bool            # "auto" reads a calibration of this machine
     tasks: list[TaskRow]
+    coding_proposal: CodingModelProposal | None = None
 
 
 class ModelsAndEnginesChanged(ModelsAndEngines):
