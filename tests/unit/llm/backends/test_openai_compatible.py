@@ -136,7 +136,8 @@ def test_payload_has_only_openai_fields_and_extends_the_previous_request():
     assert first["model"] == "coder-x" and first["stream"] and first["stream_options"] == {"include_usage": True}
     assert {k: first[k] for k in ("temperature", "top_p", "max_tokens")} == {"temperature": 0.5, "top_p": 0.8,
                                                                                "max_tokens": 512}
-    for absent in ("num_ctx", "top_k", "repeat_penalty", "cache_prompt", "chat_template_kwargs", "options", "think"):
+    for absent in ("num_ctx", "top_k", "repeat_penalty", "cache_prompt", "chat_template_kwargs", "options", "think",
+                   "reasoning_effort", "enable_thinking"):         # a remote provider: no reasoning field
         assert absent not in first
     assert first["tools"][0]["function"]["name"] == "read_file"
     # prompt-cache contract: the second request is the first one plus new messages, byte for byte

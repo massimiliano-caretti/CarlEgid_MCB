@@ -199,6 +199,11 @@ the automatic router and never offered to users connected from the network; a co
 sending, because nothing leaves this computer. A chat with a missing or stopped server ends with the error; it never
 falls back to another model.
 
+Reasoning: its models think when CarlEgid would let an Ollama model think (the effort, adaptive thinking in coding
+turns). colibrì reasons only when asked, so a request that thinks carries `reasoning_effort` from the turn's effort
+(Low `low`, Medium `medium`, High and Max `high`) and a request that does not carries `enable_thinking: false` (the
+lowest effort on the families that cannot switch reasoning off). The reasoning comes back apart from the answer.
+
 The GPU: colibrì loads and holds its model in the GPU and RAM itself, and CarlEgid cannot see or unload it. While a
 colibrì answer runs, an image / video / music generation waits for it (the GPU coordinator's shared use), a
 fine-tuning run is asked to pause and an idle llama-server of another model is stopped at the start of the turn. What
@@ -250,6 +255,11 @@ it until it stops, whether it answers or not. On the 8 GB card it cannot share t
 model: one of them fails to load or runs out of memory. Start vLLM for a vLLM chat and stop it before using the other
 models (an image / video / music generation still waits for a vLLM answer to end, but it cannot free vLLM's memory).
 A chat with a stopped server ends with the error (it names `vllm serve`); it never falls back to another model.
+
+Reasoning: as with colibrì, its models think when CarlEgid would let an Ollama model think. Each request that decides
+it carries `chat_template_kwargs: {"enable_thinking": true | false}` (a template without that switch ignores it; Qwen3
+thinks by default); no `reasoning_effort` is sent. Serve the model with its Hugging Face tokenizer: vLLM's Mistral
+tokenizer mode (`--tokenizer-mode mistral`) refuses `chat_template_kwargs`.
 
 ### Fine-tuning with the OpenAI API (`/v1/files`, `/v1/fine_tuning/jobs`)
 

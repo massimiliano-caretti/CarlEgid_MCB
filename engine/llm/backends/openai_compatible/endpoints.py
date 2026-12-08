@@ -21,6 +21,10 @@ SEPARATOR = "@"
 ENDPOINT_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 OPENAI, ANTHROPIC = "openai", "anthropic"   # wire formats
 PROVIDERS = (OPENAI, ANTHROPIC)
+# How an endpoint takes the turn's reasoning choice (the request's `think` flag and the turn's effort: wire.py
+# reasoning_fields). Only the servers on this computer have one (local_server.py SERVERS); the others get no field
+EFFORT_FIELD = "effort_field"             # colibrì: `reasoning_effort` low / medium / high on, `enable_thinking` off
+TEMPLATE_SWITCH = "template_switch"       # vLLM: `chat_template_kwargs.enable_thinking` on / off
 
 
 @dataclass
@@ -41,6 +45,8 @@ class Endpoint:
     local_gpu: bool = False               # a server on THIS computer holding its own GPU / RAM (local_server.py): its
                                           # address is fixed (loopback only) and nothing leaves the computer
     api_key_env: str = ""                 # local_gpu: the environment variable with its key ("" = the secret store)
+    reasoning: str = ""                   # local_gpu: how it takes the turn's reasoning choice (EFFORT_FIELD,
+                                          # TEMPLATE_SWITCH); "" = nothing sent, the server's own default
 
 
 def endpoints(section: Any) -> dict[str, Endpoint]:
@@ -65,7 +71,7 @@ def own_endpoints(section: Any) -> dict[str, Endpoint]:
     """remote_models.endpoints ({} when remote_models.enabled is off)."""
     if section is None or not getattr(section, "enabled", False):
         return {}
-    known = {item.name for item in fields(Endpoint)} - {"name", "owner_only", "local_gpu", "api_key_env"}
+    known = {item.name for item in fields(Endpoint)} - {"name", "owner_only", "local_gpu", "api_key_env", "reasoning"}
     found: dict[str, Endpoint] = {}
     for name, values in (getattr(section, "endpoints", None) or {}).items():
         name = str(name)
@@ -98,5 +104,5 @@ def split_name(name: str) -> tuple[str, str] | None:
     return model, endpoint
 
 
-__all__ = ["ANTHROPIC", "ENDPOINT_NAME", "Endpoint", "OPENAI", "PROVIDER", "PROVIDERS", "REMOTE_SOURCE", "SEPARATOR",
-           "endpoints", "model_name", "own_endpoints", "split_name"]
+__all__ = ["ANTHROPIC", "EFFORT_FIELD", "ENDPOINT_NAME", "Endpoint", "OPENAI", "PROVIDER", "PROVIDERS", "REMOTE_SOURCE",
+           "SEPARATOR", "TEMPLATE_SWITCH", "endpoints", "model_name", "own_endpoints", "split_name"]

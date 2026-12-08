@@ -89,13 +89,13 @@ def ensure_backend(services: ModelAccess, *, transport: Any = None):
         backend.reload(services.settings.remote_models)
         services.models.sync_extra()
         return backend
-    from engine.agents.loop.remote_gate import attach_settings, before_send
+    from engine.agents.loop.remote_gate import attach_settings, before_send, turn_effort
     from engine.integrations.remote_model_secrets import reader
     from engine.llm.backends.openai_compatible.backend import attach_remote_models
 
     attach_settings(services.settings)
     backend = attach_remote_models(services, credentials=reader(services.settings), gate=before_send,
-                                   transport=transport)
+                                   effort=turn_effort, transport=transport)
     services.remote_models = backend
     if services.residency is not None:
         services.residency.remote = backend             # a remote model takes no memory here

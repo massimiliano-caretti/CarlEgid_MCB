@@ -239,13 +239,13 @@ class MlxBackend(OpenAICompatibleBackend):
             self.server.busy -= 1
             self.server.touch()
 
-    async def _prepared(self, model, messages, tools, options, *, stream, format):
+    async def _prepared(self, model, messages, tools, options, *, stream, format, think=None):
         found = self.folders.get(model)
         if found is None:
             from engine.llm.backends.openai_compatible import errors
             raise errors.from_status(ENDPOINT, model, 404, "")
         await self.server.ensure(found["path"])
-        return await super()._prepared(model, messages, tools, options, stream=stream, format=format)
+        return await super()._prepared(model, messages, tools, options, stream=stream, format=format, think=think)
 
 
 def _context_of(path: str) -> int:
