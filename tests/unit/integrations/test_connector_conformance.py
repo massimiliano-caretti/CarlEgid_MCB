@@ -563,7 +563,7 @@ SHUTDOWN_STEPS = {
     "Avatar instance": "avatar_instance",
     "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None,
     "Julia sessions": None, "terminals": None, "browser sessions": None, "language servers": None,
-    "llama.cpp server": None, "steering worker": None, "Ollama client": None, "memory files": None, "database": None,
+    "llama.cpp server": None, "colibrì / vLLM": None, "steering worker": None, "Ollama client": None, "memory files": None, "database": None,
 }
 SYSTEM_JOBS = {
     "Pull request reviews": "forge_watch",
