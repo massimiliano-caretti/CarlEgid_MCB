@@ -185,6 +185,20 @@ async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | 
     await step("colibrì / vLLM", method(getattr(services, "engines", None), "shutdown"))   # only those CarlEgid started
     await step("llama.cpp server", method(services.llamacpp, "shutdown"))  # optional llama.cpp server (only if CarlEgid started one)
     await step("reranker server", method(getattr(services, "knowledge", None), "shutdown_reranker"))   # if started
+
+    def stop_helper_workers() -> None:
+        """The Parakeet and Granite-Docling workers, when one was started: ended with a request in progress too (a
+        page on the CPU takes minutes), so the thread waiting for the answer returns and no helper works on after
+        the engine. Nothing is imported for a worker that was never used."""
+        import sys
+        end = method(getattr(services, "stt", None), "shutdown_parakeet")
+        if end is not None:
+            end()
+        granite = sys.modules.get("engine.knowledge.granite_docling")
+        if granite is not None:
+            granite.stop_workers()
+
+    await step("helper workers", stop_helper_workers)
     await step("steering worker", method(services.steering, "shutdown"))   # optional steering worker (only if a steered model was used)
     await step("Ollama client", method(services.ollama, "aclose"))            # pooled HTTP connections to Ollama
     await step("memory files", method(services.long_term_memory, "flush_mirror"))   # files still waiting for their debounced write

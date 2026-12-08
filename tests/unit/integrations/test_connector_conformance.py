@@ -563,7 +563,7 @@ SHUTDOWN_STEPS = {
     "Avatar instance": "avatar_instance",
     "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None,
     "Julia sessions": None, "terminals": None, "browser sessions": None, "language servers": None,
-    "llama.cpp server": None, "colibrì / vLLM": None, "reranker server": None,
+    "llama.cpp server": None, "colibrì / vLLM": None, "reranker server": None, "helper workers": None,
     "steering worker": None, "Ollama client": None, "memory files": None, "database": None,
 }
 SYSTEM_JOBS = {

@@ -226,6 +226,7 @@ class SpeechToText:
         self._parakeet: parakeet_worker.ParakeetWorker | None = None
         self._parakeet_failures = 0
         self._parakeet_warned: set[str] = set()      # what was already logged as a warning (once each)
+        self._stopping = False                       # the engine's stop ended the worker: no faster-whisper run after
 
     # -- models ---------------------------------------------------------------------------------------------------
 
@@ -281,6 +282,12 @@ class SpeechToText:
     def release_parakeet(self) -> int:
         """Stops the Parakeet worker unless it is transcribing (Settings > release)."""
         return self._parakeet.release() if self._parakeet is not None else 0
+
+    def shutdown_parakeet(self) -> int:
+        """Ends the Parakeet worker with the engine, a transcription in progress included (engine/app/main.py); that
+        transcription fails then, it is not read again by faster-whisper."""
+        self._stopping = True
+        return self._parakeet.kill() if self._parakeet is not None else 0
 
     def _run_parakeet(self, samples: np.ndarray, quality: str) -> list:
         started = time.monotonic()
@@ -476,6 +483,8 @@ class SpeechToText:
             try:
                 return self._run_parakeet(samples, quality)
             except _parakeet().ParakeetError as exc:
+                if self._stopping:
+                    raise
                 self._parakeet_failed(exc)
             processes.check_cancelled()                     # stopped meanwhile: no second run with faster-whisper
             if quality == ACCURATE and not self._whisper_accurate_available():

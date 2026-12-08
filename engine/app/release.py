@@ -13,6 +13,7 @@ the profile runs. "Release" frees only what is idle now; each component's own id
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from engine.core.features import active
@@ -54,8 +55,9 @@ def build_registry(services: IdleComponents) -> ReleaseRegistry:
         registry.register(_accurate_speech(services.stt))
         stt, tts = services.stt, getattr(services, "tts", None)
         registry.register(Releasable("Fast speech model", "voice", lambda: int(stt._model is not None), stt.release_fast))
-        if hasattr(stt, "release_parakeet"):
-            registry.register(Releasable("Parakeet speech worker", "voice", stt.parakeet_running, stt.release_parakeet))
+        if hasattr(stt, "release_parakeet"):          # in a thread: stopping it waits for its program to end
+            registry.register(Releasable("Parakeet speech worker", "voice", stt.parakeet_running,
+                                         lambda: asyncio.to_thread(stt.release_parakeet)))
         if tts is not None:
             registry.register(Releasable("Speech voices", "voice", lambda: sorted(tts._voices), tts.release_voices))
         registry.register(_cloned_voice())

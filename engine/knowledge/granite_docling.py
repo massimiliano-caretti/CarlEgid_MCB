@@ -4,7 +4,8 @@ default (knowledge.granite_docling). A page image becomes Markdown with its tabl
 
 The model runs in the "carlegid_media" environment (transformers >= 5.23, docling-core: requirements/media.txt)
 through engine/sandbox/helpers/granite_docling.py: one worker kept loaded while pages arrive and stopped after
-IDLE_S without one; the engine never imports torch for it. It uses the GPU when GPU_MIN_FREE_MB of VRAM are free
+IDLE_S without one (a start that failed is not tried again for START_RETRY_S: the usual reader meanwhile); the
+engine never imports torch for it. It uses the GPU when GPU_MIN_FREE_MB of VRAM are free
 when it starts (the chat model keeps its memory), else the CPU (knowledge.granite_docling_device).
 
 Two users, both behind the same switch, both falling back to today's path on any failure (logged once):
@@ -37,6 +38,8 @@ MODEL_FOLDER = "granite-docling-v2-500m"
 RESULT_PREFIX = "@@RESULT "
 GPU_MIN_FREE_MB = 3000             # weights in bf16 (~1.1 GB) + the vision tiles and the KV cache of a dense page
 START_TIMEOUT_S = 300.0
+START_RETRY_S = 600.0              # a worker that could not start is not started again for this long: the PDF
+                                   # extractor asks it for every PDF with a poor page, each start costs seconds
 PAGE_TIMEOUT_S = {"cuda": 180.0, "cpu": 1800.0}    # a dense page on a busy CPU takes minutes
 IDLE_S = 300.0
 DEVICES = ("auto", "cpu", "cuda")
@@ -133,6 +136,7 @@ class GraniteDoclingWorker:
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
         self._missing: str | None = None
+        self._start_failed: tuple[float, str] | None = None     # (when, why) of a start that failed (START_RETRY_S)
 
     def missing(self) -> str:
         """"" when the worker can start here, else why not (checked once: the import check takes seconds)."""
@@ -180,6 +184,8 @@ class GraniteDoclingWorker:
     def _ensure_started(self) -> None:
         if self._process and self._process.poll() is None:
             return
+        if self._start_failed and time.monotonic() - self._start_failed[0] < START_RETRY_S:
+            raise GraniteDoclingError(self._start_failed[1])     # it could not start a moment ago: not tried again yet
         self.device = pick_device(self._device_setting)
         logger.info("Starting the Granite-Docling worker (%s)", self.device)
         from engine.core.temporary_scope import outside
@@ -188,10 +194,15 @@ class GraniteDoclingWorker:
                 [str(self._python), str(self._helper), "--serve", self.device, str(self._model),
                  str(self.max_new_tokens)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1)
-        ready = self._read_result(START_TIMEOUT_S)
-        if not ready.get("ready"):
-            self._stop()
-            raise GraniteDoclingError(ready.get("error") or "the Granite-Docling worker did not start")
+        try:
+            ready = self._read_result(START_TIMEOUT_S)
+            if not ready.get("ready"):
+                self._stop()
+                raise GraniteDoclingError(ready.get("error") or "the Granite-Docling worker did not start")
+        except GraniteDoclingError as exc:
+            self._start_failed = (time.monotonic(), str(exc))
+            raise
+        self._start_failed = None
         self.device = str(ready.get("device") or self.device)
 
     def _read_result(self, timeout: float) -> dict:
@@ -228,6 +239,16 @@ class GraniteDoclingWorker:
         with self._lock:
             self._stop()
 
+    def kill(self) -> int:
+        """Ends the worker now, a page in progress included (the engine is stopping): no lock is taken (the thread
+        reading the page holds it); that thread reads the end of the stream and raises GraniteDoclingError. 1 when
+        it was running."""
+        process = self._process
+        if process is None or process.poll() is not None:
+            return 0
+        process.kill()
+        return 1
+
     def _stop(self) -> None:
         process, self._process = self._process, None
         if process and process.poll() is None:
@@ -260,5 +281,12 @@ def worker_for(settings: Any = None) -> GraniteDoclingWorker | None:
     return worker
 
 
+def stop_workers() -> int:
+    """Ends every worker with the engine (engine/app/main.py), a page in progress included; how many were running."""
+    with _WORKERS_LOCK:
+        workers = list(_WORKERS.values())
+    return sum(worker.kill() for worker in workers)
+
+
 __all__ = ["GraniteDoclingError", "GraniteDoclingWorker", "HELPER", "NAME", "enabled", "log_once", "model_path",
-           "pick_device", "python_path", "worker_for"]
+           "pick_device", "python_path", "stop_workers", "worker_for"]

@@ -183,9 +183,12 @@ def _load_pdf_granite(path: Path, document: LoadedDocument, every: bool) -> Load
     """
     The pypdf reading with pages read again by Granite-Docling: every page (`every`), else only those whose text
     layer is absent or poor; at most knowledge.ocr_max_pages. None when it read no page (cannot run: logged once).
+    A stopped chat turn or a cancelled indexing (both read this PDF in a thread, inside a ProcessScope) ends the
+    reading at the next page (ProcessCancelled): the pages left, minutes each on the CPU, are not read for nobody.
     """
     import tempfile
 
+    from engine.core.platform import processes
     from engine.knowledge import granite_docling
 
     by_page = {_page_number(section): section for section in document.sections}
@@ -199,6 +202,7 @@ def _load_pdf_granite(path: Path, document: LoadedDocument, every: bool) -> Load
     read: dict[int, str] = {}
     with tempfile.TemporaryDirectory(prefix="carlegid-granite-") as folder:
         for page in wanted:
+            processes.check_cancelled()
             image = render_page_png(path, page)
             if image is None:
                 granite_docling.log_once("pdftoppm could not render the pages in its sandbox")

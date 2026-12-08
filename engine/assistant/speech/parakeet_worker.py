@@ -216,6 +216,16 @@ class ParakeetWorker:
         with self._lock:
             self._stop()
 
+    def kill(self) -> int:
+        """Ends the worker now, a transcription in progress included (the engine is stopping): no lock is taken (the
+        transcribing thread holds it); that thread reads the end of the stream and raises ParakeetError. 1 when it
+        was running."""
+        process = self._process
+        if process is None or process.poll() is not None:
+            return 0
+        process.kill()
+        return 1
+
     def _stop(self) -> None:
         process, self._process = self._process, None
         self.device = ""
