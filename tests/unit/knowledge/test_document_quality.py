@@ -398,7 +398,8 @@ def test_search_tool_shows_subquestions_neighbours_and_proposes_a_reranker(servi
     assert "No relevant excerpt found with these filters." in run(tool.run({"query": "boiler", "name": "nowhere"}, context)).output
     proposals = user_action_store(services).list(None, status=PROPOSED)
     assert len(proposals) == 1 and proposals[0]["title"] == "Install a reranker for better document answers"
-    assert "pip install sentence-transformers" in proposals[0]["command"] and "reads the question and each excerpt" in proposals[0]["details"]
+    assert "huggingface-cli download ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF" in proposals[0]["command"]
+    assert "reads the question and each excerpt" in proposals[0]["details"]
     run(tool.run({"query": "garden shed roof"}, context))
     assert len(user_action_store(services).list(None, status=PROPOSED)) == 1   # proposed once per user
 
@@ -408,7 +409,8 @@ def test_reranker_install_guide_explains_the_memory_needed():
 
     cpu = install_guide(ram_free_mb=16000, vram_free_mb=500)
     assert cpu["model"] == RERANKER_MODEL_SUGGESTED and cpu["memory_mb"] == RERANKER_MODEL_MB
-    assert cpu["steps"][0].startswith("pip install") and "it would run on the CPU" in cpu["explanation"]
+    assert cpu["steps"][0].startswith("huggingface-cli download") and "it would stay on the CPU" in cpu["explanation"]
+    assert "CPU (the default): 16000 MB of RAM free" in cpu["explanation"]
     assert "(fits)" in install_guide(None, 4000)["explanation"]
     assert "GPU" not in install_guide(None, None)["explanation"]
 

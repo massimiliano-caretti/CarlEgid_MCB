@@ -1,10 +1,14 @@
 """
-Reranking of the fused candidates of a document search with a small cross-encoder (bge-reranker family).
+Reranking of the fused candidates of a document search with a small cross-encoder (Qwen3-Reranker, bge-reranker).
 
 A cross-encoder reads the question and each excerpt TOGETHER, so it judges relevance much better than the
 embedding distance; it is too slow for the whole index, so it only reorders the top 20-30 fused candidates.
 
-Backends, detected and never downloaded:
+Backends, detected and never downloaded (`knowledge.reranker: auto` tries them in this order):
+  llamacpp a reranker GGUF (`knowledge.reranker_model` when it is a .gguf, else one with "rerank" in its file or
+           folder name in paths.models_dir or the Hugging Face cache) served by CarlEgid's own llama-server with
+           --reranking (engine/knowledge/reranker_server.py): on the CPU by default, so it never takes the chat
+           model's VRAM; started at the first rerank, stopped when idle. Needs only llama.cpp's llama-server.
   local    sentence-transformers (CrossEncoder) or FlagEmbedding (FlagReranker) installed in the engine's Python,
            with a reranker model ALREADY on disk: `knowledge.reranker_model` (name or folder) or a bge-reranker /
            cross-encoder found in the Hugging Face cache. It runs on the GPU only when the free VRAM is enough,
@@ -13,7 +17,8 @@ Backends, detected and never downloaded:
            per excerpt; used only when it fits next to the loaded models (engine/llm/residency/residency.py).
   none     the fused order stays (search() is unchanged).
 
-Setting `knowledge.reranker`: auto (use one when available) | off.
+Setting `knowledge.reranker`: auto (the first available) | llamacpp | local | ollama (only that one) | off. A backend
+that fails is logged once and left out for FAILURE_COOLDOWN_S (auto: the next one is used, in the same search).
 """
 
 from __future__ import annotations
@@ -28,12 +33,18 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-LOCAL, OLLAMA = "local", "ollama"
+LLAMACPP, LOCAL, OLLAMA = "llamacpp", "local", "ollama"
+MODES = ("auto", LLAMACPP, LOCAL, OLLAMA, "off")
 MAX_PASSAGE_CHARS = 1600
 CPU_MAX_CANDIDATES = 16
 CPU_MAX_PASSAGE_CHARS = 900
 GPU_HEADROOM_MB = 600
 DETECT_TTL_S = 300
+FAILURE_COOLDOWN_S = 600
+LLAMACPP_CPU_MAX_CANDIDATES = 16          # llama-server on the CPU (scripts/bench/reranker_live_check.py); fewer when
+LLAMACPP_CPU_PASSAGE_CHARS = 900          # knowledge.reranker_budget_s would be exceeded at the measured speed
+MIN_TIMEOUT_S = 15.0
+QUERY_CHARS = 600
 OLLAMA_RERANK_PROMPT = (
     "Judge whether the Document answers the Query. Answer only \"yes\" or \"no\".\n\n"
     "Query: {query}\n\nDocument: {document}"
@@ -47,6 +58,7 @@ class RerankerStatus:
     model: str = ""
     device: str = ""
     reason: str = ""
+    path: str = ""                            # llamacpp: the GGUF file
 
     @property
     def available(self) -> bool:
@@ -54,10 +66,10 @@ class RerankerStatus:
 
     def to_dict(self) -> dict:
         return {"available": self.available, "backend": self.backend, "model": self.model, "device": self.device,
-                "reason": self.reason}
+                "reason": self.reason, "path": self.path}
 
 
-def _hf_cache_dirs() -> list[Path]:
+def hub_cache_dirs() -> list[Path]:
     roots = []
     if os.environ.get("HF_HUB_CACHE"):
         roots.append(Path(os.environ["HF_HUB_CACHE"]))
@@ -74,11 +86,11 @@ def find_local_reranker(configured: str = "") -> str | None:
         if path.is_dir():
             return str(path)
         cache_name = "models--" + configured.replace("/", "--")
-        if any((root / cache_name).is_dir() for root in _hf_cache_dirs()):
+        if any((root / cache_name).is_dir() for root in hub_cache_dirs()):
             return configured
         return None
     found: list[str] = []
-    for root in _hf_cache_dirs():
+    for root in hub_cache_dirs():
         for entry in sorted(root.iterdir()):
             name = entry.name.lower()
             if entry.is_dir() and any(hint in name for hint in NAME_HINTS):
@@ -98,15 +110,20 @@ def local_library() -> str | None:
 
 class Reranker:
     def __init__(self, mode: str = "auto", configured_model: str = "", client=None, residency=None,
-                 gpu_probe=None, max_candidates: int = 24):
-        self.mode = mode if mode in ("auto", "off") else "auto"
+                 gpu_probe=None, max_candidates: int = 24, llama=None, server_factory=None):
+        self.mode = mode if mode in MODES else "auto"
         self.configured_model = configured_model or ""
         self.max_candidates = max(2, int(max_candidates))
         self._client = client
         self._residency = residency
         self._gpu_probe = gpu_probe
+        self._llama = llama                     # reranker_server.LlamaRerankConfig (None: no llamacpp backend)
+        self._server_factory = server_factory   # (gguf, config, gpu) -> RerankerServer (the tests give a fake)
+        self._server = None                     # the reranker_server.RerankerServer of the GGUF in use
         self._status: RerankerStatus | None = None
         self._checked_at = 0.0
+        self._failed: dict[str, float] = {}     # backend -> until when it is left out (it failed)
+        self._warned: set[str] = set()
         self._model = None                      # loaded local model
         self._local_device = ""                 # where it was loaded (cpu | cuda)
         self._load_lock = asyncio.Lock()
@@ -129,22 +146,50 @@ class Reranker:
         candidates = [name for name in names if "rerank" in name.lower()]
         return candidates[0] if candidates else None
 
+    def _wanted(self, backend: str) -> bool:
+        return self.mode in ("auto", backend) and time.monotonic() >= self._failed.get(backend, 0.0)
+
+    def _llama_detect(self) -> tuple[str | None, str | None]:
+        """(GGUF, llama-server) of the llamacpp backend; None for what is missing (no binary looked up without GGUF)."""
+        from engine.knowledge.reranker_server import find_reranker_gguf
+        configured = self.configured_model
+        if configured and not configured.lower().endswith(".gguf") and not Path(os.path.expanduser(configured)).is_dir():
+            return None, None                       # a Hub id or an Ollama name: another backend's model
+        gguf = find_reranker_gguf(configured, self._llama.models_dirs)
+        return gguf, (self._llama.binary() if gguf else None)
+
     async def status(self, refresh: bool = False) -> RerankerStatus:
         if self.mode == "off":
             return RerankerStatus(reason="off")
         if self._status is not None and not refresh and time.monotonic() - self._checked_at < DETECT_TTL_S:
             return self._status
-        status = RerankerStatus(reason="no reranker model installed")
-        library = local_library()
-        model = await asyncio.to_thread(find_local_reranker, self.configured_model) if library else None
-        if library and model:
-            status = RerankerStatus(LOCAL, model, "", f"{library}")
-        else:
+        status, reasons = RerankerStatus(reason="no reranker model installed"), []
+        if self._llama is not None and self._wanted(LLAMACPP):
+            try:
+                gguf, binary = await asyncio.to_thread(self._llama_detect)
+            except Exception as exc:                # never breaks a search: the next backend
+                gguf, binary = None, None
+                self._warn_once(f"Reranker GGUF detection failed: {exc}")
+            if gguf and binary:
+                status = RerankerStatus(LLAMACPP, Path(gguf).stem, "cpu" if self._llama.on_cpu else "gpu",
+                                        f"llama-server {binary}", gguf)
+            elif gguf:
+                reasons.append(f"reranker GGUF {Path(gguf).name} found but no llama-server")
+        if not status.available and self._wanted(LOCAL):
+            library = local_library()
+            model = await asyncio.to_thread(find_local_reranker, self.configured_model) if library else None
+            if library and model:
+                status = RerankerStatus(LOCAL, model, "", f"{library}")
+            elif not library:
+                reasons.append("sentence-transformers not installed")
+        if not status.available and self._wanted(OLLAMA):
             ollama_model = await self._ollama_reranker()
             if ollama_model:
                 status = RerankerStatus(OLLAMA, ollama_model, "ollama", "")
-            elif not library:
-                status.reason = "sentence-transformers not installed and no reranker in Ollama"
+            else:
+                reasons.append("no reranker in Ollama")
+        if not status.available and reasons:
+            status.reason = "; ".join(reasons)
         self._status, self._checked_at = status, time.monotonic()
         return status
 
@@ -208,10 +253,61 @@ class Reranker:
         scores = []
         for passage in passages:
             reply = await self._client.chat(model, [{"role": "user", "content": OLLAMA_RERANK_PROMPT.format(
-                query=query[:600], document=passage[:MAX_PASSAGE_CHARS])}], think=False, options=options)
+                query=query[:QUERY_CHARS], document=passage[:MAX_PASSAGE_CHARS])}], think=False, options=options)
             answer = str((reply or {}).get("content") or "").strip().lower()
             scores.append(1.0 if answer.startswith(("yes", "sì", "si", "oui", "ja", "sí")) else 0.0)
         return scores
+
+    async def _llama_scores(self, query: str, passages: list[str]) -> list[float]:
+        """
+        One /v1/rerank call to the reranker's llama-server (started now when it is not running): the passages cut to
+        fit one slot, only the first ones that fit knowledge.reranker_budget_s at the speed measured so far.
+        """
+        from engine.knowledge.reranker_server import RerankerServer, passage_limit
+        gguf = self._status.path
+        if self._server is None or self._server.gguf != gguf:
+            if self._server is not None:
+                await self._server.shutdown()
+            self._server = (self._server_factory or RerankerServer)(gguf, self._llama, getattr(self._client, "gpu", None))
+        query = query[:QUERY_CHARS]
+        cap = LLAMACPP_CPU_PASSAGE_CHARS if self._llama.on_cpu else MAX_PASSAGE_CHARS
+        limit = passage_limit(self._llama.context, query, cap)
+        passages = [passage[:limit] for passage in passages]
+        budget = float(getattr(self._llama, "budget_s", 0) or 0)
+        timeout = float(getattr(self._llama, "timeout_s", 0) or 0) or (
+            max(MIN_TIMEOUT_S, budget * 3) if budget > 0 else MIN_TIMEOUT_S * 4)
+        affordable = getattr(self._server, "affordable", None)
+        count = affordable(query, passages, budget, timeout) if affordable else len(passages)
+        if count == 0:                              # the CPU is too busy now: the fused order, no request
+            return []
+        return await self._server.rerank(query, passages[:count], timeout)
+
+    async def llama_server(self) -> bool | None:
+        """Whether llama.cpp's llama-server is on this computer (the install guide); None when not wired here."""
+        if self._llama is None:
+            return None
+        try:
+            return bool(await asyncio.to_thread(self._llama.binary))
+        except Exception:
+            return False
+
+    async def shutdown(self) -> None:
+        """Stops the reranker's llama-server (with the engine)."""
+        if self._server is not None:
+            await self._server.shutdown()
+
+    def _warn_once(self, text: str) -> None:
+        if text not in self._warned:
+            self._warned.add(text)
+            logger.warning(text)
+
+    def _limit(self, status: RerankerStatus) -> int:
+        limit = self.max_candidates
+        if status.backend == LOCAL and self._local_device != "cuda":
+            limit = min(limit, CPU_MAX_CANDIDATES)
+        if status.backend == LLAMACPP and status.device == "cpu":
+            limit = min(limit, LLAMACPP_CPU_MAX_CANDIDATES)
+        return limit
 
     async def rerank(self, query: str, candidates: list[tuple[str, str]]) -> list[str] | None:
         """
@@ -221,12 +317,25 @@ class Reranker:
         if self.mode == "off" or len(candidates) < 2:
             return None
         status = await self.status()
+        if status.backend == LLAMACPP:
+            from engine.knowledge.reranker_server import RerankTimeout
+            head = candidates[:self._limit(status)]
+            try:
+                scores = await self._llama_scores(query, [text for _, text in head])
+                return self._reordered(candidates, scores, len(scores))   # the budget may have taken fewer
+            except RerankTimeout as exc:              # a loaded CPU: the fused order now, fewer candidates next time
+                self._warn_once(f"Reranking with llama-server too slow now (fused order kept): {exc}")
+                return None
+            except Exception as exc:                  # left out for a while: the next backend, else the fused order
+                self._warn_once(f"Reranking with llama-server failed (left out for {FAILURE_COOLDOWN_S} s, the next "
+                                f"reranker or the fused order is used): {exc}")
+                self._failed[LLAMACPP] = time.monotonic() + FAILURE_COOLDOWN_S
+                await self.shutdown()
+                status = await self.status(refresh=True)
         if not status.available:
             return None
-        limit = self.max_candidates
-        if status.backend == LOCAL and self._local_device != "cuda":
-            limit = min(limit, CPU_MAX_CANDIDATES)
-        head, tail = candidates[:limit], candidates[limit:]
+        limit = self._limit(status)
+        head = candidates[:limit]
         try:
             if status.backend == LOCAL:
                 scores = await self._local_scores(query, [text for _, text in head])
@@ -238,6 +347,11 @@ class Reranker:
                 self._status = RerankerStatus(reason=f"failed to load: {exc}")
                 self._checked_at = time.monotonic()
             return None
+        return self._reordered(candidates, scores, limit)
+
+    @staticmethod
+    def _reordered(candidates: list[tuple[str, str]], scores: list[float] | None, limit: int) -> list[str] | None:
+        head, tail = candidates[:limit], candidates[limit:]
         if not scores or len(scores) != len(head):
             return None
         # Stable: equal scores keep the fused order (the yes/no backend relies on it)
@@ -249,28 +363,43 @@ class Reranker:
 # Guided install (Documents panel and "To do for you")
 # --------------------------------------------------------------------------- #
 
-RERANKER_MODEL_SUGGESTED = "BAAI/bge-reranker-v2-m3"
-RERANKER_MODEL_MB = 1100                  # weights of bge-reranker-v2-m3 (base, multilingual); the large one ~2200 MB
+RERANKER_MODEL_SUGGESTED = "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF"   # multilingual (Italian, English, code)
+RERANKER_MODEL_FILE = "qwen3-reranker-0.6b-q8_0.gguf"
+RERANKER_MODEL_FOLDER = "Qwen3-Reranker-0.6B"
+RERANKER_MODEL_MB = 640                   # the Q8_0 GGUF of Qwen3-Reranker-0.6B
+RERANKER_RUN_MB = 1300                    # its llama-server on the CPU: weights + 4096-token context + buffers (measured)
+RERANKER_LICENSE = "Apache-2.0"
+LIBRARY_MODEL = "BAAI/bge-reranker-v2-m3"  # the local library route (sentence-transformers), about 1100 MB
 
 
-def install_guide(ram_free_mb: int | None = None, vram_free_mb: int | None = None) -> dict:
+def install_guide(ram_free_mb: int | None = None, vram_free_mb: int | None = None, models_dir: str | None = None,
+                  llama_server: bool | None = None) -> dict:
     """
-    How to add a reranker and what it costs here: CarlEgid never downloads it, the user does. The model runs on the
-    GPU only when it fits next to the loaded models, otherwise on the CPU (slower, fewer candidates).
+    How to add a reranker and what it costs here: CarlEgid never downloads it, the user does. The suggested one is a
+    GGUF for llama.cpp's llama-server, on the CPU by default (knowledge.reranker_gpu_layers puts it on the GPU);
+    llama_server False = this computer has no llama-server yet (said in the explanation).
     """
     where = []
-    if vram_free_mb is not None:
-        where.append(f"GPU: {vram_free_mb} MB free now, {RERANKER_MODEL_MB} MB needed next to the chat model"
-                     + (" (fits)" if vram_free_mb >= RERANKER_MODEL_MB + 300 else " (it would run on the CPU)"))
     if ram_free_mb is not None:
-        where.append(f"CPU: {ram_free_mb} MB of RAM free, {RERANKER_MODEL_MB} MB needed, about 1-2 s per question")
+        where.append(f"CPU (the default): {ram_free_mb} MB of RAM free, about {RERANKER_RUN_MB} MB needed while it "
+                     f"runs; each rerank is capped by knowledge.reranker_budget_s.")
+    if vram_free_mb is not None:
+        where.append(f"GPU (only with knowledge.reranker_gpu_layers): {vram_free_mb} MB free now, "
+                     f"{RERANKER_MODEL_MB} MB needed next to the chat model"
+                     + (" (fits)." if vram_free_mb >= RERANKER_MODEL_MB + 300 else " (it would stay on the CPU)."))
+    if llama_server is False:
+        where.append("It runs on llama.cpp's llama-server, not found here: Settings > Models > llama.cpp names the "
+                     "build for this computer.")
+    folder = f"{(models_dir or '~/models').rstrip('/')}/{RERANKER_MODEL_FOLDER}"
     return {
         "model": RERANKER_MODEL_SUGGESTED,
+        "file": RERANKER_MODEL_FILE,
         "memory_mb": RERANKER_MODEL_MB,
-        "steps": [
-            "pip install sentence-transformers",
-            f"huggingface-cli download {RERANKER_MODEL_SUGGESTED}",
-        ],
+        "license": RERANKER_LICENSE,
+        "backend": LLAMACPP,
+        "steps": [f"huggingface-cli download {RERANKER_MODEL_SUGGESTED} {RERANKER_MODEL_FILE} --local-dir {folder}"],
+        "alternative": {"backend": LOCAL, "model": LIBRARY_MODEL,
+                        "steps": ["pip install sentence-transformers", f"huggingface-cli download {LIBRARY_MODEL}"]},
         "explanation": ("A cross-encoder reads the question and each excerpt together and reorders the top candidates: "
                         "better answers on long or similar documents. " + " ".join(where)).strip(),
     }

@@ -115,9 +115,16 @@ class SearchMixin:
     def reranker(self):
         if self._reranker is None:
             from engine.knowledge.reranker import Reranker
+            llama = getattr(self, "reranker_llama", None)
             self._reranker = Reranker(self.options.reranker, self.options.reranker_model, self._client, self.residency,
-                                      self._gpu_probe, self.options.rerank_candidates)
+                                      self._gpu_probe, self.options.rerank_candidates, llama() if llama else None)
         return self._reranker
+
+    async def shutdown_reranker(self) -> None:
+        """Stops the reranker's llama-server, if one was started (with the engine)."""
+        stop = getattr(self._reranker, "shutdown", None)
+        if stop is not None:
+            await stop()
 
     async def _query_vectors(self, queries: list[str]) -> list[np.ndarray]:
         # The main query alone first: the turn already embedded it (cache hit); sub-questions in one more call

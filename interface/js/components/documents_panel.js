@@ -431,12 +431,17 @@ export class DocumentsPanel {
           : status.ocr.granite_docling ? t("OCR of scanned documents: Granite-Docling (tables and formulas kept)")
           : status.ocr.tesseract ? t("OCR of scanned documents: Tesseract")
             : t("OCR of scanned documents: vision model when it fits next to the loaded one; for faster OCR install Tesseract ({command})", { command: status.ocr.install.tesseract });
-        const reranker = status.reranker.available ? t("Reranking: {model}", { model: status.reranker.model })
-          : status.reranker.mode === "off" ? t("Reranking: off") : t("Reranking: no reranker model installed (optional)");
+        // Where it runs: CarlEgid's llama-server (CPU by default), the local library or an Ollama model
+        const rr = status.reranker;
+        const where = rr.backend === "llamacpp" ? `llama-server, ${String(rr.device || "cpu").toUpperCase()}` : rr.backend;
+        const reranker = rr.available ? t("Reranking: {model} ({where})", { model: rr.model, where })
+          : rr.mode === "off" ? t("Reranking: off") : t("Reranking: no reranker model installed (optional)");
         // Guided install of a reranker (what it brings, what it needs here: RAM / VRAM) and the formats of this computer
-        const guide = status.reranker.guide && !status.reranker.available && status.reranker.mode !== "off"
-          ? el("div.memory-item-meta", {}, [el("span", { text: `${status.reranker.guide.explanation} ` }),
-            el("code", { text: status.reranker.guide.steps.join(" && ") })])
+        const suggested = rr.guide ? [rr.guide.model, rr.guide.memory_mb && `${rr.guide.memory_mb} MB`, rr.guide.license]
+          .filter(Boolean).join(" · ") : "";
+        const guide = rr.guide && !rr.available && rr.mode !== "off"
+          ? el("div.memory-item-meta", {}, [el("span", { text: `${rr.guide.explanation} ${suggested} ` }),
+            el("code", { text: rr.guide.steps.join(" && ") })])
           : null;
         // Formats that need a missing package or program (LibreOffice, Calibre, MuPDF...): grouped by what to install
         const details = status.unavailable_details || {};

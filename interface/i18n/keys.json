@@ -4698,7 +4698,7 @@
  "Reranked by {model}",
  "Reranking: no reranker model installed (optional)",
  "Reranking: off",
- "Reranking: {model}",
+ "Reranking: {model} ({where})",
  "Research",
  "Research lab",
  "Research plan",

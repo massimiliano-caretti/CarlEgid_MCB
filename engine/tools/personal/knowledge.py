@@ -124,7 +124,9 @@ async def propose_reranker(services: MemoryKnowledge, user_id: str | None, conve
     import asyncio
 
     ram_mb, vram_mb = await asyncio.to_thread(memory_free_mb)      # nvidia-smi may take seconds: off the event loop
-    guide = install_guide(ram_mb, vram_mb)
+    models_dir = str(getattr(getattr(services.settings, "paths", None), "models_dir", "") or "") or None
+    llama_server = getattr(services.knowledge.reranker, "llama_server", None)
+    guide = install_guide(ram_mb, vram_mb, models_dir=models_dir, llama_server=await llama_server() if llama_server else None)
     _, created = store.create(
         user_id, str(msg("Install a reranker for better document answers")),
         details=f"{guide['explanation']} Model: {guide['model']} ({guide['memory_mb']} MB).",

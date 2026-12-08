@@ -53,6 +53,8 @@ class LlamaServerProcess:
         self.speculation = "none"                     # what it speculates with (speculation_kind.mode_of)
         self.speculation_kind = None                  # the request kind that chose it (speculation_per_turn)
         self.speed_machine = ""                       # the machine key its speeds are recorded under
+        self.env: dict[str, str] | None = None        # the child's environment (None = the engine's; the reranker
+                                                      # server hides the GPUs: engine/knowledge/reranker_server.py)
 
     @property
     def pid(self) -> int | None:
@@ -66,7 +68,7 @@ class LlamaServerProcess:
             self._log_offset = self._log_file.stat().st_size if self._log_file.exists() else 0
             with self._log_file.open("ab") as log_handle:
                 self._process = subprocess.Popen(self.args, stdout=log_handle, stderr=subprocess.STDOUT,
-                                                 stdin=subprocess.DEVNULL, start_new_session=True)
+                                                 stdin=subprocess.DEVNULL, start_new_session=True, env=self.env)
         self.started_at = time.time()
 
     @property
