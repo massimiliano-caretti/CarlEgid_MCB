@@ -1,9 +1,10 @@
 """
 separate_audio (engine/tools/media/separation.py) when it is stopped and what it leaves in the data folder:
 
-  - a separation stopped outside a model's turn (the Media studio's job, a scheduled call: invoke_tool opens no
-    ProcessScope) ends its program at once and leaves no folder: the program would otherwise run on for up to an
-    hour on the CPU or the GPU, with nobody waiting for it;
+  - a separation stopped outside a model's turn (the Media studio's job, a scheduled call) ends its program at once
+    and leaves no folder, with its own ProcessScope alone (called directly here) and nested in invoke_tool's
+    (tests/unit/agents/loop/test_cancellable_processes.py): the program would otherwise run on for up to an hour on
+    the CPU or the GPU, with nobody waiting for it;
   - the file that remembers who saw the licence warning is in a store the backups know.
 
 A real (tiny) program stands for the helper: no model, no GPU.
@@ -46,7 +47,7 @@ def test_a_separation_stopped_outside_a_models_turn_ends_its_program(tmp_path, m
     monkeypatch.setattr(SeparateAudioTool, "_runner", staticmethod(lambda *args: runner))
     outputs = context.workspace / "outputs"
     outputs.mkdir(parents=True)
-    assert processes.current_scope() is None   # as the Media studio calls it: no scope around the call
+    assert processes.current_scope() is None   # the tool alone: its own scope is the only one
 
     async def stop_it() -> bool:
         job = asyncio.create_task(SeparateAudioTool().run({"file": str(song)}, context))

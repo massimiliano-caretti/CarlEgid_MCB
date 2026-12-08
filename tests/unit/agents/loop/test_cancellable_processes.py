@@ -1,6 +1,8 @@
 """
 Shared cancellable process runner (engine/core/platform/processes.py): programs started from worker threads die, whole
-trees, on timeout and when the task is stopped; partial output kept, output bounded.
+trees, on timeout and when the task is stopped; partial output kept, output bounded. A call from outside a model's turn
+(engine/agents/loop/invoke.py: the Media studio, a scheduled job) has the same scope, and a tool's own scope nests in
+it.
 """
 
 from __future__ import annotations
@@ -152,3 +154,71 @@ def test_a_stopped_turn_kills_the_sleeping_child_process_tree(services, tmp_path
     asyncio.run(main())
     grandchild = int(pid_file.read_text())
     assert _wait_for(lambda: _gone(grandchild))
+
+
+def test_nested_scopes_each_end_their_own_programs(tmp_path):
+    with processes.ProcessScope() as outer:
+        with processes.ProcessScope() as inner:
+            assert processes.current_scope() is inner
+        assert processes.current_scope() is outer
+        done = processes.run([sys.executable, "-c", "print('after')"], capture_output=True, text=True, timeout=30)
+        assert done.stdout == "after\n"                # the outer scope still runs programs after the inner one
+    assert processes.current_scope() is None
+
+
+class OwnScopeTool(SlowProgramTool):
+    """A tool that opens its own scope, as separate_audio does (its program ends before its GPU use is released)."""
+    name = "slow_render_own_scope"
+
+    async def run(self, arguments, context):
+        with processes.ProcessScope():
+            return await super().run(arguments, context)
+
+
+@pytest.mark.parametrize("tool_class", [SlowProgramTool, OwnScopeTool])
+def test_a_stopped_call_from_outside_a_turn_kills_the_child_process_tree(services, tmp_path, tool_class):
+    from engine.agents.loop import invoke
+    from engine.tools.framework.base import ToolContext
+
+    async def emit(event):
+        return None
+
+    pid_file = tmp_path / "pid"
+    tool = tool_class(pid_file)
+    conversation = services.conversations.create_conversation()
+    context = ToolContext(conversation_id=conversation["id"], model_name="", services=services, emit=emit)
+
+    async def main():
+        assert processes.current_scope() is None     # the Media studio's job, a scheduled call: no scope of its own
+        task = asyncio.create_task(invoke.invoke_tool(services, context, tool.name, {}, invoke.ORIGIN_API, tool=tool))
+        assert await asyncio.to_thread(_wait_for, lambda: pid_file.exists() and pid_file.read_text().strip(), 30)
+        task.cancel()                                # Stop in the Media studio
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        grandchild = int(pid_file.read_text())       # gone now, not when its 60 s are over
+        assert await asyncio.to_thread(_wait_for, lambda: _gone(grandchild))
+
+    asyncio.run(main())
+
+
+def test_a_call_from_outside_a_turn_that_ends_normally_keeps_its_result(services, tmp_path):
+    from engine.agents.loop import invoke
+    from engine.tools.framework.base import ToolContext
+
+    class QuickTool(OwnScopeTool):
+        name = "quick_render"
+
+        async def run(self, arguments, context):
+            with processes.ProcessScope():
+                done = await asyncio.to_thread(processes.run, [sys.executable, "-c", "print('rendered')"],
+                                               capture_output=True, text=True, timeout=30)
+            return ToolResult(output=done.stdout.strip())
+
+    async def emit(event):
+        return None
+
+    conversation = services.conversations.create_conversation()
+    context = ToolContext(conversation_id=conversation["id"], model_name="", services=services, emit=emit)
+    tool = QuickTool(tmp_path / "pid")
+    result = asyncio.run(invoke.invoke_tool(services, context, tool.name, {}, invoke.ORIGIN_SCHEDULER, tool=tool))
+    assert result.ok and result.output == "rendered" and processes.current_scope() is None

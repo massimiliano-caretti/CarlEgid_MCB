@@ -1677,7 +1677,8 @@ knowledge:                             # private-document search (Documents pane
   reranker_idle_s: 300                 # stopped after this many seconds without a rerank (0 = only with the engine);
                                        # started at the first rerank, never with the engine
   reranker_budget_s: 5                 # seconds a rerank on it may take: at the measured speed only the first candidates
-                                       # that fit (at least 4); over 3x this (15 s at least) the fused order (0 = no budget)
+                                       # that fit (at least 4); over 3x this (15 s at least) the fused order (0 = no budget);
+                                       # a search waits that long at most for the server's start (it goes on starting)
   ocr: auto                            # scanned PDFs and images: auto (Granite-Docling first when granite_docling is on, then Tesseract, else the vision model when it fits) | tesseract | vision | granite_docling | off
   pdf_extractor: auto                  # FEAT-22: the text of a PDF: auto (pypdf; with granite_docling on, its poor or empty pages read by Granite-Docling; a poor text layer read again by Docling when installed, else Poppler's pdftotext in a sandbox: the reading order of columns) | pypdf | pdftotext | docling | granite_docling (every page)
   granite_docling: false               # Granite-Docling v2 500M for hard documents (tables kept as tables, formulas, scans, layout): auto reads the poor and scanned pages with it, the usual path when it cannot run; needs the carlegid_media environment (docs/INSTALL.md) and the model folder; slow on the CPU (minutes per page; a GPU with 3 GB free is used when there is one)
@@ -2097,7 +2098,7 @@ speech:
   stt_fast_idle_s: 900                 # the fast model too (0 = kept loaded); loaded again when the mic is pressed
   stt_parakeet: "off"                  # NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages) instead of faster-whisper for: off | fast | accurate | both; falls back to faster-whisper on any failure
   parakeet_python: ""                  # its environment (torch + transformers >= 5.22 with the Parakeet classes); "" = ~/miniforge3/envs/carlegid_vllm/bin/python
-  parakeet_model: ""                   # its local folder (model.safetensors, config.json, tokenizer files; never downloaded); "" = ~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3
+  parakeet_model: ""                   # its local folder (model.safetensors, config.json, tokenizer files; never downloaded); "" = <paths.models_dir>/parakeet-tdt-0.6b-v3
   parakeet_device: auto                # auto (the GPU when it has 2.5 GB free now, else the CPU) | cpu | cuda
   tts_idle_s: 900                      # a Piper voice is freed after this long unused (0 = kept loaded)
   tts_default_voice: paola

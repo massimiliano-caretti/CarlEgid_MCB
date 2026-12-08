@@ -15,10 +15,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# The modules a start with the defaults must not load: the workers of the optional engines and their helpers (run as
-# programs in their own environments, never imported by the engine)
+# The modules a start with the defaults must not load: the workers of the optional engines, their GPU lease and
+# their helpers (run as programs in their own environments, never imported by the engine)
 OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.reranker_server",
-                "engine.knowledge.granite_docling", "engine.sandbox.helpers")
+                "engine.knowledge.granite_docling", "engine.llm.residency.helper_gpu", "engine.sandbox.helpers")
 
 CHILD = """
 import json, os, sys

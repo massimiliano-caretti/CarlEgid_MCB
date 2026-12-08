@@ -50,7 +50,8 @@ a per-chat "Documents only" switch keeps the answer to the documents. Scanned pa
 (`knowledge.ocr`: Tesseract, else the vision model); a PDF with a poor text layer is read again
 (`knowledge.pdf_extractor`). Hard documents (tables, formulas, scans) can be read by Granite-Docling v2, off by
 default: `knowledge.granite_docling: true` with the optional `carlegid_media` environment and its model
-([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). Code: `engine/knowledge/`.
+([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). On the GPU it never starts while a ComfyUI
+generation or a fine-tuning run holds it (the CPU then), and a generation stops it first. Code: `engine/knowledge/`.
 
 The top candidates of a search are reordered by a cross-encoder reranker when one is on this computer (never
 downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
@@ -72,7 +73,8 @@ Settings (`knowledge:`): `reranker_gpu_layers` (0 = CPU only, the GPUs hidden fr
 GPU, then a ComfyUI generation stops it first), `reranker_threads`, `reranker_context` (one 2048-token slot per
 question + excerpt pair; passages are cut to fit), `reranker_idle_s`, `reranker_budget_s` (seconds a rerank may take:
 once the server's speed is measured only the candidates that fit are reranked, at least 4; a CPU too busy for even
-those keeps the fused order). A failing server is logged once and left out for 10 minutes: the next backend, else the
+those keeps the fused order; a search waits for the server's start at most 3x this, 15 s at least, then keeps the
+fused order while the server goes on starting for the next search). A failing server is logged once and left out for 10 minutes: the next backend, else the
 fused order; a search never fails because of the reranker. Checks: `scripts/bench/reranker_live_check.py` (timings
 on this computer) and `scripts/bench/rag_rerank_ab.py` (the document benchmark with and without the reranker).
 
@@ -102,9 +104,10 @@ accurate (`speech.stt_model_accurate`, default `large-v3`, local files only), bo
 Parakeet-TDT-0.6B-v3 (25 European languages, Italian included; punctuation, capitals and word times) can replace
 faster-whisper for either quality: `speech.stt_parakeet: off | fast | accurate | both` (off by default). It runs in its
 own worker with the `carlegid_vllm` environment (`speech.parakeet_python`: torch and transformers 5.22 or later)
-from the local folder `speech.parakeet_model` (default `~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3`: `model.safetensors`,
+from the local folder `speech.parakeet_model` (default `<paths.models_dir>/parakeet-tdt-0.6b-v3`: `model.safetensors`,
 `config.json`, the tokenizer and processor files; never downloaded), on the GPU when it has 2.5 GB free at the start
-(`speech.parakeet_device: auto | cpu | cuda`), and stops after `speech.stt_fast_idle_s` unused. A language outside its
+(`speech.parakeet_device: auto | cpu | cuda`; never while a ComfyUI generation or a fine-tuning run holds the GPU, and
+a generation stops it first), and stops after `speech.stt_fast_idle_s` unused. A language outside its
 25, a missing environment or folder, or any failure sends that request to faster-whisper (logged once; after three
 failures in a row it is left aside until the engine restarts). Compare the engines on your own recordings with
 `scripts/bench/stt_compare.py`. Code: `engine/assistant/speech/speech_to_text.py`, `parakeet_worker.py`, helper

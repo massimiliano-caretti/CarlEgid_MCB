@@ -6,7 +6,10 @@ The model runs in the "carlegid_media" environment (transformers >= 5.23, doclin
 through engine/sandbox/helpers/granite_docling.py: one worker kept loaded while pages arrive and stopped after
 IDLE_S without one (a start that failed is not tried again for START_RETRY_S: the usual reader meanwhile); the
 engine never imports torch for it. It uses the GPU when GPU_MIN_FREE_MB of VRAM are free
-when it starts (the chat model keeps its memory), else the CPU (knowledge.granite_docling_device).
+when it starts (the chat model keeps its memory), else the CPU (knowledge.granite_docling_device). On the GPU it takes
+part in the engine's GPU coordination (engine/llm/residency/helper_gpu.py): never started there while a generation or
+a fine-tuning run holds it, each page a shared GPU use, stopped first when a generation (or, idle, a chat turn's
+model) needs the VRAM.
 
 Two users, both behind the same switch, both falling back to today's path on any failure (logged once):
   engine/knowledge/loaders/documents/pdf.py   knowledge.pdf_extractor: granite_docling (every page), or auto with the
@@ -26,8 +29,9 @@ import logging
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +141,13 @@ class GraniteDoclingWorker:
         self._timer: threading.Timer | None = None
         self._missing: str | None = None
         self._start_failed: tuple[float, str] | None = None     # (when, why) of a start that failed (START_RETRY_S)
+        self._state = threading.Lock()                           # _process swaps and _in_use (yield_gpu takes no _lock)
+        self._in_use = False                                     # a page is being read (inside its GPU use)
+        self._lease = None                                       # helper_gpu.HelperLease, made at the first page
+
+    @property
+    def running(self) -> bool:
+        return self._process is not None and self._process.poll() is None
 
     def missing(self) -> str:
         """"" when the worker can start here, else why not (checked once: the import check takes seconds)."""
@@ -165,11 +176,12 @@ class GraniteDoclingWorker:
         with self._lock:
             self._cancel_timer()
             try:
-                self._ensure_started()
-                self._process.stdin.write(json.dumps({"image": str(image),
-                                                      "max_new_tokens": self.max_new_tokens}) + "\n")
-                self._process.stdin.flush()
-                result = self._read_result(PAGE_TIMEOUT_S.get(self.device, PAGE_TIMEOUT_S["cpu"]))
+                with self._request() as device:
+                    self._ensure_started(device)
+                    self._process.stdin.write(json.dumps({"image": str(image),
+                                                          "max_new_tokens": self.max_new_tokens}) + "\n")
+                    self._process.stdin.flush()
+                    result = self._read_result(PAGE_TIMEOUT_S.get(self.device, PAGE_TIMEOUT_S["cpu"]))
             except (OSError, ValueError) as exc:
                 self._stop()
                 raise GraniteDoclingError(f"worker not responding: {exc!r}") from exc
@@ -181,12 +193,44 @@ class GraniteDoclingWorker:
             logger.info("Granite-Docling stopped a page at %d tokens (%s)", self.max_new_tokens, image.name)
         return str(result.get("markdown") or "")
 
-    def _ensure_started(self) -> None:
-        if self._process and self._process.poll() is None:
-            return
+    @contextmanager
+    def _request(self) -> Iterator[str]:
+        """One page, its start included (the lock held): its share of the GPU (helper_gpu) and the mark that keeps a
+        release for the GPU away from it. Yields the device a start uses."""
+        from engine.llm.residency import helper_gpu
+
+        if self._lease is None:
+            self._lease = helper_gpu.HelperLease("Granite-Docling worker", self.yield_gpu)
+        if not self.running:
+            self._refuse_retry()
+        device = self.device if self.running else self._start_device(helper_gpu.refused)
+        with self._lease.use(device):
+            with self._state:
+                self._in_use = True
+            try:
+                yield device
+            finally:
+                with self._state:
+                    self._in_use = False
+
+    def _start_device(self, refused) -> str:
+        """The setting's device (auto: the GPU with GPU_MIN_FREE_MB free), the CPU while the GPU is taken."""
+        setting = self._device_setting if self._device_setting in DEVICES else "auto"
+        why = refused(setting)
+        if why:
+            logger.info("Granite-Docling starts on the CPU: %s", why)
+            return "cpu"
+        return pick_device(setting)
+
+    def _refuse_retry(self) -> None:
         if self._start_failed and time.monotonic() - self._start_failed[0] < START_RETRY_S:
             raise GraniteDoclingError(self._start_failed[1])     # it could not start a moment ago: not tried again yet
-        self.device = pick_device(self._device_setting)
+
+    def _ensure_started(self, device: str) -> None:
+        if self.running:
+            return
+        self._refuse_retry()
+        self.device = device
         logger.info("Starting the Granite-Docling worker (%s)", self.device)
         from engine.core.temporary_scope import outside
         with outside():                                  # it serves every indexing: never a temporary chat's folders
@@ -204,6 +248,8 @@ class GraniteDoclingWorker:
             raise
         self._start_failed = None
         self.device = str(ready.get("device") or self.device)
+        if self._lease is not None:
+            self._lease.holding(self.device == "cuda")      # a generation stops it first
 
     def _read_result(self, timeout: float) -> dict:
         deadline = time.monotonic() + timeout
@@ -249,8 +295,24 @@ class GraniteDoclingWorker:
         process.kill()
         return 1
 
+    def yield_gpu(self) -> int:
+        """The GPU is wanted (a generation, a chat turn's model: helper_gpu): the worker stops unless a page is being
+        read. No _lock: a thread may hold it while it waits for the GPU. 1 when it stopped."""
+        with self._state:
+            if self._in_use or not self.running:
+                return 0
+            process, self._process = self._process, None
+        self._end(process)
+        return 1
+
     def _stop(self) -> None:
-        process, self._process = self._process, None
+        with self._state:
+            process, self._process = self._process, None
+        self._end(process)
+
+    def _end(self, process: subprocess.Popen | None) -> None:
+        if self._lease is not None:
+            self._lease.holding(False)
         if process and process.poll() is None:
             try:
                 process.stdin.close()

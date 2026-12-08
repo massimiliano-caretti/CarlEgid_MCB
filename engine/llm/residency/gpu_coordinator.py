@@ -19,6 +19,9 @@ the VRAM back (the run checkpoints and pauses) and waits at most the holder's ow
 later. While a lease is held, background_holders is not empty: other background GPU work waits (one GPU job at a time).
 A lease names the GPUs its job uses (BackgroundLease.devices, nvidia-smi's indices; None = unknown, every GPU): a chat
 turn whose model can load whole on a GPU no lease uses lets the job run on (FEAT-17, chat_priority.yield_background).
+
+The engine binds its coordinator to its event loop at the start (bind, engine/app/main.py): the helper workers driven
+from threads (Granite-Docling, Parakeet: engine/llm/residency/helper_gpu.py) reach it through engine_coordinator().
 """
 
 from __future__ import annotations
@@ -28,6 +31,16 @@ import logging
 from contextlib import asynccontextmanager
 
 logger = logging.getLogger(__name__)
+
+_ENGINE: "tuple[GpuCoordinator, asyncio.AbstractEventLoop] | None" = None
+
+
+def engine_coordinator() -> "tuple[GpuCoordinator, asyncio.AbstractEventLoop] | None":
+    """The engine's coordinator and its event loop while that loop runs; None without a running engine (a script)."""
+    found = _ENGINE
+    if found is None or found[1].is_closed() or not found[1].is_running():
+        return None
+    return found
 
 
 # --------------------------------------------------------------------------- #
@@ -89,6 +102,11 @@ class GpuCoordinator:
         # Other LLM servers holding VRAM (e.g. the optional llama.cpp backend) free it before a generation
         self._release_hooks: list = []
         self._leases: dict[str, BackgroundLease] = {}      # preemptible background jobs by holder
+
+    def bind(self, loop: asyncio.AbstractEventLoop) -> None:
+        """This is the engine's coordinator, on that event loop (engine_coordinator())."""
+        global _ENGINE
+        _ENGINE = (self, loop)
 
     def add_release_hook(self, hook) -> None:
         """Async callable run when a generation takes the GPU (after the requests in progress have finished)."""
