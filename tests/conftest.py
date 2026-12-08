@@ -72,7 +72,7 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     # the owner's town and local papers (settings.local.yaml, D83) are personal: tests see the versioned defaults
     config["society"] = {**config.get("society", {}), "local_area": "", "region": "", "province": "", "local_sources": []}
     # the llama-server binary and opted-in models of this computer: tests see the versioned defaults (backend off)
-    config["llamacpp"] = {**config.get("llamacpp", {}), "binary": "", "models": []}
+    config["llamacpp"] = {**config.get("llamacpp", {}), "binary": "", "models": [], "local_models": {}}
     # The interpreters of this computer's environments (settings.local.yaml: agent / ComfyUI Python): the versioned
     # defaults. A "~/..." interpreter would otherwise be moved into the fake home, where it does not exist, and every
     # test that runs Python code (run_tests, scripts, verification) would fail on the owner's machine only
