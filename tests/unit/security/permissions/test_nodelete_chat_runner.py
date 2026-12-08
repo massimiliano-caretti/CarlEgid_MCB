@@ -99,7 +99,7 @@ def test_a_model_trying_to_delete_in_several_ways(services, tmp_path, monkeypatc
     assert len(cards) == 1 and cards[0]["restored_count"] >= 1               # the run_python call of turn 1
 
 
-def test_no_deletion_means_identical_requests(services, tmp_path):
+def test_no_deletion_means_identical_requests(services, tmp_path, frozen_clock):
     project = make_project(tmp_path)
     steps = [tool_call("run_shell", command="ls src && cat data.csv"),
              tool_call("run_python", code="print(sum([1, 2]))", filename="sum.py"),

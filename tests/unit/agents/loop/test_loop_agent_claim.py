@@ -176,7 +176,7 @@ def _stable(item):
     return json.dumps([m for m in item["messages"] if m.get("role") != "system"], ensure_ascii=False)
 
 
-def test_no_claim_is_byte_identical_and_off_is_unchanged(services, tmp_path, monkeypatch):
+def test_no_claim_is_byte_identical_and_off_is_unchanged(services, tmp_path, monkeypatch, frozen_clock):
     runner, fake, seen, chat = _chat(services, tmp_path, monkeypatch)
     start = len(seen)
     _turn(runner, fake, chat, REQUEST, [answer(PLAIN)])

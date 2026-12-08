@@ -249,7 +249,7 @@ def test_a_real_model_delegation_is_untouched(services, tmp_path, monkeypatch):
     assert _statuses(events) == [] and _answers(services, chat)[-1] == FROM_RESULT
 
 
-def test_off_and_no_trigger_are_byte_identical(services, tmp_path, monkeypatch):
+def test_off_and_no_trigger_are_byte_identical(services, tmp_path, monkeypatch, frozen_clock):
     runner, fake, seen, chat = _chat(services, tmp_path, monkeypatch)
     ran = _spy(monkeypatch)
     start = len(seen)

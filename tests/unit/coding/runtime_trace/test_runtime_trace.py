@@ -163,11 +163,13 @@ def test_loops_are_collapsed_and_big_objects_summarised(tmp_path):
                 total += v
             return total, len(table), len(text), frame
         '''), encoding="utf-8")
-    data, text, _ = trace_direct(tmp_path, root, kind="call", module="heavy", call="crunch(100000)")
-    assert "list(len=100000)[0, 1, 2, 3, …, 99998, 99999]" in text
+    # 20000 iterations (about 1.5 s of tracing; 100000 took 6.5 s idle and passed the 30 s watchdog at load 70), and
+    # a watchdog far away: the time cap has its own test, this one checks the collapsing and the summaries
+    data, text, _ = trace_direct(tmp_path, root, kind="call", module="heavy", call="crunch(20000)", max_seconds=120)
+    assert "list(len=20000)[0, 1, 2, 3, …, 19998, 19999]" in text
     assert "dict(len=5000)" in text and "'xxxxxxxx" in text and "(len=10000)" in text
     assert "Frame(shape=(1000, 3), dtype=float64)" in text
-    assert "iterations 3-99998 collapsed" in text and "done (100000 iterations)" in text
+    assert "iterations 3-19998 collapsed" in text and "done (20000 iterations)" in text
     crunch = data["calls"][0]
     assert len(crunch["entries"]) < 20 and len(text) < 3000
     assert data["outcome"]["status"] == "returned"

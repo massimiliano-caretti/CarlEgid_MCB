@@ -98,7 +98,7 @@ def test_no_note_after_the_tool_was_tried(services):
     assert notes(fake) == []
 
 
-def test_off_is_unchanged(services):
+def test_off_is_unchanged(services, frozen_clock):
     runner, fake = offline_runner(services, [services.tools.get("look_through_camera")])
     services.settings.agent.capability_check = False
     turn(services, runner, fake, [DENIAL, DONE])
