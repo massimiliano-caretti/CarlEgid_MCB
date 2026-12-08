@@ -57,7 +57,7 @@ downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
 
 | Backend | What it needs | Where it runs |
 |---|---|---|
-| `llamacpp` (preferred) | a reranker GGUF in `paths.models_dir` or the Hugging Face cache (a file or folder name with "rerank", or `knowledge.reranker_model` pointing at a `.gguf`) and llama.cpp's `llama-server` | its own `llama-server --reranking` (`POST /v1/rerank`), on the CPU by default: it never takes the chat model's VRAM; started at the first rerank, stopped after `knowledge.reranker_idle_s` |
+| `llamacpp` (preferred) | a reranker GGUF in `paths.models_dir` or the Hugging Face cache (a file or folder name with "rerank", or `knowledge.reranker_model` pointing at a `.gguf`) and llama.cpp's `llama-server` | its own `llama-server --reranking` (`POST /v1/rerank`), on the CPU by default: it never takes the chat model's VRAM; started at the first rerank, stopped after `knowledge.reranker_idle_s`. On the CPU it takes about 1.5 s a passage (measured on an idle CPU), so `auto` uses it only with `knowledge.reranker_gpu_layers` other than 0; `knowledge.reranker: llamacpp` uses it on the CPU too |
 | `local` | `sentence-transformers` or `FlagEmbedding` in the engine's Python and a model on disk | GPU when it fits, else CPU |
 | `ollama` | an Ollama model with "rerank" in its name | asked yes / no per excerpt, only when it fits beside the loaded models |
 

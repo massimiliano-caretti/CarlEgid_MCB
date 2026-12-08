@@ -9,6 +9,8 @@ Backends, detected and never downloaded (`knowledge.reranker: auto` tries them i
            folder name in paths.models_dir or the Hugging Face cache) served by CarlEgid's own llama-server with
            --reranking (engine/knowledge/reranker_server.py): on the CPU by default, so it never takes the chat
            model's VRAM; started at the first rerank, stopped when idle. Needs only llama.cpp's llama-server.
+           On the CPU (reranker_gpu_layers: 0) auto skips it: about 1.5 s a passage there (measured 2026-12-08,
+           Qwen3-Reranker-0.6B Q8_0, idle CPU), so only `knowledge.reranker: llamacpp` uses it.
   local    sentence-transformers (CrossEncoder) or FlagEmbedding (FlagReranker) installed in the engine's Python,
            with a reranker model ALREADY on disk: `knowledge.reranker_model` (name or folder) or a bge-reranker /
            cross-encoder found in the Hugging Face cache. It runs on the GPU only when the free VRAM is enough,
@@ -164,7 +166,10 @@ class Reranker:
         if self._status is not None and not refresh and time.monotonic() - self._checked_at < DETECT_TTL_S:
             return self._status
         status, reasons = RerankerStatus(reason="no reranker model installed"), []
-        if self._llama is not None and self._wanted(LLAMACPP):
+        cpu_auto = self._llama is not None and self.mode == "auto" and self._llama.on_cpu
+        if cpu_auto and self._wanted(LLAMACPP):     # measured 2026-12-08: ~1.5 s a passage on the CPU, +5 s a search
+            reasons.append("the llama.cpp reranker on the CPU: only with knowledge.reranker: llamacpp (slow)")
+        elif self._llama is not None and self._wanted(LLAMACPP):
             try:
                 gguf, binary = await asyncio.to_thread(self._llama_detect)
             except Exception as exc:                # never breaks a search: the next backend

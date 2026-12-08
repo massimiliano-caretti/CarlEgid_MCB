@@ -135,15 +135,22 @@ def test_auto_order_llamacpp_then_local_then_ollama(tmp_path, monkeypatch):
     monkeypatch.setattr(reranker_module, "local_library", lambda: "sentence_transformers")
     monkeypatch.setattr(reranker_module, "find_local_reranker", lambda configured="": "BAAI/bge-reranker-v2-m3")
     ollama = Ollama(["dengcao/qwen3-reranker:0.6b"])
-    status = run(Reranker("auto", client=ollama, llama=llama_config(tmp_path)).status())
-    assert (status.backend, status.model, status.device) == (LLAMACPP, "qwen3-reranker-0.6b-q8_0", "cpu")
+    status = run(Reranker("auto", client=ollama, llama=llama_config(tmp_path, gpu_layers=-1)).status())
+    assert (status.backend, status.model, status.device) == (LLAMACPP, "qwen3-reranker-0.6b-q8_0", "gpu")
     assert status.path.endswith("qwen3-reranker-0.6b-q8_0.gguf") and status.to_dict()["path"] == status.path
-    assert run(Reranker("auto", client=ollama, llama=llama_config(tmp_path, gpu_layers=-1)).status()).device == "gpu"
-    # No llama-server: the local library; without it, Ollama; the reason names the GGUF without a server
-    assert run(Reranker("auto", client=ollama, llama=llama_config(tmp_path, binary=None)).status()).backend == "local"
+    # On the CPU (about 1.5 s a passage) auto skips it; `reranker: llamacpp` still uses it there
+    assert run(Reranker("auto", client=ollama, llama=llama_config(tmp_path)).status()).backend == "local"
+    assert run(Reranker("llamacpp", client=ollama, llama=llama_config(tmp_path)).status()).device == "cpu"
     monkeypatch.setattr(reranker_module, "local_library", lambda: None)
-    assert run(Reranker("auto", client=ollama, llama=llama_config(tmp_path, binary=None)).status()).backend == "ollama"
-    none = run(Reranker("auto", client=Ollama(), llama=llama_config(tmp_path, binary=None)).status())
+    slow = run(Reranker("auto", client=Ollama(), llama=llama_config(tmp_path)).status())
+    assert not slow.available and "only with knowledge.reranker: llamacpp" in slow.reason
+    monkeypatch.setattr(reranker_module, "local_library", lambda: "sentence_transformers")
+    # No llama-server: the local library; without it, Ollama; the reason names the GGUF without a server
+    no_server = llama_config(tmp_path, binary=None, gpu_layers=-1)
+    assert run(Reranker("auto", client=ollama, llama=no_server).status()).backend == "local"
+    monkeypatch.setattr(reranker_module, "local_library", lambda: None)
+    assert run(Reranker("auto", client=ollama, llama=no_server).status()).backend == "ollama"
+    none = run(Reranker("auto", client=Ollama(), llama=no_server).status())
     assert not none.available and "found but no llama-server" in none.reason
     # Not wired (the tests' indexes, a profile without it): never looked for
     assert run(Reranker("auto", client=ollama).status()).backend == "ollama"
@@ -240,7 +247,7 @@ def test_passages_and_query_are_cut_to_fit_one_slot(tmp_path):
         async def shutdown(self):
             seen["shutdown"] = True
 
-    reranker = Reranker("auto", client=SimpleNamespace(gpu="the coordinator", list_models=Ollama().list_models),
+    reranker = Reranker("llamacpp", client=SimpleNamespace(gpu="the coordinator", list_models=Ollama().list_models),
                         llama=llama_config(tmp_path), server_factory=Server)
     order = run(reranker.rerank("q" * 900, [("a", "x" * 5000), ("b", "short"), ("c", "y" * 10)]))
     assert order == ["b", "a", "c"] and seen["gpu"] == "the coordinator"
@@ -251,7 +258,7 @@ def test_passages_and_query_are_cut_to_fit_one_slot(tmp_path):
 
 def test_cpu_limits_the_candidates_reranked(tmp_path, monkeypatch):
     monkeypatch.setattr(reranker_module, "LLAMACPP_CPU_MAX_CANDIDATES", 2)
-    reranker = Reranker("auto", client=Ollama(), llama=llama_config(tmp_path), max_candidates=24)
+    reranker = Reranker("llamacpp", client=Ollama(), llama=llama_config(tmp_path), max_candidates=24)
 
     class Server:
         gguf = ""
@@ -331,7 +338,8 @@ def test_a_failing_server_falls_back_to_the_next_backend_once_logged(tmp_path, m
         return {"content": "yes" if "second" in messages[0]["content"] else "no"}
 
     client.chat = chat
-    reranker = Reranker("auto", client=client, llama=llama_config(tmp_path), server_factory=Broken)
+    reranker = Reranker("auto", client=client, llama=llama_config(tmp_path, gpu_layers=-1),
+                        server_factory=Broken)
     with caplog.at_level("WARNING"):
         assert run(reranker.rerank("q", [("a", "first"), ("b", "second")])) == ["b", "a"]   # Ollama, same search
         assert run(reranker.status()).backend == "ollama"                                 # left out for a while
@@ -379,7 +387,7 @@ def test_the_time_budget_takes_fewer_candidates_at_the_measured_speed(tmp_path):
             seen["count"], seen["timeout"] = len(passages), timeout_s
             return [float(i) for i in range(len(passages))]
 
-    reranker = Reranker("auto", client=Ollama(), llama=llama_config(tmp_path), server_factory=Measured)
+    reranker = Reranker("llamacpp", client=Ollama(), llama=llama_config(tmp_path), server_factory=Measured)
     candidates = [(str(i), "x" * 600) for i in range(8)]
     order = run(reranker.rerank("q", candidates))
     assert seen == {"count": 4, "timeout": 15.0}                           # 5 s budget: 4 pairs; timeout 3x, >= 15
@@ -410,7 +418,7 @@ def test_a_slow_answer_keeps_the_fused_order_and_the_server(tmp_path, caplog):
         async def rerank(self, query, passages, timeout_s=None):
             raise RerankTimeout("no answer within 15 s")
 
-    reranker = Reranker("auto", client=Ollama(), llama=llama_config(tmp_path), server_factory=Slow)
+    reranker = Reranker("llamacpp", client=Ollama(), llama=llama_config(tmp_path), server_factory=Slow)
     with caplog.at_level("WARNING"):
         assert run(reranker.rerank("q", [("a", "x"), ("b", "y")])) is None
     assert not reranker._failed and run(reranker.status()).backend == LLAMACPP   # not left out: only slow now

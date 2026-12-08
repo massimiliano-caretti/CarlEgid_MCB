@@ -1657,7 +1657,8 @@ memory:
 
 knowledge:                             # private-document search (Documents panel, search_documents)
   contextual_headers: true             # title, section path and date prepended to each chunk before embedding
-  reranker: auto                       # auto: the first available of llamacpp (a reranker GGUF on llama-server --reranking),
+  reranker: auto                       # auto: the first available of llamacpp (a reranker GGUF on llama-server --reranking;
+                                       # auto only with reranker_gpu_layers != 0: on the CPU ~1.5 s a passage),
                                        # local (sentence-transformers / FlagEmbedding), ollama | llamacpp | local | ollama
                                        # (only that one) | off; never downloaded
   reranker_model: ""                   # "" = detect (a *rerank* GGUF in paths.models_dir or the Hugging Face cache, a
