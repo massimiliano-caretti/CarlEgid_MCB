@@ -1,0 +1,232 @@
+"""
+NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0: "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0"), an optional
+speech-to-text engine next to faster-whisper (speech.stt_parakeet: off | fast | accurate | both; off by default).
+It runs in the carlegid_vllm environment (torch + transformers with the Parakeet classes) through
+engine/sandbox/helpers/parakeet_stt.py: one worker kept loaded while it is used and stopped after the idle time; the
+engine never imports torch for it. Nothing is installed or downloaded: the model folder must already be on this
+computer (speech.parakeet_model).
+
+  missing(python, folder)       "" when the engine can run here, else ENVIRONMENT | HELPER | MODELS
+  speaks(language)              True when the language (a code such as "it", or "" = detected) is one of its 25
+  ParakeetWorker.transcribe(samples) -> [{"start", "end", "text", "words": [[start, end, word]]}] (blocking: called
+                                from SpeechToText in a thread); ParakeetError on any failure (SpeechToText then falls
+                                back to faster-whisper)
+  ParakeetWorker.device         the device the running worker uses ("" before it starts)
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+HELPER = Path(__file__).resolve().parents[2] / "sandbox" / "helpers" / "parakeet_stt.py"
+PYTHON = Path.home() / "miniforge3" / "envs" / "carlegid_vllm" / "bin" / "python"
+MODEL_DIR = Path.home() / "00_MODELLI_LLM" / "parakeet-tdt-0.6b-v3"
+LABEL = "parakeet-tdt-0.6b-v3"
+MODEL_FILES = ("model.safetensors", "config.json")
+TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")      # either is enough for AutoTokenizer
+ATTRIBUTION = "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+# The 25 languages of the model card (it detects which one is spoken by itself: no language argument)
+LANGUAGES = frozenset({"bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt",
+                       "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"})
+ENVIRONMENT, HELPER_MISSING, MODELS = "environment", "helper", "models"
+RESULT_PREFIX = "@@RESULT "
+START_TIMEOUT_S = 180.0
+MIN_REQUEST_TIMEOUT_S = 120.0
+REQUEST_SECONDS_PER_AUDIO_SECOND = 2.0   # generous: the CPU reads it faster than real time
+MIN_FREE_VRAM_MB = 2500                  # bfloat16 weights (~1.2 GB) + the encoder's attention on a 5-minute piece
+CHUNK_S = 300.0                          # longer audio is read in pieces (the helper cuts at a quiet moment)
+SAMPLE_RATE = 16000
+
+
+class ParakeetError(RuntimeError):
+    """Parakeet cannot transcribe now (environment, model, worker failure)."""
+
+
+def missing(python: Path, folder: Path, helper: Path = HELPER) -> str:
+    if not Path(python).exists():
+        return ENVIRONMENT
+    if not Path(helper).is_file():
+        return HELPER_MISSING
+    folder = Path(folder)
+    if not all((folder / name).is_file() for name in MODEL_FILES) or \
+            not any((folder / name).is_file() for name in TOKENIZER_FILES):
+        return MODELS
+    return ""
+
+
+def speaks(language: str | None) -> bool:
+    code = str(language or "").strip().lower().replace("_", "-").split("-")[0]
+    return not code or code in LANGUAGES
+
+
+def _free_vram_mb() -> int | None:
+    """Free VRAM summed over the NVIDIA GPUs, None without one (blocking: run from a worker thread)."""
+    import asyncio
+
+    from engine.llm.residency.memory_planner import query_gpu_memory
+    try:
+        gpu = asyncio.run(query_gpu_memory())
+    except RuntimeError as exc:                         # called from an event loop: no GPU look, CPU then
+        logger.debug("Parakeet: no GPU memory look (%s)", exc)
+        return None
+    return gpu.free_mb if gpu.available else None
+
+
+def choose_device(setting: str, free_vram: Callable[[], int | None] = _free_vram_mb,
+                  min_free_mb: int = MIN_FREE_VRAM_MB) -> str:
+    """cpu | cuda: "auto" takes the GPU only when it has room now (the helper falls back to the CPU without CUDA)."""
+    wanted = str(setting or "auto").strip().lower()
+    if wanted in ("cpu", "cuda"):
+        return wanted
+    free = free_vram()
+    return "cuda" if free is not None and free >= min_free_mb else "cpu"
+
+
+class ParakeetWorker:
+    def __init__(self, python: Path = PYTHON, folder: Path = MODEL_DIR, helper: Path = HELPER, idle_s: float = 900.0,
+                 device: str = "auto", free_vram: Callable[[], int | None] = _free_vram_mb):
+        self._python, self._folder, self._helper = Path(python), Path(folder), Path(helper)
+        self._idle_s, self._device_setting, self._free_vram = idle_s, device, free_vram
+        self._process: subprocess.Popen | None = None
+        self._lock = threading.Lock()
+        self._timer: threading.Timer | None = None
+        self.device = ""
+
+    def missing(self) -> str:
+        return missing(self._python, self._folder, self._helper)
+
+    @property
+    def running(self) -> bool:
+        return bool(self._process and self._process.poll() is None)
+
+    def transcribe(self, samples: np.ndarray, chunk_s: float = CHUNK_S) -> list[dict[str, Any]]:
+        reason = self.missing()
+        if reason:
+            raise ParakeetError(f"Parakeet is not usable here ({reason})")
+        with self._lock:
+            self._cancel_timer()
+            try:
+                self._ensure_started()
+                with tempfile.TemporaryDirectory(prefix="carlegid_parakeet_") as folder:
+                    audio = Path(folder) / "audio.f32"
+                    np.asarray(samples, dtype=np.float32).tofile(audio)
+                    self._process.stdin.write(json.dumps({"audio": str(audio), "chunk_s": float(chunk_s)}) + "\n")
+                    self._process.stdin.flush()
+                    seconds = samples.size / SAMPLE_RATE
+                    result = self._read_result(max(MIN_REQUEST_TIMEOUT_S, seconds * REQUEST_SECONDS_PER_AUDIO_SECOND))
+                if not result.get("ok"):
+                    raise ParakeetError(result.get("error") or "transcription failed")
+                segments = result.get("segments")
+                if not isinstance(segments, list):
+                    raise ParakeetError("the Parakeet worker gave no segments")
+                return segments
+            except (OSError, ValueError) as exc:
+                self._stop()
+                raise ParakeetError(f"Parakeet worker not responding: {exc!r}") from exc
+            finally:
+                self._schedule_stop()
+
+    def warm(self) -> bool:
+        """Starts the worker ahead of a dictation (the microphone was pressed); True when it is ready."""
+        with self._lock:
+            self._cancel_timer()
+            try:
+                self._ensure_started()
+                return True
+            except (ParakeetError, OSError, ValueError) as exc:
+                logger.debug("Parakeet not started ahead: %s", exc)
+                self._stop()
+                return False
+            finally:
+                self._schedule_stop()
+
+    def _ensure_started(self) -> None:
+        if self.running:
+            return
+        device = choose_device(self._device_setting, self._free_vram)
+        logger.info("Starting the Parakeet speech worker (%s, %s)", self._folder.name, device)
+        from engine.core.temporary_scope import outside
+        with outside():                                 # it serves every chat: never a temporary chat's folders
+            self._process = subprocess.Popen(
+                [str(self._python), str(self._helper), "--serve", str(self._folder), device],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                encoding="utf-8", bufsize=1)
+        started = time.monotonic()
+        ready = self._read_result(START_TIMEOUT_S)
+        if not ready.get("ready"):
+            self._stop()
+            raise ParakeetError(ready.get("error") or "the Parakeet worker did not start")
+        self.device = str(ready.get("device") or device)
+        logger.info("Parakeet speech worker ready on %s in %.1f s", self.device, time.monotonic() - started)
+
+    def _read_result(self, timeout: float) -> dict:
+        found: dict = {}
+        process = self._process
+
+        def read() -> None:
+            for line in process.stdout:
+                if line.startswith(RESULT_PREFIX):
+                    found.update(json.loads(line[len(RESULT_PREFIX):]))
+                    return
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        reader.join(timeout)
+        if reader.is_alive() or not found:
+            self._stop()
+            raise ParakeetError("the Parakeet worker did not answer in time" if reader.is_alive()
+                                else "the Parakeet worker has exited")
+        return found
+
+    def _schedule_stop(self) -> None:
+        if self._idle_s > 0 and self.running:
+            self._timer = threading.Timer(self._idle_s, self.stop)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _cancel_timer(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def release(self) -> int:
+        """Stops the worker unless it is transcribing (Settings > release); 1 when it was running."""
+        if not self._lock.acquire(blocking=False):
+            return 0
+        try:
+            was = int(self.running)
+            self._cancel_timer()
+            self._stop()
+            return was
+        finally:
+            self._lock.release()
+
+    def stop(self) -> None:
+        with self._lock:
+            self._stop()
+
+    def _stop(self) -> None:
+        process, self._process = self._process, None
+        self.device = ""
+        if process and process.poll() is None:
+            try:
+                process.stdin.close()
+                process.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                process.kill()
+            logger.info("Parakeet speech worker stopped")
+
+
+__all__ = ["ATTRIBUTION", "LABEL", "LANGUAGES", "MODEL_DIR", "PYTHON", "ParakeetError", "ParakeetWorker",
+           "choose_device", "missing", "speaks"]

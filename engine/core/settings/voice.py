@@ -18,6 +18,13 @@ class SpeechSettings:
     stt_ask_quality: bool = True          # ask fast / accurate (with time estimates) when the request does not say
     stt_accurate_idle_s: float = 300      # the accurate model is freed after this long without a transcription
     stt_fast_idle_s: float = 900          # the fast model too (0 = kept loaded); preloaded when the mic is pressed
+    # NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0) instead of faster-whisper for these qualities (engine/assistant/speech/
+    # parakeet_worker.py): off | fast | accurate | both. It runs in parakeet_python's environment from the local
+    # parakeet_model folder; any failure falls back to faster-whisper (logged once)
+    stt_parakeet: str = "off"
+    parakeet_python: str = ""             # "" = ~/miniforge3/envs/carlegid_vllm/bin/python
+    parakeet_model: str = ""              # "" = ~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3
+    parakeet_device: str = "auto"         # auto (the GPU when it has room now, else the CPU) | cpu | cuda
     tts_idle_s: float = 900               # a Piper voice is freed after this long unused (0 = kept loaded)
     tts_default_voice: str = "paola"
     tts_voices: dict[str, Path] = field(default_factory=dict)
