@@ -52,6 +52,7 @@ A GGUF file on this computer served by CarlEgid's own llama-server, without Olla
 | `draft` | speculative decoding: `{type: dflash \| eagle3 \| simple \| mtp, path: draft.gguf, n_max, n_min}`. `type: mtp` with no `path` uses the multi-token-prediction head inside the model's own GGUF (`--spec-type draft-mtp`, no `--model-draft`); `n_max` / `n_min` = `--spec-draft-n-max` / `-n-min` (0 = `llamacpp.draft_max`, else llama.cpp's default, 3) |
 | `mmproj` | vision projector (loaded while `llamacpp.vision` is on) |
 | `adapters`, `default_adapter` | LoRA adapters, one name per adapter (`<name>-<key>`, `<name>-base`) |
+| `same_as` | the Ollama model this GGUF is another file of (`same_as: qwen3.5:9b`): with `engines.selector` on it is that model's llama.cpp engine, measured by the engine calibration and proposed when clearly faster ([CLIENTS.md](../CLIENTS.md) "Another file of the same model") |
 
 MTP (the head inside the GGUF) needs a llama.cpp build whose `--spec-type` lists `draft-mtp` (b13043 does, for
 `qwen35`, `qwen35moe`, `qwen3next` and other architectures) and a GGUF that carries the head: its header has
@@ -70,6 +71,7 @@ llamacpp:
       context: 32768
       thinking: true
       draft: {type: mtp}                 # the MTP head inside the GGUF, llama.cpp's default 3 tokens per step
+      same_as: qwen3.5:9b                # Ollama's Q4_K_M of the same model: its llama.cpp engine (selector on)
     qwen3.6-35b-a3b:
       gguf: ~/00_MODELLI_LLM/Qwen3.6-35B-A3B/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf   # qwen35moe, no MTP head
       context: 32768                     # KV only on its 10 full-attention layers: one expert layer fewer than 16k

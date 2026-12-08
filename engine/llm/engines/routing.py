@@ -16,6 +16,10 @@ AutoTable: only engines the owner accepted, still measured faster, and only when
 prompt length, the engine holding the GPU now and the cost of a switch per engine (seconds; the table fills them from
 its own measurements); its answer is honoured only when that engine can serve these weights now (context.options).
 A table with a covers(model) method is asked first: a model it does not cover is today's path, read nothing.
+
+llama.cpp's name of an Ollama model is its twin when the owner declared one (registry.twin: another file of the same
+model with a speculative draft, e.g. its MTP head): a manual or accepted llama.cpp turn answers with the twin, and a
+message with attachments stays on the default path when the twin reads no pictures and the model does.
 """
 
 from __future__ import annotations
@@ -42,6 +46,8 @@ class ChoiceContext:
     prompt_tokens: int = 0                       # the turn's prompt so far (0 = not known yet)
     loaded_engine: str = ""                      # the engine holding the GPU now ("" = none / not known)
     switch_cost_s: dict[str, float] = field(default_factory=dict)   # engine -> seconds to switch to it (E2)
+    targets: dict[str, str] = field(default_factory=dict)  # engine -> the name it would serve the turn as ({} = not
+                                                           # known): a twin's measure is used only for the twin
 
 
 @dataclass
@@ -126,9 +132,11 @@ async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, 
         return None
     today = selector.today(model, kind)
     if choice == AUTO:
-        options = await selector.options(model, restricted=restricted, probe=False)
+        options = [option for option in await selector.options(model, restricted=restricted, probe=False)
+                   if option.available]
         context = ChoiceContext(model=model, kind=kind, today=today, prompt_tokens=prompt_tokens,
-                                options=tuple(option.engine for option in options if option.available),
+                                options=tuple(option.engine for option in options),
+                                targets={option.engine: option.target for option in options},
                                 loaded_engine=await _loaded_engine(selector))
         decided = choose_engine(model, context)
         if not decided.calibrated:
@@ -170,7 +178,7 @@ async def apply(services: ModelAccess, info: Any, request: Any, emit: Callable[[
             return info
         if route.engine in SERVERS:
             return await _on_server(services, selector, info, route, emit)
-        return await _on_local(services, info, route, emit)
+        return await _on_local(services, info, route, emit, bool(getattr(request, "attachment_ids", None)))
     except Exception as exc:                     # never a broken turn: today's path
         logger.warning("Engine selector failed for %s: %s", model, exc, exc_info=True)
         return info
@@ -202,11 +210,16 @@ async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any,
     return found
 
 
-async def _on_local(services: ModelAccess, info: Any, route: Route, emit) -> Any:
-    """Ollama / llama.cpp: the weights' name on that engine, bound for this turn (turn_route.py)."""
+async def _on_local(services: ModelAccess, info: Any, route: Route, emit, attachments: bool = False) -> Any:
+    """Ollama / llama.cpp: the weights' name on that engine, bound for this turn (turn_route.py). A message with
+    attachments stays on the default path when that name reads no pictures and the model does (a twin without its
+    projector, registry.twin: as llama.cpp leaves the pictures of an Ollama model to Ollama)."""
     found = info if route.target == info.name else await services.models.get(route.target)
     if found is None:
         return await _fall_back(emit, info, route.engine, f"{route.target} is not listed")
+    if attachments and getattr(info, "has_vision", False) and not getattr(found, "has_vision", False):
+        return await _fall_back(emit, info, route.engine, f"{found.name} reads no pictures, and the message has "
+                                                          f"attachments")
     if route.engine == LLAMACPP:
         backend = getattr(services, "llamacpp", None)
         if backend is None:

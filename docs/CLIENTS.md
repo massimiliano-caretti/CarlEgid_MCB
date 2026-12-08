@@ -299,6 +299,21 @@ quantisation:
 | a colibrì import (`coli import <gguf>` -> `<name>.colibri/gguf.json`) | colibrì, and the engines of its GGUF | its `gguf.json` names the GGUF and its size |
 | a vLLM model (a Hugging Face folder) | vLLM only | vLLM reads safetensors, not a GGUF: never offered for a GGUF model |
 
+**Another file of the same model (`same_as`).** The one exception is yours to declare: a GGUF of
+`llamacpp.local_models` with `same_as: <ollama model>` (e.g. Unsloth's Qwen3.5-9B Q4_K_M with its MTP head for
+Ollama's `qwen3.5:9b`) becomes that model's llama.cpp engine: chosen by hand, or measured against Ollama by the
+calibration (a group of its own: the measures of Ollama's file are kept apart) and proposed when clearly faster.
+Only your word says it is the same model: the files' own names disagree (that Ollama blob calls itself "Source", based
+on "Qwen3.5 9B Base") and a fine-tune of the same shape would pass any test of the header. CarlEgid checks that the
+answers keep their quality, else the GGUF is not used for the model (one line in the log): a speculative draft (its
+MTP head or a draft file: it changes no answer at temperature 0, every drafted token is checked by the model), no
+adapter applied, the model's tools and thinking, the same architecture and the same quantisation type (Q4_K_M and
+Q4_K_M; another one, IQ4_XS or Q8_0, is another model, never a speed proposal), a file of about the same size. Two
+files of one type may still mix their tensors differently, so the proposal says that the answers may differ
+slightly; a twin without the vision projector (an MTP model is text only) says so too, and a message with attachments
+then stays on the model's usual engine. A model already switched on for llama.cpp (`llamacpp.models`) keeps its own
+file.
+
 **Manual choice.** The turn uses that engine. colibrì and vLLM are started when they are not running (below); the
 chat then answers with the server's name of the same weights (`<id>@colibri`). When the engine cannot serve the turn
 (not installed, other weights, a start that failed, llama-server out of memory) the turn goes on as today and a status

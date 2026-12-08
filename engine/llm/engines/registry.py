@@ -10,12 +10,15 @@ selector on) and kept on the services: nothing is probed or imported at the engi
                        ("target"): an Ollama model and llama.cpp read the same blob; a GGUF of llamacpp.local_models,
                        an Ollama model and a colibrì import are the same model only when identity.same_weights says
                        so; vLLM serves Hugging Face folders, never the same file as a GGUF model
+  twin(model)          the GGUF of llamacpp.local_models declared `same_as` an Ollama model (identity.twin_problem):
+                       that model's llama.cpp engine instead of its blob, e.g. the same model with its MTP head
   today(model)         the engine today's code uses for it (llama.cpp when its backend handles the model)
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -60,6 +63,7 @@ class EngineSelector:
         self.lifecycle = EngineLifecycle(data_dir, lambda: services.settings, ollama=getattr(services, "ollama", None),
                                          llamacpp=lambda: getattr(services, "llamacpp", None))
         self._weights: dict[str, tuple[float, identity.Weights | None]] = {}
+        self._twin_refused: set[tuple[str, str, str]] = set()    # (twin, model, why): logged once
         self.calibrator: Any = None      # calibration.Calibrator, made by calibrator_of at its first use (block E2)
 
     async def shutdown(self) -> None:
@@ -211,13 +215,45 @@ class EngineSelector:
         config = self.lifecycle.config(VLLM)
         return identity.served_id(str(config.model_path or ""), str(config.model_id or "")) == wanted
 
+    async def twin(self, model: str, weights: identity.Weights | None) -> tuple[str, dict[str, Any]]:
+        """The llamacpp.local_models GGUF declared `same_as` the Ollama model `model` (its blob `weights`) that stands
+        for it on llama.cpp: its name and what a proposal says of it; ("", {}) = none, llama.cpp reads the blob. A
+        refused one (identity.twin_problem) is logged once. A model llama.cpp already serves from its blob
+        (llamacpp.models: today's engine) keeps it: "llama.cpp" cannot mean two files there."""
+        backend = self._llamacpp
+        bare = model.removesuffix(":latest")
+        declared = [local for name in getattr(backend, "local_names", None) or []
+                   if (local := backend.local_model(name)) is not None and local.name == name
+                   and getattr(local, "same_as", "") and local.same_as.removesuffix(":latest") == bare]
+        if not declared:
+            return "", {}
+        local, info, twin_info = declared[0], None, None
+        twin_weights = identity.weights_of_file(local.gguf)
+        if self.today(model, OLLAMA) == LLAMACPP:
+            problem = "llama.cpp already serves the model from its own file (llamacpp.models)"
+        else:
+            info, twin_info = await self._services.models.get(model), await self._services.models.get(local.name)
+            problem = identity.twin_problem(info, twin_info, local, weights, twin_weights)
+        if problem:
+            if (local.name, model, problem) not in self._twin_refused:
+                self._twin_refused.add((local.name, model, problem))
+                logger.warning("llamacpp.local_models.%s.same_as %s: not used for %s (%s)", local.name, local.same_as,
+                               model, problem)
+            return "", {}
+        text_only = bool(getattr(info, "has_vision", False)) and not getattr(twin_info, "has_vision", False)
+        return local.name, {"engine": LLAMACPP, "target": local.name, "file": os.path.basename(local.gguf),
+                            "path": getattr(twin_weights, "path", ""), "draft": local.draft_type,
+                            "quant": str(getattr(twin_info, "quantization", "") or ""), "text_only": text_only}
+
     async def _llamacpp_option(self, model: str, kind: str, weights: identity.Weights | None) -> EngineOption:
         backend = self._llamacpp
         if backend is None:
             return _option(LLAMACPP, reason="the llama.cpp backend is not part of this profile")
         if not backend.binary():
             return _option(LLAMACPP, reason="llama-server not found (llamacpp.binary, or on the PATH)")
-        if kind in (OLLAMA, LLAMACPP):
+        if kind == OLLAMA:
+            return _option(LLAMACPP, (await self.twin(model, weights))[0] or model)
+        if kind == LLAMACPP:
             return _option(LLAMACPP, model)
         if weights is None:
             return _option(LLAMACPP, reason="the GGUF of this model is not known")

@@ -7,7 +7,9 @@ vision projector (mmproj, loaded while llamacpp.vision is on: switches.py). The 
 model's own GGUF (draft: {type: mtp} with no path: --spec-type draft-mtp alone; llama.cpp b13043 runs it for qwen35 /
 qwen35moe / qwen3next and others, the head being the extra block <arch>.nextn_predict_layers counts). MTP stays off
 with more than one slot (llamacpp.parallel > 1) and a model with an MTP draft is text only (its mmproj ignored): the
-combination is refused with a log line, never passed to llama-server. One model
+combination is refused with a log line, never passed to llama-server. same_as names the Ollama model this GGUF is
+another file of (the same base model and quantisation, e.g. with its MTP head): the engine selector then offers it as
+that model's llama.cpp engine, measured and proposed by the calibration (engine/llm/engines/identity.py). One model
 answers to several names (aliases), all served by ONE llama-server process that loads every adapter unapplied
 (--lora a,b --lora-init-without-apply); each request selects its adapter with the request's "lora" field (or, on a
 build that refuses it, POST /lora-adapters before the request, serialised):
@@ -52,6 +54,8 @@ class LocalModel:
     thinking: bool = True
     context: int = 0                                            # 0 = llamacpp.context / ollama.num_ctx
     mmproj: str = ""                                            # vision projector GGUF ("" = text only)
+    same_as: str = ""                                           # the Ollama model this GGUF is another file of
+                                                                # (engines/identity.twin_problem; "" = none)
 
     def adapter_ids(self) -> dict[str, int]:
         return {key: index for index, key in enumerate(self.adapters)}
@@ -101,7 +105,8 @@ def parse_local_model(name: str, raw: Any) -> LocalModel | None:
     return LocalModel(name=str(name), gguf=_path(raw.get("gguf")), adapters=adapters, default_adapter=default,
                       draft_type=draft_type, draft_path=draft_path, draft_n_max=n_max, draft_n_min=n_min,
                       n_gpu_layers=_gpu_layers(raw.get("n_gpu_layers", "auto")),
-                      thinking=bool(raw.get("thinking", True)), context=int(raw.get("context") or 0), mmproj=mmproj)
+                      thinking=bool(raw.get("thinking", True)), context=int(raw.get("context") or 0), mmproj=mmproj,
+                      same_as=str(raw.get("same_as") or "").strip())
 
 
 def _count(value: Any) -> int:

@@ -128,7 +128,8 @@ class LlamaCppSettings:
     # never changed and no restart happens for it (speculation_kind.py). false = as before (speculative alone)
     speculation_per_turn: bool = False
     # Plain GGUF models served without Ollama (engine/llm/backends/llamacpp/local_models.py): name -> {gguf, adapters:
-    # {key: path}, default_adapter, draft: {type, path}, n_gpu_layers: auto | N, thinking, context, mmproj}. {} = none
+    # {key: path}, default_adapter, draft: {type, path}, n_gpu_layers: auto | N, thinking, context, mmproj, same_as:
+    # the Ollama model it is another file of (the engine selector's llama.cpp engine for that model)}. {} = none
     local_models: dict[str, dict] = field(default_factory=dict)
 
 

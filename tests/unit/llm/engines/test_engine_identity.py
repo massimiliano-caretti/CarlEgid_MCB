@@ -1,7 +1,9 @@
 """
 The identity of weights across engines (engine/llm/engines/identity.py): the same file (path, link, Ollama blob and a
 copy of it) is the same model; another quantisation (another size) or other bytes of the same size never are; a
-colibrì import names its GGUF in gguf.json and stops matching when that file changed.
+colibrì import names its GGUF in gguf.json and stops matching when that file changed. A twin the owner declared
+(same_as) stands for its model only with the same architecture, quantisation and size, a draft, no adapter and the
+model's tools and thinking.
 """
 
 from __future__ import annotations
@@ -123,3 +125,47 @@ def test_an_ollama_model_is_its_blob(tmp_path):
     found = asyncio.run(identity.ollama_weights(Ollama(), "qwen3.5:4b"))
     assert found.path == str(blob) and found.digest.startswith("sha256:")
     assert asyncio.run(identity.ollama_weights(Ollama(), "gone")) is None
+
+
+# ------------------------------------------------------------------ a twin the owner declared (same_as)
+def twin_case(tmp_path, *, quant="Q4_K_M", architecture="qwen35", size=104_000, draft="draft-mtp", adapter="",
+              capabilities=("completion", "tools", "thinking")):
+    from engine.llm.backends.llamacpp.local_models import LocalModel
+    from engine.llm.catalogue.model_registry import ModelInfo
+
+    blob = identity.weights_of_file(gguf(tmp_path / "blobs" / BLOB, b"GGUF-ollama", 100_000))
+    twin = identity.weights_of_file(gguf(tmp_path / "models" / "Quill-Q4_K_M.gguf", b"GGUF-unsloth", size))
+    model = ModelInfo(name="quill:9b", capabilities=["completion", "vision", "tools", "thinking"],
+                      architecture="qwen35", quantization="Q4_K_M")
+    info = ModelInfo(name="quill-mtp", source="llamacpp", capabilities=list(capabilities), architecture=architecture,
+                     quantization=quant)
+    local = LocalModel(name="quill-mtp", gguf=twin.path, draft_type=draft, default_adapter=adapter,
+                       adapters={"a": "a.gguf"} if adapter else {}, same_as="quill:9b")
+    return model, info, local, blob, twin
+
+
+def test_a_twin_of_the_same_quantisation_with_a_draft_stands_for_the_model(tmp_path):
+    model, info, local, blob, twin = twin_case(tmp_path)
+    assert identity.twin_problem(model, info, local, blob, twin) == ""          # vision may be missing: per turn
+    model.quantization = "q4_K_M"                                               # Ollama's spelling: the same type
+    assert identity.twin_problem(model, info, local, blob, twin) == ""
+    assert identity.twin_problem(model, info, local, blob, blob) == ""          # the very file: nothing to compare
+
+
+def test_a_twin_that_would_change_the_answers_is_refused(tmp_path):
+    cases = {
+        "another quantisation (Q8_0, the model is Q4_K_M): another model": {"quant": "Q8_0"},
+        "the quantisation of one of the two is not known": {"quant": None},
+        "another architecture (llama, the model is qwen35)": {"architecture": "llama"},
+        "it has no speculative draft: llama.cpp reads the Ollama model's own file instead": {"draft": ""},
+        "it applies the adapter a, which changes the answers": {"adapter": "a"},
+        "it lacks tools": {"capabilities": ("completion", "thinking")},
+    }
+    for index, (problem, change) in enumerate(cases.items()):
+        model, info, local, blob, twin = twin_case(tmp_path / str(index), **change)
+        assert identity.twin_problem(model, info, local, blob, twin) == problem
+    model, info, local, blob, twin = twin_case(tmp_path / "big", size=200_000)       # same_as naming another size
+    assert identity.twin_problem(model, info, local, blob, twin).endswith("GB: a model of another size")
+    model, info, local, blob, twin = twin_case(tmp_path / "x")
+    assert identity.twin_problem(model, None, local, blob, twin).startswith("not in the model list")
+    assert identity.twin_problem(model, info, local, blob, None) == "its GGUF or the model's is not readable"
