@@ -1,8 +1,9 @@
 """
 colibrì / vLLM started and stopped by CarlEgid (engine/llm/engines/lifecycle.py), with a fake operating system and a
 fake /health: no process is started, no GPU used. Only the processes CarlEgid started are ever signalled (same pid AND
-start time); the GPU is freed first (the other owned engine, the idle llama-server, Ollama's models); a start that
-exits or never answers is stopped and reported; a server of another program is left alone.
+start time); the GPU is freed first (the other owned engine, the idle llama-server, CarlEgid's own Ollama models;
+another program's model on Ollama is never unloaded: nothing starts); a start that exits or never answers is stopped
+and reported; a server of another program is left alone.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import pytest
 
 from engine.core.settings.models import COLIBRI_START_COMMAND, ColibriSettings, EnginesSettings, VllmSettings
 from engine.llm.engines.lifecycle import EngineLifecycle, ProcessHost, command_line
+from tests.support.ollama_owner_fakes import LoadedModels
 
 
 class FakeHost(ProcessHost):
@@ -66,17 +68,10 @@ class FakeProbe:
         return ["Inkling-Q4"]
 
 
-class FakeOllama:
+class FakeOllama(LoadedModels):
     def __init__(self):
-        self.unloaded, self.loaded = 0, [{"name": "qwen3.5:9b", "size_vram": 5 << 30}]
-
-    async def unload_all(self):
-        self.unloaded += 1
-        names, self.loaded = [m["name"] for m in self.loaded], []
-        return names
-
-    async def loaded_models(self, max_age=0):
-        return list(self.loaded)
+        super().__init__()
+        self.load("qwen3.5:9b")                         # CarlEgid's chat model, idle
 
 
 class FakeLlama:
@@ -144,7 +139,8 @@ def test_a_start_frees_the_gpu_and_records_the_owned_process(tmp_path):
     life, host, probe, ollama, _ = make(tmp_path, llama=llama)
     outcome = asyncio.run(life.ensure("colibri", "Inkling-Q4"))
     assert outcome.ok and outcome.started and outcome.model_id == "Inkling-Q4"
-    assert ollama.unloaded == 1 and llama.yields == [("\x00engine-selector", 0.0)] and llama._server is None
+    assert ollama.unloaded == ["qwen3.5:9b"] and llama.yields == [("\x00engine-selector", 0.0)]
+    assert llama._server is None
     argv, cwd = host.started[0]
     assert cwd.endswith("colibri/c") and "--host" in argv and argv[argv.index("--host") + 1] == "127.0.0.1"
     assert argv[argv.index("--port") + 1] == "8788" and argv[argv.index("--model-id") + 1] == "Inkling-Q4"
@@ -158,7 +154,18 @@ def test_a_start_frees_the_gpu_and_records_the_owned_process(tmp_path):
 def test_a_busy_llama_server_starts_nothing(tmp_path):
     life, host, _, ollama, _ = make(tmp_path, llama=FakeLlama(busy=True))
     outcome = asyncio.run(life.ensure("colibri", "Inkling-Q4"))
-    assert not outcome.ok and "llama-server" in outcome.reason and not host.started and ollama.unloaded == 0
+    assert not outcome.ok and "llama-server" in outcome.reason and not host.started and ollama.unloaded == []
+
+
+def test_another_programs_model_on_ollama_is_never_unloaded_nothing_starts(tmp_path):
+    llama = FakeLlama()
+    life, host, _, ollama, _ = make(tmp_path, llama=llama)
+    ollama.load("judge:7b", owner="other")              # another application keeps it warm on the same Ollama
+    outcome = asyncio.run(life.ensure("colibri", "Inkling-Q4"))
+    assert not outcome.ok and "another program's model judge:7b" in outcome.reason and "not started" in outcome.reason
+    assert ollama.unloaded == [] and llama.yields == [] and not host.started
+    ollama.leaving("judge:7b")                          # it leaves by itself: CarlEgid's own idle model moves
+    assert asyncio.run(life.ensure("colibri", "Inkling-Q4")).ok and ollama.unloaded == ["qwen3.5:9b"]
 
 
 def test_a_start_that_exits_is_reported_and_forgotten(tmp_path):
@@ -238,7 +245,7 @@ def test_what_cannot_be_started_says_why(tmp_path, change, reason):
     life, host, _, ollama, settings = make(tmp_path)
     change(settings)
     outcome = asyncio.run(life.ensure("colibri"))
-    assert not outcome.ok and reason in outcome.reason and not host.started and ollama.unloaded == 0
+    assert not outcome.ok and reason in outcome.reason and not host.started and ollama.unloaded == []
 
 
 def test_a_missing_program_is_not_installed(tmp_path):

@@ -19,6 +19,8 @@ model).
   registry.py      the engines (installed, switched on, running, VRAM, the process CarlEgid owns) and, for a model,
                    the engines that can serve it with the reason when one cannot (cheap, lazy: nothing at start-up)
   lifecycle.py     starts and stops colibrì / vLLM, ONLY the processes CarlEgid started itself (data/engines/owned.json)
+  ollama_owners.py which models Ollama holds are CarlEgid's own (the only ones it unloads) and which another
+                   program's (never unloaded: the calibration waits, a colibrì / vLLM start is refused)
   preferences.py   the per-user choice of each model (data/engine_preferences.json, versioned, migrated in place)
   routing.py       a chat turn's engine: a manual choice is honoured (the engine started when needed, else the turn
                    goes on the default path with a status event); "auto" asks choose_engine, which is today's choice

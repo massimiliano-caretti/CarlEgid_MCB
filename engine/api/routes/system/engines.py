@@ -5,8 +5,9 @@ called; with the selector off the routes read (the engines, a model's options) a
 
   GET  /api/engines                  owner: each engine (installed, switched on, running, VRAM, the process CarlEgid
                                      owns) and whether "auto" is calibrated on this machine
-  POST /api/engines/{name}/start     owner: colibrì / vLLM started with remote_models.<name>.start_command (the other
-  POST /api/engines/{name}/stop      GPU models leave first); stopped only when CarlEgid started it
+  POST /api/engines/{name}/start     owner: colibrì / vLLM started with remote_models.<name>.start_command (CarlEgid's
+  POST /api/engines/{name}/stop      other GPU models leave first; another program's model on Ollama: not started);
+                                     stopped only when CarlEgid started it
   GET  /api/models/{model}/engine    the signed-in user's (or the local owner's) own choice for the model, today's
   PUT  /api/models/{model}/engine    engine and every engine's option with the reason when it cannot serve these
                                      weights; PUT {engine: auto | ollama | llamacpp | colibri | vllm}, refused (409)
