@@ -4,7 +4,8 @@ LANG-1: the seven languages added with their catalogs (pl, sv, el, ro, cs, hu, u
   - a PDF in one of them without babel's classic .ldf file loads the babel locale (none of the seven ships one here);
   - the language guesses: Greek by its script (never a lone formula letter), Ukrainian by its own letters or words
     (Russian unchanged), the new Latin-script languages by their function words, which collide with no other list;
-    each new language is told from typical sentences (stray_message and the register);
+    each new language is told from typical sentences (stray_message and the register); Dutch joins the register's
+    guess once its common words are its own (no "de", "en", "is", "je");
   - no one-word cue phrase the new catalogs add to the union of the "|" lists fires on a typical sentence of another
     language, but for the few that mean the same there (ALLOWED);
   - the keyboard: a Ukrainian layout says uk, a Greek one el, and the Czech, Hungarian, Polish 214 and Romanian
@@ -161,6 +162,33 @@ def test_each_new_language_is_told_from_its_typical_sentences():
         assert stray_message.language_of(" ".join(SENTENCES[code])) in (code, None), code
     for code in ("en", "it", "fr", "es", "de", "pt"):                    # the older ones unchanged by the new lists
         assert register.language_of(" ".join(SENTENCES[code])) == code, code
+
+
+# Typical Dutch messages: the register guessed them "" or fr / en before nl joined LATIN with its own words
+DUTCH = ["Het is koud vandaag en het regent al de hele dag.", "Morgen ga ik met mijn zus naar de markt.",
+         "Kun je me zeggen hoe laat de trein vertrekt?", "Ik heb mijn sleutels op kantoor laten liggen.",
+         "Ik weet niet wat ik moet doen.", "Heb jij ook tijd morgen?", "Dank je wel, dat is precies wat ik zocht.",
+         LATIN["nl"]]
+
+
+def test_dutch_in_the_register_guess_by_its_own_common_words():
+    common = cue_words.by_language(register.COMMON_WORDS)
+    assert "nl" in register.LATIN
+    for code in register.LATIN:
+        if code != "nl":
+            assert not set(common["nl"]) & set(common[code]), code
+    assert not {"de", "en", "is", "je", "van", "met", "hallo"} & set(common["nl"])
+    for text in DUTCH:
+        assert register.language_of(text) == "nl", text
+    assert register.language_of(" ".join(SENTENCES["nl"])) == "nl"
+    for code, texts in SENTENCES.items():                               # no other language becomes Dutch
+        if code != "nl":
+            assert register.language_of(" ".join(texts)) == code, code
+            assert all(register.language_of(text) != "nl" for text in texts), code
+    for code, text in LATIN.items():
+        assert register.language_of(text) == code, text
+    assert register.language_of("Can you tell me how to do this?") == "en"
+    assert register.language_of("Je ne sais pas ce que je veux.") == "fr"
 
 
 def test_no_new_one_word_cue_fires_on_another_language():

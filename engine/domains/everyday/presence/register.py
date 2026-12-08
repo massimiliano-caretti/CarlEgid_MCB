@@ -29,10 +29,10 @@ FORMAL_ADDRESS = mark("would you kindly|could you kindly|i would be grateful|i'd
 FAMILIAR_ADDRESS = mark("hey|hiya|gonna|wanna|gotta|btw|thx")
 # The commonest words of each language (the language of a message by its hits)
 COMMON_WORDS = mark("the|and|is|you|what|how|it|to|of|can|do|my|this|that|with|for")
-# LANG-1: pl, sv, ro, cs and hu once their catalogs' lists were checked against the others (a word shared with another
-# language left out: pl / cs "jak", sv "kan" nl and "som" pt, ro "este" es / pt and "meu" pt); nl not yet (its list
-# holds "de", "en", "is", "je")
-LATIN = ("en", "it", "fr", "es", "de", "pt", "pl", "sv", "ro", "cs", "hu")
+# LANG-1: pl, sv, ro, cs, hu and nl once their catalogs' lists were checked against the others (a word shared with
+# another language left out: pl / cs "jak", sv "kan" nl and "som" pt, ro "este" es / pt and "meu" pt, nl "de" es / fr /
+# pt, "en" fr, "is" en, "je" fr, "van" hu, "met" en and "hallo" de)
+LATIN = ("en", "it", "fr", "es", "de", "pt", "pl", "sv", "ro", "cs", "hu", "nl")
 WORD = re.compile(r"\w+(?:['’]\w+)?")
 CJK_CHAR = re.compile(r"[⺀-鿿]")
 KANA = re.compile(r"[぀-ヿ]")
