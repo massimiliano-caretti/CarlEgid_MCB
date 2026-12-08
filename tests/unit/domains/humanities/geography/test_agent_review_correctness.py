@@ -239,7 +239,9 @@ def test_workout_is_really_read_back(services):
     import engine.domains.everyday.garmin.workouts as workouts
     real = workouts.workout_fit
     try:
-        workouts.workout_fit = lambda spec: real(spec)[:-1] + b"\x00"         # a damaged CRC is caught
+        # a damaged CRC is caught: its last byte flipped (the file holds its creation time, so a fixed byte could
+        # already be the CRC's own one time in 256)
+        workouts.workout_fit = lambda spec: (data := real(spec))[:-1] + bytes([data[-1] ^ 0xFF])
         with pytest.raises(WorkoutError, match="does not read back"):
             tool._write(spec, Path(context.workspace) / "outputs")
     finally:
