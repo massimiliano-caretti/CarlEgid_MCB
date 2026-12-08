@@ -64,6 +64,7 @@ function builtinSlashCommands() {
     { name: "history", description: t("Past chats of CarlEgid"), run: command("listConversations") },
     { name: "plan", description: t("Plan mode on/off: explore and propose a plan first"), run: () => setPlanMode(!options.planMode) },
     { name: "model", description: t("Choose the model (the installed ones)"), run: () => openModelMenu() },
+    ...(setup.engineSelector ? [{ name: "engine", description: t("Choose the engine of the model (Automatic, Ollama, llama.cpp...)"), run: chatCommand("engine") }] : []),
     { name: "changes", description: t("Review the changes of the last turn"), run: command("openReview") },
     { name: "review", description: t("Review my diff: the uncommitted changes reviewed by CarlEgid"), run: command("command", { name: "reviewDiff" }) },
     { name: "init", description: t("Draft CarlEgid.md from the project (shown as a diff, written only if you confirm)"), run: command("command", { name: "initProject" }) },
@@ -122,6 +123,9 @@ function openModelMenu() {
       detail: modelDetail(model),
       command: { run: () => chooseModel(model) },
     })),
+    // engines.selector on: the chosen model's engine, a quick pick of the extension (src/engine_choice.js)
+    ...(setup.engineSelector && chosen !== "auto" ? [{ label: `  ${t("Engine…")}`, detail: t("Which program runs {model}", { model: chosen }),
+      command: { run: chatCommand("engine") } }] : []),
   ]);                                             // the effort has its own pill beside the model (openEffortMenu)
   input.focus();
 }

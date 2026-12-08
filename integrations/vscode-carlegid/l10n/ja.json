@@ -595,5 +595,18 @@
  "asks only for outward actions, installs, deletes and hardware": "外部への操作、インストール、削除、ハードウェアのみ確認します",
  "Approve everything: CarlEgid edits and runs without asking; outward actions, installs, deletes and hardware still ask. Only for this message's chat, never remembered (Shift+Tab to switch)": "すべて承認: CarlEgid は確認せずに編集・実行します。外部への操作、インストール、削除、ハードウェアは引き続き確認します。このチャットのみで、記憶されません（Shift+Tab で切り替え）",
  "a guardian approves the safe actions": "ガーディアンが安全な操作を承認します",
- "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "自動: 権限ガーディアンはプロジェクト内の低リスクで元に戻せる操作だけを自ら承認します。それ以外は「確認」と同様に確認します（Shift+Tab で切り替え）"
+ "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "自動: 権限ガーディアンはプロジェクト内の低リスクで元に戻せる操作だけを自ら承認します。それ以外は「確認」と同様に確認します（Shift+Tab で切り替え）",
+ "Automatic ({engine})": "自動（{engine}）",
+ "CarlEgid picks the engine": "CarlEgid がエンジンを選びます",
+ "not available": "利用不可",
+ "started when needed": "必要なときに起動",
+ "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "先にモデルを選んでください。自動では CarlEgid がモデルとそのエンジンを選びます",
+ "Only one engine can run {model}": "{model} を実行できるエンジンは 1 つだけです",
+ "The engine selector is off (Settings > Models and engines)": "エンジン選択はオフです（設定 > モデルとエンジン）",
+ "Engine of {model}": "{model} のエンジン",
+ "The program that runs this model: the same weights, so the same answers; speed and memory differ": "このモデルを実行するプログラム: 重みが同じなので回答も同じで、速度とメモリが異なります",
+ "Engine of {model}: {engine}": "{model} のエンジン: {engine}",
+ "Engine…": "エンジン…",
+ "Which program runs {model}": "{model} を実行するプログラム",
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "モデルのエンジンを選ぶ（自動、Ollama、llama.cpp...）"
 }

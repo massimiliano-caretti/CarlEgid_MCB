@@ -150,6 +150,8 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         # FEAT-2: "a new version is available" (updates.notify on, the owner only), read from the engine's daily check
         # (engine/app/updates.py), never a request to GitHub of its own; null when off or nothing new
         "update_notice": _update_notice(settings) if access.owner else None,
+        # the engine of each chat model (engines.selector, engine/llm/engines/): the model menu offers the choice
+        "engine_selector": bool(getattr(getattr(settings, "engines", None), "selector", False)),
     }
 
 

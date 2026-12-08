@@ -595,5 +595,18 @@
  "asks only for outward actions, installs, deletes and hardware": "спрашивает только о действиях вовне, установках, удалениях и оборудовании",
  "Approve everything: CarlEgid edits and runs without asking; outward actions, installs, deletes and hardware still ask. Only for this message's chat, never remembered (Shift+Tab to switch)": "Одобрять всё: CarlEgid правит и запускает без вопросов; действия вовне, установки, удаления и оборудование всё равно спрашивают. Только для этого чата, не запоминается (Shift+Tab — переключить)",
  "a guardian approves the safe actions": "страж одобряет безопасные действия",
- "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "Авто: страж разрешений сам одобряет только малорискованные обратимые действия внутри проекта; всё остальное спрашивает, как в режиме «Спрашивать» (Shift+Tab — переключить)"
+ "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "Авто: страж разрешений сам одобряет только малорискованные обратимые действия внутри проекта; всё остальное спрашивает, как в режиме «Спрашивать» (Shift+Tab — переключить)",
+ "Automatic ({engine})": "Автоматически ({engine})",
+ "CarlEgid picks the engine": "CarlEgid выбирает движок",
+ "not available": "недоступен",
+ "started when needed": "запускается при необходимости",
+ "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "Сначала выберите модель: в режиме «Автоматически» CarlEgid сам выбирает модель и её движок",
+ "Only one engine can run {model}": "Только один движок может запустить {model}",
+ "The engine selector is off (Settings > Models and engines)": "Выбор движка выключен (Настройки > Модели и движки)",
+ "Engine of {model}": "Движок {model}",
+ "The program that runs this model: the same weights, so the same answers; speed and memory differ": "Программа, которая запускает эту модель: те же веса, значит те же ответы; различаются скорость и память",
+ "Engine of {model}: {engine}": "Движок {model}: {engine}",
+ "Engine…": "Движок…",
+ "Which program runs {model}": "Какая программа запускает {model}",
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "Выбрать движок модели (Автоматически, Ollama, llama.cpp...)"
 }

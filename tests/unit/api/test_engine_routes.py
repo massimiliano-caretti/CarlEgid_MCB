@@ -112,6 +112,11 @@ def test_a_model_name_with_slashes(client):
     answer = test_client.get(f"/api/models/{SLASHED}/engine")
     assert answer.status_code == 200, answer.text
     assert answer.json()["model"] == SLASHED and answer.json()["today"] == "ollama"
+    # the chat bar (browser, VS Code) sends the name with encodeURIComponent: "/" and ":" escaped
+    from urllib.parse import quote
+
+    encoded = test_client.get(f"/api/models/{quote(SLASHED, safe='')}/engine")
+    assert encoded.status_code == 200 and encoded.json()["model"] == SLASHED, encoded.text
 
 
 def test_start_and_stop_only_colibri_and_vllm(client):
@@ -177,3 +182,11 @@ def test_a_proposal_is_decided_by_the_owner_only_with_the_selector_on(client):
     assert test_client.get("/api/models/qwen3.5:9b/engine").json()["preference"] == "ollama"
     again = test_client.post("/api/engines/proposals/p1/dismiss")
     assert again.status_code == 409 and "already accepted" in again.text
+
+
+def test_the_interface_config_says_whether_the_model_menu_offers_the_engine(client):
+    """E3b: the chat bar's model menu (browser, VS Code) asks a model's engine only with engines.selector on."""
+    test_client, services = client
+    assert test_client.get("/api/config").json()["engine_selector"] is False
+    services.settings.engines.selector = True
+    assert test_client.get("/api/config").json()["engine_selector"] is True

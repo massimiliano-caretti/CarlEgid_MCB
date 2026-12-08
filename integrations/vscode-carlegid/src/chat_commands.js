@@ -28,6 +28,7 @@
 
 const vscode = require("vscode");
 const { ChatWorkspace } = require("./chat_workspace");
+const { chooseEngine } = require("./engine_choice");
 
 const BROWSER_COMMANDS = ["stats", "hooks", "permissions"];
 const PART_LABELS = {
@@ -119,6 +120,7 @@ class ChatCommands {
       case "worktree": return this.needChat() ? this.workspace.worktree(this.app.conversationId) : undefined;
       case "goal": return this.needChat() ? this.goal(value) : undefined;
       case "list-commands": return this.listCommands();
+      case "engine": return chooseEngine(this.app, this.app.options().model);      // the model's engine (src/engine_choice.js)
       default:
         if (BROWSER_COMMANDS.includes(name)) return this.openInBrowser(name);
         return undefined;

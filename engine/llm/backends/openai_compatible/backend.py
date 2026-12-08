@@ -200,7 +200,7 @@ class OpenAICompatibleBackend:
                             + (["thinking"] if entry.reasoning else []))     # a local server takes `think`
             for remote, listed in self.offered(entry):
                 name, context = model_name(remote, entry.name), self.context_window(entry, listed)
-                infos.append(ModelInfo(name=name, source=REMOTE_SOURCE, provider=PROVIDER,
+                infos.append(ModelInfo(name=name, source=REMOTE_SOURCE, provider=PROVIDER, stays_local=entry.local_gpu,
                                        capabilities=list(capabilities), context_length=context))
                 note = getattr(self._ollama, "note_model_context", None)
                 if note is not None:

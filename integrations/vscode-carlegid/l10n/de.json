@@ -595,5 +595,18 @@
  "asks only for outward actions, installs, deletes and hardware": "fragt nur bei Aktionen nach außen, Installationen, Löschungen und Hardware",
  "Approve everything: CarlEgid edits and runs without asking; outward actions, installs, deletes and hardware still ask. Only for this message's chat, never remembered (Shift+Tab to switch)": "Alles genehmigen: CarlEgid bearbeitet und führt ohne Nachfrage aus; Aktionen nach außen, Installationen, Löschungen und Hardware fragen weiterhin. Nur für diesen Chat, nie gespeichert (Umschalt+Tab zum Wechseln)",
  "a guardian approves the safe actions": "ein Wächter genehmigt die sicheren Aktionen",
- "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "Auto: Der Berechtigungswächter genehmigt selbst nur risikoarme, umkehrbare Aktionen im Projekt; alles andere fragt wie bei Fragen (Umschalt+Tab zum Wechseln)"
+ "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "Auto: Der Berechtigungswächter genehmigt selbst nur risikoarme, umkehrbare Aktionen im Projekt; alles andere fragt wie bei Fragen (Umschalt+Tab zum Wechseln)",
+ "Automatic ({engine})": "Automatisch ({engine})",
+ "CarlEgid picks the engine": "CarlEgid wählt die Engine",
+ "not available": "nicht verfügbar",
+ "started when needed": "wird bei Bedarf gestartet",
+ "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "Wählen Sie zuerst ein Modell: mit Automatisch wählt CarlEgid das Modell und seine Engine",
+ "Only one engine can run {model}": "Nur eine Engine kann {model} ausführen",
+ "The engine selector is off (Settings > Models and engines)": "Die Engine-Auswahl ist aus (Einstellungen > Modelle und Engines)",
+ "Engine of {model}": "Engine von {model}",
+ "The program that runs this model: the same weights, so the same answers; speed and memory differ": "Das Programm, das dieses Modell ausführt: dieselben Gewichte, also dieselben Antworten; Geschwindigkeit und Speicher unterscheiden sich",
+ "Engine of {model}: {engine}": "Engine von {model}: {engine}",
+ "Engine…": "Engine…",
+ "Which program runs {model}": "Welches Programm {model} ausführt",
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "Die Engine des Modells wählen (Automatisch, Ollama, llama.cpp...)"
 }

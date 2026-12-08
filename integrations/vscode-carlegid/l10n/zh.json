@@ -595,5 +595,18 @@
  "asks only for outward actions, installs, deletes and hardware": "仅在对外操作、安装、删除和硬件时询问",
  "Approve everything: CarlEgid edits and runs without asking; outward actions, installs, deletes and hardware still ask. Only for this message's chat, never remembered (Shift+Tab to switch)": "全部批准：CarlEgid 不询问即编辑和运行；对外操作、安装、删除和硬件仍会询问。仅限此聊天，不会记住（Shift+Tab 切换）",
  "a guardian approves the safe actions": "由守护者批准安全的操作",
- "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "自动：权限守护者只自行批准项目内低风险、可撤销的操作；其余操作与“询问”模式一样会询问（Shift+Tab 切换）"
+ "Auto: the permission guardian approves by itself only the low-risk, reversible actions inside the project; everything else asks as in Ask (Shift+Tab to switch)": "自动：权限守护者只自行批准项目内低风险、可撤销的操作；其余操作与“询问”模式一样会询问（Shift+Tab 切换）",
+ "Automatic ({engine})": "自动（{engine}）",
+ "CarlEgid picks the engine": "由 CarlEgid 选择引擎",
+ "not available": "不可用",
+ "started when needed": "需要时启动",
+ "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "请先选择一个模型：选择自动时，CarlEgid 会选择模型及其引擎",
+ "Only one engine can run {model}": "只有一个引擎可以运行 {model}",
+ "The engine selector is off (Settings > Models and engines)": "引擎选择器已关闭（设置 > 模型和引擎）",
+ "Engine of {model}": "{model} 的引擎",
+ "The program that runs this model: the same weights, so the same answers; speed and memory differ": "运行此模型的程序：权重相同，因此回答相同；速度和内存不同",
+ "Engine of {model}: {engine}": "{model} 的引擎：{engine}",
+ "Engine…": "引擎…",
+ "Which program runs {model}": "运行 {model} 的程序",
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "选择模型的引擎（自动、Ollama、llama.cpp...）"
 }
