@@ -18,7 +18,9 @@ first separation of each account returns the full warning, every result a short 
 The core (run_separation) is synchronous and takes the program runner of its caller: the separate_audio tool below
 (the GPU when it is free, else the CPU; status lines while it works) and the music agent's stems / karaoke
 (engine/domains/arts/music/tools/audio.py) run the same code. A failed, timed-out or stopped run removes the new
-folder it made (only that folder: nothing of the user is ever touched).
+folder it made (only that folder: nothing of the user is ever touched). The tool opens its own ProcessScope: the
+Media studio and the scheduled calls (engine/agents/loop/invoke.py) have none, and a stopped separation must end
+its program there too (up to an hour of CPU / GPU otherwise).
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from pathlib import Path
 from typing import Callable
 
 from engine.core.i18n import msg
+from engine.core.platform.processes import ProcessScope
 from engine.core.service_views import ModelAccess, SettingsView
 from engine.tools.framework.base import PATH_SCOPE_READ, Tool, ToolContext, ToolResult, resolve_target
 from engine.tools.framework.definition import ToolAnnotations
@@ -54,7 +57,8 @@ LICENCE_WARNING = (
     "model is likely CC BY-NC); the BS-RoFormer vocals checkpoint (UVR) has no published licence. Use the separated "
     "tracks for personal, non-commercial purposes; check the rights before publishing or selling them (and the "
     "song's own copyright always applies).")
-LICENCE_MARKER = ("audio_separation", "licence_shown.json")
+LICENCE_STORE = "audio_separation"        # its store of the data folder (engine/maintenance/backup_manifest.py)
+LICENCE_MARKER = (LICENCE_STORE, "licence_shown.json")
 
 
 class SeparationError(Exception):
@@ -211,7 +215,7 @@ def first_licence_notice(settings, user_id: str | None) -> bool:
     data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
     if not data_dir:
         return True
-    marker = Path(data_dir).joinpath(*LICENCE_MARKER)
+    marker = Path(data_dir) / LICENCE_STORE / LICENCE_MARKER[1]
     key = user_id or "owner"
     try:
         seen = json.loads(marker.read_text(encoding="utf-8")) if marker.is_file() else []
@@ -315,8 +319,9 @@ class SeparateAudioTool(Tool):
         beat = asyncio.create_task(_heartbeat(context, started))
         try:
             async with slot:
-                result = await asyncio.to_thread(run_separation, source, folder, mode, settings, device, quality,
-                                                 self._runner(context, model, source, folder, device))
+                with ProcessScope():              # stopped: the program ends before the GPU use is given back
+                    result = await asyncio.to_thread(run_separation, source, folder, mode, settings, device,
+                                                     quality, self._runner(context, model, source, folder, device))
         except SeparationError as exc:
             return ToolResult.failure(str(exc))
         except BaseException:
