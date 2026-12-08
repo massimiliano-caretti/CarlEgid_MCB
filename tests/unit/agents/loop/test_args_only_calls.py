@@ -234,7 +234,7 @@ def test_runner_user_asking_for_json_is_not_recovered(services, tmp_path, monkey
     assert ran == [] and len(requests) == 1 and _answers(messages) == [REAL]
 
 
-def test_runner_off_is_byte_identical(services, tmp_path, monkeypatch):
+def test_runner_off_is_byte_identical(services, tmp_path, monkeypatch, frozen_clock):
     events_off, messages_off, off, ran_off = _chat_turn(services, tmp_path, monkeypatch, [REAL], on=False)
     assert ran_off == [] and len(off) == 1 and _answers(messages_off) == [REAL]
     assert not [e for e in events_off if e["type"] == "message_withdrawn"]

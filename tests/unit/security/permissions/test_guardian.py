@@ -223,7 +223,7 @@ def test_auto_never_approves_what_an_ask_rule_covers_nor_an_unattended_turn(serv
     assert not any("permission guardian approved" in text for text in statuses(chat))
 
 
-def test_off_leaves_the_dialog_and_the_models_requests_exactly_as_before(services, tmp_path):
+def test_off_leaves_the_dialog_and_the_models_requests_exactly_as_before(services, tmp_path, frozen_clock):
     from tests.unit.agents.chat.test_workflow_examples import call
 
     def run(level, folder):

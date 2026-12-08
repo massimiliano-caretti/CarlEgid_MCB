@@ -148,7 +148,7 @@ def stable_view(requests, chat_id: str):
     return view
 
 
-def test_off_by_default_requests_are_unchanged(services, tmp_path, monkeypatch):
+def test_off_by_default_requests_are_unchanged(services, tmp_path, monkeypatch, frozen_clock):
     from engine.agents.loop import turn_tools
 
     assert services.settings.agent.helper_tools is False and services.settings.agent.code_mode is False
