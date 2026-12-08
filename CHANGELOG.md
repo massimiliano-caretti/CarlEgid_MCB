@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0630 - 2026-12-08
+- The interface speaks seven more languages: Polish, Swedish, Greek, Romanian, Czech, Hungarian and Ukrainian (Settings >
+  Appearance > Language), every string translated. They are machine translations not yet reviewed by native readers:
+  reports of wrong words are welcome.
+- Voice commands (slower, faster, shorter, longer, reset, stop, continue) work in those languages and in Dutch and
+  Korean too; Japanese and Korean commands with accent marks are now recognised.
+- CarlEgid recognises Polish, Swedish, Romanian, Czech and Hungarian messages, and the keyboard layout suggests Greek,
+  Ukrainian, Czech, Hungarian, Polish and Romanian.
+- Lighter start: the engine reads only the phrase lists of each language at start-up (17 languages: about 8.6 MB and
+  42-68 ms, against 16.5 MB and 69-100 ms for the 10 before); the rest of a catalog is read when needed. The
+  interface downloads a language only when it is chosen.
+
 ## G:001.0629 - 2026-12-08
 - Training page > Parameters: the compute precision (bf16 or fp16) and two LoRA initialisations, PiSSA and OLoRA. The
   adapter of such a run is converted back to a plain LoRA for the original model, so export, merge and evaluation work
