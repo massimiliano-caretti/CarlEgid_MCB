@@ -6,8 +6,8 @@ through CarlEgid's real chat API on the running engine.
   CLASSES  one_line (a short question), chat_memory (a personal question that reads memories), light_code (a code
            question in a chat with no project), coding_task (bench/suite_micro m01 fixed in a temporary copy),
            agent_task (a computation a domain agent owns)
-  LOADS    idle; coding_busy (a coding turn running in another chat when the request starts); two_chats (a second
-           light request sent at the same moment)
+  LOADS    idle; coding_busy (a coding turn running in another chat when the request starts, on --busy-model,
+           default --model); two_chats (a second light request sent at the same moment)
   RECORD   per run: ttft_s, total_s, the turn's preparation share (the engine's turn-phase timings, I219-5), whether
            the CPU lane answered; per cell p50 / p90 / max with a bootstrap interval of p90; the ledger
            (engine/maintenance/evaluation/ledger.py) with the model digests (`ollama show`).
@@ -22,6 +22,11 @@ scripts/dev/staging.py), else the live one on https (engine_from_environment).
 
     CARLEGID_ENGINE=https://127.0.0.1:8783 CARLEGID_AUTHORITY=<staging>/data/tls/authority/authority.pem \
         python bench/latency/whole_request_bench.py --runs 30 --model qwen3.5:4b [--classes one_line,coding_task]
+
+The CPU lane (server.light_lane, engine/llm/residency/cpu_lane.py) answers a light turn that would wait for ANOTHER
+model: it never takes a model a running turn uses. With coding_busy on --model itself (the default) a light request
+waits for its own model and the lane never answers (the run of 2026-12-08: lane False in every row); its lane_on /
+lane_off comparison needs --busy-model, a model that cannot stay loaded beside --model on the GPU.
 """
 
 from __future__ import annotations
@@ -155,7 +160,16 @@ def _copy_micro(base: Path) -> Path:
     return target
 
 
-def run_once(client: httpx.Client, cls: str, load: str, model: str, work: Path) -> dict:
+def lane_note(model: str, busy_model: str) -> str:
+    """Why coding_busy cannot measure the CPU lane ("" = it can): its coding turn holds the measured model itself."""
+    if busy_model != model:
+        return ""
+    return (f"coding_busy runs on {model} itself: a light request waits for its own model and the CPU lane never "
+            "answers it (it never takes a running model); --busy-model <a model that cannot stay loaded beside it> "
+            "measures the lane")
+
+
+def run_once(client: httpx.Client, cls: str, load: str, model: str, work: Path, busy_model: str = "") -> dict:
     folder = _copy_micro(work) if cls == "coding_task" else None
     chat = _chat(client, folder)
     background, other = None, None
@@ -163,7 +177,8 @@ def run_once(client: httpx.Client, cls: str, load: str, model: str, work: Path) 
     try:
         if load == "coding_busy":
             other = _chat(client, _copy_micro(work))
-            background = pool.submit(send, httpx.Client(verify=VERIFY, timeout=1800), other, model, CLASSES["coding_task"])
+            background = pool.submit(send, httpx.Client(verify=VERIFY, timeout=1800), other, busy_model or model,
+                                     CLASSES["coding_task"])
             time.sleep(5)                                  # the coding turn holds the model when this one starts
         elif load == "two_chats":
             other = _chat(client)
@@ -210,10 +225,13 @@ def not_in_profile(features: dict, classes: list[str]) -> dict[str, str]:
     return {}
 
 
-def preflight(client: httpx.Client, model: str, cells: list[str], runs: int) -> dict:
-    """What --dry-run prints: the engine answers, the model is installed, who chats live, how many requests."""
+def preflight(client: httpx.Client, model: str, cells: list[str], runs: int, busy_model: str = "") -> dict:
+    """What --dry-run prints: the engine answers, the models are installed, who chats live, how many requests."""
+    busy_model = busy_model or model
     return {"engine": ENGINE, "verify": str(VERIFY), "model_digest": model_digest(model) or "NOT INSTALLED",
-            "live_chats_now": len(live_chats()), "cells": cells, "runs_per_cell": runs, "requests": len(cells) * runs}
+            "busy_model": busy_model, "busy_model_digest": model_digest(busy_model) or "NOT INSTALLED",
+            "cpu_lane": lane_note(model, busy_model) or "measurable", "live_chats_now": len(live_chats()),
+            "cells": cells, "runs_per_cell": runs, "requests": len(cells) * runs}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -221,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--model", required=True)
+    parser.add_argument("--busy-model", default="", help="the coding_busy load's model ('' = --model: no CPU lane)")
     parser.add_argument("--runs", type=int, default=0, help="0 = the plan's sample size")
     parser.add_argument("--classes", default=",".join(CLASSES))
     parser.add_argument("--loads", default=",".join(LOADS))
@@ -228,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="check the engine, the model and the cells; send nothing")
     parser.add_argument("--allow-live", action="store_true", help="run on the live engine (writes into its data)")
     args = parser.parse_args(argv)
+    busy_model = args.busy_model or args.model
     if (problem := live_engine_problem(ENGINE)) and not args.allow_live:
         print(problem, file=sys.stderr)
         return 2
@@ -243,14 +263,16 @@ def main(argv: list[str] | None = None) -> int:
             print(cls, why, flush=True)
         if args.dry_run:
             names = [f"{cls}/{load}" for load in args.loads.split(",") for cls in classes]
-            print(json.dumps(preflight(client, args.model, names, runs), indent=1))
+            print(json.dumps(preflight(client, args.model, names, runs, busy_model), indent=1))
             return 0
+        if "coding_busy" in args.loads.split(",") and (note := lane_note(args.model, busy_model)):
+            print("note:", note, flush=True)
         guard = bench_guard(ENGINE)                # nothing to yield to with --allow-live on the live engine
         try:
             for load in args.loads.split(","):             # interleaved: each cell's runs spread over the session
                 for _ in range(runs):
                     for cls in classes:
-                        row = guard.measure(lambda: run_once(client, cls, load, args.model, Path(folder)),
+                        row = guard.measure(lambda: run_once(client, cls, load, args.model, Path(folder), busy_model),
                                             httpx.HTTPError)       # a run a live chat overlapped: run again
                         cells.setdefault(f"{cls}/{load}", []).append(row)
                         print(cls, load, row, flush=True)
@@ -260,10 +282,12 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             guard.close()
     summary = {cell: summarise(rows) for cell, rows in cells.items()}
-    summary["_run"] = {"not_run": skipped, "live": guard.summary(), "stopped_early": bool(partial)}
+    summary["_run"] = {"not_run": skipped, "live": guard.summary(), "stopped_early": bool(partial),
+                       "busy_model": busy_model}
     if cells:
+        digests = {name: model_digest(name) for name in dict.fromkeys((args.model, busy_model))}
         ledger.record(PLAN, (args.run or f"{args.model.replace(':', '-')}-{time.strftime('%Y%m%d-%H%M')}") + partial,
-                      {"cells": cells, "summary": summary}, summary, {args.model: model_digest(args.model)})
+                      {"cells": cells, "summary": summary}, summary, digests)
     print(json.dumps(summary, indent=1))
     return 130 if partial else 0
 
