@@ -208,6 +208,49 @@ Ollama model on the GPU at the same time: use colibrì for the chat, or stop `co
 other models. The model menu marks `@colibri` models like the other endpoints ("leaves this computer"), although
 colibrì runs here.
 
+### A vLLM server as a local backend (`remote_models.vllm`, off by default)
+
+vLLM (`vllm serve`) serves a Hugging Face model folder on this computer with an OpenAI-compatible API
+(`/v1/chat/completions`, `/v1/models` with `max_model_len`, health at `GET /health`). CarlEgid uses a running vLLM
+server exactly like colibrì above (engine/llm/backends/openai_compatible/local_server.py): loopback address only,
+health first, its models as `<model>@vllm` (the name is vLLM's `--served-model-name`), tool calls on, never the
+automatic router or network users, no confidential-chat dialog, the GPU coordinator's shared use and the chat's
+priority over a fine-tuning run. CarlEgid does not install, start or stop vLLM.
+
+1. Start vLLM yourself, on the loopback address and port 8787. The command tested on this machine (the shared
+   `carlegid_vllm` environment, an 8 GB GPU):
+
+   ```bash
+   ~/miniforge3/envs/carlegid_vllm/bin/vllm serve <model-folder> --host 127.0.0.1 --port 8787 \
+       --served-model-name <name> --gpu-memory-utilization 0.85 --max-model-len 8192 \
+       --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
+   ```
+
+   `--enable-auto-tool-choice --tool-call-parser hermes` give the tool calls (Qwen models; another family needs its
+   own parser), `--reasoning-parser qwen3` separates the thinking from the answer. With `--api-key KEY` (or
+   `VLLM_API_KEY` in its environment), export the same variable in the shell that starts CarlEgid. vLLM is ready when
+   it logs `Application startup complete` (`curl http://127.0.0.1:8787/health` answers 200).
+2. Switch it on: Settings > Models > "vLLM server (on this computer)", or in `config/settings.local.yaml`:
+
+   ```yaml
+   remote_models:
+     vllm:
+       enabled: true
+       url: http://127.0.0.1:8787/v1    # loopback only: any other address is refused
+       api_key_env: VLLM_API_KEY        # only when vLLM was started with a key; "" = no key
+       context_window: 0                # 0 = vLLM's max_model_len from its model list
+       vision: false                    # true only for a multimodal model: images are then sent to it
+   ```
+
+3. Pick the `<name>@vllm` model for the chat. The panel shows whether the server answers now and its models.
+4. Stop it with Ctrl+C in its terminal (or `kill` its process) before going back to the Ollama / llama-server models.
+
+The GPU: vLLM reserves its share of the GPU memory (`--gpu-memory-utilization`, here 85 %) when it STARTS and keeps
+it until it stops, whether it answers or not. On the 8 GB card it cannot share the GPU with an Ollama or llama-server
+model: one of them fails to load or runs out of memory. Start vLLM for a vLLM chat and stop it before using the other
+models (an image / video / music generation still waits for a vLLM answer to end, but it cannot free vLLM's memory).
+A chat with a stopped server ends with the error (it names `vllm serve`); it never falls back to another model.
+
 ### Fine-tuning with the OpenAI API (`/v1/files`, `/v1/fine_tuning/jobs`)
 
 A program written for OpenAI's fine-tuning API runs unchanged against CarlEgid (owner only: a client on this computer,

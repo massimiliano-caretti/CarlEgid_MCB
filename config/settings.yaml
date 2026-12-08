@@ -226,6 +226,16 @@ remote_models:                         # OPTIONAL: your own OpenAI-compatible en
     api_key_env: ""                    # the environment variable with colibrì's key (e.g. COLI_API_KEY); "" = none
     context_window: 0                  # 0 = from its model list, else ollama.num_ctx
     timeout_s: 600                     # seconds between two streamed pieces (experts streamed from disk are slow)
+  vllm:                                # OPTIONAL: a vLLM server (`vllm serve`) on THIS computer (docs/CLIENTS.md)
+    enabled: false                     # its models as "<model>@vllm": never the router, never network users,
+                                       # nothing leaves this computer. vLLM reserves its VRAM when it starts: on an
+                                       # 8 GB card stop it before using a llama-server / Ollama model on the GPU
+    url: http://127.0.0.1:8787/v1      # loopback only (another address is refused); its health: GET <server>/health
+    api_key_env: ""                    # the environment variable with vLLM's --api-key (e.g. VLLM_API_KEY); "" = none
+    context_window: 0                  # used when its model list reports none (vLLM lists max_model_len);
+                                       # 0 = ollama.num_ctx
+    timeout_s: 300                     # seconds between two streamed pieces
+    vision: false                      # images sent to it (only for a multimodal model)
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

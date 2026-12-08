@@ -147,16 +147,47 @@ class ColibriSettings:
     timeout_s: float = 600                    # seconds between two streamed pieces (big models stream from disk)
 
 
+@dataclass
+class VllmSettings:
+    """
+    remote_models.vllm: a vLLM server (`vllm serve`) running on THIS computer as one more local backend, models
+    "<model>@vllm" (its --served-model-name). Off by default. The same rules as colibrì (loopback only, nothing leaves
+    the computer); vLLM reserves its VRAM when it starts (engine/llm/backends/openai_compatible/vllm.py).
+    """
+    enabled: bool = False
+    url: str = "http://127.0.0.1:8787/v1"     # vllm serve --host 127.0.0.1 --port 8787 (loopback only)
+    api_key_env: str = ""                     # the environment variable holding its --api-key (VLLM_API_KEY); "" = none
+    context_window: int = 0                   # tokens, when its model list reports none (vLLM lists max_model_len);
+                                              # 0 = ollama.num_ctx
+    timeout_s: float = 300                    # seconds between two streamed pieces
+    vision: bool = False                      # images sent as image_url parts (a multimodal model only)
+
+
+LOCAL_SERVER_SETTINGS = {"colibri": ColibriSettings, "vllm": VllmSettings}   # remote_models.<name>: local_server.py
+
+
+def local_server_settings(name: str, value):
+    """remote_models.<name> of a local server (a dict, None or the object) as its settings object; unknown keys
+    raise."""
+    kind = LOCAL_SERVER_SETTINGS[name]
+    if value is None:
+        return kind()
+    if isinstance(value, dict):
+        unknown = sorted(set(value) - set(kind.__dataclass_fields__))
+        if unknown:
+            raise ValueError(f"Unknown settings in remote_models.{name}: {', '.join(map(str, unknown))}")
+        return kind(**value)
+    return value
+
+
 def colibri_settings(value) -> ColibriSettings:
     """remote_models.colibri (a dict, None or the object) as its settings object; unknown keys raise."""
-    if value is None:
-        return ColibriSettings()
-    if isinstance(value, dict):
-        unknown = sorted(set(value) - set(ColibriSettings.__dataclass_fields__))
-        if unknown:
-            raise ValueError(f"Unknown settings in remote_models.colibri: {', '.join(map(str, unknown))}")
-        return ColibriSettings(**value)
-    return value
+    return local_server_settings("colibri", value)
+
+
+def vllm_settings(value) -> VllmSettings:
+    """remote_models.vllm (a dict, None or the object) as its settings object; unknown keys raise."""
+    return local_server_settings("vllm", value)
 
 
 @dataclass
@@ -176,9 +207,12 @@ class RemoteModelsSettings:
     openrouter: bool = False            # OpenRouter (OpenAI-compatible): models "<model>@openrouter"
     # C1a: a colibrì server on this computer (loopback only, off by default): models "<model>@colibri"
     colibri: ColibriSettings = field(default_factory=ColibriSettings)
+    # a vLLM server on this computer, the same rules (loopback only, off by default): models "<model>@vllm"
+    vllm: VllmSettings = field(default_factory=VllmSettings)
 
     def __post_init__(self):
         self.colibri = colibri_settings(self.colibri)
+        self.vllm = vllm_settings(self.vllm)
 
 
 @dataclass

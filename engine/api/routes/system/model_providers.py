@@ -13,6 +13,8 @@ The panel's remote provider connections (UNS-27, Settings > Models > Remote prov
                                                   its models ("<model>@colibri"), the last error
   PUT    /api/models/providers/colibri            {enabled}: written as remote_models.colibri.enabled (a backup first)
                                                   and applied at once
+  GET    /api/models/providers/vllm               a vLLM server on THIS computer (remote_models.vllm), the same row
+  PUT    /api/models/providers/vllm               {enabled}: written as remote_models.vllm.enabled, applied at once
 
 A connected provider's models appear in the model menu with the "leaves this computer" mark and are used only when
 the owner picks one for a chat (engine/llm/backends/openai_compatible/providers.py says who else never uses them).
@@ -140,50 +142,67 @@ def _write_switch(name: str, on: bool, data_dir, keys: tuple[str, ...] = ()) -> 
 
 
 # --------------------------------------------------------------------------- #
-# colibrì on this computer (C1a): before the "/{name}" routes, which would take its path
+# The model servers on this computer (C1a: colibrì, vLLM; local_server.py): before the "/{name}" routes, which would
+# take their paths
 # --------------------------------------------------------------------------- #
 
-async def _colibri_row(services: ModelAccess) -> dict:
+async def _local_row(services: ModelAccess, name: str) -> dict:
     """Its state; when on, its health and model list are read now (a server that is down: 2 s at most)."""
-    from engine.llm.backends.openai_compatible import colibri
+    from engine.llm.backends.openai_compatible import local_server
 
-    config = colibri.settings_of(services.settings.remote_models)
-    url = str(config.url or colibri.DEFAULT_URL).strip().rstrip("/")
+    server = local_server.SERVERS[name]
+    config = local_server.settings_of(server, services.settings.remote_models)
+    url = local_server.url_of(server, config)
     key_env = str(config.api_key_env or "").strip()
-    row = {"name": colibri.NAME, "label": colibri.LABEL, "enabled": bool(config.enabled), "url": url,
-           "refused": colibri.loopback_problem(url), "reachable": None, "key_env": key_env,
+    row = {"name": server.name, "label": server.label, "enabled": bool(config.enabled), "url": url,
+           "refused": local_server.loopback_problem(url), "reachable": None, "key_env": key_env,
            "key_set": bool(key_env and os.environ.get(key_env, "").strip()), "models": [], "error": ""}
     backend = services.remote_models
-    entry = backend.endpoints.get(colibri.NAME) if backend is not None else None
+    entry = backend.endpoints.get(server.name) if backend is not None else None
     if not config.enabled or entry is None or not entry.local_gpu:
         return row
-    result = await backend.probe(colibri.NAME)
+    result = await backend.probe(server.name)
     services.models.sync_extra()
-    row.update(reachable=bool(backend.reachable.get(colibri.NAME)), error=str(result.get("error") or ""),
-               models=[f"{model}@{colibri.NAME}" for model, _ in backend.offered(entry)])
+    row.update(reachable=bool(backend.reachable.get(server.name)), error=str(result.get("error") or ""),
+               models=[f"{model}@{server.name}" for model, _ in backend.offered(entry)])
     return row
+
+
+async def _local_switch(services: ModelAccess, name: str, enabled: bool) -> dict:
+    from engine.llm.backends.openai_compatible import local_server
+
+    server = local_server.SERVERS[name]
+    config = local_server.settings_of(server, services.settings.remote_models)
+    if enabled and local_server.loopback_problem(local_server.url_of(server, config)):
+        raise HTTPException(status_code=409, detail=msg("{name} is used only on this computer: set {setting} to a "
+                                                        "127.0.0.1 address first.", name=server.label,
+                                                        setting=f"remote_models.{server.name}.url"))
+    if enabled != bool(config.enabled):
+        await asyncio.to_thread(_write_switch, server.name, enabled, services.settings.paths.data_dir,
+                                ("remote_models", server.name, "enabled"))
+        config.enabled = bool(enabled)
+    ensure_backend(services)
+    return await _local_row(services, name)
 
 
 @router.get("/colibri", **typed(LocalServer))
 async def colibri_status(services: ModelAccess = Depends(get_services)):
-    return await _colibri_row(services)
+    return await _local_row(services, "colibri")
 
 
 @router.put("/colibri", **typed(LocalServer))
 async def colibri_switch(body: LocalServerChange, services: ModelAccess = Depends(get_services)):
-    from engine.llm.backends.openai_compatible import colibri
+    return await _local_switch(services, "colibri", body.enabled)
 
-    config = colibri.settings_of(services.settings.remote_models)
-    if body.enabled and colibri.loopback_problem(str(config.url or colibri.DEFAULT_URL)):
-        raise HTTPException(status_code=409, detail=msg("{name} is used only on this computer: set "
-                                                        "remote_models.colibri.url to a 127.0.0.1 address first.",
-                                                        name=colibri.LABEL))
-    if body.enabled != bool(config.enabled):
-        await asyncio.to_thread(_write_switch, colibri.NAME, body.enabled, services.settings.paths.data_dir,
-                                ("remote_models", colibri.NAME, "enabled"))
-        config.enabled = bool(body.enabled)
-    ensure_backend(services)
-    return await _colibri_row(services)
+
+@router.get("/vllm", **typed(LocalServer))
+async def vllm_status(services: ModelAccess = Depends(get_services)):
+    return await _local_row(services, "vllm")
+
+
+@router.put("/vllm", **typed(LocalServer))
+async def vllm_switch(body: LocalServerChange, services: ModelAccess = Depends(get_services)):
+    return await _local_switch(services, "vllm", body.enabled)
 
 
 @router.put("/{name}", **typed(Provider))

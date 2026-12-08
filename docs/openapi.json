@@ -51939,10 +51939,77 @@
     "tags": [
      "models"
     ]
+   }
+  },
+  "/api/models/providers/vllm": {
+   "get": {
+    "operationId": "vllm_status_api_models_providers_vllm_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Vllm Status",
+    "tags": [
+     "models"
+    ]
    },
-   "x-clients": [
-    "web"
-   ]
+   "put": {
+    "operationId": "vllm_switch_api_models_providers_vllm_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalServerChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Vllm Switch",
+    "tags": [
+     "models"
+    ]
+   }
   },
   "/api/models/providers/{name}": {
    "put": {

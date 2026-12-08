@@ -34,7 +34,7 @@ def test_nothing_loads_at_start_up():
     settings = (JS / "llamacpp_settings.js").read_text(encoding="utf-8")
     selector = (JS / "model_selector.js").read_text(encoding="utf-8")
     assert 'import("./model_sources_folders.js")' in settings and 'import("./model_sources_providers.js")' in settings
-    assert 'import("./model_sources_colibri.js")' in settings                    # C1a: on demand too
+    assert settings.count('import("./model_sources_local_servers.js")') == 2       # C1a colibrì, vLLM: on demand too
     assert re.search(r'import\("\./model_sources_convert\.js"\)', selector) and 'from "./model_sources' not in selector
     start_up = json.loads((ROOT / "interface" / "i18n" / "it.json").read_text(encoding="utf-8"))
     page = json.loads((ROOT / "interface" / "i18n" / "pages" / "model_sources" / "it.json").read_text(encoding="utf-8"))
@@ -109,6 +109,27 @@ console.log(JSON.stringify({ cleared, calls: client.calls.filter((c) => c.method
     assert "Connected: 1 models in 42 ms" in out["tested"]
     assert "The OpenRouter key stored on this computer is removed. Continue?" in out["asked"]
     assert out["marks"] == 2 and "sk-ant-secret" not in out["text"] and "Off by default." in out["text"]
+
+
+@needs_node
+def test_the_vllm_section_switches_its_own_server():
+    out = run_node(r"""
+const ROW = { name: "vllm", label: "vLLM", enabled: false, url: "http://127.0.0.1:8787/v1", refused: "", reachable: null,
+  key_env: "", key_set: false, models: [], error: "" };
+const client = fakeClient({ "/api/models/providers/vllm": (path, options) => options.method === "PUT"
+  ? { ...ROW, enabled: true, reachable: true, models: ["qwen3-4b@vllm"] } : ROW });
+const { renderVllm } = await import("__JS__/components/model_sources_local_servers.js");
+const box = new FakeNode("details");
+await renderVllm(box, client);
+const before = box.textContent;
+const toggle = walk(box).find((n) => n.tagName === "input" && n.attrs.type === "checkbox");
+toggle.checked = true; await toggle.dispatch("change"); await tick();
+console.log(JSON.stringify({ before, after: box.textContent, calls: client.calls }));
+""")
+    assert "<model>@vllm" in out["before"] and "8 GB" in out["before"] and "colibrì" not in out["before"]
+    assert out["calls"] == [{"path": "/api/models/providers/vllm", "method": "GET", "body": None},
+                            {"path": "/api/models/providers/vllm", "method": "PUT", "body": {"enabled": True}}]
+    assert "Running: 1 models" in out["after"] and "qwen3-4b@vllm" in out["after"]
 
 
 PLAN = r"""
