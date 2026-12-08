@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0633 - 2026-12-08
+- First part of the engine selector, still switched off (`engines.selector: false` in Settings): CarlEgid now knows
+  which engines can serve the same model (Ollama, llama.cpp, colibrì, vLLM), can start and stop the colibrì and vLLM
+  servers it launched itself, and keeps a per-model engine choice in `data/engine_preferences.json` ("Auto" keeps
+  exactly today's choice). The page to choose and the button in the chat bar come in the next updates.
+- Local GGUF models (`llamacpp.local_models`) can use the prediction head built into the model file (MTP), which makes
+  replies faster with no second model: write `draft: {type: mtp}` under the model. When the file has no such head,
+  when llama.cpp is too old or when it serves more than one chat at a time, CarlEgid says so in the log and runs the
+  model without it; with the MTP draft on, the model reads text only (its image reader is not loaded).
+  docs/manual/configuration.md shows Qwen3.5 9B MTP and Qwen3.6-35B-A3B for coding.
+- The backup keeps the engine chosen per model; the record of the engine processes CarlEgid started is not
+  backed up and never offered for cleanup.
+- Tests no longer read the local GGUF models written in this computer's own settings.
+
 ## G:001.0632 - 2026-12-08
 - vLLM on this computer is a local engine, like colibrì: Settings > Models > "vLLM server (on this computer)", off by
   default (`remote_models.vllm`, address http://127.0.0.1:8787/v1, loopback only). Its models appear as
