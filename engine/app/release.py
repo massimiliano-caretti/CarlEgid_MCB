@@ -23,7 +23,7 @@ from typing import Any
 
 from engine.core.features import active
 from engine.core.releasable import Releasable, ReleaseRegistry
-from engine.core.service_views import ChatActivity, IdleComponents, MediaBackends, ModelAccess
+from engine.core.service_views import ChatActivity, IdleComponents, MediaBackends, MemoryKnowledge, ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ def _comfyui(services: MediaBackends) -> Releasable:
     return Releasable("ComfyUI memory", "media", loaded, release)
 
 
-def _reranker_server(services: Any) -> Releasable:
+def _reranker_server(services: MemoryKnowledge) -> Releasable:
     def reranker():
         return getattr(getattr(services, "knowledge", None), "_reranker", None)    # never made here
 
