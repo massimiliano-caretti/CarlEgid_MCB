@@ -6,11 +6,12 @@
 #   Granite-Docling v2 for hard documents (knowledge.granite_docling, knowledge.granite_docling_python):
 #     transformers >= 5.23 (GraniteDoclingForConditionalGeneration), docling-core (DocLang -> Markdown, its doclang
 #     package); the model folder granite-docling-v2-500m in paths.models_dir is never downloaded by CarlEgid
-#   audio helpers: librosa, soundfile, audio-separator
+#   audio helpers: librosa, soundfile, audio-separator (audioread: its audio reading, not always pulled in by pip)
 # Versions known to work (2026-12-08): transformers 5.27.0, docling-core 2.110.0, doclang 0.11.0, librosa 1.0.1,
-# soundfile 0.14.0, audio-separator 0.49.1, over torch 2.15.0+cu132.
+# soundfile 0.14.0, audio-separator 0.49.1, audioread 3.1.0, over torch 2.15.0+cu132.
 transformers>=5.23
 docling-core>=2.110
 librosa
 soundfile
 audio-separator
+audioread
