@@ -3759,6 +3759,7 @@
  "OAuth sign-in is off (integrations.mcp_serve.http_oauth): these permissions are left from before.",
  "OCR done",
  "OCR needed, no OCR engine",
+ "OCR of scanned documents: Granite-Docling (tables and formulas kept)",
  "OCR of scanned documents: Tesseract",
  "OCR of scanned documents: off",
  "OCR of scanned documents: vision model when it fits next to the loaded one; for faster OCR install Tesseract ({command})",

@@ -46,7 +46,11 @@ In my papers, which experiments used a learning rate above 1e-3? Cite the files.
 Folders are indexed (PDF, Word, OpenDocument, slides with notes, spreadsheets, EPUB, e-mail, notebooks, code...) with
 semantic (`bge-m3`) and text search; answers cite file and position and carry an evidence card (queries, excerpts,
 ranks, sentences not backed by the documents). `read_document` reads one document in full within the context limit;
-a per-chat "Documents only" switch keeps the answer to the documents. Code: `engine/knowledge/`.
+a per-chat "Documents only" switch keeps the answer to the documents. Scanned pages and images go through OCR
+(`knowledge.ocr`: Tesseract, else the vision model); a PDF with a poor text layer is read again
+(`knowledge.pdf_extractor`). Hard documents (tables, formulas, scans) can be read by Granite-Docling v2, off by
+default: `knowledge.granite_docling: true` with the optional `carlegid_media` environment and its model
+([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). Code: `engine/knowledge/`.
 
 ## Images, video, music, speech
 

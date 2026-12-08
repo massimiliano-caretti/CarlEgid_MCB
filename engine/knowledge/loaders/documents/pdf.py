@@ -2,7 +2,12 @@
 PDF documents: pypdf; for a poor text layer Docling when installed, else Poppler's pdftotext (FEAT-22: the reading
 order of a hard PDF rebuilt, column by column), run in a bubblewrap sandbox with no network, no home and
 only the PDF itself visible (a PDF may come from anyone). knowledge.pdf_extractor chooses: auto | pypdf | pdftotext
-| docling.
+| docling | granite_docling.
+
+Granite-Docling v2 (engine/knowledge/granite_docling.py, off by default): granite_docling reads every page (up to
+knowledge.ocr_max_pages) from its image, rendered by pdftoppm in the same sandbox; auto with knowledge.granite_docling
+on reads only the pages whose text layer is poor or absent. Tables stay Markdown tables, one section per page. When
+it cannot run, the pages it did not read keep today's path (logged once).
 """
 
 from __future__ import annotations
@@ -77,9 +82,10 @@ POPPLER_TIMEOUT_S = 120
 MIN_PAGE_CHARS = 20
 
 
-def poppler_command(pdftotext: str, path: Path) -> list[str] | None:
-    """pdftotext inside bubblewrap: the system's programs read-only, the PDF alone at /in.pdf, no network, no home,
-    the seccomp filter (SEC-3); None without a working bubblewrap (a PDF from anyone is never parsed unconfined)."""
+def poppler_command(pdftotext: str, path: Path, arguments: list[str] | None = None) -> list[str] | None:
+    """pdftotext (or another Poppler program with its `arguments`, the PDF being /in.pdf) inside bubblewrap: the
+    system's programs read-only, the PDF alone at /in.pdf, no network, no home, the seccomp filter (SEC-3); None
+    without a working bubblewrap (a PDF from anyone is never parsed unconfined)."""
     from engine.sandbox.core import seccomp
     from engine.sandbox.core.detection import bwrap_path, bwrap_works
 
@@ -94,8 +100,8 @@ def poppler_command(pdftotext: str, path: Path) -> list[str] | None:
             binds += ["--ro-bind", str(link), str(link)]
     return [str(seccomp.launcher(bwrap_path())), *binds, "--ro-bind", str(Path(path).resolve()), "/in.pdf",
             "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--unshare-all", "--die-with-parent",
-            "--new-session", "--clearenv", "--setenv", "PATH", "/usr/bin", pdftotext, "-enc", "UTF-8",
-            "-q", "/in.pdf", "-"]
+            "--new-session", "--clearenv", "--setenv", "PATH", "/usr/bin", pdftotext,
+            *(arguments if arguments is not None else ["-enc", "UTF-8", "-q", "/in.pdf", "-"])]
 
 
 def _load_pdf_poppler(path: Path) -> LoadedDocument | None:
@@ -139,6 +145,85 @@ def _keep_metadata(better: LoadedDocument, document: LoadedDocument) -> LoadedDo
     return better
 
 
+GRANITE = "granite_docling"
+GRANITE_DPI = "144"                  # the model card's resolution for PDF pages
+POOR_PAGE_CHARS = 200                # a page with less text than this has a poor text layer (SPARSE_CHARS_PER_UNIT)
+
+
+def _max_pages() -> int:
+    try:
+        from engine.core.settings import get_settings
+
+        return max(1, int(getattr(get_settings().knowledge, "ocr_max_pages", 50) or 50))
+    except Exception:
+        return 50
+
+
+def render_page_png(path: Path, page: int) -> bytes | None:
+    """One page as a PNG from pdftoppm in the sandbox (its standard output); None when it cannot be rendered."""
+    pdftoppm = shutil.which("pdftoppm")
+    command = poppler_command(pdftoppm, path, ["-r", GRANITE_DPI, "-png", "-f", str(page), "-l", str(page),
+                                                "-singlefile", "/in.pdf"]) if pdftoppm else None
+    if command is None:
+        return None
+    try:
+        done = subprocess.run(command, capture_output=True, timeout=POPPLER_TIMEOUT_S)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.info("pdftoppm could not render page %d of %s: %s", page, path, exc)
+        return None
+    return done.stdout if done.returncode == 0 and done.stdout.startswith(b"\x89PNG") else None
+
+
+def _page_number(section: Section) -> int:
+    parts = section.location.split()
+    return int(parts[1]) if len(parts) > 1 and parts[0] == "page" and parts[1].isdigit() else 0
+
+
+def _load_pdf_granite(path: Path, document: LoadedDocument, every: bool) -> LoadedDocument | None:
+    """
+    The pypdf reading with pages read again by Granite-Docling: every page (`every`), else only those whose text
+    layer is absent or poor; at most knowledge.ocr_max_pages. None when it read no page (cannot run: logged once).
+    """
+    import tempfile
+
+    from engine.knowledge import granite_docling
+
+    by_page = {_page_number(section): section for section in document.sections}
+    pages = sorted((set(by_page) | set(document.pages_without_text)) - {0})
+    wanted = [page for page in pages
+              if every or page not in by_page or len(by_page[page].text.strip()) < POOR_PAGE_CHARS]
+    wanted = wanted[: _max_pages()]
+    worker = granite_docling.worker_for() if wanted else None
+    if worker is None:
+        return None
+    read: dict[int, str] = {}
+    with tempfile.TemporaryDirectory(prefix="carlegid-granite-") as folder:
+        for page in wanted:
+            image = render_page_png(path, page)
+            if image is None:
+                granite_docling.log_once("pdftoppm could not render the pages in its sandbox")
+                break
+            target = Path(folder) / f"page{page}.png"
+            target.write_bytes(image)
+            try:
+                markdown = worker.page_markdown(target)
+            except granite_docling.GraniteDoclingError as exc:
+                granite_docling.log_once(str(exc))
+                break                                  # the remaining pages keep today's path
+            old = by_page.get(page)
+            if len(markdown.strip()) >= MIN_PAGE_CHARS and (every or old is None or len(markdown) > len(old.text)):
+                read[page] = markdown.strip()
+    if not read:
+        return None
+    sections = [Section(read[page], f"page {page}") if page in read else by_page[page]
+                for page in pages if page in read or page in by_page]
+    better = LoadedDocument(sections, document.title, document.date,
+                            [page for page in document.pages_without_text if page not in read], document.author,
+                            "granite_docling")
+    better.quality = text_quality(better)
+    return better
+
+
 def load_pdf_document(path: Path) -> LoadedDocument:
     """Text pages of a PDF, the pages with no text layer (scans: OCR candidates), title and date of its metadata."""
     document = _load_pdf_pypdf(path)
@@ -146,6 +231,12 @@ def load_pdf_document(path: Path) -> LoadedDocument:
     choice = _choice()
     if choice == "pypdf":
         return document
+    if choice == GRANITE or (choice == "auto" and _granite_enabled()):
+        better = _load_pdf_granite(path, document, every=choice == GRANITE)
+        if better is not None and (choice == GRANITE or better.quality == QUALITY_OK):
+            return better
+        document = better or document              # still poor (or not read): today's path goes on from here
+        choice = "auto"
     docling = importlib.util.find_spec("docling") is not None
     if choice == "docling" or (choice == "auto" and docling and document.quality != QUALITY_OK):
         better = _load_pdf_docling(path) if docling else None
@@ -156,3 +247,9 @@ def load_pdf_document(path: Path) -> LoadedDocument:
         if better is not None and (choice == "pdftotext" or better.chars > document.chars):
             return _keep_metadata(better, document)
     return document
+
+
+def _granite_enabled() -> bool:
+    from engine.knowledge import granite_docling
+
+    return granite_docling.enabled()

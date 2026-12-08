@@ -337,6 +337,14 @@ async def query_test(body: QueryTestBody, user_id: str | None = Depends(current_
     return result
 
 
+async def _granite_used(settings) -> bool:
+    """Granite-Docling reads the scans first (knowledge.ocr granite_docling, or auto with the switch) and can run."""
+    from engine.knowledge import granite_docling
+
+    wanted = settings.ocr == "granite_docling" or (settings.ocr == "auto" and bool(settings.granite_docling))
+    return wanted and await asyncio.to_thread(granite_docling.worker_for) is not None
+
+
 @router.get("/status", **typed(KnowledgeCapabilities))
 async def capabilities(services: MemoryKnowledge = Depends(get_services)):
     """What document search can use on this machine: OCR engine, reranker (with how to enable what is missing)."""
@@ -353,6 +361,7 @@ async def capabilities(services: MemoryKnowledge = Depends(get_services)):
     ram_mb, vram_mb = memory_free_mb()
     return {
         "ocr": {"mode": settings.ocr, "tesseract": bool(tesseract_program()), "pdftoppm": bool(which("pdftoppm")),
+                "granite_docling": await _granite_used(settings),
                 "install": {"tesseract": install_hint("tesseract"), "pdftoppm": install_hint("pdftoppm")}},
         "reranker": {"mode": settings.reranker, **reranker.to_dict(),
                      "install": "pip install sentence-transformers  # then place a bge-reranker model in the "

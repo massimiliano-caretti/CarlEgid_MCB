@@ -115,8 +115,15 @@ class KnowledgeSettings:
     reranker: str = "auto"                   # auto (cross-encoder when one is installed) | off
     reranker_model: str = ""                 # "" = detect (bge-reranker / cross-encoder already on disk, or Ollama)
     rerank_candidates: int = 24              # fused candidates the cross-encoder reorders
-    ocr: str = "auto"                        # auto (Tesseract, else the vision model if it fits) | tesseract | vision | off
-    pdf_extractor: str = "auto"              # FEAT-22: auto | pypdf | pdftotext | docling (loaders/documents/pdf.py)
+    ocr: str = "auto"                        # auto (Tesseract, else the vision model) | tesseract | vision | granite_docling | off
+    pdf_extractor: str = "auto"              # FEAT-22: auto | pypdf | pdftotext | docling | granite_docling (documents/pdf.py)
+    # Granite-Docling v2 (engine/knowledge/granite_docling.py) for hard documents: auto (pdf_extractor and ocr) reads
+    # the poor or scanned pages with it first; false = auto as before
+    granite_docling: bool = False
+    granite_docling_python: str = ""         # carlegid_media interpreter; "" = ~/miniforge3/envs/carlegid_media/bin/python
+    granite_docling_model: str = ""          # "" = <paths.models_dir>/granite-docling-v2-500m (never downloaded)
+    granite_docling_device: str = "auto"     # auto (the GPU when 3 GB of VRAM are free, else the CPU) | cpu | cuda
+    granite_docling_max_new_tokens: int = 4096   # cap on the DocLang tokens of one page
     ocr_images: bool = True                  # index images of documents (photos, scans) through OCR
     ocr_max_pages: int = 50                  # scanned pages read per PDF
     ocr_vision_pages_per_run: int = 40       # pages the vision model reads per indexing run (the rest: next run)

@@ -1659,8 +1659,13 @@ knowledge:                             # private-document search (Documents pane
   reranker: auto                       # auto: a cross-encoder (bge-reranker...) when one is installed | off; never downloaded
   reranker_model: ""                   # "" = detect (sentence-transformers/FlagEmbedding model on disk, or an Ollama *rerank* model)
   rerank_candidates: 24                # fused candidates the reranker reorders (fewer on the CPU)
-  ocr: auto                            # scanned PDFs and images: auto (Tesseract, else the vision model when it fits) | tesseract | vision | off
-  pdf_extractor: auto                  # FEAT-22: the text of a PDF: auto (pypdf; a poor text layer read again by Docling when installed, else Poppler's pdftotext in a sandbox: the reading order of columns) | pypdf | pdftotext | docling
+  ocr: auto                            # scanned PDFs and images: auto (Granite-Docling first when granite_docling is on, then Tesseract, else the vision model when it fits) | tesseract | vision | granite_docling | off
+  pdf_extractor: auto                  # FEAT-22: the text of a PDF: auto (pypdf; with granite_docling on, its poor or empty pages read by Granite-Docling; a poor text layer read again by Docling when installed, else Poppler's pdftotext in a sandbox: the reading order of columns) | pypdf | pdftotext | docling | granite_docling (every page)
+  granite_docling: false               # Granite-Docling v2 500M for hard documents (tables kept as tables, formulas, scans, layout): auto reads the poor and scanned pages with it, the usual path when it cannot run; needs the carlegid_media environment (docs/INSTALL.md) and the model folder; slow on the CPU (minutes per page; a GPU with 3 GB free is used when there is one)
+  granite_docling_python: ""           # its interpreter; "" = ~/miniforge3/envs/carlegid_media/bin/python
+  granite_docling_model: ""            # its model folder; "" = <paths.models_dir>/granite-docling-v2-500m (never downloaded by CarlEgid)
+  granite_docling_device: auto         # auto (the GPU when 3 GB of VRAM are free, else the CPU) | cpu | cuda
+  granite_docling_max_new_tokens: 4096 # cap on the tokens Granite-Docling writes for one page
   ocr_images: true                     # index images of documents through OCR
   ocr_max_pages: 50                    # scanned pages read per PDF
   ocr_vision_pages_per_run: 40         # pages the vision model reads per indexing run (the rest at the next one)
