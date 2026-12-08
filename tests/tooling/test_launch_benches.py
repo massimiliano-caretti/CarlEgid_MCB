@@ -160,3 +160,32 @@ def test_the_latency_bench_answers_a_permission_with_a_decision_the_engine_accep
 
     sent = re.findall(r'"decision":\s*"([a-z_]+)"', inspect.getsource(whole_request_bench))
     assert sent and set(sent) <= VALID_DECISIONS
+
+
+def test_coding_busy_holds_the_busy_model_and_says_when_the_cpu_lane_cannot_answer(monkeypatch, tmp_path):
+    """The CPU lane never takes a model a running turn uses: with the busy coding turn on the measured model itself
+    (the run of 2026-12-08) every light request waited for its own model and the lane never answered. --busy-model
+    puts the coding turn on another model; the default stays --model, and the bench says what that cannot measure."""
+    assert "CPU lane never answers" in whole_request_bench.lane_note("qwen3.5:4b", "qwen3.5:4b")
+    assert whole_request_bench.lane_note("qwen3.5:4b", "qwen3.5:9b") == ""
+    sent: list[tuple[str, str]] = []
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def delete(self, url):
+            return None
+
+    def send(client, chat, model, message):
+        sent.append((chat, model))
+        return {"ttft_s": 1.0, "total_s": 1.0, "lane": False}
+
+    chats = iter(["measured", "busy"])
+    monkeypatch.setattr(whole_request_bench, "send", send)
+    monkeypatch.setattr(whole_request_bench, "_chat", lambda client, folder=None: next(chats))
+    monkeypatch.setattr(whole_request_bench, "_copy_micro", lambda base: base)
+    monkeypatch.setattr(whole_request_bench.httpx, "Client", Client)
+    monkeypatch.setattr(whole_request_bench.time, "sleep", lambda seconds: None)
+    whole_request_bench.run_once(Client(), "one_line", "coding_busy", "qwen3.5:4b", tmp_path, "qwen3.5:9b")
+    assert sorted(sent) == [("busy", "qwen3.5:9b"), ("measured", "qwen3.5:4b")]

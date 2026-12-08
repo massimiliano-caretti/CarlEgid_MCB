@@ -10,6 +10,10 @@ WHAT IS LIGHT (all of it): a conversation turn (no project open in the chat, not
 a custom agent, not autonomous), not complex, a message of at most LIGHT_WORDS words, no attachment. Its lane model: the turn's own model when its file
 is at most LANE_MAX_GB (a small model reads fine on the CPU), else server.light_lane_model if it is installed and
 small enough; else no lane (the turn queues as before).
+NEVER A MODEL ON THE GPU: num_gpu 0 goes with the model's NAME (every call on it, while the lane holds it) and Ollama
+keeps one copy of a model, so the lane never takes a model a running turn uses: the turn's own model busy with another
+chat's turn (one model, two chats: the beside lane's case, server.light_lane_beside) or a light_lane_model another
+turn runs on the GPU. Each refusal of a light turn that would wait is logged with its reason ("CPU lane: not used").
 A LANE TURN IS LEAN: no tools (on the CPU the prompt's reading dominates: 19 tool definitions are ~8 000 tokens,
 minutes of CPU prefill), and the user sees why ("answering on the CPU while <model> is busy: slower, no tools").
 The model runs with num_gpu 0 for as long as the lane holds it (on_cpu, read by memory_planner.options_for); the
@@ -87,6 +91,12 @@ def on_cpu(model: str) -> bool:
     return _held.get(model, 0) > 0
 
 
+def _running(queue: Any, model: str) -> bool:
+    """A turn runs on `model` now (its num_gpu 0 would move that turn to the CPU too); False when it cannot tell."""
+    running_on = getattr(queue, "running_on", None)
+    return bool(running_on is not None and running_on(model))
+
+
 def applied(model: str, options: dict) -> dict:
     """memory_planner.options_for's result with num_gpu 0 while a lane turn holds the model (else as it is)."""
     return {**options, "num_gpu": 0} if on_cpu(model) else options
@@ -102,11 +112,21 @@ async def reroute(services: ModelAccess, turn: Any, request: Any, *, coding: boo
         return False
     from engine.llm.catalogue.model_queue import queue_for
 
-    blocking = await queue_for(services).would_wait(turn.model.name, request.user_id, turn.conversation_id)
-    if not blocking or blocking == turn.model.name:
-        return False                                  # nothing to wait for, or the same model busy: no lane
+    queue = queue_for(services)
+    blocking = await queue.would_wait(turn.model.name, request.user_id, turn.conversation_id)
+    if not blocking:
+        return False                                  # nothing to wait for
+    if blocking == turn.model.name:
+        logger.info("CPU lane: not used: %s is busy with another chat's turn on the GPU (the lane never takes a "
+                    "running model)", blocking)
+        return False
     model = await lane_model(services, turn.model)
     if model is None:
+        logger.info("CPU lane: not used: %s is too big for the CPU and no small server.light_lane_model is "
+                    "installed", turn.model.name)
+        return False
+    if _running(queue, model.name):
+        logger.info("CPU lane: not used: %s is running another turn on the GPU", model.name)
         return False
     hold(model.name)
     turn.model, turn.cpu_lane = model, True
