@@ -65,6 +65,7 @@ def test_every_task_once_in_order_and_nothing_written(client):
     body = answer.json()
     assert [row["task"] for row in body["tasks"]] == TASKS
     assert body["selector"] is False and body["calibrated"] is False
+    assert body["coding_proposal"] is None                     # no coding bench results in this data folder
     by_task = rows(body)
     chat, coding = by_task["chat"], by_task["coding"]
     assert chat["model"] == services.settings.router.fast_model and coding["model"] == services.settings.router.agent_model

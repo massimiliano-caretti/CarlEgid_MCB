@@ -13,11 +13,14 @@
  *   POST /api/engines/proposals/{id}/accept       left out without a word when this engine has no such route (404).
  *   POST /api/engines/proposals/{id}/dismiss      A proposal back ("replaces": an accepted one whose engine now
  *                                                 measures slower) also says that the accepted engine is slower now
+ *   POST /api/models-and-engines/coding-proposal/{id}/accept, .../dismiss   the page's coding_proposal: a coding
+ *                                                 model the bench measured better here (models_engines_coding.js)
  */
 
 import { mark, t } from "../i18n/index.js";
 import { loadPageCatalog } from "../i18n/page_catalog.js";
 import { clear, el } from "../utils/dom.js";
+import { codingProposalBox } from "./models_engines_coding.js";
 import { showToast } from "./toast.js";
 
 const BASE = "/api/models-and-engines";
@@ -229,10 +232,12 @@ export async function renderModelsAndEngines(box, client) {
   function draw(page, proposals) {
     const boxes = (proposals || []).map((proposal) => proposalBox(proposal, client, refresh));
     const placed = new Set();
+    const coding = page.coding_proposal
+      ? { element: codingProposalBox(page.coding_proposal, client, async (answer) => draw(answer, await loadProposals(client))) } : null;
     const cards = page.tasks.map((row) => {
       const mine = boxes.filter((item) => !placed.has(item) && item.model && item.model === row.model && (row.task === "chat" || row.task === "coding"));
       mine.forEach((item) => placed.add(item));
-      return taskCard(row, client, save, mine);
+      return taskCard(row, client, save, row.task === "coding" && coding ? [...mine, coding] : mine);
     });
     const rest = boxes.filter((item) => !placed.has(item));
     body.replaceChildren(

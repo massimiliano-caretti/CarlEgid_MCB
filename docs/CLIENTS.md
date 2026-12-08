@@ -346,6 +346,18 @@ The routes (owner only unless noted):
 
 The choices live in `data/engine_preferences.json` (per user; Auto is never stored).
 
+**The coding model.** The same page proposes, on its "coding" row, another coding model (`router.agent_model`) when
+the coding bench (`scripts/bench/run_coding_bench.py --suite v2`, `data/bench/results.jsonl`) measured one on this
+computer that clearly beats the current one: the latest complete v2 run of each model (every task of
+`bench/suite_v2`, CarlEgid's harness, the same setup and time budgets, this machine's hardware, the two runs at most
+30 days apart), at least 20 tasks graded in both, at least 5 more passed, no more false "done" claims, a one-sided
+exact McNemar test p <= 0.05 on the tasks only one of the two passed, and at most twice the median seconds per task;
+the model installed (Ollama or `llamacpp.local_models`) and fitting the GPU plus the usable RAM (the memory planner's
+estimate at a 32k context). Nothing changes until `POST /api/models-and-engines/coding-proposal/{id}/accept` (owner
+only: `router.agent_model` written into `config/settings.local.yaml` after a backup, and given to the running router);
+`.../dismiss` hides it until a new run of either model. The answers are in `data/coding_model_proposal.json`. Runs
+measured in another copy (a staging copy) are brought in with `scripts/bench/import_bench_results.py`.
+
 Reasoning: as with colibrì, its models think when CarlEgid would let an Ollama model think. Each request that decides
 it carries `chat_template_kwargs: {"enable_thinking": true | false}` (a template without that switch ignores it; Qwen3
 thinks by default); no `reasoning_effort` is sent. Serve the model with its Hugging Face tokenizer: vLLM's Mistral

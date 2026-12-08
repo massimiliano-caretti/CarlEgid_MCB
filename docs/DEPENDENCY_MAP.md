@@ -13,7 +13,7 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 343 | core 331, coding 177, llm 110, tools 98, assistant 52, storage 38, memory 37, security 34, domains 27, integrations 10, sandbox 8, knowledge 7, formats 3, maintenance 2 | 10 |
-| api | 0 | 233 | core 321, security 110, assistant 82, integrations 82, agents 72, llm 52, formats 51, tools 36, domains 28, storage 27, coding 26, memory 23, app 17, sandbox 10, knowledge 8, maintenance 7 | 3 |
+| api | 0 | 234 | core 322, security 110, assistant 82, integrations 82, agents 72, llm 54, formats 51, tools 36, domains 28, storage 27, coding 26, memory 23, app 17, sandbox 10, knowledge 8, maintenance 7 | 3 |
 | app | 0 | 18 | core 46, integrations 30, llm 19, assistant 18, agents 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 162, tools 30, agents 25, memory 21, storage 19, domains 13, llm 13, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 325 | core 137, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
@@ -69,6 +69,7 @@ imports.
 | chat_deletion | storage 4, core 3, agents 2, coding 2, assistant 1, domains 1, integrations 1 |
 | chat_export | core 3, storage 3, formats 1 |
 | chat_export_pdf | assistant 2, core 2, tools 2 |
+| coding_model_proposal | llm 2, core 1 |
 | compat | core 33, llm 11, domains 9, agents 8, tools 7, security 6, integrations 3, storage 3, assistant 1 |
 | dependencies | core 3, agents 1, app 1, integrations 1, security 1 |
 | errors | core 1 |

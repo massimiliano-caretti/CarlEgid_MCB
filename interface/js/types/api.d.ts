@@ -1472,6 +1472,45 @@ export type CodeExcerpt = {
   [key: string]: any;
 };
 
+/** One model's coding bench run on this computer, counted on the tasks both runs graded. */
+export type CodingBenchSide = {
+  false_done: number;
+  label: string;
+  measured_at: string;
+  median_s: number;
+  model: string;
+  passed: number;
+  peak_ram_mb: number | null;
+  peak_vram_mb: number | null;
+  run: string;
+  tasks: number;
+  [key: string]: any;
+};
+
+export type CodingModelFit = {
+  gpu_mb: number;
+  needed_mb: number;
+  ram_mb: number;
+  where: string;
+  [key: string]: any;
+};
+
+/** A coding model the coding bench measured on this computer that clearly beats router.agent_model (engine/api/coding_model_proposal.py): nothing changes until the owner accepts it. */
+export type CodingModelProposal = {
+  candidate: CodingBenchSide;
+  current: CodingBenchSide;
+  fit: CodingModelFit;
+  id: string;
+  key: string;
+  model: string;
+  only_candidate: number;
+  only_current: number;
+  p_value: number;
+  suite: string;
+  tasks: number;
+  [key: string]: any;
+};
+
 /** A collection (knowledge_collections row); the listing adds source_ids and members or shared_by. */
 export type Collection = {
   created_at: string;
@@ -2709,6 +2748,7 @@ export type InterfaceConfig = {
   auto_open_canvas_min_lines: number;
   default_model: string;
   default_voice: string;
+  engine_selector?: boolean;
   features: Array<string>;
   first_run_wizard: boolean;
   html_preview_network: boolean;
@@ -3442,6 +3482,7 @@ export type Model = {
   provider?: string | null;
   quantization?: string | null;
   source: string;
+  stays_local?: boolean;
   thinking: boolean;
   tools: boolean;
   vision: boolean;
@@ -3493,6 +3534,7 @@ export type ModelEngine = {
 
 export type ModelsAndEngines = {
   calibrated: boolean;
+  coding_proposal?: CodingModelProposal | null;
   selector: boolean;
   tasks: Array<TaskRow>;
   [key: string]: any;
@@ -3501,6 +3543,7 @@ export type ModelsAndEngines = {
 export type ModelsAndEnginesChanged = {
   backup: string | null;
   calibrated: boolean;
+  coding_proposal?: CodingModelProposal | null;
   selector: boolean;
   tasks: Array<TaskRow>;
   written: string;

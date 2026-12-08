@@ -75,6 +75,8 @@ STORES: tuple[Store, ...] = (
     Store("engine_calibration.json", EXCLUDE, "the engines measured on this machine and the proposals made from them "
           "(engine/llm/engines/calibration_store.py): re-measured by itself; an accepted choice is in "
           "engine_preferences.json"),
+    Store("coding_model_proposal.json", INCLUDE, "the owner's answers to the coding model proposals of Settings > "
+          "Models and engines (accepted / dismissed, engine/api/coding_model_proposal.py): a few lines"),
     Store("corrections", INCLUDE, "the registry of the persons' corrected errors (counts kept for ever, the last lines "
           "per kind): history that cannot be re-created"),
     Store("network_block.json", INCLUDE, "the users who blocked their Internet with the WEB button (kept after a restart)"),

@@ -11,6 +11,12 @@ engine/api/models_engines.py).
                                            checked, written into config/settings.local.yaml as text (a backup of the
                                            old file first, engine/core/settings/local_edit.py) and applied at once;
                                            the song generator through its own file (data/music_model.json)
+  POST /api/models-and-engines/coding-proposal/{id}/accept    the coding model the bench measured better on this
+                                           computer (the page's coding_proposal, engine/api/coding_model_proposal.py)
+                                           becomes router.agent_model: written the same guarded way, given to the
+                                           running router; 409 when it is no longer the page's proposal
+  POST /api/models-and-engines/coding-proposal/{id}/dismiss   hidden until new bench results make another proposal
+                                           (data/coding_model_proposal.json)
 
 A chat model's engine (Automatic or Ollama / llama.cpp / colibrì / vLLM) is the engine selector's per-user preference,
 the same the chat bar shows: the page writes it with PUT /api/models/{model}/engine (routes/system/engines.py).
@@ -21,7 +27,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field, StrictBool, StrictStr
 
 from engine.api.contracts import typed
@@ -72,3 +78,35 @@ async def change(body: TaskChoiceChange, services: ModelAccess = Depends(get_ser
         await models_engines.after_write(services, body.key)
     page = await models_engines.page(services, access.user_id)
     return {**page, "written": body.key if changed else "", "backup": backup}
+
+
+async def _answer(services: ModelAccess, user_id: str | None, proposal_id: str, accept: bool) -> dict[str, Any]:
+    """The owner's answer to the page's coding model proposal, then the page again."""
+    from engine.api import coding_model_proposal as proposals, models_engines
+
+    found = (await models_engines.page(services, user_id)).get("coding_proposal")
+    if not found or found.get("id") != proposal_id:
+        raise HTTPException(status_code=409, detail=msg("This proposal is no longer open: open the page again."))
+    backup = None
+    if accept:
+        backup = await asyncio.to_thread(_write, services, proposals.KEY, found["model"])
+        await models_engines.after_write(services, proposals.KEY)
+    await asyncio.to_thread(proposals.decide, services.settings.paths.data_dir, found,
+                            proposals.ACCEPTED if accept else proposals.DISMISSED, str(user_id or ""))
+    page = await models_engines.page(services, user_id)
+    return {**page, "written": proposals.KEY if accept else "", "backup": backup}
+
+
+ProposalId = Annotated[str, Path(max_length=64)]
+
+
+@router.post("/coding-proposal/{proposal_id}/accept", **typed(ModelsAndEnginesChanged))
+async def accept_coding_model(proposal_id: ProposalId, services: ModelAccess = Depends(get_services),
+                              access: Any = Depends(get_access)):
+    return await _answer(services, access.user_id, proposal_id, accept=True)
+
+
+@router.post("/coding-proposal/{proposal_id}/dismiss", **typed(ModelsAndEnginesChanged))
+async def dismiss_coding_model(proposal_id: ProposalId, services: ModelAccess = Depends(get_services),
+                               access: Any = Depends(get_access)):
+    return await _answer(services, access.user_id, proposal_id, accept=False)

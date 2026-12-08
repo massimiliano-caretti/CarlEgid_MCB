@@ -23,6 +23,10 @@ WRITABLE lists the choices this page may change; each one is written through the
 pages (engine/core/settings/local_edit.py: only that line of config/settings.local.yaml, a backup first, the new text
 parsed again) and applied to the running settings at once (every reader reads it at its next use; the reranker is
 made again with the new mode).
+
+coding_proposal: a coding model the coding bench measured on this computer that clearly beats router.agent_model
+(engine/api/coding_model_proposal.py; read only when the page asks, None without bench results); accepting it writes
+router.agent_model through the same guarded path and gives it to the running router.
 """
 
 from __future__ import annotations
@@ -374,10 +378,13 @@ async def page(services: Any, user_id: str | None) -> dict[str, Any]:
     from engine.llm.engines.routing import calibrated
 
     settings = services.settings
+    proposal: list[dict[str, Any] | None] = [None]
 
     async def language() -> list[dict[str, Any]]:
         known = await Known(services).read()
-        return await _safe_async("chat", lambda: language_rows(services, known, user_id))
+        rows = await _safe_async("chat", lambda: language_rows(services, known, user_id))
+        proposal[0] = await coding_proposal(services, known)
+        return rows
 
     parts = await asyncio.gather(                         # side by side: the page waits for the slowest part only
         language(), _safe_async("reranker", lambda: reranker_row(services)),
@@ -389,7 +396,19 @@ async def page(services: Any, user_id: str | None) -> dict[str, Any]:
     order = {task: index for index, task in enumerate(TASKS)}
     rows.sort(key=lambda row: order.get(row["task"], len(order)))
     selector = bool(getattr(getattr(settings, "engines", None), "selector", False))
-    return {"selector": selector, "calibrated": calibrated(), "tasks": rows}
+    return {"selector": selector, "calibrated": calibrated(), "tasks": rows, "coding_proposal": proposal[0]}
+
+
+async def coding_proposal(services: Any, known: Known) -> dict[str, Any] | None:
+    """The coding model measured better on this computer (coding_model_proposal.py); None on any failure."""
+    from engine.api import coding_model_proposal
+
+    try:
+        return await coding_model_proposal.proposal(services, known.models if known.listed else None,
+                                                    chat_models(services.settings)[1])
+    except Exception as exc:                              # never a reason for the page not to open
+        logger.warning("Models and engines: the coding model proposal failed: %s", exc)
+        return None
 
 
 # --------------------------------------------------------------------------- #
@@ -430,11 +449,16 @@ def write(settings: Any, key: str, value: Any, local_path: Path, backup_dir: Pat
 
 
 async def after_write(services: Any, key: str) -> None:
-    """What a running service must do for a choice to apply now: the reranker is made again with the new mode."""
+    """What a running service must do for a choice to apply now: the reranker is made again with the new mode; the
+    router takes the new coding model (it keeps its own copy of router.agent_model)."""
     knowledge = getattr(services, "knowledge", None)
     if key == "knowledge.reranker" and knowledge is not None:
         _detections.clear()
         await knowledge.reset_reranker()
+    router = getattr(services, "router", None)
+    if key == "router.agent_model" and router is not None:
+        router.agent_model = services.settings.router.agent_model
 
 
-__all__ = ["ENGINE_CHOICE", "TASKS", "WRITABLE", "after_write", "checked", "current", "page", "write"]
+__all__ = ["ENGINE_CHOICE", "TASKS", "WRITABLE", "after_write", "checked", "coding_proposal", "current", "page",
+           "write"]

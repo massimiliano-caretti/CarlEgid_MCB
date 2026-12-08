@@ -6244,6 +6244,185 @@
     "title": "CodeExcerpt",
     "type": "object"
    },
+   "CodingBenchSide": {
+    "additionalProperties": true,
+    "description": "One model's coding bench run on this computer, counted on the tasks both runs graded.",
+    "properties": {
+     "false_done": {
+      "title": "False Done",
+      "type": "integer"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "measured_at": {
+      "title": "Measured At",
+      "type": "string"
+     },
+     "median_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Median S"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "passed": {
+      "title": "Passed",
+      "type": "integer"
+     },
+     "peak_ram_mb": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Peak Ram Mb"
+     },
+     "peak_vram_mb": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Peak Vram Mb"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     },
+     "tasks": {
+      "title": "Tasks",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "model",
+     "run",
+     "label",
+     "measured_at",
+     "tasks",
+     "passed",
+     "false_done",
+     "median_s",
+     "peak_vram_mb",
+     "peak_ram_mb"
+    ],
+    "title": "CodingBenchSide",
+    "type": "object"
+   },
+   "CodingModelFit": {
+    "additionalProperties": true,
+    "properties": {
+     "gpu_mb": {
+      "title": "Gpu Mb",
+      "type": "integer"
+     },
+     "needed_mb": {
+      "title": "Needed Mb",
+      "type": "integer"
+     },
+     "ram_mb": {
+      "title": "Ram Mb",
+      "type": "integer"
+     },
+     "where": {
+      "title": "Where",
+      "type": "string"
+     }
+    },
+    "required": [
+     "where",
+     "needed_mb",
+     "gpu_mb",
+     "ram_mb"
+    ],
+    "title": "CodingModelFit",
+    "type": "object"
+   },
+   "CodingModelProposal": {
+    "additionalProperties": true,
+    "description": "A coding model the coding bench measured on this computer that clearly beats router.agent_model\n(engine/api/coding_model_proposal.py): nothing changes until the owner accepts it.",
+    "properties": {
+     "candidate": {
+      "$ref": "#/components/schemas/CodingBenchSide"
+     },
+     "current": {
+      "$ref": "#/components/schemas/CodingBenchSide"
+     },
+     "fit": {
+      "$ref": "#/components/schemas/CodingModelFit"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "only_candidate": {
+      "title": "Only Candidate",
+      "type": "integer"
+     },
+     "only_current": {
+      "title": "Only Current",
+      "type": "integer"
+     },
+     "p_value": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "P Value"
+     },
+     "suite": {
+      "title": "Suite",
+      "type": "string"
+     },
+     "tasks": {
+      "title": "Tasks",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "key",
+     "model",
+     "suite",
+     "tasks",
+     "only_candidate",
+     "only_current",
+     "p_value",
+     "current",
+     "candidate",
+     "fit"
+    ],
+    "title": "CodingModelProposal",
+    "type": "object"
+   },
    "Collection": {
     "additionalProperties": true,
     "description": "A collection (knowledge_collections row); the listing adds source_ids and members or shared_by.",
@@ -11544,6 +11723,11 @@
       "title": "Default Voice",
       "type": "string"
      },
+     "engine_selector": {
+      "default": false,
+      "title": "Engine Selector",
+      "type": "boolean"
+     },
      "features": {
       "items": {
        "type": "string"
@@ -14673,6 +14857,11 @@
       "title": "Source",
       "type": "string"
      },
+     "stays_local": {
+      "default": false,
+      "title": "Stays Local",
+      "type": "boolean"
+     },
      "thinking": {
       "title": "Thinking",
       "type": "boolean"
@@ -14897,6 +15086,16 @@
       "title": "Calibrated",
       "type": "boolean"
      },
+     "coding_proposal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CodingModelProposal"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "selector": {
       "title": "Selector",
       "type": "boolean"
@@ -14934,6 +15133,16 @@
      "calibrated": {
       "title": "Calibrated",
       "type": "boolean"
+     },
+     "coding_proposal": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CodingModelProposal"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "selector": {
       "title": "Selector",
@@ -39578,6 +39787,7 @@
     ]
    },
    "x-clients": [
+    "vscode",
     "web"
    ]
   },
@@ -43941,7 +44151,10 @@
     "tags": [
      "models"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/engines/proposals/{proposal_id}/accept": {
    "post": {
@@ -51995,6 +52208,98 @@
     "web"
    ]
   },
+  "/api/models-and-engines/coding-proposal/{proposal_id}/accept": {
+   "post": {
+    "operationId": "accept_coding_model_api_models_and_engines_coding_proposal__proposal_id__accept_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "title": "Proposal Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelsAndEnginesChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Accept Coding Model",
+    "tags": [
+     "models"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/models-and-engines/coding-proposal/{proposal_id}/dismiss": {
+   "post": {
+    "operationId": "dismiss_coding_model_api_models_and_engines_coding_proposal__proposal_id__dismiss_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "maxLength": 64,
+       "title": "Proposal Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelsAndEnginesChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Dismiss Coding Model",
+    "tags": [
+     "models"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/models/card": {
    "get": {
     "description": "What CarlEgid measured about this model on this machine: tool calls, edits, speeds, context, benchmarks.",
@@ -53281,6 +53586,7 @@
     ]
    },
    "x-clients": [
+    "vscode",
     "web"
    ]
   },

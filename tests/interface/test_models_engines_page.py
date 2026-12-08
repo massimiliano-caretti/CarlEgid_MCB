@@ -6,7 +6,9 @@ warning on the audio separation only; a choice is one PUT of {key, value}; the c
 per-model preference (PUT /api/models/{model}/engine, the chat bar's), disabled with the reason while the selector is
 off, its unavailable engines disabled once their options are read; a measured proposal is shown with Accept /
 Dismiss (a proposal back also says the engine accepted earlier is slower now), and an engine without the proposal
-routes (404) shows none and no error.
+routes (404) shows none and no error; a coding model the coding bench measured better (the page's
+coding_proposal) is shown on the coding row only, with both models' numbers, and its Accept / Dismiss are one POST
+each.
 """
 
 from __future__ import annotations
@@ -198,3 +200,41 @@ console.log(JSON.stringify({ faster: chat.includes("Ollama is faster than colibr
 """)
     assert out == {"faster": True, "slower": True, "speeds": True, "once": 1, "boxes": 2,
                    "posts": ["/api/engines/proposals/p2/accept"]}
+
+
+@needs_node
+def test_a_coding_model_measured_better_is_proposed_on_the_coding_row():
+    out = run_page("""
+const SIDE = (model, run, day, passed, wrong, median) => ({ model, run, label: run, measured_at: day, tasks: 28, passed,
+  false_done: wrong, median_s: median, peak_vram_mb: 7700, peak_ram_mb: 22000 });
+const PROPOSAL = { id: "a46596017d47f611", key: "router.agent_model", model: "qwen3.6-35b-a3b", suite: "v2", tasks: 28,
+  only_candidate: 14, only_current: 0, p_value: 0.000061, fit: { where: "split", needed_mb: 19456, gpu_mb: 8192, ram_mb: 57139 },
+  current: SIDE("qwen3.5:9b", "20261207_130516", "2026-12-07", 11, 7, 549.5),
+  candidate: SIDE("qwen3.6-35b-a3b", "20261208_111516", "2026-12-08", 25, 2, 294.0) };
+let answered = false;
+const client = fakeClient({ "/api/engines/proposals": missing,
+  "/api/models-and-engines/coding-proposal/": (path) => { answered = true;
+    return { ...PAGE(false), coding_proposal: null, written: path.endsWith("/accept") ? "router.agent_model" : "", backup: null }; },
+  "/api/models-and-engines": () => ({ ...PAGE(false), coding_proposal: answered ? null : PROPOSAL }) });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const coding = text(rowOf(box, "coding"));
+const chat = text(rowOf(box, "chat"));
+await buttonsNamed(rowOf(box, "coding"), "Accept")[0].click(); await wait(5);
+const gone = !walk(box).some((n) => n.className.includes("models-engines-coding-proposal"));
+answered = false;
+const again = new FakeNode("details");
+await renderModelsAndEngines(again, client);
+await buttonsNamed(rowOf(again, "coding"), "Dismiss")[0].click(); await wait(5);
+console.log(JSON.stringify({ coding, chat: chat.includes("qwen3.6-35b-a3b"), gone,
+  posts: client.calls.filter((c) => c.method === "POST").map((c) => c.path) }));
+""")
+    coding = out["coding"]
+    assert "Measured on this computer: qwen3.6-35b-a3b solves more coding tasks than qwen3.5:9b." in coding
+    assert "qwen3.6-35b-a3b: 25 of 28 tasks passed, 2 claimed done but failed, median 294 s per task" in coding
+    assert "qwen3.5:9b: 11 of 28 tasks passed, 7 claimed done but failed, median 550 s per task" in coding
+    assert "Coding bench v2 on the same 28 tasks, measured on 2026-12-07, 2026-12-08." in coding
+    assert "Fits this computer: about 19.0 GB needed, 63.8 GB available (GPU and RAM)." in coding
+    assert not out["chat"] and out["gone"]                      # on the coding row only; gone once answered
+    assert out["posts"] == ["/api/models-and-engines/coding-proposal/a46596017d47f611/accept",
+                            "/api/models-and-engines/coding-proposal/a46596017d47f611/dismiss"]
