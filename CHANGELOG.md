@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0632 - 2026-12-08
+- vLLM on this computer is a local engine, like colibrì: Settings > Models > "vLLM server (on this computer)", off by
+  default (`remote_models.vllm`, address http://127.0.0.1:8787/v1, loopback only). Its models appear as
+  "<model>@vllm"; nothing leaves the computer, so confidential chats no longer ask before using it, and its requests
+  queue with image, video and music generation on the GPU. docs/CLIENTS.md has the tested start command. vLLM keeps
+  its VRAM from start to stop: it cannot share an 8 GB card with an Ollama model.
+- colibrì and vLLM now receive the reasoning choice of the turn (colibrì: low / medium / high, or thinking off; vLLM:
+  thinking on or off), as Ollama models do. Before, colibrì never reasoned when used from CarlEgid.
+- CarlEgid's llama.cpp server places the experts of a Mixture-of-Experts model by what they bring: the layers that
+  run several times per token (looped models such as Inkling-2-Mini) go to the GPU first. When the copies of the
+  experts kept in RAM would not fit in the VRAM, it adds `--no-op-offload` by itself (`llamacpp.op_offload: auto`);
+  without it Inkling-2-Mini did not even load on 8 GB. Ordinary MoE models get exactly the same command as before.
+- The latency benchmark approves permissions with a decision the engine accepts (it sent one the engine refused).
+- Two tests no longer depend on timing or on the owner's own settings.
+
 ## G:001.0631 - 2026-12-08
 - Voice commands (slower, faster, shorter, longer, normal speed) also in Portuguese, Russian, Chinese and Japanese.
   The interface hints in those languages now quote the phrases in the language itself. A message that only mentions
