@@ -63,7 +63,7 @@ def _capture(monkeypatch):
         seen["argv"] = list(argv)
         return Process()
 
-    monkeypatch.setattr(headless_browser.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(headless_browser.spawn, "start", fake_exec)           # started off the loop (PERF1)
     monkeypatch.setattr(headless_browser, "find_browser", lambda: "/usr/bin/chrome")
 
     async def reachable(url, **_):                     # no DNS in the tests: the address guard has its own tests
@@ -107,7 +107,7 @@ def test_2026_10_29_the_browser_refuses_carlegid_s_own_api_and_link_local(monkey
     async def fake_exec(*argv, **kwargs):              # never reached: refused before the browser starts
         seen["argv"] = argv
 
-    monkeypatch.setattr(headless_browser.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(headless_browser.spawn, "start", fake_exec)           # started off the loop (PERF1)
     monkeypatch.setattr(headless_browser, "find_browser", lambda: "/usr/bin/chrome")
     for url in ("http://127.0.0.1:8780/api/chat-active", "http://169.254.169.254/latest/meta-data"):
         with pytest.raises(RuntimeError):

@@ -22,6 +22,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from engine.core.platform import spawn
 from engine.storage.output_names import free_file, free_sibling
 
 FFMPEG = "ffmpeg"
@@ -79,7 +80,7 @@ class MediaInfo:
 
 async def run_command(args: list[str], timeout_s: float = DEFAULT_TIMEOUT_S, stdin_data: bytes | None = None) -> tuple[int, str, str]:
     """Runs a command and returns (exit code, stdout, stderr); on timeout the process is killed."""
-    process = await asyncio.create_subprocess_exec(
+    process = await spawn.start(                        # every ffmpeg / ffprobe step off the loop (PERF1)
         *args, stdin=asyncio.subprocess.PIPE if stdin_data is not None else asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True,
     )

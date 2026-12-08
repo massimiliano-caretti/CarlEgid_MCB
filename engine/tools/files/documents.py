@@ -27,6 +27,7 @@ from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.code.execution import run_process
 from engine.tools.files.tex_language import pandoc_language_args
 from engine.sandbox.core import PROFILE_TASK, PURPOSE_SCRIPT, SandboxPlan, bwrap_path, bwrap_works, plan_for, run_sandboxed
+from engine.core.platform import spawn
 from engine.core.platform.processes import communicate
 from engine.core.service_views import SettingsView
 
@@ -143,7 +144,7 @@ def _font_families_without_fontconfig() -> list[str]:
 
 async def installed_font_families() -> list[str]:
     try:
-        process = await asyncio.create_subprocess_exec("fc-list", ":", "family", stdout=asyncio.subprocess.PIPE)
+        process = await spawn.start("fc-list", ":", "family", stdout=asyncio.subprocess.PIPE)    # off the loop
     except FileNotFoundError:                   # no fontconfig (Windows, macOS without Homebrew's fontconfig)
         return await asyncio.to_thread(_font_families_without_fontconfig)
     output, _ = await communicate(process)
@@ -154,7 +155,7 @@ async def installed_font_families() -> list[str]:
 async def font_known_to_lualatex(name: str) -> bool:
     """The TeX Live fonts (e.g. TeX Gyre, Latin Modern) are not in fontconfig but LuaLaTeX finds them."""
     try:
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(                    # off the loop (PERF1)
             "luaotfload-tool", f"--find={name}", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         )
         output, _ = await communicate(process)          # a stopped turn never leaves luaotfload-tool scanning

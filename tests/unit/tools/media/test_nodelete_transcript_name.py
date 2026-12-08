@@ -47,7 +47,8 @@ def test_text_to_audio_checks_the_format_and_delivers_the_wav_without_ffmpeg(tmp
     context = SimpleNamespace(services=SimpleNamespace(tts=tts), workspace=workspace, status=status)
     wrong = asyncio.run(TextToAudioTool().run({"text": "ciao", "format": "/../../x"}, context))
     assert not wrong.ok and "unknown audio format" in wrong.output
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", no_ffmpeg)
+    from engine.core.platform import spawn
+    monkeypatch.setattr(spawn, "start", no_ffmpeg)                     # ffmpeg starts off the loop (PERF1)
     result = asyncio.run(TextToAudioTool().run({"text": "ciao", "filename": "hello"}, context))
     assert result.ok and "Conversion failed" in result.output
     assert (workspace / "outputs" / "hello.wav").read_bytes() == b"RIFF....WAVE"

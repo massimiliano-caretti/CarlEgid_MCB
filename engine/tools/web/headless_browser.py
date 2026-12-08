@@ -20,6 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from engine.core.platform import spawn
 from engine.core.platform.os_support import kill_tree
 from engine.core.platform.program_paths import which
 
@@ -125,7 +126,7 @@ async def _run_browser(arguments: list[str]) -> tuple[int, bytes]:
                    f"--lang={browser_language()}", *arguments[:-1]]
         command = browser_command(browser, options, writable)
         # the address stays the last argument (after the bubblewrap-only options)
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(            # off the loop (PERF1): no uvloop fork of the whole engine
             *command, arguments[-1],
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, start_new_session=True,
         )
