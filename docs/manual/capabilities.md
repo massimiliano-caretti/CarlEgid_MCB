@@ -50,7 +50,8 @@ a per-chat "Documents only" switch keeps the answer to the documents. Scanned pa
 (`knowledge.ocr`: Tesseract, else the vision model); a PDF with a poor text layer is read again
 (`knowledge.pdf_extractor`). Hard documents (tables, formulas, scans) can be read by Granite-Docling v2, off by
 default: `knowledge.granite_docling: true` with the optional `carlegid_media` environment and its model
-([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). Code: `engine/knowledge/`.
+([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). On the GPU it never starts while a ComfyUI
+generation or a fine-tuning run holds it (the CPU then), and a generation stops it first. Code: `engine/knowledge/`.
 
 The top candidates of a search are reordered by a cross-encoder reranker when one is on this computer (never
 downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
@@ -104,7 +105,8 @@ faster-whisper for either quality: `speech.stt_parakeet: off | fast | accurate |
 own worker with the `carlegid_vllm` environment (`speech.parakeet_python`: torch and transformers 5.22 or later)
 from the local folder `speech.parakeet_model` (default `~/00_MODELLI_LLM/parakeet-tdt-0.6b-v3`: `model.safetensors`,
 `config.json`, the tokenizer and processor files; never downloaded), on the GPU when it has 2.5 GB free at the start
-(`speech.parakeet_device: auto | cpu | cuda`), and stops after `speech.stt_fast_idle_s` unused. A language outside its
+(`speech.parakeet_device: auto | cpu | cuda`; never while a ComfyUI generation or a fine-tuning run holds the GPU, and
+a generation stops it first), and stops after `speech.stt_fast_idle_s` unused. A language outside its
 25, a missing environment or folder, or any failure sends that request to faster-whisper (logged once; after three
 failures in a row it is left aside until the engine restarts). Compare the engines on your own recordings with
 `scripts/bench/stt_compare.py`. Code: `engine/assistant/speech/speech_to_text.py`, `parakeet_worker.py`, helper

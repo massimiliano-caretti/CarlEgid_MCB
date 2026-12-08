@@ -12,6 +12,10 @@ computer (speech.parakeet_model).
                                 from SpeechToText in a thread); ParakeetError on any failure (SpeechToText then falls
                                 back to faster-whisper)
   ParakeetWorker.device         the device the running worker uses ("" before it starts)
+
+On the GPU it takes part in the engine's GPU coordination (engine/llm/residency/helper_gpu.py): never started there
+while a generation or a fine-tuning run holds it, each transcription (its start included) a shared GPU use, stopped
+first when a generation (or, idle, a chat turn's model) needs the VRAM.
 """
 
 from __future__ import annotations
@@ -22,8 +26,9 @@ import subprocess
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import numpy as np
 
@@ -102,6 +107,9 @@ class ParakeetWorker:
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
         self.device = ""
+        self._state = threading.Lock()              # _process swaps and _in_use (yield_gpu takes no _lock)
+        self._in_use = False                        # a request is running (inside its GPU use)
+        self._lease = None                          # helper_gpu.HelperLease, made at the first request
 
     def missing(self) -> str:
         return missing(self._python, self._folder, self._helper)
@@ -117,8 +125,8 @@ class ParakeetWorker:
         with self._lock:
             self._cancel_timer()
             try:
-                self._ensure_started()
-                with tempfile.TemporaryDirectory(prefix="carlegid_parakeet_") as folder:
+                with self._request() as device, tempfile.TemporaryDirectory(prefix="carlegid_parakeet_") as folder:
+                    self._ensure_started(device)
                     audio = Path(folder) / "audio.f32"
                     np.asarray(samples, dtype=np.float32).tofile(audio)
                     self._process.stdin.write(json.dumps({"audio": str(audio), "chunk_s": float(chunk_s)}) + "\n")
@@ -142,7 +150,8 @@ class ParakeetWorker:
         with self._lock:
             self._cancel_timer()
             try:
-                self._ensure_started()
+                with self._request() as device:
+                    self._ensure_started(device)
                 return True
             except (ParakeetError, OSError, ValueError) as exc:
                 logger.debug("Parakeet not started ahead: %s", exc)
@@ -151,10 +160,35 @@ class ParakeetWorker:
             finally:
                 self._schedule_stop()
 
-    def _ensure_started(self) -> None:
+    @contextmanager
+    def _request(self) -> Iterator[str]:
+        """One request, its start included (the lock held): its share of the GPU (helper_gpu) and the mark that keeps
+        a release for the GPU away from it. Yields the device a start uses."""
+        from engine.llm.residency import helper_gpu
+
+        if self._lease is None:
+            self._lease = helper_gpu.HelperLease("Parakeet speech worker", self.yield_gpu)
+        device = self.device if self.running else self._start_device(helper_gpu.refused)
+        with self._lease.use(device):
+            with self._state:
+                self._in_use = True
+            try:
+                yield device
+            finally:
+                with self._state:
+                    self._in_use = False
+
+    def _start_device(self, refused) -> str:
+        """The setting's device (auto: the GPU with room now), the CPU while the GPU is taken."""
+        why = refused(str(self._device_setting or "auto").strip().lower())
+        if why:
+            logger.info("Parakeet starts on the CPU: %s", why)
+            return "cpu"
+        return choose_device(self._device_setting, self._free_vram)
+
+    def _ensure_started(self, device: str) -> None:
         if self.running:
             return
-        device = choose_device(self._device_setting, self._free_vram)
         logger.info("Starting the Parakeet speech worker (%s, %s)", self._folder.name, device)
         from engine.core.temporary_scope import outside
         with outside():                                 # it serves every chat: never a temporary chat's folders
@@ -168,6 +202,8 @@ class ParakeetWorker:
             self._stop()
             raise ParakeetError(ready.get("error") or "the Parakeet worker did not start")
         self.device = str(ready.get("device") or device)
+        if self._lease is not None:
+            self._lease.holding(self.device == "cuda")      # a generation stops it first
         logger.info("Parakeet speech worker ready on %s in %.1f s", self.device, time.monotonic() - started)
 
     def _read_result(self, timeout: float) -> dict:
@@ -226,9 +262,26 @@ class ParakeetWorker:
         process.kill()
         return 1
 
+    def yield_gpu(self) -> int:
+        """The GPU is wanted (a generation, a chat turn's model: helper_gpu): the worker stops unless a request is
+        running. No _lock: a thread may hold it while it waits for the GPU. 1 when it stopped."""
+        with self._state:
+            if self._in_use or not self.running:
+                return 0
+            process, self._process = self._process, None
+            self.device = ""
+        self._end(process)
+        return 1
+
     def _stop(self) -> None:
-        process, self._process = self._process, None
-        self.device = ""
+        with self._state:
+            process, self._process = self._process, None
+            self.device = ""
+        self._end(process)
+
+    def _end(self, process: subprocess.Popen | None) -> None:
+        if self._lease is not None:
+            self._lease.holding(False)
         if process and process.poll() is None:
             try:
                 process.stdin.close()

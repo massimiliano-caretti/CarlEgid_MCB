@@ -8,6 +8,9 @@ until it was unloaded by hand.
 
 At the start of a turn, before its model is loaded or used (engine/agents/chat/runner.py), nothing else in between:
   1. an idle llama-server of ANOTHER model (no request running for IDLE_S) is stopped: its VRAM goes to the chat;
+     so are the helper workers on the GPU (Granite-Docling, Parakeet: engine/llm/residency/helper_gpu.py) unused for
+     IDLE_S, when the chat model is not whole in VRAM (not loaded, or split): a page or a transcription in progress
+     is never touched, and nothing is imported or asked while no such worker runs on the GPU;
   2. the chat model, when Ollama holds it split between GPU and CPU (residency.SPLIT_THRESHOLD) and the GPU now has
      room for the part in RAM (with RELOAD_MARGIN), is unloaded so the turn's first request loads it whole. Without
      GPU information (no nvidia-smi: Apple, AMD, CPU only) nothing is unloaded: the room cannot be measured.
@@ -25,6 +28,7 @@ the most free memory); one GPU, or GPUs not named, as before.
 from __future__ import annotations
 
 import logging
+import sys
 from typing import Any
 
 from engine.core.service_views import ModelAccess
@@ -98,6 +102,7 @@ async def make_room(services: ModelAccess, model_name: str, gpu_probe=None) -> l
             if stopped:
                 logger.info("Chat first on the GPU: the idle llama-server of %s was stopped for %s", stopped, model_name)
                 done.append(f"stopped {stopped}")
+        done += await _helpers_out(services, model_name)
         if llamacpp is not None and llamacpp.handles(model_name):
             return done                              # served by llama-server: its own planner sizes it
         ollama = getattr(services, "ollama", None)
@@ -123,3 +128,21 @@ async def make_room(services: ModelAccess, model_name: str, gpu_probe=None) -> l
     except Exception as exc:                         # a help: never a reason to fail the turn
         logger.debug("Chat first on the GPU: not checked: %s", exc)
     return done
+
+
+async def _helpers_out(services: ModelAccess, model_name: str) -> list[str]:
+    """Step 1, the helper workers on the GPU: unused for IDLE_S, stopped when the chat model is not whole in VRAM."""
+    helpers = sys.modules.get("engine.llm.residency.helper_gpu")      # imported at a helper worker's first request
+    if helpers is None or not helpers.holding():
+        return []
+    ollama = getattr(services, "ollama", None)
+    if ollama is not None:
+        loaded = next((item for item in await ollama.loaded_models(max_age=0)
+                       if (item.get("name") or item.get("model")) == model_name), None)
+        from engine.llm.residency.residency import SPLIT_THRESHOLD
+        if loaded and int(loaded.get("size_vram") or 0) >= int(loaded.get("size") or 0) * SPLIT_THRESHOLD:
+            return []                                # whole in VRAM already: the workers stay
+    stopped = await helpers.release_idle(IDLE_S)
+    if stopped:
+        logger.info("Chat first on the GPU: %s stopped for %s", ", ".join(stopped), model_name)
+    return [f"stopped {name}" for name in stopped]
