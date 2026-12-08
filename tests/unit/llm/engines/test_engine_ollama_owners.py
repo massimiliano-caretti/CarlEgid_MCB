@@ -2,7 +2,8 @@
 Whose are the models Ollama holds (engine/llm/engines/ollama_owners.py), with a fake /api/ps and request tracker: a
 model is CarlEgid's own only when CarlEgid's last request is the one its expires_at counts from (or the caller names
 it); a model another program loaded or used afterwards, kept forever or not tracked is another program's; a model
-leaving or wholly in RAM is neither waited for nor counted on the GPU.
+leaving or wholly in RAM is neither waited for nor counted on the GPU. CarlEgid's own embedding requests (a real
+OllamaClient on a mocked Ollama) make its embedding model its own, without touching a chat's warm state.
 """
 
 from __future__ import annotations
@@ -71,3 +72,59 @@ def test_latest_is_the_same_model():
 
 def test_no_ollama_holds_nothing():
     assert look(None) == Held()
+
+
+# ------------------------------------------------------------------ CarlEgid's own embedding model
+def embedding_client(monkeypatch, sent):
+    """A real OllamaClient on a mocked Ollama: /api/embed answers, /api/ps lists bge-m3 on the GPU with its expires_at
+    counted from the last embed request (as Ollama does: the end of the use + keep_alive)."""
+    import httpx
+
+    from engine.llm.backends import ollama_client as module
+
+    embedded: list[bool] = []
+
+    def handler(request):
+        sent.append(request.url.path)
+        if request.url.path == "/api/embed":
+            embedded.append(True)
+            return httpx.Response(200, json={"embeddings": [[0.1, 0.2]]})
+        if request.url.path == "/api/ps":
+            ends = iso(1800) if embedded else iso(1800 - 120)       # else: used two minutes ago by someone
+            return httpx.Response(200, json={"models": [{"name": "bge-m3:latest", "model": "bge-m3:latest",
+                                                         "size": 1 << 30, "size_vram": 1 << 30, "expires_at": ends}]})
+        return httpx.Response(404)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(module.httpx, "AsyncClient",
+                        lambda *a, **k: real(*a, transport=httpx.MockTransport(handler), **k))
+    return module.OllamaClient("http://ollama.test", keep_alive="30m")
+
+
+def test_carlegids_embedding_requests_make_the_embedding_model_its_own(monkeypatch):
+    sent: list[str] = []
+    client = embedding_client(monkeypatch, sent)
+    before = look(client)                                     # nobody this CarlEgid knows loaded it: another program's
+    assert before.foreign == ["bge-m3:latest"] and before.own == []
+    assert asyncio.run(client.embed("bge-m3", ["what is a cache?"])) == [[0.1, 0.2]]
+    after = look(client)                                      # its own request: CarlEgid's, never waited for
+    assert after.own == ["bge-m3:latest"] and after.foreign == [] and after.reason() == ""
+    record = client.warm.owner("bge-m3")
+    assert record is not None and not record.main and record.conversation is None
+    assert sent == ["/api/ps", "/api/embed", "/api/ps"]
+
+
+def test_an_embedding_inside_a_chat_step_keeps_the_chat_warm(monkeypatch):
+    from engine.llm.residency import warm_state
+
+    client = embedding_client(monkeypatch, [])
+
+    async def turn():
+        warm_state.bind_conversation("chat-1")
+        with warm_state.main_call():
+            client.warm.started("quill:q4")                   # the chat's own step
+            await client.embed("bge-m3", ["what is a cache?"])  # a memory lookup inside the step
+
+    asyncio.run(turn())
+    assert client.warm.last_main("chat-1").model == "quill:q4" and client.warm.is_warm("chat-1", "quill:q4")
+    assert not client.warm.is_warm("chat-1", "bge-m3")

@@ -5,7 +5,8 @@ The rule: CarlEgid moves ONLY its own models, and only when they are idle; a mod
 the same Ollama) loaded is never unloaded. The engine calibration waits for it to leave (a reason to wait, like another
 program on the GPU) and a colibrì / vLLM start is refused with the reason (the turn goes on with Ollama).
 
-Ollama does not say who loaded a model; CarlEgid knows its own requests (OllamaClient.warm, warm_state.WarmTracker):
+Ollama does not say who loaded a model; CarlEgid knows its own requests (OllamaClient.warm, warm_state.WarmTracker:
+its chat and generate calls, and its embedding calls, so its own bge-m3 is never waited for as another program's):
   own        CarlEgid's last request to the model is the one its /api/ps expires_at counts from: the last use ended
              within one request of CarlEgid's start, with CarlEgid's keep_alive (external_turns._ours); or the caller
              names it (`mine`: the model a calibration run is measuring)
