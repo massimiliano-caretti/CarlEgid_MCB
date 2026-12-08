@@ -2,7 +2,12 @@
 Plain GGUF models served by llama-server without Ollama (llamacpp.local_models, off / empty by default).
 
 Each entry names a GGUF file, optional LoRA adapters, an optional speculative draft, the GPU layers and an optional
-vision projector (mmproj, loaded while llamacpp.vision is on: switches.py). One model
+vision projector (mmproj, loaded while llamacpp.vision is on: switches.py). The draft is a file of its own
+(draft: {type, path}: --spec-type <type> --model-draft <path>) or, for multi-token prediction, the MTP head inside the
+model's own GGUF (draft: {type: mtp} with no path: --spec-type draft-mtp alone; llama.cpp b13043 runs it for qwen35 /
+qwen35moe / qwen3next and others, the head being the extra block <arch>.nextn_predict_layers counts). MTP stays off
+with more than one slot (llamacpp.parallel > 1) and a model with an MTP draft is text only (its mmproj ignored): the
+combination is refused with a log line, never passed to llama-server. One model
 answers to several names (aliases), all served by ONE llama-server process that loads every adapter unapplied
 (--lora a,b --lora-init-without-apply); each request selects its adapter with the request's "lora" field (or, on a
 build that refuses it, POST /lora-adapters before the request, serialised):
@@ -24,6 +29,8 @@ from engine.llm.catalogue.model_registry import LLAMACPP_SOURCE as LOCAL_SOURCE 
 
 BASE_SUFFIX = "base"
 DRAFT_TYPES = ("draft-mtp", "draft-dflash", "draft-eagle3", "draft-simple")
+MTP = "draft-mtp"
+EMBEDDED_DRAFT_TYPES = (MTP,)                                   # may live inside the model's own GGUF (no path)
 NO_DRAFT = "none"                                               # draft.type: none = the draft file kept, not used
 
 
@@ -38,7 +45,9 @@ class LocalModel:
     adapters: dict[str, str] = field(default_factory=dict)     # key -> GGUF path, in --lora order (= adapter id)
     default_adapter: str = ""
     draft_type: str = ""                                        # one of DRAFT_TYPES ("" = no draft)
-    draft_path: str = ""
+    draft_path: str = ""                                        # "" with an EMBEDDED_DRAFT_TYPES type = in the gguf
+    draft_n_max: int = 0                                        # tokens drafted per step (0 = llamacpp.draft_max)
+    draft_n_min: int = 0                                        # 0 = llama.cpp's default
     n_gpu_layers: int | None = None                             # None = planned from the free VRAM
     thinking: bool = True
     context: int = 0                                            # 0 = llamacpp.context / ollama.num_ctx
@@ -46,6 +55,11 @@ class LocalModel:
 
     def adapter_ids(self) -> dict[str, int]:
         return {key: index for index, key in enumerate(self.adapters)}
+
+    @property
+    def draft_embedded(self) -> bool:
+        """The draft is the model's own MTP head (no file of its own)."""
+        return self.draft_type in EMBEDDED_DRAFT_TYPES and not self.draft_path
 
 
 def _path(value: Any) -> str:
@@ -78,18 +92,48 @@ def parse_local_model(name: str, raw: Any) -> LocalModel | None:
     if default and default not in adapters:
         logger.warning("llamacpp.local_models.%s.default_adapter %r is not one of its adapters: none", name, default)
         default = ""
-    draft = raw.get("draft") if isinstance(raw.get("draft"), dict) else {}
-    draft_type, draft_path = str(draft.get("type") or ""), _path(draft.get("path"))
+    draft_type, draft_path, n_max, n_min = _draft(name, raw.get("draft"))
+    mmproj = _path(raw.get("mmproj"))
+    if mmproj and draft_type == MTP:
+        logger.warning("llamacpp.local_models.%s: an MTP draft and a projector (mmproj) together are not supported by "
+                       "llama-server: the model is served text only, its mmproj ignored", name)
+        mmproj = ""
+    return LocalModel(name=str(name), gguf=_path(raw.get("gguf")), adapters=adapters, default_adapter=default,
+                      draft_type=draft_type, draft_path=draft_path, draft_n_max=n_max, draft_n_min=n_min,
+                      n_gpu_layers=_gpu_layers(raw.get("n_gpu_layers", "auto")),
+                      thinking=bool(raw.get("thinking", True)), context=int(raw.get("context") or 0), mmproj=mmproj)
+
+
+def _count(value: Any) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def draft_type_name(value: Any) -> str:
+    """A draft type as llama.cpp names it: mtp, dflash, ... = draft-mtp, draft-dflash, ...; none and "" unchanged."""
+    text = str(value or "").strip().lower()
+    return f"draft-{text}" if text and text != NO_DRAFT and not text.startswith("draft-") else text
+
+
+def _draft(name: str, raw: Any) -> tuple[str, str, int, int]:
+    """(type, path, n_max, n_min) of a draft: {type, path, n_max, n_min}; type mtp = draft-mtp; no type = no draft;
+    no path = the model's own head, for an embedded type only."""
+    draft = raw if isinstance(raw, dict) else {}
+    draft_type, draft_path = draft_type_name(draft.get("type")), _path(draft.get("path"))
     draft_type = "" if draft_type == NO_DRAFT else draft_type
     if draft_type and draft_type not in DRAFT_TYPES:
         logger.warning("llamacpp.local_models.%s.draft.type %r is not one of %s: no draft", name, draft_type,
                        DRAFT_TYPES)
         draft_type = ""
-    return LocalModel(name=str(name), gguf=_path(raw.get("gguf")), adapters=adapters, default_adapter=default,
-                      draft_type=draft_type if draft_path else "", draft_path=draft_path if draft_type else "",
-                      n_gpu_layers=_gpu_layers(raw.get("n_gpu_layers", "auto")),
-                      thinking=bool(raw.get("thinking", True)), context=int(raw.get("context") or 0),
-                      mmproj=_path(raw.get("mmproj")))
+    if draft_type and not draft_path and draft_type not in EMBEDDED_DRAFT_TYPES:
+        logger.warning("llamacpp.local_models.%s.draft: %s needs a path (only %s may be inside the model's GGUF): "
+                       "no draft", name, draft_type, EMBEDDED_DRAFT_TYPES)
+        draft_type = ""
+    if not draft_type:
+        return "", "", 0, 0
+    return draft_type, draft_path, _count(draft.get("n_max")), _count(draft.get("n_min"))
 
 
 def parse_local_models(raw: Any) -> dict[str, LocalModel]:
@@ -151,11 +195,47 @@ def local_args(model: LocalModel, features, template_file: str = "") -> list[str
     return args
 
 
-def draft_args(model: LocalModel, features) -> list[str]:
-    """The model's own speculative draft (--spec-type <type> -md <path>) when this build lists both."""
-    if not model.draft_type or not os.access(model.draft_path, os.R_OK):
+def has_mtp_head(model_info: dict | None) -> bool:
+    """The GGUF carries a multi-token-prediction head: <arch>.nextn_predict_layers > 0 (the extra block whose
+    blk.N.nextn.* tensors llama.cpp's draft-mtp reads)."""
+    return any(key.endswith(".nextn_predict_layers") and _count(value) > 0 for key, value in (model_info or {}).items())
+
+
+def draft_args(model: LocalModel, features, parallel: int = 1, model_info: dict | None = None,
+               draft_max: int = 0) -> list[str]:
+    """
+    The model's own speculative draft, only with the options this build lists:
+      a draft file          --spec-type <type> --model-draft <path>
+      its own MTP head      --spec-type draft-mtp (no --model-draft: the head is in the model's GGUF), only when the
+                            header (model_info, None = not read) says the GGUF has one
+    then --spec-draft-n-max (the model's n_max, else draft_max) and --spec-draft-n-min. An MTP draft with more than
+    one slot (parallel > 1) is refused: llama-server's MTP context follows one sequence.
+    """
+    if not model.draft_type:
         return []
-    if model.draft_type not in features.spec_types or not features.has("--model-draft"):
+    if model.draft_type not in features.spec_types:
         logger.info("Draft %s of %s not used: this llama-server does not list it", model.draft_type, model.name)
         return []
-    return ["--spec-type", model.draft_type, "--model-draft", model.draft_path]
+    if model.draft_type == MTP and parallel > 1:
+        logger.warning("MTP draft of %s not used: llamacpp.parallel is %d and MTP needs one slot (parallel: 1)",
+                       model.name, parallel)
+        return []
+    if model.draft_embedded:
+        if model_info is not None and not has_mtp_head(model_info):
+            logger.warning("MTP draft of %s not used: its GGUF has no MTP head (no nextn_predict_layers)", model.name)
+            return []
+        args = ["--spec-type", model.draft_type]
+    elif not os.access(model.draft_path, os.R_OK):
+        return []
+    elif not features.has("--model-draft"):
+        logger.info("Draft %s of %s not used: this llama-server does not list --model-draft", model.draft_type,
+                    model.name)
+        return []
+    else:
+        args = ["--spec-type", model.draft_type, "--model-draft", model.draft_path]
+    n_max = model.draft_n_max or max(0, int(draft_max or 0))
+    if n_max and features.has("--spec-draft-n-max"):
+        args += ["--spec-draft-n-max", str(n_max)]
+    if model.draft_n_min and features.has("--spec-draft-n-min"):
+        args += ["--spec-draft-n-min", str(model.draft_n_min)]
+    return args

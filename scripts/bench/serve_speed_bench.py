@@ -6,6 +6,11 @@ Chat serving speed, the same model, prompts and machine on every server (the sco
   carlegid    CarlEgid's llama.cpp backend in this process (llamacpp.local_models, its own flags, its own Python
               layer), the same GGUF
   openai      any OpenAI-compatible server already running (Unsloth Studio): --openai-url, --openai-key, its model
+  raw-mtp, carlegid-mtp
+              raw / carlegid with the multi-token-prediction head inside the GGUF as the draft (--spec-type
+              draft-mtp; carlegid: the local model's draft {type: mtp}; --mtp-n-max sets --spec-draft-n-max): MTP on
+              against MTP off on the same GGUF (a GGUF without the head: llama-server refuses it, carlegid logs it and
+              runs without)
 
 Each scenario runs once to warm up, then --repeats times; temperature 0, thinking off, the same seed:
 
@@ -16,9 +21,13 @@ Each scenario runs once to warm up, then --repeats times; temperature 0, thinkin
 
 Measured by the client: time to the first token, the answer's tokens per second after it, the whole time; by the
 server when it says it (llama-server timings, Ollama durations): prompt tokens read and cached. Nothing is
-downloaded: the GGUF is the Ollama blob (or --gguf). Ports: the raw server listens on 8784 (CarlEgid's range).
+downloaded: the GGUF is the Ollama blob (or --gguf). Ports: the raw server listens on 8784, CarlEgid's on 8785
+(--carlegid-port): staging's 8783-8785, never 8770-8779 nor the app's own 8780-8782 / 8786 / 8789.
 
     python scripts/bench/serve_speed_bench.py --model qwen3.5:9b --targets ollama,raw,carlegid --repeats 3
+    flock <gpu.lock> python scripts/bench/serve_speed_bench.py --model qwen3.5:9b \
+        --gguf ~/00_MODELLI_LLM/Qwen3.5-9B-MTP/Qwen3.5-9B-Q4_K_M.gguf \
+        --targets ollama,raw,raw-mtp,carlegid,carlegid-mtp --scenarios short,long --repeats 3
 """
 
 from __future__ import annotations
@@ -41,6 +50,7 @@ sys.path.insert(0, str(ROOT))
 
 OLLAMA = "http://127.0.0.1:11434"
 RAW_PORT = 8784
+CARLEGID_PORT = 8785
 SEED = 42
 TOOLS = [{"type": "function", "function": {
     "name": "get_weather", "description": "The current weather of a city.",
@@ -186,15 +196,17 @@ class CarlEgidTarget:
 
     NAME = "bench-local"
 
-    def __init__(self, gguf: str, mmproj: str, context: int, data_dir: Path):
+    def __init__(self, gguf: str, mmproj: str, context: int, data_dir: Path, draft: dict | None = None,
+                 port: int = CARLEGID_PORT, binary: str = ""):
         from dataclasses import replace
 
         from engine.core.settings import LlamaCppSettings
         from engine.llm.backends.llamacpp.backend import LlamaCppBackend
         from engine.llm.backends.ollama_client import OllamaClient
 
-        entry = {"gguf": gguf, **({"mmproj": mmproj} if mmproj else {})}
-        settings = replace(LlamaCppSettings(), local_models={self.NAME: entry}, context=context, idle_timeout_s=3600)
+        entry = {"gguf": gguf, **({"mmproj": mmproj} if mmproj else {}), **({"draft": draft} if draft else {})}
+        settings = replace(LlamaCppSettings(), local_models={self.NAME: entry}, context=context, idle_timeout_s=3600,
+                           port=port, **({"binary": binary} if binary else {}))
         self.backend = LlamaCppBackend(settings, OllamaClient(OLLAMA), data_dir, default_context=context)
 
     async def chat(self, messages, tools, max_tokens) -> Sample:
@@ -288,9 +300,9 @@ def gpu_used_mb() -> int:
         return -1
 
 
-def start_raw(binary: str, gguf: str, context: int, log: Path) -> subprocess.Popen:
+def start_raw(binary: str, gguf: str, context: int, log: Path, extra: list[str] | None = None) -> subprocess.Popen:
     command = [binary, "-m", gguf, "-ngl", "99", "-c", str(context), "-fa", "on", "--jinja", "--parallel", "1",
-               "--host", "127.0.0.1", "--port", str(RAW_PORT), "--no-webui"]
+               "--host", "127.0.0.1", "--port", str(RAW_PORT), "--no-webui", *(extra or [])]
     process = subprocess.Popen(command, stdout=log.open("w"), stderr=subprocess.STDOUT)
     deadline = time.time() + 300
     while time.time() < deadline:
@@ -304,6 +316,11 @@ def start_raw(binary: str, gguf: str, context: int, log: Path) -> subprocess.Pop
         time.sleep(1)
     process.terminate()
     raise RuntimeError("llama-server did not become ready in 300 s")
+
+
+def mtp_args(n_max: int) -> list[str]:
+    """The MTP head inside the GGUF as the draft (llama.cpp b13043+: no --model-draft)."""
+    return ["--spec-type", "draft-mtp"] + (["--spec-draft-n-max", str(n_max)] if n_max > 0 else [])
 
 
 def summary(samples: list[Sample]) -> dict:
@@ -399,11 +416,14 @@ async def run(args) -> dict:
             try:
                 if name == "ollama":
                     target = OllamaTarget(args.model, args.context)
-                elif name == "raw":
-                    process = start_raw(args.binary, gguf, args.context, out / f"raw_llama_server_{number}.log")
+                elif name in ("raw", "raw-mtp"):
+                    process = start_raw(args.binary, gguf, args.context, out / f"{name}_llama_server_{number}.log",
+                                        mtp_args(args.mtp_n_max) if name == "raw-mtp" else None)
                     target = OpenAITarget(f"http://127.0.0.1:{RAW_PORT}", args.model)
-                elif name == "carlegid":
-                    target = CarlEgidTarget(gguf, "", args.context, out / f"carlegid_data_{number}")
+                elif name in ("carlegid", "carlegid-mtp"):
+                    draft = {"type": "mtp", "n_max": args.mtp_n_max} if name == "carlegid-mtp" else None
+                    target = CarlEgidTarget(gguf, "", args.context, out / f"{name}_data_{number}", draft,
+                                            args.carlegid_port, args.binary)
                 elif name == "openai":
                     target = OpenAITarget(args.openai_url, args.openai_model or args.model, args.openai_key)
                 result = await measure(target, args.scenarios, args.repeats, args.max_tokens,
@@ -468,6 +488,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--openai-url", default="http://127.0.0.1:8888")
     parser.add_argument("--openai-key", default=os.environ.get("BENCH_OPENAI_KEY", ""))
     parser.add_argument("--openai-model", default="")
+    parser.add_argument("--mtp-n-max", type=int, default=0, help="raw-mtp / carlegid-mtp: tokens drafted per step "
+                        "(0 = llama.cpp's default, 3)")
+    parser.add_argument("--carlegid-port", type=int, default=CARLEGID_PORT)
     parser.add_argument("--out", default=str(ROOT / "data" / "bench" / "serve_speed" / time.strftime("%Y%m%d-%H%M")))
     args = parser.parse_args(argv)
     report = asyncio.run(run(args))
