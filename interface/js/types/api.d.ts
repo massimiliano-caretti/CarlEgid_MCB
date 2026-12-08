@@ -3491,6 +3491,22 @@ export type ModelEngine = {
   [key: string]: any;
 };
 
+export type ModelsAndEngines = {
+  calibrated: boolean;
+  selector: boolean;
+  tasks: Array<TaskRow>;
+  [key: string]: any;
+};
+
+export type ModelsAndEnginesChanged = {
+  backup: string | null;
+  calibrated: boolean;
+  selector: boolean;
+  tasks: Array<TaskRow>;
+  written: string;
+  [key: string]: any;
+};
+
 /** GET / PUT /api/music-model (engine/integrations/comfyui/music_choice.py view). */
 export type MusicModel = {
   configured: boolean;
@@ -5651,6 +5667,38 @@ export type TaskBody = {
   schedule?: Record<string, any>;
   schedule_type: string;
   title: string;
+  [key: string]: any;
+};
+
+export type TaskChoice = {
+  auto: boolean;
+  editable: boolean;
+  key: string;
+  model: string;
+  options: Array<any>;
+  reason: string;
+  value: any;
+  [key: string]: any;
+};
+
+export type TaskChoiceChange = {
+  key: string;
+  value: boolean | string;
+  [key: string]: any;
+};
+
+export type TaskRow = {
+  also: Array<string>;
+  available: boolean;
+  choices: Array<TaskChoice>;
+  detail: string;
+  engine: string;
+  in_use: boolean | null;
+  installed: boolean | null;
+  licence: boolean;
+  measured: boolean | null;
+  model: string;
+  task: string;
   [key: string]: any;
 };
 

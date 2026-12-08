@@ -13,7 +13,7 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 343 | core 329, coding 177, llm 110, tools 98, assistant 52, storage 38, memory 37, security 34, domains 27, integrations 10, sandbox 8, knowledge 7, formats 3, maintenance 2 | 10 |
-| api | 0 | 230 | core 316, security 110, integrations 80, assistant 79, agents 72, formats 51, llm 49, tools 34, domains 28, storage 27, coding 26, memory 23, app 16, sandbox 10, knowledge 7, maintenance 7 | 3 |
+| api | 0 | 233 | core 321, security 110, assistant 82, integrations 82, agents 72, llm 52, formats 51, tools 36, domains 28, storage 27, coding 26, memory 23, app 17, sandbox 10, knowledge 8, maintenance 7 | 3 |
 | app | 0 | 18 | core 46, integrations 30, assistant 18, llm 18, agents 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 161, tools 30, agents 25, memory 21, storage 19, domains 13, llm 12, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 325 | core 136, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
@@ -73,9 +73,10 @@ imports.
 | dependencies | core 3, agents 1, app 1, integrations 1, security 1 |
 | errors | core 1 |
 | media_studio | core 8, tools 4, integrations 2, agents 1, domains 1, security 1, storage 1 |
+| models_engines | assistant 3, llm 3, core 2, integrations 2, tools 2, knowledge 1 |
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
-| routes | core 262, security 100, assistant 75, integrations 73, agents 60, formats 50, llm 38, coding 24, memory 23, tools 21, domains 17, storage 16, app 15, sandbox 10, knowledge 7, maintenance 7 |
+| routes | core 265, security 100, assistant 75, integrations 73, agents 60, formats 50, llm 38, coding 24, memory 23, tools 21, domains 17, app 16, storage 16, sandbox 10, knowledge 7, maintenance 7 |
 
 ## app
 

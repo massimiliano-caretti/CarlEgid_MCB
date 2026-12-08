@@ -83,7 +83,9 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                                   "engine/api/routes/integrations/browser_pane.py"),   # the browser pane (UNS-26)
                  "agents_map": ("interface/js/components/agents_map", "engine/agents/runs/agent_board.py",
                                 "engine/api/routes/chat/agent_map.py"),             # the agents map (AGM-1)
-                 "mcp_approval": ("interface/js/components/mcp_approval",)}   # OAuth of mcp-serve --http (MCPP-C4)
+                 "mcp_approval": ("interface/js/components/mcp_approval",),   # OAuth of mcp-serve --http (MCPP-C4)
+                 "models_engines": ("interface/js/components/models_engines_", "engine/api/models_engines.py",
+                                    "engine/api/routes/system/models_engines.py")}   # Settings > Models and engines (E3a)
 
 JS_CALL = re.compile(r"""(?<![\w$.])(?:t|mark)\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.)*`)""")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

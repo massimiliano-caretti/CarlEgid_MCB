@@ -14890,6 +14890,77 @@
     "title": "ModelEngine",
     "type": "object"
    },
+   "ModelsAndEngines": {
+    "additionalProperties": true,
+    "properties": {
+     "calibrated": {
+      "title": "Calibrated",
+      "type": "boolean"
+     },
+     "selector": {
+      "title": "Selector",
+      "type": "boolean"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/TaskRow"
+      },
+      "title": "Tasks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "selector",
+     "calibrated",
+     "tasks"
+    ],
+    "title": "ModelsAndEngines",
+    "type": "object"
+   },
+   "ModelsAndEnginesChanged": {
+    "additionalProperties": true,
+    "properties": {
+     "backup": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Backup"
+     },
+     "calibrated": {
+      "title": "Calibrated",
+      "type": "boolean"
+     },
+     "selector": {
+      "title": "Selector",
+      "type": "boolean"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/TaskRow"
+      },
+      "title": "Tasks",
+      "type": "array"
+     },
+     "written": {
+      "title": "Written",
+      "type": "string"
+     }
+    },
+    "required": [
+     "selector",
+     "calibrated",
+     "tasks",
+     "written",
+     "backup"
+    ],
+    "title": "ModelsAndEnginesChanged",
+    "type": "object"
+   },
    "MusicModel": {
     "additionalProperties": true,
     "description": "GET / PUT /api/music-model (engine/integrations/comfyui/music_choice.py view).",
@@ -24094,6 +24165,168 @@
      "schedule_type"
     ],
     "title": "TaskBody",
+    "type": "object"
+   },
+   "TaskChoice": {
+    "additionalProperties": true,
+    "properties": {
+     "auto": {
+      "title": "Auto",
+      "type": "boolean"
+     },
+     "editable": {
+      "title": "Editable",
+      "type": "boolean"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "options": {
+      "items": {},
+      "title": "Options",
+      "type": "array"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "value",
+     "options",
+     "auto",
+     "editable",
+     "reason",
+     "model"
+    ],
+    "title": "TaskChoice",
+    "type": "object"
+   },
+   "TaskChoiceChange": {
+    "properties": {
+     "key": {
+      "maxLength": 60,
+      "title": "Key",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "maxLength": 40,
+        "type": "string"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "value"
+    ],
+    "title": "TaskChoiceChange",
+    "type": "object"
+   },
+   "TaskRow": {
+    "additionalProperties": true,
+    "properties": {
+     "also": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Also",
+      "type": "array"
+     },
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "choices": {
+      "items": {
+       "$ref": "#/components/schemas/TaskChoice"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "in_use": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Use"
+     },
+     "installed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Installed"
+     },
+     "licence": {
+      "title": "Licence",
+      "type": "boolean"
+     },
+     "measured": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measured"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "task": {
+      "title": "Task",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task",
+     "model",
+     "also",
+     "engine",
+     "choices",
+     "installed",
+     "in_use",
+     "measured",
+     "detail",
+     "licence",
+     "available"
+    ],
+    "title": "TaskRow",
     "type": "object"
    },
    "TaskStateImported": {
@@ -51689,6 +51922,79 @@
     "web"
    ]
   },
+  "/api/models-and-engines": {
+   "get": {
+    "operationId": "models_and_engines_api_models_and_engines_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelsAndEngines"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Models And Engines",
+    "tags": [
+     "models"
+    ]
+   },
+   "put": {
+    "operationId": "change_api_models_and_engines_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskChoiceChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelsAndEnginesChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Change",
+    "tags": [
+     "models"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/models/card": {
    "get": {
     "description": "What CarlEgid measured about this model on this machine: tool calls, edits, speeds, context, benchmarks.",
@@ -52973,7 +53279,10 @@
     "tags": [
      "models"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/music-model": {
    "get": {

@@ -126,6 +126,12 @@ class SearchMixin:
         if stop is not None:
             await stop()
 
+    async def reset_reranker(self) -> None:
+        """knowledge.reranker changed (Settings > Models and engines): its llama-server stops and the next search
+        makes the reranker again with the new mode."""
+        await self.shutdown_reranker()
+        self._reranker = None
+
     async def _query_vectors(self, queries: list[str]) -> list[np.ndarray]:
         # The main query alone first: the turn already embedded it (cache hit); sub-questions in one more call
         vectors = await self._client.embed(self._model, [self._query_prefix + queries[0]])

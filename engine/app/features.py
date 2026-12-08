@@ -55,6 +55,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.engines:router"),               # the engine selector (engines.selector)
     ("core", "engine.api.routes.system.idle_restart:router"),         # the guarded restart (UNS-17)
     ("core", "engine.api.routes.system.updates:router"),              # Settings > Updates from GitHub
+    ("core", "engine.api.routes.system.models_engines:router"),       # Settings > Models and engines (E3a)
     ("backends", "engine.api.routes.integrations.steering:router"),
     ("backends", "engine.api.routes.integrations.steering:live_router"),
     ("api", "engine.api.compat.anthropic:router"), ("api", "engine.api.compat.responses:router"),

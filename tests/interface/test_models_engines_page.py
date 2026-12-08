@@ -1,0 +1,151 @@
+"""
+Settings > Models and engines (interface/js/components/models_engines_settings.js) in node with the fake DOM
+and engine client of test_artifacts_interface.py: nothing of it loads at start-up (imported when its section first
+opens, its strings in its own page catalog); one GET draws a row per task in the engine's order with the licence
+warning on the audio separation only; a choice is one PUT of {key, value}; the chat models' engine is the selector's
+per-model preference (PUT /api/models/{model}/engine, the chat bar's), disabled with the reason while the selector is
+off, its unavailable engines disabled once their options are read; a measured proposal is shown with Accept /
+Dismiss, and an engine without the proposal routes (404) shows none and no error.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+from tests.interface.test_artifacts_interface import needs_node, run_node
+
+ROOT = Path(__file__).resolve().parents[2]
+JS = ROOT / "interface" / "js" / "components"
+
+PAGE_SETUP = r"""
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const CHOICE = (key, value, options, extra = {}) => ({ key, value, options, auto: value === "auto", editable: true, reason: "", model: "", ...extra });
+const ROW = (task, fields = {}) => ({ task, model: "", also: [], engine: "", choices: [], installed: null, in_use: null,
+  measured: null, detail: "", licence: false, available: true, ...fields });
+const PAGE = (selector) => ({ selector, calibrated: false, tasks: [
+  ROW("chat", { model: "qwen3.5:4b", engine: "Ollama", installed: true, measured: false,
+    choices: [CHOICE("engine", "auto", ["auto", "ollama", "llamacpp", "colibri", "vllm"],
+      { model: "qwen3.5:4b", editable: selector, reason: selector ? "" : "selector_off" })] }),
+  ROW("coding", { model: "qwen3.5:9b", engine: "Ollama", in_use: true,
+    choices: [CHOICE("engine", "auto", ["auto", "ollama", "llamacpp", "colibri", "vllm"],
+      { model: "qwen3.5:9b", editable: selector, reason: selector ? "" : "selector_off" })] }),
+  ROW("vision", { model: "qwen3.5:4b", also: ["qwen3-vl:8b"], engine: "Ollama" }),
+  ROW("embedding", { model: "bge-m3", engine: "Ollama" }),
+  ROW("reranker", { detail: "checking", choices: [CHOICE("knowledge.reranker", "auto", ["auto", "llamacpp", "local", "ollama", "off"])] }),
+  ROW("pdf", { engine: "pypdf", choices: [CHOICE("knowledge.pdf_extractor", "auto", ["auto", "pypdf", "pdftotext", "docling", "granite_docling"]),
+    CHOICE("knowledge.ocr", "auto", ["auto", "tesseract", "vision", "granite_docling", "off"]), CHOICE("knowledge.granite_docling", false, [true, false])] }),
+  ROW("transcription", { model: "small", engine: "faster-whisper", choices: [CHOICE("speech.stt_parakeet", "off", ["off", "fast", "accurate", "both"])] }),
+  ROW("voice", { model: "paola", engine: "Piper" }),
+  ROW("separation", { licence: true, engine: "audio-separator", choices: [CHOICE("audio.separation_device", "auto", ["auto", "cpu", "cuda"])] }),
+  ROW("image", { available: false }), ROW("video", { available: false }),
+  ROW("music", { model: "ace_step_v1_3.5b.safetensors", engine: "ComfyUI",
+    choices: [CHOICE("comfyui.music_generator", "ace_step_v1", ["ace_step_v1", "ace_step_15"], { installed: ["ace_step_v1"] })] })] });
+const missing = () => { const error = new Error("Not Found"); error.status = 404; throw error; };
+const text = (root) => walk(root).map((n) => n._text || "").join(" ");
+const rowOf = (root, task) => walk(root).find((n) => n.className.includes("models-engines-row") && n.attrs["data-task"] === task);
+const selects = (root) => walk(root).filter((n) => n.tagName === "select");
+const flag = (n, name) => Boolean(n[name]) || name in n.attrs;
+const { renderModelsAndEngines } = await import("__JS__/components/models_engines_settings.js");
+"""
+
+
+def run_page(script: str) -> dict:
+    return run_node(PAGE_SETUP + script)
+
+
+def test_nothing_loads_at_start_up():
+    spec = importlib.util.spec_from_file_location("serve_interface", ROOT / "interface" / "serve_interface.py")
+    server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server)
+    graph = server.module_graph(ROOT / "interface", "js/main.js")
+    assert not [name for name in graph if "models_engines" in name]
+    settings = (JS / "llamacpp_settings.js").read_text(encoding="utf-8")
+    assert 'import("./models_engines_settings.js")' in settings and 'from "./models_engines' not in settings
+    assert 'el("h3", { text: t("Models and engines") })' in settings          # its own heading of Settings
+    start_up = json.loads((ROOT / "interface" / "i18n" / "it.json").read_text(encoding="utf-8"))
+    page = json.loads((ROOT / "interface" / "i18n" / "pages" / "models_engines" / "it.json").read_text(encoding="utf-8"))
+    assert page and not set(page) & set(start_up) and "Models and engines" in start_up
+
+
+@needs_node
+def test_one_get_draws_every_task_and_a_choice_is_one_put():
+    out = run_page("""
+const client = fakeClient({ "/api/engines/proposals": missing,
+  "/api/models-and-engines": (path, options) => (options.method === "PUT" ? { ...PAGE(false), written: options.body.key, backup: null } : PAGE(false)) });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const first = client.calls.map((c) => `${c.method} ${c.path}`);
+const tasks = walk(box).filter((n) => n.className.includes("models-engines-row")).map((n) => n.attrs["data-task"]);
+const licences = walk(box).filter((n) => n.className.includes("models-engines-licence")).map((n) => n.parentNode.attrs["data-task"]);
+const chat = selects(rowOf(box, "chat"))[0];
+const pdf = selects(rowOf(box, "pdf"))[0];
+pdf.value = "pdftotext";
+await pdf.dispatch("change"); await wait(5);
+const music = selects(rowOf(box, "music"))[0].children.map((o) => ({ value: o.value, disabled: flag(o, "disabled") }));
+const drawn = text(box);
+console.log(JSON.stringify({ first, tasks, licences, chatDisabled: flag(chat, "disabled"),
+  reason: text(rowOf(box, "chat")).includes("Switch on the engine selector above"), checking: drawn.includes("Still checking"),
+  notPart: text(rowOf(box, "image")).includes("Not part of this profile."), proposals: drawn.includes("Measured on this computer:"),
+  put: client.calls.filter((c) => c.method === "PUT").map((c) => ({ path: c.path, body: c.body })), music }));
+""")
+    assert out["first"] == ["GET /api/models-and-engines", "GET /api/engines/proposals"]
+    assert out["tasks"] == ["chat", "coding", "vision", "embedding", "reranker", "pdf", "transcription", "voice",
+                            "separation", "image", "video", "music"]
+    assert out["licences"] == ["separation"]
+    assert out["chatDisabled"] and out["reason"] and out["checking"] and out["notPart"]
+    assert out["proposals"] is False                            # 404: no proposal, no error
+    assert out["put"] == [{"path": "/api/models-and-engines", "body": {"key": "knowledge.pdf_extractor", "value": "pdftotext"}}]
+    assert out["music"] == [{"value": "ace_step_v1", "disabled": False}, {"value": "ace_step_15", "disabled": True}]
+
+
+@needs_node
+def test_the_selector_and_the_chat_models_engine():
+    out = run_page("""
+let selector = false;
+const client = fakeClient({ "/api/engines/proposals": { proposals: [] },
+  "/api/models/qwen3.5%3A4b/engine": (path, options) => ({ model: "qwen3.5:4b", selector: true, preference: options.body?.engine || "auto", today: "ollama",
+    options: [{ engine: "ollama", label: "Ollama", available: true, reason: "" },
+              { engine: "vllm", label: "vLLM", available: false, reason: "vLLM serves Hugging Face folders" }] }),
+  "/api/models/": { options: [] },
+  "/api/models-and-engines": (path, options) => { if (options.method === "PUT") selector = options.body.value; return PAGE(selector); } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const toggle = walk(box).find((n) => n.tagName === "input" && n.attrs.type === "checkbox");
+toggle.checked = true;
+await toggle.dispatch("change"); await wait(5);
+const chat = selects(rowOf(box, "chat"))[0];
+const vllm = chat.children.find((o) => o.value === "vllm");
+chat.value = "ollama";
+await chat.dispatch("change"); await wait(5);
+console.log(JSON.stringify({ calls: client.calls.map((c) => ({ call: `${c.method} ${c.path}`, body: c.body })),
+  enabled: !flag(chat, "disabled"), vllm: { disabled: flag(vllm, "disabled"), title: vllm.title } }));
+""")
+    calls = out["calls"]
+    assert {"call": "PUT /api/models-and-engines", "body": {"key": "engines.selector", "value": True}} in calls
+    assert {"call": "GET /api/models/qwen3.5%3A4b/engine", "body": None} in calls          # the options, after drawing
+    assert {"call": "PUT /api/models/qwen3.5%3A4b/engine", "body": {"engine": "ollama"}} in calls
+    assert out["enabled"] and out["vllm"] == {"disabled": True, "title": "vLLM serves Hugging Face folders"}
+
+
+@needs_node
+def test_a_measured_proposal_is_accepted_or_dismissed():
+    out = run_page("""
+const client = fakeClient({ "/api/engines/proposals/p1/": { ok: true },
+  "/api/engines/proposals": { proposals: [{ id: "p1", model: "qwen3.5:4b", engine: "llamacpp", current: "ollama", detail: "38 vs 31 tokens/s" },
+                                          { id: "p2", model: "other:7b", engine: "vllm" }] },
+  "/api/models-and-engines": PAGE(true), "/api/models/": { options: [] } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const inChat = text(rowOf(box, "chat"));
+const drawn = text(box);
+await buttonsNamed(rowOf(box, "chat"), "Accept")[0].click(); await wait(5);
+const apart = walk(box).find((n) => n.className.includes("models-engines-proposal") && text(n).includes("other:7b"));
+await buttonsNamed(apart, "Dismiss")[0].click(); await wait(5);
+console.log(JSON.stringify({ inChat: inChat.includes("llama.cpp is faster than Ollama for qwen3.5:4b") && inChat.includes("38 vs 31 tokens/s"),
+  apart: drawn.includes("vLLM is faster for other:7b"),
+  posts: client.calls.filter((c) => c.method === "POST").map((c) => c.path) }));
+""")
+    assert out["inChat"] and out["apart"]
+    assert out["posts"] == ["/api/engines/proposals/p1/accept", "/api/engines/proposals/p2/dismiss"]
