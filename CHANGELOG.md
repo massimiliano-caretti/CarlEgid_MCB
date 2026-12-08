@@ -7,6 +7,57 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0637 - 2026-12-08
+- New page Settings > Models and engines: one row per task (chat, coding, vision, document search, reranker, PDF
+  reading, transcription, voice, audio separation, images, video, music). Each row says which model and which engine
+  does the work, whether it is installed and in use, and offers the choice where there is one (Automatic or a given
+  engine).
+- The engine selector (`engines.selector`, off by default) is also in the chat bar: the model menu shows each model's
+  engine and lets you choose it, in the browser and in VS Code (`/engine`). Models served by colibrì or vLLM are
+  shown as staying on this computer.
+- Engine calibration (`engines.calibration`, only with the selector on): after the GPU has been free for 10 minutes,
+  CarlEgid measures the engines that can serve the same model weights. When one is clearly faster it is proposed in
+  Settings > Models and engines with the measured speeds; nothing changes until you press Accept. If an engine you
+  accepted later measures slower, the page proposes going back. The calibration never unloads another program's
+  Ollama model (it waits instead) and never records a speed under the wrong engine. Measurements are kept in
+  `data/engine_calibration.json` and taken again after 30 days or a new engine version.
+- Settings > Models and engines proposes a better coding model when the coding bench measured one clearly better on
+  this computer (more tasks solved on the same tasks, no more false "done" claims, a statistical check that it is
+  not chance, and the model must fit in memory), with both models' numbers. Accept makes it the coding model (a copy
+  of the settings file is kept first); nothing changes before. `scripts/bench/import_bench_results.py` brings in
+  results measured in another copy of CarlEgid.
+- A GGUF file declared `same_as` an Ollama model in `llamacpp.local_models` (for example Qwen3.5-9B with its MTP
+  head, measured here 45-55% faster at writing) becomes that model's llama.cpp engine: the calibration measures it
+  and proposes it. It must have the same quantisation; the proposal says it is another file of the model.
+  CarlEgid's own embedding model no longer makes the calibration wait as if it were another program's.
+- Coding turns in a temporary chat now keep their checks: before, they lost the verification (no tests before and
+  after the edits, no final check), could not edit a project in the system's temporary folder, and the integrity
+  check reported a false tampering of the audit log.
+- Settings > Release unloads only CarlEgid's own Ollama models: Ollama is shared, and another program's models are
+  no longer touched. The reranker's server and the Granite-Docling worker can be released there too.
+- Granite-Docling and Parakeet on the GPU never start during an image generation or a fine-tuning run, and are
+  stopped first when a generation or a chat model needs the GPU memory (a page or a transcription in progress is
+  never interrupted). The first search with the llama.cpp reranker waits for its server at most the search's time
+  limit, then answers in the usual order while the server finishes starting. Parakeet's default model folder is
+  taken from `paths.models_dir`.
+- A Media studio job or a scheduled tool call that is stopped now ends every program its tool started.
+- Fewer pauses while CarlEgid works: the chat's shell and its background commands, the Python kernel, remote (ssh)
+  commands, every video and audio editing step, speech conversions and the OCR of scanned pages now start their
+  programs from a worker thread. Each start used to stop every chat's stream for about 40 ms (a 300-page scan for
+  about 23 s in all); now about 1 ms.
+- The CPU lane never takes a model another chat is running on the GPU, and the log says why the lane was not used.
+- The coding agent no longer picks a technology's instructions because its name appears inside a file path (for
+  example `tests/docker_utils.py` no longer means Docker). Code complexity probes measure CPU time, so a busy
+  computer no longer makes code look slower than it is.
+- `mcp-serve --http`: a client sees each message of a long answer as it arrives. Programs run in the sandbox use
+  the sandbox's own temporary folder.
+- Measured: Qwen3-Embedding-0.6B against bge-m3 for document search: the same quality, about 3.4 times slower on
+  the CPU, so bge-m3 stays.
+- Action: to see the engine in VS Code's chat bar, run `scripts/install/install_vscode_extension.sh` again and
+  reload VS Code.
+- Action: to have the MTP file measured as qwen3.5:9b's llama.cpp engine, add `same_as: qwen3.5:9b` to its entry under
+  `llamacpp.local_models` in `config/settings.local.yaml` (Settings > Models and engines, engine selector on).
+
 ## G:001.0636 - 2026-12-08
 - When Parakeet is switched off (the default), CarlEgid no longer loads its code at start-up: start-up loads exactly
   the same parts as before G:001.0634. A new test checks that the features that are off (Parakeet, the llama.cpp
