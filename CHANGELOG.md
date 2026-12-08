@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0631 - 2026-12-08
+- Voice commands (slower, faster, shorter, longer, normal speed) also in Portuguese, Russian, Chinese and Japanese.
+  The interface hints in those languages now quote the phrases in the language itself. A message that only mentions
+  speed or asks for more detail ("why is light faster than sound?", "more details") still goes through as a normal
+  message.
+- CarlEgid recognises Dutch messages too (its own common words, none shared with another language).
+- 37 more internal code paths take only the services they use (44 left the whole set, now 7: the start-up and the
+  three parts that hand every tool its services). No change in behaviour.
+- A test of /v1/completions that failed about once in six runs under load now waits for the app's background work.
+
 ## G:001.0630 - 2026-12-08
 - The interface speaks seven more languages: Polish, Swedish, Greek, Romanian, Czech, Hungarian and Ukrainian (Settings >
   General > Language), every string translated. They are machine translations not yet reviewed by native readers:
