@@ -128,6 +128,8 @@ STORES: tuple[Store, ...] = (
     Store("cameras", INCLUDE, "the cameras the owner added (the clip archive is large media)", skip=("archive",)),
     *_stores(INCLUDE, "voices and voiceprints the user made (small, not re-creatable)", "voices", "voiceprints"),
     Store("media_studio", INCLUDE, "each account's Media studio chat ids (UNS-11): its results live in that chat"),
+    Store("audio_separation", INCLUDE, "the accounts that were already shown the licence warning of the separation "
+          "models (engine/tools/media/separation.py): without it the warning would only be shown once more"),
     Store("pronunciation.json", INCLUDE, "the voice's pronunciation dictionary, shared and per user (UNS-24)"),
     Store("appearance", INCLUDE, "each user's chosen look and own wallpaper picture (UNS-20)"),
     Store("model_hub", INCLUDE, "the Model Hub's download log and the owner's remote-code approvals (UNS-9, UNS-23)"),

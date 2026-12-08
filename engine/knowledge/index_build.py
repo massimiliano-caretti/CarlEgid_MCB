@@ -15,6 +15,7 @@ import numpy as np
 
 from engine.core.i18n import localization_fields, msg
 from engine.core.ids import new_id, utc_now_iso
+from engine.core.platform.processes import ProcessScope
 from engine.knowledge.loaders.documents import LoadedDocument, Section, is_supported_document, load_document_full
 from engine.coding.analysis.code_map import SOURCE_SUFFIXES
 from engine.coding.verification.security.secret_scan import redact_secrets
@@ -258,7 +259,8 @@ class IndexingMixin:
 
     async def _load(self, path: Path, ocr: DocumentOcr) -> tuple[LoadedDocument, str | None]:
         """Text of the file, with OCR for scanned PDF pages and images; (document, OCR status or None)."""
-        document = await asyncio.to_thread(load_document_full, path)
+        with ProcessScope():      # a cancelled indexing reaches the thread: its programs end, no further page is read
+            document = await asyncio.to_thread(load_document_full, path)
         image = is_image(path)
         pages = document.pages_without_text
         if pages and len(pages) < len(document.sections):

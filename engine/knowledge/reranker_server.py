@@ -10,7 +10,9 @@ CarlEgid, never one already running), a free local port (server_args.free_port),
   CPU by default   knowledge.reranker_gpu_layers 0: the GPUs are hidden from the child (CUDA_VISIBLE_DEVICES="",
                    --device none when the build lists it, -ngl 0), so it never takes the chat model's VRAM and takes
                    no GPU use; > 0 (or -1 = every layer) offloads layers, then a ComfyUI generation stops it first
-                   (gpu_coordinator release hook) and each request is a shared GPU use.
+                   (gpu_coordinator release hook) and each request is a shared GPU use, its start included: it
+                   never loads its model under a generation, and a request that waited for one finds a server
+                   started after it.
   lazy             started at the first rerank, never at the engine's start; stopped after
                    knowledge.reranker_idle_s without a request (0 = with the engine only) and with the engine.
   one call         every candidate in one /v1/rerank request; each (query, passage) pair fits one slot of
@@ -20,6 +22,7 @@ CarlEgid, never one already running), a free local port (server_args.free_port),
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import shutil
@@ -269,10 +272,13 @@ class RerankerServer:
             started = self._clock()
             process = self._process_factory(args, self.config.log_file, port, Path(self.gguf).name,
                                             int(args[args.index("-c") + 1]), self.env())
-            await asyncio.to_thread(process.start)
+            starting = asyncio.ensure_future(asyncio.to_thread(process.start))
             try:
+                await asyncio.shield(starting)
                 await process.wait_ready(START_TIMEOUT_S)
             except BaseException:
+                if not starting.done():          # stopped while its thread starts the program: it starts all
+                    await asyncio.wait({starting})   # the same, in its own session, so it is waited for and stopped
                 await process.stop()
                 raise
             self._process, self.started_s = process, self._clock() - started
@@ -308,33 +314,39 @@ class RerankerServer:
     async def rerank(self, query: str, passages: list[str], timeout_s: float = REQUEST_TIMEOUT_S) -> list[float]:
         """Scores of the passages (higher = more relevant), in their order. Raises on any failure (RerankTimeout
         when it took longer than timeout_s: the server stays, the speed measured is lowered)."""
-        base_url = await self._ensure()
-        self._active += 1
-        started = self._clock()
-        chars = sum(len(query) + len(passage) + PAIR_OVERHEAD_CHARS for passage in passages)
-        try:
-            payload = {"query": query, "documents": passages, "top_n": len(passages)}
+        async with self._gpu_use():
+            base_url = await self._ensure()
+            self._active += 1
+            started = self._clock()
+            chars = sum(len(query) + len(passage) + PAIR_OVERHEAD_CHARS for passage in passages)
             try:
-                if self.config.on_cpu or self._gpu is None:
+                payload = {"query": query, "documents": passages, "top_n": len(passages)}
+                try:
                     reply = await asyncio.wait_for(self._post(f"{base_url}/v1/rerank", payload, timeout_s), timeout_s)
-                else:
-                    async with self._gpu.shared():
-                        reply = await asyncio.wait_for(self._post(f"{base_url}/v1/rerank", payload, timeout_s),
-                                                       timeout_s)
-            except (asyncio.TimeoutError, TimeoutError) as exc:
-                self._measured(chars, max(timeout_s, self._clock() - started), slow=True)
-                raise RerankTimeout(f"no answer within {timeout_s:.0f} s for {len(passages)} passages") from exc
-            except Exception as exc:
-                if "Timeout" in type(exc).__name__:                  # httpx's ReadTimeout, PoolTimeout...
+                except (asyncio.TimeoutError, TimeoutError) as exc:
                     self._measured(chars, max(timeout_s, self._clock() - started), slow=True)
-                    raise RerankTimeout(str(exc) or "timed out") from exc
-                raise
-        finally:
-            self._active -= 1
-            self._last_used = self._clock()
+                    raise RerankTimeout(f"no answer within {timeout_s:.0f} s for {len(passages)} passages") from exc
+                except Exception as exc:
+                    if "Timeout" in type(exc).__name__:                  # httpx's ReadTimeout, PoolTimeout...
+                        self._measured(chars, max(timeout_s, self._clock() - started), slow=True)
+                        raise RerankTimeout(str(exc) or "timed out") from exc
+                    raise
+            finally:
+                self._active -= 1
+                self._last_used = self._clock()
         scores = scores_from(reply, len(passages))
         self._measured(chars, self._clock() - started)
         return scores
+
+    @contextlib.asynccontextmanager
+    async def _gpu_use(self):
+        """With GPU layers the start and the request are one shared GPU use (a ComfyUI generation waits for them,
+        they wait for it); on the CPU nothing is taken."""
+        if self.config.on_cpu or self._gpu is None:
+            yield
+        else:
+            async with self._gpu.shared():
+                yield
 
     def _measured(self, chars: int, seconds: float, slow: bool = False) -> None:
         """Characters scored per second: the mean of this call and the earlier ones; a call that timed out replaces
