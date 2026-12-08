@@ -222,12 +222,13 @@ class ServerLifecycleMixin:
 
     def _dense_opt_in(self, model: str, profile, yarn) -> LocalModel | None:
         """
-        An Ollama model the owner opted in (llamacpp.models / Settings > Models) that is dense, not MoE: served from
-        Ollama's own GGUF as a local model is (its GPU plan from the free VRAM, its chat template), measured as fast
-        as a plain llama-server and faster than Ollama (docs/research/2026-11-30-serving-speed-measured.md). Before,
-        such an opt-in did nothing. Any failure still falls back to Ollama: it is not in llamacpp.local_models.
+        An Ollama model the owner opted in (llamacpp.models / Settings > Models, or the turn's engine choice) that is
+        dense, not MoE: served from Ollama's own GGUF as a local model is (its GPU plan from the free VRAM, its chat
+        template), measured as fast as a plain llama-server and faster than Ollama
+        (docs/research/2026-11-30-serving-speed-measured.md). Before, such an opt-in did nothing. Any failure still
+        falls back to Ollama: it is not in llamacpp.local_models.
         """
-        if profile.is_moe or yarn or model not in self._enabled:
+        if profile.is_moe or yarn or not self.opted_in(model):
             return None
         return LocalModel(name=model, gguf=profile.gguf_path)
 

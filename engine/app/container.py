@@ -108,6 +108,7 @@ if TYPE_CHECKING:                 # the components created after the container (
     from engine.llm.activation_steering.backend import SteeringBackend
     from engine.llm.backends.llamacpp.backend import LlamaCppBackend
     from engine.llm.backends.openai_compatible.backend import OpenAICompatibleBackend
+    from engine.llm.engines.registry import EngineSelector
     from engine.llm.loaders.folders import ModelFolders
     from engine.llm.loaders.mlx import MlxBackend
     from engine.llm.catalogue.model_queue import ModelQueue
@@ -267,6 +268,7 @@ class EngineServices:
     llamacpp: LlamaCppBackend | None = None    # optional backend for big MoE models (off unless a model is opted in)
     steering: SteeringBackend | None = None    # optional directional steering (only for registered steered models)
     remote_models: OpenAICompatibleBackend | None = None   # the user's OpenAI-compatible endpoints (remote_models)
+    engines: EngineSelector | None = None     # the engine selector (engines.selector), made at its first use
     model_folders: ModelFolders | None = None  # Hugging Face folders of the models folder (engine/llm/loaders, UNS-27)
     mlx: MlxBackend | None = None              # MLX folders on Apple silicon (model_folders.mlx; None elsewhere)
     turn_journal: TurnJournal | None = None    # crash-safe resume, created by the ChatRunner

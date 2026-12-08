@@ -70,6 +70,7 @@ from engine.core.settings.integrations import (
 )
 from engine.core.settings.models import (
     EditorCompletionSettings,
+    EnginesSettings,
     LlamaCppSettings,
     ModelFoldersSettings,
     RemoteModelsSettings,
@@ -320,6 +321,7 @@ class Settings:
     calendar: dict[str, Any] = field(default_factory=dict)
     llamacpp: LlamaCppSettings = field(default_factory=LlamaCppSettings)
     remote_models: RemoteModelsSettings = field(default_factory=RemoteModelsSettings)
+    engines: EnginesSettings = field(default_factory=EnginesSettings)
     model_folders: ModelFoldersSettings = field(default_factory=ModelFoldersSettings)
     residency: ResidencySettings = field(default_factory=ResidencySettings)
     performance: PerformanceSettings = field(default_factory=PerformanceSettings)

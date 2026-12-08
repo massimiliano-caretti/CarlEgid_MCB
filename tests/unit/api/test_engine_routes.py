@@ -1,0 +1,153 @@
+"""
+The engine selector's routes (engine/api/routes/system/model_providers.py engines_router), with fakes (no Ollama, no
+process, no GPU): off by default (the engines and the options are read, nothing is changed or started); on, a user's
+choice is stored for him only, a choice the engine cannot serve is refused with its reason; start / stop are the
+owner's, only for colibrì and vLLM, and stop never touches a server CarlEgid did not start.
+"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engine.llm.engines.lifecycle import Outcome
+
+SLASHED = "hf.co/unsloth/Qwen3-4B-GGUF:Q4_K_M"
+
+
+@pytest.fixture()
+def client(isolated_settings):
+    from engine.main import create_app
+
+    app = create_app()
+    with TestClient(app, client=("127.0.0.1", 50000)) as test_client:
+        services = app.state.services
+
+        async def available():
+            return True
+
+        async def loaded(max_age=0):
+            return [{"name": "qwen3.5:9b", "size_vram": 3 * 1024 * 1024 * 1024}]
+
+        async def show(model):
+            return {"modelfile": "FROM /nonexistent/blob"}
+
+        async def tags():
+            return [{"name": "qwen3.5:9b", "size": 1000, "details": {}}, {"name": SLASHED, "size": 10, "details": {}}]
+
+        services.ollama.is_available, services.ollama.loaded_models = available, loaded
+        services.ollama.show_model, services.ollama.list_models = show, tags
+        yield test_client, services
+
+
+def fake_servers(services):
+    from engine.llm.engines.registry import selector_of
+
+    selector = selector_of(services)
+    calls = []
+
+    async def healthy(url):
+        return False
+
+    async def served(url, key=""):
+        return []
+
+    async def ensure(engine, model_id=""):
+        calls.append(("start", engine))
+        return Outcome(False, engine, "no model to start it with")
+
+    async def stop(engine):
+        calls.append(("stop", engine))
+        return Outcome(False, engine, "not started by CarlEgid: left alone")
+
+    selector.lifecycle.probe.healthy, selector.lifecycle.probe.served = healthy, served
+    selector.lifecycle.ensure, selector.lifecycle.stop = ensure, stop
+
+    async def no_vram():
+        return {}
+
+    selector._vram_by_pid = no_vram
+    return selector, calls
+
+
+def test_off_by_default_reads_but_never_changes(client):
+    test_client, services = client
+    _, calls = fake_servers(services)
+    answer = test_client.get("/api/engines").json()
+    assert answer["selector"] is False and answer["calibrated"] is False
+    rows = {row["name"]: row for row in answer["engines"]}
+    assert set(rows) == {"ollama", "llamacpp", "colibri", "vllm"}
+    assert rows["ollama"]["running"] and rows["ollama"]["vram_mb"] == 3072 and rows["ollama"]["models"] == ["qwen3.5:9b"]
+    assert rows["colibri"]["enabled"] is False and rows["colibri"]["owned"] is None
+    engine = test_client.get("/api/models/qwen3.5:9b/engine").json()
+    assert engine["preference"] == "auto" and engine["selector"] is False and engine["today"] == "ollama"
+    options = {row["engine"]: row for row in engine["options"]}
+    assert options["ollama"]["available"] and options["ollama"]["target"] == "qwen3.5:9b"
+    assert not options["vllm"]["available"] and "Hugging Face" in options["vllm"]["reason"]
+    assert test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "ollama"}).status_code == 409
+    assert test_client.post("/api/engines/colibri/start").status_code == 409 and calls == []
+    from engine.llm.engines.preferences import FILE_NAME
+
+    assert not (services.settings.paths.data_dir / FILE_NAME).exists()
+
+
+def test_a_choice_is_stored_per_user_and_checked(client):
+    test_client, services = client
+    services.settings.engines.selector = True
+    fake_servers(services)
+    answer = test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "ollama"})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["preference"] == "ollama"
+    assert test_client.get("/api/models/qwen3.5:9b/engine").json()["preference"] == "ollama"
+    refused = test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "colibri"})
+    assert refused.status_code == 409 and "colibrì" in refused.text
+    assert test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "tensorrt"}).status_code == 400
+    back = test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "auto"}).json()
+    assert back["preference"] == "auto"
+    assert test_client.get("/api/models/no-such-model/engine").status_code == 404
+
+
+def test_a_model_name_with_slashes(client):
+    test_client, _ = client
+    answer = test_client.get(f"/api/models/{SLASHED}/engine")
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["model"] == SLASHED and answer.json()["today"] == "ollama"
+
+
+def test_start_and_stop_only_colibri_and_vllm(client):
+    test_client, services = client
+    services.settings.engines.selector = True
+    _, calls = fake_servers(services)
+    assert test_client.post("/api/engines/ollama/start").status_code == 404
+    started = test_client.post("/api/engines/colibri/start").json()
+    assert started == {"ok": False, "engine": "colibri", "reason": "no model to start it with", "started": False,
+                       "model_id": ""}
+    stopped = test_client.post("/api/engines/vllm/stop").json()
+    assert not stopped["ok"] and "left alone" in stopped["reason"]
+    assert calls == [("start", "colibri"), ("stop", "vllm")]
+
+
+def test_a_network_user_has_his_own_choice_and_never_a_server(client):
+    test_client, services = client
+    services.settings.engines.selector = True
+    fake_servers(services)
+    lan = TestClient(test_client.app, client=("192.168.1.50", 50001))
+    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123"})
+    assert signed.status_code == 200, signed.text
+    headers = {"Authorization": f"Bearer {signed.json()['token']}"}
+    mine = lan.put("/api/models/qwen3.5:9b/engine", json={"engine": "ollama"}, headers=headers)
+    assert mine.status_code == 200 and mine.json()["preference"] == "ollama"
+    options = {row["engine"]: row for row in mine.json()["options"]}
+    assert not options["colibri"]["available"] and "network" in options["colibri"]["reason"]
+    assert lan.put("/api/models/qwen3.5:9b/engine", json={"engine": "colibri"}, headers=headers).status_code == 409
+    assert test_client.get("/api/models/qwen3.5:9b/engine").json()["preference"] == "auto"     # the owner's: his own
+    assert lan.get("/api/engines", headers=headers).status_code == 403
+
+
+def test_owner_only_routes(client):
+    from engine.main import create_app
+
+    with TestClient(create_app(), client=("203.0.113.9", 50000)) as remote:
+        assert remote.get("/api/engines").status_code in (401, 403)
+        assert remote.post("/api/engines/colibri/start").status_code in (401, 403)
+        assert remote.post("/api/engines/colibri/stop").status_code in (401, 403)

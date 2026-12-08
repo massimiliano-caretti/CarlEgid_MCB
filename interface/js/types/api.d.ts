@@ -2087,6 +2087,51 @@ export type EnableRequest = {
   [key: string]: any;
 };
 
+export type EngineChange = {
+  engine: string;
+  [key: string]: any;
+};
+
+export type EngineOptionRow = {
+  available: boolean;
+  engine: string;
+  label: string;
+  reason: string;
+  running: boolean | null;
+  startable: boolean;
+  target: string;
+  [key: string]: any;
+};
+
+export type EngineOutcome = {
+  engine: string;
+  model_id: string;
+  ok: boolean;
+  reason: string;
+  started: boolean;
+  [key: string]: any;
+};
+
+export type EngineRow = {
+  enabled: boolean;
+  installed: boolean;
+  label: string;
+  models: Array<string>;
+  name: string;
+  owned: Record<string, any> | null;
+  reason: string;
+  running: boolean;
+  vram_mb: number | null;
+  [key: string]: any;
+};
+
+export type Engines = {
+  calibrated: boolean;
+  engines: Array<EngineRow>;
+  selector: boolean;
+  [key: string]: any;
+};
+
 export type EntryBody = {
   content?: string | null;
   description?: string | null;
@@ -3434,6 +3479,15 @@ export type ModelChatOptions = {
   source: string;
   template_applies: string;
   template_copy?: Record<string, any>;
+  [key: string]: any;
+};
+
+export type ModelEngine = {
+  model: string;
+  options: Array<EngineOptionRow>;
+  preference: string;
+  selector: boolean;
+  today: string;
   [key: string]: any;
 };
 

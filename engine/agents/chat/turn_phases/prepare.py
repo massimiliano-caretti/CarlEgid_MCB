@@ -135,6 +135,9 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
                                            model=requested)))
         turn.run_status, turn.run_detail = runs.ERROR, f"model not available: {requested}"
         return False
+    if getattr(getattr(services.settings, "engines", None), "selector", False):   # off: nothing imported or read
+        from engine.llm.engines import routing as engine_routing    # the user's engine for this model (Auto = today)
+        turn.model = await _timed(turn, "engine", engine_routing.apply(services, turn.model, request, emit))
     from engine.llm.residency.chat_priority import make_room, yield_background
     from engine.llm.residency import beside_lane, cpu_lane   # 3a: a light turn not queued behind another model
     beside = on_cpu = False

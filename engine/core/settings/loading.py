@@ -79,6 +79,7 @@ from engine.core.settings.integrations import (
 )
 from engine.core.settings.models import (
     EditorCompletionSettings,
+    EnginesSettings,
     LlamaCppSettings,
     ModelFoldersSettings,
     RemoteModelsSettings,
@@ -294,6 +295,7 @@ def _construct_settings(raw: dict) -> Settings:
         calendar=_section(raw, "calendar"),
         llamacpp=LlamaCppSettings(**_section(raw, "llamacpp")),
         remote_models=RemoteModelsSettings(**_section(raw, "remote_models")),
+        engines=EnginesSettings(**_section(raw, "engines")),
         model_folders=ModelFoldersSettings(**_section(raw, "model_folders")),
         residency=ResidencySettings(**_section(raw, "residency")),
         performance=PerformanceSettings(**_section(raw, "performance")),

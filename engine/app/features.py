@@ -52,6 +52,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.chat.runs:router"), ("backends", "engine.api.routes.system.llamacpp:router"),
     ("backends", "engine.api.routes.system.model_folders:router"),     # Hugging Face / MLX folders (UNS-27)
     ("core", "engine.api.routes.system.model_providers:router"),       # Anthropic / OpenRouter (UNS-27)
+    ("core", "engine.api.routes.system.engines:router"),               # the engine selector (engines.selector)
     ("core", "engine.api.routes.system.idle_restart:router"),         # the guarded restart (UNS-17)
     ("core", "engine.api.routes.system.updates:router"),              # Settings > Updates from GitHub
     ("backends", "engine.api.routes.integrations.steering:router"),

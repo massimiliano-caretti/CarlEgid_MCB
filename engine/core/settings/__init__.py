@@ -104,6 +104,7 @@ from engine.core.settings.integrations import (
 )
 from engine.core.settings.models import (
     EditorCompletionSettings,
+    EnginesSettings,
     LlamaCppSettings,
     ModelFoldersSettings,
     RemoteModelsSettings,

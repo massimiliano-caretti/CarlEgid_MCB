@@ -1,0 +1,417 @@
+"""
+colibrì and vLLM started and stopped by CarlEgid (the engine selector, engines.selector): ONLY the processes CarlEgid
+started itself.
+
+  data/engines/owned.json    {engine: {pid, pgid, create_time, url, port, model_path, model_id, argv, cwd, started_at,
+                              log}}: what CarlEgid started. A process counts as CarlEgid's only while its pid is alive
+                              AND its start time is the recorded one (a pid reused by another program is never
+                              touched); an entry whose process is gone is dropped
+  data/engines/<engine>.log  its output (appended)
+
+Start (ensure): a server that already answers GET /health and serves the wanted model is used as it is, whoever
+started it. Otherwise, when remote_models.<engine>.start_command and .model_path are set: one GPU engine at a time on
+the card, so first the other engine CarlEgid started is stopped, CarlEgid's own llama-server is stopped when idle
+(never in the middle of a request or a turn that holds it: then nothing starts) and Ollama is asked to unload its
+models (keep_alive 0, through the existing client); then the command runs, without a shell, in a new process group,
+on the loopback address and the port of remote_models.<engine>.url, and GET /health is polled until
+engines.start_timeout_s. A process that exits, or does not answer in time, is stopped and the reason returned: the
+caller falls back to Ollama (routing.py). A server that runs ANOTHER model and was not started by CarlEgid is left
+alone (the reason says so).
+
+Stop: SIGINT to the process group (both servers shut down cleanly on Ctrl+C), then SIGTERM after
+engines.stop_timeout_s; a process still alive after both is reported, never killed harder. Never a process CarlEgid
+did not start. The engine's shutdown stops every server CarlEgid started (engine/app/main.py).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+from urllib.parse import urlsplit
+
+from engine.core.atomic_write import atomic_write
+from engine.llm.engines import COLIBRI, LABELS, SERVERS
+
+logger = logging.getLogger(__name__)
+
+FOLDER, STATE_FILE = "engines", "owned.json"
+POLL_S = 1.0
+UNLOAD_WAIT_S = 20.0                   # Ollama frees the VRAM shortly after keep_alive 0
+LOG_TAIL = 4000
+PLACEHOLDERS = ("model_path", "model_id", "host", "port")
+SHELL_SYNTAX = re.compile(r"[;|&<>`]|\$\(")       # pipes, lists, redirections, substitutions
+LEADING_CD = re.compile(r"^\s*cd\s+(\S+)\s*&&\s*(.+)$", re.S)
+
+
+@dataclass
+class Owned:
+    engine: str
+    pid: int
+    pgid: int
+    create_time: float
+    url: str
+    port: int
+    model_path: str
+    model_id: str
+    argv: list[str] = field(default_factory=list)
+    cwd: str = ""
+    started_at: float = 0.0
+    log: str = ""
+
+
+@dataclass
+class Outcome:
+    ok: bool
+    engine: str
+    reason: str = ""
+    started: bool = False              # CarlEgid started it now
+    model_id: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def command_line(template: str, values: dict[str, Any]) -> tuple[list[str], str | None]:
+    """(argv, working folder) of a start command: an optional leading "cd DIR &&", then ONE program and its arguments,
+    each placeholder filled inside its own argument (a path with spaces stays one argument). ValueError on shell
+    syntax (pipes, ;, redirections, a second &&): the command never runs in a shell."""
+    text, cwd = str(template or "").strip(), None
+    found = LEADING_CD.match(text)
+    if found:
+        cwd, text = os.path.expanduser(found.group(1)), found.group(2).strip()
+    if not text or SHELL_SYNTAX.search(text):
+        raise ValueError("the start command must be one program and its arguments (an optional leading `cd DIR &&`)")
+    argv = []
+    for token in shlex.split(text):
+        for name in PLACEHOLDERS:
+            token = token.replace("{" + name + "}", str(values.get(name, "")))
+        argv.append(os.path.expanduser(token) if token.startswith("~") else token)
+    return argv, cwd
+
+
+class ProcessHost:
+    """The operating system side (tests replace it): spawn, start time, alive, signal a process group."""
+
+    def __init__(self):
+        self._children: dict[int, subprocess.Popen] = {}
+
+    def spawn(self, argv: list[str], cwd: str | None, log: Path) -> int:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("ab") as handle:
+            process = subprocess.Popen(argv, cwd=cwd or None, stdout=handle, stderr=subprocess.STDOUT,
+                                       stdin=subprocess.DEVNULL, start_new_session=True)
+        self._children[process.pid] = process
+        return process.pid
+
+    def create_time(self, pid: int) -> float | None:
+        import psutil
+
+        try:
+            return float(psutil.Process(pid).create_time())
+        except (psutil.Error, OSError):
+            return None
+
+    def alive(self, pid: int) -> bool:
+        child = self._children.get(pid)
+        if child is not None and child.poll() is not None:     # reaped: never a zombie counted as running
+            self._children.pop(pid, None)
+            return False
+        import psutil
+
+        try:
+            return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+        except (psutil.Error, OSError):
+            return False
+
+    def signal_group(self, pgid: int, number: int) -> None:
+        try:
+            os.killpg(pgid, number)
+        except ProcessLookupError:
+            pass
+
+    def program_found(self, program: str, cwd: str | None) -> bool:
+        if os.sep in program:
+            path = Path(cwd or ".") / program if not os.path.isabs(program) else Path(program)
+            return path.is_file() and os.access(path, os.X_OK)
+        return shutil.which(program) is not None
+
+
+class HttpProbe:
+    """GET /health and GET /v1/models of a local server (tests replace it)."""
+
+    async def healthy(self, url: str) -> bool:
+        from engine.core.platform.http_client import make_client
+        from engine.llm.backends.openai_compatible.local_server import HEALTH_TIMEOUT_S, healthy
+
+        async with make_client("local", timeout=HEALTH_TIMEOUT_S) as client:
+            return await healthy(client, url)
+
+    async def served(self, url: str, key: str = "") -> list[str]:
+        """The model ids the server lists ([] when its list cannot be read)."""
+        import httpx
+
+        from engine.core.platform.http_client import make_client
+
+        try:
+            async with make_client("local", timeout=5, headers={"Authorization": f"Bearer {key}"} if key else {}) \
+                    as client:
+                body = (await client.get(f"{url.rstrip('/')}/models")).json()
+        except (httpx.HTTPError, ValueError, OSError):
+            return []
+        rows = body.get("data") if isinstance(body, dict) else None
+        return [str(row.get("id")) for row in rows or [] if isinstance(row, dict) and row.get("id")]
+
+
+class EngineLifecycle:
+    def __init__(self, data_dir: Path | str, settings: Callable[[], Any], *, ollama: Any = None,
+                 llamacpp: Callable[[], Any] | None = None, host: ProcessHost | None = None,
+                 probe: HttpProbe | None = None, sleep: Callable = asyncio.sleep, clock: Callable = time.monotonic):
+        self.folder = Path(data_dir) / FOLDER
+        self._settings, self._ollama, self._llamacpp = settings, ollama, llamacpp or (lambda: None)
+        self.host, self.probe = host or ProcessHost(), probe or HttpProbe()
+        self._sleep, self._clock = sleep, clock
+        self._lock = asyncio.Lock()
+
+    # ------------------------------------------------------------------ the owned processes
+    def _load(self) -> dict[str, dict]:
+        try:
+            data = json.loads((self.folder / STATE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return {name: entry for name, entry in data.items() if isinstance(entry, dict)} if isinstance(data, dict) else {}
+
+    def _save(self, entries: dict[str, dict]) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        atomic_write(self.folder / STATE_FILE, json.dumps(entries, indent=1, sort_keys=True))
+
+    def _forget(self, engine: str) -> None:
+        entries = self._load()
+        if entries.pop(engine, None) is not None:
+            self._save(entries)
+
+    def owned(self, engine: str) -> Owned | None:
+        """The process of `engine` CarlEgid started, while it runs (same pid AND start time); None otherwise."""
+        entry = self._load().get(engine)
+        if not entry:
+            return None
+        try:
+            owned = Owned(**{key: entry[key] for key in Owned.__dataclass_fields__ if key in entry})
+        except TypeError:
+            self._forget(engine)
+            return None
+        started = self.host.create_time(owned.pid)
+        if started is None or abs(started - float(owned.create_time)) > 0.05 or not self.host.alive(owned.pid):
+            self._forget(engine)                       # gone, or its pid now belongs to another program
+            return None
+        return owned
+
+    # ------------------------------------------------------------------ settings
+    def config(self, engine: str) -> Any:
+        from engine.core.settings.models import local_server_settings
+
+        return local_server_settings(engine, getattr(getattr(self._settings(), "remote_models", None), engine, None))
+
+    def url(self, engine: str) -> str:
+        from engine.llm.backends.openai_compatible.local_server import SERVERS as LOCAL, url_of
+
+        return url_of(LOCAL[engine], self.config(engine))
+
+    def _engines_settings(self) -> Any:
+        return getattr(self._settings(), "engines", None)
+
+    def plan(self, engine: str, model_id: str = "") -> tuple[list[str], str | None, dict[str, Any]] | str:
+        """(argv, cwd, values) of the start of `engine`, or why it cannot be started by CarlEgid."""
+        from engine.llm.backends.openai_compatible.local_server import loopback_problem
+        from engine.llm.engines.identity import colibri_imports, served_id
+
+        if engine not in SERVERS:
+            return f"{engine} is not started by CarlEgid"
+        if not getattr(self._engines_settings(), "selector", False):
+            return "the engine selector is off (engines.selector)"
+        config, url = self.config(engine), self.url(engine)
+        if not config.enabled:
+            return f"{LABELS[engine]} is off (remote_models.{engine}.enabled)"
+        if not str(config.model_path or "").strip() or not str(config.start_command or "").strip():
+            return f"no model to start {LABELS[engine]} with (remote_models.{engine}.model_path)"
+        problem = loopback_problem(url)
+        if problem:
+            return problem
+        parts = urlsplit(url)
+        values = {"model_path": os.path.expanduser(str(config.model_path)), "host": parts.hostname or "127.0.0.1",
+                  "port": parts.port or (443 if parts.scheme == "https" else 80),
+                  "model_id": model_id or served_id(str(config.model_path), str(config.model_id or ""))}
+        if not os.path.exists(values["model_path"]):
+            return f"{LABELS[engine]}: {values['model_path']} does not exist"
+        if engine == COLIBRI:                              # a folder of imports: the one named model_id
+            imports = colibri_imports(str(config.model_path), str(config.model_id or ""))
+            chosen = next((item for item in imports if not model_id or item.model_id == model_id), None)
+            if chosen is None:
+                return f"no colibrì import named {model_id} in remote_models.colibri.model_path"
+            values["model_path"], values["model_id"] = chosen.folder, chosen.model_id
+        try:
+            argv, cwd = command_line(str(config.start_command), values)
+        except ValueError as exc:
+            return f"remote_models.{engine}.start_command: {exc}"
+        if cwd is not None and not os.path.isdir(cwd):
+            return f"{LABELS[engine]}: the folder {cwd} of the start command does not exist"
+        missing = self.missing_program(argv, cwd)
+        if missing:
+            return f"{LABELS[engine]} is not installed ({missing} not found)"
+        return argv, cwd, values
+
+    def missing_program(self, argv: list[str], cwd: str | None) -> str:
+        """The program of a start command that is not there ("" = found): the executable, and the script it runs
+        when that is a relative path ("python3 ./coli")."""
+        if not argv or not self.host.program_found(argv[0], cwd):
+            return argv[0] if argv else "the program"
+        script = argv[1] if len(argv) > 1 else ""
+        if script.startswith(("./", "../")) and not (Path(cwd or ".") / script).is_file():
+            return script
+        return ""
+
+    # ------------------------------------------------------------------ start
+    async def ensure(self, engine: str, model_id: str = "") -> Outcome:
+        """`engine` answering and serving `model_id` ("" = any model): used as it is, else started (see the module
+        docstring). Never raises."""
+        async with self._lock:
+            try:
+                return await self._ensure(engine, model_id)
+            except Exception as exc:                   # a start must never break the turn: the caller falls back
+                logger.warning("Engine %s not started: %s", engine, exc, exc_info=True)
+                return Outcome(False, engine, f"{type(exc).__name__}: {exc}")
+
+    async def _ensure(self, engine: str, model_id: str) -> Outcome:
+        url = self.url(engine)
+        if await self.probe.healthy(url):
+            key_env = str(getattr(self.config(engine), "api_key_env", "") or "").strip()
+            served = await self.probe.served(url, os.environ.get(key_env, "").strip() if key_env else "")
+            if not model_id or not served or model_id in served:     # an unreadable list: trusted as it is
+                return Outcome(True, engine, model_id=model_id)
+            owned = self.owned(engine)
+            if owned is None:
+                return Outcome(False, engine, f"{LABELS[engine]} at {url} serves {', '.join(served) or 'another model'}"
+                                              f", not {model_id}, and was not started by CarlEgid: left alone")
+            stopped = await self._stop(owned)
+            if not stopped.ok:
+                return stopped
+        plan = self.plan(engine, model_id)
+        if isinstance(plan, str):
+            return Outcome(False, engine, plan)
+        problem = await self._free_gpu(engine)
+        if problem:
+            return Outcome(False, engine, problem)
+        return await self._start(engine, *plan)
+
+    async def _free_gpu(self, engine: str) -> str:
+        """One GPU engine at a time: the other server CarlEgid started, its idle llama-server, Ollama's models."""
+        for other in SERVERS:
+            owned = self.owned(other) if other != engine else None
+            if owned is not None:
+                stopped = await self._stop(owned)
+                if not stopped.ok:
+                    return stopped.reason
+        backend = self._llamacpp()
+        if backend is not None and getattr(backend, "_server", None) is not None:
+            await backend.yield_to_chat("\x00engine-selector", 0.0)    # an idle server of any model stops
+            if getattr(backend, "_server", None) is not None:
+                return "CarlEgid's llama-server is answering a request: nothing started"
+        if self._ollama is not None:
+            try:
+                await self._ollama.unload_all()            # keep_alive 0 for every loaded model
+                deadline = self._clock() + UNLOAD_WAIT_S
+                while self._clock() < deadline and any(
+                        int(m.get("size_vram") or 0) for m in await self._ollama.loaded_models(max_age=0)):
+                    await self._sleep(0.5)
+            except Exception as exc:                       # Ollama down: nothing of it on the GPU
+                logger.debug("Ollama not asked to unload: %s", exc)
+        return ""
+
+    async def _start(self, engine: str, argv: list[str], cwd: str | None, values: dict[str, Any]) -> Outcome:
+        log = self.folder / f"{engine}.log"
+        offset = log.stat().st_size if log.exists() else 0
+        logger.info("Starting %s: %s", LABELS[engine], " ".join(shlex.quote(part) for part in argv))
+        pid = self.host.spawn(argv, cwd, log)
+        owned = Owned(engine=engine, pid=pid, pgid=pid, create_time=self.host.create_time(pid) or 0.0,
+                      url=self.url(engine), port=int(values["port"]), model_path=str(values["model_path"]),
+                      model_id=str(values["model_id"]), argv=argv, cwd=cwd or "", started_at=time.time(),
+                      log=str(log))
+        entries = self._load()
+        entries[engine] = asdict(owned)
+        self._save(entries)
+        timeout = float(getattr(self._engines_settings(), "start_timeout_s", 600) or 600)
+        deadline = self._clock() + timeout
+        while self._clock() < deadline:
+            if not self.host.alive(pid):
+                self._forget(engine)
+                return Outcome(False, engine, f"{LABELS[engine]} exited at start: {self._tail(log, offset)}")
+            if await self.probe.healthy(owned.url):
+                logger.info("%s answers at %s (pid %s)", LABELS[engine], owned.url, pid)
+                return Outcome(True, engine, started=True, model_id=owned.model_id)
+            await self._sleep(POLL_S)
+        await self._stop(owned)
+        return Outcome(False, engine, f"{LABELS[engine]} did not answer GET /health within {timeout:.0f} s "
+                                      f"(stopped): {self._tail(log, offset)}")
+
+    @staticmethod
+    def _tail(log: Path, offset: int) -> str:
+        try:
+            with log.open("rb") as handle:
+                handle.seek(max(offset, log.stat().st_size - LOG_TAIL))
+                text = handle.read().decode(errors="replace").strip()
+        except OSError:
+            return "no output"
+        return text.splitlines()[-1][:300] if text else "no output"
+
+    # ------------------------------------------------------------------ stop
+    async def stop(self, engine: str) -> Outcome:
+        """Stops `engine` when CarlEgid started it; never another program's server."""
+        async with self._lock:
+            owned = self.owned(engine)
+            if owned is None:
+                return Outcome(False, engine, f"{LABELS.get(engine, engine)} was not started by CarlEgid: left alone")
+            return await self._stop(owned)
+
+    async def _stop(self, owned: Owned) -> Outcome:
+        wait = float(getattr(self._engines_settings(), "stop_timeout_s", 20) or 20)
+        for number in (signal.SIGINT, signal.SIGTERM):
+            started = self.host.create_time(owned.pid)
+            if started is None or abs(started - float(owned.create_time)) > 0.05 or not self.host.alive(owned.pid):
+                break                                      # gone (or no longer ours): nothing to signal
+            logger.info("Stopping %s (pid %s): %s", LABELS[owned.engine], owned.pid, signal.Signals(number).name)
+            self.host.signal_group(owned.pgid, number)
+            deadline = self._clock() + wait
+            while self._clock() < deadline and self.host.alive(owned.pid):
+                await self._sleep(0.2)
+        if self.host.alive(owned.pid) and self.host.create_time(owned.pid) is not None:
+            return Outcome(False, owned.engine, f"{LABELS[owned.engine]} (pid {owned.pid}) still runs after SIGINT "
+                                                f"and SIGTERM")
+        self._forget(owned.engine)
+        return Outcome(True, owned.engine)
+
+    async def shutdown(self) -> None:
+        """The engine stops: every server CarlEgid started is stopped."""
+        for engine in SERVERS:
+            if self.owned(engine) is not None:
+                await self.stop(engine)
+
+    def state(self, engine: str) -> dict[str, Any] | None:
+        """The owned process of `engine` for the API (None = not started by CarlEgid)."""
+        owned = self.owned(engine)
+        if owned is None:
+            return None
+        return {"pid": owned.pid, "model_id": owned.model_id, "model_path": owned.model_path, "url": owned.url,
+                "started_at": owned.started_at, "log": owned.log}
+
+
+__all__ = ["EngineLifecycle", "HttpProbe", "Outcome", "Owned", "ProcessHost", "command_line"]

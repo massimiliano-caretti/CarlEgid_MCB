@@ -68,6 +68,9 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         self._init_gpu_fit()                          # their GPU plan and what earlier starts taught (local_gpu.py)
         # tokens of the light slot inside a unified KV pool (llamacpp.kv_unified; attach_llamacpp_backend sets it)
         self.light_reserve: Callable[[], int] | None = None
+        # The engine selector (engine/llm/engines/turn_route.py) chose an engine for a turn's model: from then on the
+        # opt-in also reads the turn's choice. False = only llamacpp.models (as before; the module is never imported)
+        self.routed = False
 
     # ------------------------------------------------------------------ #
     # Opt-in per model
@@ -98,13 +101,29 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         self._update_dispatch()
 
     def _update_dispatch(self) -> None:
-        self._ollama.dispatch = self if (self._enabled or self._yarn or self._aliases) else None
+        self._ollama.dispatch = self if (self._enabled or self._yarn or self._aliases or self.routed) else None
+
+    def route_turns(self) -> None:
+        """The engine selector bound a turn's model to an engine (turn_route): the Ollama client asks this backend."""
+        if not self.routed:
+            self.routed = True
+            self._update_dispatch()
+
+    def opted_in(self, model: str) -> bool:
+        """Switched on for llama.cpp (llamacpp.models, Settings > Models), unless the running turn chose another engine
+        for it; or chosen for this turn although not switched on (the engine selector, turn_route.py)."""
+        if self.routed:
+            from engine.llm.engines.turn_route import current
+            engine = current(model)
+            if engine is not None:
+                return engine == "llamacpp"
+        return model in self._enabled
 
     def handles(self, model: str, messages: list[dict] | None = None) -> bool:
         """Cheap synchronous check: opted-in (or YaRN) model, no images (the vision projector stays on Ollama), no cooldown."""
         if model in self._yarn or model in self._aliases:
             return True                               # extended context / local model: Ollama could not serve it
-        if model not in self._enabled or model in self._incompatible \
+        if not self.opted_in(model) or model in self._incompatible \
                 or time.time() < self._cooldown_until.get(model, 0):
             return False
         return not any(m.get("images") for m in messages or [])
@@ -131,6 +150,9 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
 
     def _fallback(self, model: str, reason: str, *, transient: bool = False) -> Exception:
         self.last_fallback[model] = reason
+        if self.routed:                               # a turn that chose llama.cpp is told why Ollama answers
+            from engine.llm.engines.turn_route import fell_back
+            fell_back(model, reason)
         if self.local_model(model) is not None:       # Ollama does not have it: a clear error, no fallback
             logger.warning("Local model %s not served: %s", model, reason)
             return LocalModelUnavailable(f"{model} (llama-server): {reason}")

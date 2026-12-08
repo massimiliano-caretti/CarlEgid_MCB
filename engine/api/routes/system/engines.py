@@ -1,0 +1,168 @@
+"""
+The engine selector's routes (engines.selector, engine/llm/engines/): the engines, each model's engine per user, and
+the colibrì / vLLM servers CarlEgid starts and stops itself. Nothing of the selector is imported until a route is
+called; with the selector off the routes read (the engines, a model's options) and never change anything (409).
+
+  GET  /api/engines                  owner: each engine (installed, switched on, running, VRAM, the process CarlEgid
+                                     owns) and whether "auto" is calibrated on this machine
+  POST /api/engines/{name}/start     owner: colibrì / vLLM started with remote_models.<name>.start_command (the other
+  POST /api/engines/{name}/stop      GPU models leave first); stopped only when CarlEgid started it
+  GET  /api/models/{model}/engine    the signed-in user's (or the local owner's) own choice for the model, today's
+  PUT  /api/models/{model}/engine    engine and every engine's option with the reason when it cannot serve these
+                                     weights; PUT {engine: auto | ollama | llamacpp | colibri | vllm}, refused (409)
+                                     when the selector is off or that engine cannot serve the model. A user connected
+                                     from the network gets colibrì and vLLM as unavailable (never theirs)
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from engine.api.contracts import Contract, typed
+from engine.api.dependencies import get_access, get_services, require_owner
+from engine.core.service_views import ModelAccess
+
+router = APIRouter(tags=["models"])
+
+
+class EngineRow(Contract):
+    name: str
+    label: str
+    installed: bool
+    enabled: bool
+    running: bool
+    models: list[str]
+    vram_mb: int | None
+    owned: dict[str, Any] | None    # the process CarlEgid started (pid, model_id ...); None = not CarlEgid's
+    reason: str
+
+
+class Engines(Contract):
+    selector: bool                  # engines.selector
+    calibrated: bool                # "auto" reads a calibration of this machine (False = today's choice)
+    engines: list[EngineRow]
+
+
+class EngineOptionRow(Contract):
+    engine: str
+    label: str
+    available: bool
+    reason: str
+    target: str                     # the model name these weights have on that engine
+    running: bool | None
+    startable: bool
+
+
+class ModelEngine(Contract):
+    model: str
+    selector: bool
+    preference: str                 # auto | ollama | llamacpp | colibri | vllm
+    today: str                      # the engine today's code uses for it ("" = not one of the selector's)
+    options: list[EngineOptionRow]
+
+
+class EngineChange(BaseModel):
+    engine: str = Field(max_length=20)
+
+
+class EngineOutcome(Contract):
+    ok: bool
+    engine: str
+    reason: str
+    started: bool
+    model_id: str
+
+
+def _selector(services: ModelAccess):
+    from engine.llm.engines.registry import selector_of
+
+    return selector_of(services)
+
+
+@router.get("/api/engines", dependencies=[Depends(require_owner)], **typed(Engines))
+async def engines(services: ModelAccess = Depends(get_services)):
+    from engine.llm.engines.routing import calibrated
+
+    selector = _selector(services)
+    return {"selector": selector.on, "calibrated": calibrated(), "engines": await selector.engines()}
+
+
+async def _server_action(services: ModelAccess, name: str, start: bool) -> dict:
+    from engine.llm.engines import SERVERS
+
+    if name not in SERVERS:
+        raise HTTPException(status_code=404, detail=f"{name}: only colibri and vllm are started and stopped here")
+    selector = _selector(services)
+    if not selector.on:
+        raise HTTPException(status_code=409, detail="The engine selector is off (engines.selector)")
+    outcome = await (selector.lifecycle.ensure(name) if start else selector.lifecycle.stop(name))
+    if outcome.ok and start:
+        from engine.api.routes.system.model_providers import ensure_backend
+
+        backend = ensure_backend(services)              # its models listed now (remote_models.<name> switched on)
+        if backend is not None and name in backend.endpoints:
+            await backend.probe(name)
+            services.models.sync_extra()
+    return outcome.to_dict()
+
+
+@router.post("/api/engines/{name}/start", dependencies=[Depends(require_owner)], **typed(EngineOutcome))
+async def start_engine(name: str, services: ModelAccess = Depends(get_services)):
+    return await _server_action(services, name, True)
+
+
+@router.post("/api/engines/{name}/stop", dependencies=[Depends(require_owner)], **typed(EngineOutcome))
+async def stop_engine(name: str, services: ModelAccess = Depends(get_services)):
+    return await _server_action(services, name, False)
+
+
+def _permitted(services: ModelAccess, access: Any, model: str) -> None:
+    """FEAT-19: a user who is not the owner reaches only the models his groups allow (as in the model list)."""
+    if access.restricted:
+        from engine.security.auth.user_groups import allowed
+
+        permitted = allowed(services, access.user_id, "model")
+        if permitted is not None and model not in permitted:
+            raise HTTPException(status_code=404, detail=f"Model not available: {model}")
+
+
+async def _model_engine(services: ModelAccess, access: Any, model: str) -> dict:
+    selector = _selector(services)
+    _permitted(services, access, model)
+    kind = await selector.kind(model)
+    if not kind and await services.models.get(model) is None:
+        raise HTTPException(status_code=404, detail=f"Model not available: {model}")
+    options = await selector.options(model, restricted=access.restricted)
+    return {"model": model, "selector": selector.on, "preference": selector.preferences.get(access.user_id, model),
+            "today": selector.today(model, kind) if kind else "", "options": [option.to_dict() for option in options]}
+
+
+@router.get("/api/models/{model:path}/engine", **typed(ModelEngine))
+async def model_engine(model: str, services: ModelAccess = Depends(get_services), access: Any = Depends(get_access)):
+    return await _model_engine(services, access, model)
+
+
+@router.put("/api/models/{model:path}/engine", **typed(ModelEngine))
+async def set_model_engine(model: str, body: EngineChange, services: ModelAccess = Depends(get_services),
+                           access: Any = Depends(get_access)):
+    from engine.llm.engines import AUTO, CHOICES
+
+    selector = _selector(services)
+    if not selector.on:
+        raise HTTPException(status_code=409, detail="The engine selector is off (engines.selector)")
+    if body.engine not in CHOICES:
+        raise HTTPException(status_code=400, detail=f"Unknown engine {body.engine}: one of {', '.join(CHOICES)}")
+    _permitted(services, access, model)
+    if body.engine != AUTO:
+        option = await selector.option(model, body.engine, restricted=access.restricted)
+        if not option.available:
+            raise HTTPException(status_code=409, detail=f"{option.label} cannot serve {model}: {option.reason}")
+    try:
+        await asyncio.to_thread(selector.preferences.set, access.user_id, model, body.engine)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return await _model_engine(services, access, model)
