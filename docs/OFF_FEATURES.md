@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**179 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 26 opt-in by design, 30 waiting for its A/B, 1 waiting for its GPU run, 9 waiting for its live check.
+**180 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 26 opt-in by design, 31 waiting for its A/B, 1 waiting for its GPU run, 9 waiting for its live check.
 
 ## server
 
@@ -203,6 +203,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
+| `knowledge.granite_docling` | `false` | Granite-Docling v2 500M for hard documents (tables kept as tables, formulas, scans, layout): auto reads the poor and scanned pages with it, the usual path when it cannot run; needs the carlegid_media environment (docs/INSTALL.md) and the model folder; slow on the CPU (minutes per page; a GPU with 3 GB free is used when there is one) | waiting for its A/B | Granite-Docling v2 500M for hard documents (engine/knowledge/granite_docling.py, helper in the carlegid_media environment: docs/INSTALL.md; measured 2026-12-08 on a busy CPU only) | a page-level A/B on real hard PDFs and scans (tables, formulas, two columns): its Markdown beats pypdf / pdftotext / Tesseract on the text and keeps the tables, at an indexing time per page the owner accepts (GPU when free) |
 | `knowledge.grounding_regenerate` | `false` | document check finds unsupported sentences: one more call rewrites the answer (shown after it) | not evaluated yet |  |  |
 
 ## storage

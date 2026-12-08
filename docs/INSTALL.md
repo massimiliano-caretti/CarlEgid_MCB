@@ -106,3 +106,26 @@ The builds come from https://github.com/ggml-org/llama.cpp/releases. Unpack one 
 `/opt/llama.cpp*` and in `~/.local/opt/llama.cpp*`. Among builds of the same backend, the newest (`b<N>`) is used. Settings > Models shows the GPU found, the build in use and its backend. When the right build is
 missing, it names the asset to fetch. `llamacpp.accelerator` forces a backend (`vulkan`, `cpu`, ...). A set
 `llamacpp.binary` is always used as it is.
+
+## Optional: the media environment (carlegid_media)
+
+Some media helpers run in their own Python environment, `carlegid_media`: a virtual environment over the agent's
+environment (`chatbot_agent`), so torch, torchvision and pillow come from there and nothing is installed twice.
+
+```bash
+~/miniforge3/envs/chatbot_agent/bin/python -m venv --system-site-packages ~/miniforge3/envs/carlegid_media
+~/miniforge3/envs/carlegid_media/bin/python -m pip install -r requirements/media.txt
+```
+
+Its first user is **Granite-Docling v2** (IBM, Apache-2.0), the reader for hard documents: tables kept as tables,
+formulas, scans, layout. It is off by default. To use it:
+
+1. put the model folder `granite-docling-v2-500m` (Hugging Face `ibm-granite/granite-docling-v2-500m`) in your models
+   folder (`paths.models_dir`), or point `knowledge.granite_docling_model` at it; CarlEgid never downloads it;
+2. set `knowledge.granite_docling: true`. The document index then reads with it the PDF pages whose text layer is
+   poor or missing, and the scanned pages and images before Tesseract. `knowledge.pdf_extractor: granite_docling`
+   reads every page of every PDF with it; `knowledge.ocr: granite_docling` uses it alone for OCR.
+
+It uses the GPU when 3 GB of VRAM are free when it starts (`knowledge.granite_docling_device`), else the CPU, which
+is much slower (minutes per page on a busy CPU). When the environment or the model is missing, or the helper fails,
+the usual readers (pypdf, pdftotext, Tesseract, the vision model) take over and the log says why, once.

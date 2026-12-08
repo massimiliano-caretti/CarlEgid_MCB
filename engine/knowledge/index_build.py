@@ -78,7 +78,8 @@ class IndexingMixin:
         return any(resolved == excluded or resolved.is_relative_to(excluded) for excluded in self._excluded)
 
     def _new_ocr(self) -> DocumentOcr:
-        return DocumentOcr(self.options.ocr, self.vision, self.residency, self.options.ocr_vision_pages_per_run)
+        return DocumentOcr(self.options.ocr, self.vision, self.residency, self.options.ocr_vision_pages_per_run,
+                           granite=bool(getattr(self.options, "granite_docling", False)))
 
     async def _needs_work(self, path: Path, info: dict | None, ocr: DocumentOcr) -> bool:
         try:

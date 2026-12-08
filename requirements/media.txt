@@ -1,0 +1,16 @@
+# The media helpers' environment "carlegid_media" (optional): a virtual environment over the agent's environment
+# (chatbot_agent: torch, torchvision, pillow, numpy come from there), created with
+#   ~/miniforge3/envs/chatbot_agent/bin/python -m venv --system-site-packages ~/miniforge3/envs/carlegid_media
+#   ~/miniforge3/envs/carlegid_media/bin/python -m pip install -r requirements/media.txt
+# (docs/INSTALL.md, "Optional: the media environment"). Its users:
+#   Granite-Docling v2 for hard documents (knowledge.granite_docling, knowledge.granite_docling_python):
+#     transformers >= 5.23 (GraniteDoclingForConditionalGeneration), docling-core (DocLang -> Markdown, its doclang
+#     package); the model folder granite-docling-v2-500m in paths.models_dir is never downloaded by CarlEgid
+#   audio helpers: librosa, soundfile, audio-separator
+# Versions known to work (2026-12-08): transformers 5.27.0, docling-core 2.110.0, doclang 0.11.0, librosa 1.0.1,
+# soundfile 0.14.0, audio-separator 0.49.1, over torch 2.15.0+cu132.
+transformers>=5.23
+docling-core>=2.110
+librosa
+soundfile
+audio-separator

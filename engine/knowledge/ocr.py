@@ -2,6 +2,9 @@
 OCR while indexing: text for scanned PDFs (pages without a text layer) and for images of documents.
 
 Engines, detected and never installed:
+  granite_docling  Granite-Docling v2 (engine/knowledge/granite_docling.py, off by default): the best reading of hard
+              pages (tables kept as Markdown tables, formulas, layout), first in auto when knowledge.granite_docling is
+              on, or chosen alone with knowledge.ocr: granite_docling; when it cannot run, the order below (logged once)
   tesseract   the `tesseract` program, when installed (fast, local, CPU): every installed language is used
   vision      the installed vision model (engine/assistant/vision_service.py, same prompt as the ocr_document tool),
               only when it fits next to the loaded models: indexing must never evict the main model
@@ -35,7 +38,7 @@ MIN_OCR_CHARS = 20                        # less than this is noise (a photo wit
 # Preferred order when many languages are installed (the first ones of this list that exist are used)
 LANGUAGE_PRIORITY = ["eng", "ita", "fra", "deu", "spa", "por", "rus", "chi_sim", "jpn"]
 
-TESSERACT, VISION = "tesseract", "vision"
+TESSERACT, VISION, GRANITE = "tesseract", "vision", "granite_docling"
 # OCR status of a file (knowledge_files.ocr_status)
 OCR_DONE = "done"
 OCR_MISSING = "missing"                   # no OCR engine on this machine: retried when one appears
@@ -44,7 +47,7 @@ OCR_PENDING = "pending"                   # an engine exists but was not usable 
 
 @dataclass
 class OcrEngine:
-    name: str | None                      # tesseract | vision | None
+    name: str | None                      # granite_docling | tesseract | vision | None
     reason: str = ""                      # why none is usable (English, logs and status)
     deferred: bool = False                # an engine exists but cannot run now (it would evict the main model)
 
@@ -151,12 +154,26 @@ async def render_pdf_page(pdf: Path, page: int, folder: Path) -> Path | None:
 class DocumentOcr:
     """OCR engine choice and page budget of ONE indexing run."""
 
-    def __init__(self, mode: str = "auto", vision=None, residency=None, vision_page_budget: int = 40):
-        self.mode = mode if mode in ("auto", "tesseract", "vision", "off") else "auto"
+    def __init__(self, mode: str = "auto", vision=None, residency=None, vision_page_budget: int = 40,
+                 granite: bool = False):
+        self.mode = mode if mode in ("auto", "tesseract", "vision", "off", GRANITE) else "auto"
         self._vision = vision
         self._residency = residency
         self.vision_budget = max(0, int(vision_page_budget))
         self._engine: OcrEngine | None = None
+        self._granite = granite                   # knowledge.granite_docling: auto tries it first
+        self._granite_failed = False              # it could not run in this indexing run: the usual order instead
+
+    @property
+    def _granite_allowed(self) -> bool:
+        return not self._granite_failed and (self.mode == GRANITE or (self.mode == "auto" and self._granite))
+
+    @staticmethod
+    def _granite_worker():
+        """The Granite-Docling worker when it can run here (else None, logged once; the check takes seconds once)."""
+        from engine.knowledge import granite_docling
+
+        return granite_docling.worker_for()
 
     @property
     def enabled(self) -> bool:
@@ -177,9 +194,11 @@ class DocumentOcr:
             return self._engine
         if not self.enabled:
             self._engine = OcrEngine(None, "OCR disabled in the settings")
-        elif self.mode in ("auto", "tesseract") and tesseract_program():
+        elif self._granite_allowed and await asyncio.to_thread(self._granite_worker) is not None:
+            self._engine = OcrEngine(GRANITE)
+        elif self.mode in ("auto", "tesseract", GRANITE) and tesseract_program():
             self._engine = OcrEngine(TESSERACT)
-        elif self.mode in ("auto", "vision") and self._vision is not None:
+        elif self.mode in ("auto", "vision", GRANITE) and self._vision is not None:
             model = await self._vision_model()
             fits = model is not None and (self._residency is None or await self._residency.fits_alongside(model))
             if fits:
@@ -199,7 +218,19 @@ class DocumentOcr:
         model = await self._vision_model()
         return model is not None and await self._residency.fits_alongside(model)
 
+    async def _without_granite(self, reason: str) -> OcrEngine:
+        """Granite-Docling failed: the rest of this run reads with the usual order (said once)."""
+        from engine.knowledge import granite_docling
+
+        granite_docling.log_once(reason or "the Granite-Docling worker failed")
+        self._granite_failed, self._engine = True, None
+        return await self.engine()
+
     async def _read_image(self, engine: str, image: Path) -> str:
+        if engine == GRANITE:
+            from engine.knowledge import granite_docling
+
+            return await asyncio.to_thread(granite_docling.worker_for().page_markdown, image)
         if engine == TESSERACT:
             program = tesseract_program()
             return await tesseract_image(program, image, await tesseract_languages(program))
@@ -238,8 +269,17 @@ class DocumentOcr:
                 try:
                     text = await self._read_image(engine.name, image)
                 except Exception as exc:
-                    logger.info("OCR of %s (page %d) failed: %s", path, page, exc)
-                    continue
+                    if engine.name != GRANITE:
+                        logger.info("OCR of %s (page %d) failed: %s", path, page, exc)
+                        continue
+                    engine = await self._without_granite(str(exc))
+                    if engine.name is None:
+                        return texts, OCR_PENDING if engine.deferred else OCR_MISSING
+                    try:
+                        text = await self._read_image(engine.name, image)
+                    except Exception as again:
+                        logger.info("OCR of %s (page %d) failed: %s", path, page, again)
+                        continue
                 if len(text.strip()) >= MIN_OCR_CHARS:
                     texts[page] = text.strip()
         return texts, OCR_DONE

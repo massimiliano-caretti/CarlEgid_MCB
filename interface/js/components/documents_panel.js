@@ -428,6 +428,7 @@ export class DocumentsPanel {
       try {
         const status = await this.client.knowledgeStatus();
         const ocr = status.ocr.mode === "off" ? t("OCR of scanned documents: off")
+          : status.ocr.granite_docling ? t("OCR of scanned documents: Granite-Docling (tables and formulas kept)")
           : status.ocr.tesseract ? t("OCR of scanned documents: Tesseract")
             : t("OCR of scanned documents: vision model when it fits next to the loaded one; for faster OCR install Tesseract ({command})", { command: status.ocr.install.tesseract });
         const reranker = status.reranker.available ? t("Reranking: {model}", { model: status.reranker.model })

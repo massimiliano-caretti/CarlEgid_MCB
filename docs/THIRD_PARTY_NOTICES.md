@@ -99,6 +99,9 @@ opentelemetry-sdk (Apache-2.0). In the voice environment, transitive: pykakasi (
 (LGPL-2.1-or-later), the NVIDIA CUDA wheels (NVIDIA's proprietary license). Development only (`requirements/dev.txt`):
 ruff (MIT), import-linter (BSD-2-Clause).
 
+The media environment `carlegid_media` (`requirements/media.txt`, over the agent's environment): transformers
+(Apache-2.0), docling-core (MIT) with doclang (Apache-2.0), librosa (ISC), soundfile (BSD-3-Clause), audio-separator (MIT).
+
 ## 3. External programs and services
 
 CarlEgid calls these programs or services when they are installed or configured; it never ships them.
@@ -143,6 +146,7 @@ Model Hub with a confirmation per file, ComfyUI), and by doing so accepts that m
 | Whisper via faster-whisper | speech to text (default) | MIT |
 | Piper voices | text to speech (default) | per voice (e.g. it_IT-paola: CC0; it_IT-riccardo: M-AILABS terms) |
 | Kokoro-82M | text to speech | Apache-2.0 |
+| Granite-Docling v2 500M (IBM) | hard documents: tables, formulas, scans (optional, off by default) | Apache-2.0 |
 | Vosk small Italian | wake word (default) | Apache-2.0 |
 | Chatterbox | custom voices (optional) | MIT (outputs watermarked) |
 | Real-ESRGAN x4plus | image upscaling | BSD-3-Clause |
