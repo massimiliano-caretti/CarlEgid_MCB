@@ -19,7 +19,13 @@ the start (bind(): a context variable, inherited by the tasks the turn starts).
   colibrì, vLLM, Strata              the network-user rule only (never allowed); no confidential-chat dialog: the
   (remote_models.colibri / .vllm /   server runs on this computer and nothing leaves it
   .strata, loopback only)
+  "never leaves this computer"       refused for every model but the servers on this computer, before anything
+  (engine/security/privacy/          else: the global agent.never_leaves, the chat's project or its CarlEgid.md
+  never_leaves.py, PC-2.1)           (it wins over everything, an approval included)
 A refusal raises RemoteModelRefused before anything is sent; the turn ends with its text.
+
+The cloud step of the escalation chain (engine/agents/strategy/cloud_step) reads the bound turn here (current_turn)
+and, once the owner approved a confidential chat for it, records that approval (approve_for_turn): one dialog.
 """
 
 from __future__ import annotations
@@ -98,6 +104,7 @@ async def before_send(model: str, destination: str) -> None:
         _owner_only(context, services, model)
     if _stays_local(backend, model):
         return                                          # colibrì on this computer: nothing leaves it
+    _never_leaves(context, services, model)
     if context is None:
         from engine.llm.residency.warm_state import current_conversation
         categories = sensitive_categories(current_conversation())
@@ -117,6 +124,28 @@ async def before_send(model: str, destination: str) -> None:
         raise RemoteModelRefused(msg("Not sent to the remote model {model}: this chat holds confidential data and "
                                      "the request was not approved.", model=model))
     await _ask(context, permissions, model, destination, tuple(categories))
+
+
+def _never_leaves(context: Any, services: ConversationStorage | None, model: str) -> None:
+    """The chat never leaves this computer (engine/security/privacy/never_leaves.py): refused, whatever else holds."""
+    from engine.security.privacy.never_leaves import flag_of_context
+
+    flag = flag_of_context(context, getattr(services, "settings", None) or _engine_settings)
+    if flag.flagged:
+        raise RemoteModelRefused(msg("Not sent to the remote model {model}: this chat never leaves this computer (set "
+                                     "by {where}).", model=model, where=flag.where))
+
+
+def current_turn() -> Any:
+    """The ToolContext of the turn this task belongs to (None outside a turn)."""
+    return _turn.get()
+
+
+def approve_for_turn(context: Any, model: str, categories: tuple[str, ...]) -> None:
+    """The owner approved sending this confidential chat to `model` for the rest of the turn (the cloud step's own
+    dialog): the gate does not ask again for it."""
+    if context is not None and categories:
+        _state(context)["approved"].add((model, tuple(categories)))
 
 
 def _is_owner(services: ConversationStorage | None, user_id: str | None, restricted: bool) -> bool:
@@ -185,4 +214,19 @@ async def _ask(context: Any, permissions: Any, model: str, destination: str, cat
                                  "request was not approved.", model=model))
 
 
-__all__ = ["PERMISSION_TOOL", "RemoteModelRefused", "attach_settings", "before_send", "bind", "turn_effort"]
+def is_owner(context: Any) -> bool:
+    """The turn of `context` is the owner's (an admin account, or this computer with nobody signed in)."""
+    return context is not None and _is_owner(getattr(context, "services", None), getattr(context, "user_id", None),
+                                             bool(getattr(context, "restricted", False)))
+
+
+def backend_hooks() -> dict[str, Any]:
+    """What the app injects into the remote backend: this gate, the turn's effort and the coding turn's cloud step
+    (engine/agents/strategy/cloud_step/outbound.py: a no-op for every request that is not the cloud step's)."""
+    from engine.agents.strategy.cloud_step.outbound import CloudWatch
+
+    return {"gate": before_send, "effort": turn_effort, "watch": CloudWatch()}
+
+
+__all__ = ["PERMISSION_TOOL", "RemoteModelRefused", "approve_for_turn", "attach_settings", "backend_hooks",
+           "before_send", "bind", "current_turn", "is_owner", "turn_effort"]

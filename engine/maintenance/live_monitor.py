@@ -17,6 +17,8 @@ shared cache, so a monitor asking every second does not slow a running turn:
              for a turn slot, and the last turns' speeds (ChatRunner.recent_turns)
   requests   the newest /v1 requests of the API monitor (engine/api/compat/monitor.py RequestLog.recent), passed in
   jobs       the scheduler's running jobs (indexing, automations, batches, reviews) and the engine calibration
+  cloud      the coding turns' cloud step (PC-2.1): its model, today's spend against the daily budget, why it could
+             not run now; None while agent.escalation_cloud is off
 
 A part that cannot be read is None (the terminal shows "unknown"), never a made-up number.
 """
@@ -61,7 +63,8 @@ async def snapshot(services: "EngineReadiness", runner: Any, requests: dict | No
             "gpu": {"devices": gpus, "holders": _safe(_holders, services), "resident": resident + servers},
             "machine": system.get("machine"), "processes": system.get("processes"),
             "turns": _safe(_turns, services, runner, resident + servers), "requests": requests,
-            "jobs": _safe(_jobs, services), "calibration": _safe(_calibration, services)}
+            "jobs": _safe(_jobs, services), "calibration": _safe(_calibration, services),
+            "cloud": await asyncio.to_thread(_safe, _cloud, services)}
 
 
 def _safe(part: Any, *args: Any) -> Any:
@@ -206,6 +209,12 @@ def _calibration(services: "EngineReadiness") -> dict[str, Any] | None:
     if not isinstance(state, dict):
         return None
     return {key: state.get(key) for key in CALIBRATION_FIELDS}
+
+
+def _cloud(services: "EngineReadiness") -> dict[str, Any] | None:
+    from engine.agents.strategy.cloud_step.report import monitor_part
+
+    return monitor_part(services.settings, getattr(services, "remote_models", None))
 
 
 __all__ = ["engine_of", "snapshot"]

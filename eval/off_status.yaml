@@ -45,6 +45,8 @@ server.registration_invites: {status: opt-in by design, item: "UNS-22 (2026-11-2
 agent.sandbox_container_gpu: {status: off until a dependency is installed, item: needs the NVIDIA container toolkit}
 agent.sandbox_network_limited: {status: opt-in by design, item: network policy of the sandbox}
 agent.expert_calls: {status: opt-in by design, item: calls the owner's own external endpoint}
+agent.escalation_cloud: {status: waiting for its A/B, item: "docs/PLAN_PREFERRED_CHOICE.md PC-2.1 (the last step of the escalation chain: a remote model within a daily budget; it leaves this computer and costs money)", result: "eval/plans/pc2-cloud-escalation.yaml (NOT RUN: needs the owner's key and his OK to spend)", on_when: "the plan's pilot on six v2 tasks resolves at least one task only with the cloud step, loses none and stays within its spend; then the owner sets agent.cloud_daily_budget and the prices"}
+agent.never_leaves: {status: opt-in by design, item: "PC-2.1 (nothing leaves this computer: no cloud step, expert call or remote model; per project in the project dialog or CarlEgid.md too)", on_when: the owner wants no request of any chat to leave this computer}
 telemetry.enabled: {status: opt-in by design, item: "metadata of the turns (no text) leaves this computer to the owner's collector; needs opentelemetry-sdk"}
 telemetry.include_arguments: {status: opt-in by design, item: "tool arguments (masked) leave this computer; never in a confidential chat"}
 telemetry.prometheus: {status: opt-in by design, item: "GET /metrics for the owner's Prometheus scraper (turn metrics, no text); owner only"}

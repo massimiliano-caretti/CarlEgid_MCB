@@ -16,6 +16,7 @@ class Project(Contract):
     instructions: str
     created_at: str
     updated_at: str
+    never_leaves: int = 0               # 1 = "never leaves this computer" (engine/security/privacy/never_leaves.py)
 
 
 class ProjectListItem(Project):

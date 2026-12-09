@@ -6171,6 +6171,104 @@
     "title": "ClonedVoice",
     "type": "object"
    },
+   "CloudStepState": {
+    "additionalProperties": true,
+    "description": "GET /api/system/cloud-step (engine/agents/strategy/cloud_step/report.py): the cloud step of the escalation\nchain, today's spend against the daily budget (in `currency`) and the reason it would not run now (problem).",
+    "properties": {
+     "approval": {
+      "title": "Approval",
+      "type": "string"
+     },
+     "budget": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Budget"
+     },
+     "chain": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Chain",
+      "type": "array"
+     },
+     "currency": {
+      "title": "Currency",
+      "type": "string"
+     },
+     "max_steps": {
+      "title": "Max Steps",
+      "type": "integer"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "never_leaves": {
+      "title": "Never Leaves",
+      "type": "boolean"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "problem": {
+      "title": "Problem",
+      "type": "string"
+     },
+     "recent": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Recent",
+      "type": "array"
+     },
+     "today": {
+      "additionalProperties": true,
+      "title": "Today",
+      "type": "object"
+     },
+     "usable": {
+      "title": "Usable",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on",
+     "model",
+     "chain",
+     "usable",
+     "problem",
+     "never_leaves",
+     "approval",
+     "max_steps",
+     "currency",
+     "budget",
+     "today",
+     "price",
+     "recent"
+    ],
+    "title": "CloudStepState",
+    "type": "object"
+   },
    "CodeBody": {
     "properties": {
      "code": {
@@ -12856,6 +12954,18 @@
       ],
       "title": "Calibration"
      },
+     "cloud": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cloud"
+     },
      "gpu": {
       "additionalProperties": true,
       "title": "Gpu",
@@ -17925,6 +18035,11 @@
       "title": "Name",
       "type": "string"
      },
+     "never_leaves": {
+      "default": 0,
+      "title": "Never Leaves",
+      "type": "integer"
+     },
      "updated_at": {
       "title": "Updated At",
       "type": "string"
@@ -18009,6 +18124,17 @@
        }
       ],
       "title": "Name"
+     },
+     "never_leaves": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Never Leaves"
      },
      "tool_preset": {
       "anyOf": [
@@ -18148,6 +18274,11 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "never_leaves": {
+      "default": 0,
+      "title": "Never Leaves",
+      "type": "integer"
      },
      "owner_name": {
       "anyOf": [
@@ -61184,6 +61315,40 @@
     "summary": "Client Configs Test",
     "tags": [
      "health"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/cloud-step": {
+   "get": {
+    "operationId": "cloud_step_state_api_system_cloud_step_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CloudStepState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Cloud Step State",
+    "tags": [
+     "system"
     ]
    },
    "x-clients": [

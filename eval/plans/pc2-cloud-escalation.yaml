@@ -1,0 +1,55 @@
+# PC-2.1 of docs/PLAN_PREFERRED_CHOICE.md (owner, 2026-12-09): the local -> cloud escalation chain against local
+# only. WRITTEN 2026-12-09, BEFORE any run. NOT RUN, AND NOT TO BE RUN WITHOUT THE OWNER: it needs the owner's own API
+# key for the cloud model (the secret store or CARLEGID_REMOTE_MODEL_<NAME>_KEY, never a file in git) and his explicit
+# OK to spend (at most thresholds.max_spend in the cloud currency for the whole run). No real cloud call was ever made
+# while building the feature: its tests use fake OpenAI and Anthropic servers.
+# Harness: scripts/bench/run_coding_bench.py (v2 suite) against a staging copy (scripts/dev/staging.py), once per arm;
+# the arms differ only in config/settings.local.yaml of the staging copy (frozen.arms below).
+# A pilot, sized to about one hour: it says whether the cloud step fires on the local model's stuck turns, what it
+# costs and whether it rescues them; a confirmatory plan with a power analysis follows only if the pilot is promising.
+id: pc2-cloud-escalation
+item: PC-2.1 (docs/PLAN_PREFERRED_CHOICE.md; the cloud step, engine/agents/strategy/cloud_step/)
+fixed_at: "2026-12-09T18:00:00+01:00"
+hypothesis: >-
+  With the same local model (qwen3.5:9b) and the same time per task, a coding turn that may hand its last steps to a
+  cloud model when the local models are stuck resolves more of the six v2 tasks below than local only, at a cost per
+  resolved task the owner accepts.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: cost, direction: lower}                  # the cloud spend of the task (data/cloud_spend.json; 0 locally)
+  - {name: cloud_used, direction: lower}            # tasks whose turn reached the cloud (the badge's state used)
+  - {name: seconds, direction: lower}               # wall time of the task (secondary)
+conditions: [local_only, local_then_cloud]
+baseline: local_only
+sample:
+  n: 6
+  rationale: >-
+    about one hour: 6 tasks x 2 arms x at most 300 s each (--timeout 300) = 60 minutes at worst. The two hard v2
+    tasks and the first four medium Python ones in id order (the cloud step only fires on a stuck turn, so the set
+    leans to tasks the local model may not finish). Six pairs cannot show a significant difference: the result is
+    descriptive (resolved counts with their discordant pairs, the cost per task and per rescued task), never a claim.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds:
+  max_spend: 5.0                     # the run's whole cloud spend (agent.cloud_daily_budget of the staging copy)
+  min_rescued: 1                     # promising: at least one task resolved only with the cloud step ...
+  max_lost: 0                        # ... and none resolved locally but lost with it
+sets:
+  test: "bench/suite_v2 tasks 16_perf_moving_median, 17_monorepo_geo_units, 02_report_dates, 03_inventory_reservations,
+    04_library_late_fees, 05_agenda_tags (hidden tests outside the working copy)"
+  tuning: "bench/suite_v2 (CarlEgid's development set: a gain here is a gain on its own development set)"
+frozen:
+  model: qwen3.5:9b
+  cloud_model: "chosen by the owner before the run (the last entry of agent.escalation_models, e.g.
+    <model>@anthropic or <model>@<endpoint>), with its price declared in agent.cloud_prices"
+  command: >-
+    python scripts/bench/run_coding_bench.py --suite v2 --model qwen3.5:9b --timeout 300 16 17 02 03 04 05
+    --engine STAGING_URL --results-dir DIR --label ARM, once per arm, the arms alternating (local_only first)
+  arms:
+    local_only: "agent.escalation_cloud: off (everything else as the cloud arm)"
+    local_then_cloud: >-
+      agent.escalation_cloud: on; agent.escalation_models ending with the cloud model; agent.cloud_approval: auto
+      (no dialog in a bench; still shown on cards and logged); agent.cloud_daily_budget: thresholds.max_spend;
+      agent.cloud_max_steps: 12; agent.never_leaves: false
+  guards: >-
+    the shared GPU lock and the staging lock for the whole run; the staging copy's data folder empty at the start
+    (so data/cloud_spend.json holds this run only); the run stops at once if the spend reaches max_spend

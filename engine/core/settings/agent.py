@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.core.settings.agent_background import BackgroundWorkSettings
+from engine.core.settings.agent_cloud import CloudStepSettings
 from engine.core.settings.agent_coding import CodingReviewSettings
 from engine.core.settings.agent_conversation import ConversationContinuitySettings
 from engine.core.settings.agent_delegation import DelegationSettings
@@ -20,7 +21,7 @@ from engine.core.settings.agent_tool_runs import ToolRunSettings
 @dataclass
 class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, PermissionRuleSettings,
                     BackgroundWorkSettings, ToolRunSettings, ForgeBotSettings, ToolDialectSettings, DelegationSettings,
-                    ProgramRequestSettings):
+                    ProgramRequestSettings, CloudStepSettings):
     max_steps: int = 15
     # D85: the stable system prompt is a per-chat snapshot; memory index / language / complex-task / project-notes
     # changes go in the turn note (engine/agents/prompts/prompt_snapshot.py). False = rebuilt every turn (old behaviour)

@@ -32,6 +32,8 @@ class ProjectBody(BaseModel):
     # Permission preset (engine/agents/tool_choice/toolbox.py PRESETS, "" = none) and toolbox {"allow": [groups], "deny": [groups]}
     tool_preset: str | None = None
     toolbox: dict | None = None
+    # "Never leaves this computer" (engine/security/privacy/never_leaves.py): no cloud step, expert call or remote model
+    never_leaves: bool | None = None
 
 
 def _tool_preset(body: ProjectBody) -> str | None:
@@ -109,7 +111,7 @@ def _validated_fields(body: ProjectBody, access: Access, services: ToolCatalogue
     """Every optional field of the body, validated (HTTP 400 / 403 otherwise); None = not sent, left unchanged."""
     return {"folder": _check_computer_folders(body, access), "hooks": _hooks_json(body, access),
             "verification_level": _verification_level(body), "tool_preset": _tool_preset(body),
-            "toolbox": _toolbox_json(body, services, (project or {}).get("toolbox"))}
+            "toolbox": _toolbox_json(body, services, (project or {}).get("toolbox")), "never_leaves": body.never_leaves}
 
 
 def _owned(services: ConversationStorage, project_id: str, user_id: str | None) -> dict:

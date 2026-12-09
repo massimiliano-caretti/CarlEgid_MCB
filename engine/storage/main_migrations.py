@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 import sqlite3
 
+from engine.storage.main_migrations_more import MORE_STEPS
 from engine.storage.migrations import Step, add_columns
 
 # Values that earlier versions stored in Italian and the English values that replaced them:
@@ -185,7 +186,6 @@ def remote_workspace(connection: sqlite3.Connection) -> None:
     """Version 8: the chat's remote SSH workspace (engine/coding/remote/binding.py), JSON {url, bound_at} (NULL =
     the chat works on this computer)."""
     add_columns(connection, {"conversations": [("remote_workspace", "TEXT")]})
-
 
 
 def participants(connection: sqlite3.Connection) -> None:
@@ -596,4 +596,4 @@ MAIN_STEPS = (
     Step(32, "users.disabled + scim_links: SCIM provisioning by the identity provider (FEAT-20)", scim_provisioning),
     Step(33, "agent_run_stats: one row per delegated run, the sub-agents' telemetry (MCP plan block D)", agent_run_stats),
     Step(34, "team_channel_files: the files attached to the team channels' messages (FEAT-18)", team_channel_files),
-)
+) + MORE_STEPS

@@ -16,6 +16,7 @@ import { renderProjectMemory } from "./project_memory.js";
 import { projectHooksFields } from "./project_hooks_settings.js";
 import { projectToolboxFields } from "./project_toolbox.js";
 import { verificationLevelField } from "./verification_card.js";
+import { neverLeavesField } from "./cloud_step_settings.js";
 import { showToast } from "./toast.js";
 
 const FOLDER_ICON = '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
@@ -165,6 +166,9 @@ export class ProjectsBar {
     // Verification of the coding turns of this project (overrides the choice in Settings > Programming)
     const verification = verificationLevelField(project?.verification_level || "", { inherit: true });
     body.append(verification.element);
+    // "Never leaves this computer": no cloud step, expert call or remote model for its chats (PC-2.1)
+    const local = neverLeavesField(project);
+    body.append(local.element);
     // Permission preset and allowed / forbidden tool groups of the project (engine/agents/tool_choice/toolbox.py)
     const toolbox = projectToolboxFields(this.client, project);
     body.append(toolbox.element);
@@ -191,6 +195,7 @@ export class ProjectsBar {
         const fields = { name: name.value.trim(), instructions: instructions.value, knowledge_path: folder.value.trim() || null };
         if (hooks) fields.hooks = hooks.value();
         fields.verification_level = verification.value();
+        fields.never_leaves = local.value();
         const permissions = toolbox.value();
         if (permissions) Object.assign(fields, permissions);
         if (!fields.name) return showToast(t("A name is needed"), { error: true });

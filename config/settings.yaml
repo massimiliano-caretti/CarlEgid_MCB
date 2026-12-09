@@ -796,6 +796,26 @@ agent:
   escalation_allow_offload: true       # the bigger model may run partly on the CPU (slower) when it does not fit the GPU
   escalation_carry_over: true          # a chat handed to a bigger model starts its next coding turns on it (3 h);
                                        # false = every turn starts again on the chosen model
+  escalation_cloud: "off"              # off | on: the LAST entry of escalation_models may be a remote model
+                                       # "<model>@<provider>" (e.g. claude-sonnet-4-5@anthropic with Settings > Models >
+                                       # Remote providers, or gpt-4.1@openai with an own endpoint named openai), its key
+                                       # in data/secrets/ or the environment, never here. Reached only after every local
+                                       # step failed or is stuck, never first; owner's turns only; what is sent is
+                                       # shown on a card, masked and logged in data/expert_calls.jsonl
+  cloud_approval: ask                  # ask = the dialog with what would be sent before the hand-over | auto (a chat
+                                       # that read health / legal / financial files always asks)
+  cloud_max_steps: 12                  # steps the remote model may take in one turn; then the local model goes on
+  cloud_daily_budget: 0                # spend per day in cloud_currency (counted from the provider's usage, kept in
+                                       # data/cloud_spend.json); 0 = no budget set: the cloud step never runs.
+                                       # Today's spend: Settings > Programming, GET /api/system/cloud-step,
+                                       # `carlegid monitor`
+  cloud_currency: USD                  # the currency of the budget and of cloud_prices
+  cloud_prices: {}                     # {"<model>@<provider>" or a pattern: [input, output]} per million tokens in
+                                       # cloud_currency. Empty on purpose: no price is ever guessed, and a model without
+                                       # a price is never called. With USD, integrations.usage_prices.models counts too
+  never_leaves: false                  # true = nothing of any chat leaves this computer: it wins over the cloud step,
+                                       # expert calls and their roles, remote models. Per project: the project dialog,
+                                       # or `never_leaves: true` in the front matter of the project's CarlEgid.md
   team_max_parts: 3                    # team_task: implementers with separate file ownership at most
   team_review_steps: 8                 # team_task: steps of the independent reviewer
   trace_max_chars: 6000                # trace_execution: output cap (also <= max_tool_output_chars and ~half the context)

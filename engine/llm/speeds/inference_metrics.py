@@ -203,7 +203,10 @@ class Call:
                 "acceptance": _round(accepted / drafted if drafted and accepted is not None else None, 4),
                 "drafter": str(final.get("speculation") or "") or None,
                 "context": self.context or None,
-                "context_fill": _round(used / self.context if self.context and used else None, 4)}
+                "context_fill": _round(used / self.context if self.context and used else None, 4),
+                # left this computer (a remote endpoint); the coding turn's cloud step adds its cost (PC-2.1)
+                "remote": bool(final.get("remote")), "cost": final.get("cloud_cost"),
+                "currency": str(final.get("cloud_currency") or "") or None}
 
 
 def _count(value: Any, zero: bool = False) -> int | None:

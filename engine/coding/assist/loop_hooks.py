@@ -250,6 +250,8 @@ async def after_step(loop: "AgentLoop", turn: "ModelTurn", options: dict, step: 
     try:
         _maybe_recap(loop, session, turn, options, step)
         await _maybe_escalate(loop, session)
+        from engine.agents.strategy.cloud_step.step import after_step as cloud_step
+        await cloud_step(loop, session)                 # PC-2.1: the last step, a remote model (off by default)
     except Exception as exc:
         logger.warning("Assist step hook failed: %s", exc, exc_info=True)
 

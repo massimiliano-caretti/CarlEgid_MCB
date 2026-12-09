@@ -132,8 +132,40 @@ By default the models run locally and the data stay in `data/`. These are the ex
 | Hugging Face search and downloads | only on the Model Hub page or a confirmed download | owner action |
 | update check (GitHub) | when you press "Check for updates"; daily only with `updates.notify: true` | `updates.notify` |
 | remote / cloud models | only when the owner enables and picks one | `remote_models.*` (off) |
+| the cloud step of a stuck coding turn | only after the local models failed, within a daily budget | `agent.escalation_cloud` (off) |
 | e-mail, calendar (CalDAV), chat channels, push notifications, connectors | only when configured | their sections (empty by default) |
 | telemetry (OpenTelemetry, Prometheus) | only when enabled; never the message text | `telemetry.enabled` (off) |
+
+`agent.never_leaves: true` wins over every row about models: no cloud step, expert call, remote role or remote model
+for any chat. A project can say the same for its own chats (the project dialog's "Never leaves this computer", or
+`never_leaves: true` in the front matter of its `CarlEgid.md`); the turn says why when it skips one. A chat that read
+health, legal or financial files always asks before anything leaves, and its personal identifiers are masked.
+
+### The cloud step (local -> cloud escalation)
+
+A coding turn that gets stuck climbs `agent.escalation_models`: a bigger local model first, then, only when the local
+steps are done and the turn is stuck again, the LAST entry when it names a remote model (`<model>@<endpoint>`, an
+endpoint of `remote_models` or a provider switched on in Settings > Models). The rest of the turn runs there, then
+back to the local model after `agent.cloud_max_steps` steps or when the budget is used up. Off by default; it needs
+all of these, in `config/settings.local.yaml`:
+
+```yaml
+agent:
+  escalation_cloud: on
+  escalation_models: [qwen3-coder:30b, claude-sonnet-4-5@anthropic]   # the last one: the cloud step
+  cloud_daily_budget: 2.00            # per day, in cloud_currency; 0 = never sent
+  cloud_currency: USD                 # the owner's currency (prices and budget in it)
+  cloud_prices:                       # per million tokens [input, output]: declared, never guessed
+    "claude-sonnet-4-5@anthropic": [3.0, 15.0]
+  cloud_approval: ask                 # ask (default): a dialog with what would be sent; auto: no dialog
+```
+
+The key stays in the secret store or in an environment variable (`CARLEGID_REMOTE_MODEL_<NAME>_KEY`), never in a
+settings file. Before each request: the owner's turn only, never-leaves, health data under `medimaging.remote_calls:
+refuse`, a declared price, a budget, today's spend under it, then the approval. Every request is masked (secrets, the
+home folder, and a confidential chat's identifiers), shown on a card, logged in `data/expert_calls.jsonl`, and its
+reported tokens priced into `data/cloud_spend.json`. The answer shows a badge (model, why, tokens, cost); Settings >
+Programming, `GET /api/system/cloud-step` and `carlegid monitor` show today's spend against the budget.
 
 ## Updates
 

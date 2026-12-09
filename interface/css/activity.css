@@ -70,3 +70,62 @@
 @media (prefers-reduced-motion: reduce) {
   .activity-spinner { animation: none; }
 }
+
+/* ---------------------------------------------------------------- the cloud step (components/cloud_badge.js, PC-2.1)
+   The answer's badge: the most important fact first (the cloud was used, or why it was skipped), in words and icons;
+   the accent hue for "used", the plain surface for "skipped"; today's spend as a bar that turns amber then red near
+   the budget (always with its words). A short glow when it appears: none under reduced motion (here, and the app's
+   own setting in appearance.css). Settings > Programming's section uses the same pieces. */
+.cloud-badge {
+  display: grid; gap: 4px; margin: 0 0 10px; padding: 10px 14px; font-size: 13px; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg-elevated);
+  box-shadow: var(--shadow-sm); animation: cloud-badge-in .7s cubic-bezier(.2, .7, .2, 1) both;
+}
+.cloud-badge.state-skipped { border-color: var(--border); background: var(--bg-elevated); }
+.cloud-badge-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.cloud-badge-icon { font-size: 15px; line-height: 1; }
+.cloud-badge-title { font-weight: 600; }
+.cloud-badge-model {
+  padding: 1px 6px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px;
+  color: var(--text-soft); background: var(--bg-code);
+}
+.cloud-badge-cost {
+  margin-left: auto; padding: 1px 9px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--on-accent); background: var(--accent);
+}
+.cloud-card .cloud-badge-cost { margin-left: 6px; }
+.cloud-badge-line { line-height: 1.45; }
+.cloud-badge-line.muted { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cloud-meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted);
+  font-variant-numeric: tabular-nums; }
+.cloud-meter-bar { position: relative; flex: 0 0 120px; height: 6px; overflow: hidden; border-radius: 999px;
+  background: var(--border-soft); }
+.cloud-meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--success);
+  transition: width .4s ease; }
+.cloud-meter-bar[data-level="mid"] .cloud-meter-fill { background: var(--warning); }
+.cloud-meter-bar[data-level="high"] .cloud-meter-fill { background: var(--danger); }
+.cloud-settings { display: grid; gap: 6px; margin: 6px 0 14px; }
+.cloud-settings-state {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; font-weight: 600;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated);
+}
+.cloud-settings-state.state-ready { border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg-elevated); }
+.cloud-settings-row { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; }
+.cloud-settings-row > .muted { min-width: 190px; }
+.cloud-days { display: flex; align-items: flex-end; gap: 4px; height: 36px; margin: 4px 0 0; padding: 0;
+  list-style: none; }
+.cloud-day { display: flex; align-items: flex-end; width: 14px; height: 100%; }
+.cloud-day-bar { width: 100%; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .75; }
+
+@keyframes cloud-badge-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  55% { box-shadow: 0 0 0 6px var(--accent-soft); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud-badge { animation: none; }
+  .cloud-meter-fill { transition: none; }
+}
