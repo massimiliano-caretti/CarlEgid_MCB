@@ -134,12 +134,14 @@ async def forget_chat(services: ChatRemoval, conversation_id: str) -> None:
     from engine.coding import language_packs
     from engine.domains.computing.julia.session import manager as julia_sessions
     from engine.integrations.editor_review import forget_conversation
+    from engine.sandbox.session import lifecycle as session_containers
     from engine.storage.temporary_chat import chat_folder
 
     await services.kernels.reset(conversation_id)
     await julia_sessions().reset(conversation_id)                  # the chat's persistent Julia session
     language_packs.forget(conversation_id)
     await services.shells.close_conversation(conversation_id)       # its background tasks stop: none wakes it
+    await session_containers.close_conversation(conversation_id)    # its session container stops (PC-3.1)
     services.background_tasks.forget(conversation_id)
     await services.browsers.close_conversation(conversation_id)
     services.files.delete_conversation_files(conversation_id)

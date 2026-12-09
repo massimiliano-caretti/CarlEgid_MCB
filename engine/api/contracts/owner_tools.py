@@ -158,6 +158,7 @@ class LiveMonitor(Contract):
     jobs: list[dict[str, Any]] | None
     calibration: dict[str, Any] | None
     cloud: dict[str, Any] | None = None      # the cloud step's spend today (None while it is off, PC-2.1)
+    containers: dict[str, Any] | None = None  # the session containers running (None while off and none, PC-3.1)
 
 
 class LiveMetrics(Contract):
@@ -288,6 +289,20 @@ class CloudStepState(Contract):
     today: dict[str, Any]                    # date, spent, left, calls, turns, input/output tokens, estimated_calls
     price: dict[str, Any] | None             # {input, output, per}: None = no price declared (never guessed)
     recent: list[dict[str, Any]]             # the last days: date, spent, currency, calls
+
+
+class SessionContainerState(Contract):
+    """GET /api/system/session-container (engine/sandbox/session/report.py): the session container's setting, the
+    container runtime found, each open project's image (where it is declared, present or missing, how to get it) and
+    the containers running now."""
+
+    on: bool                                 # sandbox.session_container
+    idle_s: int
+    setup_timeout_s: int
+    runtime: dict[str, Any]                  # name (podman | docker | ""), path, rootless (None = unknown)
+    default_image: str                       # agent.sandbox_container_image
+    projects: list[dict[str, Any]]           # name, path, image, source, file, present, size_mb, get, error, refused...
+    running: list[dict[str, Any]]            # name, runtime, image, project, network, busy, runs, uptime_s, idle_s
 
 
 class UpdateCheck(Contract):

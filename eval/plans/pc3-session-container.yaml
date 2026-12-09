@@ -1,0 +1,59 @@
+# PC-3.1 of docs/PLAN_PREFERRED_CHOICE.md (owner, 2026-12-09): one container per coding session against bubblewrap.
+# WRITTEN 2026-12-09, BEFORE any run. NOT RUN: it needs a container image on this computer that CarlEgid never
+# downloads or builds by itself. None of the images present today fits (open-webui, openhands agent-canvas,
+# pgvector: not for this). The owner, once, if he agrees:
+#   podman pull docker.io/library/python:3.12-slim          # about 43 MB compressed; Python (PSF licence) on Debian
+#                                                            # (the Debian packages' free licences: GPL, LGPL, MIT...)
+#   printf 'FROM docker.io/library/python:3.12-slim\nRUN pip install --no-cache-dir pytest==8.3.4\n' \
+#     | podman build -t localhost/carlegid-bench-python:3.12 -f - .  # adds pytest (MIT, about 1.5 MB from PyPI)
+# The feature's own tests never ran a container: they use a fake podman on PATH that records the command lines.
+# Harness: scripts/bench/run_coding_bench.py (v2 suite) against a staging copy (scripts/dev/staging.py), once per arm;
+# the arms differ only in config/settings.local.yaml of the staging copy (frozen.arms below).
+# A pilot, sized to about one hour: it says whether the session container keeps the pass rate of bubblewrap and what
+# it does to the turn time (the first command pays the container's start, later ones reuse it).
+id: pc3-session-container
+item: PC-3.1 (docs/PLAN_PREFERRED_CHOICE.md; the session container, engine/sandbox/session/)
+fixed_at: "2026-12-09T21:00:00+01:00"
+hypothesis: >-
+  With the same model and the same time per task, running a coding session's commands in one container kept for the
+  session (sandbox.session_container: on) resolves as many of the six v2 tasks below as bubblewrap, and its turns are
+  not slower by more than thresholds.max_slowdown.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task's turn
+  - {name: container_runs, direction: higher}       # the share of the turn's commands that ran in the container
+  - {name: start_s, direction: lower}               # the container's start and setup (the run log / tool cards)
+conditions: [bubblewrap, session_container]
+baseline: bubblewrap
+sample:
+  n: 6
+  rationale: >-
+    about one hour: 6 tasks x 2 arms x at most 300 s each (--timeout 300) = 60 minutes at worst. Six Python tasks of
+    the v2 suite whose checks need only Python and pytest (the image holds nothing else), easy and medium, in id
+    order with the first failing-test task. Six pairs cannot show a significant difference: the result is
+    descriptive (resolved counts with their discordant pairs, the median paired time difference), never a claim.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds:
+  max_lost: 0                        # no task resolved under bubblewrap and lost in the container
+  max_slowdown: 0.15                 # the median paired turn time at most 15 % slower
+  min_container_runs: 0.8            # at least 80 % of the container arm's commands ran in the container
+sets:
+  test: "bench/suite_v2 tasks 01_invoice_rounding, 02_report_dates, 03_inventory_reservations, 04_library_late_fees,
+    05_agenda_tags, 11_failing_test_slug (hidden tests outside the working copy)"
+  tuning: "bench/suite_v2 (CarlEgid's development set: a gain here is a gain on its own development set)"
+frozen:
+  model: qwen3.5:9b
+  image: "localhost/carlegid-bench-python:3.12 (built by the owner from docker.io/library/python:3.12-slim and
+    pytest 8.3.4, the commands above); its digest recorded with the result"
+  command: >-
+    python scripts/bench/run_coding_bench.py --suite v2 --model qwen3.5:9b --timeout 300 01 02 03 04 05 11
+    --engine STAGING_URL --results-dir DIR --label ARM, once per arm, the arms alternating (bubblewrap first)
+  arms:
+    bubblewrap: "sandbox.session_container: off (everything else as the container arm)"
+    session_container: >-
+      sandbox.session_container: on; sandbox.container_idle_s: 900; agent.sandbox_container_image:
+      localhost/carlegid-bench-python:3.12; agent.sandbox_container_engine: podman
+  guards: >-
+    the shared GPU lock and the staging lock for the whole run; no image is pulled or built during the run (both
+    exist before it); after the run, `podman ps -a --filter label=carlegid.sandbox=1` lists no container of the
+    staging copy (none left running)

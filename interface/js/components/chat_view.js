@@ -294,6 +294,9 @@ export class ChatView {
         };
         owner.setToolResult(result);
         showArtifactCard(owner, result);                // artifact_publish: "Open the artifact"
+        if (result.attachments?.some((file) => file?.kind === "sandbox")) {   // which sandbox ran it (PC-3.1)
+          import("./sandbox_badge.js").then((m) => m.showSandboxBadge(owner, result)).catch(() => {});
+        }
         (message.attachments || []).forEach((file) => showArtifactAttachment(owner, file));   // ... from its card
       }
     }

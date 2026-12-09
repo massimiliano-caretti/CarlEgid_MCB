@@ -136,6 +136,10 @@ export class ChatEventMethods {
       case "tool_result":
         this.ensureLiveTurn().setToolResult(event);
         showArtifactCard(this.liveTurn, event, { live: true });   // artifact_publish: the card, the panel opens
+        if (event.attachments?.some((file) => file?.kind === "sandbox")) {     // which sandbox ran it (PC-3.1)
+          const turn = this.liveTurn;
+          import("./components/sandbox_badge.js").then((m) => m.showSandboxBadge(turn, event)).catch(() => {});
+        }
         if (event.blocked === "plan_mode") offerPlanExit(this, this.liveTurn);   // "Plan first" refused a change
         break;
       case "preview":

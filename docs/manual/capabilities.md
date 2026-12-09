@@ -29,7 +29,9 @@ carlegid review --project ~/code/myapp          # the uncommitted changes review
 The project folder becomes the root of paths, searches and tests. Tools: `edit_file` / `multi_edit` (only what was
 read can be edited), `search_code`, `find_files`, `file_outline`, `code_navigation`, `run_tests`, `shell_session`,
 `undo_changes`. Commands and scripts run in a sandbox (bubblewrap, or a Podman / Docker container): writes only in the
-project and the chat's folder, network off unless a command asks with a reason. Every turn is a restore point.
+project and the chat's folder, network off unless a command asks with a reason; optionally one container kept for
+the whole session (`sandbox.session_container`, off by default: [configuration](configuration.md)). Every turn is a
+restore point.
 Benchmarks: `python scripts/bench/run_coding_bench.py` (results are local; none is claimed yet). Code:
 `engine/coding/`, `engine/tools/code/`, `engine/sandbox/`.
 

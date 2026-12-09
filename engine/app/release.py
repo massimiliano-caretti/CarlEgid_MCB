@@ -54,6 +54,11 @@ def build_registry(services: IdleComponents) -> ReleaseRegistry:
 
         registry.register(Releasable("Remote SSH connections", "coding", lambda: ssh_pool().count(),
                                      _counted(lambda: ssh_pool().count(), lambda: ssh_pool().close_idle(0))))
+        if getattr(getattr(services.settings, "sandbox", None), "session_container", False):
+            from engine.sandbox.session import lifecycle as session_containers
+
+            registry.register(Releasable("Session containers", "coding", session_containers.count,
+                                         _counted(session_containers.count, session_containers.release_idle)))
     if "browser" in running:
         browsers = services.browsers
         registry.register(Releasable("Browser sessions", "browser", lambda: len(browsers.active()),

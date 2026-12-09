@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**186 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 33 waiting for its A/B, 1 waiting for its GPU run, 10 waiting for its live check.
+**187 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 10 waiting for its live check.
 
 ## server
 
@@ -273,6 +273,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `coding_harnesses.enabled` | `false` | off until the owner's check (engine/coding/harnesses; sandboxed and asked like run_shell) | not evaluated yet |  |  |
+
+## sandbox
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `sandbox.session_container` | `false` | true = a coding session's commands run in ONE Podman / Docker container kept for the session (started at its first command, reused by every turn, stopped when idle or when the chat goes); the image the project declares (.devcontainer/devcontainer.json "image", else .carlegid/sandbox.yaml, else agent.sandbox_container_image), ALREADY on this computer: never pulled or built by CarlEgid (a missing image: bubblewrap, and the turn says how to get it). Project and chat folder read-write, nothing else of HOME, network off unless a command asks; false = bubblewrap per run, as before | waiting for its A/B | eval/plans/pc3-session-container.yaml (NOT RUN: needs a local image, which CarlEgid never pulls or builds) | the plan's pilot on six Python v2 tasks loses no task against bubblewrap, keeps the median turn time within 15 % and runs at least 80 % of the commands in the container |
 
 ## agent_bridge
 

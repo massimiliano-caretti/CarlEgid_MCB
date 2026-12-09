@@ -489,7 +489,11 @@ computer and the switch of each: [configuration](docs/manual/configuration.md). 
   asks an explicit confirmation that no blanket approval covers (`safety.deletion_guard`).
 - **Sandbox.** Code written by the agent runs under bubblewrap (Linux): it reads, but writes only in the project and
   the chat's folder; network off unless a command asks with a reason. Without bubblewrap, a Podman / Docker container
-  when its image is present; otherwise the first command of a project asks.
+  when its image is present; otherwise the first command of a project asks. With `sandbox.session_container` (off by
+  default), a coding session's commands run in one container kept for the session, from the image the project
+  declares (`.devcontainer/devcontainer.json` or `.carlegid/sandbox.yaml`): only the project and the chat's folder
+  mounted, no network, your own user, stopped when idle; CarlEgid never pulls or builds its image
+  ([manual](docs/manual/configuration.md#the-sandbox-one-container-per-coding-session)).
 - **Network.** The engine listens on 127.0.0.1. LAN access is off by default; with it, other devices need an account,
   get no access to the computer, and Internet addresses are refused.
 - **Content from outside** (web pages, documents, MCP results) is treated as untrusted: after it, sensitive actions

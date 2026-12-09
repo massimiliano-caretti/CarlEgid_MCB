@@ -8,12 +8,14 @@
  *                    totals saved across restarts
  *   buildMachine()   each GPU card of every vendor (use, VRAM or shared memory, temperature, power, clocks), who
  *                    holds the GPU, the resident models
- *                    (CarlEgid's or another program's), CPU, RAM, CarlEgid's processes and the jobs running
+ *                    (CarlEgid's or another program's), CPU, RAM, CarlEgid's processes, the jobs running and the
+ *                    coding sessions' containers (metrics_containers.js)
  */
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { meter, ring, sparkline } from "./metrics_charts.js";
+import { containersLine } from "./metrics_containers.js";
 import { count, duration, explain, judge, known, megabytes, number, rate, share } from "./metrics_format.js";
 import { badge, engineName, group, table, tile, tokensLine } from "./metrics_view.js";
 
@@ -195,11 +197,12 @@ export function buildMachine() {
       number: true },
   ], { caption: t("CarlEgid's largest processes"), empty: t("unknown") });
   const jobs = el("ul.metrics-jobs", { "aria-label": t("Jobs running") });
+  const containers = containersLine();               // the coding sessions' containers (PC-3.1)
   const node = group("metrics-machine", t("Machine"), t("This computer now: GPU, processor, memory and who uses them."),
     [cards, noGpu, el("h3.metrics-subtitle", { text: t("Who holds the GPU") }), holders,
       el("h3.metrics-subtitle", { text: t("Models loaded now") }), resident.node,
       el("div.metrics-tiles", {}, [cpu.node, ram.node, own.node]), top.node,
-      el("h3.metrics-subtitle", { text: t("Jobs running") }), jobs]);
+      el("h3.metrics-subtitle", { text: t("Jobs running") }), jobs, containers.node]);
 
   /** @param {any} snap @param {{history: (name: string) => any}} page */
   function update(snap, page) {
@@ -240,6 +243,7 @@ export function buildMachine() {
     ...(calibration ? [el("li", {}, [el("strong", { text: t("Engine calibration") }),
       ` · ${[calibration.model, calibration.engine].filter(Boolean).join(" · ")}`])] : []),
     ...(running.length || calibration ? [] : [el("li.metrics-empty", { text: t("No job running.") })]));
+    containers.update(monitor.containers || null);
   }
   return { node, update };
 }

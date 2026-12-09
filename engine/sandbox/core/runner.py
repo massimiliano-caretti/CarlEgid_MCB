@@ -47,6 +47,7 @@ class SandboxRun:
     dependency_changes: list[str] = field(default_factory=list)
     seconds: float = 0.0
     deletion_note: str = ""                 # what the deletion snapshot put back (security/deletion_runtime.py)
+    session_text: str | None = field(default=None, repr=False)     # the session container's note, made once
 
     def note(self) -> str:
         """Short line for the model (only when something is worth saying)."""
@@ -63,11 +64,17 @@ class SandboxRun:
             from engine.sandbox.core.plan import NET_BLOCKED_NOTE, NET_BLOCKED_REASON
             # the WEB button is red: say so (network=true cannot open it), not the sandbox's own default
             parts.append(NET_BLOCKED_NOTE if self.plan.network_reason == NET_BLOCKED_REASON else NETWORK_OFF_NOTE)
+        if self.session_text is None:               # once per chat: why the session container was not used
+            self.session_text = ""
+            if getattr(self.plan, "session", None) is not None:
+                from engine.sandbox.session.report import session_note
+                self.session_text = session_note(self.plan)
+        notes = "\n".join(text for text in (self.session_text, self.deletion_note) if text)
         if not parts:
-            return self.deletion_note
+            return notes
         network = f"network {self.plan.network_label}"
         text = f"[sandbox {self.plan.profile}, {network}: " + " | ".join(parts) + "]"
-        return f"{text}\n{self.deletion_note}" if self.deletion_note else text
+        return f"{text}\n{notes}" if notes else text
 
 
 def record_run(workspace: Path | None, entry: dict[str, Any]) -> None:
@@ -92,8 +99,6 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
     Runs a command (argv, or a bash line when `command` is a string) under the plan; classifies the exit,
     detects the dependency changes of `dependency_root` and logs the run. on_output sees the output as it comes.
     """
-    from engine.sandbox.core.process import run_process
-
     if plan.refusal:
         # The chosen container backend is not ready: nothing runs, the model gets what to tell the user
         record_run(workspace, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label[:200], **plan.describe(),
@@ -115,37 +120,17 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
             from engine.security.guards.deletion_runtime import runs_git
             net.git_command = runs_git(command)
     started = time.monotonic()
-    if isinstance(command, str):
-        wrapped = plan.wrap_shell(command)
-        shell = isinstance(wrapped, str)
-    else:
-        wrapped, shell = plan.wrap(command), False
-    run_id = ""
-    if plan.container_engine and not shell:
-        # Container backend: this run's own carlegid.run label (removed by it after a timeout or a Stop) and the
-        # caller's variables passed into the container (the engine's client never forwards its environment)
-        from engine.sandbox.core.container import new_run_id, with_run
-
-        run_id = new_run_id()
-        wrapped = with_run(wrapped, plan.container_engine, run_id, extra_env)
     # Stopped (the user cancelled the turn) or failed to start: the deletion snapshot is still settled (net_guard), so
     # what the command deleted without consent is put back and the snapshot does not stay registered for ever
     from engine.security.guards.deletion_runtime import net_guard
     async with net_guard(net):
-        try:
-            live = {"on_output": on_output} if on_output is not None else {}
-            code, output = await run_process(wrapped, cwd, timeout_s, shell=shell, extra_env=extra_env,
-                                             base_env=plan.environment(), **live)
-        except BaseException:
-            if run_id:                              # Stop / failure: the container never outlives its run
-                from engine.sandbox.core.container import remove_containers
-                await asyncio.shield(asyncio.to_thread(remove_containers, plan.container_engine, run_id))
-            raise
-    if run_id and code == -1 and output.startswith("Timed out"):
-        # Killing the engine's client does not stop the container: remove it by its label
-        from engine.sandbox.core.container import remove_containers
-        removed = await asyncio.to_thread(remove_containers, plan.container_engine, run_id)
-        logger.info("Container sandbox: run %s timed out, %d container(s) removed", run_id, removed)
+        done = None
+        if getattr(plan, "session", None) is not None:  # the chat's session container (sandbox.session_container)
+            from engine.sandbox.session.runs import run_in_session
+            done = await run_in_session(plan, command, cwd, timeout_s, extra_env, on_output)
+        code, output, run_id = done or await _run_plain(plan, command, cwd, timeout_s, extra_env, on_output)
+    from engine.sandbox.core.run_cards import note_run
+    note_run(plan)                                      # the tool card says which sandbox ran it
     seconds = time.monotonic() - started
     unit_result = await asyncio.to_thread(_unit_result, plan.unit) if plan.unit and code not in (0, 1) else ""
     if plan.unit:
@@ -161,6 +146,42 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
         **({"container_run": run_id} if run_id else {}),
     })
     return run
+
+
+async def _run_plain(plan: SandboxPlan, command: list[str] | str, cwd: Path, timeout_s: float,
+                     extra_env: dict[str, str] | None,
+                     on_output: Callable[[bytes], None] | None) -> tuple[int, str, str]:
+    """The command under the plan's own prefix (bubblewrap, a container of its own, limits): code, output, run id."""
+    from engine.sandbox.core.process import run_process
+
+    if isinstance(command, str):
+        wrapped = plan.wrap_shell(command)
+        shell = isinstance(wrapped, str)
+    else:
+        wrapped, shell = plan.wrap(command), False
+    run_id = ""
+    if plan.container_engine and not shell:
+        # Container backend: this run's own carlegid.run label (removed by it after a timeout or a Stop) and the
+        # caller's variables passed into the container (the engine's client never forwards its environment)
+        from engine.sandbox.core.container import new_run_id, with_run
+
+        run_id = new_run_id()
+        wrapped = with_run(wrapped, plan.container_engine, run_id, extra_env)
+    try:
+        live = {"on_output": on_output} if on_output is not None else {}
+        code, output = await run_process(wrapped, cwd, timeout_s, shell=shell, extra_env=extra_env,
+                                         base_env=plan.environment(), **live)
+    except BaseException:
+        if run_id:                                  # Stop / failure: the container never outlives its run
+            from engine.sandbox.core.container import remove_containers
+            await asyncio.shield(asyncio.to_thread(remove_containers, plan.container_engine, run_id))
+        raise
+    if run_id and code == -1 and output.startswith("Timed out"):
+        # Killing the engine's client does not stop the container: remove it by its label
+        from engine.sandbox.core.container import remove_containers
+        removed = await asyncio.to_thread(remove_containers, plan.container_engine, run_id)
+        logger.info("Container sandbox: run %s timed out, %d container(s) removed", run_id, removed)
+    return code, output, run_id
 
 
 # ---------------------------------------------------------------------------

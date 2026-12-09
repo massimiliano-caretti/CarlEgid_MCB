@@ -91,6 +91,7 @@ from engine.core.settings.models import (
 )
 from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
+from engine.core.settings.sandbox_section import SandboxSettings
 from engine.core.settings.agent_bridge import AgentBridgeSettings
 from engine.core.settings.safety import SafetySettings, ToolsSettings
 from engine.core.settings.science_engineering import (
@@ -348,6 +349,7 @@ def _construct_settings(raw: dict) -> Settings:
         loops=LoopSettings(**_section(raw, "loops")),
         remote_workspace=RemoteWorkspaceSettings(**_section(raw, "remote_workspace")),
         coding_harnesses=CodingHarnessesSettings(**_section(raw, "coding_harnesses")),
+        sandbox=SandboxSettings(**_section(raw, "sandbox")),
         agent_bridge=AgentBridgeSettings(**_section(raw, "agent_bridge")),
         writing=WritingSettings(**_section(raw, "writing")),
         cameras=CameraSettings(**_section(raw, "cameras")),

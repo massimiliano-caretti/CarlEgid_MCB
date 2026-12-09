@@ -21,6 +21,7 @@ import logging
 from typing import Any
 
 from engine.core.temporary_scope import running_tool
+from engine.sandbox.core.run_cards import attach_card, cards_on, collecting
 from engine.tools.framework.temporary_refusal import with_notes
 from engine.tools.framework.base import ERROR_EXECUTION, ToolResult
 
@@ -63,14 +64,16 @@ def ceiling_for(tool: Any, arguments: Any, agent: Any) -> float | None:
 
 
 async def bounded(loop: Any, tool: Any, call: dict) -> ToolResult:
-    agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
-    seconds = ceiling_for(tool, call.get("arguments"), agent)
-    with running_tool(tool.name) as notes:              # a temporary chat: its refused writes fail the tool
+    settings = getattr(getattr(loop, "_services", None), "settings", None)
+    seconds = ceiling_for(tool, call.get("arguments"), getattr(settings, "agent", None))
+    # a temporary chat: its refused writes fail the tool; `runs`: the sandboxes of its commands (the tool card's,
+    # while sandbox.session_container is on)
+    with running_tool(tool.name) as notes, collecting(cards_on(settings)) as runs:
         if seconds is None:
-            return with_notes(await tool.run(call["arguments"], loop._ctx), notes)
-        run = asyncio.ensure_future(tool.run(call["arguments"], loop._ctx))    # its context shares `notes`
+            return attach_card(with_notes(await tool.run(call["arguments"], loop._ctx), notes), runs)
+        run = asyncio.ensure_future(tool.run(call["arguments"], loop._ctx))    # its context shares `notes`, `runs`
     try:
-        return with_notes(await asyncio.wait_for(run, timeout=seconds), notes)
+        return attach_card(with_notes(await asyncio.wait_for(run, timeout=seconds), notes), runs)
     except asyncio.TimeoutError:
         logger.warning("Tool %s stopped at its %.0f s ceiling (agent.tool_call_ceiling_s)", tool.name, seconds)
         return ToolResult.failure(

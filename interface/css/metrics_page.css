@@ -256,6 +256,10 @@ body.metrics-page-open .metrics-page:not([hidden]) {
 .metrics-slot-name { font-weight: 600; }
 .metrics-slot-meta { color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; }
 .metrics-jobs li { font-size: 13px; color: var(--text-soft); }
+/* The coding sessions' containers (PC-3.1, metrics_containers.js): the jobs list's look, one icon per row */
+.metrics-containers-summary { margin: 0 0 8px; font-size: 13px; color: var(--text-soft);
+  font-variant-numeric: tabular-nums; }
+.metrics-container-icon { display: inline-block; min-width: 1.4em; }
 .metrics-holders { margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bg-elevated);
   border: 1px solid var(--border-soft); font-size: 13.5px; }
 .metrics-more { margin: 14px 0 6px; }
