@@ -51,7 +51,7 @@ both speed intervals already excluded a tie. Intervals are 98.33%.
 
 ## Measured and not adopted
 
-- The dequantisation cache, on by default, brought no measurable speed (1,863 against 1,861 tokens/s) and more than twice the memory: 5,182 MB in nvidia-smi against 2,322 MB with the cache off, also above Unsloth's 2,382 MB. Whether it stays on by default on 8 GB cards is the owner's decision. ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
+- The dequantisation cache, on by default, brought no measurable speed (1,863 against 1,861 tokens/s). By design it fills the video memory the training step leaves idle and gives it back when the room shrinks, so the run peaked at 5,182 MB in nvidia-smi against 2,322 MB with the cache off (Unsloth: 2,382 MB). Whether it stays on by default on 8 GB cards is the owner's decision. ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
 
 ## Notes on the 2026-12-09 runs
 
