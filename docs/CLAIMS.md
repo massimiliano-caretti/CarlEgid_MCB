@@ -23,12 +23,43 @@ experience_claims).
 
 ## Quality
 
-(no claim yet: the launch plan's experiments L1-L7 have not run)
+Documents with citations, against Open WebUI v0.14.0 (plan
+[l7-documents-v2](../eval/plans/l7-documents-v2.yaml), run 2026-12-09). Setup: 35 questions over 19 private files in
+three collections (4 questions have no answer in the files), the same answer model (qwen3.5:4b) and embedding
+model (bge-m3) on both sides, one RTX 3070 Laptop (8 GB). Correctness is decided by a judge (qwen3.5:9b) that agreed
+with 70 hand-labelled answers (kappa 1.0, which may mean the calibration set is easy). Intervals are 98.33%
+(three planned looks), paired by question; all 35 questions were asked.
+
+- Correct answers: CarlEgid 91.4%, Open WebUI 80.0%, a difference of +11.4 points (interval 0.0 to +25.7). This meets the plan's "at least as correct" bar (low end above -5 points). The gain itself is not established: the 4 questions only one system got right all went to CarlEgid, McNemar p = 0.125. ([result](../eval/results/l7-documents-v2/2026-12-09-pc12.json))
+- Citations: precision 96.3% against 95.1% (+1.2 points, interval -1.9 to +6.8, 27 questions), recall 95.2% against 87.1% (+8.1 points, interval -3.2 to +22.6, 31 questions): not significantly different. Every CarlEgid answer cited a file; 4 of Open WebUI's 35 cited none. ([result](../eval/results/l7-documents-v2/2026-12-09-pc12.json))
+- Against CarlEgid: Open WebUI's answers kept closer to the expected documents (faithfulness 0.917 against 0.849), and both systems got question 25 wrong. Neither system read the one scanned PDF without OCR: both indexed the other 18 files; CarlEgid marked the scan as needing OCR, Open WebUI reported a failure. ([result](../eval/results/l7-documents-v2/2026-12-09-pc12.json))
+
+The mean answer time (1.3 s for CarlEgid, 41.2 s for Open WebUI) is recorded in the result but not claimed: the gap
+was not investigated and is probably Open WebUI's extra query-generation call and model reloads on a shared Ollama.
 
 ## Speed
 
-(no claim yet)
+Fine-tuning against Unsloth (plan [t55-finetune-200](../eval/plans/t55-finetune-200.yaml), run 2026-12-09). Setup:
+QLoRA rank 16 on Qwen3-1.7B, 200 measured steps of the same token batches (1,024 x 2 tokens) for every engine, one
+RTX 3070 Laptop (8 GB). Unsloth ran as a black box in its own environment (transformers 5.5.4, peft 0.18.1;
+CarlEgid's: 5.15.0, 0.21.2). The plan allowed three passes; its stopping rule stopped it after the first, because
+both speed intervals already excluded a tie. Intervals are 98.33%.
+
+- Training speed: CarlEgid's engine as shipped trained 1,863 tokens/s, Unsloth 1,515 tokens/s on the same batches: a ratio of 1.23 (interval 1.19 to 1.27). CarlEgid's run had the lower GPU clock (1,410 MHz against 1,425), so the clock does not explain the gap. ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
+- Same loss: at steps 50, 100, 150 and 200 every engine's loss stays within about 0.003 of the others (3.209 CarlEgid, 3.208 Unsloth, 3.211 peft at step 200); CarlEgid's largest gap from the peft reference over all steps is 0.016 (0.017 with the cache off; Unsloth's 0.010), the bar is 0.05. ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
+- Memory: with its dequantisation cache off, CarlEgid trained at the same speed (1,861 tokens/s, ratio 1.23, interval 1.20 to 1.27) and peaked at 2,322 MB in nvidia-smi against Unsloth's 2,382 MB (torch: 1,746 against 1,828 MB). ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
 
 ## Measured and not adopted
 
-(none recorded in the ledger yet; the earlier measurements live in TODO.md until they are rerun under a plan)
+- The dequantisation cache, on by default, brought no measurable speed (1,863 against 1,861 tokens/s) and more than twice the memory: 5,182 MB in nvidia-smi against 2,322 MB with the cache off, also above Unsloth's 2,382 MB. Whether it stays on by default on 8 GB cards is the owner's decision. ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
+
+## Notes on the 2026-12-09 runs
+
+The three plans written that morning carry a `fixed_at` time later than the commit that added them (07:10, 07:40 and
+08:10, written ahead by mistake). `fixed_at` is part of each plan's fingerprint, so it cannot be corrected without
+breaking the link to the results. The git history is the record: t55-finetune-200 was committed at 06:16 and its run
+recorded at 06:27; l7-documents-v2 was committed at 06:25 and its run recorded at 06:57; ca0-reduced was committed at
+06:39, before its run started.
+
+The coding comparison against OpenHands (plan [ca0-reduced](../eval/plans/ca0-reduced.yaml)) is running; it is
+listed here when it is recorded, whatever it shows.

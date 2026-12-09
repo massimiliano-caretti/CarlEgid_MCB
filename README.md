@@ -13,6 +13,7 @@
 </p>
 
 <a href="#whats-new">What's new</a> ·
+<a href="#measured-so-far">Measured</a> ·
 <a href="#what-it-does">What it does</a> ·
 <a href="#quick-start">Quick start</a> ·
 <a href="#three-ways-in-one-engine">Library · MCP · Interface</a> ·
@@ -32,9 +33,10 @@ vLLM, colibrì or Strata, with the engine chosen per model; media models run in 
 terminal, from Python, from any MCP or OpenAI / Anthropic-compatible client, or from an optional web interface.
 
 This page says what CarlEgid does and how it is built, never how well it does it: a statement about quality or speed
-would have to be a line of [docs/CLAIMS.md](docs/CLAIMS.md) backed by a recorded result, and none has been recorded
-yet. Everything marked "implemented" below was checked against the code on 2026-12-07, and the parts added since
-then on the day they were added; the file that implements it is named next to it.
+would have to be a line of [docs/CLAIMS.md](docs/CLAIMS.md) backed by a recorded result; the first two are quoted
+under [Measured so far](#measured-so-far). Everything marked "implemented" below was checked against the code on
+2026-12-07, and the parts added since then on the day they were added; the file that implements it is named next
+to it.
 
 ## What's new
 
@@ -43,18 +45,30 @@ The last two updates, in short. Every change, with the steps to do by hand after
 
 | New | Where | In plain words |
 |---|---|---|
-| **Live metrics** | More > System > Live metrics | Every model call as it happens: how fast it writes, how long the first word takes, how much of the prompt came from the cache, how many drafted words were accepted. Below that, the machine (GPU, video memory, power, temperature, RAM) and every engine's state. Thresholds turn each figure green, amber or red, with the reason in words. |
+| **Live metrics** | More > System > Live metrics | Every model call as it happens: its writing speed, how long the first word takes, how much of the prompt came from the cache, how many drafted words were accepted. Below that, the machine (GPU, video memory, power, temperature, RAM) and every engine's state. Thresholds turn each figure green, amber or red, with the reason in words. |
 | **Prometheus and Grafana** | `telemetry.prometheus: true`, then [docs/monitoring/](docs/monitoring/) | `GET /metrics` publishes the same figures under vLLM's metric names, so existing vLLM dashboards work; a ready Grafana dashboard is included. |
 | **Terminal monitor** | `carlegid monitor` | The same live view in a terminal: speed, memory, running turns and the last API requests. `--once` and `--json` for scripts. |
 | **Engines, chosen per model** | Settings > Models and engines, and the chat bar's model menu | One row per task (chat, coding, vision, documents, voice, images...) with the model and the engine that runs it. Each model can run in Ollama, llama.cpp, vLLM, colibrì or Strata, or on Automatic. Off by default (`engines.selector`). |
-| **Engine calibration** | Settings > Models and engines | When the GPU has been free for 10 minutes, CarlEgid measures the engines that can serve the same model and proposes the faster one with the measured speeds. Nothing changes until you press Accept. |
+| **Engine calibration** | Settings > Models and engines | When the GPU has been free for 10 minutes, CarlEgid measures the engines that can serve the same model and proposes the one that wrote more words per second, with the measured speeds. Nothing changes until you press Accept. |
 | **Strata as an engine** | `remote_models.strata` | CarlEgid starts and stops a local `strata serve` like its own llama-server and counts its memory. Strata's packs (`.strata`) can be declared as another file of a model CarlEgid already has, so the calibration compares them. |
-| **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where it is at least 10% faster on this computer (`llamacpp.draft_rule`). |
+| **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where its measured gain on this computer reaches `llamacpp.draft_min_gain` (`0.10` by default). |
 | **Desktop icon** | `scripts/install/install_desktop.sh --desktop-icon` | An icon on the desktop that opens CarlEgid in a tab of your default browser, and starts it first if it is not running. |
 
 Why the drafter is kept per kind of request, and how the engines compared on one laptop, is in a dated research
 note, [docs/research/2026-12-09-strata-compared.md](docs/research/2026-12-09-strata-compared.md): notes from one
 computer, not claims.
+
+## Measured so far
+
+Recorded on 2026-12-09 on one RTX 3070 Laptop (8 GB), each under a plan committed before its run. Every figure with
+its interval, the setup, and what went against CarlEgid are in [docs/CLAIMS.md](docs/CLAIMS.md); this table only
+quotes it.
+
+| Compared with | Result | Source |
+|---|---|---|
+| **Unsloth**, fine-tuning (QLoRA rank 16, Qwen3-1.7B, 200 steps on the same batches) | 1,863 against 1,515 tokens/s, a ratio of 1.23 (interval 1.19 to 1.27), with the same loss. With its dequantisation cache off, CarlEgid kept that speed in 2,322 MB of video memory against Unsloth's 2,382 MB. | [docs/CLAIMS.md](docs/CLAIMS.md#speed) |
+| **Open WebUI v0.14.0**, documents with citations (35 questions, same answer and embedding models) | At least as correct: 91.4% against 80.0% by a calibrated judge; the gain itself is not established (interval 0.0 to +25.7 points). Citation precision and recall not significantly different. Open WebUI's answers kept closer to the expected documents. | [docs/CLAIMS.md](docs/CLAIMS.md#quality) |
+| **OpenHands**, coding agent (28 tasks, the same model) | Running; it will be listed in docs/CLAIMS.md whatever it shows. | [docs/CLAIMS.md](docs/CLAIMS.md) |
 
 ## What it does
 
@@ -481,9 +495,9 @@ These are defences, not guarantees: see [Disclaimers](#disclaimers).
 From [docs/OFF_FEATURES.md](docs/OFF_FEATURES.md), `eval/off_status.yaml` and the project's open work list, in plain
 words:
 
-- **Measurements.** No quality or speed result is published: the coding benchmark campaign (CarlEgid against a
-  minimal agent loop and against another open agent on the same model), the latency benchmark and the validation of
-  the model judges have not run. Until they do, [docs/CLAIMS.md](docs/CLAIMS.md) stays empty.
+- **Measurements.** Two results are recorded (fine-tuning, documents); the coding comparison against OpenHands is
+  running. The comparison against a minimal agent loop, the latency benchmark and the validation of the other model
+  judges have not run. What is measured is only what [docs/CLAIMS.md](docs/CLAIMS.md) lists.
 - **Switched-off functions.** 177 settings wait for an A/B test, a live check, a GPU run or a decision before they
   can be switched on.
 - **Live checks.** Several built parts are covered by automated tests but not yet tried end to end with real
