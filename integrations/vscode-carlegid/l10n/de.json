@@ -600,6 +600,8 @@
  "CarlEgid picks the engine": "CarlEgid wählt die Engine",
  "not available": "nicht verfügbar",
  "started when needed": "wird bei Bedarf gestartet",
+ "another file of the model": "eine andere Datei des Modells",
+ "The program that runs this model. One marked as another file of the model gives different answers, not only a different speed": "Das Programm, das dieses Modell ausführt. Eine als andere Datei des Modells markierte Engine gibt andere Antworten, nicht nur eine andere Geschwindigkeit",
  "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "Wählen Sie zuerst ein Modell: mit Automatisch wählt CarlEgid das Modell und seine Engine",
  "Only one engine can run {model}": "Nur eine Engine kann {model} ausführen",
  "The engine selector is off (Settings > Models and engines)": "Die Engine-Auswahl ist aus (Einstellungen > Modelle und Engines)",

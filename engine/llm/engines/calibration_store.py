@@ -8,15 +8,19 @@ The measurements of the engine calibration and the proposals made from them (blo
                                   "weights": {"path": "...", "size": 123},
                                   "twin": {"engine": "llamacpp", "target": "...", "file": "...", "quant": "Q4_K_M",
                                            "draft": "draft-mtp", "text_only": true, "path": "..."},   # optional
+                                  "pack": {"engine": "strata", "target": "...@strata", "file": "...", "pack": true,
+                                           "note": "...", "path": "..."},                             # optional
                                   "results": {"<engine>": {Result}}}},
-     "proposals": {"<id>": {Proposal, "twin": {...} when it proposes the twin}}}
+     "proposals": {"<id>": {Proposal, "twin": {...} when it proposes the twin, "pack": {...} the Strata pack}}}
 
 A group is one set of weights (identity.py: the same GGUF file) and the engines that serve it; a result is one engine's
 measure of it on this machine (machine key, engine build, when; time to first token, decode and prompt tokens per
 second, the cold load). Results are CarlEgid's own measurements: re-measured by themselves, never the user's data.
 A group with a "twin" (an optional key, since 2026-12-08) is an Ollama model whose llama.cpp member is another file of
 it that the owner declared (llamacpp.local_models.<name>.same_as): its key is "<blob key>+<twin key>", so the blob's
-own group keeps its own measures, and an older CarlEgid keeps "twin" as an unknown key.
+own group keeps its own measures, and an older CarlEgid keeps "twin" as an unknown key. A group with a "pack" (an
+optional key, since 2026-12-09) is a model whose Strata member is another file the owner declared
+(remote_models.strata.same_as, a Strata pack in another quantisation): its key ends in "+<pack key>", the same way.
 
 Versions (the file is read only when the selector is on; the previous CarlEgid never reads it):
   - no file, an unreadable file or not a mapping: no calibration (rewritten at the next measurement);
@@ -172,15 +176,18 @@ class CalibrationStore:
         return found
 
     def put_group(self, key: str, *, model: str, kind: str, today: str, members: dict[str, str],
-                  weights: dict[str, Any], twin: dict[str, Any] | None = None) -> bool:
-        """The group as found now (its results kept; "twin" only when llama.cpp's member is a twin)."""
+                  weights: dict[str, Any], twin: dict[str, Any] | None = None,
+                  pack: dict[str, Any] | None = None) -> bool:
+        """The group as found now (its results kept; "twin" only when llama.cpp's member is a twin, "pack" only when
+        Strata's member is another file the owner declared)."""
         def edit(data):
             group = data["groups"].setdefault(key, {"results": {}})
             group.update(model=model, kind=kind, today=today, members=dict(members), weights=dict(weights))
-            if twin:
-                group["twin"] = dict(twin)
-            else:
-                group.pop("twin", None)
+            for name, value in (("twin", twin), ("pack", pack)):
+                if value:
+                    group[name] = dict(value)
+                else:
+                    group.pop(name, None)
         return self._change(edit)
 
     def put_result(self, key: str, result: Result) -> bool:

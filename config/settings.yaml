@@ -243,12 +243,33 @@ remote_models:                         # OPTIONAL: your own OpenAI-compatible en
     model_path: ""                     # engine selector: the Hugging Face folder CarlEgid may start vLLM with
     model_id: ""                       # its --served-model-name ("" = the folder's name); start_command: the tested
                                        # `vllm serve` command of docs/CLIENTS.md ({model_path} {model_id} {host} {port})
+  strata:                              # OPTIONAL: a Strata server (`strata serve`) on THIS computer (docs/CLIENTS.md)
+    enabled: false                     # its models as "<model>@strata": never the router, never network users,
+                                       # nothing leaves this computer. Strata holds its own VRAM; a Strata CarlEgid
+                                       # started gives it back with POST /unload (the server keeps running)
+    url: http://127.0.0.1:8797/v1      # loopback only (another address is refused); its health: GET <server>/health
+    api_key_env: ""                    # the environment variable with Strata's key (e.g. STRATA_API_KEY); "" = none
+    context_window: 0                  # used when its model list reports none (Strata lists its context);
+                                       # 0 = ollama.num_ctx
+    timeout_s: 600                     # seconds between two streamed pieces (the first request loads the model)
+    vision: false                      # images sent to it (only for a run config with images on)
+    model_path: ""                     # engine selector: the run config CarlEgid may start Strata with, or a folder
+                                       # of them (`strata launch` writes strata-<model>.json into
+                                       # ~/.local/share/strata/install; with --model-path it reads your own GGUF
+                                       # where it is); "" = never
+    model_id: ""                       # the name it serves ("" = the run config's model_name); start_command: the
+                                       # tested `strata serve --profile {model_path} ... --offline` of docs/CLIENTS.md
+    same_as: {}                        # {<Strata model>: <Ollama or llamacpp.local_models model>}: a run config whose
+                                       # file is a Strata pack (.strata, another quantisation) is offered, measured and
+                                       # proposed as that model's Strata engine, always saying that its answers differ
 
 engines:                               # OPTIONAL: the engine selector (docs/CLIENTS.md "Choosing the engine")
-  selector: false                      # per chat model and user: Auto or Ollama / llama.cpp / colibrì / vLLM. Auto =
-                                       # today's choice until this machine is calibrated. false = every turn as before
-  start_timeout_s: 600                 # a colibrì / vLLM CarlEgid starts must answer GET /health within this
+  selector: false                      # per chat model and user: Auto or Ollama / llama.cpp / colibrì / vLLM / Strata.
+                                       # Auto = today's choice until this machine is calibrated. false = every turn as
+                                       # before
+  start_timeout_s: 600                 # a colibrì / vLLM / Strata CarlEgid starts must answer GET /health within this
   stop_timeout_s: 20                   # stopping one CarlEgid started: SIGINT, then SIGTERM after this many seconds
+                                       # (a Strata's POST /unload waits this long for a running request)
   calibration: true                    # with the selector on: the engines serving the same weights of a model in use
                                        # are measured (a short benchmark) while the GPU is free; a clearly faster one
                                        # is only PROPOSED, nothing changes until you accept it. false = never measured

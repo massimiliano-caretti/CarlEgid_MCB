@@ -4,8 +4,9 @@ turn starts, see it; another chat's turn does not.
 
 Only the choices that change WHICH local program serves an Ollama model are bound here: "ollama" (never CarlEgid's
 llama-server for this model in this turn, even when it is switched on for llama.cpp) and "llamacpp" (the llama-server,
-even when it is not switched on). colibrì and vLLM need no binding: the turn's model becomes "<id>@colibri" /
-"<id>@vllm", which only their backend serves. Nothing bound = today's choice (the llama.cpp backend's own opt-in).
+even when it is not switched on). colibrì, vLLM and Strata need no binding: the turn's model becomes "<id>@colibri"
+/ "<id>@vllm" / "<id>@strata", which only their backend serves. Nothing bound = today's choice (the llama.cpp
+backend's own opt-in).
 
 The llama.cpp backend reads current() only once a route was ever bound (LlamaCppBackend.routed), so a CarlEgid with
 the selector off never imports this module.

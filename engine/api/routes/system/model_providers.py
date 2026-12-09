@@ -15,6 +15,8 @@ The panel's remote provider connections (UNS-27, Settings > Models > Remote prov
                                                   and applied at once
   GET    /api/models/providers/vllm               a vLLM server on THIS computer (remote_models.vllm), the same row
   PUT    /api/models/providers/vllm               {enabled}: written as remote_models.vllm.enabled, applied at once
+  GET    /api/models/providers/strata             a Strata server on THIS computer (remote_models.strata), the same row
+  PUT    /api/models/providers/strata             {enabled}: written as remote_models.strata.enabled, applied at once
 
 A connected provider's models appear in the model menu with the "leaves this computer" mark and are used only when
 the owner picks one for a chat (engine/llm/backends/openai_compatible/providers.py says who else never uses them).
@@ -142,8 +144,8 @@ def _write_switch(name: str, on: bool, data_dir, keys: tuple[str, ...] = ()) -> 
 
 
 # --------------------------------------------------------------------------- #
-# The model servers on this computer (C1a: colibrì, vLLM; local_server.py): before the "/{name}" routes, which would
-# take their paths
+# The model servers on this computer (C1a: colibrì, vLLM, Strata; local_server.py): before the "/{name}" routes, which
+# would take their paths
 # --------------------------------------------------------------------------- #
 
 async def _local_row(services: ModelAccess, name: str) -> dict:
@@ -203,6 +205,16 @@ async def vllm_status(services: ModelAccess = Depends(get_services)):
 @router.put("/vllm", **typed(LocalServer))
 async def vllm_switch(body: LocalServerChange, services: ModelAccess = Depends(get_services)):
     return await _local_switch(services, "vllm", body.enabled)
+
+
+@router.get("/strata", **typed(LocalServer))
+async def strata_status(services: ModelAccess = Depends(get_services)):
+    return await _local_row(services, "strata")
+
+
+@router.put("/strata", **typed(LocalServer))
+async def strata_switch(body: LocalServerChange, services: ModelAccess = Depends(get_services)):
+    return await _local_switch(services, "strata", body.enabled)
 
 
 @router.put("/{name}", **typed(Provider))

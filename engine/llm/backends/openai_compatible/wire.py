@@ -14,6 +14,9 @@ not, and `think` has no portable equivalent: a remote provider gets no reasoning
   False    enable_thinking: false                       chat_template_kwargs: {enable_thinking: false}
   True     reasoning_effort: the turn's effort          chat_template_kwargs: {enable_thinking: true}
            (fast low, normal medium, deep / heavy high)
+
+Strata (EFFORT_LEVEL) reads only `reasoning_effort`: "none" when think is False, the turn's effort when it is True,
+nothing when it is None.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from __future__ import annotations
 from typing import Any
 
 from engine.llm.backends.llamacpp.openai_bridge import REASONING, StreamMapper, _ollama_tool_calls, openai_payload
-from engine.llm.backends.openai_compatible.endpoints import EFFORT_FIELD, TEMPLATE_SWITCH
+from engine.llm.backends.openai_compatible.endpoints import EFFORT_FIELD, EFFORT_LEVEL, TEMPLATE_SWITCH
 
 # CarlEgid option -> OpenAI field (the rest is dropped)
 OPTIONS = {"temperature": "temperature", "top_p": "top_p", "presence_penalty": "presence_penalty",
@@ -74,6 +77,8 @@ def reasoning_fields(style: str, think: bool | None, effort: str | None = None) 
         return {"reasoning_effort": reasoning_level(effort)} if think else {"enable_thinking": False}
     if style == TEMPLATE_SWITCH:
         return {"chat_template_kwargs": {"enable_thinking": bool(think)}}
+    if style == EFFORT_LEVEL:
+        return {"reasoning_effort": reasoning_level(effort) if think else "none"}
     return {}
 
 

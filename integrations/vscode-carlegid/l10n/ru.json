@@ -600,6 +600,8 @@
  "CarlEgid picks the engine": "CarlEgid выбирает движок",
  "not available": "недоступен",
  "started when needed": "запускается при необходимости",
+ "another file of the model": "другой файл модели",
+ "The program that runs this model. One marked as another file of the model gives different answers, not only a different speed": "Программа, которая запускает эту модель. Движок, отмеченный как другой файл модели, даёт другие ответы, а не только другую скорость",
  "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "Сначала выберите модель: в режиме «Автоматически» CarlEgid сам выбирает модель и её движок",
  "Only one engine can run {model}": "Только один движок может запустить {model}",
  "The engine selector is off (Settings > Models and engines)": "Выбор движка выключен (Настройки > Модели и движки)",

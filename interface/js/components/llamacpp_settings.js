@@ -50,7 +50,8 @@ export async function renderLlamaCppSettings(body, client) {
     lazySection(t("Model folders (Hugging Face, MLX)"), async (box) => (await import("./model_sources_folders.js")).renderModelFolders(box, client)),
     lazySection(t("Remote providers (leave this computer)"), async (box) => (await import("./model_sources_providers.js")).renderRemoteProviders(box, client)),
     lazySection(t("colibrì server (on this computer)"), async (box) => (await import("./model_sources_local_servers.js")).renderColibri(box, client)),
-    lazySection(t("vLLM server (on this computer)"), async (box) => (await import("./model_sources_local_servers.js")).renderVllm(box, client)));
+    lazySection(t("vLLM server (on this computer)"), async (box) => (await import("./model_sources_local_servers.js")).renderVllm(box, client)),
+    lazySection(t("Strata server (on this computer)"), async (box) => (await import("./model_sources_local_servers.js")).renderStrata(box, client)));
 
   const refresh = async () => {
     clear(section);

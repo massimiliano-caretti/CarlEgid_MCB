@@ -1,8 +1,9 @@
 """
-A model server on THIS computer as one more local backend: colibrì (remote_models.colibri, colibri.py) and vLLM
-(remote_models.vllm, vllm.py), each OFF by default (engine/core/settings/models.py LOCAL_SERVER_SETTINGS).
+A model server on THIS computer as one more local backend: colibrì (remote_models.colibri, colibri.py), vLLM
+(remote_models.vllm, vllm.py) and Strata (remote_models.strata, strata.py), each OFF by default
+(engine/core/settings/models.py LOCAL_SERVER_SETTINGS).
 
-Both speak the OpenAI protocol (/v1/chat/completions, /v1/models; GET /health at the server's root), so each is an
+Each speaks the OpenAI protocol (/v1/chat/completions, /v1/models; GET /health at the server's root), so each is an
 endpoint of the OpenAI-compatible backend named after it: its models are listed as "<model>@<name>". What sets them
 apart from the owner's endpoints (remote_models.endpoints) and the panel's providers:
 
@@ -18,7 +19,8 @@ apart from the owner's endpoints (remote_models.endpoints) and the panel's provi
     capability, so the agent loop decides `think` per request (effort, adaptive thinking), and each server gets it in
     the fields it reads (LocalServer.reasoning, wire.reasoning_fields); a request without a choice sends none;
   - its own GPU / RAM (Endpoint.local_gpu): the server loads and holds the model itself, and CarlEgid cannot unload
-    it. What CarlEgid does:
+    it (Strata can: POST /unload, used only on a Strata CarlEgid started, engine/llm/engines/lifecycle.py). What
+    CarlEgid does:
       * every request takes the GPU coordinator's shared use (as llama-server does), so a ComfyUI generation (images,
         video, music) waits for its answer to end and its request waits behind a queued generation;
       * at the start of a turn on its model a background GPU job (a fine-tuning run) is asked to give the VRAM back
@@ -41,7 +43,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from engine.llm.backends.openai_compatible.endpoints import EFFORT_FIELD, OPENAI, TEMPLATE_SWITCH, Endpoint
+from engine.llm.backends.openai_compatible.endpoints import (EFFORT_FIELD, EFFORT_LEVEL, OPENAI, TEMPLATE_SWITCH,
+                                                             Endpoint)
 
 logger = logging.getLogger(__name__)
 
@@ -69,11 +72,14 @@ class LocalServer:
 #            without the variable ignores it), as CarlEgid's own llama-server is asked. No `reasoning_effort`: a
 #            Mistral tokenizer refuses it before v15. A Mistral tokenizer (--tokenizer-mode mistral) refuses any
 #            chat_template_kwargs: serve such a model with the HF tokenizer.
+#   Strata   `reasoning_effort` none / low / medium / high (its server's own field, every model family it serves).
 COLIBRI = LocalServer(name="colibri", label="colibrì", default_url="http://127.0.0.1:8000/v1",
                       start_command="coli serve", reasoning=EFFORT_FIELD)
 VLLM = LocalServer(name="vllm", label="vLLM", default_url="http://127.0.0.1:8787/v1", start_command="vllm serve",
                    reasoning=TEMPLATE_SWITCH)
-SERVERS: dict[str, LocalServer] = {server.name: server for server in (COLIBRI, VLLM)}
+STRATA = LocalServer(name="strata", label="Strata", default_url="http://127.0.0.1:8797/v1",
+                     start_command="strata serve --profile <run config> --offline", reasoning=EFFORT_LEVEL)
+SERVERS: dict[str, LocalServer] = {server.name: server for server in (COLIBRI, VLLM, STRATA)}
 
 
 def settings_of(server: LocalServer, section: Any) -> Any:
@@ -133,7 +139,7 @@ def server_endpoints(server: LocalServer, section: Any) -> dict[str, Endpoint]:
 
 
 def local_server_endpoints(section: Any) -> dict[str, Endpoint]:
-    """The endpoints of every local server switched on (colibrì, vLLM)."""
+    """The endpoints of every local server switched on (colibrì, vLLM, Strata)."""
     found: dict[str, Endpoint] = {}
     for server in SERVERS.values():
         found.update(server_endpoints(server, section))
@@ -175,6 +181,6 @@ def gpu_use(entry: Endpoint, ollama: Any):
     return shared() if callable(shared) else nullcontext()
 
 
-__all__ = ["COLIBRI", "HEALTH_TIMEOUT_S", "LocalServer", "SERVERS", "VLLM", "env_key", "gpu_use", "health_url",
-           "healthy", "local_server_endpoints", "loopback_problem", "server_endpoints", "server_of", "settings_of",
-           "switched_on", "url_of"]
+__all__ = ["COLIBRI", "HEALTH_TIMEOUT_S", "LocalServer", "SERVERS", "STRATA", "VLLM", "env_key", "gpu_use",
+           "health_url", "healthy", "local_server_endpoints", "loopback_problem", "server_endpoints", "server_of",
+           "settings_of", "switched_on", "url_of"]

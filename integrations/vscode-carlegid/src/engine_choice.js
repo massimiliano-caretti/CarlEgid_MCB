@@ -1,8 +1,9 @@
 /**
  * The engine of the chat's model (engine selector, engines.selector), as the browser's model menu offers it
  * (interface/js/components/model_engine_choice.js): a quick pick with "Automatic" and the engines that serve the SAME
- * weights of the model (Ollama, llama.cpp, colibrì; vLLM only for its own models). It is the user's own choice, the
- * one Settings > Models and engines shows (GET / PUT /api/models/{model}/engine).
+ * weights of the model (Ollama, llama.cpp, colibrì, Strata; vLLM only for its own models); an engine that reads another
+ * file of the model (a twin, a Strata pack the owner declared) is marked so, with what differs. It is the user's own
+ * choice, the one Settings > Models and engines shows (GET / PUT /api/models/{model}/engine).
  *
  * The model menu of the panel offers it (and "/engine") only when GET /api/config says engine_selector.
  */
@@ -38,8 +39,10 @@ function engineItems(state, t) {
       detail: t("CarlEgid picks the engine") },
     ...all.filter((option) => option.available || option.engine === state.preference).map((option) => ({
       label: `${mark(option.engine)}${option.label}`, engine: option.engine, available: Boolean(option.available),
-      description: !option.available ? t("not available") : option.running === false ? t("started when needed") : "",
-      detail: option.reason || undefined,
+      description: !option.available ? t("not available") : option.other_file ? t("another file of the model")
+        : option.running === false ? t("started when needed") : "",
+      detail: option.reason || option.other_file || undefined,
+      otherFile: Boolean(option.available && option.other_file),
     })),
   ];
 }
@@ -64,8 +67,10 @@ async function chooseEngine(app, model) {
       : t("The engine selector is off (Settings > Models and engines)"));
     return undefined;
   }
+  const otherFile = items.some((item) => item.otherFile);
   const choice = await vscode.window.showQuickPick(items, { title: t("Engine of {model}", { model }),
-    placeHolder: t("The program that runs this model: the same weights, so the same answers; speed and memory differ") });
+    placeHolder: otherFile ? t("The program that runs this model. One marked as another file of the model gives different answers, not only a different speed")
+      : t("The program that runs this model: the same weights, so the same answers; speed and memory differ") });
   if (!choice || choice.engine === state.preference) return undefined;
   if (choice.available === false) {
     vscode.window.showWarningMessage(choice.detail || t("not available"));

@@ -1,6 +1,6 @@
 """
-colibrì and vLLM started and stopped by CarlEgid (the engine selector, engines.selector): ONLY the processes CarlEgid
-started itself.
+colibrì, vLLM and Strata started and stopped by CarlEgid (the engine selector, engines.selector): ONLY the processes
+CarlEgid started itself.
 
   data/engines/owned.json    {engine: {pid, pgid, create_time, url, port, model_path, model_id, argv, cwd, started_at,
                               log}}: what CarlEgid started. A process counts as CarlEgid's only while its pid is alive
@@ -19,9 +19,17 @@ engines.start_timeout_s. A process that exits, or does not answer in time, is st
 caller falls back to Ollama (routing.py). A server that runs ANOTHER model and was not started by CarlEgid is left
 alone (the reason says so).
 
-Stop: SIGINT to the process group (both servers shut down cleanly on Ctrl+C), then SIGTERM after
+Stop: SIGINT to the process group (the servers shut down cleanly on Ctrl+C), then SIGTERM after
 engines.stop_timeout_s; a process still alive after both is reported, never killed harder. Never a process CarlEgid
 did not start. The engine's shutdown stops every server CarlEgid started (engine/app/main.py).
+
+Release (giving the GPU back: another engine starting, a calibration measure ending): a Strata CarlEgid started is
+asked to unload its model (POST /unload?wait=engines.stop_timeout_s: the server keeps running and its VRAM is free;
+`released` remembers it), and stopped only when it cannot ("busy" after the wait, an error, an engine that cannot
+unload); colibrì and vLLM cannot unload, they are stopped. A released Strata is a cold engine: when a turn or a
+measure wants it again, the GPU is made free first as for a start (the other engine CarlEgid started released, its
+idle llama-server stopped, its own Ollama models unloaded), then its next request loads the model. A Strata that
+reports its model unloaded (GET /health "loaded": false) is cold in the same way, whoever unloaded it.
 """
 
 from __future__ import annotations
@@ -42,7 +50,7 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from engine.core.atomic_write import atomic_write
-from engine.llm.engines import COLIBRI, LABELS, SERVERS
+from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +86,7 @@ class Outcome:
     reason: str = ""
     started: bool = False              # CarlEgid started it now
     model_id: str = ""
+    cold: bool = False                 # its model loads at the next request (started now, or a released Strata)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -173,6 +182,45 @@ class HttpProbe:
         rows = body.get("data") if isinstance(body, dict) else None
         return [str(row.get("id")) for row in rows or [] if isinstance(row, dict) and row.get("id")]
 
+    async def loaded(self, url: str, key: str = "") -> bool | None:
+        """Strata: its model is on the GPU now (GET /health "loaded"); None = not known."""
+        import httpx
+
+        from engine.core.platform.http_client import make_client
+        from engine.llm.backends.openai_compatible.local_server import HEALTH_TIMEOUT_S, health_url
+
+        try:
+            async with make_client("local", timeout=HEALTH_TIMEOUT_S,
+                                   headers={"Authorization": f"Bearer {key}"} if key else {}) as client:
+                body = (await client.get(health_url(url))).json()
+        except (httpx.HTTPError, ValueError, OSError):
+            return None
+        found = body.get("loaded") if isinstance(body, dict) else None
+        return found if isinstance(found, bool) else None
+
+    async def unload(self, url: str, key: str = "", wait_s: float = 0.0) -> str:
+        """Strata: POST /unload?wait=<wait_s> (its model leaves the GPU, the server keeps running). Its answer
+        ("unloaded", "not loaded", "busy", "unsupported") or what went wrong."""
+        import httpx
+
+        from engine.core.platform.http_client import make_client
+        from engine.llm.backends.openai_compatible.local_server import health_url
+
+        address = health_url(url).removesuffix("/health") + "/unload"
+        headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
+        try:
+            async with make_client("local", timeout=wait_s + 30, headers=headers) as client:
+                response = await client.post(address, params={"wait": f"{wait_s:g}"} if wait_s > 0 else None,
+                                             json={})
+        except (httpx.HTTPError, OSError) as exc:
+            return f"{type(exc).__name__}: {exc}"
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        status = body.get("status") if isinstance(body, dict) else None
+        return str(status) if status else f"HTTP {response.status_code}"
+
 
 class EngineLifecycle:
     def __init__(self, data_dir: Path | str, settings: Callable[[], Any], *, ollama: Any = None,
@@ -183,6 +231,7 @@ class EngineLifecycle:
         self.host, self.probe = host or ProcessHost(), probe or HttpProbe()
         self._sleep, self._clock = sleep, clock
         self._lock = asyncio.Lock()
+        self.released: set[str] = set()        # the Strata servers of CarlEgid's own that gave their VRAM back
 
     # ------------------------------------------------------------------ the owned processes
     def _load(self) -> dict[str, dict]:
@@ -260,6 +309,14 @@ class EngineLifecycle:
             if chosen is None:
                 return f"no colibrì import named {model_id} in remote_models.colibri.model_path"
             values["model_path"], values["model_id"] = chosen.folder, chosen.model_id
+        if engine == STRATA:                               # a folder of run configs: the one serving model_id
+            from engine.llm.engines.identity import strata_configs
+
+            configs = strata_configs(str(config.model_path), str(config.model_id or ""))
+            found = next((item for item in configs if not model_id or item.model_id == model_id), None)
+            if found is None:
+                return f"no Strata run config serving {model_id or 'a model'} in remote_models.strata.model_path"
+            values["model_path"], values["model_id"] = found.path, found.model_id
         try:
             argv, cwd = command_line(str(config.start_command), values)
         except ValueError as exc:
@@ -298,7 +355,7 @@ class EngineLifecycle:
             key_env = str(getattr(self.config(engine), "api_key_env", "") or "").strip()
             served = await self.probe.served(url, os.environ.get(key_env, "").strip() if key_env else "")
             if not model_id or not served or model_id in served:     # an unreadable list: trusted as it is
-                return Outcome(True, engine, model_id=model_id)
+                return await self._ready(engine, url, model_id)
             owned = self.owned(engine)
             if owned is None:
                 return Outcome(False, engine, f"{LABELS[engine]} at {url} serves {', '.join(served) or 'another model'}"
@@ -315,8 +372,9 @@ class EngineLifecycle:
         return await self._start(engine, *plan)
 
     async def _free_gpu(self, engine: str) -> str:
-        """One GPU engine at a time: the other server CarlEgid started, its idle llama-server, CarlEgid's own models of
-        Ollama. Another program's model on the GPU: nothing is stopped, nothing starts (the reason says why)."""
+        """One GPU engine at a time: the other server CarlEgid started (released: a Strata unloads, the others stop),
+        its idle llama-server, CarlEgid's own models of Ollama. Another program's model on the GPU: nothing is
+        stopped, nothing starts (the reason says why)."""
         from engine.llm.engines.ollama_owners import Held, held
 
         found = Held()
@@ -328,11 +386,11 @@ class EngineLifecycle:
         if found.foreign:
             return f"{found.reason()}: {LABELS[engine]} not started"
         for other in SERVERS:
-            owned = self.owned(other) if other != engine else None
+            owned = self.owned(other) if other != engine else None     # a released Strata: "not loaded", at once
             if owned is not None:
-                stopped = await self._stop(owned)
-                if not stopped.ok:
-                    return stopped.reason
+                released = await self._release(owned)
+                if not released.ok:
+                    return released.reason
         backend = self._llamacpp()
         if backend is not None and getattr(backend, "_server", None) is not None:
             await backend.yield_to_chat("\x00engine-selector", 0.0)    # an idle server of any model stops
@@ -370,7 +428,8 @@ class EngineLifecycle:
                 return Outcome(False, engine, f"{LABELS[engine]} exited at start: {self._tail(log, offset)}")
             if await self.probe.healthy(owned.url):
                 logger.info("%s answers at %s (pid %s)", LABELS[engine], owned.url, pid)
-                return Outcome(True, engine, started=True, model_id=owned.model_id)
+                self.released.discard(engine)
+                return Outcome(True, engine, started=True, model_id=owned.model_id, cold=True)
             await self._sleep(POLL_S)
         await self._stop(owned)
         return Outcome(False, engine, f"{LABELS[engine]} did not answer GET /health within {timeout:.0f} s "
@@ -386,7 +445,48 @@ class EngineLifecycle:
             return "no output"
         return text.splitlines()[-1][:300] if text else "no output"
 
-    # ------------------------------------------------------------------ stop
+    async def _ready(self, engine: str, url: str, model_id: str) -> Outcome:
+        """A server that answers and serves the model: as it is, unless it is a Strata whose model is unloaded
+        (released by CarlEgid, or "loaded": false): then the GPU is made free first, as for a start, and its next
+        request loads the model (cold)."""
+        if engine not in UNLOADABLE:
+            return Outcome(True, engine, model_id=model_id)
+        cold = engine in self.released or await self.probe.loaded(url, self._key(engine)) is False
+        if cold:
+            problem = await self._free_gpu(engine)
+            if problem:
+                return Outcome(False, engine, problem)
+            self.released.discard(engine)
+        return Outcome(True, engine, model_id=model_id, cold=cold)
+
+    def _key(self, engine: str) -> str:
+        name = str(getattr(self.config(engine), "api_key_env", "") or "").strip()
+        return os.environ.get(name, "").strip() if name else ""
+
+    # ------------------------------------------------------------------ release and stop
+    async def release(self, engine: str) -> Outcome:
+        """Gives the GPU back from `engine` when CarlEgid started it: a Strata unloads its model and keeps running,
+        anything else (or a Strata that cannot unload now) is stopped. Never another program's server."""
+        async with self._lock:
+            owned = self.owned(engine)
+            if owned is None:
+                return Outcome(False, engine, f"{LABELS.get(engine, engine)} was not started by CarlEgid: left alone")
+            return await self._release(owned)
+
+    async def _release(self, owned: Owned) -> Outcome:
+        if owned.engine in UNLOADABLE:
+            from engine.llm.backends.openai_compatible.strata import UNLOADED
+
+            wait = float(getattr(self._engines_settings(), "stop_timeout_s", 20) or 20)
+            answer = await self.probe.unload(owned.url, self._key(owned.engine), wait)
+            if answer in UNLOADED:
+                logger.info("%s (pid %s) unloaded its model: its VRAM is free, the server keeps running",
+                            LABELS[owned.engine], owned.pid)
+                self.released.add(owned.engine)
+                return Outcome(True, owned.engine)
+            logger.info("%s (pid %s) did not unload its model (%s): stopped", LABELS[owned.engine], owned.pid, answer)
+        return await self._stop(owned)
+
     async def stop(self, engine: str) -> Outcome:
         """Stops `engine` when CarlEgid started it; never another program's server."""
         async with self._lock:
@@ -410,6 +510,7 @@ class EngineLifecycle:
             return Outcome(False, owned.engine, f"{LABELS[owned.engine]} (pid {owned.pid}) still runs after SIGINT "
                                                 f"and SIGTERM")
         self._forget(owned.engine)
+        self.released.discard(owned.engine)
         return Outcome(True, owned.engine)
 
     async def shutdown(self) -> None:
@@ -424,7 +525,7 @@ class EngineLifecycle:
         if owned is None:
             return None
         return {"pid": owned.pid, "model_id": owned.model_id, "model_path": owned.model_path, "url": owned.url,
-                "started_at": owned.started_at, "log": owned.log}
+                "started_at": owned.started_at, "log": owned.log, "released": engine in self.released}
 
 
 __all__ = ["EngineLifecycle", "HttpProbe", "Outcome", "Owned", "ProcessHost", "command_line"]

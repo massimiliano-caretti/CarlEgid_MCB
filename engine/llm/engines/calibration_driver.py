@@ -1,20 +1,22 @@
 """
 How the engine calibration measures one engine on one set of weights (block E2): through the very path a chat turn
-takes (services.ollama.chat_stream, the turn's engine bound in turn_route; colibrì / vLLM started by lifecycle.py), so
-what is measured is what a turn would get.
+takes (services.ollama.chat_stream, the turn's engine bound in turn_route; colibrì / vLLM / Strata started by
+lifecycle.py), so what is measured is what a turn would get.
 
   prepare   the engine cold: CarlEgid's own Ollama models unloaded (ONLY its own: ollama_owners.py; a model of
             another program on the GPU raises GpuTaken, the run stops and the calibration waits), CarlEgid's idle
-            llama-server stopped, a colibrì / vLLM server started by lifecycle.ensure (ONLY with the start command the
-            owner configured; a server another program runs is used as it is and never stopped)
+            llama-server stopped, a colibrì / vLLM / Strata server started by lifecycle.ensure (ONLY with the start
+            command the owner configured; a server another program runs is used as it is and never stopped; a Strata
+            CarlEgid released loads its model again at the first request)
   load      a one-token answer from cold: the seconds a switch to this engine costs
   samples   PROMPTS, each NUM_PREDICT tokens at temperature 0: time to the first token, decode tokens per second
             (the tokens after the first over the seconds after the first), prompt tokens per second; each answer
             must come from the engine measured (OllamaClient.served_by): a llama.cpp request that fell back to Ollama,
             or an "ollama" one that llama-server took (a YaRN or local model), is a failed measure, never a second
             measure of the same program under another engine's name
-  finish    what it started is stopped: the server it started, the llama-server it started, the Ollama model it
-            loaded while it is still CarlEgid's own (shielded: a cancelled run still cleans up)
+  finish    what it started is stopped: the server it started or woke (released: a Strata unloads its model and keeps
+            running, lifecycle.release), the llama-server it started, the Ollama model it loaded while it is still
+            CarlEgid's own (shielded: a cancelled run still cleans up)
 
 EngineDriver is the real one; the tests give the calibrator a fake with the same three methods.
 """
@@ -31,7 +33,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from engine.core.service_views import ModelAccess
-from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS
+from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS, STRATA, identity
 from engine.llm.engines.calibration_store import Result
 from engine.llm.engines.ollama_owners import Held, held
 
@@ -64,7 +66,7 @@ class Prepared:
     target: str
     ok: bool = True
     reason: str = ""
-    started_server: bool = False                 # colibrì / vLLM started now by CarlEgid
+    started_server: bool = False                 # colibrì / vLLM / Strata started (or a released Strata woken) now
     start_s: float = 0.0                         # its start, part of the switch
     llamacpp_running: bool = False               # CarlEgid's llama-server ran before
     ollama_loaded: bool = False                  # the target was loaded by Ollama before
@@ -91,6 +93,10 @@ class EngineDriver:
             return f"{binary}:{stat.st_size}:{int(stat.st_mtime)}" if stat else ""
         config = self._selector.lifecycle.config(engine)
         text = f"{config.start_command or ''}|{config.model_path or ''}|{config.url or ''}"
+        if engine == STRATA:                         # its engine programs, its Terminal's folder, its installed engines
+            configs = self._selector.strata_configs()
+            versions = await asyncio.to_thread(identity.strata_engine_versions) if configs else []
+            text += "|" + "|".join(sorted(f"{item.exe}@{item.cwd}" for item in configs) + versions)
         return hashlib.sha256(text.encode()).hexdigest()[:16]
 
     async def _ollama_build(self) -> str:
@@ -148,8 +154,8 @@ class EngineDriver:
             if not outcome.ok:
                 prepared.ok, prepared.reason = False, outcome.reason
                 return prepared
-            prepared.started_server = outcome.started
-            prepared.start_s = self._clock() - started if outcome.started else 0.0
+            prepared.started_server = outcome.started or bool(getattr(outcome, "cold", False))
+            prepared.start_s = self._clock() - started if prepared.started_server else 0.0
             remote = getattr(self._services, "remote_models", None)
             if remote is None or engine not in getattr(remote, "endpoints", {}):
                 prepared.ok, prepared.reason = False, f"the {engine} backend is not attached (remote_models.{engine})"
@@ -177,7 +183,7 @@ class EngineDriver:
         turn_route.clear()
         try:
             if prepared.started_server:
-                await self._selector.lifecycle.stop(prepared.engine)
+                await self._selector.lifecycle.release(prepared.engine)
             elif prepared.engine == LLAMACPP and not prepared.llamacpp_running:
                 backend = getattr(self._services, "llamacpp", None)
                 if backend is not None and getattr(backend, "_server", None) is not None:

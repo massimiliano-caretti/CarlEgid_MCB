@@ -16,7 +16,9 @@ and only when this turn's switch pays (the engine holding the GPU now, the cold 
 accepted proposal is not covered: its "auto" turns read nothing at all (routing.covers).
 
 A twin (another file of the model the owner declared, calibration.py) is proposed like any engine; its proposal
-carries "twin" (file, quantisation, draft, text only) for the page to say so. AutoTable uses an engine only when its
+carries "twin" (file, quantisation, draft, text only) for the page to say so. A Strata pack the owner declared
+(another quantisation) carries "pack" (file, note): the page says that its answers differ, so the owner never takes a
+change of quality for a change of speed. AutoTable uses an engine only when its
 measure is of the name accepted and of the name this turn would be served as (a twin added or taken away since).
 """
 
@@ -107,9 +109,10 @@ def best_proposal(key: str, group: dict[str, Any], results: dict[str, Result]) -
     proposal = {"id": proposal_id(key, model, engine, today, builds), "group": key, "model": model, "engine": engine,
                 "target": str(members.get(engine) or ""), "today": today, "status": OPEN, "created_at": time.time(),
                 "gain": found.to_dict(), "measured": {engine: _brief(results[engine]), today: _brief(results[today])}}
-    twin = group.get("twin") or {}
-    if twin.get("engine") == engine and twin.get("target") == proposal["target"]:
-        proposal["twin"] = {k: v for k, v in twin.items() if k != "path"}   # another file of the model: said so
+    for name in ("twin", "pack"):                 # another file of the model (a twin, a Strata pack): said so
+        other = group.get(name) or {}
+        if other.get("engine") == engine and other.get("target") == proposal["target"]:
+            proposal[name] = {k: v for k, v in other.items() if k != "path"}
     return proposal
 
 

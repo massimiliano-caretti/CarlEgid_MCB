@@ -8,10 +8,13 @@ selector on) and kept on the services: nothing is probed or imported at the engi
                        (GET /api/engines; this is the only place that asks Ollama / the servers / nvidia-smi)
   options(model)       for one model, each engine: available or why not, and the name it serves these weights as
                        ("target"): an Ollama model and llama.cpp read the same blob; a GGUF of llamacpp.local_models,
-                       an Ollama model and a colibrì import are the same model only when identity.same_weights says
-                       so; vLLM serves Hugging Face folders, never the same file as a GGUF model
+                       an Ollama model, a colibrì import and a Strata run config are the same model only when
+                       identity.same_weights says so; vLLM serves Hugging Face folders, never the same file as a GGUF
+                       model. An option that reads another file of the model says so ("other_file")
   twin(model)          the GGUF of llamacpp.local_models declared `same_as` an Ollama model (identity.twin_problem):
                        that model's llama.cpp engine instead of its blob, e.g. the same model with its MTP head
+  pack(model)          the Strata run config declared another file of the model (remote_models.strata.same_as, e.g.
+                       a Strata pack in another quantisation): that model's Strata engine, said so in plain words
   today(model)         the engine today's code uses for it (llama.cpp when its backend handles the model)
 """
 
@@ -24,7 +27,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from engine.core.service_views import ModelAccess
-from engine.llm.engines import COLIBRI, ENGINES, LABELS, LLAMACPP, OLLAMA, SERVERS, VLLM
+from engine.llm.engines import COLIBRI, ENGINES, LABELS, LLAMACPP, OLLAMA, SERVERS, STRATA, VLLM
 from engine.llm.engines import identity
 from engine.llm.engines.lifecycle import EngineLifecycle
 from engine.llm.engines.preferences import EnginePreferences
@@ -43,8 +46,10 @@ class EngineOption:
     available: bool
     reason: str = ""                     # why it is not available ("" = available)
     target: str = ""                     # the model name these weights have on that engine
-    running: bool | None = None          # colibrì / vLLM: the server answers now (None = not asked)
-    startable: bool = False              # colibrì / vLLM: CarlEgid can start it with these weights
+    running: bool | None = None          # colibrì / vLLM / Strata: the server answers now (None = not asked)
+    startable: bool = False              # colibrì / vLLM / Strata: CarlEgid can start it with these weights
+    other_file: str = ""                 # it reads another file of the model (a twin, a Strata pack): what differs,
+                                         # in plain words ("" = the same weights)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -67,8 +72,8 @@ class EngineSelector:
         self.calibrator: Any = None      # calibration.Calibrator, made by calibrator_of at its first use (block E2)
 
     async def shutdown(self) -> None:
-        """The engine stops: a calibration run stops (it cleans up), then the colibrì / vLLM servers CarlEgid started
-        stop too (never another program's)."""
+        """The engine stops: a calibration run stops (it cleans up), then the colibrì / vLLM / Strata servers CarlEgid
+        started stop too (never another program's)."""
         if self.calibrator is not None:
             await self.calibrator.shutdown()
         await self.lifecycle.shutdown()
@@ -88,15 +93,15 @@ class EngineSelector:
 
     @staticmethod
     def server_of(model: str) -> str:
-        """"colibri" / "vllm" for "<id>@colibri" / "<id>@vllm", else ""."""
+        """"colibri" / "vllm" / "strata" for "<id>@colibri" / "<id>@vllm" / "<id>@strata", else ""."""
         from engine.llm.backends.openai_compatible.endpoints import split_name
 
         parts = split_name(model)
         return parts[1] if parts and parts[1] in SERVERS else ""
 
     async def kind(self, model: str, info: Any = None) -> str:
-        """The engine a model natively belongs to: ollama, llamacpp (a local GGUF), colibri, vllm; "" = none of the
-        selector's (a remote provider, a steered or MLX model)."""
+        """The engine a model natively belongs to: ollama, llamacpp (a local GGUF), colibri, vllm, strata; "" = none of
+        the selector's (a remote provider, a steered or MLX model)."""
         server = self.server_of(model)
         if server:
             return server
@@ -118,6 +123,10 @@ class EngineSelector:
         config = self.lifecycle.config(COLIBRI)
         return identity.colibri_imports(str(config.model_path or ""), str(config.model_id or ""))
 
+    def strata_configs(self) -> list[identity.StrataConfig]:
+        config = self.lifecycle.config(STRATA)
+        return identity.strata_configs(str(config.model_path or ""), str(config.model_id or ""))
+
     async def weights(self, model: str, kind: str) -> identity.Weights | None:
         if kind == LLAMACPP:
             local = self._llamacpp.local_model(model)
@@ -125,6 +134,9 @@ class EngineSelector:
         if kind == COLIBRI:
             wanted = model.rpartition("@")[0]
             return next((item.weights for item in self._imports() if item.model_id == wanted), None)
+        if kind == STRATA:
+            wanted = model.rpartition("@")[0]
+            return next((item.weights for item in self.strata_configs() if item.model_id == wanted), None)
         if kind != OLLAMA:
             return None
         cached = self._weights.get(model)
@@ -175,7 +187,7 @@ class EngineSelector:
     async def _engine_option(self, engine: str, model: str, kind: str, weights: identity.Weights | None,
                              restricted: bool, probe: bool) -> EngineOption:
         if not kind:
-            return _option(engine, reason="not a model of Ollama, llama.cpp, colibrì or vLLM")
+            return _option(engine, reason="not a model of Ollama, llama.cpp, colibrì, vLLM or Strata")
         if engine == OLLAMA:
             if kind == OLLAMA:
                 return _option(OLLAMA, model)
@@ -186,8 +198,11 @@ class EngineSelector:
                 _option(LLAMACPP, reason="the GGUF of this Ollama model is not readable")
         if restricted:
             return _option(engine, reason=f"{LABELS[engine]} is never used by users connected from the network")
+        other_file = ""
         if engine == COLIBRI:
             target, reason = self._colibri_target(model, kind, weights)
+        elif engine == STRATA:
+            target, reason, other_file = self._strata_target(model, kind, weights)
         elif kind == VLLM:
             target, reason = model, ""
         else:
@@ -205,13 +220,15 @@ class EngineSelector:
             return _option(engine, reason=f"{LABELS[engine]} is not running and CarlEgid cannot start it: "
                                           f"{plan if isinstance(plan, str) else 'another model is configured'}",
                            running=running)
-        return _option(engine, target, running=running, startable=startable)
+        return _option(engine, target, running=running, startable=startable, other_file=other_file)
 
     def _configured_for(self, engine: str, target: str) -> bool:
         """The start command would serve `target` (its model_path is these weights)."""
         wanted = target.rpartition("@")[0]
         if engine == COLIBRI:
             return any(item.model_id == wanted for item in self._imports())
+        if engine == STRATA:
+            return any(item.model_id == wanted for item in self.strata_configs())
         config = self.lifecycle.config(VLLM)
         return identity.served_id(str(config.model_path or ""), str(config.model_id or "")) == wanted
 
@@ -252,7 +269,11 @@ class EngineSelector:
         if not backend.binary():
             return _option(LLAMACPP, reason="llama-server not found (llamacpp.binary, or on the PATH)")
         if kind == OLLAMA:
-            return _option(LLAMACPP, (await self.twin(model, weights))[0] or model)
+            name, twin = await self.twin(model, weights)
+            note = "" if not name else (f"llama.cpp reads another file of {model}: {twin['file']} (the same "
+                                        f"quantisation, {twin['quant'] or '?'}, with a speculative draft): its answers "
+                                        f"may differ slightly.")
+            return _option(LLAMACPP, name or model, other_file=note)
         if kind == LLAMACPP:
             return _option(LLAMACPP, model)
         if weights is None:
@@ -273,6 +294,48 @@ class EngineSelector:
         if imports:
             return "", "no colibrì import of these weights (another quantisation is another model)"
         return "", "no colibrì import of this model's GGUF (`coli import <gguf>`, then remote_models.colibri.model_path)"
+
+    def _strata_target(self, model: str, kind: str, weights: identity.Weights | None) -> tuple[str, str, str]:
+        """(target, why not, what differs) of the Strata option: a run config of the same GGUF, else the one the owner
+        declared another file of the model (pack)."""
+        if kind == STRATA:
+            return model, "", ""
+        configs = self.strata_configs()
+        for item in configs:
+            if item.model_id and not item.pack and identity.same_weights(weights, item.weights):
+                return f"{item.model_id}@{STRATA}", "", ""
+        found = self.pack(model, configs)
+        if found:
+            return found["target"], "", found["note"]
+        if weights is None:
+            return "", "Strata serves run configs of a GGUF; this model's GGUF is not known", ""
+        if configs:
+            return "", ("no Strata run config of these weights (another quantisation is another model unless "
+                        "remote_models.strata.same_as says it is this one)"), ""
+        return "", ("no Strata run config of this model's GGUF (`strata launch --model-path <gguf>`, then "
+                    "remote_models.strata.model_path)"), ""
+
+    def pack(self, model: str, configs: list[identity.StrataConfig] | None = None) -> dict[str, Any]:
+        """The Strata run config the owner declared another file of `model` (remote_models.strata.same_as: {<Strata
+        model>: <model>}) and what a proposal says of it; {} = none. Its file must be readable (a refused one is
+        logged once)."""
+        declared = getattr(self.lifecycle.config(STRATA), "same_as", None) or {}
+        bare = model.removesuffix(":latest")
+        names = {str(name) for name, other in declared.items() if str(other or "").removesuffix(":latest") == bare}
+        if not names:
+            return {}
+        for item in configs if configs is not None else self.strata_configs():
+            if item.model_id not in names:
+                continue
+            if item.weights is None:
+                if (item.model_id, model, "unreadable") not in self._twin_refused:
+                    self._twin_refused.add((item.model_id, model, "unreadable"))
+                    logger.warning("remote_models.strata.same_as %s: not used for %s (its model file %s is not "
+                                   "readable)", item.model_id, model, item.model_file or "is not named")
+                continue
+            return {"engine": STRATA, "target": f"{item.model_id}@{STRATA}", "file": os.path.basename(item.model_file),
+                    "path": item.weights.path, "pack": item.pack, "note": identity.pack_note(model, item)}
+        return {}
 
     # ------------------------------------------------------------------ the engines
     async def engines(self) -> list[dict[str, Any]]:

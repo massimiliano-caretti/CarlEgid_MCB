@@ -6,6 +6,10 @@ the GPU is free; the results in data/engine_calibration.json (calibration_store.
 declared (llamacpp.local_models.<name>.same_as, identity.twin_problem: the same base model and quantisation, with a
 speculative draft such as its MTP head): it is the model's llama.cpp member, in a group of its own ("<blob key>+<twin
 key>"), and its proposal says that it is another file ("twin": its file, quantisation, draft, text only or not).
+Strata is measured like the others when its run config reads the same GGUF. A Strata run config the owner declared
+another file of the model (remote_models.strata.same_as, e.g. a Strata pack in another quantisation: registry.pack)
+is the model's Strata member in a group of its own too ("<key>+<pack key>"), and its proposal carries "pack" with a
+plain note (identity.pack_note): its answers differ, so a faster measure is a change of quality as well as speed.
 
 When (tick(), the system job "Engine calibration" of engine/app/main.py every ENGINE_CALIBRATION_TICK_S):
   - the selector and engines.calibration on (off: the job returns before importing this module);
@@ -41,7 +45,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from engine.core.service_views import ModelJobs
-from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, VLLM
+from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, STRATA, VLLM
 from engine.llm.engines import identity
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, CalibrationStore, Result
 from engine.llm.engines.proposals import AutoTable, best_proposal, faster
@@ -68,6 +72,7 @@ class Group:
     members: dict[str, str]              # engine -> the name these weights have on it
     weights: dict[str, Any] = field(default_factory=dict)
     twin: dict[str, Any] = field(default_factory=dict)   # llama.cpp's member is another file (registry.twin)
+    pack: dict[str, Any] = field(default_factory=dict)   # Strata's member is another file (registry.pack)
 
 
 async def foreign_gpu_use(utilisation: bool = True) -> str:
@@ -283,8 +288,17 @@ class Calibrator:
             if not twin_key:
                 return None
             key = f"{key}+{twin_key}"                    # a group of its own: the blob's measures stay the blob's
+        pack = selector.pack(model) if STRATA in members and kind != STRATA else {}
+        if pack and pack["target"] == members[STRATA]:   # Strata reads another file of the model: a group of its own
+            found = identity.weights_of_file(pack.get("path"))
+            pack_key = await asyncio.to_thread(weights_key, found) if found is not None else ""
+            if not pack_key:
+                return None
+            key = f"{key}+{pack_key}"
+        else:
+            pack = {}
         return Group(key=key, model=model, kind=kind, today=today, members=members,
-                     weights={"path": weights.path, "size": weights.size}, twin=twin)
+                     weights={"path": weights.path, "size": weights.size}, twin=twin, pack=pack)
 
     def _stale(self, key: str, engine: str, machine: str, build: str, now: float, target: str = "") -> bool:
         raw = ((self.store.groups().get(key) or {}).get("results") or {}).get(engine)
@@ -333,7 +347,7 @@ class Calibrator:
         self.state.update(running=True, model=group.model, engine="", stopped_because="",
                           last_run_at=self._clock())
         self.store.put_group(group.key, model=group.model, kind=group.kind, today=group.today,
-                             members=group.members, weights=group.weights, twin=group.twin)
+                             members=group.members, weights=group.weights, twin=group.twin, pack=group.pack)
         measured: list[str] = []
         async with lease_scope as lease:
             if lease is not None:

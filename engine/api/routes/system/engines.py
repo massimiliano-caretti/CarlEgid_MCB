@@ -1,18 +1,21 @@
 """
 The engine selector's routes (engines.selector, engine/llm/engines/): the engines, each model's engine per user, and
-the colibrì / vLLM servers CarlEgid starts and stops itself. Nothing of the selector is imported until a route is
-called; with the selector off the routes read (the engines, a model's options) and never change anything (409).
+the colibrì / vLLM / Strata servers CarlEgid starts and stops itself. Nothing of the selector is imported until a
+route is called; with the selector off the routes read (the engines, a model's options) and never change anything
+(409).
 
   GET  /api/engines                  owner: each engine (installed, switched on, running, VRAM, the process CarlEgid
                                      owns) and whether "auto" is calibrated on this machine
-  POST /api/engines/{name}/start     owner: colibrì / vLLM started with remote_models.<name>.start_command (CarlEgid's
-  POST /api/engines/{name}/stop      other GPU models leave first; another program's model on Ollama: not started);
-                                     stopped only when CarlEgid started it
+  POST /api/engines/{name}/start     owner: colibrì / vLLM / Strata started with remote_models.<name>.start_command
+  POST /api/engines/{name}/stop      (CarlEgid's other GPU models leave first; another program's model on Ollama: not
+                                     started); stopped only when CarlEgid started it
   GET  /api/models/{model}/engine    the signed-in user's (or the local owner's) own choice for the model, today's
   PUT  /api/models/{model}/engine    engine and every engine's option with the reason when it cannot serve these
-                                     weights; PUT {engine: auto | ollama | llamacpp | colibri | vllm}, refused (409)
-                                     when the selector is off or that engine cannot serve the model. A user connected
-                                     from the network gets colibrì and vLLM as unavailable (never theirs)
+                                     weights ("other_file": what differs when the engine reads another file of the
+                                     model, a twin or a Strata pack); PUT {engine: auto | ollama | llamacpp | colibri |
+                                     vllm | strata}, refused (409) when the selector is off or that engine cannot serve
+                                     the model. A user connected from the network gets colibrì, vLLM and Strata as
+                                     unavailable (never theirs)
   GET  /api/engines/proposals        owner: the calibration (block E2: running, last run, why it stopped) and its
                                      proposals ("this engine is faster for these weights: use it?"), the open first;
                                      a proposal back to the engine an accepted one replaced, when the accepted engine
@@ -63,12 +66,13 @@ class EngineOptionRow(Contract):
     target: str                     # the model name these weights have on that engine
     running: bool | None
     startable: bool
+    other_file: str = ""            # it reads another file of the model (a twin, a Strata pack): what differs
 
 
 class ModelEngine(Contract):
     model: str
     selector: bool
-    preference: str                 # auto | ollama | llamacpp | colibri | vllm
+    preference: str                 # auto | ollama | llamacpp | colibri | vllm | strata
     today: str                      # the engine today's code uses for it ("" = not one of the selector's)
     options: list[EngineOptionRow]
 
@@ -83,6 +87,7 @@ class EngineOutcome(Contract):
     reason: str
     started: bool
     model_id: str
+    cold: bool = False                 # its model loads at the next request (started now, or a Strata unloaded)
 
 
 class Proposal(Contract):
@@ -121,7 +126,8 @@ async def _server_action(services: ModelAccess, name: str, start: bool) -> dict:
     from engine.llm.engines import SERVERS
 
     if name not in SERVERS:
-        raise HTTPException(status_code=404, detail=f"{name}: only colibri and vllm are started and stopped here")
+        raise HTTPException(status_code=404, detail=f"{name}: only colibri, vllm and strata are started and stopped "
+                                                    f"here")
     selector = _selector(services)
     if not selector.on:
         raise HTTPException(status_code=409, detail="The engine selector is off (engines.selector)")

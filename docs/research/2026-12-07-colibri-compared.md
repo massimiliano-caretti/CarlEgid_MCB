@@ -77,3 +77,10 @@ The plan keeps CarlEgid's VRAM reserve (1 GB on 8 GB), so on this computer it pl
 rather than the 8 of the hand-made run. `scripts/bench/llamacpp_moe_placement.py` measures the planned command
 against the old rule (with and without `--no-op-offload`) on one build and model, under the GPU lock; until it has
 run, the gain of the planned placement over the old rule is expected from the table above, not measured.
+
+## Strata, 2026-12-09
+
+Strata (github.com/Niko1221/Strata, MIT) joined the engine selector on 2026-12-09 the way colibrì did
+(`remote_models.strata`, port 8797, `<model>@strata`), with one difference: it gives its VRAM back on `POST /unload`
+without stopping, so CarlEgid unloads a Strata it started instead of stopping it. Its comparison with CarlEgid is in
+`docs/research/2026-12-09-strata-compared.md`.

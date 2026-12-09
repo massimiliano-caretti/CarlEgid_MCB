@@ -24,9 +24,9 @@ POST /messages, its SSE events, its paginated model list with context windows an
 connections (providers.py) are owner-only endpoints with a fixed address, read again live (reload) when the panel
 switches one on or off.
 
-C1a: a model server on this computer, colibrì or vLLM (local_server.py, an endpoint with local_gpu): a loopback
-address only, its health read before its model list (a server that is down lists nothing), its requests under the GPU
-coordinator's shared use, and no confidential-chat dialog (nothing leaves the computer). Its models have the
+C1a: a model server on this computer, colibrì, vLLM or Strata (local_server.py, an endpoint with local_gpu): a
+loopback address only, its health read before its model list (a server that is down lists nothing), its requests under
+the GPU coordinator's shared use, and no confidential-chat dialog (nothing leaves the computer). Its models have the
 "thinking" capability and its requests carry the turn's reasoning choice (`think`, and the turn's effort read through
 the `effort` callable injected by the app: wire.reasoning_fields); the other endpoints get no reasoning field.
 """

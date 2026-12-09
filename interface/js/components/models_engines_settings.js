@@ -13,7 +13,9 @@
  *   POST /api/engines/proposals/{id}/accept       left out without a word when this engine has no such route (404).
  *   POST /api/engines/proposals/{id}/dismiss      A proposal back ("replaces": an accepted one whose engine now
  *                                                 measures slower) also says that the accepted engine is slower now;
- *                                                 a twin's ("twin": another file of the model) says so too
+ *                                                 a twin's ("twin": another file of the model) says so too, and a
+ *                                                 Strata pack's ("pack": another quantisation) says that its answers
+ *                                                 differ: a change of quality, not only of speed
  *   POST /api/models-and-engines/coding-proposal/{id}/accept, .../dismiss   the page's coding_proposal: a coding
  *                                                 model the bench measured better here (models_engines_coding.js)
  */
@@ -52,7 +54,7 @@ const CHOICE_LABELS = {
   "comfyui.music_generator": mark("Song generator"),
 };
 // Values shown as they are: names of programs and models
-const NAMES = { ollama: "Ollama", llamacpp: "llama.cpp", colibri: "colibrì", vllm: "vLLM", local: "sentence-transformers",
+const NAMES = { ollama: "Ollama", llamacpp: "llama.cpp", colibri: "colibrì", vllm: "vLLM", strata: "Strata", local: "sentence-transformers",
   pypdf: "pypdf", pdftotext: "Poppler pdftotext", docling: "Docling", granite_docling: "Granite-Docling v2",
   tesseract: "Tesseract", cpu: "CPU", cuda: "GPU (CUDA)", ace_step_v1: "ACE-Step v1 3.5B", ace_step_15: "ACE-Step 1.5 turbo" };
 const VALUES = { auto: mark("Automatic"), off: mark("Off"), vision: mark("the vision model") };
@@ -87,12 +89,17 @@ function stateText(row) {
   return parts.join(" · ");
 }
 
-/** A chat model's engines from GET /api/models/{model}/engine: unavailable ones disabled, with their reason. */
+/** A chat model's engines from GET /api/models/{model}/engine: unavailable ones disabled, with their reason; one that
+ * reads another file of the model (a twin, a Strata pack) says so, with what differs. */
 async function markEngines(select, model, client) {
   let answer;
   try { answer = await client.request(`/api/models/${encodeURIComponent(model)}/engine`); } catch { return; }
   for (const option of answer.options || []) {
     const node = [...select.children].find((item) => item.value === option.engine);
+    if (node && option.available && option.other_file) {
+      node.title = option.other_file;
+      node.textContent = t("{engine} (another file of the model)", { engine: option.label });
+    }
     if (!node || option.available) continue;
     node.disabled = true;
     node.title = option.reason;
@@ -183,7 +190,8 @@ function proposalBox(proposal, client, redraw) {
     ? el("p.muted", { text: t("You accepted {engine} earlier: measured again, it is slower now.", { engine: NAMES[current] || current }) })
     : null;
   return { model: proposal.model || "", element: el("div.models-engines-proposal", {}, [
-    el("p", { text }), back, twinNote(proposal, current), detail ? el("p.muted", { text: detail }) : null,
+    el("p", { text }), back, twinNote(proposal, current), packNote(proposal),
+    detail ? el("p.muted", { text: detail }) : null,
     el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
 }
 
@@ -195,6 +203,14 @@ function twinNote(proposal, current) {
     { target: twin.target || proposal.target || "", file: twin.file || "", quant: twin.quant || "" })];
   if (twin.text_only) lines.push(t("It reads no pictures: a message with attachments stays on {engine}.", { engine: NAMES[current] || current || "" }));
   return el("p.muted", { text: lines.join(" ") });
+}
+
+/** A Strata pack (remote_models.strata same_as): another file in another quantisation, other answers (null: none). */
+function packNote(proposal) {
+  const pack = proposal.pack;
+  if (!pack) return null;
+  return el("p.error-box.models-engines-pack", { text: t("{target} is another file of the same model ({file}), in another quantisation: its answers differ. Accepting it changes the quality of the answers, not only their speed.",
+    { target: pack.target || proposal.target || "", file: pack.file || "" }) });
 }
 
 function selectorBox(page, save) {
