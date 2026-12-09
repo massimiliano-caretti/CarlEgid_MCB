@@ -217,6 +217,20 @@ class EngineLifecycle:
             return None
         return owned
 
+    def peek(self, engine: str) -> dict[str, Any] | None:
+        """owned() read only (`carlegid monitor`, polled): the process of `engine` CarlEgid started while it runs; an
+        entry whose process is gone is left for owned() to drop."""
+        entry = self._load().get(engine)
+        try:
+            pid, created = int(entry["pid"]), float(entry["create_time"])        # no entry (None): TypeError
+        except (TypeError, KeyError, ValueError):
+            return None
+        started = self.host.create_time(pid)
+        if started is None or abs(started - created) > 0.05 or not self.host.alive(pid):
+            return None
+        return {"pid": pid, "model_id": str(entry.get("model_id") or ""), "url": str(entry.get("url") or ""),
+                "started_at": entry.get("started_at")}
+
     # ------------------------------------------------------------------ settings
     def config(self, engine: str) -> Any:
         from engine.core.settings.models import local_server_settings

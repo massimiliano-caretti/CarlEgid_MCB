@@ -76,6 +76,11 @@ class ActivityTracker:
         self._eval_tokens = 0
         self._eval_seconds = 0.0
         self.tokens_per_s: float | None = None
+        self._first_chunk: float | None = None              # the step in progress: its first and last fragment
+        self._last_chunk = 0.0
+        self._read_tokens = 0                               # prompt tokens really read (no cache hits) and their time
+        self._read_seconds = 0.0
+        self.prompt_tokens_per_s: float | None = None       # reading speed of the last step that measured one
         self.prompt_tokens = 0
         self.num_ctx = 0
         self.measured_context: dict | None = None           # {used, window} the model counted at its last main call
@@ -147,6 +152,24 @@ class ActivityTracker:
             data["turn"] = self.final
         return data
 
+    def live(self) -> dict:
+        """The turn as `carlegid monitor` shows it (never an event): the snapshot plus the speeds of the step in
+        progress (its fragments over the time between the first and the last one) and of the prompt reading."""
+        data = self.snapshot()
+        first, chunks = self._first_chunk, self._step_chunks
+        span = self._last_chunk - first if first is not None else 0.0
+        data["step_tokens"] = chunks
+        data["step_tokens_per_s"] = round((chunks - 1) / span, 1) if chunks > 1 and span >= 0.2 else None
+        data["prompt_tokens_per_s"] = round(self.prompt_tokens_per_s, 1) if self.prompt_tokens_per_s else None
+        return data
+
+    def speeds(self) -> dict:
+        """The whole turn's generation and prompt-reading speeds (tokens/s; None = not measured)."""
+        written = self._eval_tokens / self._eval_seconds if self._eval_seconds > 0 else None
+        read = self._read_tokens / self._read_seconds if self._read_seconds > 0 else None
+        return {"tokens_per_s": round(written, 1) if written else None,
+                "prompt_tokens_per_s": round(read, 1) if read else None}
+
     def phase_state(self) -> tuple:
         return (self.phase, self.label, self.detail, self.progress, self.agent)
 
@@ -189,7 +212,7 @@ class ActivityTracker:
             self.think = dict(think)
         self.activate()
         self._confirmed_tokens += self._step_chunks          # fragments of streams without a step end
-        self._step_chunks = 0
+        self._step_chunks, self._first_chunk = 0, None
         self.model = model or self.model
         if main:
             self._segment = _Segment()
@@ -207,18 +230,29 @@ class ActivityTracker:
         """Fragment of a call not streamed to the user."""
         if self.closed or not self.active:
             return
-        self._step_chunks += 1
+        self._count_chunk()
         self.set_phase(THINKING if thinking and not content else WRITING, agent=self.agent)
 
+    def _count_chunk(self) -> None:
+        self._step_chunks += 1
+        self._last_chunk = self._clock()
+        if self._first_chunk is None:
+            self._first_chunk = self._last_chunk
+
     def step_end(self, eval_count: int, prompt_eval_count: int, eval_seconds: float, num_ctx: int | None,
-                 main: bool) -> None:
+                 main: bool, prompt_read: int | None = None, prompt_seconds: float = 0.0) -> None:
+        """prompt_read: the prompt tokens the backend really read (not its cache), in prompt_seconds; None = unknown."""
         if self.closed or not self.active:
             return
         eval_count, prompt_eval_count = int(eval_count or 0), int(prompt_eval_count or 0)
         streamed = self._step_chunks
         self._confirmed_tokens += eval_count if eval_count > 0 else streamed
-        self._step_chunks = 0
+        self._step_chunks, self._first_chunk = 0, None
         self.steps += 1
+        if prompt_read and prompt_read > 0 and prompt_seconds and prompt_seconds > 0:
+            self._read_tokens += int(prompt_read)
+            self._read_seconds += float(prompt_seconds)
+            self.prompt_tokens_per_s = int(prompt_read) / float(prompt_seconds)
         if eval_count > 0 and eval_seconds and eval_seconds > 0:
             self._eval_tokens += eval_count
             self._eval_seconds += float(eval_seconds)
@@ -309,7 +343,7 @@ class ActivityTracker:
 
     def _observe_text(self, thinking: bool) -> None:
         segment = self._segment
-        self._step_chunks += 1
+        self._count_chunk()
         if thinking:
             segment.thinking_chunks += 1
             if segment.thinking_started is None:

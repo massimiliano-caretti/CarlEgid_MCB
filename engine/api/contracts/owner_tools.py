@@ -1,14 +1,15 @@
 """
 Response contracts of the owner's maintenance pages: the trash, the sandbox's limited network, CarlEgid's gender, the
-llama.cpp backend, API keys, the operations view, the model catalogue, the client configurations and the release of
-idle components (engine/api/routes/system/{trash,sandbox_network,identity,llamacpp,api_keys,health}.py).
+llama.cpp backend, API keys, the operations view, the terminal's live monitor, the model catalogue, the client
+configurations and the release of idle components (engine/api/routes/system/{trash,sandbox_network,identity,llamacpp,
+api_keys,health}.py).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from engine.api.contracts import Contract
+from engine.api.contracts import Contract, Number
 
 
 class TrashEntry(Contract):
@@ -119,6 +120,24 @@ class OperationsView(Contract):
     mcp: list[Any]
     backups: dict[str, Any]
     recent_errors: list[Any]
+
+
+class LiveMonitor(Contract):
+    """GET /api/system/monitor (engine/maintenance/live_monitor.py snapshot), read by `carlegid monitor`: None = a
+    part that could not be read (shown as unknown)."""
+
+    version: str
+    time: Number
+    ready: dict[str, Any] | None
+    uptime_s: Number | None
+    ollama: str                              # ok | unreachable | slow | unknown
+    gpu: dict[str, Any]                      # devices (None = no nvidia-smi), holders, resident
+    machine: dict[str, Any] | None
+    processes: dict[str, Any] | None
+    turns: dict[str, Any] | None
+    requests: dict[str, Any] | None
+    jobs: list[dict[str, Any]] | None
+    calibration: dict[str, Any] | None
 
 
 class ModelCatalogue(Contract):

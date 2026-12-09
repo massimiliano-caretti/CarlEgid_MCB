@@ -32,6 +32,7 @@ from engine.llm.residency.external_turns import _ours, _wall, keep_alive_seconds
 class Held:
     own: list[str] = field(default_factory=list)          # CarlEgid's own loaded models (may move when idle)
     foreign: list[str] = field(default_factory=list)      # another program's models on the GPU (never unloaded)
+    leaving: list[str] = field(default_factory=list)      # expires_at already past: Ollama unloads them now
 
     def owns(self, model: str) -> bool:
         return bool(variants(model) & {name for own in self.own for name in variants(own)})
@@ -66,7 +67,11 @@ async def held(ollama: Any, mine: Collection[str] = (), now: float | None = None
     reader = getattr(ollama, "loaded_models", None)
     if reader is None:
         return Held()
-    entries = await reader(max_age=0)
+    return classify(ollama, await reader(max_age=0), mine, now)
+
+
+def classify(ollama: Any, entries: list[dict] | None, mine: Collection[str] = (), now: float | None = None) -> Held:
+    """held() on /api/ps entries already read (`carlegid monitor` reuses the client's cached answer): no request."""
     warm = getattr(ollama, "warm", None)
     keep_alive_s = keep_alive_seconds(getattr(ollama, "_keep_alive", None))
     now = time.time() if now is None else now
@@ -80,7 +85,8 @@ async def held(ollama: Any, mine: Collection[str] = (), now: float | None = None
         expires_at = str(entry.get("expires_at") or "")
         until = _wall(expires_at) if expires_at else None
         if until is not None and until <= now:
-            continue                                           # leaving: Ollama unloads it already
+            found.leaving.append(name)                         # leaving: Ollama unloads it already
+            continue
         if names & named or _carlegids(names, expires_at, warm, keep_alive_s):
             found.own.append(name)
         elif entry.get("size_vram") is None or int(entry.get("size_vram") or 0) > 0:
@@ -88,4 +94,4 @@ async def held(ollama: Any, mine: Collection[str] = (), now: float | None = None
     return found
 
 
-__all__ = ["Held", "held", "variants"]
+__all__ = ["Held", "classify", "held", "variants"]

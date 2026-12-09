@@ -24,6 +24,8 @@ from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
 
+PRIVATE_ACTIVITY = ("label", "detail", "think", "turn", "heartbeat")   # never in live_turns (text, or not live)
+
 
 class TurnStreamingMixin:
     """Public API and live state of the turns (mixin of ChatRunner: the state is set in its __init__)."""
@@ -119,6 +121,7 @@ class TurnStreamingMixin:
             self.journal.mark_interrupted(conversation_id)       # engine stopping: resumable at the next start
         else:
             self.journal.end(conversation_id, owner=request)     # normal end, stop by the user or error
+        self._remember_speeds(conversation_id, broadcast)
         if self._active.get(conversation_id) is task:       # do not touch a later turn that has already started
             self._active.pop(conversation_id, None)
             self._broadcasts.pop(conversation_id, None)
@@ -156,6 +159,34 @@ class TurnStreamingMixin:
                                    (last["content"] if last else "")[:300], conversation_id)
         except Exception as exc:
             logger.warning("End-of-turn notification not saved: %s", exc)
+
+    def _remember_speeds(self, conversation_id: str, broadcast: TurnBroadcast) -> None:
+        """A finished turn's speeds for `carlegid monitor` (memory only: model, time, tokens, never a text)."""
+        tracker, recent = broadcast.activity, getattr(self, "recent_turns", None)
+        if recent is None or not tracker.final:
+            return
+        final = tracker.final
+        recent.append({"ended_at": time.time(), "model": self._turn_models.get(conversation_id) or tracker.model,
+                       "elapsed_s": final.get("elapsed_s"), "output_tokens": final.get("output_tokens"),
+                       "steps": final.get("steps"), **tracker.speeds()})
+
+    def live_turns(self) -> list[dict]:
+        """The turns running now as `carlegid monitor` shows them (memory only, never a text): the chat's id prefix,
+        the model, waiting for a turn slot, and the activity tracker's phase, tokens and speeds once the loop runs
+        (its label, detail and thinking reason left out: they can quote a tool's arguments, another account's)."""
+        rows = []
+        for conversation_id, task in list(self._active.items()):
+            if task.done():
+                continue
+            broadcast = self._broadcasts.get(conversation_id)
+            tracker = broadcast.activity if broadcast is not None else None
+            row = {"conversation": conversation_id[:8], "waiting_slot": conversation_id in self._slot_waiting,
+                   "model": self._turn_models.get(conversation_id) or (tracker.model if tracker is not None else "")}
+            if tracker is not None and tracker.active:
+                live = {key: value for key, value in tracker.live().items() if key not in PRIVATE_ACTIVITY}
+                row.update(live, model=row["model"] or tracker.model)
+            rows.append(row)
+        return rows
 
     def active_conversations(self, user_id: str | None = None, all_users: bool = True) -> list[str]:
         """Chats with a turn in progress (of everybody, or only of the given user)."""

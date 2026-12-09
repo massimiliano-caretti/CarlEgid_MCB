@@ -678,6 +678,36 @@ scrape_configs:
     static_configs: [{targets: ["127.0.0.1:8780"]}]
 ```
 
+### Live in the terminal: `carlegid monitor`
+
+`carlegid monitor` shows what the running engine does now on one screen, redrawn in place every `--interval`
+seconds (default 2, at least 0.5); `q` or Ctrl-C quits and gives the terminal back as it was.
+
+- **Header**: version, ready state (with the reason when something is not ready), uptime, address, the engine's clock.
+- **GPU**: each NVIDIA GPU's name, VRAM used / total, utilisation, temperature and power; who holds it (model
+  requests in progress, an image / video generation, a training run's or a calibration's lease, on the GPU or
+  paused); what is resident: CarlEgid's llama-server, Ollama's models (CarlEgid's own or another program's) and
+  the colibrì / vLLM servers CarlEgid started. Live, two sparklines: VRAM and tokens/s.
+- **CPU**: the computer's CPU and RAM, and CarlEgid's processes (the engine and what it started) with their CPU and RAM.
+- **TURN**: each turn running now: model, engine, phase (reading the prompt, thinking, generating, a tool...), the
+  tokens/s it generates now, the prompt reading speed, tokens so far, time; then the last turns' speeds.
+- **API**: the newest `/v1` requests (time, method, path, status, latency, tokens in → out, model, client), newest
+  first; `--requests N` (0-100, default 10; a short terminal shows fewer).
+- **JOBS**: indexing, automations, batches and the other background jobs with their progress, and the engine
+  calibration.
+
+`--once` prints one snapshot and exits (also when the output is not a terminal); `--once --json` prints the engine's
+answer as it is. `--color auto|always|never` (auto: on a terminal, unless `NO_COLOR`), `--glyphs unicode|ascii`
+(default: unicode on a UTF-8 terminal). A narrow terminal clips the lines and drops table columns; a value the
+engine could not read is shown as `unknown`, never guessed.
+
+Each refresh is one request, `GET /api/system/monitor?requests=N` (owner-only, like `carlegid doctor`: from another
+device it needs an admin account's token, `carlegid login` or `CARLEGID_TOKEN`; `--engine URL` for another address).
+The engine answers it from memory and shared caches (nvidia-smi at most every 2 s, Ollama's model list at most every
+5 s, the CPU figures at most every second, the slow parts in a worker thread), so watching does not slow a running
+turn: about 1 ms of the engine's time per refresh, 30 ms in a worker thread when nvidia-smi runs. It never changes
+anything. An older engine without the route is read from its older routes with fewer details, at most every 5 s.
+
 ## Context window of the local model
 
 In CarlEgid's model menu the owner can choose the context window (auto / 8k / 16k / 32k / 64k / model

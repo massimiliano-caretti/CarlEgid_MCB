@@ -12724,6 +12724,153 @@
     "title": "LearnedSkill",
     "type": "object"
    },
+   "LiveMonitor": {
+    "additionalProperties": true,
+    "description": "GET /api/system/monitor (engine/maintenance/live_monitor.py snapshot), read by `carlegid monitor`: None = a\npart that could not be read (shown as unknown).",
+    "properties": {
+     "calibration": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calibration"
+     },
+     "gpu": {
+      "additionalProperties": true,
+      "title": "Gpu",
+      "type": "object"
+     },
+     "jobs": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Jobs"
+     },
+     "machine": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Machine"
+     },
+     "ollama": {
+      "title": "Ollama",
+      "type": "string"
+     },
+     "processes": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Processes"
+     },
+     "ready": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready"
+     },
+     "requests": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requests"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Time"
+     },
+     "turns": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Turns"
+     },
+     "uptime_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uptime S"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "time",
+     "ready",
+     "uptime_s",
+     "ollama",
+     "gpu",
+     "machine",
+     "processes",
+     "turns",
+     "requests",
+     "jobs",
+     "calibration"
+    ],
+    "title": "LiveMonitor",
+    "type": "object"
+   },
    "LlamaCppStatus": {
     "additionalProperties": true,
     "description": "GET /api/llamacpp (engine/llm/backends/llamacpp/detection.py status).",
@@ -18715,6 +18862,27 @@
      }
     },
     "title": "ReadBody",
+    "type": "object"
+   },
+   "ReadyReport": {
+    "additionalProperties": true,
+    "description": "GET /api/ready (engine/app/readiness.py): the overall state and each component's {state, reason, required};\nthe same body with HTTP 503 while starting or when a required component failed.",
+    "properties": {
+     "components": {
+      "additionalProperties": true,
+      "title": "Components",
+      "type": "object"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "components"
+    ],
+    "title": "ReadyReport",
     "type": "object"
    },
    "RecipeBody": {
@@ -29318,6 +29486,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "web"
    ]
   },
@@ -57204,17 +57373,32 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ReadyReport"
+        }
        }
       },
       "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
      }
     },
     "summary": "Ready",
     "tags": [
      "system"
     ]
-   }
+   },
+   "x-clients": [
+    "cli"
+   ]
   },
   "/api/recipes": {
    "get": {
@@ -61137,6 +61321,55 @@
     "web"
    ]
   },
+  "/api/system/monitor": {
+   "get": {
+    "description": "Read only, polled by `carlegid monitor` every few seconds: nothing in it waits for a model or a slow probe.",
+    "operationId": "live_monitor_api_system_monitor_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "requests",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "maximum": 100,
+       "minimum": 0,
+       "title": "Requests",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LiveMonitor"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Live Monitor",
+    "tags": [
+     "health"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
   "/api/system/network": {
    "get": {
     "operationId": "network_activity_api_system_network_get",
@@ -61324,6 +61557,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "web"
    ]
   },
@@ -64025,6 +64259,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "python-client",
     "vscode"
    ]

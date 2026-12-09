@@ -28,7 +28,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from typing import TYPE_CHECKING
 
 from engine.agents.chat.post_turn import PostTurnMixin
@@ -61,6 +61,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+RECENT_TURNS = 20                                       # finished turns whose speeds stay in memory (the monitor)
+
 
 class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, TurnVerificationMixin, PostTurnMixin):
     def __init__(self, services: "EngineServices"):
@@ -76,6 +78,7 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         self._turn_slots = asyncio.Semaphore(max(1, services.settings.server.max_parallel_turns))
         self._slot_waiting: set[str] = set()            # chats whose turn waits for a free turn slot
         self._turn_models: dict[str, str] = {}          # chat -> model of the turn in progress (side questions)
+        self.recent_turns: deque[dict] = deque(maxlen=RECENT_TURNS)   # the last turns' speeds (carlegid monitor)
         # D85: stable system prompt per chat and model; it and the window decisions survive a restart (prompt_state.py)
         self._prompt_state = PromptStateStore(services.settings.paths.data_dir)
         self._prompt_snapshots = PromptSnapshots(store=self._prompt_state)

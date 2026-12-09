@@ -386,7 +386,8 @@ class ModelCallMixin:
             elif new_prompt_tokens is not None:         # a cache hit does not measure the reading speed
                 record_prefill(model.name, new_prompt_tokens, (final.get("prompt_eval_duration") or 0) / 1e9)
         activity.step_end(turn.eval_count, turn.prompt_eval_count, (final.get("eval_duration") or 0) / 1e9,
-                          options.get("num_ctx"), main=self._config.stream_to_user)
+                          options.get("num_ctx"), main=self._config.stream_to_user, prompt_read=new_prompt_tokens,
+                          prompt_seconds=(final.get("prompt_eval_duration") or 0) / 1e9)
         if self._config.stream_to_user and turn.prompt_eval_count:
             # The context ring follows the model's own count on the context the loaded model really has (the owner,
             # 2026-11-21): the event before the call is an estimate, this one is measured

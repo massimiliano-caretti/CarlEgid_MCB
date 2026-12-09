@@ -8,6 +8,7 @@ total) and its token counts.
   log.add(record)            O(1): the record, the lifetime totals of its (endpoint, model), the listeners woken
   log.snapshot(limit)        {size, kept, total, records newest first, window (per endpoint and model over the kept
                              records: count, errors, TTFT and total p50 / p95, tokens), lifetime totals}
+  log.recent(limit)          {enabled, total, records newest first}: no aggregates (`carlegid monitor`, polled)
   log.changed()              an asyncio.Event a listener awaits (the monitor page's stream): set by the next add
 
 The size is integrations.openai_api.monitor_size (default DEFAULT_SIZE; 0 = off). Distinct (endpoint, model) pairs
@@ -19,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import deque
+from itertools import islice
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -138,6 +140,12 @@ class RequestLog:
                  "prompt_tokens": t.prompt_tokens, "completion_tokens": t.completion_tokens}
                 for (endpoint, model), t in self.totals.items()]
         return sorted(rows, key=lambda row: (-row["count"], row["endpoint"], row["model"]))
+
+    def recent(self, limit: int) -> dict[str, Any]:
+        """The newest `limit` records and the count only (`carlegid monitor`, polled: no aggregates computed)."""
+        newest = [asdict(record) for record in islice(reversed(self.records), max(0, int(limit)))] \
+            if self.enabled else []
+        return {"enabled": self.enabled, "total": self.total, "records": newest}
 
     def snapshot(self, limit: int = 200) -> dict[str, Any]:
         kept = list(self.records) if self.enabled else []

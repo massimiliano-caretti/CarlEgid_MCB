@@ -1,9 +1,9 @@
 """
-Command line of the `carlegid` command: argument parsing, the ask/run commands and the chat REPL;
-`doctor` (health checks, carlegid_cli/doctor.py), `acp` (Agent Client Protocol server, carlegid_cli/acp.py),
-`mcp-serve` (MCP server of a subset of CarlEgid's tools, carlegid_cli/mcp_serve.py), `review` (the review panel
-for scripts and hooks, carlegid_cli/review.py) and `start` / `stop` / `open` / `status` (the engine folder's
-launchers, carlegid_cli/launch.py).
+Command line of the `carlegid` command: argument parsing, the ask/run commands and the chat REPL; `doctor` (health
+checks, carlegid_cli/doctor.py), `monitor` (the live monitor, carlegid_cli/monitor.py), `acp` (Agent Client Protocol
+server, carlegid_cli/acp.py), `mcp-serve` (MCP server of a subset of CarlEgid's tools, carlegid_cli/mcp_serve.py),
+`review` (the review panel for scripts and hooks, carlegid_cli/review.py) and `start` / `stop` / `open` / `status`
+(the engine folder's launchers, carlegid_cli/launch.py).
 
 ask / run options for scripts:
   --image FILE          attached to the message (uploaded to the chat first; repeatable)
@@ -34,11 +34,11 @@ from typing import Any, Callable, TextIO
 
 from carlegid_cli.arguments import EFFORTS, build_parser  # noqa: F401  (build_parser: importable from app, as before)
 from carlegid_cli.client import EngineClient, EngineError, default_engine_url, default_token, load_cli_config, save_cli_config
-from carlegid_cli import connectors, headless, training
+from carlegid_cli import connectors, headless, monitor, training
 from carlegid_cli.inputs import check_run, compose_prompt, load_output_schema, recipe_params, stdin_context  # noqa: F401
 from carlegid_cli.launch import COMMANDS as LAUNCH_COMMANDS, cmd_launch
 from carlegid_cli.render import BOLD, DIM, RESET, YELLOW
-from carlegid_cli.turn import EXIT_ERROR, EXIT_OK, Prompter, TurnOptions, run_turn, tty_prompter
+from carlegid_cli.turn import EXIT_ERROR, EXIT_OK, Prompter, TurnOptions, _is_tty, run_turn, tty_prompter
 
 PLAN_FIELDS = ("plan_mode", "plan")
 HISTORY_FILE = Path(os.environ.get("CARLEGID_HISTORY") or Path.home() / ".carlegid_history")
@@ -185,17 +185,6 @@ class Session:
             self.error("the answer does not follow the output schema: " + "; ".join(outcome.get("errors") or []))
             return EXIT_ERROR
         return EXIT_OK
-
-
-# --------------------------------------------------------------------------- #
-# Input helpers
-# --------------------------------------------------------------------------- #
-
-def _is_tty(stream: TextIO) -> bool:
-    try:
-        return stream.isatty()
-    except (AttributeError, ValueError):
-        return False
 
 
 # --------------------------------------------------------------------------- #
@@ -572,7 +561,7 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
             parser.error(str(exc))
     if args.command == "run":                        # a coding task, a recipe or a model: which one, checked
         check_run(parser, args)
-    if prompter is _UNSET and args.command not in ("acp", "mcp-serve", "mcp", "doctor", "review"):   # never prompt
+    if prompter is _UNSET and args.command not in ("acp", "mcp-serve", "mcp", "doctor", "review", "monitor"):
         interactive = _is_tty(stdin) or _is_tty(stderr)
         machine = args.json or getattr(args, "output_format", "text") != "text"
         prompter = tty_prompter() if interactive and not machine else None
@@ -597,6 +586,8 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
         except KeyboardInterrupt:
             stderr.write("\n")
             return EXIT_ERROR
+    if args.command == monitor.COMMAND:              # the live monitor: one GET per refresh, read only
+        return monitor.cmd_monitor(client, args, stdout, stderr, stdin)
     if args.command == "doctor":
         from carlegid_cli.doctor import cmd_doctor
         color = _is_tty(stdout) and not os.environ.get("NO_COLOR") and not args.json

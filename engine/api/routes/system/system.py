@@ -19,7 +19,7 @@ from engine.api.contracts.engine_admin import (
     InterfaceConfig, LanguageServers, McpCatalogEntry, McpDiagnosis, OAuthCompleted, OAuthStarted, OllamaTuning, ToolEntry,
     UsagePrices, UsageStatistics,
 )
-from engine.api.contracts.system import Health, McpServerEntry, Resources
+from engine.api.contracts.system import Health, McpServerEntry, ReadyReport, Resources
 from engine.api.contracts import typed
 from engine.core.service_views import ChatActivity, ConversationStorage, EngineReadiness, McpAccess, McpTools, \
     MediaBackends, ModelAccess, ModelMedia, SettingsView
@@ -38,7 +38,7 @@ async def health(services: EngineReadiness = Depends(get_services)):
     return {"engine": "ok", "ollama": readiness.cached("ollama"), "comfyui": readiness.cached("comfyui")}
 
 
-@router.get("/ready", dependencies=[Depends(require_owner)])
+@router.get("/ready", dependencies=[Depends(require_owner)], **typed(ReadyReport))
 async def ready(services: EngineReadiness = Depends(get_services)):
     """Readiness per component (engine/app/readiness.py): HTTP 503 while starting or when a required one failed."""
     from fastapi.responses import JSONResponse

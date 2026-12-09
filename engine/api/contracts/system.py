@@ -15,6 +15,14 @@ class Health(Contract):
     comfyui: Any
 
 
+class ReadyReport(Contract):
+    """GET /api/ready (engine/app/readiness.py): the overall state and each component's {state, reason, required};
+    the same body with HTTP 503 while starting or when a required component failed."""
+
+    status: str
+    components: dict[str, Any]
+
+
 class NetworkActivity(Contract):
     """The WEB icon (engine/core/platform/net_activity.py): the tools and Internet hosts in use right now."""
 
