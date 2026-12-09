@@ -297,7 +297,6 @@ def verdict(steps: list[dict[str, Any]]) -> str:
 async def check(settings, client_id: str, model: str = "", transport=None) -> dict[str, Any]:
     """Every step of the check of one client ({client, protocol, model, url, state, ok, steps}); ValueError for a
     client that is not one of PROTOCOLS."""
-    import httpx
 
     from engine.integrations.openai_api_key import effective_api_key
 
@@ -320,7 +319,9 @@ async def check(settings, client_id: str, model: str = "", transport=None) -> di
         key = effective_api_key(settings) or NO_KEY
         authority = authority_trust(settings).get("authority")
         verify = ssl.create_default_context(cafile=authority) if authority else False
-        async with httpx.AsyncClient(timeout=STEP_TIMEOUT_S, verify=verify, transport=transport) as client:
+        from engine.core.platform.http_client import LOCAL, make_client
+
+        async with make_client(LOCAL, timeout=STEP_TIMEOUT_S, verify=verify, transport=transport) as client:
             steps.append(await _prompt_step(client, base, protocol, key, model))
             steps.append(await _tool_step(client, base, protocol, key, model))
     state = verdict(steps)
