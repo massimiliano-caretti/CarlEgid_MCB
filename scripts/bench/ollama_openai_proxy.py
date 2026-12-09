@@ -148,9 +148,11 @@ class Proxy(BaseHTTPRequestHandler):
             with urllib.request.urlopen(call, timeout=1800) as response:
                 reply = json.loads(response.read().decode())
             answer = to_openai(reply, body.get("model", ""))
+            message = answer["choices"][0]["message"]
             entry.update(prompt_tokens=answer["usage"]["prompt_tokens"], generated=answer["usage"]["completion_tokens"],
-                         done_reason=reply.get("done_reason"), tool_calls=len(answer["choices"][0]["message"]
-                                                                               .get("tool_calls") or []))
+                         done_reason=reply.get("done_reason"), tool_calls=len(message.get("tool_calls") or []),
+                         thought_chars=len(message.get("reasoning_content") or ""),
+                         load_s=round((reply.get("load_duration") or 0) / 1e9, 2))
             if body.get("stream"):
                 self._send(200, stream_chunks(answer), "text/event-stream")
             else:

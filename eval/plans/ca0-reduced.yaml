@@ -64,11 +64,13 @@ frozen:
     engine's other settings at their defaults
   openhands_setup: >-
     ghcr.io/openhands/agent-canvas:1.46.0 (agent server 1.64.1), published on 127.0.0.1 only, critic off (its
-    default), confirmation never, its default agent, tools, condenser and max_iterations; LLM openai/qwen3.5:9b with
-    every LLM setting at its default (reasoning_effort high, temperature unset), through
+    default), confirmation never, its default agent (tools terminal, file_editor, task_tracker), condenser (LLM
+    summarizing) and max_iterations (500); LLM openai/qwen3.5:9b with every LLM setting at its default
+    (reasoning_effort high, which LiteLLM does not send for this model name, temperature unset), through
     scripts/bench/ollama_openai_proxy.py on Docker's bridge gateway (Ollama here listens on 127.0.0.1 only and its
-    OpenAI endpoint cannot set the context): reasoning_effort becomes Ollama's think, num_ctx 32,768 doubled when a
-    prompt needs more (at most 131,072), never shrinking inside a task; one conversation per task on a fresh working
+    OpenAI endpoint cannot set the context): a request without reasoning_effort leaves think to Ollama's default for
+    the model, as Ollama's own OpenAI endpoint would; num_ctx 32,768 doubled when a prompt needs more (at most
+    131,072), never shrinking inside a task; one conversation per task on a fresh working
     copy made by the bench's prepare_workdir, mounted at /projects/<id>; the container's own toolchains (python3,
     node, gcc, make; no cmake, cargo or java: it cannot build or test 5 of the 28 tasks itself)
   grading: >-

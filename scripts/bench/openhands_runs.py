@@ -162,7 +162,7 @@ def final_answer(api: Api, conversation: str) -> str:
     except (httpx.HTTPError, ValueError):
         return ""
     if isinstance(answer, dict):
-        answer = answer.get("response") or answer.get("content") or json.dumps(answer)
+        answer = answer["response"] if "response" in answer else answer.get("content") or json.dumps(answer)
     return str(answer or "")[-4000:]
 
 
