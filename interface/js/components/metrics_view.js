@@ -233,7 +233,7 @@ export function buildNow() {
       sub: devices.length ? [t("VRAM {used} of {total}", { used: megabytes(used), total: megabytes(total) }),
         known(device.temperature_c) ? `${device.temperature_c} °C` : "",
         known(device.power_w) ? `${number(device.power_w, 0)} W` : ""].filter(Boolean).join(" · ")
-        : t("No NVIDIA GPU read (nvidia-smi)") });
+        : t("No GPU card read on this computer") });
 
     const waiting = inference.waiting || {};
     pulse.running.set({ value: running, format: count });

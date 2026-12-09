@@ -299,7 +299,7 @@ def test_the_gpu_readings_are_cached_and_none_without_nvidia_smi(monkeypatch):
 
     monkeypatch.setattr(sensors, "nvidia_readings", readings)
     clock = Clock()
-    sampler = MachineSampler(clock)
+    sampler = MachineSampler(clock, other_cards=lambda: [])      # no AMD, Intel or Apple card
 
     async def three():
         first = await sampler.gpus()
@@ -318,7 +318,7 @@ def test_the_gpu_readings_are_cached_and_none_without_nvidia_smi(monkeypatch):
         return None
 
     monkeypatch.setattr(sensors, "nvidia_readings", none)
-    assert asyncio.run(MachineSampler(clock).gpus()) is None
+    assert asyncio.run(MachineSampler(clock, other_cards=lambda: []).gpus()) is None
 
 
 def test_the_system_readings_are_cached(monkeypatch):

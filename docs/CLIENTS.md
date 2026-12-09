@@ -751,6 +751,53 @@ Settings > Integrations > Coding clients writes every configuration of this page
 until you press "Show the key") and the chosen model filled in, and "Test connection" checks that `/v1/models`
 answers with the key and lists the model.
 
+### Checking a client for real: "Check this client" and `carlegid connect`
+
+"Test connection" only asks for the model list. **Check this client** (on each client's row, owner only) goes as far
+as the client would: the model list, **one short prompt** and **one tool call**, sent with that client's own
+protocol (`POST /api/system/client-configs/check {client, model}`, engine/integrations/client_check.py):
+
+| Client | Protocol checked | Request sent |
+|---|---|---|
+| Continue, Cline, OpenCode, Aider | OpenAI Chat Completions | `POST /v1/chat/completions`, streamed, with `tools` (a `read_file` function) |
+| Codex CLI | OpenAI Responses | `POST /v1/responses`, streamed, with a `function` tool |
+| Claude Code-compatible clients | Anthropic Messages | `POST /v1/messages`, streamed, `anthropic-version`, with a tool's `input_schema` |
+| Zed, JetBrains | Agent Client Protocol | no model call: whether the launcher command the editor starts exists |
+
+Each step reports whether it answered, whether the tool call came back **well formed** (the tool's name, arguments
+that parse as a JSON object, the required `path`), and its latency (with the first streamed event). The answers are
+short (`max_tokens` 64 for the prompt, 256 for the tool call), and the check runs only when you press the button:
+it runs the model, so a model that is not loaded is loaded first. The verdict comes first: **Ready** (every step
+well), **Watch** (it works, with a point to look at: for instance the `carlegid` agent model, which runs its own
+tools and never hands a client's tool call back, so its tool step is not sent) or **Not working** (the first failed
+step says why: the key refused, the model not listed, the engine not answering, a malformed tool call). A step after
+a failed one is not tried. Each prompt is one request like the client's: on the `carlegid` model it is one turn of
+one conversation (the same chat each time).
+
+The terminal twin, in the `carlegid` command (integrations/cli/carlegid_cli/connect.py), owner only as on the page:
+
+```
+carlegid connect                               # the clients, the file each one reads, its protocol
+carlegid connect continue --model qwen3.5:4b   # its configuration, ready to paste (the key masked)
+carlegid connect codex --reveal                # the same with the key
+carlegid connect cline --model qwen3.5:4b --check [--output json]
+```
+
+```
+OK  Cline works with qwen3.5:4b: it answers and its tool calls come back well formed.
+      OpenAI Chat Completions at https://127.0.0.1:8780
+
+  OK     model list  3 ms
+         qwen3.5:4b is listed and the key is accepted.
+  OK     a short prompt  412 ms (first event 180 ms)
+         Answered: "OK"
+  OK     a tool call  655 ms (first event 240 ms)
+         read_file({"path": "README.md"}) came back well formed.
+```
+
+Exit codes: 0 every step ok, 3 it works with a point to look at, 1 a check that does not pass (or the engine not
+reachable), 2 an unknown client.
+
 ## Monitoring: OpenTelemetry (push) and Prometheus (pull)
 
 CarlEgid measures every chat turn: its duration, each model call's time to first token and tokens/s, and the tool

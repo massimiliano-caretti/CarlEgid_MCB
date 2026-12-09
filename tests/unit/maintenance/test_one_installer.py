@@ -44,6 +44,7 @@ def _offline(monkeypatch):
     monkeypatch.setattr(setup, "conda_envs", lambda conda: set())
     monkeypatch.setattr(setup, "_run_text", lambda command, timeout=10: "/c" if "--base" in command else "")
     monkeypatch.setattr(setup, "release_signature", lambda root=ROOT: (True, ""))   # its own test below
+    monkeypatch.setattr(setup, "llamacpp_steps", lambda facts: [])   # its own tests: test_llamacpp_first_build.py
 
 
 def titles(steps):

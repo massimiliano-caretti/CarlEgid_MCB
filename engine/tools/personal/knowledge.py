@@ -54,7 +54,7 @@ def memory_free_mb() -> tuple[int | None, int | None]:
         try:
             out = subprocess.run([os_support.nvidia_smi(), "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
                                  capture_output=True, text=True, timeout=5).stdout.strip().splitlines()
-            vram = int(out[0].split(",")[0]) if out else None
+            vram = sum(int(line.split(",")[0]) for line in out) if out else None   # every GPU, not the first
         except (OSError, ValueError, subprocess.SubprocessError):
             vram = None
     _memory_probe = (time.monotonic(), (ram, vram))

@@ -59,12 +59,12 @@ export async function renderLlamaCppSettings(body, client) {
     let status;
     try { status = await client.request(BASE); } catch (error) { clear(section); section.append(el("p.error-box", { text: error.message })); return; }
     clear(section);
-    if (!status.binary) {
+    if (!status.binary && !status.hardware?.needs_build) {    // a computer without one: the offer below (STR-1)
       section.append(el("p.muted", {}, [
         t("llama-server was not found. Install llama.cpp yourself, then set llamacpp.binary in config/settings.yaml or put llama-server on the PATH: "),
         el("a", { href: status.docs_url, target: "_blank", rel: "noopener", text: t("installation guide") }),
       ]));
-    } else {
+    } else if (status.binary) {
       section.append(el("p.muted", { text: t("llama-server: {path}", { path: status.binary }) }));
     }
     if (status.hardware) {            // UNS-29: the accelerator and the build that matches it (its own module)

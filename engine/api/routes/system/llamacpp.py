@@ -3,6 +3,9 @@ Routes of the optional llama.cpp backend (Settings > Models): detection status p
 the llama.cpp switches (UNS-17). Owner only. Nothing is installed or downloaded from here.
 
   GET /api/llamacpp                                the status of every model
+  GET /api/llamacpp/hardware                       the accelerator, every GPU card with its memory, the builds found,
+                                                   the one in use and whether the computer needs one (STR-1: the
+                                                   first-run guide asks this; no model is looked at)
   PUT /api/llamacpp/models    {model, enabled}     the opt-in of an Ollama model
   GET /api/llamacpp/switches                       mmap, mlock, the RAM prompt cache, context checkpoints, the slot
                                                    save across restarts, vision and each local model's GPU layers,
@@ -10,10 +13,12 @@ the llama.cpp switches (UNS-17). Owner only. Nothing is installed or downloaded 
                                                    hand-written llamacpp.extra_args (still honoured, last):
                                                    switch_settings.page_state
   GET  /api/llamacpp/update                       OWN-2: the latest official release's build for this computer (its
-                                                   files, size, licence, whether it is newer); asked only when the owner
-                                                   presses "Check for an update"
+                                                   files, size, licence, whether it is newer); asked when the owner
+                                                   presses "Check for an update", or by the first-run guide of a
+                                                   computer with no usable build (hardware.computer_offer)
   POST /api/llamacpp/update   {bytes}              downloads and unpacks it after the owner's confirmation of that size
-                                                   (engine/llm/backends/llamacpp/updates.py); found at the next detection
+                                                   (engine/llm/backends/llamacpp/updates.py; a build already there is
+                                                   never replaced); found at the next detection
   PUT /api/llamacpp/switches  {switches, models}   checked, written into config/settings.local.yaml as text (a backup
                                                    of the old file first, engine/core/settings/local_edit.py); applied
                                                    at the next start (POST /api/system/restart-when-idle)
@@ -31,7 +36,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.owner_tools import LlamaCppStatus, LlamaCppSwitches, LlamaCppUpdated, LlamaCppUpdateOffer
+from engine.api.contracts.owner_tools import (LlamaCppHardware, LlamaCppStatus, LlamaCppSwitches, LlamaCppUpdated,
+                                              LlamaCppUpdateOffer)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.core.service_views import ModelAccess
@@ -59,19 +65,25 @@ class UpdateRequest(BaseModel):
     bytes: int
 
 
+@router.get("/hardware", **typed(LlamaCppHardware))
+async def hardware_view(services: ModelAccess = Depends(get_services)):
+    return await _backend(services).hardware_view(True)
+
+
 async def _update_offer(services: ModelAccess) -> dict[str, Any]:
     from engine.llm.backends.llamacpp import updates
+    from engine.llm.backends.llamacpp.hardware import computer_offer
+    from engine.llm.backends.llamacpp.host_probe import HostProbe
     if services.llamacpp is None:
         raise HTTPException(status_code=404, detail=msg("The llama.cpp backend is not available"))
     found = await asyncio.to_thread(services.llamacpp.hardware, True)
     backend = found.choice.wanted or "cpu"
-    installed = found.choice.build.version if found.choice.build else 0
     try:
         release = await asyncio.to_thread(updates.latest_release)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=msg("The llama.cpp releases cannot be read: {error}",
                                                         error=str(exc)[:200])) from exc
-    offer = updates.offer(release, backend, found.system, installed)
+    offer = await asyncio.to_thread(computer_offer, release, found, HostProbe())
     if offer is None:
         raise HTTPException(status_code=404, detail=msg("The latest llama.cpp release has no build for {backend} on "
                                                         "this system", backend=backend))

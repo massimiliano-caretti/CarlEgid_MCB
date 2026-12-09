@@ -29,6 +29,9 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
     GET  /api/system/model-catalogue         model guide: the fit of every catalogue model on this machine, proposals
     GET  /api/system/client-configs          configurations of the coding clients (?model=, ?reveal=true shows the key)
     POST /api/system/client-configs/test     "Test connection": /v1/models as a client would ask it
+    POST /api/system/client-configs/check    STR-3, {client, model}: /v1/models, one short prompt and one tool call
+                                             the way that client sends them, each timed (engine/integrations/
+                                             client_check.py); it runs a model, so only on the owner's click
 """
 
 from __future__ import annotations
@@ -37,8 +40,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from engine.api.contracts.owner_tools import (ClientConfigProbe, ClientConfigs, LiveMetrics, LiveMonitor,
-                                              ModelCatalogue, OperationsView, Released)
+from engine.api.contracts.owner_tools import (ClientConfigCheck, ClientConfigProbe, ClientConfigs, LiveMetrics,
+                                              LiveMonitor, ModelCatalogue, OperationsView, Released)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts.system import DoctorReport
@@ -165,6 +168,21 @@ async def client_configs_test(body: ProbeBody, services: SettingsView = Depends(
     from engine.integrations.client_configs import probe
 
     return await probe(services.settings, body.model, transport=PROBE_TRANSPORT)
+
+
+class CheckBody(BaseModel):
+    client: str
+    model: str = ""
+
+
+@router.post("/client-configs/check", **typed(ClientConfigCheck))
+async def client_configs_check(body: CheckBody, services: SettingsView = Depends(get_services)):
+    from engine.integrations.client_check import check
+
+    try:
+        return await check(services.settings, body.client, body.model, transport=PROBE_TRANSPORT)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=msg("Unknown client: {client}", client=body.client)) from exc
 
 
 @router.get("/performance")

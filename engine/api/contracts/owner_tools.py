@@ -67,6 +67,25 @@ class LlamaCppUpdateOffer(Contract):
     newer: bool
     installed: int
     target: str
+    cuda: str = ""                     # the CUDA version of a CUDA build (the newest the driver runs)
+    version: str = ""                  # the versioned release that names this build (v1.1.1), "" = a plain build
+
+
+class LlamaCppHardware(Contract):
+    """GET /api/llamacpp/hardware (engine/llm/backends/llamacpp/detection.py hardware_view): the accelerators, every
+    GPU card with its memory (gpu_cards.py), the split over several cards, the builds and whether one is needed."""
+
+    accelerators: list[dict[str, Any]]
+    binary: str | None
+    backend: str
+    wanted: str
+    matches: bool
+    builds: list[dict[str, Any]]
+    missing: dict[str, Any] | None = None
+    configured: bool
+    needs_build: bool = False
+    cards: list[dict[str, Any]] = []
+    split: dict[str, Any] | None = None
 
 
 class LlamaCppUpdated(Contract):
@@ -191,6 +210,19 @@ class ClientConfigProbe(Contract):
     url: str
     detail: str
     elapsed_ms: int
+
+
+class ClientConfigCheck(Contract):
+    """POST /api/system/client-configs/check (engine/integrations/client_check.py): /v1/models, one short prompt and
+    one tool call sent the way that client sends them; each step's state, code and latency."""
+
+    client: str
+    protocol: str
+    model: str
+    url: str
+    state: str                         # ok | watch | bad: the worst step
+    ok: bool
+    steps: list[dict[str, Any]]
 
 
 class ReleasedComponent(Contract):

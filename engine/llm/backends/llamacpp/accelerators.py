@@ -8,9 +8,10 @@ The accelerators of this computer that a llama.cpp build can drive, and which bu
 
 Vulkan counts as ready when the vendor's Vulkan driver (ICD) is installed. Linux reads /sys/class/drm (PCI vendor of
 each card), Windows the display adapters of the registry, macOS the CPU architecture. Only reads (host_probe.py).
-The memory of a GPU that nvidia-smi does not see (accelerator_memory): AMD's VRAM from amdgpu's sysfs counters, an
-Apple GPU's share of the unified memory (the working-set limit Metal applies: about 2/3 of the RAM, 3/4 above 36 GB).
-Intel's VRAM is not readable without a vendor tool: unknown (the backend then plans only with llamacpp.n_cpu_moe).
+The memory of a GPU that nvidia-smi does not see (accelerator_memory, read card by card in gpu_cards.py): AMD's VRAM
+from amdgpu's sysfs counters (an APU such as Strix Halo: its carve-out plus the GTT pool), an Apple GPU's share of the
+unified memory (the working-set limit Metal applies: about 2/3 of the RAM, 3/4 above 36 GB), Intel Arc's VRAM where
+the xe or i915 driver or xpu-smi tells it; otherwise unknown (the backend then plans only with llamacpp.n_cpu_moe).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from engine.llm.backends.llamacpp.gpu_cards import other_cards
 from engine.llm.backends.llamacpp.host_probe import HostProbe
 from engine.llm.residency.gpu_memory import GpuMemory
 
@@ -32,8 +34,6 @@ VULKAN_ICD_NAMES = {"nvidia": ("nvidia",), "amd": ("radeon", "amd"), "intel": ("
 DRM = "/sys/class/drm"
 CARD = re.compile(r"^card\d+$")
 SYSTEM32 = "%SystemRoot%\\System32"
-MB = 1024 * 1024
-APPLE_LARGE_RAM_MB = 36 * 1024
 
 
 @dataclass(frozen=True)
@@ -145,31 +145,16 @@ def _vulkan_icd(vendor: str, probe: HostProbe) -> bool:
 # --------------------------------------------------------------------------- #
 
 def accelerator_memory(accelerators: list[Accelerator], probe: HostProbe | None = None) -> GpuMemory:
-    """The memory llama.cpp can use on an AMD or Apple GPU; GpuMemory() (not available) when it is not readable."""
+    """The memory llama.cpp can use on an AMD, Apple or Intel GPU, every card of the first such vendor (VENDOR_ORDER)
+    whose memory is readable, summed; the discrete cards alone when an integrated one sits beside them. GpuMemory()
+    (not available) when none is readable."""
     probe = probe or HostProbe()
-    vendors = {a.vendor for a in accelerators}
-    if "amd" in vendors and probe.system == "Linux":
-        total = used = 0
-        for card in probe.listdir(DRM):
-            device = f"{DRM}/{card}/device"
-            if not CARD.match(card) or (probe.read(f"{device}/vendor") or "").strip().lower() != "0x1002":
-                continue
-            total += _int(probe.read(f"{device}/mem_info_vram_total")) // MB
-            used += _int(probe.read(f"{device}/mem_info_vram_used")) // MB
-        if total:
-            return GpuMemory(total, used, max(0, total - used), True)
-    if "apple" in vendors:
-        ram = probe.ram_mb()
-        if ram:
-            total_ram, available = ram
-            share = int(total_ram * (0.75 if total_ram > APPLE_LARGE_RAM_MB else 2 / 3))
-            free = min(share, available)
-            return GpuMemory(share, share - free, free, True)
+    cards = other_cards(accelerators, probe)
+    for vendor in VENDOR_ORDER:
+        known = [card for card in cards if card.vendor == vendor and card.known]
+        dedicated = [card for card in known if not card.unified]
+        chosen = dedicated or known
+        if chosen:
+            return GpuMemory(sum(c.total_mb for c in chosen), sum(c.used_mb for c in chosen),
+                             sum(c.free_mb for c in chosen), True)
     return GpuMemory()
-
-
-def _int(text: str | None) -> int:
-    try:
-        return int((text or "0").strip())
-    except ValueError:
-        return 0

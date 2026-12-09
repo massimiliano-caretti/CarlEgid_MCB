@@ -178,8 +178,10 @@ class ServerLifecycleMixin:
         switches = switch_args(self._settings, features, local)
         offload = self._op_offload_args(features, profile, cpu_layers or 0, planned_mb - draft_mb, pool.total(context),
                                         model, gpu.total_mb) if profile.is_moe else []
+        # STR-2: several NVIDIA cards share the layers by their free VRAM (gpu_split.py); [] with one card
+        split, split_env = await self._split(features, bool(fit_run and fit_run.plan.fit))
         extra = ((local_args(local, features, self._chat_template_file(model, local)) if local else []) + switches
-                 + offload + list(getattr(self._settings, "extra_args", None) or []))   # hand-written last: they win
+                 + offload + split + list(getattr(self._settings, "extra_args", None) or []))   # hand-written last
         # P3-17: -t / -tb / -ub of this start (the user's llamacpp.threads when the calibration is off)
         choice = await self._calibration_choice(model, features, binary, cpu_layers, gpu.total_mb)
 
@@ -199,6 +201,8 @@ class ServerLifecycleMixin:
             process.gpu_layers = None if fit_run is None or fit_run.plan.fit else fit_run.plan.layers
             process.gpu_fit = fit_run
             process.projector = "--mmproj" in switches          # images reach this server (openai_bridge.py)
+            if split_env:                                          # the cards in nvidia-smi's order (gpu_split.py)
+                process.env = {**os.environ, **split_env}
             return process
 
         try:
@@ -228,7 +232,7 @@ class ServerLifecycleMixin:
                     context, cpu_layers, profile.block_count,
                     f": {describe(profile, cpu_layers)}" if cpu_layers and profile.layer_runs else "",
                     ", no op offload" if offload else "",
-                    f", drafter {draft_mb} MB" if draft_mb else "",
+                    (f", drafter {draft_mb} MB" if draft_mb else "") + (", split over the GPUs" if split else ""),
                     f"{'?' if layers is None else layers} (llama.cpp --fit)" if fitted
                     else "all" if layers is None else layers)
         return server.base_url
