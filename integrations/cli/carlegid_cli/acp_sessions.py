@@ -1,0 +1,111 @@
+"""
+The session features of `carlegid acp` beyond a new chat (PC-2.2, docs/research/2026-12-09-workflow-parity.md):
+reopening a chat in the editor and the "/" commands. Every one goes through the engine's own routes (the owner's
+chats only, the engine's busy checks), like the web interface and VS Code.
+
+  session/load              {sessionId, cwd, mcpServers} -> {modes}: the CarlEgid chat with that id (the sessionId IS
+                            the chat id, as for session/new) is replayed into the editor as session/update
+                            notifications, user_message_chunk / agent_message_chunk one per stored message in order,
+                            BEFORE the answer, as the protocol requires. A chat without a code folder gets cwd as its
+                            folder; a chat that has one keeps it. An unknown chat, or another user's, is the engine's
+                            404: an error, nothing replayed.
+  available_commands_update after the answer to session/new and session/load: the file commands, skills and workflows of
+                            the chat's folder and of the owner (GET /api/conversations/{id}/commands) and /compact. The
+                            editor sends "/<name> [arguments]" as the prompt's text and the engine resolves it (its
+                            allowed-tools only narrow the turn, every permission is asked as always). None when the
+                            engine has agent.file_commands / agent.portable_skills off: /compact alone.
+  /compact                  answered here, not by the model: POST /api/conversations/{id}/compact, and the engine's
+                            notice is the agent's message of the turn.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from carlegid_cli.client import EngineError
+
+COMPACT = {"name": "compact", "description": "Summarise the conversation now (the messages stay in the history)"}
+MAX_COMMANDS = 100                      # entries announced at most (the editor's "/" menu)
+REPLAYED_ROLES = {"user": "user_message_chunk", "assistant": "agent_message_chunk"}
+
+
+@dataclass
+class AfterReply:
+    """A method's result, plus what to send once its response is out (a notification the client must not get first)."""
+    result: Any
+    then: Callable[[], None]
+
+
+# --------------------------------------------------------------------------- #
+# session/load
+# --------------------------------------------------------------------------- #
+
+def load_session(server: Any, params: dict) -> AfterReply:
+    from carlegid_cli.acp import INVALID_PARAMS, MODES, RpcError, Session
+
+    session_id, cwd = str(params.get("sessionId") or ""), str(params.get("cwd") or "")
+    if not session_id:
+        raise RpcError(INVALID_PARAMS, "sessionId is required")
+    if not cwd or not Path(cwd).is_absolute():
+        raise RpcError(INVALID_PARAMS, "cwd must be an absolute path")
+    if params.get("mcpServers"):
+        server.log("the client's MCP servers are not attached: CarlEgid uses its own connectors")
+    conversation = server.client.get_conversation(session_id)       # 404: not this user's chat
+    folder = Path(cwd)
+    if folder.is_dir() and not conversation.get("code_folder"):
+        server.client.set_code_folder(session_id, str(folder.resolve()))
+    session = server.sessions.get(session_id) or Session(session_id, cwd)
+    session.cwd = cwd
+    server.sessions[session_id] = session
+    for message in conversation.get("messages") or []:
+        kind, text = REPLAYED_ROLES.get(str(message.get("role"))), str(message.get("content") or "")
+        if kind and text:
+            server.update(session, {"sessionUpdate": kind, "content": {"type": "text", "text": text}})
+    result = {"modes": {"currentModeId": session.mode, "availableModes": [dict(mode) for mode in MODES]}}
+    return AfterReply(result, lambda: announce_commands(server, session_id))
+
+
+# --------------------------------------------------------------------------- #
+# The "/" commands
+# --------------------------------------------------------------------------- #
+
+def available_commands(server: Any, session_id: str) -> list[dict]:
+    """The commands of the editor's "/" menu: the chat's file commands, skills and workflows, then /compact."""
+    try:
+        entries = server.client.get(f"/api/conversations/{session_id}/commands").get("commands") or []
+    except EngineError as exc:                       # an older engine, a network user: /compact alone
+        server.log(f"no file commands: {exc.detail}")
+        entries = []
+    commands: list[dict] = []
+    for entry in entries[:MAX_COMMANDS]:
+        name = str(entry.get("name") or "")
+        if not name or name == COMPACT["name"]:
+            continue
+        command: dict[str, Any] = {"name": name,
+                                   "description": str(entry.get("description") or entry.get("kind") or name)}
+        if entry.get("argument_hint"):
+            command["input"] = {"hint": str(entry["argument_hint"])}
+        commands.append(command)
+    return commands + [dict(COMPACT)]
+
+
+def announce_commands(server: Any, session_id: str) -> None:
+    session = server.sessions.get(session_id)
+    if session is not None:
+        server.update(session, {"sessionUpdate": "available_commands_update",
+                                "availableCommands": available_commands(server, session_id)})
+
+
+def builtin(server: Any, session: Any, message: str) -> bool:
+    """A command answered here instead of by a turn ("/compact"); False = the message goes to the engine as it is."""
+    if message.strip().lower() != "/" + COMPACT["name"]:
+        return False
+    try:
+        result = server.client.post(f"/api/conversations/{session.session_id}/compact", {})
+        text = str(result.get("message") or ("Summarised." if result.get("compacted") else "Not summarised."))
+    except EngineError as exc:                       # e.g. 409 while another turn of the chat runs
+        text = f"Not summarised: {exc.detail}"
+    server.update(session, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}})
+    return True

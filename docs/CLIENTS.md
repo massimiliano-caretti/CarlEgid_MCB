@@ -563,6 +563,8 @@ UI, like `claude -p`. `ask`, `run` and `chat` take these flags (carlegid_cli/hea
 | `--model NAME` | the model of the turn |
 | `--cwd DIR` | run in DIR: the chat's code folder (unless `--project` names another) and the base of relative paths |
 | `--continue` / `-c`, `--resume ID` / `--chat ID` | continue the last CLI chat / the chat ID |
+| `--fork-session` | with `--continue`, `--resume` or `--chat`: the turn goes into a fork of that chat made at its last message; the original stays as it is |
+| `--worktree` | the chat works in an isolated git worktree of its code folder (`--project PATH` or `--cwd`) from its first turn; the end of the run prints the branch, the changed files and how to merge or discard them |
 | `--output-format text\|json\|stream-json` | `text` (default); `json`: one object at the end (`type: "result"`, `result`, `conversation_id`, `exit_code`, `is_error`, `denied`, `interrupted`, `error`, `stats`); `stream-json`: every SSE event of the turn as one JSON line (as `--json`) |
 | `--output-schema FILE`, `--image FILE`, `--yes` | the final answer as JSON following a schema; an attachment; every plain dialog approved |
 
@@ -584,6 +586,27 @@ request was denied (non-interactive runs deny every dialog unless `--yes`), or a
 carlegid run --cwd . --permission-mode accept_edits --allowed-tools "Bash(pytest:*)" \
   --disallowed-tools "Bash(git push:*)" --max-turns 30 --output-format json "make the failing test pass"
 ```
+
+### The terminal chat (`carlegid chat`)
+
+`carlegid chat` takes the same flags and keeps one chat open; a line starting with `/` is a command. Each command
+calls the engine's own route, the one the web interface and VS Code call, so the checks are the same: your chats
+only, nothing while an answer is running, and what writes asks you to type `yes` first
+(carlegid_cli/session_commands.py).
+
+| Command | What it does |
+|---|---|
+| `/new`, `/list`, `/switch <id\|number>` | a new chat, the recent chats, another chat |
+| `/fork [title]` | go on in a new chat copied up to the last answer; this chat stays as it is |
+| `/project <name\|path>`, `/model [name]`, `/effort <level>`, `/plan` | the code folder or project, the model, the effort, plan mode |
+| `/continue`, `/dismiss` | resume, or forget, the work a shutdown interrupted |
+| `/commands` | the file commands, skills and workflows of the project and yours (`.claude/commands`, `.agents/skills`...) |
+| `/<name> [arguments]` | runs one of them: the engine resolves it as in the web composer (its `allowed-tools` only narrow the turn; every permission is asked as always). A command of this table keeps its name |
+| `/worktree [start\|status\|merge\|discard]` | the chat in an isolated git worktree; `merge` writes the changed files into your folder (a restore point first) and `discard` moves the copy to CarlEgid's trash, each after `yes` |
+| `/rewind [point]` | the restore points of the file changes, newest first; with a point, its files go back to before it after `yes` (the later turns' changes too) |
+| `/compact` | the conversation summarised now; the messages stay in the history |
+| `/tasks [stop <id>]` | the chat's background tasks (running, exited, failed, stopped) and their output file; stop one |
+| `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
 ### GitHub Actions
 
@@ -609,6 +632,13 @@ chat's turn only (engine/integrations/mcp_chat.py: owner only, loopback Streamab
 it; each editor session is a CarlEgid chat whose code folder is the editor's working folder (and which belongs to the
 CarlEgid project whose folder contains it). CarlEgid's permission dialogs appear in the editor; no answer, a
 cancelled dialog or an unknown option is a refusal, and a destructive action offers only "Yes, do it" / "No".
+
+The editor can reopen an earlier thread (`session/load`, carlegid_cli/acp_sessions.py): CarlEgid replays that chat's
+messages into the editor and the next prompt goes on in it (a chat with no code folder gets the editor's folder; one
+that has its own keeps it; another user's chat is refused). After a new or reopened session the editor's "/" menu
+lists the file commands, skills and workflows of the project and yours (`available_commands_update`): choosing one
+sends `/<name> [arguments]` and the engine resolves it as in the web composer. `/compact` is there too: it summarises
+the conversation without a turn of the model.
 
 Zed (`~/.config/zed/settings.json`):
 

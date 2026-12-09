@@ -34,7 +34,7 @@ from typing import Any, Callable, TextIO
 
 from carlegid_cli.arguments import EFFORTS, build_parser  # noqa: F401  (build_parser: importable from app, as before)
 from carlegid_cli.client import EngineClient, EngineError, default_engine_url, default_token, load_cli_config, save_cli_config
-from carlegid_cli import connect, connectors, headless, monitor, training
+from carlegid_cli import connect, connectors, headless, monitor, session_commands, training
 from carlegid_cli.inputs import check_run, compose_prompt, load_output_schema, recipe_params, stdin_context  # noqa: F401
 from carlegid_cli.launch import COMMANDS as LAUNCH_COMMANDS, cmd_launch
 from carlegid_cli.render import BOLD, DIM, RESET, YELLOW
@@ -210,7 +210,15 @@ def _start(session: Session, args: argparse.Namespace) -> bool:
         except EngineError as exc:
             session.error(exc.detail)
             return False
-    return True
+    return session_commands.prepare(session, args)          # --fork-session, --worktree
+
+
+def _one_turn(session: Session, args: argparse.Namespace, message: str) -> int:
+    if not _start(session, args):
+        return EXIT_ERROR
+    code = session.send(message)
+    session_commands.finish(session, args)                 # --worktree: its branch and how to merge it
+    return code
 
 
 def cmd_ask(session: Session, args: argparse.Namespace, stdin: TextIO) -> int:
@@ -218,9 +226,7 @@ def cmd_ask(session: Session, args: argparse.Namespace, stdin: TextIO) -> int:
     if not message and not session.images:
         session.error("empty question (usage: carlegid ask \"question\")")
         return EXIT_ERROR
-    if not _start(session, args):
-        return EXIT_ERROR
-    return session.send(message)
+    return _one_turn(session, args, message)
 
 
 def cmd_recipe(session: Session, args: argparse.Namespace) -> int:
@@ -259,24 +265,7 @@ def cmd_run(session: Session, args: argparse.Namespace, stdin: TextIO) -> int:
     if not message and not session.images:
         session.error("empty task (usage: carlegid run --project PATH \"task\")")
         return EXIT_ERROR
-    if not _start(session, args):
-        return EXIT_ERROR
-    return session.send(message)
-
-
-HELP = """Commands:
-  /new                   start a new chat
-  /list                  list the recent chats
-  /switch <id|number>    continue another chat (id, id prefix or number from /list)
-  /project <name|path>   code folder of this computer, or a CarlEgid project ("/project off" closes it)
-  /model [name]          show the models or choose one ("auto" = CarlEgid chooses)
-  /effort auto|fast|normal|deep|heavy
-  /continue              resume the work interrupted by a shutdown (also: write "continue")
-  /dismiss               forget the interrupted work of this chat
-{plan}  /help                  this help
-  /quit                  exit (also Ctrl+D)
-Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
-Ctrl+C interrupts the current answer."""
+    return _one_turn(session, args, message)
 
 
 class Repl:
@@ -284,6 +273,7 @@ class Repl:
         self.session = session
         self.input = input_fn
         self.last_list: list[dict] = []
+        self.commands = session_commands.SessionCommands(session, input_fn)   # session_commands.py
 
     # -- input --------------------------------------------------------------
 
@@ -348,7 +338,7 @@ class Repl:
                 return False
             if name == "help":
                 plan = "  /plan                  plan mode on/off (the agent plans before acting)\n" if self.plan_available() else ""
-                session.info(HELP.format(plan=plan), "")
+                session.info(session_commands.HELP.format(plan=plan), "")
             elif name == "new":
                 session.conversation_id = None
                 session.info("new chat")
@@ -381,8 +371,10 @@ class Repl:
             elif name == "plan" and self.plan_available():
                 session.plan_mode = not session.plan_mode
                 session.info(f"plan mode: {'on' if session.plan_mode else 'off'}")
-            else:
-                session.info(f"unknown command /{name} (see /help)", YELLOW)
+            elif self.commands.handles(name):
+                self.commands.run(name, argument)
+            elif not self.commands.run_file_command(name, line):       # a file command or skill of the chat
+                session.info(f"unknown command /{name} (see /help, /commands)", YELLOW)
         except EngineError as exc:
             session.error(exc.detail)
         return None

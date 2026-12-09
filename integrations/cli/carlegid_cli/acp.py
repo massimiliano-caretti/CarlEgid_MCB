@@ -12,6 +12,8 @@ protocol messages; diagnostics go to stderr. Implemented directly (standard libr
                           when cwd lies in the folder of a CarlEgid project, the chat belongs to that project.
                           The sessionId IS the chat id (it appears in CarlEgid's history). Client MCP servers are not
                           attached: CarlEgid's own connectors and permission policies apply.
+    session/load          {sessionId, cwd, mcpServers} -> {modes}: an existing chat replayed into the editor, then
+                          the "/" commands announced (carlegid_cli/acp_sessions.py, which also answers /compact)
     session/set_mode      {sessionId, modeId: agent | plan} -> {}  ("plan" = Plan first: read-only, the answer is a plan)
     session/prompt        {sessionId, prompt: [ContentBlock]} -> {stopReason: end_turn | cancelled | refusal}
     session/cancel        notification {sessionId}: stops the turn on the engine; the prompt ends with "cancelled"
@@ -45,7 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-from carlegid_cli import __version__
+from carlegid_cli import __version__, acp_sessions
 from carlegid_cli.client import EngineClient, EngineError
 
 PROTOCOL_VERSION = 1
@@ -324,15 +326,19 @@ class AcpServer:
     def handlers(self) -> dict[str, Callable[[dict], Any]]:
         """The methods of the protocol (carlegid_cli/mcp_serve.py reuses this server with its own)."""
         return {"initialize": self.initialize, "authenticate": lambda p: {}, "session/new": self.new_session,
-                "session/prompt": self.prompt, "session/set_mode": self.set_mode}
+                "session/prompt": self.prompt, "session/set_mode": self.set_mode,
+                "session/load": lambda params: acp_sessions.load_session(self, params)}
 
     def _serve_request(self, request_id: Any, method: str, params: dict,
                        reply: Callable[[dict], None] | None = None) -> None:
-        handler = self.handlers().get(method)
+        handler, then = self.handlers().get(method), None
         try:
             if handler is None:
                 raise RpcError(METHOD_NOT_FOUND, f"Method not found: {method}")
-            response: dict = {"id": request_id, "result": handler(params)}
+            result = handler(params)
+            if isinstance(result, acp_sessions.AfterReply):      # a notification that must follow the response
+                result, then = result.result, result.then
+            response: dict = {"id": request_id, "result": result}
         except RpcError as exc:
             error = {"code": exc.code, "message": exc.message}
             if exc.data is not None:
@@ -345,6 +351,8 @@ class AcpServer:
             response = {"id": request_id, "error": {"code": INTERNAL_ERROR, "message": str(exc) or type(exc).__name__}}
         if not self.suppressed(request_id):
             (reply or self.send)(response)
+            if then is not None and "result" in response:
+                then()
 
     def serve(self, stdin: TextIO) -> int:
         for line in stdin:
@@ -366,7 +374,7 @@ class AcpServer:
         return {
             "protocolVersion": PROTOCOL_VERSION,
             "agentCapabilities": {
-                "loadSession": False,
+                "loadSession": True,
                 "promptCapabilities": {"image": False, "audio": False, "embeddedContext": True},
                 "mcpCapabilities": {"http": False, "sse": False},
             },
@@ -412,8 +420,9 @@ class AcpServer:
         if folder.is_dir():
             self.client.set_code_folder(session.session_id, str(folder.resolve()))
         self.sessions[session.session_id] = session
-        return {"sessionId": session.session_id,
-                "modes": {"currentModeId": session.mode, "availableModes": [dict(mode) for mode in MODES]}}
+        return acp_sessions.AfterReply({"sessionId": session.session_id, "modes": {
+            "currentModeId": session.mode, "availableModes": [dict(mode) for mode in MODES]}},
+            lambda: acp_sessions.announce_commands(self, session.session_id))
 
     def set_mode(self, params: dict) -> dict:
         session = self._session(params)
@@ -453,6 +462,8 @@ class AcpServer:
         if session.mode == "plan":
             body["plan_mode"] = True
         try:
+            if acp_sessions.builtin(self, session, message):        # "/compact": answered without a turn
+                return {"stopReason": "end_turn"}
             for event in self.client.stream_chat(body):
                 self._on_event(session, event)
                 if session.cancelled and event.get("type") == "done":
