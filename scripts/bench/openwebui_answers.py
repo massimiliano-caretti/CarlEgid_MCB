@@ -4,12 +4,16 @@ scripts/bench/run_rag_bench.py): the exported fixtures are uploaded into a fresh
 every question is asked with that collection attached, the same chat model, temperature 0, and the answers are
 written as JSONL for `run_rag_bench.py --score-answers` -- the same scoring as CarlEgid's own answers.
 
-The API is Open WebUI's own, read from its source (0.12.4, routers/files.py and routers/knowledge.py, 2026-10-26):
+The API is Open WebUI's own, read from its source (0.12.4, routers/files.py and routers/knowledge.py, 2026-10-26;
+checked again on 0.14.0, 2026-12-09, with utils/middleware.py's citation numbering and utils/payload.py's params):
   POST /api/v1/files/                       multipart "file"            -> {"id", ...}
   GET  /api/v1/files/{id}/process/status    -> {"status": pending | completed | failed}
   POST /api/v1/knowledge/create             {"name", "description"}     -> {"id", ...}
   POST /api/v1/knowledge/{id}/file/add      {"file_id"}
-  POST /api/chat/completions                OpenAI format + "files": [{"type": "collection", "id"}]
+  POST /api/chat/completions                OpenAI format + "files": [{"type": "collection", "id"}]; "params" go
+                                            to Ollama's options ("think" to its root); the non-streaming answer
+                                            carries "sources", each document numbered for citation as the model
+                                            saw it ([n] or [n#p] in the answer)
 The API key is read from the environment (OPENWEBUI_API_KEY) and never printed.
 
     python scripts/bench/run_rag_bench.py --export-fixtures /tmp/rag_docs --export-questions /tmp/rag_q.jsonl
@@ -23,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -63,11 +68,50 @@ class OpenWebUI:
         self._json("POST", f"/api/v1/knowledge/{collection}/file/add", json={"file_id": file_id})
 
     def ask(self, model: str, question: str, collection: str) -> str:
-        data = self._json("POST", "/api/chat/completions", timeout=900,
-                          json={"model": model, "stream": False, "temperature": 0,
-                                "messages": [{"role": "user", "content": question}],
-                                "files": [{"type": "collection", "id": collection}]})
-        return str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+        return self.ask_full(model, question, [collection])[0]
+
+    def ask_full(self, model: str, question: str, collections: list[str], params: dict | None = None
+                 ) -> tuple[str, list[dict]]:
+        """(answer, sources) of one question with these knowledge bases attached; params: Ollama options."""
+        body = {"model": model, "stream": False, "temperature": 0, "messages": [{"role": "user", "content": question}],
+                "files": [{"type": "collection", "id": item} for item in collections]}
+        if params:
+            body["params"] = dict(params)
+        data = self._json("POST", "/api/chat/completions", timeout=900, json=body)
+        answer = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+        return answer, list(data.get("sources") or [])
+
+
+CITED = re.compile(r"\[(\d{1,3})(?:#\d+)?\]")
+
+
+def citation_names(sources: list[dict]) -> dict[int, str]:
+    """{citation number: file name} as Open WebUI numbered the documents for the model (one number per distinct
+    document source, in order, unless the source already carries its numbers: get_citation_ids)."""
+    numbers: dict[str, int] = {}
+    names: dict[int, str] = {}
+    for source in sources:
+        saved = source.get("citation_ids") if isinstance(source.get("citation_ids"), list) else []
+        for index, meta in enumerate(source.get("metadata") or []):
+            key = meta.get("source") or (source.get("source") or {}).get("id") or "N/A"
+            number = saved[index] if index < len(saved) and isinstance(saved[index], int) else \
+                numbers.get(key) or max(numbers.values(), default=0) + 1
+            numbers[key] = number
+            names[number] = str(meta.get("name") or meta.get("source") or (source.get("source") or {}).get("name"))
+    return names
+
+
+def cited_files(answer: str, sources: list[dict], files: list[str]) -> list[str]:
+    """The fixture files (relative paths) an Open WebUI answer cites by number; file names written in the text are
+    added by the scorer (run_rag_bench.cited_sources), as for CarlEgid's answers."""
+    names = citation_names(sources)
+    by_name = {Path(relative).name: relative for relative in files}
+    found = set()
+    for number in CITED.findall(answer):
+        name = names.get(int(number))
+        if name and Path(name).name in by_name:
+            found.add(by_name[Path(name).name])
+    return sorted(found)
 
 
 def run(owui: OpenWebUI, docs: Path, questions: list[dict], model: str, poll_s: float = 1.0) -> list[dict]:
