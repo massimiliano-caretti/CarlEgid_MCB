@@ -1,0 +1,87 @@
+# "Fix this issue" with CarlEgid on a self-hosted runner of the owner's computer.
+# Copy into .github/workflows/ of the repository. Label an issue `carlegid` and CarlEgid works on it on a new branch
+# of the runner's checkout (accept_edits: it edits files, it runs no command); the next step commits, pushes the
+# branch and opens a pull request with the workflow's own token. The action itself never pushes, commits or comments,
+# and nothing is merged: the pull request waits for you.
+# The issue's text becomes a prompt: only the repository owner's label starts the job, so label only issues you
+# have read.
+name: CarlEgid issue to pull request
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write               # push the branch
+  pull-requests: write          # gh pr create
+  issues: write                 # gh issue comment when nothing changed
+
+concurrency:
+  group: carlegid-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    if: github.event.label.name == 'carlegid' && github.actor == github.repository_owner
+    runs-on: [self-hosted, carlegid]          # the labels given to the runner on the owner's computer
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: A branch for the issue
+        run: git switch -c "carlegid/issue-${{ github.event.issue.number }}"
+
+      - name: The issue as context
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          BODY: ${{ github.event.issue.body }}
+        run: printf '# %s\n\n%s\n' "$TITLE" "$BODY" > "$RUNNER_TEMP/issue.md"
+
+      - name: CarlEgid works on the issue
+        id: fix
+        # In the CarlEgid repository itself: uses: ./integrations/github-action
+        uses: OWNER/CarlEgid_MCB/integrations/github-action@main
+        with:
+          engine-url: https://127.0.0.1:8780
+          token: ${{ secrets.CARLEGID_TOKEN }}
+          command: run
+          prompt: >-
+            Fix the issue given as context in this repository. Keep the change small, add or update a test for it,
+            and finish with a short summary of what you changed and why.
+          context-file: ${{ runner.temp }}/issue.md
+          permission-mode: accept_edits
+          allowed-tools: read_file,search_code,list_directory,edit_file,write_file,apply_patch
+          max-turns: "40"
+          output-format: json
+          fail-on-error: "false"
+
+      # Exit code 2: CarlEgid was refused an action it asked for (in CI nobody answers); what it changed is still
+      # proposed, with a note. Exit code 1 (an error): nothing is proposed.
+      - name: Open a pull request
+        if: steps.fix.outputs.exit-code != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.fix.outputs.result }}
+          NUMBER: ${{ github.event.issue.number }}
+          EXIT_CODE: ${{ steps.fix.outputs.exit-code }}
+        run: |
+          # CarlEgid.md: the project notes CarlEgid writes for itself after a coding turn; not part of the fix
+          notes="$(git ls-files --others --exclude-standard -- CarlEgid.md)"
+          git add -A
+          if [ -n "$notes" ]; then git reset -q -- CarlEgid.md; fi
+          if git diff --cached --quiet; then
+            gh issue comment "$NUMBER" --body "CarlEgid changed nothing for this issue."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Fix #$NUMBER (CarlEgid)"
+          git push -u origin HEAD
+          {
+            printf '%s\n\nCloses #%s\n' "$SUMMARY" "$NUMBER"
+            if [ "$EXIT_CODE" = "2" ]; then
+              printf '\nNote: CarlEgid was refused at least one action it asked for (nobody answers in CI), '
+              printf 'so the change may be partial.\n'
+            fi
+          } > "$RUNNER_TEMP/pr.md"
+          gh pr create --title "Fix #$NUMBER" --body-file "$RUNNER_TEMP/pr.md"

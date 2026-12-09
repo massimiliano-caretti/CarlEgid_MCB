@@ -5,7 +5,9 @@ The CarlEgid GitHub Action (integrations/github-action):
   - run_action.py builds the `carlegid ask` / `carlegid run` command from the inputs (flags, stdin context, the
     token only in the environment), refuses wrong inputs, parses the CLI's json / stream-json output and writes
     GITHUB_OUTPUT with multi-line values intact; a run against a fake CLI;
-  - the example workflow parses and posts the review with gh in its own step (the action never pushes or comments).
+  - the example workflows parse: the review is posted with gh in its own step, the issue's fix is pushed and proposed
+    as a pull request in its own step, only after the owner's label (the action never pushes or comments); every
+    example gives the action only inputs it declares and never permission-mode full.
 """
 
 from __future__ import annotations
@@ -61,7 +63,34 @@ def test_the_example_review_workflow_posts_with_gh_in_its_own_step():
     assert carlegid["with"]["permission-mode"] == "plan" and carlegid["with"]["token"] == "${{ secrets.CARLEGID_TOKEN }}"
     post = steps[-1]
     assert "gh pr comment" in post["run"] and "steps.review.outputs.result" in post["env"]["REVIEW"]
+    assert "exit-code != '1'" in post["if"]                  # a refused call (2) still posts the written review
     assert workflow["permissions"] == {"contents": "read", "pull-requests": "write"}
+
+
+def test_the_issue_example_proposes_a_pull_request_only_after_the_owners_label():
+    workflow = yaml.safe_load((ACTION / "examples" / "issue-to-pr.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["fix"]
+    assert "self-hosted" in job["runs-on"] and "github.actor == github.repository_owner" in job["if"]
+    steps = job["steps"]
+    index = next(i for i, step in enumerate(steps) if "github-action" in str(step.get("uses", "")))
+    carlegid = steps[index]["with"]
+    assert carlegid["command"] == "run" and carlegid["permission-mode"] == "accept_edits"
+    assert "bash" not in carlegid["allowed-tools"].split(",")              # it edits files, it runs no command
+    assert not any("git push" in str(step.get("run", "")) for step in steps[:index])
+    opened = steps[index + 1]
+    assert "gh pr create" in opened["run"] and "git push" in opened["run"] and "exit-code != '1'" in opened["if"]
+    assert "git reset -q -- CarlEgid.md" in opened["run"]       # CarlEgid's own new project notes stay out
+    assert workflow["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
+
+
+@pytest.mark.parametrize("example", sorted((ACTION / "examples").glob("*.yml")), ids=lambda path: path.name)
+def test_every_example_gives_the_action_only_its_inputs(example):
+    inputs = set(yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))["inputs"])
+    workflow = yaml.safe_load(example.read_text(encoding="utf-8"))
+    uses = [step for job in workflow["jobs"].values() for step in job["steps"]
+            if str(step.get("uses", "")).endswith("integrations/github-action@main")]
+    assert uses and all(set(step["with"]) <= inputs and step["with"].get("permission-mode") != "full" for step in uses)
+    assert all(step["uses"].startswith("OWNER/CarlEgid_MCB/") for step in uses)       # this repository's name
 
 
 # --------------------------------------------------------------------------- #

@@ -52,6 +52,18 @@ No cloud service is involved; the model runs where CarlEgid runs.
 | `conversation-id` | the chat the turn went into (it is in CarlEgid's history) |
 | `exit-code` | 0 ok, 1 error, 2 permission denied |
 
+## In one line
+
+```yaml
+- uses: OWNER/CarlEgid_MCB/integrations/github-action@main   # OWNER: your GitHub account
+  with: { engine-url: "https://127.0.0.1:8780", token: "${{ secrets.CARLEGID_TOKEN }}", prompt: "Summarise this repository" }
+```
+
+The repository is private, so another repository of yours can use the action only after one switch: in this
+repository, Settings > Actions > General > Access > "Accessible from repositories owned by the user". GitHub then
+downloads this repository at the given ref on your runner (`integrations/cli` comes with it). Inside this repository
+itself, `uses: ./integrations/github-action` is enough.
+
 ## Example: review a pull request
 
 [examples/review-pr.yml](examples/review-pr.yml): the diff of the pull request goes to CarlEgid in plan mode with read
@@ -59,7 +71,7 @@ tools only; the next step posts `result` as a comment with `gh pr comment` and t
 never pushes, commits or comments by itself: what happens to the answer is always a step of your workflow.
 
 ```yaml
-- uses: OWNER/CarlEgid/integrations/github-action@main      # ./integrations/github-action inside this repository
+- uses: OWNER/CarlEgid_MCB/integrations/github-action@main  # ./integrations/github-action inside this repository
   id: carlegid
   with:
     engine-url: https://127.0.0.1:8780
@@ -69,7 +81,21 @@ never pushes, commits or comments by itself: what happens to the answer is alway
 - run: echo "${{ steps.carlegid.outputs.result }}"
 ```
 
+## Example: from an issue to a pull request
+
+[examples/issue-to-pr.yml](examples/issue-to-pr.yml): label an issue `carlegid` and CarlEgid works on it on a new
+branch (`command: run`, `accept_edits`, edit tools only, so it runs no command); the next step commits, pushes the
+branch and opens a pull request with the workflow's own token, or comments on the issue when nothing changed. Only
+the repository owner's label starts the job, because the issue's text becomes a prompt. Nothing is merged.
+
+## Tried on a throw-away repository
+
+Both examples were run on this computer against a throw-away CarlEgid (staging ports) and a throw-away git
+repository, by running the action's step (`run_action.py`) with the inputs the workflows give it, as the runner
+does; GitHub itself was not involved. What was run and what came out: `docs/research/2026-12-09-github-action.md`.
+
 ## Tests
 
 `tests/clients/test_github_action.py` parses action.yml (required inputs, outputs, composite step) and checks the
-command `run_action.py` builds and the outputs it writes, with a fake CLI.
+command `run_action.py` builds and the outputs it writes, with a fake CLI; both example workflows parse, give the
+action only inputs it declares, never use `permission-mode: full`, and push or comment only in a step of their own.

@@ -47,10 +47,12 @@ The latest updates, in short. Every change, with the steps to do by hand after u
 |---|---|---|
 | **The cloud as the last step** | `agent.escalation_cloud` (off by default) | When a coding turn is still stuck after the bigger local model took over, the last step may be a remote model with your own key. It asks first, shows what would be sent, stays within a daily budget you set with prices you declare (none is guessed), hands the turn back to the local model, and the answer says which model, why and what it cost. |
 | **Never leaves this computer** | the project dialog, `never_leaves: true` in CarlEgid.md, or `agent.never_leaves` | A switch per project, or for everything, that wins over the cloud step, expert calls and remote models: nothing of that chat is sent out. |
+| **The terminal and the editors catch up** | `carlegid chat`, `carlegid run`, Zed and other Agent Client Protocol editors | Fork a chat (`--fork-session`, `/fork`), run the chat's file commands and skills (`/commands`), give a task its own git worktree (`--worktree`, `/worktree`), go back to a restore point (`/rewind`), summarise now (`/compact`) and list or stop background tasks (`/tasks`); editors can reopen a past chat. What was compared with Claude Code and Codex CLI: [docs/research/2026-12-09-workflow-parity.md](docs/research/2026-12-09-workflow-parity.md). |
+| **The GitHub Action in one line** | `uses: OWNER/CarlEgid_MCB/integrations/github-action@main` | Two ready workflows on a runner of your own computer: review a pull request and post the review, or label an issue `carlegid` and get a pull request to review. Nothing is merged, and the action itself never pushes or comments. [integrations/github-action/](integrations/github-action/) |
 | **Live metrics** | More > System > Live metrics | Every model call as it happens: its writing speed, how long the first word takes, how much of the prompt came from the cache, how many drafted words were accepted. Below that, the machine (GPU, video memory, power, temperature, RAM) and every engine's state. Thresholds turn each figure green, amber or red, with the reason in words. |
 | **Prometheus and Grafana** | `telemetry.prometheus: true`, then [docs/monitoring/](docs/monitoring/) | `GET /metrics` publishes the same figures under vLLM's metric names, so existing vLLM dashboards work; a ready Grafana dashboard is included. |
 | **Terminal monitor** | `carlegid monitor` | The same live view in a terminal: speed, memory, running turns and the last API requests. `--once` and `--json` for scripts. |
-| **Engines, chosen per model** | Settings > Models and engines, and the chat bar's model menu | One row per task (chat, coding, vision, documents, voice, images...) with the model and the engine that runs it. Each model can run in Ollama, llama.cpp, vLLM, colibrì or Strata, or on Automatic. Off by default (`engines.selector`). |
+| **Engines, chosen per model** | Settings > Models and engines, and the chat bar's model menu | An overview first (tasks ready, in use, measured, decisions waiting), then one card per task (chat, coding, vision, documents, voice, images...) with its state, the model and the engine that runs it. Each model can run in Ollama, llama.cpp, vLLM, colibrì or Strata, or on Automatic, and the engines measured on this computer are drawn as bars beside the choice. Off by default (`engines.selector`). |
 | **Engine calibration** | Settings > Models and engines | When the GPU has been free for 10 minutes, CarlEgid measures the engines that can serve the same model and proposes the one that wrote more words per second, with the measured speeds. Nothing changes until you press Accept. |
 | **Strata as an engine** | `remote_models.strata` | CarlEgid starts and stops a local `strata serve` like its own llama-server and counts its memory. Strata's packs (`.strata`) can be declared as another file of a model CarlEgid already has, so the calibration compares them. |
 | **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where its measured gain on this computer reaches `llamacpp.draft_min_gain` (`0.10` by default). |
@@ -64,6 +66,12 @@ The latest updates, in short. Every change, with the steps to do by hand after u
   <img alt="The Live metrics page: live speed, time to first token, drafting acceptance and the GPU on top, then the counters and the speed and latency tiles, each with a green, amber or red state and its reason" src="docs/assets/readme/screens/metrics-light.png">
 </picture>
 <sub><b>Live metrics</b> on a throw-away instance after a few calls to qwen3.5:4b on an 8 GB laptop GPU: the figures are that run's, not claims. A figure nothing has measured yet says "unknown", never a guess.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/screens/engines-dark.png">
+  <img alt="Settings, Models and engines: four tiles on top (tasks ready, in use now, tasks measured on this computer, waiting for your decision), the engine selector switched on, then the Chat, Coding and Vision cards with their state as words and colours, the model, the engine and the engine choice" src="docs/assets/readme/screens/engines-light.png">
+</picture>
+<sub><b>Settings > Models and engines</b> on a throw-away instance with few models installed, before any calibration: no speed is drawn until this computer has measured one.</sub>
 
 Why the drafter is kept per kind of request, and how the engines compared on one laptop, is in a dated research
 note, [docs/research/2026-12-09-strata-compared.md](docs/research/2026-12-09-strata-compared.md): notes from one
@@ -173,7 +181,7 @@ checks. Three claims about this page were checked in the code:
 | You, in an editor | VS Code extension, JetBrains plugin, any Agent Client Protocol editor (`carlegid acp`) | `integrations/vscode-carlegid/`, `integrations/jetbrains-carlegid/` |
 | Your scripts and notebooks | `carlegid_sdk`, or plain HTTP | `integrations/python-client/`, [docs/openapi.json](docs/openapi.json) |
 | Another AI agent (Claude Code, Codex, an MCP client) | calls CarlEgid's tools over MCP; or uses CarlEgid as its model backend through `/v1`; `carlegid start claude` starts it already pointed at the engine | [docs/CLIENTS.md](docs/CLIENTS.md) |
-| CI and automations | headless `carlegid run` with an output schema, a GitHub Action, signed webhook triggers (`/v1/triggers/{task_id}`) | `integrations/github-action/` |
+| CI and automations | headless `carlegid run` with an output schema, a GitHub Action in one line (`uses: OWNER/CarlEgid_MCB/integrations/github-action@main`, with ready workflows to review a pull request or turn an issue into a pull request), signed webhook triggers (`/v1/triggers/{task_id}`) | `integrations/github-action/` |
 
 What an AI client may do is decided by the engine, not by the client: the same tool policies (`auto`, `ask`, `deny`),
 path rules, sandbox and deletion guard apply. A permission question reaches the human through the client (an MCP
