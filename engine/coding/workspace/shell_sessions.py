@@ -79,6 +79,13 @@ async def release_container(plan) -> None:
         await asyncio.shield(asyncio.to_thread(plan.release_container))
 
 
+async def prepare_plan(plan, cwd: Path) -> None:
+    """The chat's session container when the plan has one (engine/sandbox/session): its prefix becomes the exec."""
+    if plan is not None and getattr(plan, "session", None) is not None:
+        from engine.sandbox.session.binding import prepare
+        await prepare(plan, None, cwd, needs_bash=True)
+
+
 def _environment(base: dict[str, str] | None) -> dict[str, str]:
     return {**(os.environ if base is None else base), "PYTHONUNBUFFERED": "1"}
 
@@ -116,6 +123,9 @@ class ShellSession:
         """
         if self.transcript is not None:
             self.transcript.append(command_header(command, by_user))
+        if self.plan is not None:                       # the tool's card says which sandbox the terminal runs in
+            from engine.sandbox.core.run_cards import note_run
+            note_run(self.plan)
         echo = LiveEcho(self.transcript, len(f"__CARLEGID_END_{'0' * 12}__") - 1)
         try:
             code, output, cwd = await self._run(command, timeout_s, echo)
@@ -214,6 +224,7 @@ class ShellSessionManager:
         """
         current = self._sessions.get(conversation_id)
         folder = ""
+        await prepare_plan(plan, cwd)
         if current is not None and current.alive and plan is not None and \
                 (current.plan is None or not current.plan.covers(plan)):
             folder = current.cwd if current.cwd and Path(current.cwd).is_dir() else ""
@@ -264,6 +275,7 @@ class ShellSessionManager:
             raise ValueError(f"a process named '{name}' is already running")
         log_dir.mkdir(parents=True, exist_ok=True)
         log_path = log_dir / f"{name}.log"
+        await prepare_plan(plan, cwd)
         handle = log_path.open("wb")
         try:
             env = _environment(plan.environment() if plan is not None else None)
@@ -282,6 +294,9 @@ class ShellSessionManager:
         finally:
             handle.close()
         processes[name] = BackgroundProcess(name, command, process, log_path, plan=plan)
+        if plan is not None:
+            from engine.sandbox.core.run_cards import note_run
+            note_run(plan)
         self._forget_finished(conversation_id)
         return processes[name]
 

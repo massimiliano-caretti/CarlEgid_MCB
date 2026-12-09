@@ -19,6 +19,8 @@ shared cache, so a monitor asking every second does not slow a running turn:
   jobs       the scheduler's running jobs (indexing, automations, batches, reviews) and the engine calibration
   cloud      the coding turns' cloud step (PC-2.1): its model, today's spend against the daily budget, why it could
              not run now; None while agent.escalation_cloud is off
+  containers the coding sessions' containers running now (PC-3.1: image, project, busy, commands run); None while
+             sandbox.session_container is off and none runs
 
 A part that cannot be read is None (the terminal shows "unknown"), never a made-up number.
 """
@@ -27,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -64,7 +67,7 @@ async def snapshot(services: "EngineReadiness", runner: Any, requests: dict | No
             "machine": system.get("machine"), "processes": system.get("processes"),
             "turns": _safe(_turns, services, runner, resident + servers), "requests": requests,
             "jobs": _safe(_jobs, services), "calibration": _safe(_calibration, services),
-            "cloud": await asyncio.to_thread(_safe, _cloud, services)}
+            "cloud": await asyncio.to_thread(_safe, _cloud, services), "containers": _safe(_containers, services)}
 
 
 def _safe(part: Any, *args: Any) -> Any:
@@ -215,6 +218,15 @@ def _cloud(services: "EngineReadiness") -> dict[str, Any] | None:
     from engine.agents.strategy.cloud_step.report import monitor_part
 
     return monitor_part(services.settings, getattr(services, "remote_models", None))
+
+
+def _containers(services: "EngineReadiness") -> dict[str, Any] | None:
+    """From memory only (the registry's snapshot): nothing is asked of Podman or Docker here."""
+    if "engine.sandbox.session.manager" not in sys.modules:
+        return None                                   # never used since the start: nothing to show
+    from engine.sandbox.session.report import monitor_part as containers_part
+
+    return containers_part(services.settings)
 
 
 __all__ = ["engine_of", "snapshot"]

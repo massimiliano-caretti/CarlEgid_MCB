@@ -167,6 +167,59 @@ home folder, and a confidential chat's identifiers), shown on a card, logged in 
 reported tokens priced into `data/cloud_spend.json`. The answer shows a badge (model, why, tokens, cost); Settings >
 Programming, `GET /api/system/cloud-step` and `carlegid monitor` show today's spend against the budget.
 
+## The sandbox: one container per coding session
+
+Commands the agent runs (tests, scripts, shell commands, the persistent terminal) run under bubblewrap by default.
+With `sandbox.session_container: on` and Podman (preferred, rootless) or Docker installed, the commands of a coding
+session (a chat with an open project) run instead in ONE container that lives for the whole session: started at the
+first command that needs it, reused by every later command and turn, stopped after `sandbox.container_idle_s`
+without use, when the chat is deleted and when CarlEgid stops. A container left by a crash is removed at the next
+start (they carry CarlEgid's labels). Off by default, waiting for its A/B (`eval/plans/pc3-session-container.yaml`).
+
+```yaml
+sandbox:
+  session_container: on
+  container_idle_s: 900               # stopped after 15 minutes without use
+  container_setup_timeout_s: 600      # the project's setup commands, once per new container
+```
+
+The image comes from the project, in this order:
+
+1. `.devcontainer/devcontainer.json` (or `.devcontainer.json`): its `"image"`. A `"build"` with a Dockerfile is used
+   only when its image is already built, as `localhost/carlegid-devcontainer-<folder>:latest`: Settings > Programming
+   shows the exact `podman build` command.
+2. `.carlegid/sandbox.yaml`:
+
+   ```yaml
+   image: docker.io/library/python:3.12-slim
+   mounts: [/opt/datasets]            # extra read-only folders (never secret folders, never the rest of HOME)
+   env: {PIP_INDEX_URL: "https://pypi.org/simple"}   # no secrets, no reserved names (HOME, PATH...)
+   setup:                             # run once in every new container, in the project folder, offline
+     - pip install --user --no-index --find-links wheels/ -r requirements.txt
+   ```
+
+   The setup commands run with the container's own network: none for the offline container. Install from files
+   the project holds (as above), or bake the packages into the image.
+3. Otherwise `agent.sandbox_container_image`.
+
+**CarlEgid never pulls nor builds an image.** A missing image keeps the session in bubblewrap; the turn says so once
+with the command to get it (for example `podman pull docker.io/library/python:3.12-slim`) and its size when known,
+and Settings > Programming shows every open project's image as present or missing.
+
+What the container sees: the project and the chat's working folder, read-write at their own paths; the declared
+read-only folders; a private `/tmp`; and a named volume per project (`carlegid-cache-...`) as its HOME, where pip, uv
+and npm keep their downloads between sessions. Nothing else of HOME. It runs as your user (Podman `--userns
+keep-id`; Docker `--user <uid>:<gid>`), with no capabilities, no new privileges, the sandbox's memory, process and
+file limits, and no network. A command that asks for the network with a reason (the same permission step as under
+bubblewrap) runs in the session's networked twin: a second container of the same image, folders and volume. The
+permission rules and the deletion guard apply exactly as under bubblewrap. A command that needs a folder outside
+the project, the GPU, a network limited to some sites, or a program of this computer that the image lacks runs under
+bubblewrap, and its tool card says why.
+
+Where it shows: each command's tool card has a badge (Session container and its image, or Bubblewrap); Settings >
+Programming has the state, the runtime found and the projects' images; the Machine group of the live metrics and
+`carlegid monitor` list the containers running now. Code: `engine/sandbox/session/`.
+
 ## Updates
 
 Settings > Updates (or `carlegid update [--check] [--yes]`) brings the installed copy to the latest version of the

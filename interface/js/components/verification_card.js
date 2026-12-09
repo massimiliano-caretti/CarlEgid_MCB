@@ -366,6 +366,7 @@ export function renderVerificationCard(card, context = {}) {
  */
 // Settings > Programming's cloud step section, beside the verification level (settings_panel.js imports it here)
 export { renderCloudStepSettings } from "./cloud_step_settings.js";
+export { renderProgrammingSections } from "./session_container_settings.js";   // + the session container (PC-3.1)
 
 export function verificationLevelField(value, { inherit = false, onChange } = {}) {
   const options = inherit ? [["", mark("Same as my settings")], ...VERIFICATION_LEVELS] : VERIFICATION_LEVELS;

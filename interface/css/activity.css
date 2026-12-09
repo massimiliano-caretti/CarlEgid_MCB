@@ -129,3 +129,38 @@
   .cloud-badge { animation: none; }
   .cloud-meter-fill { transition: none; }
 }
+
+/* Which sandbox ran a tool's commands (PC-3.1, sandbox_badge.js): a pill on the tool's summary line, icon and words;
+   the accent hue for a container, the plain surface for bubblewrap, a warning border when a command ran with limits
+   only or not isolated. Nothing moves. Settings > Programming's "Session container" section reuses the cloud step's
+   state line and rows (.cloud-settings*), plus one row per project image. */
+.sandbox-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; }
+.sandbox-badge {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 34ch; padding: 0 7px; font-size: 11.5px;
+  line-height: 18px; white-space: nowrap; color: var(--text-soft); border: 1px solid var(--border-soft);
+  border-radius: 999px; background: var(--bg-elevated);
+}
+.sandbox-badge-text { overflow: hidden; text-overflow: ellipsis; }
+.sandbox-badge-icon { font-size: 11px; line-height: 1; }
+.sandbox-badge.kind-session, .sandbox-badge.kind-container {
+  color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+.sandbox-badge.kind-limits, .sandbox-badge.kind-host, .sandbox-badge.kind-off {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+}
+.sandbox-badge.kind-refused { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.sandbox-badge-network { color: var(--text-muted); }
+.session-projects { display: grid; gap: 6px; margin: 4px 0; padding: 0; list-style: none; font-size: 13px; }
+.session-project, .session-running-item {
+  padding: 6px 10px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+.session-project.state-missing { border-color: color-mix(in srgb, var(--warning) 50%, var(--border)); }
+.session-project.state-error { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
+.session-project-icon { display: inline-block; min-width: 1.4em; }
+.session-project code, .session-running-item code { font-size: 12px; }
+.session-project-get { margin-top: 4px; }
+.session-project-get code {
+  padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-code); user-select: all;
+}

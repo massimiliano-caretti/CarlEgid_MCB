@@ -80,6 +80,7 @@ from engine.core.settings.models import (
 )
 from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
+from engine.core.settings.sandbox_section import SandboxSettings
 from engine.core.settings.agent_bridge import AgentBridgeSettings
 from engine.core.settings.safety import SafetySettings, ToolsSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
@@ -375,6 +376,7 @@ class Settings:
     loops: LoopSettings = field(default_factory=LoopSettings)
     remote_workspace: RemoteWorkspaceSettings = field(default_factory=RemoteWorkspaceSettings)
     coding_harnesses: CodingHarnessesSettings = field(default_factory=CodingHarnessesSettings)
+    sandbox: SandboxSettings = field(default_factory=SandboxSettings)   # the session container (PC-3.1)
     agent_bridge: AgentBridgeSettings = field(default_factory=AgentBridgeSettings)
     writing: WritingSettings = field(default_factory=WritingSettings)
     cameras: CameraSettings = field(default_factory=CameraSettings)

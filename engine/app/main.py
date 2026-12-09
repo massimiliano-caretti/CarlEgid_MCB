@@ -174,6 +174,12 @@ async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | 
     if "coding" in active_features(getattr(services, "settings", None)):   # no coding tools: no Julia session
         await step("Julia sessions", stop_julia)
     await step("terminals", method(services.shells, "shutdown"))
+
+    async def stop_session_containers() -> None:
+        from engine.sandbox.session.lifecycle import close_all
+        await close_all()                       # the coding sessions' containers (none outlives the engine)
+
+    await step("session containers", stop_session_containers)
     await step("browser sessions", method(services.browsers, "shutdown"))     # browser agent sessions (engine/integrations/browser)
 
     async def stop_language_servers() -> None:
@@ -316,6 +322,10 @@ def register_system_jobs(services: EngineServices) -> None:
 
         services.scheduler.add_system_job(mark("Close idle Julia sessions"), 300, close_idle_julia)
         services.scheduler.add_system_job(mark("Close idle terminals"), 300, services.shells.close_idle)
+        # sandbox.session_container (off by default): the containers a previous run left go, the idle ones stop
+        from engine.sandbox.session.lifecycle import IDLE_TICK_S, system_job as session_container_job
+        if (containers_job := session_container_job(services.settings)) is not None:
+            services.scheduler.add_system_job(mark("Session containers"), IDLE_TICK_S, containers_job, run_soon=True)
     if on("browser"):
         services.browsers.idle_timeout_s = float(services.settings.browser_agent.idle_timeout_s)
         services.user_browser.sessions.idle_timeout_s = services.browsers.idle_timeout_s

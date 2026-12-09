@@ -3037,6 +3037,7 @@ export type LiveMetrics = {
 export type LiveMonitor = {
   calibration: Record<string, any> | null;
   cloud?: Record<string, any> | null;
+  containers?: Record<string, any> | null;
   gpu: Record<string, any>;
   jobs: Array<Record<string, any>> | null;
   machine: Record<string, any> | null;
@@ -5203,6 +5204,18 @@ export type Served = {
   backup: string | null;
   name: string;
   written: boolean;
+  [key: string]: any;
+};
+
+/** GET /api/system/session-container (engine/sandbox/session/report.py): the session container's setting, the container runtime found, each open project's image (where it is declared, present or missing, how to get it) and the containers running now. */
+export type SessionContainerState = {
+  default_image: string;
+  idle_s: number;
+  on: boolean;
+  projects: Array<Record<string, any>>;
+  running: Array<Record<string, any>>;
+  runtime: Record<string, any>;
+  setup_timeout_s: number;
   [key: string]: any;
 };
 

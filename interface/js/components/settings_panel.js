@@ -26,7 +26,7 @@ import { renderLlamaCppSettings } from "./llamacpp_settings.js";
 import { renderMusicModelSettings } from "./music_model_settings.js";
 import { renderOllamaTuningSettings } from "./ollama_tuning_settings.js";
 import { renderSteeringSettings } from "./steering_settings.js";
-import { renderCloudStepSettings as cloudStep, verificationLevelField } from "./verification_card.js";
+import { renderProgrammingSections as ownerSections, verificationLevelField } from "./verification_card.js";
 import { renderClientConfigs } from "./client_configs_settings.js";
 import { openMcpWeb } from "./mcp_web_dialog.js";
 import { renderHealthSettings } from "./health_settings.js";
@@ -139,7 +139,7 @@ export class SettingsPanel {
     body.append(el("h3", { text: t("Programming") }),
       el("p.muted", { text: t("How CarlEgid checks its code changes before answering: tests, an independent reviewer that did not write the code, and a check that the final report matches what was actually verified. A project can choose its own level.") }),
       el("div.form-row", {}, [level.element]));
-    if (appState.get("config")?.access?.owner !== false) this.renderLanguageServers(cloudStep(body, this.client));
+    if (appState.get("config")?.access?.owner !== false) this.renderLanguageServers(ownerSections(body, this.client));
   }
 
   /** Language servers for the languages of the open projects (nothing is installed: hints for the missing ones). */

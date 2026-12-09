@@ -2596,6 +2596,11 @@ remote_workspace:                      # a chat bound to ssh://user@host/path wo
   snapshot_file_bytes: 2000000         # the largest remote file the edit tools change (snapshotted first: undo)
   snapshot_points: 30                  # remote restore points kept per chat
 
+sandbox:                               # the session container of the coding sessions (engine/sandbox/session, PC-3.1)
+  session_container: false             # true = a coding session's commands run in ONE Podman / Docker container kept for the session (started at its first command, reused by every turn, stopped when idle or when the chat goes); the image the project declares (.devcontainer/devcontainer.json "image", else .carlegid/sandbox.yaml, else agent.sandbox_container_image), ALREADY on this computer: never pulled or built by CarlEgid (a missing image: bubblewrap, and the turn says how to get it). Project and chat folder read-write, nothing else of HOME, network off unless a command asks; false = bubblewrap per run, as before
+  container_idle_s: 900                # a session container unused for this long is stopped and removed
+  container_setup_timeout_s: 600       # the project's setup commands (.carlegid/sandbox.yaml setup), together, in a new container
+
 agent_bridge:                          # the chat bridge: CarlEgid reads and answers the chats of Claude Code and Codex (docs/AGENT_BRIDGE.md)
   enabled: true                        # external_chats (read) + external_chat_send (every message has its dialog); offered when a request names Claude or Codex
   claude_home: ~/.claude               # Claude Code's folder (projects/, sessions/)

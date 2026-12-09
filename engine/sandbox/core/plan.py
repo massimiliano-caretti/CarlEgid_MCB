@@ -70,6 +70,10 @@ class SandboxPlan:
     # run's environment after the secret-looking ones are removed (values never in describe() nor in a command line)
     environment_name: str = ""
     injected_env: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
+    # The chat's session container (engine/sandbox/session/binding.py, sandbox.session_container): None = not a
+    # session run; its prepare() switches the prefix to `<engine> exec ... <container>` (shell_program: the image's)
+    session: Any = field(default=None, repr=False, compare=False)
+    shell_program: str = "/bin/bash"
 
     @property
     def network_label(self) -> str:
@@ -92,10 +96,15 @@ class SandboxPlan:
             described["refusal"] = self.refusal
         if self.environment_name:
             described["environment"] = {"name": self.environment_name, "variables": sorted(self.injected_env)}
+        from engine.sandbox.core.run_cards import summary
+        described["sandbox"] = summary(self)
         return described
 
     def release_container(self) -> int:
         """Removes the containers still running under this plan (a long-lived session that was stopped)."""
+        if self.session is not None and self.session.active:     # the session container stays: only this process
+            from engine.sandbox.session.binding import release_marked
+            return release_marked(self)
         if not self.container_engine:
             return 0
         from engine.sandbox.core.container import remove_containers
@@ -105,14 +114,18 @@ class SandboxPlan:
     def wrap(self, command: list[str]) -> list[str]:
         return [*self.prefix, *command]
 
+    def target(self) -> str:
+        """The session container this plan runs in ("" = its own sandbox)."""
+        return self.session.container.spec.name if self.session is not None and self.session.active else ""
+
     def key(self) -> tuple:
         """What a long-lived process (shell session, Python kernel) started under this plan may do."""
         return (self.profile, self.isolated, self.network, self.gpu, tuple(sorted(self.writable)),
-                tuple(sorted(self.readable)), self.limited_hosts)
+                tuple(sorted(self.readable)), self.limited_hosts, self.target())
 
     def covers(self, other: "SandboxPlan") -> bool:
         """True when a process started under this plan already allows everything `other` allows."""
-        if (self.profile, self.isolated) != (other.profile, other.isolated):
+        if (self.profile, self.isolated, self.target()) != (other.profile, other.isolated, other.target()):
             return False
         if (other.network and not self.network) or (other.gpu and not self.gpu):
             return False
@@ -146,7 +159,7 @@ class SandboxPlan:
 
     def wrap_shell(self, command: str) -> list[str] | str:
         """argv for a bash command line (or the line itself when nothing wraps it)."""
-        return [*self.prefix, "/bin/bash", "-c", command] if self.prefix else command
+        return [*self.prefix, self.shell_program, "-c", command] if self.prefix else command
 
 
 def project_matches(entries: list[str] | None, project_root: Path | None, project: dict | None = None) -> bool:
@@ -383,7 +396,7 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
     from engine.sandbox.core.container import image_of, run_id_of
 
     gpu = bool(gpu) and (not in_container or bool(getattr(agent, "sandbox_container_gpu", False)))
-    return SandboxPlan(chosen, purpose, bool(network) or (chosen != PROFILE_OFF and not prefix), gpu, bool(prefix),
+    plan = SandboxPlan(chosen, purpose, bool(network) or (chosen != PROFILE_OFF and not prefix), gpu, bool(prefix),
                        limits, mechanisms + ([_backend_name(prefix)] if prefix else []), wrapper + prefix + relay, unit,
                        [str(p) for p in write], [str(p) for p in _unique_dirs(list(readable or []))], network_reason,
                        limited_hosts=limited_hosts, limited_enforced=enforced,
@@ -392,6 +405,10 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
                        container_image=image_of(agent) if in_container else "",
                        environment_name=environment.name if environment is not None else "",
                        injected_env=environment.injected() if environment is not None else {})
+    if include_project and getattr(getattr(services.settings, "sandbox", None), "session_container", False):
+        from engine.sandbox.session.binding import attach   # sandbox.session_container (PC-3.1): nothing starts here
+        attach(plan, context, cwd or context.code_root)
+    return plan
 
 
 def sandbox_prefix_for(context: "ToolContext", *, purpose: str, extra_writable: list[Path] | None = None,

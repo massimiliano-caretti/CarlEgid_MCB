@@ -13079,6 +13079,18 @@
       ],
       "title": "Cloud"
      },
+     "containers": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Containers"
+     },
      "gpu": {
       "additionalProperties": true,
       "title": "Gpu",
@@ -22304,6 +22316,60 @@
      "backup"
     ],
     "title": "Served",
+    "type": "object"
+   },
+   "SessionContainerState": {
+    "additionalProperties": true,
+    "description": "GET /api/system/session-container (engine/sandbox/session/report.py): the session container's setting, the\ncontainer runtime found, each open project's image (where it is declared, present or missing, how to get it) and\nthe containers running now.",
+    "properties": {
+     "default_image": {
+      "title": "Default Image",
+      "type": "string"
+     },
+     "idle_s": {
+      "title": "Idle S",
+      "type": "integer"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "projects": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Projects",
+      "type": "array"
+     },
+     "running": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Running",
+      "type": "array"
+     },
+     "runtime": {
+      "additionalProperties": true,
+      "title": "Runtime",
+      "type": "object"
+     },
+     "setup_timeout_s": {
+      "title": "Setup Timeout S",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "on",
+     "idle_s",
+     "setup_timeout_s",
+     "runtime",
+     "default_image",
+     "projects",
+     "running"
+    ],
+    "title": "SessionContainerState",
     "type": "object"
    },
    "SessionRevoked": {
@@ -62444,6 +62510,40 @@
      }
     },
     "summary": "Restart When Idle",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/session-container": {
+   "get": {
+    "operationId": "session_container_state_api_system_session_container_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionContainerState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Session Container State",
     "tags": [
      "system"
     ]

@@ -681,7 +681,7 @@ export class AssistantTurnView {
       if (card) this.attachments.prepend(card);
       return;
     }
-    if (!file || file.kind === "artifact") return;      // an artifact's card: artifact_card.js draws it
+    if (!file || file.kind === "artifact" || file.kind === "sandbox") return;   // artifact_card.js, sandbox_badge.js
     // Only an id identifies a repeated attachment: without one every attachment is distinct (they all had the
     // same "undefined" key before, so only the first was shown)
     if (file.id !== undefined && file.id !== null && file.id !== "") {
