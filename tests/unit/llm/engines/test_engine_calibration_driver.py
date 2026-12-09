@@ -84,6 +84,9 @@ class Lifecycle:
         self.stopped.append(engine)
         return Outcome(True, engine)
 
+    async def release(self, engine):                     # a colibrì cannot unload: stopped (lifecycle.release)
+        return await self.stop(engine)
+
     def config(self, engine):
         return SimpleNamespace(start_command="coli serve {model_path}", model_path="/m", url="http://127.0.0.1:8788/v1")
 
@@ -277,3 +280,49 @@ def test_builds():
     assert len(first) == 16 and asyncio.run(measuring.build("llamacpp")) == ""
     services.ollama._base_url = ""
     assert asyncio.run(measuring.build("ollama")) == ""
+
+
+class StrataLifecycle(Lifecycle):
+    """A Strata of CarlEgid's: released (unloaded) after a measure, never stopped."""
+
+    def __init__(self, outcome):
+        super().__init__(outcome)
+        self.released = []
+
+    async def release(self, engine):
+        self.released.append(engine)
+        return Outcome(True, engine)
+
+
+def strata_driver(clock, outcome):
+    services = SimpleNamespace(ollama=Ollama(clock), llamacpp=None, models=SimpleNamespace(sync_extra=lambda: None),
+                               remote_models=SimpleNamespace(endpoints={"strata": object()},
+                                                             probe=Remote().probe))
+    config = SimpleNamespace(exe="component:strata-inkling", cwd="/home/u/strata/terminal/0.1.78")
+    selector = SimpleNamespace(lifecycle=StrataLifecycle(outcome), strata_configs=lambda: [config])
+    return EngineDriver(services, selector, clock=clock), selector
+
+
+@pytest.mark.parametrize("outcome, released", [
+    (Outcome(True, "strata", started=True, cold=True), ["strata"]),     # started for the measure
+    (Outcome(True, "strata", cold=True), ["strata"]),                   # woken from unloaded: unloaded again
+    (Outcome(True, "strata"), []),                                      # loaded already: left as it was
+])
+def test_a_strata_the_measure_loaded_is_unloaded_after_it_never_stopped(outcome, released):
+    measuring, selector = strata_driver(Clock(), outcome)
+    result = asyncio.run(measuring.measure("strata", "inkling-2-mini-sq-10@strata"))
+    assert result.ok and selector.lifecycle.ensured == [("strata", "inkling-2-mini-sq-10")]
+    assert selector.lifecycle.released == released and selector.lifecycle.stopped == []
+
+
+def test_a_strata_build_names_its_terminal_and_its_installed_engines(monkeypatch):
+    from engine.llm.engines import identity
+
+    measuring, selector = strata_driver(Clock(), Outcome(True, "strata"))
+    monkeypatch.setattr(identity, "strata_engine_versions", lambda: ["shapes/inkling2/engine/0.1.73-linux"])
+    first = asyncio.run(measuring.build("strata"))
+    monkeypatch.setattr(identity, "strata_engine_versions", lambda: ["shapes/inkling2/engine/0.1.74-linux"])
+    newer = asyncio.run(measuring.build("strata"))
+    selector.strata_configs()[0].cwd = "/home/u/strata/terminal/0.1.79"
+    terminal = asyncio.run(measuring.build("strata"))
+    assert len({first, newer, terminal}) == 3 and all(len(build) == 16 for build in (first, newer, terminal))

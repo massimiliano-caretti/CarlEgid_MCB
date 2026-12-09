@@ -2,7 +2,7 @@
 The engine selector's routes (engine/api/routes/system/model_providers.py engines_router), with fakes (no Ollama, no
 process, no GPU): off by default (the engines and the options are read, nothing is changed or started); on, a user's
 choice is stored for him only, a choice the engine cannot serve is refused with its reason; start / stop are the
-owner's, only for colibrì and vLLM, and stop never touches a server CarlEgid did not start.
+owner's, only for colibrì, vLLM and Strata, and stop never touches a server CarlEgid did not start.
 """
 
 from __future__ import annotations
@@ -76,7 +76,8 @@ def test_off_by_default_reads_but_never_changes(client):
     answer = test_client.get("/api/engines").json()
     assert answer["selector"] is False and answer["calibrated"] is False
     rows = {row["name"]: row for row in answer["engines"]}
-    assert set(rows) == {"ollama", "llamacpp", "colibri", "vllm"}
+    assert set(rows) == {"ollama", "llamacpp", "colibri", "vllm", "strata"}
+    assert rows["strata"]["enabled"] is False and rows["strata"]["owned"] is None
     assert rows["ollama"]["running"] and rows["ollama"]["vram_mb"] == 3072 and rows["ollama"]["models"] == ["qwen3.5:9b"]
     assert rows["colibri"]["enabled"] is False and rows["colibri"]["owned"] is None
     engine = test_client.get("/api/models/qwen3.5:9b/engine").json()
@@ -84,6 +85,8 @@ def test_off_by_default_reads_but_never_changes(client):
     options = {row["engine"]: row for row in engine["options"]}
     assert options["ollama"]["available"] and options["ollama"]["target"] == "qwen3.5:9b"
     assert not options["vllm"]["available"] and "Hugging Face" in options["vllm"]["reason"]
+    assert not options["strata"]["available"] and options["strata"]["reason"]
+    assert all(row["other_file"] == "" for row in engine["options"])
     assert test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "ollama"}).status_code == 409
     assert test_client.post("/api/engines/colibri/start").status_code == 409 and calls == []
     from engine.llm.engines.preferences import FILE_NAME
@@ -102,6 +105,7 @@ def test_a_choice_is_stored_per_user_and_checked(client):
     refused = test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "colibri"})
     assert refused.status_code == 409 and "colibrì" in refused.text
     assert test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "tensorrt"}).status_code == 400
+    assert test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "strata"}).status_code == 409
     back = test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "auto"}).json()
     assert back["preference"] == "auto"
     assert test_client.get("/api/models/no-such-model/engine").status_code == 404
@@ -119,17 +123,19 @@ def test_a_model_name_with_slashes(client):
     assert encoded.status_code == 200 and encoded.json()["model"] == SLASHED, encoded.text
 
 
-def test_start_and_stop_only_colibri_and_vllm(client):
+def test_start_and_stop_only_colibri_vllm_and_strata(client):
     test_client, services = client
     services.settings.engines.selector = True
     _, calls = fake_servers(services)
     assert test_client.post("/api/engines/ollama/start").status_code == 404
     started = test_client.post("/api/engines/colibri/start").json()
     assert started == {"ok": False, "engine": "colibri", "reason": "no model to start it with", "started": False,
-                       "model_id": ""}
+                       "model_id": "", "cold": False}
     stopped = test_client.post("/api/engines/vllm/stop").json()
     assert not stopped["ok"] and "left alone" in stopped["reason"]
-    assert calls == [("start", "colibri"), ("stop", "vllm")]
+    assert test_client.post("/api/engines/strata/start").json()["engine"] == "strata"
+    assert "left alone" in test_client.post("/api/engines/strata/stop").json()["reason"]
+    assert calls == [("start", "colibri"), ("stop", "vllm"), ("start", "strata"), ("stop", "strata")]
 
 
 def test_a_network_user_has_his_own_choice_and_never_a_server(client):

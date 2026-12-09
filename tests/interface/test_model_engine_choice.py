@@ -121,6 +121,32 @@ console.log(JSON.stringify({
 
 
 @needs_node
+def test_an_engine_reading_another_file_is_marked_and_the_menu_says_answers_differ():
+    out = run_node(STATE + r"""
+const { engineChoices } = await import("__JS__/components/model_engine_choice.js");
+const strata = { engine: "strata", label: "Strata", available: true, reason: "", target: "inkling-2-mini-sq-10@strata",
+  running: false, startable: true, other_file: "Strata reads another file of qwen3.5:9b: Inkling-2-Mini-SQ-10.strata" };
+const packed = { ...STATE, options: [...STATE.options, strata] };
+appState.set({ config: { access: { owner: true }, engine_selector: true },
+  models: [{ name: "qwen3.5:9b", source: "ollama" }], preferences: { ...appState.get("preferences"), model: "qwen3.5:9b" } });
+async function title(answer) {
+  const { ModelSelector } = await import("__JS__/components/model_selector.js");
+  const selector = new ModelSelector(fakeClient({ "/api/models/": answer }));
+  selector.toggleDropdown();
+  for (let i = 0; i < 10; i += 1) await tick();
+  const select = walk(selector.buildDropdown()).find((n) => n.tagName === "select" && n.attrs.title?.startsWith("Engine"));
+  return select.attrs.title;
+}
+console.log(JSON.stringify({ choice: engineChoices(packed).find((c) => c.value === "strata"),
+  packed: await title(packed), plain: await title(STATE) }));
+""")
+    assert out["choice"] == {"value": "strata", "label": "Strata (another file of the model)", "disabled": False,
+                             "title": "Strata reads another file of qwen3.5:9b: Inkling-2-Mini-SQ-10.strata"}
+    assert "another file of the model gives different answers" in out["packed"]
+    assert "The same weights, so the same answers" in out["plain"]
+
+
+@needs_node
 def test_a_model_of_this_computer_never_leaves_it():
     out = run_node(r"""
 const { appState } = await import("__JS__/state/app_state.js");

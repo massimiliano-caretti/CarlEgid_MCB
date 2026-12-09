@@ -92,7 +92,7 @@ def test_off_by_default_and_the_setting():
         vllm_settings({"enabled": True, "adress": URL})
     with pytest.raises(ValueError, match="remote_models.vllm"):
         RemoteModelsSettings(vllm={"gpu_memory_utilization": 0.85})
-    assert set(LOCAL_SERVER_SETTINGS) == set(local_server.SERVERS) == {"colibri", "vllm"}
+    assert set(LOCAL_SERVER_SETTINGS) == set(local_server.SERVERS) == {"colibri", "vllm", "strata"}
     assert local_server_settings("vllm", None) == VllmSettings()
     from engine.core.settings.loading import _build_settings
     settings = _build_settings({"remote_models": {"vllm": {"enabled": True, "api_key_env": "VLLM_API_KEY"}}})

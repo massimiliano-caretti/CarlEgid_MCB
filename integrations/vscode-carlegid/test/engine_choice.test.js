@@ -77,6 +77,23 @@ test("chooseEngine: the quick pick saves the choice with PUT, Escape changes not
   }
 });
 
+test("an engine reading another file (a Strata pack) is marked, and the pick says answers differ", async () => {
+  const { engineItems, chooseEngine } = E;
+  const strata = { engine: "strata", label: "Strata", available: true, reason: "", running: false,
+    other_file: "Strata reads another file of qwen3.5:9b: Inkling-2-Mini-SQ-10.strata" };
+  const packed = { ...STATE, options: [...OPTIONS, strata] };
+  const item = engineItems(packed, t).find((entry) => entry.engine === "strata");
+  assert.deepEqual([item.description, item.detail, item.otherFile],
+    ["another file of the model", strata.other_file, true]);
+  assert.ok(engineItems(STATE, t).every((entry) => !entry.otherFile));
+  const holders = [];
+  fake.vscode.window.showQuickPick = async (items, options) => { holders.push(options.placeHolder); return undefined; };
+  await chooseEngine(fakeApp(packed), "qwen3.5:9b");
+  await chooseEngine(fakeApp(STATE), "qwen3.5:9b");
+  assert.match(holders[0], /another file of the model gives different answers/);
+  assert.match(holders[1], /the same weights, so the same answers/);
+});
+
 test("engineSelectorOn reads /api/config, an error means off", async () => {
   const { engineSelectorOn } = E;
   assert.equal(await engineSelectorOn(fakeApp({ engine_selector: true }).client), true);
