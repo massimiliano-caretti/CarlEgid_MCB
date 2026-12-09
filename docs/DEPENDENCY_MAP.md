@@ -13,8 +13,8 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 343 | core 331, coding 177, llm 110, tools 98, assistant 52, storage 38, memory 37, security 34, domains 27, integrations 10, sandbox 8, knowledge 7, formats 3, maintenance 2 | 10 |
-| api | 0 | 234 | core 325, security 110, assistant 82, integrations 82, agents 72, llm 54, formats 51, tools 36, domains 28, storage 27, coding 26, memory 23, app 17, sandbox 10, maintenance 9, knowledge 8 | 3 |
-| app | 0 | 18 | core 46, integrations 30, llm 19, assistant 18, agents 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
+| api | 0 | 234 | core 325, security 110, assistant 82, integrations 82, agents 72, llm 56, formats 51, tools 36, domains 28, storage 27, coding 26, memory 23, app 17, sandbox 10, maintenance 9, knowledge 8 | 3 |
+| app | 0 | 18 | core 47, integrations 30, llm 19, assistant 18, agents 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, maintenance 4, sandbox 4, tools 3, formats 2, knowledge 2 | 4 |
 | assistant | 0 | 235 | core 162, tools 30, agents 25, memory 21, storage 19, domains 13, llm 13, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 325 | core 142, agents 46, tools 31, sandbox 21, domains 14, llm 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1196 | tools 695, core 439, formats 266, coding 46, storage 36, security 31, sandbox 26, agents 25, integrations 22, llm 20, assistant 10, knowledge 8, memory 2 | 10 |
@@ -25,7 +25,7 @@ imports.
 | memory | 0 | 60 | core 59, llm 26, storage 15, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 63 | core 66, tools 10, storage 8, sandbox 7, coding 5, integrations 3, agents 2, domains 2, assistant 1 | 13 |
 | tools | 0 | 241 | core 323, formats 228, coding 186, security 56, integrations 55, assistant 48, agents 40, sandbox 34, storage 28, domains 19, knowledge 12, memory 11, llm 6 | 12 |
-| llm | 1 | 169 | core 103 | 11 |
+| llm | 1 | 171 | core 105 | 11 |
 | sandbox | 1 | 51 | core 18, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 47 | core 39 | 14 |
 | core | 3 | 95 | coding 1 ↑ | 16 |
@@ -70,7 +70,7 @@ imports.
 | chat_export | core 3, storage 3, formats 1 |
 | chat_export_pdf | assistant 2, core 2, tools 2 |
 | coding_model_proposal | core 2, llm 2 |
-| compat | core 34, llm 11, domains 9, agents 8, tools 7, security 6, integrations 3, storage 3, assistant 1 |
+| compat | core 34, llm 13, domains 9, agents 8, tools 7, security 6, integrations 3, storage 3, assistant 1 |
 | dependencies | core 3, agents 1, app 1, integrations 1, security 1 |
 | errors | core 1 |
 | media_studio | core 8, tools 4, integrations 2, agents 1, domains 1, security 1, storage 1 |
@@ -87,7 +87,7 @@ imports.
 | features | core 2 |
 | idle_restart | core 2 |
 | launch | core 2 |
-| main | core 12, integrations 8, api 6, assistant 4, agents 3, domains 3, llm 2, memory 2, coding 1, maintenance 1, security 1, storage 1 |
+| main | core 13, integrations 8, api 6, assistant 4, agents 3, domains 3, llm 2, memory 2, coding 1, maintenance 1, security 1, storage 1 |
 | readiness | core 2, integrations 1 |
 | release | core 3, assistant 1, coding 1, domains 1, llm 1 |
 | run_marker | core 1 |
@@ -342,11 +342,11 @@ imports.
 | backends | core 17 |
 | catalogue | core 25 |
 | context | core 4 |
-| engines | core 13 |
+| engines | core 14 |
 | loaders | core 7 |
 | model_arena | core 3 |
 | residency | core 24 |
-| speeds | core 1 |
+| speeds | core 2 |
 
 ## sandbox
 

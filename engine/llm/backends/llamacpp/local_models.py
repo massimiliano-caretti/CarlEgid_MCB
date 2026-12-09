@@ -7,7 +7,11 @@ vision projector (mmproj, loaded while llamacpp.vision is on: switches.py). The 
 model's own GGUF (draft: {type: mtp} with no path: --spec-type draft-mtp alone; llama.cpp b13043 runs it for qwen35 /
 qwen35moe / qwen3next and others, the head being the extra block <arch>.nextn_predict_layers counts). MTP stays off
 with more than one slot (llamacpp.parallel > 1) and a model with an MTP draft is text only (its mmproj ignored): the
-combination is refused with a log line, never passed to llama-server. same_as names the Ollama model this GGUF is
+combination is refused with a log line, never passed to llama-server. A DFlash-family drafter (dflash, dflash2,
+dspark: a small block-diffusion model that reads the target's hidden states, llama.cpp docs/speculative.md) is a
+file too; it runs whole on the GPU (--spec-draft-ngl 999) and, without n_max, drafts its trained block size less one
+(<arch>.block_size of its header: 7 for Inkling-2-Mini's DFlash2). A type this llama-server does not list in --help
+is never passed: the model runs without a draft and draft_plan says why. same_as names the Ollama model this GGUF is
 another file of (the same base model and quantisation, e.g. with its MTP head): the engine selector then offers it as
 that model's llama.cpp engine, measured and proposed by the calibration (engine/llm/engines/identity.py). One model
 answers to several names (aliases), all served by ONE llama-server process that loads every adapter unapplied
@@ -30,10 +34,16 @@ from engine.llm.backends.llamacpp.common import logger
 from engine.llm.catalogue.model_registry import LLAMACPP_SOURCE as LOCAL_SOURCE   # noqa: F401 (ModelInfo.source)
 
 BASE_SUFFIX = "base"
-DRAFT_TYPES = ("draft-mtp", "draft-dflash", "draft-eagle3", "draft-simple")
+DRAFT_TYPES = ("draft-mtp", "draft-dflash", "draft-dflash2", "draft-dspark", "draft-eagle3", "draft-simple")
 MTP = "draft-mtp"
 EMBEDDED_DRAFT_TYPES = (MTP,)                                   # may live inside the model's own GGUF (no path)
+DFLASH_FAMILY = ("draft-dflash", "draft-dflash2", "draft-dspark")   # block drafters fed by the target's hidden states
+DRAFT_GPU_FLAGS = ("--spec-draft-ngl", "--gpu-layers-draft", "--n-gpu-layers-draft")   # -ngld, newest name first
 NO_DRAFT = "none"                                               # draft.type: none = the draft file kept, not used
+
+# Why a configured draft is not passed (draft_plan; Settings > Models shows it, the log line says it)
+NOT_LISTED, NO_DRAFT_FLAG, NOT_READABLE, ONE_SLOT, NO_HEAD = ("not_listed", "no_model_draft", "not_readable",
+                                                            "parallel", "no_head")
 
 
 # --------------------------------------------------------------------------- #
@@ -206,41 +216,65 @@ def has_mtp_head(model_info: dict | None) -> bool:
     return any(key.endswith(".nextn_predict_layers") and _count(value) > 0 for key, value in (model_info or {}).items())
 
 
-def draft_args(model: LocalModel, features, parallel: int = 1, model_info: dict | None = None,
-               draft_max: int = 0) -> list[str]:
+def trained_block_size(draft_info: dict | None) -> int:
+    """A DFlash-family drafter's trained block size (<arch>.block_size of its header; 0 = not read)."""
+    return max((_count(value) for key, value in (draft_info or {}).items() if key.endswith(".block_size")), default=0)
+
+
+@dataclass(frozen=True)
+class DraftPlan:
+    """The model's own draft for one start: its llama-server args, or [] and why (one of the reasons above)."""
+    args: list[str] = field(default_factory=list)
+    reason: str = ""                                            # "" = used (or no draft configured)
+
+
+def draft_plan(model: LocalModel, features, parallel: int = 1, model_info: dict | None = None,
+               draft_max: int = 0, draft_info: dict | None = None) -> DraftPlan:
     """
     The model's own speculative draft, only with the options this build lists:
-      a draft file          --spec-type <type> --model-draft <path>
+      a draft file          --spec-type <type> --model-draft <path>; a DFlash-family drafter also --spec-draft-ngl 999
+                            (its whole on the GPU: it reads the target's hidden states from a device buffer)
       its own MTP head      --spec-type draft-mtp (no --model-draft: the head is in the model's GGUF), only when the
                             header (model_info, None = not read) says the GGUF has one
-    then --spec-draft-n-max (the model's n_max, else draft_max) and --spec-draft-n-min. An MTP draft with more than
-    one slot (parallel > 1) is refused: llama-server's MTP context follows one sequence.
+    then --spec-draft-n-max (the model's n_max, else draft_max, else a DFlash-family drafter's trained block size less
+    one, from its header draft_info) and --spec-draft-n-min. An MTP draft with more than one slot (parallel > 1) is
+    refused: llama-server's MTP context follows one sequence.
     """
     if not model.draft_type:
-        return []
+        return DraftPlan()
     if model.draft_type not in features.spec_types:
         logger.info("Draft %s of %s not used: this llama-server does not list it", model.draft_type, model.name)
-        return []
+        return DraftPlan(reason=NOT_LISTED)
     if model.draft_type == MTP and parallel > 1:
         logger.warning("MTP draft of %s not used: llamacpp.parallel is %d and MTP needs one slot (parallel: 1)",
                        model.name, parallel)
-        return []
+        return DraftPlan(reason=ONE_SLOT)
     if model.draft_embedded:
         if model_info is not None and not has_mtp_head(model_info):
             logger.warning("MTP draft of %s not used: its GGUF has no MTP head (no nextn_predict_layers)", model.name)
-            return []
+            return DraftPlan(reason=NO_HEAD)
         args = ["--spec-type", model.draft_type]
     elif not os.access(model.draft_path, os.R_OK):
-        return []
+        return DraftPlan(reason=NOT_READABLE)
     elif not features.has("--model-draft"):
         logger.info("Draft %s of %s not used: this llama-server does not list --model-draft", model.draft_type,
                     model.name)
-        return []
+        return DraftPlan(reason=NO_DRAFT_FLAG)
     else:
         args = ["--spec-type", model.draft_type, "--model-draft", model.draft_path]
-    n_max = model.draft_n_max or max(0, int(draft_max or 0))
+        gpu_flag = next((flag for flag in DRAFT_GPU_FLAGS if features.has(flag)), None)
+        if model.draft_type in DFLASH_FAMILY and gpu_flag:
+            args += [gpu_flag, "999"]
+    block = trained_block_size(draft_info) if model.draft_type in DFLASH_FAMILY else 0
+    n_max = model.draft_n_max or max(0, int(draft_max or 0)) or max(0, block - 1)
     if n_max and features.has("--spec-draft-n-max"):
         args += ["--spec-draft-n-max", str(n_max)]
     if model.draft_n_min and features.has("--spec-draft-n-min"):
         args += ["--spec-draft-n-min", str(model.draft_n_min)]
-    return args
+    return DraftPlan(args)
+
+
+def draft_args(model: LocalModel, features, parallel: int = 1, model_info: dict | None = None,
+               draft_max: int = 0, draft_info: dict | None = None) -> list[str]:
+    """The args of draft_plan ([] = no draft for this start)."""
+    return draft_plan(model, features, parallel, model_info, draft_max, draft_info).args

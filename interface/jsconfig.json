@@ -37,6 +37,7 @@
     "js/utils/ansi_text.js",
     "js/components/terminal_panel.js",
     "js/components/llamacpp_accelerator.js",
+    "js/components/llamacpp_drafter.js",
     "js/components/local_preview.js",
     "js/components/pronunciation_editor.js",
     "js/components/pronunciation_rows.js",

@@ -55,7 +55,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                                  "engine/api/routes/system/model_arena.py"),
                  "skills": ("interface/js/components/skill_editor",),          # the skills editor (UNS-15)
                  "llamacpp": ("interface/js/components/llamacpp_switches",
-                              "interface/js/components/llamacpp_accelerator"),     # accelerator and builds (UNS-29)
+                              "interface/js/components/llamacpp_accelerator",      # accelerator and builds (UNS-29)
+                              "interface/js/components/llamacpp_drafter"),         # the drafter rule (INF-6)
                  "api_monitor": ("interface/js/components/api_monitor_",),
                  "team_channels": ("interface/js/components/team_channels_",),     # the team channels (FEAT-18)
                  "chat_options": ("interface/js/components/chat_options_",),

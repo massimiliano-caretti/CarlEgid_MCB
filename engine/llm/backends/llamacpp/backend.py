@@ -66,6 +66,7 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         self._init_turn_context()                     # held and planned per turn (turn_context.py)
         self._init_local()                            # llamacpp.local_models: GGUFs without Ollama (local_serving.py)
         self._init_gpu_fit()                          # their GPU plan and what earlier starts taught (local_gpu.py)
+        self._init_speculation()                      # the drafter rule's state (speculation_kind.py)
         # tokens of the light slot inside a unified KV pool (llamacpp.kv_unified; attach_llamacpp_backend sets it)
         self.light_reserve: Callable[[], int] | None = None
         # The engine selector (engine/llm/engines/turn_route.py) chose an engine for a turn's model: from then on the

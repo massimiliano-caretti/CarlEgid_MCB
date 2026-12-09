@@ -12,14 +12,17 @@ is the model's Strata member in a group of its own too ("<key>+<pack key>"), and
 plain note (identity.pack_note): its answers differ, so a faster measure is a change of quality as well as speed.
 
 When (tick(), the system job "Engine calibration" of engine/app/main.py every ENGINE_CALIBRATION_TICK_S):
-  - the selector and engines.calibration on (off: the job returns before importing this module);
+  - the selector and engines.calibration on (off: the job returns before importing this module), or
+    engines.calibration and llamacpp.draft_rule on with a local model that declares a draft, for the drafters
+    alone (calibration_drafters.wanted: the default n-grams never start a measure);
   - the GPU free for engines.calibration_idle_s in a row: no benchmark (quiet mode), CarlEgid idle (no turn for the
     residency's idle time), no generation, no other background GPU job, no model request, no scheduled task, and
     then, before a run, no other program on the GPU (nvidia-smi: FOREIGN_MB, BUSY_UTILISATION) and no other
     program's model on the GPU through the same Ollama (ollama_owners.py: CarlEgid unloads only its own models);
   - something to measure: a group whose engine has no result of this machine and build, or one older than
     engines.calibration_max_age_days (a failed one after ERROR_RETRY_S).
-One group per tick: today's engine first, then the others (calibration_driver.py).
+One group per tick: today's engine first, then the others (calibration_driver.py). With no group to measure, one
+llama.cpp model's drafter (calibration_drafters.py: with and without it, per kind of turn; the drafter rule).
 
 Never in the way: the run holds a preemptible GPU lease ("engine calibration", gpu_coordinator.py), so a turn whose
 model is not loaded whole and every generation ask it to stop; a watchdog stops it as soon as a turn starts, a
@@ -47,6 +50,7 @@ from typing import Any, Callable
 from engine.core.service_views import ModelJobs
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, STRATA, VLLM
 from engine.llm.engines import identity
+from engine.llm.engines.calibration_driver import GpuTaken
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, CalibrationStore, Result
 from engine.llm.engines.proposals import AutoTable, best_proposal, faster
 
@@ -115,6 +119,9 @@ class Calibrator:
         self._run_probe = gpu_probe or functools.partial(foreign_gpu_use, utilisation=False)
         self._free_since: float | None = None
         self._plan: tuple[float, list[tuple[Group, list[str]]]] | None = None
+        from engine.llm.engines.calibration_drafters import DrafterCalibration
+
+        self.drafters = DrafterCalibration(services, clock)
         self._builds: dict[str, str] = {}
         self._machine = ""
         self._work: asyncio.Task | None = None
@@ -189,12 +196,14 @@ class Calibrator:
     # ------------------------------------------------------------------ the job
     async def tick(self) -> str:
         """One look of the system job: what it did (logged at debug, read by the tests)."""
-        if not self.on:
+        engines, drafters = self.on, self.drafters.on
+        if not engines and not drafters:
             self._free_since = None
             return "off"
-        if not self._installed:
+        if engines and not self._installed:
             self.install()
-        if not self.store.writable:
+        engines = engines and self.store.writable
+        if not engines and not drafters:
             return "the calibration file was written by a newer CarlEgid: not calibrated here"
         if self._work is not None:
             return "running"
@@ -208,15 +217,15 @@ class Calibrator:
         idle_s = float(getattr(self._settings, "calibration_idle_s", 600) or 0)
         if now - self._free_since < idle_s:
             return "waiting for the GPU to stay free"
-        pending = await self.pending()
-        if not pending:
+        pending = await self.pending() if engines else []
+        jobs = await self.drafters.pending(await self._machine_key()) if drafters and not pending else []
+        if not pending and not jobs:
             return "nothing to measure"
         reason = await self.busy()
         if reason:
             self._free_since = None
             return f"busy: {reason}"
-        group, engines = pending[0]
-        outcome = await self.run(group, engines)
+        outcome = await (self.run(*pending[0]) if pending else self.run_drafter(jobs[0]))
         self._free_since = None if self.state["stopped_because"] else self._clock()
         return outcome
 
@@ -339,22 +348,18 @@ class Calibrator:
         return plan
 
     # ------------------------------------------------------------------ a run
-    async def run(self, group: Group, engines: list[str]) -> str:
-        """Measures `engines` of `group` under a preemptible GPU lease, watched; then the proposals."""
+    async def _leased(self, model: str, engine: str, work: Any, mine: Any) -> None:
+        """Runs `work` (a coroutine) under a preemptible GPU lease, watched (_watch); the state says what runs."""
         gpu = getattr(getattr(self._services, "ollama", None), "gpu", None)
         lease_scope = gpu.preemptible(LEASE, LEASE_WAIT_S) if hasattr(gpu, "preemptible") else \
             contextlib.nullcontext(None)
-        self.state.update(running=True, model=group.model, engine="", stopped_because="",
-                          last_run_at=self._clock())
-        self.store.put_group(group.key, model=group.model, kind=group.kind, today=group.today,
-                             members=group.members, weights=group.weights, twin=group.twin, pack=group.pack)
-        measured: list[str] = []
+        self.state.update(running=True, model=model, engine=engine, stopped_because="", last_run_at=self._clock())
         async with lease_scope as lease:
             if lease is not None:
                 lease.holding(True)
-            self._work = asyncio.create_task(self._measure(group, engines, measured))
+            self._work = asyncio.create_task(work)
             try:
-                await self._watch(self._work, lease, set(group.members.values()))
+                await self._watch(self._work, lease, mine)
             finally:
                 if not self._work.done():
                     self._work.cancel()
@@ -363,6 +368,13 @@ class Calibrator:
                 self.state.update(running=False, engine="")
                 if lease is not None:
                     lease.holding(False)
+
+    async def run(self, group: Group, engines: list[str]) -> str:
+        """Measures `engines` of `group` under a preemptible GPU lease, watched; then the proposals."""
+        self.store.put_group(group.key, model=group.model, kind=group.kind, today=group.today,
+                             members=group.members, weights=group.weights, twin=group.twin, pack=group.pack)
+        measured: list[str] = []
+        await self._leased(group.model, "", self._measure(group, engines, measured), set(group.members.values()))
         self._plan = None                                # looked for again at the next tick
         self.propose(group)
         stopped = self.state["stopped_because"]
@@ -390,9 +402,28 @@ class Calibrator:
         if work.done() and not work.cancelled() and work.exception() is not None:
             logger.warning("Engine calibration failed: %s", work.exception())
 
-    async def _measure(self, group: Group, engines: list[str], measured: list[str]) -> None:
-        from engine.llm.engines.calibration_driver import GpuTaken
+    async def run_drafter(self, job: Any) -> str:
+        """Measures one model's drafter with and without it (calibration_drafters.py) under the same lease and
+        watchdog; nothing to propose: the drafter rule reads the measure at the model's next start."""
+        from engine.llm.engines.calibration_drafters import LABEL
 
+        done: list[str] = []
+
+        async def work() -> None:
+            try:
+                done.append(await self.drafters.measure(job, await self._machine_key()))
+            except GpuTaken as exc:                      # another program's model: no result, the run waits
+                self.state["stopped_because"] = str(exc)
+
+        await self._leased(job.model, LABEL, work(), {job.model})
+        stopped = self.state["stopped_because"]
+        outcome = f"stopped ({stopped}): the drafter of {job.model}" if stopped else \
+            (done[0] if done else f"the drafter of {job.model}: not measured")
+        self.state["last_outcome"] = outcome
+        logger.info("Engine calibration %s", outcome)
+        return outcome
+
+    async def _measure(self, group: Group, engines: list[str], measured: list[str]) -> None:
         machine = await self._machine_key()
         for engine in engines:
             self.state["engine"] = engine
@@ -492,7 +523,7 @@ class Calibrator:
 
     def status(self) -> dict[str, Any]:
         return {**self.state, "enabled": self.on, "writable": self.store.writable,
-                "free_since": self._free_since, "groups": len(self.store.groups())}
+                "free_since": self._free_since, "groups": len(self.store.groups()), "drafters": self.drafters.on}
 
 
 class _NoLease:

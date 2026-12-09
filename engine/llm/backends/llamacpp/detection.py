@@ -269,17 +269,23 @@ class DetectionMixin:
                             "running": bool(self._server and self._server.alive and self._server.model == name),
                             "last_fallback": self.last_fallback.get(name)})
         speculation: dict = {"mode": str(getattr(self._settings, "speculative", "auto") or "auto"), "server": []}
+        features = None
         if binary:
             try:
-                speculation["server"] = await self.speculation(await self.features(binary))
+                features = await self.features(binary)
+                speculation["server"] = await self.speculation(features)
             except Exception as exc:
                 logger.debug("Speculation flags not computed: %s", exc)
         # Ollama: reported only (its server is not started by CarlEgid; no request option exists for it)
         speculation["ollama"] = await self.ollama_speculation()
         if self._per_turn_on():                        # INF-6: per turn kind, the running server's mode
             speculation.update(self.speculation_state())
+        drafters = self.drafter_status(features)       # the drafter rule: each model's drafter, measured per kind
+        local = self.local_status()                    # llamacpp.local_models and their aliases
+        for entry in local:
+            entry["drafter"] = drafters["models"].get(entry["name"])
         return {"binary": binary, "docs_url": DOCS_URL, "models": details, "speculation": speculation,
-                "local_models": self.local_status(),      # llamacpp.local_models and their aliases
+                "local_models": local, "drafters": drafters,
                 "hardware": found.to_dict()}              # the accelerator, the builds found, the one that matches
 
     # ------------------------------------------------------------------ #

@@ -5,7 +5,9 @@ httpx mock, the backend a stub.
   - an Ollama model switched on for llama-server goes to the server (Ollama never loads a second copy), a request with
     images and a model not switched on stay on Ollama;
   - when no server can start, the request goes to Ollama (JSON and stream), and a local GGUF gets a clear error;
-  - Ollama's way of switching thinking off (reasoning_effort "none") reaches the server's template.
+  - Ollama's way of switching thinking off (reasoning_effort "none") reaches the server's template;
+  - a request with tools (a coding harness) starts the server as kind CODE (the drafter rule), one without tools of
+    no kind, a turn's own kind kept; /v1/responses and /v1/messages (stream_local_model) the same.
 """
 
 from __future__ import annotations
@@ -20,12 +22,15 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from engine.api.compat import local_forward as lf
 from engine.api.compat import openai as compat_openai
+from engine.api.compat.common import stream_local_model
 from engine.llm.backends.llamacpp.common import BackendBusy, LocalModelUnavailable
+from engine.llm.context import request_kind
 
 
 class StubBackend:
     def __init__(self, enabled=("qwen3.5:9b",), local=("mine:27b",), fail=None):
         self.enabled, self.local, self.fail, self.sessions = set(enabled), set(local), fail, []
+        self.kinds: list = []                          # the request kind each session (a server start) saw
 
     def local_model(self, model):
         return object() if model in self.local else None
@@ -36,6 +41,7 @@ class StubBackend:
     @contextlib.asynccontextmanager
     async def local_session(self, model, messages=None, tools=None, max_tokens=0):
         self.sessions.append(model)
+        self.kinds.append(request_kind.current())
         if self.fail is not None:
             raise self.fail
         yield "http://server", {}
@@ -134,3 +140,39 @@ def test_the_route_sends_a_switched_on_model_to_the_server_after_the_context_che
     assert asyncio.run(compat_openai._to_llamacpp(chat(), view)) == "server"
     assert asyncio.run(compat_openai._to_llamacpp(chat("mine:27b"), view)) == "server"
     assert calls == [("check", "qwen3.5:9b"), ("local", "qwen3.5:9b", True), ("local", "mine:27b", False)]
+
+
+TOOLS = [{"type": "function", "function": {"name": "read_file", "parameters": {"type": "object"}}}]
+
+
+def test_a_request_with_tools_starts_the_server_as_code(monkeypatch):
+    sent = []
+    fake_server(monkeypatch, sent)
+    backend = StubBackend()
+    asyncio.run(lf.forward_to_local(chat(tools=TOOLS), services(backend)))               # OpenCode, Hermes, pi
+    asyncio.run(collect(asyncio.run(lf.forward_to_local(chat(tools=TOOLS, stream=True), services(backend)))))
+    asyncio.run(lf.forward_to_local(chat(), services(backend)))                         # no tools: no kind (mean)
+    asyncio.run(lf.forward_to_local(chat(tools=[]), services(backend)))
+
+    async def in_a_turn():
+        request_kind.set_kind(request_kind.EDIT)                    # a turn's own kind is kept
+        return await lf.forward_to_local(chat(tools=TOOLS), services(backend))
+    asyncio.run(in_a_turn())
+    assert backend.kinds == [request_kind.CODE, request_kind.CODE, None, None, request_kind.EDIT]
+    assert request_kind.current() is None                           # nothing leaks out of the request
+
+
+def test_responses_and_messages_with_tools_are_code_too():
+    seen = []
+
+    async def chat_stream(model, messages, tools=None, think=None, options=None):
+        seen.append(request_kind.current())
+        yield {"message": {"content": "ok"}, "done": True, "eval_count": 1}
+
+    view = SimpleNamespace(ollama=SimpleNamespace(chat_stream=chat_stream))
+
+    async def answer(tools):
+        return [piece async for piece in stream_local_model(view, "qwen3.5:9b", [], tools, None, {})]
+    asyncio.run(answer(TOOLS))
+    asyncio.run(answer(None))
+    assert seen == [request_kind.CODE, None]

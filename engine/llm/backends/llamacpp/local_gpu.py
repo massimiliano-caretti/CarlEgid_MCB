@@ -22,7 +22,8 @@ from typing import Any
 from engine.llm.backends.llamacpp import gpu_fit
 from engine.llm.backends.llamacpp.common import MB, GpuOutOfMemory, logger
 from engine.llm.backends.llamacpp.gpu_fit_store import FILE_NAME, GpuFitStore, fit_key
-from engine.llm.backends.llamacpp.local_models import LocalModel, draft_args
+from engine.llm.backends.llamacpp.local_models import DFLASH_FAMILY, MTP as MTP_TYPE, LocalModel, draft_args
+from engine.llm.backends.llamacpp.speculation_kind import mode_of
 
 SETTLE_POLLS, SETTLE_S = 20, 0.5          # after a failed server: wait (10 s at most) until its VRAM is released
 
@@ -48,34 +49,44 @@ class LocalGpuMixin:
     # Plan of a start
     # --------------------------------------------------------------------------- #
 
-    def _fit_key(self, local: LocalModel, binary: str, context: int) -> str:
+    def _fit_key(self, local: LocalModel, binary: str, context: int, drafted: bool = True) -> str:
         try:
             build = f"{binary}@{int(os.path.getmtime(binary))}"
         except OSError:
             build = str(binary)
-        return fit_key(local.name, build, context, self._cache_type(local.name), local.draft_path or local.draft_type,
+        draft = (local.draft_path or local.draft_type) if drafted else ""      # the drafter rule left it out: none
+        return fit_key(local.name, build, context, self._cache_type(local.name), draft,
                        len(local.adapters))         # an embedded MTP draft: its type (its own learned margin)
 
-    async def _draft_bytes(self, local: LocalModel, context: int, features) -> int:
-        """The VRAM of the model's own draft file when this build uses it (its header read once per file); an MTP head
-        inside the model's GGUF is already in the model's layers (its draft context: llama.cpp's --fit, the learned
-        margin)."""
-        if local.draft_embedded or not draft_args(local, features):
-            return 0
+    async def _draft_profile(self, path: str) -> tuple[Any, int]:
+        """(the draft file's header as a profile, None when not readable; its size), the header read once per file."""
         from engine.llm.backends.llamacpp.gguf_header import as_show
         from engine.llm.backends.llamacpp.profile import profile_from_show
 
-        path, key = local.draft_path, self._file_key(local.draft_path)
+        key = self._file_key(path)
         cached = self._draft_profiles.get(path)
         if cached is None or cached[0] != key:
             try:
                 shown = await asyncio.to_thread(as_show, path, True)
-                cached = (key, profile_from_show(f"{local.name}-draft", shown, key[1] if key else 0))
+                cached = (key, profile_from_show("draft", shown, key[1] if key else 0))
             except (OSError, ValueError) as exc:
                 logger.debug("Header of the draft %s not read (%s): its file size is counted", path, exc)
                 cached = (key, None)
             self._draft_profiles[path] = cached
-        return gpu_fit.draft_gpu_bytes(cached[1], context, key[1] if key else 0)
+        return cached[1], (key[1] if key else 0)
+
+    async def _speculation_bytes(self, args: list[str], context: int) -> int:
+        """The VRAM of the draft FILE a start's speculation args load (0: no file - an MTP head inside the model's own
+        GGUF is in its layers, n-gram lookup holds nothing on the GPU)."""
+        if "--model-draft" not in args[:-1]:
+            return 0
+        profile, size = await self._draft_profile(args[args.index("--model-draft") + 1])
+        return gpu_fit.draft_gpu_bytes(profile, context, size, mode_of(args))
+
+    async def _draft_bytes(self, local: LocalModel, context: int, features) -> int:
+        """The VRAM of the model's own draft file when this build uses it (an MTP head inside the model's GGUF is
+        already in the model's layers: its draft context is llama.cpp's --fit and the learned margin)."""
+        return 0 if local.draft_embedded else await self._speculation_bytes(draft_args(local, features), context)
 
     def _projector_bytes(self, local: LocalModel, features) -> int:
         """The vision projector's VRAM when it is loaded on the GPU (vision_args)."""
@@ -92,22 +103,26 @@ class LocalGpuMixin:
             return 0
         return sum(os.path.getsize(p) for p in paths)
 
-    async def _local_gpu_plan(self, local: LocalModel, profile, context: int, gpu, features,
-                              binary: str) -> tuple[FitRun, list[str], int]:
+    async def _local_gpu_plan(self, local: LocalModel, profile, context: int, gpu, features, binary: str,
+                              speculation: list[str] | None = None) -> tuple[FitRun, list[str], int]:
         """(the plan, [], 0): the configured layers, a retry's, else planned after releasing Ollama's GPU models (the
-        two empty values: nothing left for the caller to unload)."""
+        two empty values: nothing left for the caller to unload). speculation: the start's chosen speculation args
+        (None = the model's own draft as configured; the drafter rule may have left it out)."""
         cache_type = self._cache_type(local.name)
         lora = self._lora_bytes(local, features)
         cost = gpu_fit.layer_cost_mb(profile, context, cache_type, lora)
-        key = self._fit_key(local, binary, context)
+        drafted = speculation is None or "--model-draft" in speculation or MTP_TYPE in speculation
+        key = self._fit_key(local, binary, context, drafted)
         retry = self._oom_layers.pop(local.name, None)
         if retry is not None or local.n_gpu_layers is not None or not gpu.available:
             layers = retry if retry is not None else (local.n_gpu_layers or 0) if gpu.available else 0
             return FitRun(key, gpu_fit.GpuPlan(layers), cost, gpu.total_mb, local.n_gpu_layers is None), [], 0
         learned = self._gpu_fit_store.get(key)
-        needs = gpu_fit.GpuNeeds(await self._draft_bytes(local, context, features), lora,
-                                 int(learned.get("compute_mb") or 0) * MB, int(learned.get("extra_mb") or 0),
-                                 self._projector_bytes(local, features))
+        draft = await (self._draft_bytes(local, context, features) if speculation is None
+                       else self._speculation_bytes(speculation, context))
+        outside = draft if speculation is not None and mode_of(speculation) in DFLASH_FAMILY else 0
+        needs = gpu_fit.GpuNeeds(draft, lora, int(learned.get("compute_mb") or 0) * MB,
+                                 int(learned.get("extra_mb") or 0), self._projector_bytes(local, features), outside)
         capable = gpu_fit.fit_capable(features) and str(getattr(self._settings, "fit", "auto")).lower() != "off"
 
         def plan(free_mb: int) -> gpu_fit.GpuPlan:

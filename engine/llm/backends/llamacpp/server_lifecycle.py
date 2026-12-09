@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 
 
 
-from engine.llm.backends.llamacpp.common import (BackendBusy, BackendUnavailable, GpuOutOfMemory, ModelIncompatible,
-                                                logger)
+from engine.llm.backends.llamacpp.common import (MB, BackendBusy, BackendUnavailable, GpuOutOfMemory,
+                                                ModelIncompatible, logger)
 from engine.llm.backends.llamacpp.gpu_fit import plan_args
 from engine.llm.backends.llamacpp.kv_pool import KvPool, pool_for
 from engine.llm.backends.llamacpp.server_args import (build_server_args, free_port)
@@ -119,19 +119,28 @@ class ServerLifecycleMixin:
         cpu_layers = self._manual_cpu_moe(profile) if profile.is_moe else 0
         others_mb, gpu_layers, fit_run, others = 0, None, None, None
         planned_mb = gpu.free_mb + copy_mb                 # the VRAM the expert plan counted (the op offload's too)
+        # The speculation of this start before the plan: the drafter rule may leave a drafter out (engine/llm/speeds/
+        # drafter_gain.py), and a draft file the start loads holds VRAM the experts cannot have (its weights and
+        # buffers, gpu_fit.draft_gpu_bytes: 1,466 MiB measured for Inkling-2-Mini's DFlash2 at 16k)
+        machine = machine_key(int(getattr(gpu, "total_mb", 0) or 0))
+        speculation = self._local_speculation(local, features) if local else await self.speculation(features)
+        speculation, spec_kind = self._speculation_for_turn(speculation, model, machine)   # INF-6, the drafter rule
+        draft_mb = -(-await self._speculation_bytes(speculation, pool.total(context)) // MB)
         if local is not None and not profile.is_moe:     # dense: the GPU plan from the free VRAM (local_gpu.py)
-            fit_run, others, others_mb = await self._local_gpu_plan(local, profile, context, gpu, features, binary)
+            fit_run, others, others_mb = await self._local_gpu_plan(local, profile, context, gpu, features, binary,
+                                                                    speculation)
         elif cpu_layers is None:
             growth = self._turn_growth(model, need) if (for_speed := bool(need and self._for_speed(model))) else 0
             # P3-13: every slot has its own KV cache; llamacpp.kv_unified: one pool of context + the light reserve
             slots = 1 if pool.unified else pool.slots
             def plan(free_mb: int, total_mb: int) -> tuple[int, int | None]:
+                reserve = self._reserve_mb(total_mb) + draft_mb   # the drafter's VRAM is not the experts'
                 if for_speed:
                     chosen, layers = speed_context(profile, free_mb, need * slots, context * slots, self._cache_type(model),
-                                                   self._reserve_mb(total_mb), growth=growth * slots,
+                                                   reserve, growth=growth * slots,
                                                    floor=self._turn_floor(model) * slots, pool_extra=pool.extra)
                     return chosen // slots, layers                # the context of one request (one slot)
-                return context, plan_cpu_moe(profile, free_mb, pool.total(context), self._cache_type(model), self._reserve_mb(total_mb))
+                return context, plan_cpu_moe(profile, free_mb, pool.total(context), self._cache_type(model), reserve)
             planned_context, cpu_layers = plan(gpu.free_mb + copy_mb, gpu.total_mb)
             if cpu_layers is None:
                 # Other Ollama models hold the VRAM attention needs: freed only when the plan fits without them
@@ -139,6 +148,11 @@ class ServerLifecycleMixin:
                 if others_mb:
                     planned_mb += others_mb
                     planned_context, cpu_layers = plan(planned_mb, gpu.total_mb)
+            if cpu_layers is None and draft_mb:               # attention, KV and drafter do not fit: no drafter
+                logger.warning("The drafter of %s (%d MB) does not fit beside attention and the KV cache: this start "
+                               "goes without it", model, draft_mb)
+                speculation, draft_mb, self._speculation_why = [], 0, "the drafter does not fit in the VRAM"
+                planned_context, cpu_layers = plan(planned_mb, gpu.total_mb)
             context = planned_context
         if yarn:
             if cpu_layers is None:
@@ -159,12 +173,10 @@ class ServerLifecycleMixin:
         host = "127.0.0.1"
         slot_dir = self._data_dir / "llamacpp_slots"
         slot_dir.mkdir(parents=True, exist_ok=True)
-        speculation = self._local_speculation(local, features) if local else await self.speculation(features)
-        speculation, spec_kind = self._speculation_for_turn(speculation)   # INF-6: [] n-grams on a chat start
         from engine.llm.backends.llamacpp.switches import switch_args   # UNS-17: [] with the default switches
 
         switches = switch_args(self._settings, features, local)
-        offload = self._op_offload_args(features, profile, cpu_layers or 0, planned_mb, pool.total(context),
+        offload = self._op_offload_args(features, profile, cpu_layers or 0, planned_mb - draft_mb, pool.total(context),
                                         model, gpu.total_mb) if profile.is_moe else []
         extra = ((local_args(local, features, self._chat_template_file(model, local)) if local else []) + switches
                  + offload + list(getattr(self._settings, "extra_args", None) or []))   # hand-written last: they win
@@ -206,16 +218,17 @@ class ServerLifecycleMixin:
         fitted = fit_run is not None and fit_run.plan.fit
         if fitted:                                    # what llama.cpp's --fit chose (None = not printed)
             server.gpu_layers = (await asyncio.to_thread(server.memory)).layers
-        self._mark_speculation(server, speculation, spec_kind, machine_key(int(getattr(gpu, "total_mb", 0) or 0)))
+        self._mark_speculation(server, speculation, spec_kind, machine)
         self._server = server
         self._ollama.gpu.add_release_hook(self.release_gpu)
         if self._watchdog is None or self._watchdog.done():
             self._watchdog = asyncio.create_task(self._watch())
         layers = server.gpu_layers
-        logger.info("llama-server ready for %s (context %d, experts of %d/%d layers in RAM%s%s, -ngl %s)", model,
+        logger.info("llama-server ready for %s (context %d, experts of %d/%d layers in RAM%s%s%s, -ngl %s)", model,
                     context, cpu_layers, profile.block_count,
                     f": {describe(profile, cpu_layers)}" if cpu_layers and profile.layer_runs else "",
                     ", no op offload" if offload else "",
+                    f", drafter {draft_mb} MB" if draft_mb else "",
                     f"{'?' if layers is None else layers} (llama.cpp --fit)" if fitted
                     else "all" if layers is None else layers)
         return server.base_url

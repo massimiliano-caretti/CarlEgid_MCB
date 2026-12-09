@@ -49,7 +49,7 @@ A GGUF file on this computer served by CarlEgid's own llama-server, without Olla
 | `context` | its context (0 = `llamacpp.context`, else `ollama.num_ctx`) |
 | `thinking` | `true` (default): the model may think; `false`: the server starts with `enable_thinking: false` (Qwen3.x templates) and the model list does not offer thinking. A turn that asks for thinking on or off still sends `chat_template_kwargs.enable_thinking` with its request |
 | `n_gpu_layers` | `auto` (planned from the free VRAM; a MoE model is placed by the expert planner) or a number |
-| `draft` | speculative decoding: `{type: dflash \| eagle3 \| simple \| mtp, path: draft.gguf, n_max, n_min}`. `type: mtp` with no `path` uses the multi-token-prediction head inside the model's own GGUF (`--spec-type draft-mtp`, no `--model-draft`); `n_max` / `n_min` = `--spec-draft-n-max` / `-n-min` (0 = `llamacpp.draft_max`, else llama.cpp's default, 3) |
+| `draft` | speculative decoding: `{type: dflash2 \| dflash \| dspark \| eagle3 \| simple \| mtp, path: draft.gguf, n_max, n_min}`. `type: mtp` with no `path` uses the multi-token-prediction head inside the model's own GGUF (`--spec-type draft-mtp`, no `--model-draft`); `n_max` / `n_min` = `--spec-draft-n-max` / `-n-min` (0 = `llamacpp.draft_max`, else, for a DFlash drafter, its trained block size less one, else llama.cpp's default, 3). A type the installed llama-server does not list in `--help` is never passed: the model runs without it and Settings > Models says why |
 | `mmproj` | vision projector (loaded while `llamacpp.vision` is on) |
 | `adapters`, `default_adapter` | LoRA adapters, one name per adapter (`<name>-<key>`, `<name>-base`) |
 | `same_as` | the Ollama model this GGUF is another file of (`same_as: qwen3.5:9b`): with `engines.selector` on it is that model's llama.cpp engine, measured by the engine calibration and proposed when clearly faster ([CLIENTS.md](../CLIENTS.md) "Another file of the same model") |
@@ -84,6 +84,41 @@ Both chat templates write tool calls in the Qwen3-Coder XML form (`<tool_call><f
 the model leaves in the text is read back by the agent loop's repair (`engine/agents/loop/tool_call_repair.py`).
 The KV cache type is `llamacpp.cache_type` (`q8_0` by default). Measured speed, Ollama against the GGUF with and
 without MTP: `scripts/bench/serve_speed_bench.py` (targets `raw-mtp`, `carlegid-mtp`).
+
+A DFlash drafter (`dflash2`, `dflash`, `dspark`: a small block-diffusion model trained for one target, reading the
+target's hidden states) is passed with `--spec-type draft-<type> --model-draft <path> --spec-draft-ngl 999` (all of
+it on the GPU) and, unless `n_max` says otherwise, `--spec-draft-n-max` = its trained block size less one (7 for a
+block of 8). Its VRAM is counted before the layers are placed: the file, about 1.8 times the file for its buffers,
+and its own small KV cache (Inkling 2 Mini's 538 MB Q8_0 drafter: about 1.47 GB at 16k), so a MoE model keeps one or
+two expert layers fewer on the GPU, and the drafter is left out, with a log line, when even then it does not fit.
+Example (one file of one computer, so it goes in `config/settings.local.yaml`):
+
+```yaml
+llamacpp:
+  local_models:
+    inkling-2-mini:
+      gguf: ~/00_MODELLI_LLM/Inkling-2-Mini/Inkling-2-Mini.gguf          # 18.7 GB looped MoE
+      context: 16384
+      draft: {type: dflash2, path: ~/00_MODELLI_LLM/Inkling-2-Mini/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf}
+```
+
+**The drafter rule** (`llamacpp.draft_rule`, on by default; `llamacpp.draft_min_gain`, default `0.10`): a drafter
+(a draft file, an MTP head or n-grams) stays on only for the kinds of request where a measurement on this computer
+shows it at least 10% faster. The kinds are chat and free text, code, code edit and quoting a long context. The
+measure runs only where the owner asked for it: with `engines.selector` on, or for a local model whose entry
+declares a `draft` (with the selector off, only that draft is measured; the default n-gram speculation alone never
+starts a GPU measure). While the GPU is free, the engine calibration (the same idle rules and lease as
+`engines.calibration`, which must stay on) starts the model once without and once with its drafter, sends two prompts
+of each kind (256 tokens, temperature 0) and keeps the tokens per second in `data/drafter_gain.json`, per model and
+computer; a new drafter file, other speculation settings or a new llama.cpp build are measured again. The b13043
+server cannot switch a drafter on or off per request (the per-request fields are compiled out), so the choice is made
+when llama-server starts, by the kind of the request that starts it; a running server is never restarted for it. A
+`/v1` request that carries tools (the coding harnesses: OpenCode, Hermes, pi, Codex through `/v1/responses`) counts
+as code; one without tools, or the warm-up, has no kind and uses the mean of the measured gains. A drafter below the
+threshold for every kind is not loaded at all; a model not yet measured runs its drafter as configured. Only this
+on / off is automatic: changing the model or the engine stays a proposal for the owner. Settings > Models (llama.cpp)
+shows, for each local model, its drafter, the gain measured per kind, whether it is on for that kind and when it was
+measured; `GET /api/llamacpp` gives the same numbers in `drafters` and in each `local_models[].drafter`.
 
 ## What leaves this computer
 
