@@ -97,6 +97,8 @@ NEVER_OFFERED: dict[str, str] = {
     "model_conversions": "a few bytes of measured conversion speeds (UNS-27): nothing worth freeing",
     "engine_calibration.json": "a few kilobytes of engine measurements and the owner's answers to their proposals: "
                                "freeing it would ask him again",
+    "drafter_gain.json": "a few kilobytes of drafter measures per model and kind of request: freeing it would make the "
+                         "calibration measure every drafter again on the GPU",
     **dict.fromkeys(("backups", "trash"), "the backups and the Trash themselves"),
     **dict.fromkeys(("files", "workspace", "recordings", "team_channels"), "the users' own files and media"),
     **dict.fromkeys(("models", "history", "steering", "secaudit", "biology", "knowledge_mail", "socialscience",
