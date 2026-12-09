@@ -727,7 +727,7 @@ code.file-link:hover { text-decoration: underline; }
 .input-footer { flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; }
 .input-left, .input-right { display: contents; }
 .input-footer .chip.mode { margin-left: auto; }
-.input-footer :is(.icon-button, .chip, .model-pill, .remote-switch, .memory-clock, .agents) {
+.input-footer :is(.icon-button, .chip, .model-pill, .remote-switch, .memory-clock, .agents, .web-switch) {
   box-sizing: border-box; height: 32px; margin: 0; flex: none; border: 1px solid var(--border); border-radius: 8px;
   background: transparent; color: var(--muted); opacity: 1; }
 .input-footer :is(.icon-button, .model-pill) { width: 32px; min-width: 32px; padding: 0; display: inline-flex;
@@ -854,3 +854,15 @@ code.file-link:hover { text-decoration: underline; }
   .input-footer .memory-clock .memory-dot { display: none; }
   .input-footer .chip.model-button { max-width: 7em; }
 }
+
+/* WEB and Agents-W (media/chat_web.js, the owner 2026-12-09): grey, green in use, red blocked / off, as the browser's */
+.input-footer .web-switch { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font: inherit; font-size: 12px;
+  color: var(--muted); background: transparent; cursor: pointer; white-space: nowrap; }
+.input-footer .web-switch[hidden] { display: none; }
+.web-switch .web-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: 0.6; }
+.input-footer .web-switch.on { border-color: var(--carlegid-accent); color: var(--carlegid-accent);
+  background: color-mix(in srgb, var(--carlegid-accent) 12%, transparent); }
+.web-switch.on .web-dot { background: currentColor; opacity: 1; }
+.input-footer .web-switch.blocked { border-color: var(--vscode-errorForeground, #d64545); color: var(--vscode-errorForeground, #d64545);
+  background: color-mix(in srgb, var(--vscode-errorForeground, #d64545) 12%, transparent); text-decoration: line-through; }
+.web-switch.blocked .web-dot { background: currentColor; opacity: 1; }

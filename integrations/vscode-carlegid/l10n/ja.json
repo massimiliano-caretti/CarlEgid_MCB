@@ -610,5 +610,9 @@
  "Engine of {model}: {engine}": "{model} のエンジン: {engine}",
  "Engine…": "エンジン…",
  "Which program runs {model}": "{model} を実行するプログラム",
- "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "モデルのエンジンを選ぶ（自動、Ollama、llama.cpp...）"
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "モデルのエンジンを選ぶ（自動、Ollama、llama.cpp...）",
+ "Agents-W": "エージェント-W",
+ "Internet blocked for you: CarlEgid does not go online for your chats and tools (click to unblock)": "あなたのインターネットはブロック中：CarlEgid はあなたのチャットとツールのためにオンラインになりません（クリックで解除）",
+ "Agents-W off: no MCP server of the Internet (click to turn on)": "エージェント-W はオフ: インターネットの MCP サーバーを使いません（クリックでオン）",
+ "Agents-W on: CarlEgid may use MCP servers of the Internet (click to turn off)": "エージェント-W はオン: CarlEgid はインターネットの MCP サーバーを使えます（クリックでオフ）"
 }

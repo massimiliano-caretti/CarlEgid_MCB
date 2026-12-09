@@ -13,7 +13,7 @@ const WEBVIEW_SCRIPTS = [
   ["lib", "code_render.js"], ["lib", "day_divider.js"], ["lib", "speaker_label.js"],
   ["media", "highlight.min.js"], ["media", "icons.js"],
   ["media", "chat_base.js"], ["media", "chat_composer.js"], ["media", "chat_popups.js"], ["media", "chat_status.js"],
-  ["media", "chat_turns.js"], ["media", "chat_cards.js"], ["media", "chat.js"],
+  ["media", "chat_turns.js"], ["media", "chat_cards.js"], ["media", "chat_web.js"], ["media", "chat.js"],
 ];
 const CHAT_SCRIPTS = WEBVIEW_SCRIPTS.filter(([folder, name]) => folder === "media" && name.startsWith("chat"))
   .map(([, name]) => name);

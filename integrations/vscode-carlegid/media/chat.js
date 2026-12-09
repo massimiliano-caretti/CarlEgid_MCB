@@ -423,6 +423,10 @@ window.addEventListener("message", ({ data }) => {
       setAgentsBlocked(data.state);                               // null: an older engine, agents allowed
       if (data.text) notice(data.text, data.level || "");
       break;
+    case "webState":
+      setWebState(data);                                          // WEB and Agents-W of the box (chat_web.js)
+      if (data.text) notice(data.text, data.level || "");
+      break;
     case "remoteControlState": {
       const remote = document.getElementById("remoteSwitch");
       if (!remote) break;

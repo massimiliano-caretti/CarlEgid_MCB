@@ -1,5 +1,6 @@
 /**
- * The WEB and Agents-W chips of the top bar (the owner, 2026-10-23 and 2026-10-24; MCP-W renamed Agents-W 2026-11-26).
+ * The WEB and Agents-W chips, in the chat box's row since 2026-12-09 (the top bar without a box; the owner, 2026-10-23
+ * and 2026-10-24; MCP-W renamed Agents-W 2026-11-26).
  *   WEB    grey, green while CarlEgid uses the Internet (a web tool runs or a request to a host outside this computer
  *          and the home network is open: engine/core/platform/net_activity.py); the tooltip says what. A BUTTON
  *          (the owner, 2026-11-08): pressed it turns red and blocks the Internet for this user's own CarlEgid (his
@@ -66,6 +67,14 @@ export class WebActivity {
         document.createTextNode(t("Agents-W")));                          // the dot before the name (the owner, 2026-11-16)
       this.mcp.addEventListener("click", () => this.toggleMcp());
       this.agents = new WebAgents(client, this.mcp);                       // the count and the list of the web agents
+    }
+    // In the chat box's row, beside Agents-L (the owner, 2026-12-09: "non li voglio fuori dalla barra della chat");
+    // the top bar when there is no box
+    const row = document.querySelector?.(".composer .composer-row");
+    if (row) {
+      const before = row.querySelector(".agents-badge:not(.web-agents)") || row.querySelector(".spacer");
+      row.insertBefore(element, before);
+      if (this.mcp) row.insertBefore(this.mcp.closest?.(".web-agents") || this.mcp, before);
     }
     document.addEventListener("visibilitychange", () => this.schedule(0));
     this.schedule(0);

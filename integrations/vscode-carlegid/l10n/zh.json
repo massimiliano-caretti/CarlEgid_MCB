@@ -610,5 +610,9 @@
  "Engine of {model}: {engine}": "{model} 的引擎：{engine}",
  "Engine…": "引擎…",
  "Which program runs {model}": "运行 {model} 的程序",
- "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "选择模型的引擎（自动、Ollama、llama.cpp...）"
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "选择模型的引擎（自动、Ollama、llama.cpp...）",
+ "Agents-W": "智能体-W",
+ "Internet blocked for you: CarlEgid does not go online for your chats and tools (click to unblock)": "已为你阻止互联网：CarlEgid 不会为你的聊天和工具联网（点击解除）",
+ "Agents-W off: no MCP server of the Internet (click to turn on)": "智能体-W 已关闭：不使用互联网上的 MCP 服务器（点击开启）",
+ "Agents-W on: CarlEgid may use MCP servers of the Internet (click to turn off)": "智能体-W 已开启：CarlEgid 可以使用互联网上的 MCP 服务器（点击关闭）"
 }

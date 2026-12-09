@@ -184,6 +184,10 @@
 
 /* --- Agents inside the chat box, as in Claude (the owner, 2026-11-16): as tall as the other buttons ------------- */
 .composer .composer-row .agents-badge { height: 32px; margin: 0; align-items: stretch; }
+.composer .composer-row > .web-activity { height: 32px; margin: 0; padding: 0 10px; flex: none; }   /* WEB (2026-12-09) */
+.composer .composer-row .agents-badge.web-agents > .web-activity.mcp-web { padding: 0 8px; }
+.composer .composer-row .web-activity.blocked, .composer .composer-row .mcp-web:not(.enabled) { text-decoration: line-through; }
+.composer .composer-row .web-agents .web-agents-list { bottom: calc(100% + 6px); top: auto; }
 .composer .composer-row .agents-badge .agents-switch, .composer .composer-row .agents-badge .agents-badge-toggle,
 .composer .composer-row .agents-badge .agents-badge-count { padding: 0 8px; }
 .composer .composer-row .agents-badge .agents-badge-toggle { padding-left: 2px; }
@@ -244,6 +248,7 @@ body.model-unloaded .composer .composer-row :is(.remote-switch, .toggle-chip).on
 .composer .composer-row .commands-button { order: 70; }
 .composer .composer-row .context-meter { order: 80; }
 .composer .composer-row .memory-clock { order: 90; }
+.composer .composer-row > .web-activity { order: 95; }   /* WEB, then Agents-W and Agents-L (the owner, 2026-12-09) */
 .composer .composer-row .agents-badge { order: 100; }
 .composer .composer-row .composer-model-slot { order: 110; }
 .composer .composer-row .effort-menu-button { order: 111; }  /* the effort beside the model (the owner, 2026-11-28) */

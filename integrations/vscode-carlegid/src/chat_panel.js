@@ -24,10 +24,9 @@ const { forwarded } = require("./chat_forward");
 const { WEBVIEW_SCRIPTS } = require("../lib/webview_scripts");
 const { formatMention } = require("../lib/mentions");
 const { audioType, mediaKind, playableFile, playerHtml, resolveChatFile } = require("../lib/media_files");
-const { VoiceInput } = require("./voice_input");
-const { ToolTabs } = require("./tool_tabs");
+const { VoiceInput } = require("./voice_input"), { ToolTabs } = require("./tool_tabs");
 const { ChatCommands } = require("./chat_commands"), { engineSelectorOn } = require("./engine_choice");
-const { ChatLinks } = require("./chat_links");
+const { ChatLinks } = require("./chat_links"), { webSwitches } = require("./web_switches");
 const { agentsBlock, askSideQuestion, deleteConversation, deleteMessage, exitPlanMode, queuedMessage } = require("./chat_message_requests");
 const { mentionLabel } = require("./app"), { chatMode, modeOptions } = require("../lib/permission_mode");
 const { chatLabels } = require("../lib/speaker_label");
@@ -644,6 +643,7 @@ ${scripts}
       case "sideQuestion": return askSideQuestion(this, String(message.question || "").trim());
       case "ollamaPower": return this.ollamaPower(message);
       case "agentsBlock": return agentsBlock(this, message);
+      case "webSwitches": return webSwitches(this, message);   // WEB and Agents-W of the box (src/web_switches.js)
       case "remoteControl": return this.remoteControl(message);
       case "remoteControlSetup":
         // The setup (BotFather token, pairing code) lives in the interface (opened in the browser, as the other dialogs)

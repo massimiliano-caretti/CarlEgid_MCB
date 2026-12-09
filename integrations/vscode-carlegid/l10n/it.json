@@ -610,5 +610,9 @@
  "Engine of {model}: {engine}": "Motore di {model}: {engine}",
  "Engine…": "Motore…",
  "Which program runs {model}": "Quale programma esegue {model}",
- "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "Scegli il motore del modello (Automatico, Ollama, llama.cpp...)"
+ "Choose the engine of the model (Automatic, Ollama, llama.cpp...)": "Scegli il motore del modello (Automatico, Ollama, llama.cpp...)",
+ "Agents-W": "Agenti-W",
+ "Internet blocked for you: CarlEgid does not go online for your chats and tools (click to unblock)": "Internet bloccato per te: CarlEgid non va online per le tue chat e i tuoi strumenti (clic per sbloccare)",
+ "Agents-W off: no MCP server of the Internet (click to turn on)": "Agenti-W spento: nessun server MCP di Internet (clicca per accenderlo)",
+ "Agents-W on: CarlEgid may use MCP servers of the Internet (click to turn off)": "Agenti-W acceso: CarlEgid può usare server MCP di Internet (clicca per spegnerlo)"
 }

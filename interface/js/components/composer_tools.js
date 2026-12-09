@@ -145,10 +145,7 @@ export function toolPills(state = toolState()) {
     pills.push({ key: `style:${state.style}`, label: style.builtin ? t(style.label) : style.label, svg: LUCIDE.penLine,
       title: t("Output style of the answers"), off: () => appState.setPreference("outputStyle", "default") });
   }
-  if (state.webShown && !state.webOn) {
-    pills.push({ key: "web", label: t("Internet blocked"), svg: LUCIDE.globe, danger: true, title: targets.web()?.title,
-      off: () => targets.web()?.click() });
-  }
+  // No "Internet blocked" pill: the WEB button itself is in the row, red while blocked (the owner, 2026-12-09)
   // No "Model off" pill here: the Model button itself reads "Model off", grey (the owner, 2026-11-16)
   if (state.remoteShown && state.remoteOn) {
     pills.push({ key: `remote:${state.remoteError}`, label: t("Remote control"), svg: LUCIDE.send, danger: state.remoteError,

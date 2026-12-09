@@ -227,10 +227,11 @@ def test_plus_menu_tools_menu_pills_and_classic_controls():
     plus, tools, kind = _run()
     assert plus["leftOrder"] == ["plus-menu-button", "tools-menu-button", "composer-pills"]
     assert plus["role"] == "menu" and plus["expanded"] == "true"
-    assert plus["items"][:2] == ["Add files or photos", "Use a project folder"]
+    # "Add context" lives here since 2026-12-09 (the owner: no separate button in the row)
+    assert plus["items"][:3] == ["Add files or photos", "Add context or an agent (@)", "Use a project folder"]
     assert {"Manage connectors", "Add a connector", "Request templates"} <= set(plus["items"])
     assert plus["arenaInMenu"] and plus["arenaBack"]
-    assert plus["firstFocused"] == "Add files or photos" and plus["secondFocused"] == "Use a project folder"
+    assert plus["firstFocused"] == "Add files or photos" and plus["secondFocused"] == "Add context or an agent (@)"
     # on, or set up once (a saved secret): shown; never set up, or only planned: not shown
     assert plus["switches"] == [["GitHub", "true"], ["Jira", "false"]]
     assert plus["mcp"] == ["fileson"]
@@ -240,7 +241,8 @@ def test_plus_menu_tools_menu_pills_and_classic_controls():
     assert tools["think"] == "true" and tools["effort"] == "deep"
     assert tools["pillsAfterThink"] == [] and tools["effortChip"] == "High" and tools["effortBack"] == "auto"
     assert tools["web"] == "false" and tools["ollama"] == "false"
-    assert tools["pills"] == ["Internet blocked"]          # "Model off" is the grey button before CarlEgid, not a pill
+    # no "Internet blocked" pill: the WEB button itself is in the row, red (owner 2026-12-09); "Model off" is the grey button
+    assert tools["pills"] == []
     assert tools["selectorInRow"] and tools["classic"] == [True, True]
     assert kind["none"] == "{}"
     assert kind["kinds"] == ["Document", "Spreadsheet", "Presentation", "Dashboard", "Whiteboard", "Page", "React",

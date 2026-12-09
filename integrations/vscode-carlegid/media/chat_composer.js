@@ -249,7 +249,7 @@ function buildComposer() {
   }, "slash-button");
   // The browser's order (the owner, 2026-11-16): power, R, paperclip and camera, commands, ring, clock, Agents, model, ...
   // "Add context" only in the paperclip and camera menu (the owner, 2026-12-09: the separate button was a double)
-  left.append(power, remote, plusButton, slashButton, gauge, memory, ...(agentsBox ? [agentsBox] : []), modelButton, effortButton,
+  left.append(power, remote, plusButton, slashButton, gauge, memory, ...webSwitchesNodes(), ...(agentsBox ? [agentsBox] : []), modelButton, effortButton,
     settingsButton, file);
   right.append(...[mode, voiceFace(), send, stop].filter(Boolean));   // his face just before Send, as the browser's
   clearAgents();                                  // the grey Agents pill until a sub-agent starts
