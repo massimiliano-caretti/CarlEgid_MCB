@@ -194,9 +194,12 @@ The image comes from the project, in this order:
    image: docker.io/library/python:3.12-slim
    mounts: [/opt/datasets]            # extra read-only folders (never secret folders, never the rest of HOME)
    env: {PIP_INDEX_URL: "https://pypi.org/simple"}   # no secrets, no reserved names (HOME, PATH...)
-   setup:                             # run once in every new container, in the project folder
-     - pip install --user -e .
+   setup:                             # run once in every new container, in the project folder, offline
+     - pip install --user --no-index --find-links wheels/ -r requirements.txt
    ```
+
+   The setup commands run with the container's own network: none for the offline container. Install from files
+   the project holds (as above), or bake the packages into the image.
 3. Otherwise `agent.sandbox_container_image`.
 
 **CarlEgid never pulls nor builds an image.** A missing image keeps the session in bubblewrap; the turn says so once
