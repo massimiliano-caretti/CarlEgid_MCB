@@ -54,6 +54,12 @@ The last two updates, in short. Every change, with the steps to do by hand after
 | **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where its measured gain on this computer reaches `llamacpp.draft_min_gain` (`0.10` by default). |
 | **Desktop icon** | `scripts/install/install_desktop.sh --desktop-icon` | An icon on the desktop that opens CarlEgid in a tab of your default browser, and starts it first if it is not running. |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/screens/metrics-dark.png">
+  <img alt="The Live metrics page: live speed, time to first token, drafting acceptance and the GPU on top, then the counters and the speed and latency tiles, each with a green, amber or red state and its reason" src="docs/assets/readme/screens/metrics-light.png">
+</picture>
+<sub><b>Live metrics</b> on a throw-away instance after a few calls to qwen3.5:4b on an 8 GB laptop GPU: the figures are that run's, not claims. A figure nothing has measured yet says "unknown", never a guess.</sub>
+
 Why the drafter is kept per kind of request, and how the engines compared on one laptop, is in a dated research
 note, [docs/research/2026-12-09-strata-compared.md](docs/research/2026-12-09-strata-compared.md): notes from one
 computer, not claims.

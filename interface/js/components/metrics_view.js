@@ -72,7 +72,7 @@ export function tile({ key, label, size = "md", chart = null, extra = [] }) {
   const sub = el("span.metrics-tile-sub");
   const state = badge("none");
   const described = el("span.visually-hidden", { id: `${id}-why` });
-  const node = el(`div.metrics-tile.size-${size}.state-none`, { tabindex: "0", role: "group",
+  const node = el(`div.metrics-tile.size-${size}.state-none.unknown`, { tabindex: "0", role: "group",
     "aria-labelledby": `${id}-label ${id}-value`, "aria-describedby": `${id}-why` }, [
     el("div.metrics-tile-head", {}, [el("span.metrics-tile-label", { id: `${id}-label`, text: label }), state]),
     value, sub, chart?.node || null, ...extra, described]);
