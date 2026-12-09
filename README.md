@@ -52,6 +52,9 @@ The last two updates, in short. Every change, with the steps to do by hand after
 | **Engine calibration** | Settings > Models and engines | When the GPU has been free for 10 minutes, CarlEgid measures the engines that can serve the same model and proposes the one that wrote more words per second, with the measured speeds. Nothing changes until you press Accept. |
 | **Strata as an engine** | `remote_models.strata` | CarlEgid starts and stops a local `strata serve` like its own llama-server and counts its memory. Strata's packs (`.strata`) can be declared as another file of a model CarlEgid already has, so the calibration compares them. |
 | **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where its measured gain on this computer reaches `llamacpp.draft_min_gain` (`0.10` by default). |
+| **The engine for your graphics card** | the installer, the first-run guide, Settings > Models | When no llama.cpp build is installed, the installer's one plan lists the official build for this computer's card with its size and licence; the first-run guide and Settings offer it behind a button. Nothing is downloaded until you confirm. |
+| **Every graphics card** | Settings > Models, Live metrics, `carlegid monitor` | AMD cards and APUs such as Strix Halo (dedicated plus shared memory), Intel Arc, NVIDIA DGX Spark's unified memory, and several NVIDIA cards at once, with llama.cpp splitting the model by each card's free memory. |
+| **A real check of each client** | Settings > Coding clients > Check this client, or `carlegid connect <client> --check` | One short prompt and one tool call sent the way that client sends them (Chat Completions, Responses or Anthropic Messages), each step with its time and a verdict in plain words. `carlegid connect <client>` prints its ready configuration. |
 | **Desktop icon** | `scripts/install/install_desktop.sh --desktop-icon` | An icon on the desktop that opens CarlEgid in a tab of your default browser, and starts it first if it is not running. |
 
 <picture>
@@ -511,7 +514,8 @@ words:
   real sites, the container sandbox backend, the JetBrains plugin build, ACP in Zed and JetBrains IDEs, several file
   formats from their own programs.
 - **Platforms.** The macOS and Windows installers and launchers have not been verified on a clean machine; there is
-  no macOS or Windows sandbox other than a container.
+  no macOS or Windows sandbox other than a container. AMD cards and APUs, Intel Arc, Apple, DGX Spark, several
+  NVIDIA cards and the Linux ARM64 builds are read and planned, but tested only on simulated hardware.
 - **Training.** FP8 training and more QLoRA variants are not built; the NVFP4 export and the project's own Triton
   training kernels exist but are not measured; training across GPUs of different vendors is a plan.
 - **Scale.** More than one engine process (several replicas, remote agent sessions) is a design, not code.
