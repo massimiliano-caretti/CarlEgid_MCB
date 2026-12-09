@@ -7,6 +7,66 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0639 - 2026-12-09
+- The cloud as the last step of the escalation (`agent.escalation_cloud`, off by default): when a coding turn is still
+  stuck after the bigger local model took over (or no bigger local model exists), the last entry of
+  `agent.escalation_models` may be a remote model with your own key (for example an Anthropic model). It is reached
+  only after the local steps, it asks first (`agent.cloud_approval: ask`, with what would be sent, the price and
+  today's spend), and it hands the turn back to the local model after `agent.cloud_max_steps` steps. Secrets are
+  masked and every request is logged.
+- A daily cloud budget: `agent.cloud_daily_budget` in `agent.cloud_currency`, with the prices per million tokens you
+  declare in `agent.cloud_prices` (empty on purpose: no price is ever guessed). With the budget at 0 or no price the
+  cloud step never runs. The spend is counted from the provider's own usage and kept in `data/cloud_spend.json`;
+  Settings > Programming shows today's spend against the budget.
+- "Never leaves this computer": a switch per project (the project dialog, or `never_leaves: true` in the project's
+  CarlEgid.md) and a global one (`agent.never_leaves`). It wins over everything that could send a chat out: the cloud
+  step, expert calls and remote models. A chat that read health, legal or financial files always asks first.
+- A turn that used the cloud says so on the answer: which model, why it escalated, the tokens, the cost and today's
+  spend; a turn refused the cloud says why. The same facts are in the Live metrics call rows ("Left this computer")
+  and in `carlegid monitor`. The chat bar is unchanged.
+- Settings > Models and engines redrawn: first an overview (tasks ready, in use now, measured on this computer,
+  decisions waiting for you), then the tasks grouped by what they are for, one card each with its state in words and
+  colours, its model and engine. With the engine selector on, the engines measured on this computer for a chat model
+  are shown as bars beside its choice, the one in use marked; a measured proposal shows the same bars.
+- The terminal chat and the editors that speak the Agent Client Protocol (Zed and others) catch up with the web
+  interface: `--fork-session` and `/fork` copy a chat at its last message; `/commands` lists the chat's file commands
+  and skills and `/<name>` runs one; `--worktree` and `/worktree` give a task its own git worktree (merge or discard
+  only after a typed yes); `/rewind` restores a restore point after a typed yes; `/compact` summarises the
+  conversation now; `/tasks` lists and stops the chat's background tasks. ACP editors can now reopen a past chat.
+  The comparison with Claude Code and Codex CLI behind this is in docs/research/2026-12-09-workflow-parity.md.
+- The GitHub Action in one line (`uses: OWNER/CarlEgid_MCB/integrations/github-action@main`), with a second ready
+  workflow: label an issue `carlegid` and CarlEgid works on it on a new branch, then the workflow opens a pull
+  request (only your own label starts it; nothing is merged). Both workflows now keep the work when CarlEgid was
+  refused an action it asked for (exit code 2: nobody answers in CI). The action's README says how another of your
+  repositories can use it, since this repository is private. Both were tried on a throw-away repository:
+  docs/research/2026-12-09-github-action.md.
+- One container per coding session (`sandbox.session_container`, off by default). With Podman or Docker installed,
+  the commands of a coding chat (tests, scripts, the terminal) run in one container kept for the whole session, from
+  the image the project declares: `.devcontainer/devcontainer.json`, else `.carlegid/sandbox.yaml` (image, read-only
+  folders, variables, setup commands), else `agent.sandbox_container_image`. The container has no network, no
+  capabilities and limited memory; it stops when idle, when the chat is deleted and when CarlEgid stops. An image is
+  never downloaded by CarlEgid: when it is missing, the chat says the command that gets it. When a command cannot run
+  there (it needs the GPU, a folder outside the project, some websites, another program of this computer), it runs in
+  the usual sandbox and its card says why. Settings > Programming shows the state, each project's image and the
+  running containers; the Live metrics show them in the Machine group.
+- Live metrics: when Ollama does not answer (or answers too slowly), the "Models loaded now" box says so instead of
+  showing no model; "Who holds the GPU" says no request is using it instead of "the GPU is free" (another program may
+  still use it); a chart with a single measure shows a dot instead of nothing.
+- Fix: `carlegid ... --output-format json` gives as "result" the last answer CarlEgid saved. Before, a turn that
+  started over printed its first draft and the final answer joined together.
+- Fix: stopping CarlEgid no longer reads as a crash at the next start. The log said "the previous engine ended without
+  a clean shutdown" after every normal stop, because the web server ended the process before the clean end was
+  written.
+- The main database gets one new column (projects.never_leaves), added automatically at the start; the previous
+  version reads the database as before.
+- Action: optional. To try one container per coding session, install Podman (or Docker), get an image (for example
+  `podman pull docker.io/library/python:3.12-slim`, about 43 MB) and set `sandbox.session_container: true` in
+  `config/settings.local.yaml`; the manual (docs/manual/configuration.md, "Session container") explains
+  `.carlegid/sandbox.yaml`.
+- Action: optional. To use the cloud step, put your provider's key in `data/secrets/` or its environment variable,
+  then set in `config/settings.local.yaml`: `agent.escalation_cloud: "on"`, the remote model as the last entry of
+  `agent.escalation_models`, its prices in `agent.cloud_prices` and a daily budget in `agent.cloud_daily_budget`.
+
 ## G:001.0638 - 2026-12-09
 - New page More > System > Live metrics: every model call as it happens (how fast it writes, how long the first word
   takes, how much of the prompt came from the cache, how many drafted words were accepted), then the machine (GPU,
