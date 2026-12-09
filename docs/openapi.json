@@ -9587,6 +9587,52 @@
     "title": "EngineRow",
     "type": "object"
    },
+   "EngineSpeed": {
+    "additionalProperties": true,
+    "description": "One engine's measure of a chat model on this computer (the engine calibration, block E2).",
+    "properties": {
+     "decode_tps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Decode Tps"
+     },
+     "measured_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Measured At"
+     },
+     "ttft_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Ttft S"
+     }
+    },
+    "required": [
+     "decode_tps",
+     "ttft_s",
+     "measured_at"
+    ],
+    "title": "EngineSpeed",
+    "type": "object"
+   },
    "Engines": {
     "additionalProperties": true,
     "properties": {
@@ -25106,6 +25152,14 @@
      "model": {
       "title": "Model",
       "type": "string"
+     },
+     "speeds": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/EngineSpeed"
+      },
+      "default": {},
+      "title": "Speeds",
+      "type": "object"
      },
      "task": {
       "title": "Task",

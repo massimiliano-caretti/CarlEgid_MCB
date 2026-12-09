@@ -1,9 +1,11 @@
 /**
- * Settings > Models and engines (the owner's page, engine selector block E3a): one row per task (chat,
+ * Settings > Models and engines (the owner's page, engine selector block E3a): one card per task (chat,
  * coding, vision, document search, reranker, PDF reading, transcription, voice, audio separation, image / video /
- * music generation) with the model in use, the engine, Automatic or a manual choice, and the state (installed / in
- * use / measured). Loaded with its translations (i18n/pages/models_engines) the first time the section opens: nothing
- * at start-up, and the engine reads only what its services already know (engine/api/models_engines.py).
+ * music generation) with the model in use, the engine, Automatic or a manual choice, the state (installed / in
+ * use / measured) and the engines measured on this computer; the overview and the groups first. Its shapes and
+ * stylesheet are models_engines_view.js. Loaded with its translations (i18n/pages/models_engines) the first time the
+ * section opens: nothing at start-up, and the engine reads only what its services already know
+ * (engine/api/models_engines.py; the measured speeds from the engine calibration, only while the selector is on).
  *
  *   GET  /api/models-and-engines                  the rows
  *   PUT  /api/models-and-engines {key, value}     a choice (written into settings.local.yaml with a backup)
@@ -24,6 +26,7 @@ import { mark, t } from "../i18n/index.js";
 import { loadPageCatalog } from "../i18n/page_catalog.js";
 import { clear, el } from "../utils/dom.js";
 import { codingProposalBox } from "./models_engines_coding.js";
+import { calloutIcon, facts, grouped, loadStyle, rowState, speedBars, statePills, summary, taskIcon } from "./models_engines_view.js";
 import { showToast } from "./toast.js";
 
 const BASE = "/api/models-and-engines";
@@ -78,17 +81,6 @@ function valueLabel(key, value) {
   return NAMES[value] || String(value);
 }
 
-/** The row's state: installed / not installed, in use, measured (what is not known is not shown). */
-function stateText(row) {
-  const parts = [];
-  if (row.installed === true) parts.push(t("installed"));
-  if (row.installed === false) parts.push(t("not installed"));
-  if (row.in_use === true) parts.push(t("in use"));
-  if (row.measured === true) parts.push(t("measured on this computer"));
-  if (row.measured === false && (row.task === "chat" || row.task === "coding")) parts.push(t("not measured yet"));
-  return parts.join(" · ");
-}
-
 /** A chat model's engines from GET /api/models/{model}/engine: unavailable ones disabled, with their reason; one that
  * reads another file of the model (a twin, a Strata pack) says so, with what differs. */
 async function markEngines(select, model, client) {
@@ -125,22 +117,24 @@ function choiceField(choice, client, save) {
   return el("label.form-field", {}, [label, select]);
 }
 
-function taskCard(row, client, save, proposals) {
+/** A task's card: its icon, title and state first, then its model and engine, the engines measured here, the
+ * choices, and what waits for the owner (a measured proposal). The licence warning is a child of the card itself. */
+function taskCard(row, client, save, proposals, index) {
   const title = t(TASKS[row.task] || row.task);
+  const head = el("header.me-card-head", {}, [taskIcon(row.task), el("h5.me-card-title", { text: title }), statePills(row)]);
+  const attributes = { "data-task": row.task, "data-state": rowState(row), "aria-label": title, style: `--i:${index}` };
   if (!row.available) {
-    return el("div.memory-item.models-engines-row", { "data-task": row.task }, [
-      el("div.memory-item-header", {}, [el("strong", { text: title }), el("span.muted", { text: t("Not part of this profile.") })])]);
+    return el("section.models-engines-row.me-card", attributes, [head, el("p.me-note", { text: t("Not part of this profile.") })]);
   }
-  const model = row.model ? [row.model, ...row.also].join(" · ") : (row.also.length ? row.also.join(" · ") : "—");
   const fields = row.choices.map((choice) => choiceField(choice, client, save));
   const reasons = [...new Set(row.choices.filter((choice) => !choice.editable && REASONS[choice.reason]).map((choice) => t(REASONS[choice.reason])))];
-  return el("div.memory-item.models-engines-row", { "data-task": row.task }, [
-    el("div.memory-item-header", {}, [el("strong", { text: title }), el("span.muted", { text: stateText(row) })]),
-    el("p.muted", { text: `${t("Model")}: ${model}` }),
-    el("p.muted", { text: `${t("Engine")}: ${row.engine || "—"}` }),
-    fields.length ? el("div.form-row", {}, fields) : el("p.muted", { text: t("Only one engine for this task: nothing to choose.") }),
-    ...reasons.map((text) => el("p.muted", { text })),
-    row.detail ? el("p.muted", { text: row.detail === "checking" ? t("Still checking: open the page again in a moment.") : row.detail }) : null,
+  return el("section.models-engines-row.me-card", attributes, [
+    head,
+    facts(row),
+    speedBars(row.speeds, row.engine, NAMES),
+    fields.length ? el("div.me-fields", {}, fields) : el("p.me-note", { text: t("Only one engine for this task: nothing to choose.") }),
+    ...reasons.map((text) => el("p.me-note", { text })),
+    row.detail ? el("p.me-note", { text: row.detail === "checking" ? t("Still checking: open the page again in a moment.") : row.detail }) : null,
     row.licence ? el("p.error-box.models-engines-licence", { text: t(LICENCE) }) : null,
     ...proposals.map((item) => item.element),
   ].filter(Boolean));
@@ -186,13 +180,15 @@ function proposalBox(proposal, client, redraw) {
   const accept = el("button.button.small.primary", { text: t("Accept"), onclick: () => act("accept", accept) });
   const dismiss = el("button.button.small", { text: t("Dismiss"), onclick: () => act("dismiss", dismiss) });
   const detail = proposal.detail || proposal.reason || speeds(proposal, current);
+  const bars = speedBars(proposal.measured, current, NAMES, true);     // the speeds drawn: their line for screen readers
   const back = proposal.replaces && current
     ? el("p.muted", { text: t("You accepted {engine} earlier: measured again, it is slower now.", { engine: NAMES[current] || current }) })
     : null;
-  return { model: proposal.model || "", element: el("div.models-engines-proposal", {}, [
-    el("p", { text }), back, twinNote(proposal, current), packNote(proposal),
-    detail ? el("p.muted", { text: detail }) : null,
-    el("div.row", {}, [accept, dismiss])].filter(Boolean)) };
+  return { model: proposal.model || "", element: el("div.models-engines-proposal.me-callout", { role: "group", "aria-label": text }, [
+    calloutIcon(), el("p.me-callout-text", { text }), back, twinNote(proposal, current), packNote(proposal),
+    bars,
+    detail ? el(bars && !proposal.detail && !proposal.reason ? "p.visually-hidden" : "p.me-note", { text: detail }) : null,
+    el("div.me-actions", {}, [accept, dismiss])].filter(Boolean)) };
 }
 
 /** A twin (llamacpp.local_models same_as): another file of the same model, e.g. with its MTP head (null: none). */
@@ -216,7 +212,7 @@ function packNote(proposal) {
 function selectorBox(page, save) {
   const box = el("input", { type: "checkbox", checked: page.selector });
   box.addEventListener("change", () => save({ key: "engines.selector" }, box.checked, () => { box.checked = !box.checked; }));
-  return el("div.models-engines-selector", {}, [
+  return el("div.models-engines-selector.me-hero", { "data-on": String(Boolean(page.selector)) }, [
     el("label.checkbox-row", {}, [box, t("Choose the engine of each chat model (engine selector)")]),
     el("p.muted", { text: page.calibrated
       ? t("Automatic uses what was measured on this computer. Your choice here is the same one the chat bar shows.")
@@ -230,6 +226,7 @@ function selectorBox(page, save) {
  * @param {any} client
  */
 export async function renderModelsAndEngines(box, client) {
+  loadStyle();
   await loadPageCatalog("models_engines");
   const body = el("div.models-engines");
   box.append(body);
@@ -257,23 +254,29 @@ export async function renderModelsAndEngines(box, client) {
     } catch (error) { clear(body); body.append(el("p.error-box", { text: error.message })); }
   };
 
+  let drawn = 0;
   function draw(page, proposals) {
     const boxes = (proposals || []).map((proposal) => proposalBox(proposal, client, refresh));
     const placed = new Set();
     const coding = page.coding_proposal
       ? { element: codingProposalBox(page.coding_proposal, client, async (answer) => draw(answer, await loadProposals(client))) } : null;
-    const cards = page.tasks.map((row) => {
+    const cards = page.tasks.map((row, index) => {
       const mine = boxes.filter((item) => !placed.has(item) && item.model && item.model === row.model && (row.task === "chat" || row.task === "coding"));
       mine.forEach((item) => placed.add(item));
-      return taskCard(row, client, save, row.task === "coding" && coding ? [...mine, coding] : mine);
+      return { task: row.task, element: taskCard(row, client, save, row.task === "coding" && coding ? [...mine, coding] : mine, index) };
     });
     const rest = boxes.filter((item) => !placed.has(item));
+    if (drawn++ === 0) body.classList.add("me-enter");                  // the cards rise in once, not at every save
+    else body.classList.remove("me-enter");
     body.replaceChildren(
-      el("p.muted", { text: t("One row per task: the model in use, the engine that runs it, Automatic or your choice, and its state. Opening this page loads no model.") }),
+      el("p.me-intro", { text: t("One card per task: the model in use, the engine that runs it, Automatic or your choice, and its state. Opening this page loads no model.") }),
+      summary(page.tasks, boxes.length + (coding ? 1 : 0)),
       selectorBox(page, save),
-      ...(rest.length ? [el("strong", { text: t("Measured on this computer") }), ...rest.map((item) => item.element)] : []),
-      ...cards,
-      el("button.button.small", { style: "margin-top:8px", text: t("Check again"), onclick: refresh }));
+      ...(rest.length ? [el("section.me-group", { "aria-label": t("Measured on this computer") }, [
+        el("div.me-group-head", {}, [el("h4.me-group-title", { text: t("Measured on this computer") })]),
+        ...rest.map((item) => item.element)])] : []),
+      ...grouped(cards),
+      el("div.me-footer", {}, [el("button.button.small", { text: t("Check again"), onclick: refresh })]));
   }
 
   body.append(el("p.muted", { text: t("Checking...") }));

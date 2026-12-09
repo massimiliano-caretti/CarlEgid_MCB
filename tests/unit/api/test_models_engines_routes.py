@@ -70,7 +70,7 @@ def test_every_task_once_in_order_and_nothing_written(client):
     chat, coding = by_task["chat"], by_task["coding"]
     assert chat["model"] == services.settings.router.fast_model and coding["model"] == services.settings.router.agent_model
     assert chat["installed"] is True and coding["in_use"] is True and chat["in_use"] is False
-    assert chat["engine"] == "Ollama" and chat["measured"] is False
+    assert chat["engine"] == "Ollama" and chat["measured"] is False and chat["speeds"] == {}   # selector off: not read
     engine_choice = chat["choices"][0]
     assert engine_choice["key"] == "engine" and engine_choice["value"] == "auto" and engine_choice["auto"]
     assert engine_choice["editable"] is False and engine_choice["reason"] == "selector_off"
@@ -134,6 +134,17 @@ def test_the_selector_switch_and_the_chat_bars_preference(client):
     after = rows(test_client.get("/api/models-and-engines").json())["chat"]
     assert after["choices"][0]["value"] == "ollama" and after["choices"][0]["auto"] is False
     assert test_client.get(f"/api/models/{model}/engine").json()["preference"] == "ollama"    # one preference
+    from engine.llm.engines.calibration import calibrator_of
+    from engine.llm.engines.calibration_store import Result
+
+    calibrator = calibrator_of(services)
+    machine = asyncio.run(calibrator._machine_key())
+    calibrator.store.put_group("gguf-1-abc", model=model, kind="ollama", today="ollama",
+                               members={"ollama": model}, weights={})
+    calibrator.store.put_result("gguf-1-abc", Result(engine="ollama", target=model, ok=True, machine=machine,
+                                                     ttft_s=0.412, decode_tps=31.27, measured_at=5.0))
+    speeds = rows(test_client.get("/api/models-and-engines").json())["chat"]["speeds"]
+    assert speeds == {"ollama": {"decode_tps": 31.3, "ttft_s": 0.41, "measured_at": 5.0}}    # beside the choice
 
 
 def test_a_new_reranker_mode_makes_the_reranker_again(client):

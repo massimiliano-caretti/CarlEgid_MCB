@@ -255,6 +255,20 @@ class Calibrator:
             self._machine = machine_key(total)
         return self._machine
 
+    async def measured(self, model: str) -> dict[str, dict[str, float]]:
+        """The engines measured for `model` on this machine, its own file only (a twin's or a pack's group is another
+        file: its proposal says so): {engine: {decode_tps, ttft_s, measured_at}}, the latest of each; {} if none."""
+        machine, found = await self._machine_key(), {}
+        for key, group in self.store.groups().items():
+            if group.get("model") != model or group.get("twin") or group.get("pack"):
+                continue
+            for engine, result in self.store.results(key).items():
+                if result.ok and result.machine == machine \
+                        and result.measured_at >= found.get(engine, {}).get("measured_at", 0.0):
+                    found[engine] = {"decode_tps": round(result.decode_tps, 1), "ttft_s": round(result.ttft_s, 2),
+                                     "measured_at": result.measured_at}
+        return found
+
     async def _candidates(self) -> list[str]:
         """The chat models in use: the default, those with a chosen engine, those measured lately."""
         names = [str(getattr(getattr(self._services.settings, "ollama", None), "default_model", "") or "")]

@@ -22,6 +22,13 @@ class TaskChoice(Contract):
     model: str                  # engine: the model whose engine this is
 
 
+class EngineSpeed(Contract):
+    """One engine's measure of a chat model on this computer (the engine calibration, block E2)."""
+    decode_tps: Number          # tokens written per second, median of the prompts
+    ttft_s: Number              # seconds to the first token, median
+    measured_at: Number         # when (seconds since the epoch)
+
+
 class TaskRow(Contract):
     task: str                   # chat | coding | vision | embedding | reranker | pdf | transcription | voice |
                                 # separation | image | video | music
@@ -35,6 +42,7 @@ class TaskRow(Contract):
     detail: str                 # what is missing, or a measured speed (engine text)
     licence: bool               # the weights' licence is unclear (personal use): the page warns
     available: bool             # False: the feature is not part of this profile
+    speeds: dict[str, EngineSpeed] = {}   # chat / coding: engine -> its measure here ({} = none, or selector off)
 
 
 class CodingBenchSide(Contract):

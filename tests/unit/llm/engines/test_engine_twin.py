@@ -240,3 +240,20 @@ def test_a_twin_measure_is_never_the_blobs(world):
     stale = world.calibrator._stale
     assert not stale(blob_key, "llamacpp", "m", "b1", 1_000_000.0, MODEL)
     assert stale(blob_key, "llamacpp", "m", "b1", 1_000_000.0, TWIN)                         # another name: stale
+
+
+def test_the_page_shows_the_models_own_measures_never_the_twins(world):
+    from engine.llm.engines.calibration import weights_key
+    from engine.llm.engines.identity import weights_of_file
+
+    measured(world)                                                      # the twin's group: Ollama 58, llama.cpp 86
+    machine = asyncio.run(world.calibrator._machine_key())
+    blob_key = weights_key(weights_of_file(str(world.blob)))
+    world.calibrator.store.put_group(blob_key, model=MODEL, kind="ollama", today="ollama",
+                                     members={"ollama": MODEL, "llamacpp": MODEL}, weights={})
+    for engine, rate, where in (("ollama", 52.04, machine), ("llamacpp", 60.0, "another machine")):
+        world.calibrator.store.put_result(blob_key, Result(engine=engine, target=MODEL, ok=True, ttft_s=0.333,
+                                                           decode_tps=rate, machine=where, measured_at=2.0))
+    assert asyncio.run(world.calibrator.measured(MODEL)) == {
+        "ollama": {"decode_tps": 52.0, "ttft_s": 0.33, "measured_at": 2.0}}
+    assert asyncio.run(world.calibrator.measured("other:1b")) == {}

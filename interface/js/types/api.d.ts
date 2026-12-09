@@ -2202,6 +2202,14 @@ export type EngineRow = {
   [key: string]: any;
 };
 
+/** One engine's measure of a chat model on this computer (the engine calibration, block E2). */
+export type EngineSpeed = {
+  decode_tps: number;
+  measured_at: number;
+  ttft_s: number;
+  [key: string]: any;
+};
+
 export type Engines = {
   calibrated: boolean;
   engines: Array<EngineRow>;
@@ -5839,6 +5847,7 @@ export type TaskRow = {
   licence: boolean;
   measured: boolean | null;
   model: string;
+  speeds?: Record<string, any>;
   task: string;
   [key: string]: any;
 };

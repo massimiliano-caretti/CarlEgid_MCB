@@ -176,6 +176,18 @@ async def _engine_of(services: ModelAccess, known: Known, model: str, user_id: s
     return LABELS.get(engine, ""), preference, selector.on
 
 
+async def _speeds(services: ModelAccess, model: str) -> dict[str, dict[str, float]]:
+    """The engines the calibration measured for `model` on this computer (read only while the selector is on, like the
+    calibration file itself); {} when none or not readable: the page then shows no speed."""
+    from engine.llm.engines.calibration import calibrator_of
+
+    try:
+        return await calibrator_of(services).measured(model)
+    except Exception as exc:                     # a page that opens matters more than its speeds
+        logger.debug("Models and engines: the measured speeds of %s not read: %s", model, exc)
+        return {}
+
+
 async def language_rows(services: ModelAccess, known: Known, user_id: str | None) -> list[dict[str, Any]]:
     from engine.llm.engines.routing import calibrated
 
@@ -187,7 +199,8 @@ async def language_rows(services: ModelAccess, known: Known, user_id: str | None
         choice = _choice(ENGINE_CHOICE, preference, editable=selector, reason="" if selector else "selector_off",
                          model=model, options=("auto", "ollama", "llamacpp", "colibri", "vllm", "strata"))
         rows.append(_row(task, model=model, engine=engine, choices=[choice], installed=known.installed(model),
-                         in_use=known.in_use(model), measured=calibrated()))
+                         in_use=known.in_use(model), measured=calibrated(),
+                         speeds=await _speeds(services, model) if selector else {}))
     vision = str(settings.ollama.vision_model or "")
     quality = str(getattr(settings.ollama, "vision_model_quality", "") or "")
     engine, _, _ = await _engine_of(services, known, vision, user_id)

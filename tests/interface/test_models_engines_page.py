@@ -293,3 +293,35 @@ console.log(JSON.stringify({
     assert out["strata"] == {"text": "Strata (another file of the model)", "title": "Strata reads another file",
                              "disabled": False}
     assert out["ollama"] == ""
+
+
+@needs_node
+def test_the_overview_the_groups_and_the_engines_measured_here_as_bars():
+    out = run_page("""
+const page = PAGE(true);
+page.tasks[0].speeds = { ollama: { decode_tps: 31.2, ttft_s: 0.4, measured_at: 1 },
+                         llamacpp: { decode_tps: 38.6, ttft_s: 0.3, measured_at: 1 } };
+const client = fakeClient({ "/api/models/": { options: [] }, "/api/models-and-engines": page,
+  "/api/engines/proposals": { proposals: [
+    { id: "p1", model: "qwen3.5:4b", engine: "llamacpp", current: "ollama" }] } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+const part = (node, name) => walk(node).find((n) => n.className.split(" ").includes(name));
+const tiles = walk(box).filter((n) => n.className.includes("me-tile ")).map((n) => text(n).trim());
+const groups = walk(box).filter((n) => n.className === "me-group").map((n) => n.attrs["aria-label"]);
+const bars = walk(rowOf(box, "chat")).filter((n) => n.className.split(" ")[0] === "me-speed").map((n) => ({
+  name: part(n, "me-speed-name")._text, value: part(n, "me-speed-value")._text, start: n.attrs.title,
+  width: part(n, "me-speed-bar").attrs.style, now: Boolean(part(n, "me-speed-tag")) }));
+console.log(JSON.stringify({ tiles, groups, bars, hero: part(box, "me-hero").attrs["data-on"],
+  states: ["chat", "coding", "music", "image"].map((task) => rowOf(box, task).attrs["data-state"]),
+  none: !walk(rowOf(box, "coding")).some((n) => n.className === "me-speeds") }));
+""")
+    assert out["tiles"] == ["10 of 10 tasks ready", "1 in use now", "0 tasks measured on this computer",
+                            "1 waiting for your decision"]
+    assert out["groups"] == ["Chat, code and vision", "Documents", "Voice and sound", "Creation"]
+    assert out["bars"] == [
+        {"name": "llama.cpp", "value": "39 tokens/s", "start": "0.3 s to the first word", "width": "width:100%",
+         "now": False},
+        {"name": "Ollama", "value": "31 tokens/s", "start": "0.4 s to the first word", "width": "width:81%",
+         "now": True}]                                          # the engine in use is marked, the fastest bar full
+    assert out["hero"] == "true" and out["states"] == ["ready", "active", "known", "off"] and out["none"]
