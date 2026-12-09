@@ -4019,6 +4019,7 @@
  "On the remote workspace {url}: {action}",
  "On this computer",
  "On, every change of every automation is saved in a Git repository on this computer, with who made it: an older version can be restored, and the repository can be sent to a remote of yours to review the changes by pull request.",
+ "On: Automatic is today's choice until this computer has been measured. Your choice here is the same one the chat bar shows.",
  "On: the High effort (strongest model, reasoning, verification); off: Auto",
  "On: the voice uses this word (off, it is kept)",
  "Once",

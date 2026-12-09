@@ -214,9 +214,11 @@ function selectorBox(page, save) {
   box.addEventListener("change", () => save({ key: "engines.selector" }, box.checked, () => { box.checked = !box.checked; }));
   return el("div.models-engines-selector.me-hero", { "data-on": String(Boolean(page.selector)) }, [
     el("label.checkbox-row", {}, [box, t("Choose the engine of each chat model (engine selector)")]),
-    el("p.muted", { text: page.calibrated
-      ? t("Automatic uses what was measured on this computer. Your choice here is the same one the chat bar shows.")
-      : t("Off: every chat runs exactly as before. Automatic is today's choice until this computer has been measured. Your choice here is the same one the chat bar shows.") }),
+    el("p.muted", { text: !page.selector
+      ? t("Off: every chat runs exactly as before. Automatic is today's choice until this computer has been measured. Your choice here is the same one the chat bar shows.")
+      : page.calibrated
+        ? t("Automatic uses what was measured on this computer. Your choice here is the same one the chat bar shows.")
+        : t("On: Automatic is today's choice until this computer has been measured. Your choice here is the same one the chat bar shows.") }),
   ]);
 }
 
