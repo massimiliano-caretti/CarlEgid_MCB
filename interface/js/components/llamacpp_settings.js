@@ -92,10 +92,16 @@ export async function renderLlamaCppSettings(body, client) {
     (status.local_models || []).forEach((local) => {   // llamacpp.local_models: GGUF files served without Ollama
       const state = !local.readable ? t("GGUF not readable: {path}", { path: local.gguf })
         : local.running ? t("running, {layers} layers on the GPU", { layers: local.gpu_layers ?? "?" }) : t("available");
+      const drafter = el("div");      // INF-6: its drafter, on per kind and the gain measured (its own module)
       section.append(el("div.memory-item", {}, [
         el("div.memory-item-header", {}, [el("strong", { text: local.name }), el("span.muted", { text: state })]),
         el("p.muted", { text: t("Local GGUF without Ollama, names: {names}", { names: local.aliases.join(", ") }) }),
+        drafter,
       ]));
+      if (local.drafter) {
+        import("./llamacpp_drafter.js").then(({ renderLlamaCppDrafter }) => renderLlamaCppDrafter(
+          drafter, [local.name, ...local.aliases], local.drafter, status.drafters));
+      }
     });
     section.append(el("button.button", { style: "margin-top:8px", text: t("Check again"), onclick: refresh }));
   };

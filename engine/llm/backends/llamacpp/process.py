@@ -52,6 +52,7 @@ class LlamaServerProcess:
         self.fit_confirmed = False                    # a first request was served (its VRAM measured once)
         self.speculation = "none"                     # what it speculates with (speculation_kind.mode_of)
         self.speculation_kind = None                  # the request kind that chose it (speculation_per_turn)
+        self.speculation_why = ""                     # why the drafter rule kept or left out its drafter ("" = none)
         self.speed_machine = ""                       # the machine key its speeds are recorded under
         self.env: dict[str, str] | None = None        # the child's environment (None = the engine's; the reranker
                                                       # server hides the GPUs: engine/knowledge/reranker_server.py)

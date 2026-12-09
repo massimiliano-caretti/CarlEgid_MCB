@@ -25,7 +25,7 @@ imports.
 | memory | 0 | 60 | core 59, llm 26, storage 15, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 63 | core 66, tools 10, storage 8, sandbox 7, coding 5, integrations 3, agents 2, domains 2, assistant 1 | 13 |
 | tools | 0 | 241 | core 323, formats 228, coding 186, security 56, integrations 55, assistant 48, agents 40, sandbox 34, storage 28, domains 19, knowledge 12, memory 11, llm 6 | 12 |
-| llm | 1 | 169 | core 103 | 11 |
+| llm | 1 | 171 | core 105 | 11 |
 | sandbox | 1 | 51 | core 18, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 47 | core 39 | 14 |
 | core | 3 | 95 | coding 1 ↑ | 16 |
@@ -342,11 +342,11 @@ imports.
 | backends | core 17 |
 | catalogue | core 25 |
 | context | core 4 |
-| engines | core 13 |
+| engines | core 14 |
 | loaders | core 7 |
 | model_arena | core 3 |
 | residency | core 24 |
-| speeds | core 1 |
+| speeds | core 2 |
 
 ## sandbox
 

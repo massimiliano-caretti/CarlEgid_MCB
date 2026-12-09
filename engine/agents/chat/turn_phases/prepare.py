@@ -322,8 +322,10 @@ def _program_effort(turn: TurnState, request) -> None:
 
 def _tell_request_kind(turn: TurnState) -> None:
     """The kind of this turn's answer for the model backends (engine/agents/strategy/output_kind.py), only with
-    llamacpp.speculation_per_turn on; set in the turn's task, so its requests (and child tasks) carry it."""
-    if not getattr(getattr(turn.services.settings, "llamacpp", None), "speculation_per_turn", False):
+    llamacpp.speculation_per_turn or llamacpp.draft_rule on; set in the turn's task, so its requests (and child tasks)
+    carry it."""
+    settings = getattr(turn.services.settings, "llamacpp", None)
+    if not (getattr(settings, "speculation_per_turn", False) or getattr(settings, "draft_rule", False)):
         return
     from engine.agents.strategy import output_kind
     from engine.llm.context import request_kind
@@ -331,7 +333,7 @@ def _tell_request_kind(turn: TurnState) -> None:
     follow_up = bool(turn.program_origin) and turn.program_origin.strip() != (turn.user_text or "").strip()
     request_kind.set_kind(output_kind.of_turn(
         coding=turn.coding_task, plan=turn.plan_turn, program_follow_up=follow_up, user_text=turn.user_text,
-        attached=bool(getattr(turn.request, "attachment_ids", None))))
+        attached=bool(getattr(turn.request, "attachment_ids", None)), program=is_program_request(turn.user_text)))
 
 
 def _program_follow_up(turn: TurnState, need_tools: bool = True) -> str:

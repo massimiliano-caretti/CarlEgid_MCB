@@ -246,11 +246,20 @@ def register_system_jobs(services: EngineServices) -> None:
 
     def engine_calibration_on() -> bool:
         engines = getattr(services.settings, "engines", None)
-        return bool(getattr(engines, "selector", False)) and bool(getattr(engines, "calibration", True))
+        if not bool(getattr(engines, "calibration", True)):
+            return False
+        if bool(getattr(engines, "selector", False)):
+            return True
+        # the drafter rule alone (llamacpp.draft_rule): measured only where llama.cpp has a model to speculate for
+        backend = getattr(services, "llamacpp", None)
+        return bool(getattr(services.settings.llamacpp, "draft_rule", False)) and backend is not None \
+            and bool(backend.local_names or backend.enabled_models)
 
     async def calibrate_engines() -> None:
         # engines.selector (off by default) + engines.calibration: while the GPU stays free, the engines of the same
-        # weights measured and a faster one proposed (engine/llm/engines/calibration.py); switched off: returns at once
+        # weights measured and a faster one proposed (engine/llm/engines/calibration.py); llamacpp.draft_rule: each
+        # llama.cpp model's drafter measured with and without it per kind of turn (calibration_drafters.py); switched
+        # off: returns at once
         if not engine_calibration_on():
             return
         from engine.llm.engines.calibration import calibrator_of

@@ -127,6 +127,13 @@ class LlamaCppSettings:
     # per-request switch): on for code-edit and quoting turns, off for free chat; a model's own draft (MTP) is
     # never changed and no restart happens for it (speculation_kind.py). false = as before (speculative alone)
     speculation_per_turn: bool = False
+    # The drafter rule (Strata's, engine/llm/speeds/drafter_gain.py): while the GPU is free, the engine calibration
+    # (engines.calibration, its idle rules and GPU lease) measures each llama.cpp model's speculation (a draft file
+    # such as DFlash2, its MTP head, n-grams) with and without it on chat, code, code-edit and quoting turns; a start
+    # keeps it only for the kinds where it was at least draft_min_gain faster in generated tokens/s, and does not load
+    # it when it loses on every kind (its VRAM goes to the experts). Not measured yet = as configured. false = as before
+    draft_rule: bool = True
+    draft_min_gain: float = 0.10        # 0.10 = at least 10% faster
     # Plain GGUF models served without Ollama (engine/llm/backends/llamacpp/local_models.py): name -> {gguf, adapters:
     # {key: path}, default_adapter, draft: {type, path}, n_gpu_layers: auto | N, thinking, context, mmproj, same_as:
     # the Ollama model it is another file of (the engine selector's llama.cpp engine for that model)}. {} = none

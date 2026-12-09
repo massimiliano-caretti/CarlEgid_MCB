@@ -13,8 +13,8 @@ from typing import Any, AsyncIterator
 
 from engine.llm.backends.llamacpp.common import LocalModelUnavailable, logger
 from engine.llm.backends.llamacpp.gguf_header import as_show
-from engine.llm.backends.llamacpp.local_models import (LOCAL_SOURCE, LocalModel, draft_args, local_aliases,
-                                                       lora_selection, parse_local_models)
+from engine.llm.backends.llamacpp.local_models import (DFLASH_FAMILY, LOCAL_SOURCE, LocalModel, draft_args,
+                                                       local_aliases, lora_selection, parse_local_models)
 from engine.llm.backends.llamacpp.server_args import speculation_args
 
 REQUEST, GLOBAL = "request", "global"          # how a request selects its adapter (server.lora_mode)
@@ -25,6 +25,7 @@ class LocalServingMixin:
         self._local_models = parse_local_models(getattr(self._settings, "local_models", None))
         self._aliases = local_aliases(self._local_models)
         self._local_shows: dict[str, tuple[tuple, dict]] = {}     # model -> ((path, size, mtime), /api/show-like)
+        self._draft_shows: dict[str, tuple[tuple, dict]] = {}     # model -> (its DFlash drafter's key, model_info)
         self._adapter_lock = asyncio.Lock()                       # global mode: one adapter choice at a time
 
     # --------------------------------------------------------------------------- #
@@ -69,6 +70,20 @@ class LocalServingMixin:
                 except (OSError, ValueError) as exc:
                     logger.warning("Header of %s (%s) not readable: %s", model.name, model.gguf, exc)
                     self._local_shows.pop(model.name, None)
+            await self._load_draft_header(model)
+
+    async def _load_draft_header(self, model: LocalModel) -> None:
+        """A DFlash-family drafter's header (its trained block size gives its default n_max), read once per file."""
+        key = self._file_key(model.draft_path) if model.draft_path and model.draft_type in DFLASH_FAMILY else None
+        if key is None:
+            self._draft_shows.pop(model.name, None)
+        elif self._draft_shows.get(model.name, ((),))[0] != key:
+            try:
+                shown = await asyncio.to_thread(as_show, model.draft_path, True)
+                self._draft_shows[model.name] = (key, dict(shown.get("model_info") or {}))
+            except (OSError, ValueError) as exc:
+                logger.warning("Header of the drafter of %s (%s) not readable: %s", model.name, model.draft_path, exc)
+                self._draft_shows.pop(model.name, None)
 
     def local_show(self, model: str) -> dict | None:
         """The /api/show-like answer of a local model or alias, None for any other name (OllamaClient.local_show)."""
@@ -128,9 +143,9 @@ class LocalServingMixin:
         if mode.lower() in ("off", "false", "0", "no"):
             return []
         draft_max = int(getattr(self._settings, "draft_max", 0) or 0)
-        shown = self._local_shows.get(local.name)
+        shown, drafted = self._local_shows.get(local.name), self._draft_shows.get(local.name)
         own = draft_args(local, features, int(getattr(self._settings, "parallel", 1) or 1),
-                         shown[1].get("model_info") if shown else None, draft_max)
+                         shown[1].get("model_info") if shown else None, draft_max, drafted[1] if drafted else None)
         return own or speculation_args(features, mode, None, draft_max)
 
     # --------------------------------------------------------------------------- #

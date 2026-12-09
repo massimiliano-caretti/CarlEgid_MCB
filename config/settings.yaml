@@ -326,9 +326,17 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
   speculation_per_turn: false          # n-gram speculation only when a code-edit or quoting turn starts the server,
                                        # off when free chat starts it (1.6-11% acceptance there); a model's own
                                        # draft (MTP) is kept; never a restart for it. false = as before
+  draft_rule: true                     # a drafter (draft file, MTP head, n-grams) on only for the kinds of request
+                                       # (chat, code, code edit, long quote) where a measure on this computer shows it
+                                       # at least draft_min_gain faster; not loaded when below it for every kind;
+                                       # measured by the engine calibration while the GPU is free (engines.calibration
+                                       # on), kept in data/drafter_gain.json. Chosen at the server's start (b13043 has
+                                       # no per-request switch), never a restart for it. false = as configured
+  draft_min_gain: 0.10                 # the gain a drafter needs for a kind (0.10 = 10% more tokens per second)
   local_models: {}                     # plain GGUF models served WITHOUT Ollama, one llama-server for all their names:
                                        # <name>: {gguf: path, adapters: {key: lora.gguf}, default_adapter: key,
-                                       #          draft: {type: draft-mtp | draft-dflash, path: draft.gguf},
+                                       #          draft: {type: mtp | dflash2 | dflash | dspark | eagle3 | simple,
+                                       #                  path: draft.gguf, n_max: 0, n_min: 0},
                                        #          n_gpu_layers: auto | N, thinking: true, context: 0,
                                        #          mmproj: projector.gguf}  (draft type none = the file kept, unused)
                                        # draft: {type: mtp} with no path = the MTP head inside the gguf
@@ -340,6 +348,14 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        # engines.selector on it is that model's llama.cpp engine, measured by the
                                        # calibration and proposed when clearly faster (another quantisation, an
                                        # adapter, a missing tool / thinking ability: refused, logged)
+                                       # a DFlash drafter (dflash2 / dflash / dspark) runs wholly on the GPU
+                                       # (--spec-draft-ngl 999), n_max = its trained block size - 1, its VRAM (file,
+                                       # buffers, KV) counted before the layers are placed. Example:
+                                       #   inkling-2-mini:
+                                       #     gguf: ~/00_MODELLI_LLM/Inkling-2-Mini/Inkling-2-Mini.gguf
+                                       #     context: 16384
+                                       #     draft: {type: dflash2,
+                                       #             path: ~/00_MODELLI_LLM/Inkling-2-Mini/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf}
                                        # paths of one computer go in settings.local.yaml. {} = none
   port: 0                              # 0 = a free local port
   context: 0                           # 0 = ollama.num_ctx (raised when a request needs more)

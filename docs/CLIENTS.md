@@ -338,8 +338,19 @@ unloaded; a server you started is used as it is), and what it measured is kept. 
 `engines.calibration_max_age_days` (30), at once for a new engine version (for Strata: its Terminal's folder or an
 engine component installed under `~/.local/share/strata/components`) or another computer, and a failed one after a
 day. The results are in `data/engine_calibration.json` (versioned; a file of a newer CarlEgid is ignored and never
-rewritten). Its system job ("Engine calibration") is added at the engine's start only when the selector and the
-calibration are both on: switched on later, it starts at the next start; switched off, it stops at once.
+rewritten). Its system job ("Engine calibration") is added at the engine's start only when the calibration is on
+and either the selector is on or a llama.cpp model has a drafter to measure (below): switched on later, it starts at
+the next start; switched off, it stops at once.
+
+**Drafters** (`llamacpp.draft_rule`, on by default). With no engine left to measure, the same job measures the
+drafters of CarlEgid's llama-server (a DFlash or other draft file, an MTP head, prompt-lookup n-grams): each model
+once without and once with its drafter, two short fixed prompts per kind of request (chat and free text, code, code
+edit, quoting a long context). A drafter then stays on only for the kinds where it writes at least
+`llamacpp.draft_min_gain` (10%) more tokens per second, and is not loaded when it stays below that for every kind.
+llama.cpp b13043 cannot switch a drafter per request, so the choice is made when llama-server starts, by the kind of
+the turn that starts it, and a running server is never restarted for it; changing the model or the engine stays a
+proposal. Results in `data/drafter_gain.json`, shown per local model in Settings > Models (llama.cpp) and in
+`GET /api/llamacpp` (`drafters`, `local_models[].drafter`); [configuration.md](manual/configuration.md) has the details.
 
 **Proposals.** An engine is proposed when it writes at least 15% faster, its first token is not later (5% + 50 ms of
 noise), it reads the prompt no more than 10% slower, and its slower cold start is won back within 5 turns. Accepting
