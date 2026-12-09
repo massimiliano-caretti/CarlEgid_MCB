@@ -12,6 +12,7 @@
 <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-dc2626">
 </p>
 
+<a href="#whats-new">What's new</a> ·
 <a href="#what-it-does">What it does</a> ·
 <a href="#quick-start">Quick start</a> ·
 <a href="#three-ways-in-one-engine">Library · MCP · Interface</a> ·
@@ -26,14 +27,37 @@
 
 CarlEgid is an AI application that runs on your own computer. Its core is a Python engine (FastAPI, port 8780) that
 runs an agent with tools: it chats, writes and tests code, searches your documents, generates images, video, music and
-speech, fine-tunes local models and compares them. Language models run in Ollama or llama.cpp, media models in
-ComfyUI. The engine is used from a terminal, from Python, from any MCP or OpenAI / Anthropic-compatible client, or
-from an optional web interface.
+speech, fine-tunes local models and compares them. Language models run in Ollama or llama.cpp, and optionally in
+vLLM, colibrì or Strata, with the engine chosen per model; media models run in ComfyUI. The engine is used from a
+terminal, from Python, from any MCP or OpenAI / Anthropic-compatible client, or from an optional web interface.
 
 This page says what CarlEgid does and how it is built, never how well it does it: a statement about quality or speed
 would have to be a line of [docs/CLAIMS.md](docs/CLAIMS.md) backed by a recorded result, and none has been recorded
-yet. Everything marked "implemented" below was checked against the code on 2026-12-07; the file that implements it is
-named next to it.
+yet. Everything marked "implemented" below was checked against the code on 2026-12-07, and the parts added since
+then on the day they were added; the file that implements it is named next to it.
+
+## What's new
+
+The last two updates, in short. Every change, with the steps to do by hand after updating, is in
+[CHANGELOG.md](CHANGELOG.md), and Settings > Updates shows it before installing.
+
+| New | Where | In plain words |
+|---|---|---|
+| **Live metrics** | More > System > Live metrics | Every model call as it happens: how fast it writes, how long the first word takes, how much of the prompt came from the cache, how many drafted words were accepted. Below that, the machine (GPU, video memory, power, temperature, RAM) and every engine's state. Thresholds turn each figure green, amber or red, with the reason in words. |
+| **Prometheus and Grafana** | `telemetry.prometheus: true`, then [docs/monitoring/](docs/monitoring/) | `GET /metrics` publishes the same figures under vLLM's metric names, so existing vLLM dashboards work; a ready Grafana dashboard is included. |
+| **Terminal monitor** | `carlegid monitor` | The same live view in a terminal: speed, memory, running turns and the last API requests. `--once` and `--json` for scripts. |
+| **Engines, chosen per model** | Settings > Models and engines, and the chat bar's model menu | One row per task (chat, coding, vision, documents, voice, images...) with the model and the engine that runs it. Each model can run in Ollama, llama.cpp, vLLM, colibrì or Strata, or on Automatic. Off by default (`engines.selector`). |
+| **Engine calibration** | Settings > Models and engines | When the GPU has been free for 10 minutes, CarlEgid measures the engines that can serve the same model and proposes the faster one with the measured speeds. Nothing changes until you press Accept. |
+| **Strata as an engine** | `remote_models.strata` | CarlEgid starts and stops a local `strata serve` like its own llama-server and counts its memory. Strata's packs (`.strata`) can be declared as another file of a model CarlEgid already has, so the calibration compares them. |
+| **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where it is at least 10% faster on this computer (`llamacpp.draft_rule`). |
+| **Desktop icon** | `scripts/install/install_desktop.sh --desktop-icon` | An icon on the desktop that opens CarlEgid in a tab of your default browser, and starts it first if it is not running. |
+
+Measured on the owner's laptop (RTX 3070 Laptop, 8 GB) on 2026-12-09, Inkling-2-Mini, words written per second; one
+computer, one model, a handful of prompts, so read them as an example and not as a claim. The DFlash 2 drafter made
+code 12% faster and edits 22% faster, but chat 35% slower and long documents no faster. That is why the rule keeps it
+per kind of request. Strata on the same GGUF file was 23-42% faster than llama.cpp, and Strata's SQ-10 pack, another
+quantisation, 50-75% faster. The details and the method are in
+[docs/research/2026-12-09-strata-compared.md](docs/research/2026-12-09-strata-compared.md).
 
 ## What it does
 
@@ -53,6 +77,8 @@ named next to it.
 | **MCP client** | the tools of MCP servers you configure become tools of the agent | `carlegid mcp add ...` or `mcp_servers:` in the settings |
 | **OpenAI / Anthropic API** | `/v1` chat, responses, messages, completions, embeddings, images, audio, video, files, fine-tuning jobs | `ANTHROPIC_BASE_URL=http://127.0.0.1:8780 claude` |
 | **Editors and terminals** | VS Code extension, JetBrains plugin, Agent Client Protocol (Zed and others), a headless CLI for CI | `carlegid review --project ~/code/app` |
+| **Engines and models** | which model does each task and which engine runs it (Ollama, llama.cpp, vLLM, colibrì, Strata or Automatic); measured proposals, applied only on your click | Settings > Models and engines |
+| **Live metrics** | every model call's speed, first-word time, cache and drafting; GPU, memory, power and the engines; Prometheus with vLLM metric names and a Grafana dashboard | More > System > Live metrics, or `carlegid monitor` |
 | **Research and schedules** | web search, page reading, research reports with citations; reminders and scheduled tasks | *"Every Monday at 9, give me the headlines of the RSS feeds I follow"* |
 
 <details>
@@ -86,6 +112,7 @@ named next to it.
 ./install.sh                              # Linux; macOS: "Install CarlEgid.command"; Windows: "Install CarlEgid.cmd"
 scripts/launch/start_carlegid.sh          # engine (8780) + web interface (8781), opens the browser
 scripts/launch/stop_carlegid.sh           # stops both (refused while a chat runs: --force)
+scripts/install/install_desktop.sh --desktop-icon   # menu entry, start at login, and a desktop icon (browser tab)
 ```
 
 The installer shows one plan with every download and its size, asks once, then creates the Python environments,
@@ -177,6 +204,7 @@ interface/  (port 8781, optional)  engine/  (port 8780; 3,706 Python files on 20
 | `carlegid mcp-serve` | stdio, or 8789 with `--http` | `integrations/cli/carlegid_cli/mcp_serve.py` | only for MCP clients |
 | Ollama | 11434 | external program | yes, unless llama-server is used |
 | llama-server | a free local port | external program, started by the engine | optional |
+| Strata, vLLM, colibrì | their own local ports (Strata 8797) | external programs; Strata and colibrì started by the engine when chosen | optional |
 | ComfyUI | 8188 | external program, started when needed | for images, video, music |
 | Agent scripts, training workers, voice worker | none (subprocesses) | conda environments `chatbot_agent`, the training Python, `carlegid_voice` | per feature |
 
@@ -328,8 +356,10 @@ What the code implements today, and nothing more:
 - **Off switches.** 177 settings are off by default (2026-12-07), each listed with its reason and the measurement
   that would switch it on: [docs/OFF_FEATURES.md](docs/OFF_FEATURES.md), generated from the settings and
   `eval/off_status.yaml`. Features are switched off, not deleted, until a measurement decides.
-- **Model backends.** Ollama (default), CarlEgid's own llama-server for GGUF files, optional OpenAI-compatible
-  endpoints and cloud providers (off), a PyTorch worker for safetensors models (`engine/llm/`).
+- **Model backends.** Ollama (default), CarlEgid's own llama-server for GGUF files, local OpenAI-compatible servers
+  (vLLM, colibrì, Strata) chosen per model, optional OpenAI-compatible endpoints and cloud providers (off), a PyTorch
+  worker for safetensors models (`engine/llm/`). The engine selector, its calibration and the drafter rule are in
+  `engine/llm/engines/` and `engine/llm/speeds/`.
 - **Extensions without engine code.** MCP connectors, declarative REST connectors, OpenAPI imports, Markdown agent
   files, recipes: [docs/EXTENDING.md](docs/EXTENDING.md).
 - **Scale.** One engine process serves one computer and its local network; parallel turns are limited
@@ -412,6 +442,19 @@ What to ask, which tools answer, which models they need: [capabilities](docs/man
 </details>
 
 <details>
+<summary><b>Watch it live</b></summary>
+
+More > System > Live metrics in the browser, or in a terminal:
+
+```bash
+carlegid monitor                 # refreshes every 2 s; q or Ctrl-C quits
+carlegid monitor --once --json   # one snapshot, for a script
+```
+
+For Prometheus and Grafana, set `telemetry.prometheus: true` and follow [docs/monitoring/](docs/monitoring/).
+</details>
+
+<details>
 <summary><b>Configuration, privacy, updates</b></summary>
 
 `config/settings.yaml` (defaults, commented) and `config/settings.local.yaml` (this computer). What leaves the
@@ -470,7 +513,7 @@ programs and model weights under their own licenses. The full list, with version
 |---|---|---|
 | Vendored in this repository | Chart.js, highlight.js, marked, DOMPurify, KaTeX and its fonts, Lucide icons, React, Babel, Mermaid, D3, Recharts, lodash, Papa Parse, SheetJS CE, math.js, NASA Earth images | MIT, BSD-3-Clause, ISC, Apache-2.0, OFL-1.1, public domain |
 | Python packages (installed by you) | FastAPI, Starlette, uvicorn, pydantic, httpx, numpy, Pillow, mcp, jsonschema, pypdf, python-docx, `faster-whisper`, PyAV, Vosk, caldav, pandas, SciPy, matplotlib, rembg, RapidOCR, py7zr, pysam, torch, transformers | mostly MIT, BSD, Apache-2.0; **GPL-3.0**: piper-tts (with espeak-ng); **AGPL-3.0**: pyreadr, icalendar-searcher (via caldav); **LGPL**: py7zr, FFmpeg inside the PyAV / OpenCV wheels; **MPL-2.0**: certifi, pywebpush |
-| External programs (installed by you) | Ollama, llama.cpp, ComfyUI, bubblewrap, ripgrep, git, pandoc, FFmpeg, LibreOffice, Blender | MIT, GPL-3.0 (ComfyUI), LGPL, GPL and others |
+| External programs (installed by you) | Ollama, llama.cpp, Strata (optional), ComfyUI, bubblewrap, ripgrep, git, pandoc, FFmpeg, LibreOffice, Blender | MIT, GPL-3.0 (ComfyUI), LGPL, GPL and others |
 | Models (downloaded by you) | Qwen3 / Qwen3.5, bge-m3, Z-Image Turbo, Wan 2.2, ACE-Step, Whisper, Piper voices, Kokoro, Chatterbox | Apache-2.0, MIT, CC0 and per-voice terms; optional ones (Gemma, Llama, SDXL, some FLUX variants) carry use restrictions |
 
 The copyleft packages are imported, not copied: they do not change the license of CarlEgid's files. Whoever
