@@ -52,12 +52,9 @@ The last two updates, in short. Every change, with the steps to do by hand after
 | **DFlash 2 drafting, only where it pays** | `draft:` in `llamacpp.local_models` | A small drafter model proposes several words at a time. CarlEgid measures it per kind of request (chat, code, edits, long documents) and keeps it only where it is at least 10% faster on this computer (`llamacpp.draft_rule`). |
 | **Desktop icon** | `scripts/install/install_desktop.sh --desktop-icon` | An icon on the desktop that opens CarlEgid in a tab of your default browser, and starts it first if it is not running. |
 
-Measured on the owner's laptop (RTX 3070 Laptop, 8 GB) on 2026-12-09, Inkling-2-Mini, words written per second; one
-computer, one model, a handful of prompts, so read them as an example and not as a claim. The DFlash 2 drafter made
-code 12% faster and edits 22% faster, but chat 35% slower and long documents no faster. That is why the rule keeps it
-per kind of request. Strata on the same GGUF file was 23-42% faster than llama.cpp, and Strata's SQ-10 pack, another
-quantisation, 50-75% faster. The details and the method are in
-[docs/research/2026-12-09-strata-compared.md](docs/research/2026-12-09-strata-compared.md).
+Why the drafter is kept per kind of request, and how the engines compared on one laptop, is in a dated research
+note, [docs/research/2026-12-09-strata-compared.md](docs/research/2026-12-09-strata-compared.md): notes from one
+computer, not claims.
 
 ## What it does
 
