@@ -40,11 +40,13 @@ to it.
 
 ## What's new
 
-The last two updates, in short. Every change, with the steps to do by hand after updating, is in
+The latest updates, in short. Every change, with the steps to do by hand after updating, is in
 [CHANGELOG.md](CHANGELOG.md), and Settings > Updates shows it before installing.
 
 | New | Where | In plain words |
 |---|---|---|
+| **The cloud as the last step** | `agent.escalation_cloud` (off by default) | When a coding turn is still stuck after the bigger local model took over, the last step may be a remote model with your own key. It asks first, shows what would be sent, stays within a daily budget you set with prices you declare (none is guessed), hands the turn back to the local model, and the answer says which model, why and what it cost. |
+| **Never leaves this computer** | the project dialog, `never_leaves: true` in CarlEgid.md, or `agent.never_leaves` | A switch per project, or for everything, that wins over the cloud step, expert calls and remote models: nothing of that chat is sent out. |
 | **Live metrics** | More > System > Live metrics | Every model call as it happens: its writing speed, how long the first word takes, how much of the prompt came from the cache, how many drafted words were accepted. Below that, the machine (GPU, video memory, power, temperature, RAM) and every engine's state. Thresholds turn each figure green, amber or red, with the reason in words. |
 | **Prometheus and Grafana** | `telemetry.prometheus: true`, then [docs/monitoring/](docs/monitoring/) | `GET /metrics` publishes the same figures under vLLM's metric names, so existing vLLM dashboards work; a ready Grafana dashboard is included. |
 | **Terminal monitor** | `carlegid monitor` | The same live view in a terminal: speed, memory, running turns and the last API requests. `--once` and `--json` for scripts. |
