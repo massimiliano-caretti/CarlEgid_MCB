@@ -6,7 +6,8 @@
  *                    the KV cache per llama-server slot, then speculative decoding per drafter: drafted, accepted,
  *                    acceptance and the speed it bought against the same model without a drafter; the drafters'
  *                    totals saved across restarts
- *   buildMachine()   each GPU (use, VRAM, temperature, power, clocks), who holds the GPU, the resident models
+ *   buildMachine()   each GPU card of every vendor (use, VRAM or shared memory, temperature, power, clocks), who
+ *                    holds the GPU, the resident models
  *                    (CarlEgid's or another program's), CPU, RAM, CarlEgid's processes and the jobs running
  */
 
@@ -116,8 +117,9 @@ export function buildCache() {
 function gpuCard(device) {
   const spark = sparkline({ label: t("GPU use over the last minutes") });
   const use = tile({ key: "gpuUtil", label: t("Use"), chart: spark });
-  const vramBar = meter(t("Video memory in use"));
-  const vram = tile({ key: "vram", label: t("VRAM"), extra: [vramBar.node] });
+  // a unified-memory card (Apple, AMD Strix Halo, DGX Spark) uses a share of the RAM: said so, not "VRAM"
+  const vramBar = meter(device.unified ? t("Shared memory in use") : t("Video memory in use"));
+  const vram = tile({ key: "vram", label: device.unified ? t("Shared memory") : t("VRAM"), extra: [vramBar.node] });
   const heat = tile({ key: "temperature", label: t("Temperature") });
   const power = tile({ key: "power", label: t("Power") });
   const clocks = tile({ key: "clocks", label: t("Clocks") });
@@ -168,7 +170,7 @@ export function holdersText(holders) {
 
 export function buildMachine() {
   const cards = el("div.metrics-cards");
-  const noGpu = el("p.metrics-empty", { text: t("No NVIDIA GPU read (nvidia-smi)") });
+  const noGpu = el("p.metrics-empty", { text: t("No GPU card read on this computer") });
   let gpus = [];
   let shape = "";
   const holders = el("p.metrics-holders", { tabindex: "0", "data-tip": explain("holders") });

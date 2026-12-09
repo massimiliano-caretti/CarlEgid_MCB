@@ -2,7 +2,9 @@
  * Model guide (first-run wizard + catalogue): the GPU and RAM detected on this computer, the model proposed for
  * each use (fast chat, coding, vision, documents, media) and the whole catalogue with, per model, its size, the
  * context / VRAM fit computed by the engine's memory planner for THIS machine, licence, use and the command.
- * CarlEgid never downloads anything: the `ollama pull` commands are shown to copy and run in a terminal.
+ * CarlEgid never downloads a model: the `ollama pull` commands are shown to copy and run in a terminal. A computer with
+ * no usable llama.cpp build also sees the official build for its card, with its size and licence and one button that
+ * asks for confirmation first (STR-1, llamacpp_accelerator.js renderFirstBuild).
  *
  * It opens by itself once for the owner when Ollama has no chat model at all (interface.first_run_wizard),
  * and from Settings > Health at any time. Data: GET /api/system/model-catalogue (owner only).
@@ -102,10 +104,13 @@ function catalogueTable(report, use) {
 export async function openModelGuide(client, { firstRun = false } = {}) {
   const { body } = openDialog({ title: firstRun ? t("Welcome: choose your models") : t("Model guide"), wide: true });
   const content = el("div");
+  const engine = el("div");
   body.append(
     el("p.muted", { text: t("CarlEgid runs models on this computer through Ollama. It never downloads a model by itself: copy a command, run it in a terminal, then press Refresh.") }),
+    engine,
     content,
   );
+  import("./llamacpp_accelerator.js").then(({ renderFirstBuild }) => renderFirstBuild(client, engine)).catch(() => {});
   if (firstRun) renderGenderSection(body, client);       // the welcome also asks how she speaks of herself
   const render = async () => {
     clear(content);

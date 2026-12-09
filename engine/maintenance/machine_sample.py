@@ -1,8 +1,10 @@
 """
 The machine as `carlegid monitor` shows it (engine/maintenance/live_monitor.py): the NVIDIA GPUs (nvidia-smi through
-engine/core/platform/sensors.py: name, memory, utilisation, temperature, power), and the CPU and RAM of this computer
-and of CarlEgid's processes (the engine and every process it started: llama-server, kernels, connectors...), with
-psutil. Only reads.
+engine/core/platform/sensors.py: name, memory, utilisation, temperature, power), every other GPU card with its memory
+(STR-2: AMD, Intel and Apple, engine/llm/backends/llamacpp/gpu_cards.py; "vendor" and "unified" say which, the rest
+unknown), and the CPU and RAM of this computer and of CarlEgid's processes (the engine and every process it started:
+llama-server, kernels, connectors...), with psutil. Only reads. An NVIDIA GPU with unified memory whose memory
+nvidia-smi does not report (DGX Spark) shows its share of the RAM ("unified": true).
 
 Every monitor that watches polls it, so the readings are shared and cached: the GPUs at most once every GPU_EVERY_S
 (one nvidia-smi run, about 25 ms, in a worker thread), the CPU, RAM and process figures at most once every
@@ -33,8 +35,10 @@ def _round(value: float | None, digits: int = 1) -> float | None:
 class MachineSampler:
     """The shared, cached readings (one per engine application: GET /api/system/monitor keeps it on app.state)."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, clock: Callable[[], float] = time.monotonic, other_cards: Callable[[], list] | None = None):
         self._clock = clock
+        self._other_cards = other_cards                           # None: this computer's (gpu_cards.other_cards)
+        self._accelerators: list | None = None                    # read once: the cards do not change
         self._gpus: tuple[float, list[dict] | None] | None = None
         self._system: tuple[float, dict[str, Any]] | None = None
         self._gpu_lock: asyncio.Lock | None = None
@@ -47,7 +51,7 @@ class MachineSampler:
 
     # ---------------------------------------------------------------- GPUs
     async def gpus(self) -> list[dict] | None:
-        """One row per NVIDIA GPU, None without nvidia-smi (another vendor, no driver): unknown."""
+        """One row per GPU card (NVIDIA's first), None when no card is read (no nvidia-smi, no other card)."""
         if self._gpu_lock is None:
             self._gpu_lock = asyncio.Lock()
         async with self._gpu_lock:                                # pollers together: one nvidia-smi run
@@ -57,9 +61,26 @@ class MachineSampler:
             from engine.core.platform.sensors import nvidia_readings
 
             readings = await nvidia_readings()
-            rows = None if readings is None else [_gpu_row(item) for item in readings]
+            rows = None if readings is None else [_unified_row(_gpu_row(item)) for item in readings]
+            try:
+                others = [_card_row(card) for card in await asyncio.to_thread(self._read_other_cards)]
+            except Exception:                                     # never a reason for the monitor to fail
+                others = []
+            rows = rows + others if rows is not None else (others or None)
             self._gpus = (self._clock(), rows)
             return rows
+
+    def _read_other_cards(self) -> list:
+        if self._other_cards is not None:
+            return self._other_cards()
+        from engine.llm.backends.llamacpp.accelerators import detect_accelerators
+        from engine.llm.backends.llamacpp.gpu_cards import other_cards
+        from engine.llm.backends.llamacpp.host_probe import HostProbe
+
+        probe = HostProbe()
+        if self._accelerators is None:
+            self._accelerators = detect_accelerators(probe)
+        return other_cards(self._accelerators, probe)
 
     # ---------------------------------------------------------------- CPU, RAM, processes
     async def system(self) -> dict[str, Any]:
@@ -164,6 +185,31 @@ def _gpu_row(item: dict) -> dict:
             "power_limit_w": _round(item.get("power_limit")) if isinstance(item.get("power_limit"), (int, float))
             else None, "clock_sm_mhz": whole(item.get("clock_sm")), "clock_mem_mhz": whole(item.get("clock_mem")),
             "clock_sm_max_mhz": whole(item.get("clock_sm_max"))}
+
+
+def _unified_row(row: dict) -> dict:
+    """An NVIDIA row whose memory nvidia-smi does not report on a unified-memory GPU (DGX Spark): its RAM share."""
+    if row["memory_total_mb"] is not None:
+        return row
+    import platform
+
+    from engine.llm.residency.gpu_memory import query_ram_memory
+    from engine.llm.backends.llamacpp.gpu_cards import unified_nvidia, unified_share_mb
+    ram = query_ram_memory()
+    if not unified_nvidia(row["name"], platform.machine(), "[N/A]") or not ram.get("total_mb"):
+        return row
+    share = unified_share_mb(ram["total_mb"])
+    return {**row, "memory_total_mb": share, "memory_used_mb": share - min(share, ram.get("available_mb", 0)),
+            "unified": True}
+
+
+def _card_row(card: Any) -> dict:
+    """A card nvidia-smi does not list (gpu_cards.Card): its name and memory; the rest unknown."""
+    return {"index": f"{card.vendor}{card.index}", "name": card.name, "vendor": card.vendor, "unified": card.unified,
+            "memory_used_mb": card.used_mb if card.known else None,
+            "memory_total_mb": card.total_mb if card.known else None, "utilization_pct": None, "temperature_c": None,
+            "power_w": None, "power_limit_w": None, "clock_sm_mhz": None, "clock_mem_mhz": None,
+            "clock_sm_max_mhz": None}
 
 
 def shared_sampler(state: Any) -> MachineSampler:

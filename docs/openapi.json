@@ -5930,6 +5930,24 @@
     "title": "ChatFolders",
     "type": "object"
    },
+   "CheckBody": {
+    "properties": {
+     "client": {
+      "title": "Client",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client"
+    ],
+    "title": "CheckBody",
+    "type": "object"
+   },
    "Checkpoint": {
     "additionalProperties": true,
     "properties": {
@@ -6011,6 +6029,55 @@
      "chunks"
     ],
     "title": "ChunkReceived",
+    "type": "object"
+   },
+   "ClientConfigCheck": {
+    "additionalProperties": true,
+    "description": "POST /api/system/client-configs/check (engine/integrations/client_check.py): /v1/models, one short prompt and\none tool call sent the way that client sends them; each step's state, code and latency.",
+    "properties": {
+     "client": {
+      "title": "Client",
+      "type": "string"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "protocol": {
+      "title": "Protocol",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "steps": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client",
+     "protocol",
+     "model",
+     "url",
+     "state",
+     "ok",
+     "steps"
+    ],
+    "title": "ClientConfigCheck",
     "type": "object"
    },
    "ClientConfigProbe": {
@@ -12987,6 +13054,104 @@
     "title": "LiveMonitor",
     "type": "object"
    },
+   "LlamaCppHardware": {
+    "additionalProperties": true,
+    "description": "GET /api/llamacpp/hardware (engine/llm/backends/llamacpp/detection.py hardware_view): the accelerators, every\nGPU card with its memory (gpu_cards.py), the split over several cards, the builds and whether one is needed.",
+    "properties": {
+     "accelerators": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Accelerators",
+      "type": "array"
+     },
+     "backend": {
+      "title": "Backend",
+      "type": "string"
+     },
+     "binary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Binary"
+     },
+     "builds": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Builds",
+      "type": "array"
+     },
+     "cards": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "configured": {
+      "title": "Configured",
+      "type": "boolean"
+     },
+     "matches": {
+      "title": "Matches",
+      "type": "boolean"
+     },
+     "missing": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missing"
+     },
+     "needs_build": {
+      "default": false,
+      "title": "Needs Build",
+      "type": "boolean"
+     },
+     "split": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split"
+     },
+     "wanted": {
+      "title": "Wanted",
+      "type": "string"
+     }
+    },
+    "required": [
+     "accelerators",
+     "binary",
+     "backend",
+     "wanted",
+     "matches",
+     "builds",
+     "configured"
+    ],
+    "title": "LlamaCppHardware",
+    "type": "object"
+   },
    "LlamaCppStatus": {
     "additionalProperties": true,
     "description": "GET /api/llamacpp (engine/llm/backends/llamacpp/detection.py status).",
@@ -13142,6 +13307,11 @@
       "title": "Bytes",
       "type": "integer"
      },
+     "cuda": {
+      "default": "",
+      "title": "Cuda",
+      "type": "string"
+     },
      "installed": {
       "title": "Installed",
       "type": "integer"
@@ -13173,6 +13343,11 @@
      },
      "target": {
       "title": "Target",
+      "type": "string"
+     },
+     "version": {
+      "default": "",
+      "title": "Version",
       "type": "string"
      }
     },
@@ -48097,6 +48272,40 @@
     "web"
    ]
   },
+  "/api/llamacpp/hardware": {
+   "get": {
+    "operationId": "hardware_view_api_llamacpp_hardware_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LlamaCppHardware"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Hardware View",
+    "tags": [
+     "models"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/llamacpp/models": {
    "put": {
     "operationId": "set_model_enabled_api_llamacpp_models_put",
@@ -61137,6 +61346,51 @@
      }
     },
     "summary": "Client Configs Route",
+    "tags": [
+     "health"
+    ]
+   },
+   "x-clients": [
+    "cli",
+    "web"
+   ]
+  },
+  "/api/system/client-configs/check": {
+   "post": {
+    "operationId": "client_configs_check_api_system_client_configs_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientConfigCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Client Configs Check",
     "tags": [
      "health"
     ]

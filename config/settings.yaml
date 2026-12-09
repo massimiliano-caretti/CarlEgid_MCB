@@ -294,10 +294,12 @@ model_folders:                         # Hugging Face (safetensors) and MLX mode
   mlx_startup_timeout_s: 300
 
 llamacpp:                              # OPTIONAL accelerated backend for MoE models larger than the VRAM (off by default)
-  binary: ""                           # llama-server path ("" = PATH); install llama.cpp yourself, CarlEgid never downloads it
+  binary: ""                           # llama-server path ("" = PATH and the builds below). With none for this card,
+                                       # the installer and Settings > Models offer its official build (MIT), fetched
+                                       # only after you confirm, never over a build in use; models are never downloaded
   accelerator: auto                    # binary "": the build found here that suits this computer's GPU (NVIDIA cuda >
                                        # vulkan, AMD rocm > vulkan, Intel sycl > vulkan, Mac metal, else cpu) | a backend
-                                       # name; a missing build is named in Settings > Models (nothing is downloaded)
+                                       # name; a missing build is named and offered in Settings > Models
   build_dirs: []                       # folders of unpacked llama.cpp release builds (looked at 3 levels down), besides
                                        # the PATH, ~/llama.cpp, Homebrew, winget, /opt/llama.cpp* and
                                        # ~/.local/opt/llama.cpp*
@@ -375,7 +377,8 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        # start on an idle CPU (never a restart, probe or request of its own), a bounded
                                        # search per machine + model in data/llamacpp_calibration.json; a candidate that
                                        # fails to start falls back at once; options you set are never searched
-  vram_reserve_mb: 0                   # 0 = automatic (max(1 GB, 8% of the VRAM))
+  vram_reserve_mb: 0                   # 0 = automatic (max(1 GB, 8% of the VRAM), + 768 MB per extra NVIDIA card:
+                                       # with two or more, the layers are split by each card's free memory)
   fit: auto                            # local dense models with n_gpu_layers auto: auto = llama.cpp's own --fit when the
                                        # build lists it, keeping free the reserve, the adapters' share and what earlier
                                        # out-of-memory failures taught (data/llamacpp_gpu_fit.json) | off = CarlEgid's

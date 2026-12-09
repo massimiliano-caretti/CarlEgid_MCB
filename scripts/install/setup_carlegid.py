@@ -9,9 +9,10 @@ without administrator rights) and hands over to this program, which:
   1. looks at the computer: system, processor, memory, free disk, GPU and its memory, what is already installed;
   2. shows ONE plan, every download with its size, and asks ONE question (--yes: no question);
   3. does it: CarlEgid's two Python environments with the exact, hash-checked package versions; git (and on Linux the
-     bubblewrap sandbox) when missing; Ollama when missing; a chat model that fits this GPU and the embedding model;
-     the browser runtime of the web tools; the settings that point at all of it; the `carlegid` command and the
-     desktop icon; then it starts CarlEgid, checks that it answers, and opens it.
+     bubblewrap sandbox) when missing; Ollama when missing; the official llama.cpp build for this graphics card when
+     there is no usable one (scripts/install/llamacpp_step.py; size and MIT licence in the plan); a chat model that
+     fits this GPU and the embedding model; the browser runtime of the web tools; the settings that point at all of
+     it; the `carlegid` command and the desktop icon; then it starts CarlEgid, checks that it answers, and opens it.
 
 Running it again repairs or updates: what is present is left as it is, nothing of yours is touched (data/ and
 config/settings.local.yaml keep every value you set: only missing keys are added). Every step is logged in
@@ -23,8 +24,8 @@ copy you trust, such as your own development copy); the key's fingerprint is sho
 A copy that is not a git clone cannot be checked: the installer says so and goes on.
 
     python scripts/install/setup_carlegid.py [--yes] [--dry-run] [--model NAME | --no-models] [--no-browser-runtime]
-                                             [--no-start] [--profile full|minimal|coding] [--conda PATH]
-                                             [--allow-unsigned]
+                                             [--no-llamacpp] [--no-start] [--profile full|minimal|coding]
+                                             [--conda PATH] [--allow-unsigned]
 
 Standard library only: it runs on Miniforge's own Python before CarlEgid's environments exist.
 """
@@ -259,6 +260,22 @@ def ollama_step(facts: Facts) -> list[Step]:
     return [Step("Ollama (its official installer)", windows, OLLAMA_GB)]
 
 
+def llamacpp_steps(facts: Facts) -> list[Step]:
+    """STR-1: the official llama.cpp build for this graphics card, when the computer has no usable one."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import llamacpp_step
+
+    text = LOCAL_SETTINGS.read_text(encoding="utf-8") if LOCAL_SETTINGS.is_file() else ""
+    try:
+        found = llamacpp_step.plan_llamacpp(text)
+    except Exception as exc:                     # optional: never a reason for the installer to stop
+        return [Step(f"llama.cpp: not checked here ({str(exc)[:80]}); Settings > Models > llama.cpp offers it later",
+                     lambda: None)]
+    return [] if found is None else [Step(found.title, lambda: llamacpp_step.install(found), found.download_gb)]
+
+
 def _ollama() -> str:
     found = shutil.which("ollama")
     if found:
@@ -425,6 +442,8 @@ def start_step(facts: Facts) -> Step:
 def plan(facts: Facts, options: argparse.Namespace) -> list[Step]:
     model = None if options.no_models else (options.model or recommended_model(facts))
     steps = [*environment_steps(facts, options.profile), *system_tool_steps(facts), *ollama_step(facts)]
+    if not getattr(options, "no_llamacpp", False):
+        steps += llamacpp_steps(facts)
     if not options.no_models:
         steps += model_steps(facts, model)
     if not options.no_browser_runtime:
@@ -506,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", help="the chat model (default: the one that fits this GPU)")
     parser.add_argument("--no-models", action="store_true", help="download no model")
     parser.add_argument("--no-browser-runtime", action="store_true", help="skip Chromium for the web tools")
+    parser.add_argument("--no-llamacpp", action="store_true", help="skip the llama.cpp build for this graphics card")
     parser.add_argument("--no-start", action="store_true", help="do not start CarlEgid at the end")
     parser.add_argument("--profile", choices=("full", "minimal", "coding"), default="full")
     parser.add_argument("--allow-unsigned", action="store_true",

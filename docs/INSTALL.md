@@ -13,6 +13,9 @@ It looks at the computer (system, memory, free disk, GPU), shows one plan with e
 - Miniforge, when no conda is found: into your user folder, no administrator rights;
 - CarlEgid's two Python environments, with the exact, hash-checked package versions;
 - git (and bubblewrap on Linux) and Ollama, when missing;
+- the official llama.cpp build for your graphics card, when none on the computer suits it: the plan names it with
+  its size and MIT licence, and it goes into its own folder, never over a build in use (`--no-llamacpp` leaves it
+  out; Settings > Models offers it later too);
 - a chat model that fits your GPU (`qwen3.5:9b` with 8 GB or more, else `qwen3.5:4b`) and the `bge-m3` embedding model;
 - the browser runtime of the web tools;
 - the `carlegid` command and the icon;
@@ -20,15 +23,16 @@ It looks at the computer (system, memory, free disk, GPU), shows one plan with e
 
 Run it again to repair or update: what is there is kept, your data and your `config/settings.local.yaml` values are
 never changed (only missing keys are added). Options: `--yes` (no question), `--dry-run` (only the plan),
-`--model NAME`, `--no-models`, `--no-start`, `--profile minimal|coding`. Log: `data/logs/install.log`. The
+`--model NAME`, `--no-models`, `--no-llamacpp`, `--no-start`, `--profile minimal|coding`. Log: `data/logs/install.log`. The
 installer is `scripts/install/setup_carlegid.py`, the same on every system; `install.sh` and
 `scripts/install/bootstrap.ps1` only find or install conda and start it.
 
 ## Other ways
 
 Four ways, one result: the engine and the web interface on this computer, models from Ollama (or CarlEgid's own
-llama.cpp backend), data in a folder of your own that upgrades never touch. Nothing installs or downloads a model,
-a voice or a llama.cpp build for you: you pick them.
+llama.cpp backend), data in a folder of your own that upgrades never touch. Nothing installs or downloads a model
+or a voice for you: you pick them. A llama.cpp build is fetched only after you confirm it (Settings > Models, or the
+one-step installer's plan).
 
 | Way | Command | Python packages | Data and settings |
 |---|---|---|---|
@@ -100,12 +104,23 @@ suits its GPU (`engine/llm/backends/llamacpp/builds.py`):
 | Intel | SYCL (oneAPI), Vulkan | `llama-b<N>-bin-ubuntu-sycl-fp16-x64.tar.gz`, `llama-b<N>-bin-win-sycl-x64.zip`, `...-vulkan-x64` |
 | Apple | Metal | `llama-b<N>-bin-macos-arm64.tar.gz`, or `brew install llama.cpp` |
 | none | CPU | `llama-b<N>-bin-ubuntu-x64.tar.gz`, `llama-b<N>-bin-win-cpu-x64.zip` |
+| ARM64 (DGX Spark, Windows on ARM) | CUDA, Vulkan, CPU | `llama-b<N>-bin-ubuntu-cuda-*-arm64.tar.gz`, `...-vulkan-arm64`, `llama-b<N>-bin-ubuntu-arm64.tar.gz`, `llama-b<N>-bin-win-*-arm64.zip` |
 
 The builds come from https://github.com/ggml-org/llama.cpp/releases. Unpack one and add its folder to
 `llamacpp.build_dirs`. CarlEgid also looks on the PATH, in `~/llama.cpp`, in Homebrew's and winget's folders, in
 `/opt/llama.cpp*` and in `~/.local/opt/llama.cpp*`. Among builds of the same backend, the newest (`b<N>`) is used. Settings > Models shows the GPU found, the build in use and its backend. When the right build is
-missing, it names the asset to fetch. `llamacpp.accelerator` forces a backend (`vulkan`, `cpu`, ...). A set
-`llamacpp.binary` is always used as it is.
+missing, it offers it: the official build, its size and licence, and a button. Nothing is downloaded until you
+confirm; the files' SHA-256 is checked, they go into CarlEgid's own folder (`~/.local/share/carlegid/llama.cpp/<tag>`
+on Linux), and a folder that already holds a build is never written into. A CUDA build follows the driver's CUDA
+version (from `nvidia-smi`); on Linux the CUDA runtime archive is added only when the computer has no CUDA libraries.
+`llamacpp.accelerator` forces a backend (`vulkan`, `cpu`, ...). A set `llamacpp.binary` is always used as it is.
+
+Memory, card by card (Settings > Models > llama.cpp, and More > System > Live metrics): NVIDIA from `nvidia-smi`; AMD
+from sysfs (`mem_info_vram_*`; an APU such as Strix Halo adds its GTT share, the RAM it may map); Intel Arc from the
+xe or i915 driver's sysfs, else `xpu-smi`, else "unknown"; Apple and DGX Spark (unified memory, where `nvidia-smi`
+says `[N/A]`) a share of the RAM. With two or more NVIDIA cards llama-server spreads the layers over them by their
+free memory (`--split-mode layer --tensor-split ... --main-gpu ...`, when the build lists the flags), and the VRAM
+reserve grows by 768 MB per extra card. One card: the command line is the same as before.
 
 ## Optional: the media environment (carlegid_media)
 

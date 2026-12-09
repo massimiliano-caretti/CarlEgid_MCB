@@ -88,15 +88,13 @@ class History:
 
 
 def vram_share(snapshot: dict) -> float | None:
-    """Used VRAM over all GPUs, in % (None when the GPUs are unknown)."""
-    devices = (snapshot.get("gpu") or {}).get("devices")
-    if not devices:
+    """Used VRAM over every GPU whose memory is known, in % (None when none is known)."""
+    devices = [d for d in (snapshot.get("gpu") or {}).get("devices") or []
+               if d.get("memory_used_mb") is not None and d.get("memory_total_mb") is not None]
+    total = sum(d["memory_total_mb"] for d in devices)
+    if not total:
         return None
-    used = [d.get("memory_used_mb") for d in devices]
-    total = [d.get("memory_total_mb") for d in devices]
-    if None in used or None in total or not sum(total):
-        return None
-    return 100.0 * sum(used) / sum(total)
+    return 100.0 * sum(d["memory_used_mb"] for d in devices) / total
 
 
 def generation_speed(snapshot: dict) -> float | None:
@@ -289,12 +287,12 @@ def gpu_section(snapshot: dict, history: History | None, options: ViewOptions, w
     devices = gpu.get("devices")
     lines = []
     if not devices:
-        lines.append(Line(("GPU  ", "bold"), (UNKNOWN, "dim"), (" (no NVIDIA GPU readings)", "dim")))
+        lines.append(Line(("GPU  ", "bold"), (UNKNOWN, "dim"), (" (no GPU card read)", "dim")))
     for device in devices or []:
         used, total = device.get("memory_used_mb"), device.get("memory_total_mb")
         share = 100.0 * used / total if isinstance(used, (int, float)) and total else None
         line = Line(("GPU  ", "bold"), clean(device.get("name"), "name unknown"))
-        line.add(f"  VRAM {size(used)} / {size(total)}")
+        line.add(f"  {'shared' if device.get('unified') else 'VRAM'} {size(used)} / {size(total)}")
         line.add(bar(share, 10 if width >= 90 else 0, g), share_style(share))
         line.add(f" {share:.0f}%" if share is not None else "", share_style(share))
         util = device.get("utilization_pct")

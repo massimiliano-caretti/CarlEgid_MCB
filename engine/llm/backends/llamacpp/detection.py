@@ -24,6 +24,7 @@ from engine.llm.backends.llamacpp.process import (
     _program_output,
     find_binary,
 )
+from engine.llm.backends.llamacpp.gpu_split import split_reserve_mb
 from engine.llm.backends.llamacpp.profile import (auto_reserve_mb, gguf_path_from_show, op_offload_args, plan_cpu_moe,
                                                  profile_from_show)
 from engine.llm.residency.precision import llamacpp_cache_type
@@ -184,7 +185,44 @@ class DetectionMixin:
 
     def _reserve_mb(self, total_mb: int) -> int:
         configured = int(getattr(self._settings, "vram_reserve_mb", 0) or 0)
-        return configured if configured > 0 else auto_reserve_mb(total_mb)
+        return configured if configured > 0 else auto_reserve_mb(total_mb) + split_reserve_mb(self._nvidia_count())
+
+    def _nvidia_count(self) -> int:
+        """The NVIDIA cards of this computer (the cached hardware: no probe); 1 when it cannot be read."""
+        try:
+            found = next((a for a in self.hardware().accelerators if a.vendor == "nvidia"), None)
+        except Exception:
+            return 1
+        return int(getattr(found, "count", 1) or 1) if found is not None else 1
+
+    async def gpu_cards(self, accelerators=None) -> list:
+        """Every card with its memory (gpu_cards.py): nvidia-smi's, asked only on a computer with an NVIDIA card,
+        and the AMD, Intel and Apple ones (sysfs, in a worker thread)."""
+        from engine.llm.backends.llamacpp.gpu_cards import nvidia_cards, nvidia_text, other_cards
+        from engine.llm.backends.llamacpp.host_probe import HostProbe
+
+        accelerators = self.hardware().accelerators if accelerators is None else accelerators
+        probe = HostProbe(self._which)
+        cards = nvidia_cards(await nvidia_text(), probe) if any(a.vendor == "nvidia" for a in accelerators) else []
+        return cards + await asyncio.to_thread(other_cards, accelerators, probe)
+
+    async def hardware_view(self, refresh: bool = False) -> dict:
+        """hardware().to_dict() with every card and the split over several GPUs (Settings > Models, the guide)."""
+        from engine.llm.backends.llamacpp.gpu_split import split_plan
+
+        found = await asyncio.to_thread(self.hardware, refresh)
+        cards = await self.gpu_cards(found.accelerators)
+        return {**found.to_dict(), "cards": [card.to_dict() for card in cards], "split": split_plan(cards)}
+
+    async def _split(self, features: ServerFeatures, fitted: bool) -> tuple[list[str], dict | None]:
+        """(the arguments, the environment) that spread one server over several NVIDIA cards (gpu_split.py); ([], None)
+        with one card (no probe then: the command line of before) or when llama.cpp's --fit places the layers."""
+        if fitted or self._nvidia_count() < 2:
+            return [], None
+        from engine.llm.backends.llamacpp.gpu_split import SPLIT_ENV, split_args, split_plan
+
+        args = split_args(split_plan(await self.gpu_cards()), features)
+        return args, (dict(SPLIT_ENV) if args else None)
 
     def _context_for(self, profile: ModelProfile, requested: int = 0) -> int:
         configured = self._configured_context(profile.name)   # a local model's own context, else llamacpp.context
@@ -260,7 +298,7 @@ class DetectionMixin:
         return None
 
     async def status(self, models: list[str]) -> dict:
-        found = await asyncio.to_thread(self.hardware, True)     # Settings > Models: read the builds again
+        view = await self.hardware_view(True)                     # Settings > Models: read the builds again
         binary = self.binary()
         details = []
         for name in models:
@@ -286,7 +324,7 @@ class DetectionMixin:
             entry["drafter"] = drafters["models"].get(entry["name"])
         return {"binary": binary, "docs_url": DOCS_URL, "models": details, "speculation": speculation,
                 "local_models": local, "drafters": drafters,
-                "hardware": found.to_dict()}              # the accelerator, the builds found, the one that matches
+                "hardware": view}                         # the accelerator, every card, the builds, the one in use
 
     # ------------------------------------------------------------------ #
     # Server supervision

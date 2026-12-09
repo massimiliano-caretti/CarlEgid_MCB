@@ -170,9 +170,18 @@ def test_first_run_guide_with_no_chat_model(browser, app, shots):
     try:
         page = profile.new_page()
         watch = Watch(page, app.base_url.rstrip("/"))
+        asked = []                                     # STR-1: GitHub is asked for a llama.cpp build only on a click
+        page.on("request", lambda request: "/api/llamacpp/update" in request.url and asked.append(request.url))
         page.goto(app.base_url)
         page.wait_for_selector(f"{DIALOG} h2:text-is('Welcome: choose your models')", timeout=30000)
         page.wait_for_selector(f"{DIALOG} h3:text-is('Proposed for this computer')", timeout=20000)
+        hardware = app.api("GET", "/api/llamacpp/hardware")
+        if hardware.get("needs_build"):                # no build here (the smoke's HOME is empty): the offer's button
+            page.wait_for_selector(f"{DIALOG} section.llamacpp-first-build button:text-is('Get the official build')")
+            assert page.locator(f"{DIALOG} section.llamacpp-first-build [role=status]").count() == 1
+        else:
+            assert page.locator(f"{DIALOG} section.llamacpp-first-build").count() == 0
+        assert asked == []
         page.wait_for_selector(f"{DIALOG} h3:text-is('Catalogue')")
         assert page.locator(f"{DIALOG} code:has-text('ollama pull ')").count() >= 1      # commands to copy, no download
         assert page.locator(f"{DIALOG} table tbody tr").count() >= 3
@@ -244,6 +253,15 @@ def test_settings_client_configs_copy_and_test(context, app, shots):
     page.click(f"{DIALOG} button:text-is('Test connection')")
     result = page.wait_for_selector(f"{DIALOG} p:text-matches('^Connection (ok|failed)')", timeout=30000)
     assert result.inner_text().startswith("Connection ok"), result.inner_text()
+    # STR-3: the real check of a client; Zed's (ACP) runs no model: the launcher the editor starts
+    zed = page.locator(f"{DIALOG} details:has(summary strong:text-is('Zed (ACP)'))")
+    zed.locator("summary").click()
+    zed.locator("button:text-is('Check this client')").click()
+    zed.locator("ol.check-list li").first.wait_for(timeout=30000)
+    assert zed.locator("[role=status]").first.inner_text().strip(), "the verdict comes first"
+    assert zed.locator("ol.check-list li").first.inner_text().count("The editor starts:") == 1
+    assert zed.locator("summary .check-state").count() == 1        # the verdict also on the closed row
+    page.wait_for_timeout(500)                                     # the verdict's fade-in, for the picture
     _shot(page, shots, "05_client_configs")
     watch.assert_clean()
 

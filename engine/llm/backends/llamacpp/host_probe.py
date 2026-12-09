@@ -1,7 +1,8 @@
 """
 What the hardware detection of the llama.cpp backend may read on this computer (accelerators.py, builds.py): file
-contents, folder listings, the PATH, the environment, the Windows display adapters (registry) and the RAM. Only reads:
-nothing is started, installed or downloaded. Tests give a fake with the same methods (one per vendor and OS).
+contents, folder listings, the PATH, the environment, the Windows display adapters (registry), the RAM, and the answer
+of a read-only vendor tool (run: xpu-smi, nvidia-smi). Nothing is installed or downloaded. Tests give a fake with the
+same methods (one per vendor and OS).
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import glob
 import os
 import platform
 import shutil
+import subprocess
 from typing import Callable
 
 MAX_READ = 4096                                  # bytes read from one sysfs / driver file
@@ -73,6 +75,17 @@ class HostProbe:
         except OSError:
             return []
         return found
+
+    def run(self, args: list[str], timeout: float = 10.0) -> str | None:
+        """stdout of a short read-only query tool (xpu-smi, nvidia-smi), None when it is missing or fails."""
+        if not args or not self.which(args[0]):
+            return None
+        try:
+            result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                                    timeout=timeout, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return result.stdout.decode(errors="replace") if result.returncode == 0 else None
 
     def ram_mb(self) -> tuple[int, int] | None:
         """(total, available) RAM in MB, None when not readable."""

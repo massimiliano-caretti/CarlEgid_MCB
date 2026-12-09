@@ -12,7 +12,8 @@ only requests from this computer are accepted then).
 
 probe(): the "Test connection" button. It asks the engine's own /v1/models exactly as a client would (same URL,
 same Authorization header) and reports whether the key is accepted and the chosen model is listed. Nothing else
-is called and nothing is changed.
+is called and nothing is changed. The full check of one client ("Check this client", `carlegid connect CLIENT
+--check`: one short prompt and one tool call the way that client sends them) is engine/integrations/client_check.py.
 """
 
 from __future__ import annotations

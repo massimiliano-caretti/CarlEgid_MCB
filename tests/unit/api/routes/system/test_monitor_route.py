@@ -95,6 +95,7 @@ def test_one_sampler_is_kept_per_application(monkeypatch):
     monkeypatch.setattr("engine.core.platform.sensors.nvidia_readings", no_gpu)
     monkeypatch.setattr(machine_sample.MachineSampler, "read_system",
                         lambda self: {"machine": None, "processes": None, "uptime_s": 1.0})
+    monkeypatch.setattr(machine_sample.MachineSampler, "_read_other_cards", lambda self: [])   # no AMD/Intel/Apple card
     app = make_app(sampler=False)
     client = TestClient(app, client=LOCAL)
     assert client.get("/api/system/monitor").json()["gpu"]["devices"] is None

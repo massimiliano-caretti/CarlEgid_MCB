@@ -1393,6 +1393,12 @@ export type ChatFolders = {
   [key: string]: any;
 };
 
+export type CheckBody = {
+  client: string;
+  model?: string;
+  [key: string]: any;
+};
+
 export type Checkpoint = {
   created_at: string | null;
   files: Array<string>;
@@ -1410,6 +1416,18 @@ export type ChosenSession = {
 export type ChunkReceived = {
   chunks: number;
   index: number;
+  [key: string]: any;
+};
+
+/** POST /api/system/client-configs/check (engine/integrations/client_check.py): /v1/models, one short prompt and one tool call sent the way that client sends them; each step's state, code and latency. */
+export type ClientConfigCheck = {
+  client: string;
+  model: string;
+  ok: boolean;
+  protocol: string;
+  state: string;
+  steps: Array<Record<string, any>>;
+  url: string;
   [key: string]: any;
 };
 
@@ -3006,6 +3024,22 @@ export type LiveMonitor = {
   [key: string]: any;
 };
 
+/** GET /api/llamacpp/hardware (engine/llm/backends/llamacpp/detection.py hardware_view): the accelerators, every GPU card with its memory (gpu_cards.py), the split over several cards, the builds and whether one is needed. */
+export type LlamaCppHardware = {
+  accelerators: Array<Record<string, any>>;
+  backend: string;
+  binary: string | null;
+  builds: Array<Record<string, any>>;
+  cards?: Array<Record<string, any>>;
+  configured: boolean;
+  matches: boolean;
+  missing?: Record<string, any> | null;
+  needs_build?: boolean;
+  split?: Record<string, any> | null;
+  wanted: string;
+  [key: string]: any;
+};
+
 /** GET /api/llamacpp (engine/llm/backends/llamacpp/detection.py status). */
 export type LlamaCppStatus = {
   binary: string | null;
@@ -3035,6 +3069,7 @@ export type LlamaCppUpdateOffer = {
   assets: Array<Record<string, any>>;
   backend: string;
   bytes: number;
+  cuda?: string;
   installed: number;
   licence: string;
   newer: boolean;
@@ -3043,6 +3078,7 @@ export type LlamaCppUpdateOffer = {
   system: string;
   tag: string;
   target: string;
+  version?: string;
   [key: string]: any;
 };
 
