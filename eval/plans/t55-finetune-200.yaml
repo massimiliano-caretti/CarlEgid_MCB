@@ -1,0 +1,87 @@
+# PC-1.1 of docs/PLAN_PREFERRED_CHOICE.md (owner, 2026-12-09): CarlEgid's own fine-tuning engine against Unsloth on
+# this machine. It EXTENDS T55's plan (t55-finetune.yaml: 25 measured steps, two passes) to 200 measured steps with a
+# sequential stopping rule. A new plan, not an edit: numbers of t55-finetune's earlier runs were seen (rule R1).
+# WRITTEN 2026-12-09, BEFORE any run of it.
+# Harness: scripts/bench/finetune_vs_unsloth.py. Each pass runs scripts/training/lora_backend_bench.py (every backend
+# in a fresh process, the same token batches, the same seed) inside the shared GPU lock, then the stopping rule is
+# applied to the speed comparisons. Unsloth runs only as a black box in its own Python (Unsloth Studio's env through
+# --unsloth-python): never installed into, never modified, its code never read (clean room, owner 2026-11-30).
+id: t55-finetune-200
+item: PC-1.1 (docs/PLAN_PREFERRED_CHOICE.md; extends TODO_LIST T55, plan t55-finetune)
+fixed_at: "2026-12-09T07:10:00+01:00"
+hypothesis: >-
+  On one RTX 3070 Laptop (8 GB), QLoRA rank 16 on Qwen3-1.7B at 1,024 x 2 tokens over 200 measured steps of the same
+  batches, CarlEgid's own engine as shipped (carlegid_triton, every layer recomputed as Unsloth does) trains at least
+  as fast as Unsloth (faster or a tie), with the loss of Unsloth and peft at every step (within the bench tolerance of
+  the peft reference), and its cache-off arm (carlegid_triton_nocache) peaks no higher in VRAM than Unsloth.
+metrics:
+  - {name: tokens_per_s, direction: higher}             # trained (labelled) tokens / s over the 200 measured steps
+  - {name: tokens_per_s_per_sm_mhz, direction: higher}  # the laptop clock moves about 7% run to run: reported beside
+  - {name: torch_peak_mb, direction: lower}             # torch max allocated
+  - {name: smi_peak_mb, direction: lower}               # the process peak seen by nvidia-smi, CUDA context included
+  - {name: loss_at_step, direction: lower}              # mean loss of the 10 steps ending at measured step 50/100/150/200
+  - {name: loss_max_diff_vs_peft, direction: lower}     # largest |loss - peft loss| over all 203 steps
+conditions: [unsloth, carlegid_triton, carlegid_triton_nocache, peft]
+baseline: unsloth
+sample:
+  n: 3
+  rationale: >-
+    Passes of 200 measured steps each (181,368 trained tokens, about 100 s of training per backend at Unsloth's
+    earlier speed), in alternate order (pass 1 and 3: carlegid_triton_nocache, unsloth, peft, carlegid_triton; pass 2:
+    the reverse), each backend starting at or below 68 C. peft runs in pass 1 only: it is the loss reference, and the
+    losses of a seeded run on fixed batches repeat across passes. Within a pass every step of every backend sees the
+    same batch, so the speed comparison is paired by step. Between passes the laptop's SM clock moves about 7%, more
+    than the step-to-step noise, so a margin under 7% is a tie (thresholds.tie_band_speed) and the passes in reverse
+    order are what tell a real gap from the clock. Three passes at most: the 2026-11-30 runs (25 steps, not under a
+    plan) put the two engines within 1% of each other, where only the band decides.
+analysis: {test: paired, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [1, 2, 3]                    # after each pass
+  confidence_per_look: 0.9834         # >= 1 - 0.05 / 3 (Bonferroni over the three looks)
+  applies_to: >-
+    the tokens/s of carlegid_triton and of carlegid_triton_nocache against unsloth, pooled over the passes done: a
+    bootstrap interval of the difference (10,000 resamples, seed 42, the measured steps resampled within each pass,
+    the same steps for both arms). A comparison stops when that interval excludes 0 AND its point ratio is outside
+    the tie band; the run stops when both comparisons have stopped, or after pass 3. Memory and loss are recorded at
+    every pass and judged on all the passes done.
+thresholds:
+  min_speed_ratio_vs_unsloth: 1.0        # carlegid_triton / unsloth tokens/s, pooled: met when faster or a tie
+  tie_band_speed: 0.07                   # a ratio within 1 +- 0.07, or an interval that does not exclude 1, is a tie
+  max_torch_peak_ratio_vs_unsloth: 1.0   # carlegid_triton_nocache, every pass
+  max_smi_peak_ratio_vs_unsloth: 1.0     # carlegid_triton_nocache, every pass
+  max_loss_diff_vs_peft: 0.05            # every arm, every step, every pass (the bench tolerance)
+  measured_steps: 200
+  warmup_steps: 3
+  start_temperature_c: 68                # --cool-c: every backend starts at or below it
+sets:
+  test: >-
+    the bench's 320 chat examples built offline from docs/**/*.md at commit 3e9ce6739 (scripts/training/
+    lora_bench_data.py), tokenised once with Qwen3-1.7B's chat template, loss on the assistant turn only, cut into
+    203 fixed batches of 2 x up to 1,024 tokens in order (the examples cycle after step 160): batches_1024x2.json in
+    the harness's --work folder, sha256 559eac998fe35647 (checked by the harness before each pass; the same token ids
+    for every backend)
+  tuning: >-
+    the kernels were developed and chosen (TRK-1, TRK-2, 2026-11-25 to 2026-11-30) on earlier batches of the same
+    builder: this is a regression benchmark of speed and memory, not an unseen test; the loss comparison is the check
+    that no precision was traded
+frozen:
+  models: ["Qwen3-1.7B (Hugging Face safetensors, local; never downloaded)"]
+  model_digest: ed08c67b2389e5ce      # ledger.digest_named over config.json, both safetensors shards, tokenizer.json
+  dataset_sha256: 559eac998fe35647
+  method: "QLoRA: NF4, double quantisation, bf16 compute; rank 16, alpha 32, dropout 0, the seven projections"
+  training: "AdamW, constant lr 2e-4, clipping 1.0, bf16 autocast, gradient checkpointing on every layer, seed 42"
+  own_arm: >-
+    carlegid_triton = the kept kernels of scripts/training/carlegid_kernels/registry.py at the run's commit
+    (cross_entropy, rmsnorm, rope, swiglu, qlora_linear, qlora_mlp, qlora_qkv, qk_norm_rope, varlen, offload,
+    dequant_cache), --full-layers 0; carlegid_triton_nocache = the same with --kernels naming every kept kernel except
+    dequant_cache (the cache of dequantised weights fills the VRAM the step leaves idle, so its peak measures the
+    cache: t55-finetune)
+  unsloth: >-
+    Unsloth 2026.11.10 (unsloth_zoo 2026.11.10, torch 2.11.0+cu128, transformers 5.5.4, peft 0.18.1) in Unsloth
+    Studio's own env (~/.unsloth/studio/unsloth_studio), the same session; the versions of every row are recorded
+  training_python: "torch 2.11.0, transformers 5.15.0, peft 0.21.2, bitsandbytes 0.50.2, triton 3.6.0, liger 0.8.5"
+  guards: >-
+    no chat in progress (CarlEgid's /api/chat-active/all, read before each backend), the shared GPU lock held for the
+    whole pass, no other compute work on the GPU (an idle resident of another application, about 0.6 GB, is
+    accepted and recorded), the thermal ladder of the training guard

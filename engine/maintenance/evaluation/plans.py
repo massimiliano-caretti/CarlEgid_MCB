@@ -16,6 +16,11 @@ A plan (every key required unless marked optional):
     thresholds    {name: number} the acceptance criteria
     sets          {test: the evaluation set, tuning: the set used to tune, or "none"} (disjoint: rule R3)
     frozen        optional {models: [...], other pins}
+    stopping      optional, a sequential stopping rule (PC-1): {rule: interval_excludes_zero, looks: [sizes],
+                  confidence_per_look}. Each comparison is analysed at each look (a planned sample size, the last
+                  one = sample.n) and stops as soon as its interval of the difference excludes 0; each look's
+                  interval is taken at 1 - (1 - confidence) / looks (Bonferroni over the looks), so stopping early
+                  does not raise the plan's error rate. A run stopped by its rule holds its whole sample.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ REQUIRED = ("id", "item", "fixed_at", "hypothesis", "metrics", "conditions", "ba
             "thresholds", "sets")
 TESTS = ("paired", "mcnemar", "agreement", "descriptive")
 CORRECTIONS = ("holm", "none")
+STOP_RULES = ("interval_excludes_zero",)
 
 
 class PlanError(ValueError):
@@ -71,7 +77,35 @@ def problems(plan: Any, name: str = "") -> list[str]:
         found.append("sets: {test, tuning} (tuning may be 'none')")
     elif sets["tuning"] not in (None, "none") and sets["tuning"] == sets["test"]:
         found.append("sets: the tuning set is the test set (rule R3)")
+    if "stopping" in plan and not found:
+        found += stopping_problems(plan)
     return found
+
+
+def stopping_problems(plan: dict) -> list[str]:
+    """What is wrong with a plan's sequential stopping rule ([] = valid)."""
+    rule = plan.get("stopping")
+    looks = rule.get("looks") if isinstance(rule, dict) else None
+    if not isinstance(rule, dict) or rule.get("rule") not in STOP_RULES or not isinstance(looks, list) or not looks \
+            or not all(isinstance(size, int) and size > 0 for size in looks) or looks != sorted(set(looks)):
+        return [f"stopping: {{rule: one of {STOP_RULES}, looks: increasing positive integers}}"]
+    if looks[-1] != plan["sample"]["n"]:
+        return ["stopping: the last look is the whole sample (sample.n)"]
+    if float(rule.get("confidence_per_look") or 0) < look_confidence(plan) - 1e-9:
+        return [f"stopping: confidence_per_look at least {look_confidence(plan):.4f} (Bonferroni over the looks)"]
+    return []
+
+
+def look_confidence(plan: dict) -> float:
+    """The confidence of each look's interval: the plan's own, split over its looks (no stopping rule: unchanged)."""
+    looks = (plan.get("stopping") or {}).get("looks") or [1]
+    return 1 - (1 - float(plan["analysis"]["confidence"])) / len(looks)
+
+
+def excludes_zero(interval) -> bool:
+    """The stopping rule's test: the interval of a difference lies wholly above or wholly below 0."""
+    low, high = interval
+    return low > 0 or high < 0
 
 
 def load(plan_id: str, folder: Path = PLANS) -> dict:

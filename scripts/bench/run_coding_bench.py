@@ -212,7 +212,9 @@ def run_compare_task(task: Task, work_dir: Path, artifacts: Path, options: RunOp
     before = prepare_task(task, work_dir, options)
     applied, problem = ext.apply_answer(work_dir, answer)
     save_changes_diff(work_dir, artifacts / "changes.diff")
-    grade = grade_any(task, work_dir, before, python, options)
+    # the graded copy is the bench's own (prepared here, the answer applied; the tool's folder is never touched): its
+    # stray files are removed before the hidden tests, as for CarlEgid's rows (equal grading, PC-1.3)
+    grade = grade_any(task, work_dir, before, python, options, clean_stray=True)
     if not applied:
         grade["passed"] = False
         grade["output"] = f"the answer does not apply: {problem}\n" + grade["output"]
@@ -226,6 +228,7 @@ def run_compare_task(task: Task, work_dir: Path, artifacts: Path, options: RunOp
             "target_failures": grade["target_failures"], "regressions": grade["regressions"],
             "changed_files": constraints["changed_files"], "protected_violations": constraints["protected_violations"],
             "out_of_scope": constraints["out_of_scope"], "check_output": grade["output"][-1500:],
+            "stray_files": grade.get("stray_files", []),
             "check_not_run": bool(grade.get("not_run")), "claimed_done": None, "false_done": None,
             "artifacts": str(artifacts.relative_to(RESULTS_DIR)) if artifacts.is_relative_to(RESULTS_DIR) else str(artifacts)}
 
