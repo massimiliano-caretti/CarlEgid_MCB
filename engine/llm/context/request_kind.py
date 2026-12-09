@@ -6,8 +6,9 @@ What the requests of the running turn mostly write (INF-6), told by the agents t
     QUOTE  a turn that rewrites, corrects, translates, summarises or quotes a text the message gives
     CHAT   anything else: new free text
 
-Set in the turn's task (engine/agents/chat/turn_phases/prepare.py), inherited by its child tasks and threads; None
-outside a turn (titles, memory extraction, background jobs). A backend only reads it: today llama-server, whose
+Set in the turn's task (engine/agents/chat/turn_phases/prepare.py), inherited by its child tasks and threads; for a
+/v1 request with tools, CODE (tell_api_request); None otherwise outside a turn (titles, memory extraction,
+background jobs, a /v1 request without tools). A backend only reads it: today llama-server, whose
 prompt-lookup n-gram speculation pays only when the answer repeats the prompt and whose drafters stay on only for the
 kinds where they were measured faster (engine/llm/backends/llamacpp/speculation_kind.py, engine/llm/speeds/
 drafter_gain.py).
@@ -30,3 +31,11 @@ def set_kind(kind: str | None) -> None:
 
 def current() -> str | None:
     return _KIND.get()
+
+
+def tell_api_request(tools: object) -> None:
+    """A request of the compat API (/v1, engine/api/compat) outside a turn: CODE when it carries tools (the coding
+    harnesses: OpenCode, Hermes, pi, Codex through /v1/responses), else not known (the drafter rule then decides on
+    the mean of the kinds measured). A kind already set (a turn's) is kept."""
+    if tools and current() is None:
+        set_kind(CODE)

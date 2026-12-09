@@ -39,6 +39,7 @@ from engine.security.auth.api_keys import (
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id, new_id
 from engine.core.service_views import ChatMemory, ConversationStorage, ModelAccess, PermissionsSandbox, SettingsView
+from engine.llm.context import request_kind
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner, ChatTurnRequest
@@ -500,7 +501,10 @@ async def stream_local_model(services: ModelAccess, model_name: str, messages: l
     """
     Normalised fragments of a local model's answer:
       {"thinking": str} | {"text": str} | {"tool_call": {"name", "arguments"}} | {"done": {...counts...}}
+    With the client's tools (a coding harness: Codex through /v1/responses, a /v1/messages client) the request is of
+    kind CODE for llama-server's drafter choice (request_kind.tell_api_request); without, of no kind.
     """
+    request_kind.tell_api_request(tools)
     async for chunk in services.ollama.chat_stream(model_name, messages, tools=tools or None, think=think, options=options):
         message = chunk.get("message") or {}
         if message.get("thinking"):

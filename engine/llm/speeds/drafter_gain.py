@@ -20,8 +20,9 @@ never changes an answer). data/drafter_gain.json, one entry per model + machine:
     kinds              {kind: {on_tps, off_tps, on_ttft_s, off_ttft_s, tokens}}: decode tokens per second with the
                        drafter and without it, the seconds to the first token (a drafter's cost before it), tokens
 
-A start whose kind is not known (a request outside a turn: the API, a warm-up) keeps the drafter when it gains on the
-mix of the kinds measured (their mean gain), as Strata decides on a mix of code and chat.
+A /v1 request that carries tools (a coding harness) is of kind CODE (request_kind.tell_api_request). A start whose
+kind is not known (a /v1 request without tools, a warm-up) keeps the drafter when it gains on the mix of the kinds
+measured (their mean gain), as Strata decides on a mix of code and chat.
 
 Read by the llama.cpp backend at every server start (llama-server b13043 has no per-request switch: the request
 schema's "speculative.*" fields are compiled out, tools/server/server-schema.cpp "#if 0"), by Settings > Models and,

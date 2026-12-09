@@ -37,6 +37,7 @@ from engine.llm.residency import quiet
 from engine.assistant.scheduler.scheduler_service import SchedulerService
 from engine.assistant.scheduler.task_store import TaskStore
 from engine.app.container import EngineServices, build_services
+from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger("carlegid")
 # The database's write-ahead log is folded back and truncated at start and then once a day
@@ -211,6 +212,20 @@ async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | 
     await step("database", method(services.database, "close"))
 
 
+def engine_calibration_wanted(services: ModelAccess) -> bool:
+    """The "Engine calibration" job: engines.calibration on and either engines.selector on, or llamacpp.draft_rule on
+    with a llamacpp.local_models entry that declares a draft (owner's decision, 2026-12-09: the default n-gram
+    speculation alone never starts a GPU measure; the same test as calibration_drafters.wanted, without its import)."""
+    engines = getattr(services.settings, "engines", None)
+    if not bool(getattr(engines, "calibration", True)):
+        return False
+    if bool(getattr(engines, "selector", False)):
+        return True
+    backend = getattr(services, "llamacpp", None)
+    return bool(getattr(services.settings.llamacpp, "draft_rule", False)) and backend is not None \
+        and bool(backend.explicit_drafts())
+
+
 def register_system_jobs(services: EngineServices) -> None:
     """Maintenance jobs run in the background by the scheduler (the interface shows and translates their names)."""
     from engine.core.features import active as active_features
@@ -245,21 +260,13 @@ def register_system_jobs(services: EngineServices) -> None:
     services.scheduler.add_system_job(mark("Update check"), UPDATE_NOTICE_TICK_S, check_updates_if_due)
 
     def engine_calibration_on() -> bool:
-        engines = getattr(services.settings, "engines", None)
-        if not bool(getattr(engines, "calibration", True)):
-            return False
-        if bool(getattr(engines, "selector", False)):
-            return True
-        # the drafter rule alone (llamacpp.draft_rule): measured only where llama.cpp has a model to speculate for
-        backend = getattr(services, "llamacpp", None)
-        return bool(getattr(services.settings.llamacpp, "draft_rule", False)) and backend is not None \
-            and bool(backend.local_names or backend.enabled_models)
+        return engine_calibration_wanted(services)
 
     async def calibrate_engines() -> None:
         # engines.selector (off by default) + engines.calibration: while the GPU stays free, the engines of the same
-        # weights measured and a faster one proposed (engine/llm/engines/calibration.py); llamacpp.draft_rule: each
-        # llama.cpp model's drafter measured with and without it per kind of turn (calibration_drafters.py); switched
-        # off: returns at once
+        # weights measured and a faster one proposed (engine/llm/engines/calibration.py); llamacpp.draft_rule: the
+        # drafters measured with and without them per kind of turn (calibration_drafters.py; selector off: only a
+        # local model's declared draft); switched off: returns at once
         if not engine_calibration_on():
             return
         from engine.llm.engines.calibration import calibrator_of

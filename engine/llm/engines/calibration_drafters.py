@@ -3,10 +3,16 @@ The drafter calibration (llamacpp.draft_rule, engine/llm/speeds/drafter_gain.py)
 engine calibration's idle rules, GPU lease and watchdog (calibration.py: one job per tick, after the engine groups),
 each llama.cpp model's speculation is measured with and without it on each kind of turn.
 
-What: each llamacpp.local_models entry and each Ollama model opted in for llama.cpp whose start would speculate
-(backend.speculation_of: a draft file such as DFlash2, the model's MTP head, prompt-lookup n-grams), when this machine
-has no measure of THAT drafter on the installed llama-server (another file, n_max or build is measured again), or the
-measure is older than engines.calibration_max_age_days; a failed one is tried again after ERROR_RETRY_S.
+When (wanted(), owner's decision of 2026-12-09): engines.calibration and llamacpp.draft_rule on, and either
+engines.selector on or a llamacpp.local_models entry that declares a draft. The default speculation alone (n-grams on
+an install where the owner switched nothing on) never starts a GPU measure.
+
+What: with the selector on, each llamacpp.local_models entry and each Ollama model opted in for llama.cpp whose start
+would speculate (backend.speculation_of: a draft file such as DFlash2, the model's MTP head, prompt-lookup n-grams);
+with it off, only the local models with a declared draft, and only when this build runs it (not the n-grams that
+replace a draft it does not list). Measured when this machine has no measure of THAT drafter on the installed
+llama-server (another file, n_max or build is measured again), or the measure is older than
+engines.calibration_max_age_days; a failed one is tried again after ERROR_RETRY_S.
 
 How (measure): CarlEgid's own Ollama models unloaded (another program's model on the GPU: GpuTaken, nothing is
 measured and the calibration waits), CarlEgid's idle llama-server stopped; then the model started WITHOUT its
@@ -99,6 +105,22 @@ PROMPTS = {
 KIND_ORDER = (request_kind.QUOTE, request_kind.EDIT, request_kind.CODE, request_kind.CHAT)
 
 
+def wanted(settings: Any, backend: Any) -> bool:
+    """Whether the drafter measures may run (see the module docstring); also the engine's system job's test
+    (engine/app/main.py)."""
+    engines = getattr(settings, "engines", None)
+    if backend is None or not bool(getattr(engines, "calibration", True)):
+        return False
+    if not bool(getattr(getattr(settings, "llamacpp", None), "draft_rule", False)):
+        return False
+    explicit = getattr(backend, "explicit_drafts", None)
+    return bool(getattr(engines, "selector", False)) or bool(callable(explicit) and explicit())
+
+
+def _selector_on(settings: Any) -> bool:
+    return bool(getattr(getattr(settings, "engines", None), "selector", False))
+
+
 @dataclass(frozen=True)
 class Job:
     model: str
@@ -120,10 +142,9 @@ class DrafterCalibration:
 
     @property
     def on(self) -> bool:
-        """engines.calibration and llamacpp.draft_rule on, and a llama.cpp backend to measure with."""
-        settings = self._services.settings
-        return bool(getattr(getattr(settings, "engines", None), "calibration", True)) \
-            and bool(getattr(getattr(settings, "llamacpp", None), "draft_rule", False)) and self._backend is not None
+        """wanted(): engines.calibration and llamacpp.draft_rule on, a llama.cpp backend to measure with, and the
+        selector on or a local model with a declared draft."""
+        return wanted(self._services.settings, self._backend)
 
     def build(self) -> str:
         """The llama-server measured: another build is measured again (as calibration_driver.EngineDriver.build)."""
@@ -151,13 +172,15 @@ class DrafterCalibration:
             return self._plan[2]
         from engine.llm.backends.llamacpp.speculation_kind import mode_of
 
-        build, jobs = self.build(), []
-        for model in backend.drafter_candidates():
+        build, jobs, explicit_only = self.build(), [], not _selector_on(self._services.settings)
+        for model in backend.drafter_candidates(explicit_only=explicit_only):
             try:
                 args = await backend.speculation_of(model)
             except Exception as exc:                 # one model not readable: the others still measured
                 logger.debug("Drafter calibration: %s not looked at: %s", model, exc)
                 continue
+            if explicit_only and not mode_of(args).startswith("draft"):
+                continue                             # its declared draft not run by this build: n-grams, not measured
             drafter = drafter_gain.drafter_key(args) if args else ""
             if args and self._stale(self.store.get(model, machine), drafter, build, now):
                 jobs.append(Job(model, drafter, mode_of(args)))
@@ -255,4 +278,4 @@ class DrafterCalibration:
         return {"tokens": tokens, "seconds": nanos / 1e9, "ttft_s": int(final.get("prompt_eval_duration") or 0) / 1e9}
 
 
-__all__ = ["DrafterCalibration", "Job", "KIND_ORDER", "LABEL", "PROMPTS"]
+__all__ = ["DrafterCalibration", "Job", "KIND_ORDER", "LABEL", "PROMPTS", "wanted"]

@@ -128,8 +128,9 @@ class LlamaCppSettings:
     # never changed and no restart happens for it (speculation_kind.py). false = as before (speculative alone)
     speculation_per_turn: bool = False
     # The drafter rule (Strata's, engine/llm/speeds/drafter_gain.py): while the GPU is free, the engine calibration
-    # (engines.calibration, its idle rules and GPU lease) measures each llama.cpp model's speculation (a draft file
-    # such as DFlash2, its MTP head, n-grams) with and without it on chat, code, code-edit and quoting turns; a start
+    # (engines.calibration, its idle rules and GPU lease; with engines.selector off only for a local model that declares
+    # a draft) measures a llama.cpp model's speculation (a draft file such as DFlash2, its MTP head, n-grams) with and
+    # without it on chat, code, code-edit and quoting turns (a /v1 request with tools counts as code); a start
     # keeps it only for the kinds where it was at least draft_min_gain faster in generated tokens/s, and does not load
     # it when it loses on every kind (its VRAM goes to the experts). Not measured yet = as configured. false = as before
     draft_rule: bool = True

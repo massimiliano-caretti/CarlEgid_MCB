@@ -143,8 +143,16 @@ class SpeculationKindMixin:
                 "running": getattr(server, "speculation", None) if server is not None else None,
                 "chosen_by": getattr(server, "speculation_kind", None) if server is not None else None}
 
-    def drafter_candidates(self) -> list[str]:
-        """The models the drafter calibration looks at: every local model, then the opted-in Ollama models."""
+    def explicit_drafts(self) -> list[str]:
+        """The local models whose llamacpp.local_models entry declares a draft (draft: {type, path}): with
+        engines.selector off, the only ones the drafter calibration measures (owner's decision, 2026-12-09)."""
+        return [local.name for local in self._local_models.values() if local.draft_type]
+
+    def drafter_candidates(self, explicit_only: bool = False) -> list[str]:
+        """The models the drafter calibration looks at: every local model, then the opted-in Ollama models;
+        explicit_only: only the local models with a declared draft (the default n-grams alone are never measured)."""
+        if explicit_only:
+            return self.explicit_drafts()
         return list(dict.fromkeys([*self._local_models, *sorted(self.enabled_models)]))
 
     async def speculation_of(self, model: str) -> list[str]:

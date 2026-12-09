@@ -104,18 +104,21 @@ llamacpp:
 
 **The drafter rule** (`llamacpp.draft_rule`, on by default; `llamacpp.draft_min_gain`, default `0.10`): a drafter
 (a draft file, an MTP head or n-grams) stays on only for the kinds of request where a measurement on this computer
-shows it at least 10% faster. The kinds are chat and free text, code, code edit and quoting a long context. While
-the GPU is free, the engine calibration (the same idle rules and lease as `engines.calibration`, which must stay on)
-starts the model once without and once with its drafter, sends two prompts of each kind (256 tokens, temperature 0)
-and keeps the tokens per second in `data/drafter_gain.json`, per model and computer; a new drafter file, other
-speculation settings or a new llama.cpp build are measured again. The b13043 server cannot switch a drafter on or off
-per request (the per-request fields are compiled out), so the choice is made when llama-server starts, by the kind
-of the turn that starts it; a running server is never restarted for it. A request with no kind (the `/v1` API, the
-warm-up) uses the mean of the measured gains. A drafter below the threshold for every kind is not loaded at all; a
-model not yet measured runs its drafter as configured. Only this on / off is automatic: changing the model or the
-engine stays a proposal for the owner. Settings > Models (llama.cpp) shows, for each local model, its drafter, the
-gain measured per kind, whether it is on for that kind and when it was measured; `GET /api/llamacpp` gives the same
-numbers in `drafters` and in each `local_models[].drafter`.
+shows it at least 10% faster. The kinds are chat and free text, code, code edit and quoting a long context. The
+measure runs only where the owner asked for it: with `engines.selector` on, or for a local model whose entry
+declares a `draft` (with the selector off, only that draft is measured; the default n-gram speculation alone never
+starts a GPU measure). While the GPU is free, the engine calibration (the same idle rules and lease as
+`engines.calibration`, which must stay on) starts the model once without and once with its drafter, sends two prompts
+of each kind (256 tokens, temperature 0) and keeps the tokens per second in `data/drafter_gain.json`, per model and
+computer; a new drafter file, other speculation settings or a new llama.cpp build are measured again. The b13043
+server cannot switch a drafter on or off per request (the per-request fields are compiled out), so the choice is made
+when llama-server starts, by the kind of the request that starts it; a running server is never restarted for it. A
+`/v1` request that carries tools (the coding harnesses: OpenCode, Hermes, pi, Codex through `/v1/responses`) counts
+as code; one without tools, or the warm-up, has no kind and uses the mean of the measured gains. A drafter below the
+threshold for every kind is not loaded at all; a model not yet measured runs its drafter as configured. Only this
+on / off is automatic: changing the model or the engine stays a proposal for the owner. Settings > Models (llama.cpp)
+shows, for each local model, its drafter, the gain measured per kind, whether it is on for that kind and when it was
+measured; `GET /api/llamacpp` gives the same numbers in `drafters` and in each `local_models[].drafter`.
 
 ## What leaves this computer
 

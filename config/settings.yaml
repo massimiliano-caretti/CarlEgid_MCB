@@ -330,8 +330,10 @@ llamacpp:                              # OPTIONAL accelerated backend for MoE mo
                                        # (chat, code, code edit, long quote) where a measure on this computer shows it
                                        # at least draft_min_gain faster; not loaded when below it for every kind;
                                        # measured by the engine calibration while the GPU is free (engines.calibration
-                                       # on), kept in data/drafter_gain.json. Chosen at the server's start (b13043 has
-                                       # no per-request switch), never a restart for it. false = as configured
+                                       # on; only with engines.selector on or for a local model that declares a draft:
+                                       # the default n-grams alone are never measured), kept in data/drafter_gain.json.
+                                       # Chosen at the server's start (b13043 has no per-request switch), never a
+                                       # restart for it; a /v1 request with tools counts as code. false = as configured
   draft_min_gain: 0.10                 # the gain a drafter needs for a kind (0.10 = 10% more tokens per second)
   local_models: {}                     # plain GGUF models served WITHOUT Ollama, one llama-server for all their names:
                                        # <name>: {gguf: path, adapters: {key: lora.gguf}, default_adapter: key,

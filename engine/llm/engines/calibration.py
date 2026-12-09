@@ -13,7 +13,8 @@ plain note (identity.pack_note): its answers differ, so a faster measure is a ch
 
 When (tick(), the system job "Engine calibration" of engine/app/main.py every ENGINE_CALIBRATION_TICK_S):
   - the selector and engines.calibration on (off: the job returns before importing this module), or
-    engines.calibration and llamacpp.draft_rule on for the drafters alone;
+    engines.calibration and llamacpp.draft_rule on with a local model that declares a draft, for the drafters
+    alone (calibration_drafters.wanted: the default n-grams never start a measure);
   - the GPU free for engines.calibration_idle_s in a row: no benchmark (quiet mode), CarlEgid idle (no turn for the
     residency's idle time), no generation, no other background GPU job, no model request, no scheduled task, and
     then, before a run, no other program on the GPU (nvidia-smi: FOREIGN_MB, BUSY_UTILISATION) and no other

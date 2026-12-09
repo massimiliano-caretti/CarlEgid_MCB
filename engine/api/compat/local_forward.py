@@ -11,6 +11,9 @@ demand and held for the request (idle stop, VRAM yield and the GPU lock as for C
 
 The legacy /v1/completions (UNS-21, completions.py) goes the same way with path="/v1/completions": its prompt sizes
 the server's context.
+
+A request with tools (a coding harness) counts as kind CODE for the drafter rule when it starts the server
+(engine/llm/context/request_kind.py tell_api_request); one without tools stays of no kind (the mean of the kinds).
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from engine.core.platform.http_client import make_client
 from engine.core.service_views import ModelAccess
 from engine.llm.backends.llamacpp.common import BackendUnavailable
+from engine.llm.context import request_kind
 
 IMAGE_PARTS = {"image_url", "input_image", "image"}
 
@@ -81,6 +85,7 @@ async def forward_to_local(body: dict, services: ModelAccess, path: str = "/v1/c
     backend = services.llamacpp
     model, request = str(body["model"]), _request(body)
     timeout = httpx.Timeout(float(getattr(services.settings.llamacpp, "request_timeout_s", 900) or 900), connect=10)
+    request_kind.tell_api_request(request[1])         # with tools: a coding harness, CODE for the drafter choice
     if not body.get("stream"):
         try:
             async with backend.local_session(model, *request) as (base_url, fields):
@@ -98,6 +103,7 @@ async def forward_to_local(body: dict, services: ModelAccess, path: str = "/v1/c
             return _error(response.text, response.status_code or 502)
 
     async def relay():
+        request_kind.tell_api_request(request[1])     # the stream runs in the response's task: told there too
         try:
             async with backend.local_session(model, *request) as (base_url, fields):
                 async with make_client("stream", timeout=timeout) as client:

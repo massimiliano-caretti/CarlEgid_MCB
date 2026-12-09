@@ -1,7 +1,8 @@
 """
 The drafter calibration (engine/llm/engines/calibration_drafters.py, the drafter rule's measures) with a fake
-llama.cpp backend: no GPU, no server, no model. With the selector off it still runs for the drafters (llamacpp.
-draft_rule); it waits for the GPU to stay free like the engine calibration; it starts the model without and with its
+llama.cpp backend: no GPU, no server, no model. With the selector off it still runs for a local model's declared draft
+(llamacpp.draft_rule), never for the default n-grams alone (nothing switched on: no job, engine/app/main.py); it
+waits for the GPU to stay free like the engine calibration; it starts the model without and with its
 drafter (force_draft), sends each kind's prompts, keeps the tokens per second per kind in data/drafter_gain.json and
 gives the rule back (force None, the server stopped); a fresh measure is not taken again, another drafter or build
 is; another program's model on Ollama stops it with no result; a start that ran without the drafter is an error kept.
@@ -17,7 +18,7 @@ import pytest
 from engine.core.settings.models import EnginesSettings
 from engine.llm.context import request_kind
 from engine.llm.engines.calibration import Calibrator
-from engine.llm.engines.calibration_drafters import KIND_ORDER, NUM_PREDICT, PROMPTS, DrafterCalibration, Job
+from engine.llm.engines.calibration_drafters import KIND_ORDER, NUM_PREDICT, PROMPTS, DrafterCalibration, Job, wanted
 from engine.llm.residency.gpu_coordinator import GpuCoordinator
 from engine.llm.speeds import drafter_gain
 from engine.llm.speeds.store import machine_key
@@ -55,11 +56,17 @@ class DraftLlama:
     def binary(self):
         return str(self.binary_path)
 
-    def drafter_candidates(self):
-        return ["inkling"]
+    declared = True                                      # its llamacpp.local_models entry declares the draft
+    ngram_model = "qwen3.6:35b"                          # an opted-in Ollama model: the default n-grams only
+
+    def explicit_drafts(self):
+        return ["inkling"] if self.declared else []
+
+    def drafter_candidates(self, explicit_only=False):
+        return self.explicit_drafts() if explicit_only else ["inkling", self.ngram_model]
 
     async def speculation_of(self, model):
-        return list(self.args)
+        return ["--spec-type", "ngram-mod"] if model == self.ngram_model else list(self.args)
 
     def force_draft(self, model, on):
         self.calls.append(("force", model, on))
@@ -140,6 +147,33 @@ def test_the_selector_off_still_measures_the_drafters_and_off_means_off(world):
     assert tick(world) == "off"
     world.services.settings.llamacpp.draft_rule, world.services.settings.engines.calibration = True, False
     assert tick(world) == "off" and world.backend.calls == []
+
+
+def test_nothing_switched_on_never_measures_the_default_ngrams(world):
+    """Owner's decision (2026-12-09): with the selector off, only a local model's declared draft starts a measure."""
+    from engine.app.main import engine_calibration_wanted
+
+    settings, backend = world.services.settings, world.backend
+    assert wanted(settings, backend) and engine_calibration_wanted(world.services)
+    backend.declared = False                             # local models and opted-in models, none with a draft
+    assert not wanted(settings, backend) and not engine_calibration_wanted(world.services)
+    world.clock.now += 10_000
+    assert tick(world) == "off" and backend.calls == []
+    settings.engines.selector = True                     # the owner switched the selector on: the job runs
+    assert wanted(settings, backend) and engine_calibration_wanted(world.services)
+    settings.engines.calibration = False
+    assert not wanted(settings, backend) and not engine_calibration_wanted(world.services)
+    assert not wanted(settings, None)
+
+
+def test_selector_off_measures_only_the_declared_draft_this_build_runs(world):
+    jobs = asyncio.run(world.calibrator.drafters.pending(world.machine, fresh=True))
+    assert [(job.model, job.mode) for job in jobs] == [("inkling", "draft-dflash2")]    # not the n-gram model
+    world.backend.args = ["--spec-type", "ngram-mod"]    # its draft not listed by this build: n-grams instead
+    assert asyncio.run(world.calibrator.drafters.pending(world.machine, fresh=True)) == []
+    world.services.settings.engines.selector = True      # selector on: every model's speculation
+    jobs = asyncio.run(world.calibrator.drafters.pending(world.machine, fresh=True))
+    assert [(job.model, job.mode) for job in jobs] == [("inkling", "ngram-mod"), ("qwen3.6:35b", "ngram-mod")]
 
 
 def test_it_measures_without_then_with_the_drafter_and_gives_the_rule_back(world):

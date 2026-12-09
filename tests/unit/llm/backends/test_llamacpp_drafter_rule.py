@@ -313,3 +313,15 @@ def test_the_status_shows_each_local_model_s_drafter(tmp_path, drafter):
     shown = engine.drafter_status(parse_help(B13043_HELP))["models"]["inkling"]
     assert shown["reason"] == "" and shown["mode"] == "draft-dflash2" and shown["kinds"] == {}
     assert os.path.basename(shown["file"]) == drafter.name
+
+
+def test_only_a_declared_draft_is_measured_with_the_selector_off(tmp_path, drafter):
+    model = tmp_path / "Inkling-2-Mini.gguf"
+    model.write_bytes(b"GGUF")
+    engine = backend(tmp_path, models=["qwen3.6:35b"], local_models={         # an opted-in Ollama model: n-grams
+        "inkling": {"gguf": str(model), "draft": {"type": "dflash2", "path": str(drafter)}},
+        "plain": {"gguf": str(model)}, "kept": {"gguf": str(model), "draft": {"type": "none", "path": str(drafter)}}})
+    assert engine.explicit_drafts() == ["inkling"]
+    assert engine.drafter_candidates(explicit_only=True) == ["inkling"]
+    assert engine.drafter_candidates() == ["inkling", "plain", "kept", "qwen3.6:35b"]
+    assert backend(tmp_path / "none", local_models={"plain": {"gguf": str(model)}}).explicit_drafts() == []
