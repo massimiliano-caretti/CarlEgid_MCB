@@ -69,6 +69,11 @@ class BackgroundLease:
         else:
             self._yielded.set()
 
+    @property
+    def holds_vram(self) -> bool:
+        """The holder's job has the VRAM now (False: paused, or not started yet)."""
+        return not self._yielded.is_set()
+
     def resume(self) -> None:
         """The holder takes the GPU again: the next preemption asks anew."""
         self.reason = ""
@@ -130,6 +135,14 @@ class GpuCoordinator:
     def background_holders(self) -> list[str]:
         """The background GPU jobs holding a preemptible lease (paused or not)."""
         return sorted(self._leases)
+
+    def state(self) -> dict:
+        """Who holds the GPU now, read from memory (`carlegid monitor`): the language-model requests in progress, a
+        generation running or waiting, every background lease (holding the VRAM or paused, asked to pause)."""
+        return {"requests": self._shared_users, "generation_running": self._exclusive_active,
+                "generations_waiting": self._exclusive_waiting,
+                "background": [{"holder": lease.holder, "holding": lease.holds_vram, "asked_to_pause": lease.requested,
+                                "reason": lease.reason} for lease in self._leases.values()]}
 
     def leased_devices(self) -> frozenset[int] | None:
         """The GPUs the background jobs use; None when one of them does not say (then it may use every GPU)."""

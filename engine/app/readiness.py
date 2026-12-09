@@ -97,23 +97,26 @@ class Readiness:
             if self._stale(name):
                 self._probe_task(name, probe)
 
-    async def probe(self, services: EngineReadiness) -> dict[str, bool | None]:
-        """Every backend's answer, from the cache or a fresh probe waited at most PROBE_TIMEOUT_S (None = slow)."""
+    async def probe(self, services: EngineReadiness, wait: bool = True) -> dict[str, bool | None]:
+        """Every backend's answer, from the cache or a fresh probe waited at most PROBE_TIMEOUT_S (None = slow).
+        wait=False (`carlegid monitor`, polled): a stale answer is used while its fresh probe runs in the background;
+        only a backend never probed yet is waited for."""
         tasks = {name: self._probe_task(name, probe) for name, probe in _probes(services).items() if self._stale(name)}
-        if tasks:
-            await asyncio.wait(tasks.values(), timeout=PROBE_TIMEOUT_S)
+        waited = {name: task for name, task in tasks.items() if wait or name not in self._results}
+        if waited:
+            await asyncio.wait(waited.values(), timeout=PROBE_TIMEOUT_S)
         results: dict[str, bool | None] = {}
         for name in _probes(services):
             task = tasks.get(name)
-            if task is None:
+            if task is None or (name not in waited and not task.done()):
                 results[name] = self.cached(name)
             else:
                 results[name] = task.result() if task.done() and not task.cancelled() else None
         return results
 
     # ---------------------------------------------------------------- report
-    async def report(self, services: EngineReadiness) -> dict:
-        probed = await self.probe(services)
+    async def report(self, services: EngineReadiness, wait: bool = True) -> dict:
+        probed = await self.probe(services, wait)
         components = {
             "ollama": _backend(probed["ollama"], required=True),
             "models": self._models(services),

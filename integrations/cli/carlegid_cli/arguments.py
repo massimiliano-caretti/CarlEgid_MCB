@@ -37,8 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
                                             "confirmed high finding.")
     parser.add_argument("--version", action="version", version=f"carlegid {__version__}")
     commands = parser.add_subparsers(dest="command",
-                                     metavar="{ask,chat,run,review,doctor,acp,mcp-serve,start,stop,open,status,login,logout,train,export,"
-                                            "list-checkpoints}")
+                                     metavar="{ask,chat,run,review,doctor,monitor,acp,mcp-serve,start,stop,open,status,"
+                                            "login,logout,train,export,list-checkpoints}")
     ask = commands.add_parser("ask", parents=[common], help="one question, answer on stdout",
                               description='One question. Use "-" to attach stdin: cat log | carlegid ask - "explain"')
     ask.add_argument("prompt", nargs="*", help='the question ("-" first = read stdin as context)')
@@ -70,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--json", action="store_true", help="print the raw report as JSON")
     doctor.add_argument("--bundle", metavar="FILE", help="save the support bundle (secrets redacted) to FILE")
     doctor.add_argument("--lang", metavar="CODE", help="language of the check texts (e.g. it)")
+    from carlegid_cli.monitor import add_parser as add_monitor_parser
+    add_monitor_parser(commands)                   # the live monitor (carlegid_cli/monitor.py)
     acp = commands.add_parser("acp", help="Agent Client Protocol server on stdio (Zed, JetBrains, Neovim, Emacs)",
                               description="Runs CarlEgid as an ACP agent: the editor starts `carlegid acp` and talks "
                                           "JSON-RPC on stdin/stdout. Permission requests are answered in the editor.")

@@ -2973,6 +2973,23 @@ export type LearnedSkill = {
   [key: string]: any;
 };
 
+/** GET /api/system/monitor (engine/maintenance/live_monitor.py snapshot), read by `carlegid monitor`: None = a part that could not be read (shown as unknown). */
+export type LiveMonitor = {
+  calibration: Record<string, any> | null;
+  gpu: Record<string, any>;
+  jobs: Array<Record<string, any>> | null;
+  machine: Record<string, any> | null;
+  ollama: string;
+  processes: Record<string, any> | null;
+  ready: Record<string, any> | null;
+  requests: Record<string, any> | null;
+  time: number;
+  turns: Record<string, any> | null;
+  uptime_s: number | null;
+  version: string;
+  [key: string]: any;
+};
+
 /** GET /api/llamacpp (engine/llm/backends/llamacpp/detection.py status). */
 export type LlamaCppStatus = {
   binary: string | null;
@@ -4420,6 +4437,13 @@ export type QuietState = {
 
 export type ReadBody = {
   ids?: Array<string> | null;
+  [key: string]: any;
+};
+
+/** GET /api/ready (engine/app/readiness.py): the overall state and each component's {state, reason, required}; the same body with HTTP 503 while starting or when a required component failed. */
+export type ReadyReport = {
+  components: Record<string, any>;
+  status: string;
   [key: string]: any;
 };
 

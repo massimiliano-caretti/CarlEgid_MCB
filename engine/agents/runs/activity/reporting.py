@@ -71,10 +71,11 @@ def chunk(message: dict) -> None:
 
 
 def step_end(eval_count: int, prompt_eval_count: int, eval_seconds: float, num_ctx: int | None,
-             main: bool = True) -> None:
+             main: bool = True, prompt_read: int | None = None, prompt_seconds: float = 0.0) -> None:
+    """prompt_read: the prompt tokens really read (prefill_cache.py), in prompt_seconds: the reading speed."""
     tracker = current()
     if tracker is not None:
-        tracker.step_end(eval_count, prompt_eval_count, eval_seconds, num_ctx, main)
+        tracker.step_end(eval_count, prompt_eval_count, eval_seconds, num_ctx, main, prompt_read, prompt_seconds)
 
 
 def loaded_context(ollama: Any, model: str) -> int:

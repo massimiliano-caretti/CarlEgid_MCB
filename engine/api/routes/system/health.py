@@ -9,6 +9,10 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
                                              page) carries no Origin to refuse, a POST does (engine/security/auth/access_policy.py)
     GET  /api/system/doctor/bundle           support bundle (checks + operations + settings), secrets redacted, as a download
     GET  /api/system/operations              models loaded, GPU, users, turns, jobs, automations, MCP, backups, errors
+    GET  /api/system/monitor?requests=N      `carlegid monitor`: one cheap snapshot of now (GPU and who holds it,
+                                             CPU / RAM, the running turns with their live speeds, the last turns,
+                                             the newest N /v1 requests, the jobs), memory and shared caches only
+                                             (engine/maintenance/live_monitor.py)
     GET  /api/system/performance             the engine's own time: chat-turn phase durations (p50 / p90 / max) and
                                              the event-loop stalls with their blocking code (engine/core/perf), and
                                              the cost to an accepted change (engine/agents/runs/solution_cost.py)
@@ -25,16 +29,17 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from engine.api.contracts.owner_tools import ClientConfigProbe, ClientConfigs, ModelCatalogue, OperationsView, Released
+from engine.api.contracts.owner_tools import (ClientConfigProbe, ClientConfigs, LiveMonitor, ModelCatalogue,
+                                              OperationsView, Released)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts.system import DoctorReport
 from engine.api.contracts import typed
-from engine.core.service_views import EngineHealth, IdleComponents, ModelAccess, SettingsView
+from engine.core.service_views import EngineHealth, EngineReadiness, IdleComponents, ModelAccess, SettingsView
 
 router = APIRouter(prefix="/api/system", tags=["health"], dependencies=[Depends(require_owner)])
 
@@ -82,6 +87,22 @@ async def operations(request: Request, services: EngineHealth = Depends(get_serv
     from engine.maintenance.doctor import operations_view
 
     return await operations_view(services, _runner(request))
+
+
+@router.get("/monitor", **typed(LiveMonitor))
+async def live_monitor(request: Request, requests: int = Query(10, ge=0, le=100),
+                       services: EngineReadiness = Depends(get_services)):
+    """Read only, polled by `carlegid monitor` every few seconds: nothing in it waits for a model or a slow probe."""
+    from engine.api.compat import monitor
+    from engine.maintenance.live_monitor import snapshot
+    from engine.maintenance.machine_sample import MachineSampler
+
+    state = request.app.state
+    sampler = getattr(state, "machine_sampler", None)
+    if sampler is None:                              # one per application: the monitors share its readings
+        sampler = state.machine_sampler = MachineSampler()
+    log = getattr(state, "v1_monitor", None) or monitor.request_log()
+    return await snapshot(services, _runner(request), log.recent(requests), sampler)
 
 
 @router.get("/agent-capabilities")

@@ -39,6 +39,7 @@ carlegid ask "Which files in ~/project changed today?"
 | start / stop / open / status | `carlegid start \| stop \| open \| status`, or `python -m engine.launch start \| stop \| open \| status` |
 | stop every running chat turn, keep CarlEgid running | `scripts/launch/stop_chats.sh` |
 | health checks (no model used) | `carlegid doctor`, or Settings > Health in the interface |
+| live view of GPU, CPU / RAM, the running turn's speed, API requests, jobs | `carlegid monitor` (`--once`, `--json`; [docs/CLIENTS.md](../CLIENTS.md)) |
 | liveness / readiness | `GET /api/health`, `GET /api/ready` |
 | logs | `data/logs/engine.log`, `data/logs/interface.log` |
 | stack of every thread of a stuck engine | `kill -USR1 $(cat data/run/engine.pid)` |
