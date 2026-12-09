@@ -1,0 +1,82 @@
+# PC-1.3 of docs/PLAN_PREFERRED_CHOICE.md (owner, 2026-12-09) = CA-0 reduced (approved 2026-12-01): CarlEgid against
+# OpenHands Agent Canvas 1.46.0 on the coding suite v2, one run per task, the same model through the same Ollama on
+# the same 8 GB GPU. WRITTEN 2026-12-09, BEFORE any task of either system was run under it.
+# Harness: scripts/bench/coding_vs_openhands.py (OpenHands' side: scripts/bench/openhands_runs.py and
+# scripts/bench/ollama_openai_proxy.py; grading: scripts/bench/run_coding_bench.py, --compare-tool for OpenHands).
+# Caveat stated before the run: bench/suite_v2 tuned CarlEgid's harness during development (l3-coding.yaml calls it
+# the regression set, never the test set), so a gain here is a gain on CarlEgid's own development set; the held-out
+# comparison is PC-1.5 (SWE-bench Verified subset, not approved yet).
+id: ca0-reduced
+item: PC-1.3 (docs/PLAN_PREFERRED_CHOICE.md; CA-0 of TODO_LIST, reduced to one run per task)
+fixed_at: "2026-12-09T08:10:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same tasks and the same time budget per
+  task, CarlEgid resolves more coding tasks of suite v2 than OpenHands Agent Canvas 1.46.0 run at its defaults.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # CarlEgid only: says done, hidden checks fail (OpenHands: not measured)
+conditions: [carlegid, openhands]
+baseline: openhands
+sample:
+  n: 28
+  rationale: >-
+    every v2 task whose toolchain is installed on this machine, where the hidden checks run (28 of 32: the two Go
+    and the two TypeScript tasks need go / tsc, absent here), paired by task, one run each. McNemar with 28 pairs
+    detects only a large gap (about 30 points with 30 % discordant pairs at power 0.8): a smaller difference is
+    reported with its interval as inconclusive, never as a win.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [10, 19, 28]
+  confidence_per_look: 0.9834        # >= 1 - 0.05 / 3 (Bonferroni over the three looks)
+  task_order: [19_js_double_discount, 17_monorepo_geo_units, 11_failing_test_slug, 22_api_pagination,
+               30_java_bank_transfer, 07_rename_customer_client, 06_shapes_refactor, 12_failing_test_recurrence,
+               15_perf_dedup, 10_utcnow_migration, 27_rust_roman, 13_write_tests_ledger, 20_js_emitter_once_off,
+               16_perf_moving_median, 28_rust_word_freq, 02_report_dates, 14_write_tests_js_validators,
+               03_inventory_reservations, 18_monorepo_js_money, 29_java_intervals, 05_agenda_tags,
+               23_optparse_to_argparse, 08_split_utils_module, 09_config_ini_to_toml, 24_price_cache_ttl,
+               01_invoice_rounding, 04_library_late_fees, 21_c_ringbuffer]   # sorted ids, random.Random(42).shuffle
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on every task run so far, at the look confidence. The tasks run block by block up to
+    each look (inside a block in id order); the arm that runs first alternates per block (CarlEgid first in blocks
+    1 and 3). The run stops when the interval excludes 0, or after the last look.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 (28 runnable tasks of 32; prompts in English and Italian; hidden tests outside the working copy)"
+  tuning: "bench/suite_v2 (the same set, see the caveat at the top)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget: "the task's time_budget_s (task.yaml) for both, one attempt, no retries; at the budget CarlEgid's turn is
+    stopped by the bench and OpenHands' conversation is paused; what the working copy holds then is graded"
+  carlegid_setup: >-
+    a staging copy of this commit (scripts/dev/staging.py: ports 8783-8785, an empty data folder, outward services
+    off, the live settings.local.yaml read as its local configuration) with agent.escalation off and qwen3.5:9b as
+    router agent / conversation model, coder specialist and title model (one model, no hand-over to a bigger one);
+    run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full, effort normal, memory frozen, the
+    engine's other settings at their defaults
+  openhands_setup: >-
+    ghcr.io/openhands/agent-canvas:1.46.0 (agent server 1.64.1), published on 127.0.0.1 only, critic off (its
+    default), confirmation never, its default agent, tools, condenser and max_iterations; LLM openai/qwen3.5:9b with
+    every LLM setting at its default (reasoning_effort high, temperature unset), through
+    scripts/bench/ollama_openai_proxy.py on Docker's bridge gateway (Ollama here listens on 127.0.0.1 only and its
+    OpenAI endpoint cannot set the context): reasoning_effort becomes Ollama's think, num_ctx 32,768 doubled when a
+    prompt needs more (at most 131,072), never shrinking inside a task; one conversation per task on a fresh working
+    copy made by the bench's prepare_workdir, mounted at /projects/<id>; the container's own toolchains (python3,
+    node, gcc, make; no cmake, cargo or java: it cannot build or test 5 of the 28 tasks itself)
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints (protected files, allowed globs) and regression tests, the same
+    for both; OpenHands' answers through --compare-tool (its working copy, its .openhands folders removed as the
+    bench ignores CarlEgid's .carlegid folder); in both the graded copy is the bench's own, so the stray files of
+    bench_hygiene (*.bak, *_backup.py, test_current.js...) are listed and removed before the hidden tests
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET; the bench pauses between tasks while one is); an idle resident of another application (about
+    0.6 GB) is accepted (--allow-busy-gpu) and recorded
