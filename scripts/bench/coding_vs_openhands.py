@@ -3,6 +3,7 @@ PC-1.3 (eval/plans/ca0-reduced.yaml, CA-0 reduced): CarlEgid against OpenHands A
 suite v2, the same model (qwen3.5:9b, the same Ollama), the same GPU, the same time budget per task, one run each.
 
     python scripts/bench/coding_vs_openhands.py --run RUN --root DIR --key-file KEY [--gpu-lock F] [--staging-lock F]
+    python scripts/bench/coding_vs_openhands.py --plan ca0-1h --run RUN ...   (about one hour: 4 tasks, 420 s each)
     python scripts/bench/coding_vs_openhands.py --smoke TASK --budget-s 240 --root DIR --key-file KEY ...
 
 Run it from a clean clone of the commit to measure (the ledger records that clone's commit, and the staging engine and
@@ -328,7 +329,11 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     root, run = args.root, args.run
     projects, meta_dir = root / "openhands" / "projects", root / "openhands" / "openhands_meta"
     plan_blocks = [[args.smoke]] if args.smoke else blocks(plan)
-    state = State(root / "state.json", plan=PLAN_ID, run=run, smoke=bool(args.smoke), blocks=plan_blocks)
+    plan_id = plan["id"]
+    # the task budget: --budget-s (smoke), else the plan's frozen.budget_s (the same cap for both arms), else each
+    # task's own time_budget_s
+    budget = args.budget_s or plan["frozen"].get("budget_s")
+    state = State(root / "state.json", plan=plan_id, run=run, smoke=bool(args.smoke), blocks=plan_blocks)
     chats = staging.LiveChats()
     state.update(phase="waiting for a quiet live CarlEgid")
     if not chats.wait_free(MAX_WAIT_S, log):
@@ -352,8 +357,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
             label = f"{run}-{arm}"
             if arm == "carlegid":
                 command = bench_command(block, arm, label, services.engine, root, projects)
-                if args.budget_s:
-                    command += ["--timeout", str(args.budget_s)]
+                if budget:
+                    command += ["--timeout", str(budget)]
                 log(f"bench {label}: {' '.join(command[2:])}")
                 code = staging.run_bench(command, ROOT, services.env, chats, MAX_WAIT_S, root / "carlegid.log", log)
                 if code != 0:
@@ -365,7 +370,7 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
 
                 tasks = load_tasks("v2", block)
                 oh.run_tasks(tasks, api=api, projects=projects, meta_dir=meta_dir, model=MODEL, llm_base=llm_base,
-                             container=CONTAINER, before_task=ready, log=log, budget_s=args.budget_s)
+                             container=CONTAINER, before_task=ready, log=log, budget_s=budget)
                 command = bench_command(block, arm, label, "", root, projects)
                 with (root / "grading.log").open("a", encoding="utf-8") as out:
                     graded = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
@@ -395,15 +400,16 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     results = {**summary, "rows": {arm: {task: {key: row.get(key) for key in (*ROW_KEYS, "tokens") if key in row}
                                          for task, row in rows[arm].items()} for arm in ARMS}}
     models = {MODEL: plan["frozen"]["digests"]["model"], IMAGE: plan["frozen"]["openhands_image"]}
-    origin = ledger.record(PLAN_ID, run, results, summary, models)
-    log(f"recorded {PLAN_ID}/{run} at commit {origin['commit']}: {json.dumps(summary['thresholds_met'])}")
-    state.update(phase="recorded", result=str(ledger.PUBLIC / PLAN_ID / f"{run}.json"), commit=origin["commit"])
+    origin = ledger.record(plan_id, run, results, summary, models)
+    log(f"recorded {plan_id}/{run} at commit {origin['commit']}: {json.dumps(summary['thresholds_met'])}")
+    state.update(phase="recorded", result=str(ledger.PUBLIC / plan_id / f"{run}.json"), commit=origin["commit"])
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:          # pragma: no cover - needs the GPU, Docker and Ollama
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--run", default="", help="the run id (a plain name)")
+    parser.add_argument("--plan", default=PLAN_ID, help="the plan (ca0-reduced, or ca0-1h: about one hour)")
     parser.add_argument("--root", required=True, type=Path, help="working folder (outside every data folder)")
     parser.add_argument("--key-file", required=True, type=Path, help="the OpenHands session key")
     parser.add_argument("--gpu-lock", default="", help="the shared GPU lock (taken first)")
@@ -414,11 +420,11 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     if bool(args.smoke) == bool(args.run):
         parser.error("give --run RUN or --smoke TASK")
     if args.budget_s and not args.smoke:
-        parser.error("--budget-s only with --smoke: the run uses each task's own budget")
+        parser.error("--budget-s only with --smoke: a run uses its plan's budget (frozen.budget_s, else the task's)")
     args.root = args.root.expanduser().resolve()
     args.run = args.run or f"smoke-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     args.root.mkdir(parents=True, exist_ok=True)
-    plan = plans.load(PLAN_ID)
+    plan = plans.load(args.plan)
     problems = plans.problems(plan)
     if problems:
         print(f"the plan has problems: {problems}", file=sys.stderr)

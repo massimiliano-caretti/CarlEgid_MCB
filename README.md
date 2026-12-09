@@ -68,7 +68,7 @@ quotes it.
 |---|---|---|
 | **Unsloth**, fine-tuning (QLoRA rank 16, Qwen3-1.7B, 200 steps on the same batches) | 1,863 against 1,515 tokens/s, a ratio of 1.23 (interval 1.19 to 1.27), with the same loss. With its dequantisation cache off, CarlEgid kept that speed in 2,322 MB of video memory against Unsloth's 2,382 MB. | [docs/CLAIMS.md](docs/CLAIMS.md#speed) |
 | **Open WebUI v0.14.0**, documents with citations (35 questions, same answer and embedding models) | At least as correct: 91.4% against 80.0% by a calibrated judge; the gain itself is not established (interval 0.0 to +25.7 points). Citation precision and recall not significantly different. Open WebUI's answers kept closer to the expected documents. | [docs/CLAIMS.md](docs/CLAIMS.md#quality) |
-| **OpenHands**, coding agent (28 tasks, the same model) | Running; it will be listed in docs/CLAIMS.md whatever it shows. | [docs/CLAIMS.md](docs/CLAIMS.md) |
+| **OpenHands**, coding agent (the same model) | Not measured yet: a one-hour pilot (4 tasks) is planned; it will be listed in docs/CLAIMS.md whatever it shows. | [docs/CLAIMS.md](docs/CLAIMS.md) |
 
 ## What it does
 
@@ -496,7 +496,7 @@ From [docs/OFF_FEATURES.md](docs/OFF_FEATURES.md), `eval/off_status.yaml` and th
 words:
 
 - **Measurements.** Two results are recorded (fine-tuning, documents); the coding comparison against OpenHands is
-  running. The comparison against a minimal agent loop, the latency benchmark and the validation of the other model
+  planned as a one-hour pilot. The comparison against a minimal agent loop, the latency benchmark and the validation of the other model
   judges have not run. What is measured is only what [docs/CLAIMS.md](docs/CLAIMS.md) lists.
 - **Switched-off functions.** 177 settings wait for an A/B test, a live check, a GPU run or a decision before they
   can be switched on.

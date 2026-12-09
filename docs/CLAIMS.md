@@ -61,5 +61,7 @@ breaking the link to the results. The git history is the record: t55-finetune-20
 recorded at 06:27; l7-documents-v2 was committed at 06:25 and its run recorded at 06:57; ca0-reduced was committed at
 06:39, before its run started.
 
-The coding comparison against OpenHands (plan [ca0-reduced](../eval/plans/ca0-reduced.yaml)) is running; it is
-listed here when it is recorded, whatever it shows.
+The coding comparison against OpenHands (plan [ca0-reduced](../eval/plans/ca0-reduced.yaml), up to about 20 hours
+of GPU) was stopped by the owner at 07:18, before any task was graded. A one-hour pilot is planned instead
+([ca0-1h](../eval/plans/ca0-1h.yaml): 4 tasks, 420 s each); 4 pairs cannot establish a difference, so it will be
+listed here as a description, whatever it shows.
