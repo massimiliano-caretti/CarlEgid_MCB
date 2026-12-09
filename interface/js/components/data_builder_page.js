@@ -35,7 +35,7 @@ export const OPEN_CLASS = "data-builder-page-open";
 export const PAGE_HASH = /^#\/data-builder\/?$/;
 const STYLE_ID = "data-builder-page-style";
 const POLL_MS = 1000;
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics";
 
 let active = null;           // the page shown: {close}
 let watchingChats = false;

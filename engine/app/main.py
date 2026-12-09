@@ -426,6 +426,8 @@ def create_app() -> FastAPI:
     configure_vpn_access(getattr(settings.server, "vpn_access", True))     # peers of a private VPN (they still sign in)
     extension_origins = (settings.integrations.get("browser_extension") or {}).get("allowed_origins") or []
     _add_v1_monitor(app, settings)                 # innermost: it sees the status the error handlers gave
+    from engine.llm.speeds import inference_metrics
+    inference_metrics.reset()                      # a fresh application: its own live metrics (the Metrics page)
     # First the network gate (Host / Origin / who is asking), then CORS (added last = outermost: refusals have the
     # CORS headers too)
     app.add_middleware(NetworkGateMiddleware, interface_port=port, lan_access=lan_access,

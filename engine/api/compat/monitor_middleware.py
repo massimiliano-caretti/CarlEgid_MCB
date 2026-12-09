@@ -15,6 +15,11 @@ looks at the bytes as they pass and keeps only
 
 Requests outside /v1, and every request while the log is off (monitor_size 0), pass through untouched. The probe
 costs a few microseconds per request (tests/unit/api/compat/test_v1_monitor.py measures it).
+
+The live metrics (engine/llm/speeds/inference_metrics.py): the probe tags the model calls the request makes with its
+client (call_metering.API_CLIENT). A generation request no call measured was forwarded as it is (to llama-server, or
+to Ollama's OpenAI endpoint): the probe records it there itself, with llama-server's "timings" when its answer carried
+them (cache_n, prompt_n, prompt_ms, predicted_n, predicted_ms, draft_n, draft_n_accepted).
 """
 
 from __future__ import annotations
@@ -24,6 +29,8 @@ import time
 from typing import Any
 
 from engine.api.compat.monitor import ERROR_CHARS, FIELD_CHARS, RequestLog, V1Record
+from engine.llm.backends.call_metering import API_CLIENT, ApiTag
+from engine.llm.speeds import inference_metrics
 
 PREFIX = "/v1/"
 MODEL = re.compile(rb'(?<!\\)"model"\s*:\s*"((?:[^"\\]|\\.){1,120})"')
@@ -32,8 +39,12 @@ PROMPT_TOKENS = re.compile(rb'"(?:prompt_tokens|input_tokens)"\s*:\s*(\d+)')
 COMPLETION_TOKENS = re.compile(rb'"(?:completion_tokens|output_tokens)"\s*:\s*(\d+)')
 ERROR_EVENT = re.compile(rb'(?<!\\)"error"\s*:\s*[{"]')
 MESSAGE = re.compile(rb'"(?:message|detail)"\s*:\s*"((?:[^"\\]|\\.){1,400})"')
+TIMING = re.compile(rb'"(cache_n|prompt_n|prompt_ms|predicted_n|predicted_ms|draft_n|draft_n_accepted)"\s*:\s*'
+                    rb'(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)')
 SCAN_BYTES = 256 * 1024              # a larger JSON body is scanned on its last TAIL_BYTES only
 TAIL_BYTES = 8 * 1024
+GENERATIONS = ("/chat/completions", "/completions", "/messages", "/responses")   # forwarded: the live metrics
+AGENT_MODEL = "carlegid"             # the agent's calls are measured as model calls (common.AGENT_MODEL_ID)
 
 
 def _text(raw: bytes, limit: int) -> str:
@@ -58,7 +69,7 @@ def _caller(scope: dict) -> str:
 
 
 class _Probe:
-    __slots__ = ("record", "begun", "model", "json", "text_seen", "prompt", "completion")
+    __slots__ = ("record", "begun", "model", "json", "text_seen", "prompt", "completion", "timings", "engine")
 
     def __init__(self, scope: dict) -> None:
         self.begun = time.perf_counter()
@@ -67,6 +78,8 @@ class _Probe:
         self.model = ""
         self.json = self.text_seen = False
         self.prompt = self.completion = None
+        self.timings: dict[str, float] = {}
+        self.engine = ""
 
     def request_body(self, body: bytes) -> None:
         if not self.model and b'"model"' in body:
@@ -94,6 +107,11 @@ class _Probe:
         elif not self.json:
             return
         scanned = body if len(body) <= SCAN_BYTES else body[-TAIL_BYTES:]
+        if b'"timings"' in scanned:                  # llama-server's own figures of the request
+            self.engine = "llama-server"
+            self.timings.update((key.decode(), float(value)) for key, value in TIMING.findall(scanned))
+        elif not self.engine and b"fp_ollama" in scanned:
+            self.engine = "ollama"
         if b"_tokens" in scanned:
             prompt = PROMPT_TOKENS.findall(scanned)
             completion = COMPLETION_TOKENS.findall(scanned)
@@ -144,11 +162,28 @@ class V1MonitorMiddleware:
                 probe.response_start(message)
             await send(message)
 
-        failure = None
+        failure, tag = None, ApiTag(probe.record.client)
+        token = API_CLIENT.set(tag)
         try:
             await self.app(scope, probed_receive, probed_send)
         except BaseException as exc:            # recorded, then raised as before (cancellations included)
             failure = exc
             raise
         finally:
-            self.log.add(probe.finish(scope, failure))
+            API_CLIENT.reset(token)
+            record = probe.finish(scope, failure)
+            self.log.add(record)
+            if not tag.metered:
+                forwarded(record, probe)
+
+
+def forwarded(record: V1Record, probe: _Probe) -> None:
+    """A generation request no model call measured: forwarded as it is, so recorded here (the live metrics)."""
+    if not record.endpoint.startswith("POST") or not record.endpoint.endswith(GENERATIONS) or not record.model \
+            or record.model == AGENT_MODEL:
+        return
+    status = "error" if record.status >= 400 or record.error else "ok"
+    inference_metrics.metrics().add_forwarded(
+        started=record.started, client=record.client, model=record.model, engine=probe.engine or "unknown",
+        stream=record.stream, status=status, error=record.error, ttft_ms=record.ttft_ms, total_ms=record.total_ms,
+        prompt=record.prompt_tokens, completion=record.completion_tokens, timings=probe.timings)

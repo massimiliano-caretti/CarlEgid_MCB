@@ -362,6 +362,12 @@ export function startApiMonitorEntry(sidebar) {
     load: (client, options) => import("./api_monitor_page.js").then((m) => m.openApiMonitorPage(client, options)) });
 }
 
+/** More > System > Live metrics: metrics_page.js at the first click (or #/metrics); owner only. */
+export function startMetricsEntry(sidebar) {
+  startPageEntry(sidebar, { id: "open-metrics", hash: "#/metrics",
+    load: (client, options) => import("./metrics_page.js").then((m) => m.openMetricsPage(client, options)) });
+}
+
 /** More > Synthetic data (UNS-5): data_builder_page.js at the first click (or #/data-builder). */
 export function startDataBuilderEntry(sidebar) {
   startPageEntry(sidebar, { id: "open-data-builder", hash: "#/data-builder",
@@ -444,6 +450,7 @@ export function startAppShell(sidebar) {
   startTrainingEntry(sidebar);
   startModelArenaEntry(sidebar);
   startApiMonitorEntry(sidebar);
+  startMetricsEntry(sidebar);
   startDataBuilderEntry(sidebar);
   startGalleryEntry(sidebar);
   startTeamChannelsEntry(sidebar);

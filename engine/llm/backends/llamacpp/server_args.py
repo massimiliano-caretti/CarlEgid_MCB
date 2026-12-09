@@ -183,6 +183,8 @@ def build_server_args(binary: str, profile: ModelProfile, *, host: str, port: in
         args += ["--slot-save-path", slot_dir]
     if features.has("--no-webui"):
         args += ["--no-webui"]
+    if features.has("--metrics"):
+        args += ["--metrics"]                            # GET /metrics: its counters for the live metrics page
     if threads > 0:
         args += ["--threads", str(threads)]
     # P3-17 (calibration/): passed only when this build lists them; 0 = llama.cpp's default

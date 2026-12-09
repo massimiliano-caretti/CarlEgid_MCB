@@ -13,6 +13,10 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
                                              CPU / RAM, the running turns with their live speeds, the last turns,
                                              the newest N /v1 requests, the jobs), memory and shared caches only
                                              (engine/maintenance/live_monitor.py)
+    GET  /api/system/metrics-live?requests=N the live metrics page (interface/js/components/metrics_page.js): the
+                                             monitor's snapshot plus every model call's speed, latency, cache and
+                                             drafting figures, the servers' own (llama-server, vLLM, Strata) and the
+                                             MoE placement (engine/maintenance/live_metrics.py), one cheap request
     GET  /api/system/performance             the engine's own time: chat-turn phase durations (p50 / p90 / max) and
                                              the event-loop stalls with their blocking code (engine/core/perf), and
                                              the cost to an accepted change (engine/agents/runs/solution_cost.py)
@@ -33,8 +37,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from engine.api.contracts.owner_tools import (ClientConfigProbe, ClientConfigs, LiveMonitor, ModelCatalogue,
-                                              OperationsView, Released)
+from engine.api.contracts.owner_tools import (ClientConfigProbe, ClientConfigs, LiveMetrics, LiveMonitor,
+                                              ModelCatalogue, OperationsView, Released)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts.system import DoctorReport
@@ -95,14 +99,26 @@ async def live_monitor(request: Request, requests: int = Query(10, ge=0, le=100)
     """Read only, polled by `carlegid monitor` every few seconds: nothing in it waits for a model or a slow probe."""
     from engine.api.compat import monitor
     from engine.maintenance.live_monitor import snapshot
-    from engine.maintenance.machine_sample import MachineSampler
+    from engine.maintenance.machine_sample import shared_sampler
+
+    state = request.app.state                        # one sampler per application: the monitors share its readings
+    log = getattr(state, "v1_monitor", None) or monitor.request_log()
+    return await snapshot(services, _runner(request), log.recent(requests), shared_sampler(state))
+
+
+@router.get("/metrics-live", **typed(LiveMetrics))
+async def live_metrics(request: Request, requests: int = Query(50, ge=0, le=200),
+                       services: EngineReadiness = Depends(get_services)):
+    """Read only, polled by the Metrics page every few seconds while it is shown (one request per refresh)."""
+    from engine.api.compat import gpu_admission, monitor
+    from engine.maintenance.engine_probes import shared_probes
+    from engine.maintenance.live_metrics import snapshot
+    from engine.maintenance.machine_sample import shared_sampler
 
     state = request.app.state
-    sampler = getattr(state, "machine_sampler", None)
-    if sampler is None:                              # one per application: the monitors share its readings
-        sampler = state.machine_sampler = MachineSampler()
-    log = getattr(state, "v1_monitor", None) or monitor.request_log()
-    return await snapshot(services, _runner(request), log.recent(requests), sampler)
+    return await snapshot(services, _runner(request), shared_sampler(state), shared_probes(state), requests=requests,
+                          api_log=getattr(state, "v1_monitor", None) or monitor.request_log(),
+                          gpu_waiters=gpu_admission.waiting())
 
 
 @router.get("/agent-capabilities")

@@ -310,7 +310,8 @@ def test_the_gpu_readings_are_cached_and_none_without_nvidia_smi(monkeypatch):
 
     first, second = asyncio.run(three())
     assert first == second == [{"index": "0", "name": "RTX", "memory_used_mb": 615, "memory_total_mb": 8192,
-                                "utilization_pct": 3, "temperature_c": None, "power_w": 18.0}]
+                                "utilization_pct": 3, "temperature_c": None, "power_w": 18.0, "power_limit_w": None,
+                                "clock_sm_mhz": None, "clock_mem_mhz": None, "clock_sm_max_mhz": None}]
     assert len(calls) == 2
 
     async def none():

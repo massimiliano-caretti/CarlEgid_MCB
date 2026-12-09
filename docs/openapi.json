@@ -12724,6 +12724,112 @@
     "title": "LearnedSkill",
     "type": "object"
    },
+   "LiveMetrics": {
+    "additionalProperties": true,
+    "description": "GET /api/system/metrics-live (engine/maintenance/live_metrics.py snapshot), read by the Metrics page: None = a\npart that could not be read (shown as unknown).",
+    "properties": {
+     "api_monitor": {
+      "additionalProperties": true,
+      "title": "Api Monitor",
+      "type": "object"
+     },
+     "cost_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Cost Ms"
+     },
+     "inference": {
+      "additionalProperties": true,
+      "title": "Inference",
+      "type": "object"
+     },
+     "moe": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Moe"
+     },
+     "monitor": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monitor"
+     },
+     "saved": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Saved"
+     },
+     "servers": {
+      "additionalProperties": true,
+      "title": "Servers",
+      "type": "object"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Time"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "version",
+     "time",
+     "monitor",
+     "inference",
+     "servers",
+     "moe",
+     "saved",
+     "api_monitor",
+     "cost_ms"
+    ],
+    "title": "LiveMetrics",
+    "type": "object"
+   },
    "LiveMonitor": {
     "additionalProperties": true,
     "description": "GET /api/system/monitor (engine/maintenance/live_monitor.py snapshot), read by `carlegid monitor`: None = a\npart that could not be read (shown as unknown).",
@@ -61280,6 +61386,55 @@
     "summary": "Set Mcp Web",
     "tags": [
      "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/metrics-live": {
+   "get": {
+    "description": "Read only, polled by the Metrics page every few seconds while it is shown (one request per refresh).",
+    "operationId": "live_metrics_api_system_metrics_live_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "requests",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 0,
+       "title": "Requests",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LiveMetrics"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Live Metrics",
+    "tags": [
+     "health"
     ]
    },
    "x-clients": [

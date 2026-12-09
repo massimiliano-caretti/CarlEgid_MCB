@@ -2973,6 +2973,20 @@ export type LearnedSkill = {
   [key: string]: any;
 };
 
+/** GET /api/system/metrics-live (engine/maintenance/live_metrics.py snapshot), read by the Metrics page: None = a part that could not be read (shown as unknown). */
+export type LiveMetrics = {
+  api_monitor: Record<string, any>;
+  cost_ms: number;
+  inference: Record<string, any>;
+  moe: Record<string, any> | null;
+  monitor: Record<string, any> | null;
+  saved: Array<Record<string, any>> | null;
+  servers: Record<string, any>;
+  time: number;
+  version: string | null;
+  [key: string]: any;
+};
+
 /** GET /api/system/monitor (engine/maintenance/live_monitor.py snapshot), read by `carlegid monitor`: None = a part that could not be read (shown as unknown). */
 export type LiveMonitor = {
   calibration: Record<string, any> | null;

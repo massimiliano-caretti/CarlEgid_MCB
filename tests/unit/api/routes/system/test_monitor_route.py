@@ -3,6 +3,8 @@ GET /api/system/monitor (engine/api/routes/system/health.py), polled by `carlegi
 computer reads it; from the network a request without an account is refused by the network gate, a signed-in user by
 require_owner, an admin account passes; ?requests=N gives the newest N /v1 requests (0 to 100, else 422); the answer
 matches its contract (LiveMonitor) and one machine sampler is kept per application; GET /api/ready is owner-only too.
+GET /api/system/metrics-live (the live metrics page's one request per refresh) follows the same rules: its answer
+matches LiveMetrics, ?requests=N is 0 to 200, and one probe cache is kept per application.
 """
 
 from __future__ import annotations
@@ -99,6 +101,40 @@ def test_one_sampler_is_kept_per_application(monkeypatch):
     sampler = app.state.machine_sampler
     client.get("/api/system/monitor")
     assert app.state.machine_sampler is sampler
+
+
+def test_the_metrics_page_reads_every_call_in_one_answer():
+    from engine.api.contracts.owner_tools import LiveMetrics
+    from engine.llm.speeds import inference_metrics
+
+    store = inference_metrics.reset()
+    try:
+        for _ in range(3):
+            call = store.begin("qwen3:4b", "chat", True, 8192)
+            call.piece()
+            call.end("ollama")
+        app = make_app()
+        client = TestClient(app, client=LOCAL)
+        data = client.get("/api/system/metrics-live?requests=2").json()
+        LiveMetrics.model_validate(data)
+        assert data["inference"]["totals"]["requests"] == 3 and len(data["inference"]["records"]) == 2
+        assert data["monitor"]["gpu"]["devices"][0]["name"] == "RTX" and data["servers"]["llama_server"] is None
+        assert data["api_monitor"] == {"enabled": True, "total": 6, "keeps_bodies": False}
+        assert data["inference"]["waiting"]["gpu_admission"] == 0 and data["cost_ms"] >= 0
+        probes = app.state.engine_probes
+        assert len(client.get("/api/system/metrics-live").json()["inference"]["records"]) == 3     # default 50
+        assert app.state.engine_probes is probes
+        assert client.get("/api/system/metrics-live?requests=201").status_code == 422
+        assert client.get("/api/system/metrics-live?requests=-1").status_code == 422
+    finally:
+        inference_metrics.reset()
+
+
+def test_the_metrics_page_is_refused_from_the_network_unless_an_admin_account_asks():
+    lan = TestClient(make_app(), client=LAN)
+    assert lan.get("/api/system/metrics-live").status_code == 401
+    assert lan.get("/api/system/metrics-live", headers={"Authorization": "Bearer user-token"}).status_code == 403
+    assert lan.get("/api/system/metrics-live", headers={"Authorization": "Bearer admin-token"}).status_code == 200
 
 
 def test_the_readiness_report_is_owner_only():

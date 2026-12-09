@@ -1,0 +1,25 @@
+# A Prometheus configuration that scrapes CarlEgid (docs/CLIENTS.md, "Monitoring").
+#
+# 1. In config/settings.local.yaml turn the endpoint on, then restart CarlEgid:
+#      telemetry:
+#        prometheus: true
+# 2. Start Prometheus with this file:  prometheus --config.file=docs/monitoring/prometheus.yml
+# 3. In Grafana: Dashboards > New > Import, upload docs/monitoring/grafana-dashboard.json and pick this Prometheus.
+#
+# GET /metrics reads memory and shared caches only (the GPU at most every 2 s, the servers' own figures at most
+# every 3 s), so a 5 s scrape does not slow a running turn. Every model call is written under vLLM's names
+# (vllm:time_to_first_token_seconds, vllm:kv_cache_usage_perc...) and CarlEgid's own facts under carlegid: names.
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: carlegid
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:8780"]
+    # The route is owner-only. A Prometheus on this computer reads it as it is; from another computer it needs an
+    # admin account's session token as a Bearer header (never a network user's):
+    # authorization:
+    #   credentials_file: /path/to/carlegid-admin-token

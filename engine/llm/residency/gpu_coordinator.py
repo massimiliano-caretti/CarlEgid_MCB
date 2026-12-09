@@ -28,7 +28,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
+
+from engine.llm.speeds.inference_metrics import note_wait
 
 logger = logging.getLogger(__name__)
 
@@ -193,10 +196,12 @@ class GpuCoordinator:
 
     @asynccontextmanager
     async def shared(self):
-        """Shared use: a request to a language model."""
+        """Shared use: a request to a language model (its wait counts as the call's queue time: inference_metrics)."""
+        began = time.perf_counter()
         async with self._condition:
             await self._condition.wait_for(lambda: not self._exclusive_active and self._exclusive_waiting == 0)
             self._shared_users += 1
+        note_wait(time.perf_counter() - began)
         try:
             yield
         finally:

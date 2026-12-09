@@ -25,7 +25,7 @@ The interface can also be installed from the browser as an app (PWA), or added t
 | Library (`/library`) | custom agents, saved prompts with `{{variables}}`, recipes |
 | More > Training and models | Training, Model Arena, Model Hub, Synthetic data (owner only) |
 | More > Media | Media studio: speak, clone a voice with consent, music, transcribe, separate a song into vocals / parts (models' licence unclear: personal use), translate, video |
-| More > System | API monitor, Cache cleanup, Command palette (Ctrl+P / Cmd+P) |
+| More > System | Live metrics (speed, latency, requests, cache and drafting, GPU and engines, live), API monitor, Cache cleanup, Command palette (Ctrl+P / Cmd+P) |
 | Settings | models, permissions, connectors, integrations and API keys, users and network, appearance, Health |
 
 Languages of the interface: English, Italian, French, Spanish, German, Portuguese, Russian, Chinese, Japanese, Korean,

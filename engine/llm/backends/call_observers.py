@@ -6,6 +6,7 @@ these, so on llama.cpp slow mode could never fire and the speed store got no sam
     - the prompt size against the estimate (context_builder.observe_prompt_tokens; not with images)
     - the warm state: the reply now follows the prompt in the model's cache (warm_state.finished)
     - the prefill tracker: how many prompt tokens were really read (prefill_cache.PrefillTracker.observe)
+    - the live metrics: the final chunk and those fresh tokens go to the call's meter (call_metering.note_final)
 A call made through a backend (llama.cpp) passes only its options: its request record and signature are made here.
 """
 
@@ -42,7 +43,10 @@ def observe_final(client: Any, model: str, messages: list[dict], tools, final: d
     client.warm.finished(record, final)
     if signature is None:
         signature = client.prefill.signature(messages, tools, (options or {}).get("num_ctx"))
-    client.prefill.observe(model, signature, final)
+    new_tokens = client.prefill.observe(model, signature, final)
+    from engine.llm.backends.call_metering import note_final
+
+    note_final(final, new_tokens)
 
 
 __all__ = ["observe_final", "observe_prompt"]
