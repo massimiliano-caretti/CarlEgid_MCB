@@ -29,6 +29,12 @@ loopback address only, its health read before its model list (a server that is d
 the GPU coordinator's shared use, and no confidential-chat dialog (nothing leaves the computer). Its models have the
 "thinking" capability and its requests carry the turn's reasoning choice (`think`, and the turn's effort read through
 the `effort` callable injected by the app: wire.reasoning_fields); the other endpoints get no reasoning field.
+
+PC-2.1: the `watch` injected by the app (engine/agents/strategy/cloud_step/outbound.py) sees every request that leaves
+the computer, after the gate and the size check: the coding turn's cloud step masks its requests there, checks its
+daily budget (a refusal raises before anything is sent), then counts and prices the provider's reported usage. Its
+fields join the final chunk (cloud_cost...), and every final chunk of a request that left the computer says
+"remote": True (the Live metrics page marks those calls). Any other request goes through unchanged.
 """
 
 from __future__ import annotations
@@ -61,6 +67,8 @@ LIST_PAGES = 5                            # Anthropic's model list: at most this
 Credentials = Callable[[str], tuple[str, str]]          # endpoint name -> (base_url, api_key); "" = not stored
 Gate = Callable[[str, str], Awaitable[None]]            # (model, destination) -> raises when it may not be sent
 Effort = Callable[[], str]                              # the running turn's effort ("" outside a turn)
+# watch: outgoing(model, messages, tools, options) -> (messages, ticket | None); finished(ticket, final) -> dict;
+# failed(ticket, error): the requests that leave the computer (see the module docstring)
 
 
 class _NeverRaised(Exception):
@@ -72,12 +80,13 @@ class OpenAICompatibleBackend:
 
     def __init__(self, section: Any, ollama: Any = None, *, default_context: int = 16384,
                  credentials: Credentials | None = None, gate: Gate | None = None, effort: Effort | None = None,
-                 transport: httpx.AsyncBaseTransport | None = None):
+                 transport: httpx.AsyncBaseTransport | None = None, watch: Any = None):
         self._ollama = ollama
         self.default_context = int(default_context or 16384)
         self._credentials = credentials or (lambda name: ("", ""))
         self.gate = gate
         self.effort = effort                                # the turn's effort, for a server's reasoning level
+        self.watch = watch                                  # the requests that leave the computer (PC-2.1)
         self._transport = transport                         # tests: a fake server
         self._endpoints: dict[str, Endpoint] = endpoints(section)
         self._listed: dict[str, list[tuple[str, int | None]]] = {}
@@ -305,21 +314,25 @@ class OpenAICompatibleBackend:
             return ""
 
     async def _prepared(self, model: str, messages: list[dict], tools, options: dict | None, *, stream: bool,
-                        format, think: bool | None = None) -> tuple[Endpoint, str, str, dict]:
+                        format, think: bool | None = None) -> tuple[Endpoint, str, str, dict, Any]:
+        """(endpoint, key, url, payload, the watch's ticket or None); raises before anything is sent."""
         entry, remote, base_url, key = self._target(model)
         if self.gate is not None:
             await self.gate(model, self.destination(model))    # raises: nothing is sent
         self._check_fits(model, entry, remote, messages, tools)
+        ticket = None
+        if self.watch is not None and not entry.local_gpu:  # raises (budget): nothing is sent
+            messages, ticket = await self.watch.outgoing(model, messages, tools, options)
         if entry.provider == ANTHROPIC:
             payload = anthropic.request_payload(remote, messages, tools if entry.tools else None, options,
                                                 stream=stream, format=format, vision=entry.vision,
                                                 output_cap=self._caps.get(entry.name, {}).get(remote),
                                                 thinking=self._thinking)
-            return entry, key, f"{base_url}/messages", payload
+            return entry, key, f"{base_url}/messages", payload, ticket
         payload = request_payload(remote, messages, tools if entry.tools else None, options, stream=stream,
                                   format=format, vision=entry.vision, think=think, reasoning=entry.reasoning,
                                   effort=self._turn_effort() if think and entry.reasoning else None)
-        return entry, key, f"{base_url}/chat/completions", payload
+        return entry, key, f"{base_url}/chat/completions", payload, ticket
 
     def _check_fits(self, model: str, entry: Endpoint, remote: str, messages: list[dict], tools) -> None:
         from engine.llm.backends.ollama_client import ContextOverflowError
@@ -337,13 +350,24 @@ class OpenAICompatibleBackend:
                           think: bool | None = None, options: dict | None = None, *,
                           format: dict | str | None = None) -> AsyncIterator[dict[str, Any]]:
         """Same chunks as OllamaClient.chat_stream: content / thinking pieces, then the final chunk with the counts."""
-        entry, key, url, payload = await self._prepared(model, messages, tools, options, stream=True, format=format,
-                                                        think=think)
+        entry, key, url, payload, ticket = await self._prepared(model, messages, tools, options, stream=True,
+                                                                format=format, think=think)
         stream = (self._anthropic_stream(entry, key, url, payload, model, tools, messages) if entry.provider == ANTHROPIC
                   else self._openai_stream(entry, key, url, payload, model))
-        async with local_server.gpu_use(entry, self._ollama):  # a local server: a generation waits for its answer
-            async for piece in stream:
-                yield piece
+        try:
+            async with local_server.gpu_use(entry, self._ollama):  # a local server: a generation waits for its answer
+                async for piece in stream:
+                    if piece.get("done") and not entry.local_gpu:
+                        piece = {**piece, "remote": True, **await self._finished(ticket, piece)}
+                        ticket = None
+                    yield piece
+        except BaseException as exc:                    # counted as sent (the budget), then raised as before
+            if ticket is not None:
+                await self.watch.failed(ticket, exc)
+            raise
+
+    async def _finished(self, ticket: Any, final: dict) -> dict:
+        return await self.watch.finished(ticket, final) if ticket is not None else {}
 
     async def _openai_stream(self, entry: Endpoint, key: str, url: str, payload: dict,
                              model: str) -> AsyncIterator[dict[str, Any]]:
@@ -382,14 +406,25 @@ class OpenAICompatibleBackend:
                    think: bool | None = None, options: dict | None = None, *,
                    format: dict | str | None = None) -> dict[str, Any]:
         """Same result as OllamaClient.chat (the `message` field)."""
-        entry, key, url, payload = await self._prepared(model, messages, tools, options, stream=False, format=format,
-                                                        think=think)
-        async with local_server.gpu_use(entry, self._ollama), self._client(entry, key) as client:
-            response = await self._send(client, entry, url, payload, model, stream=False)
-            try:
-                body = response.json()
-            except ValueError as exc:
-                raise errors.stopped(entry.name, f"not a chat answer: {exc}") from exc
+        entry, key, url, payload, ticket = await self._prepared(model, messages, tools, options, stream=False,
+                                                                format=format, think=think)
+        try:
+            async with local_server.gpu_use(entry, self._ollama), self._client(entry, key) as client:
+                response = await self._send(client, entry, url, payload, model, stream=False)
+                try:
+                    body = response.json()
+                except ValueError as exc:
+                    raise errors.stopped(entry.name, f"not a chat answer: {exc}") from exc
+        except BaseException as exc:
+            if ticket is not None:
+                await self.watch.failed(ticket, exc)
+            raise
+        if not entry.local_gpu:                         # the live metrics: its counts, marked as left the computer
+            from engine.llm.backends.call_metering import note_final
+
+            final = {"done": True, "remote": True, **answer_counts(entry.provider, body)}
+            final.update(await self._finished(ticket, final))
+            note_final(final, None)
         if entry.provider != ANTHROPIC:
             return answer_message(body)
         message, blocks, _ = anthropic.answer(model, body, anthropic.tool_names(tools))
@@ -458,14 +493,23 @@ def from_answer(model: str, body: dict) -> dict[str, Any]:
             **usage_fields(usage)}
 
 
+def answer_counts(provider: str, body: dict) -> dict[str, int]:
+    """The token counts of a whole (non-streamed) answer, as a final chunk carries them."""
+    usage = (body.get("usage") if isinstance(body, dict) else None) or {}
+    if provider == ANTHROPIC:
+        return {"prompt_eval_count": 0, "eval_count": 0, **anthropic._usage(usage)}
+    return {"prompt_eval_count": int(usage.get("prompt_tokens") or 0),
+            "eval_count": int(usage.get("completion_tokens") or 0), **usage_fields(usage)}
+
+
 def attach_remote_models(services: ModelAccess, *, credentials: Credentials | None = None, gate: Gate | None = None,
-                         effort: Effort | None = None,
-                         transport: httpx.AsyncBaseTransport | None = None) -> OpenAICompatibleBackend | None:
+                         effort: Effort | None = None, transport: httpx.AsyncBaseTransport | None = None,
+                         watch: Any = None) -> OpenAICompatibleBackend | None:
     """The backend of remote_models (None when off or without endpoints), registered with the client and registry."""
     settings = services.settings
     backend = OpenAICompatibleBackend(getattr(settings, "remote_models", None), services.ollama,
                                       default_context=settings.ollama.num_ctx, credentials=credentials, gate=gate,
-                                      effort=effort, transport=transport)
+                                      effort=effort, transport=transport, watch=watch)
     if not backend.endpoints:
         return None
     services.ollama.add_backend(backend)
@@ -474,4 +518,4 @@ def attach_remote_models(services: ModelAccess, *, credentials: Credentials | No
     return backend
 
 
-__all__ = ["OpenAICompatibleBackend", "attach_remote_models", "from_answer"]
+__all__ = ["OpenAICompatibleBackend", "answer_counts", "attach_remote_models", "from_answer"]

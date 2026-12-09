@@ -364,6 +364,9 @@ export function renderVerificationCard(card, context = {}) {
  * @param {{ inherit?: boolean, onChange?: Function }} options inherit: first option "same as my settings" (project dialog)
  * @returns {{ element: HTMLElement, value: () => string }}
  */
+// Settings > Programming's cloud step section, beside the verification level (settings_panel.js imports it here)
+export { renderCloudStepSettings } from "./cloud_step_settings.js";
+
 export function verificationLevelField(value, { inherit = false, onChange } = {}) {
   const options = inherit ? [["", mark("Same as my settings")], ...VERIFICATION_LEVELS] : VERIFICATION_LEVELS;
   const current = value || (inherit ? "" : "standard");

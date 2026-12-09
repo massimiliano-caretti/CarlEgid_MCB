@@ -426,13 +426,13 @@ def _attach_remote_models(services: ModelAccess) -> None:
     local_on = any(getattr(getattr(remote, name, None), "enabled", False) for name in LOCAL_SERVER_SETTINGS)
     if not (remote.enabled or remote.anthropic or remote.openrouter or local_on):
         return
-    from engine.agents.loop.remote_gate import attach_settings, before_send, turn_effort
+    from engine.agents.loop.remote_gate import attach_settings, backend_hooks
     from engine.integrations.remote_model_secrets import reader
     from engine.llm.backends.openai_compatible import attach_remote_models
 
     attach_settings(services.settings)        # a call outside a turn: what the owner assigned to a person
-    services.remote_models = attach_remote_models(services, credentials=reader(services.settings), gate=before_send,
-                                                  effort=turn_effort)
+    services.remote_models = attach_remote_models(services, credentials=reader(services.settings),
+                                                  **backend_hooks())   # gate, effort, the cloud step's watch
 
 
 def _attach_model_folders(services: ModelAccess) -> None:

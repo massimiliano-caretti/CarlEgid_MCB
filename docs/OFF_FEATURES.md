@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**184 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 28 opt-in by design, 32 waiting for its A/B, 1 waiting for its GPU run, 10 waiting for its live check.
+**186 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 33 waiting for its A/B, 1 waiting for its GPU run, 10 waiting for its live check.
 
 ## server
 
@@ -36,6 +36,8 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
+| `agent.escalation_cloud` | `off` | off / on: the LAST entry of escalation_models may be a remote model "<model>@<provider>" (e.g. claude-sonnet-4-5@anthropic with Settings > Models > Remote providers, or gpt-4.1@openai with an own endpoint named openai), its key in data/secrets/ or the environment, never here. Reached only after every local step failed or is stuck, never first; owner's turns only; what is sent is shown on a card, masked and logged in data/expert_calls.jsonl | waiting for its A/B | eval/plans/pc2-cloud-escalation.yaml (NOT RUN: needs the owner's key and his OK to spend) | the plan's pilot on six v2 tasks resolves at least one task only with the cloud step, loses none and stays within its spend; then the owner sets agent.cloud_daily_budget and the prices |
+| `agent.never_leaves` | `false` | true = nothing of any chat leaves this computer: it wins over the cloud step, expert calls and their roles, remote models. Per project: the project dialog, or `never_leaves: true` in the front matter of the project's CarlEgid.md | opt-in by design | PC-2.1 (nothing leaves this computer: no cloud step, expert call or remote model; per project in the project dialog or CarlEgid.md too) | the owner wants no request of any chat to leave this computer |
 | `agent.program_context_one_system` | `false` | a program turn: one leading system message, the turn context as a user-side "[System note]" (as CarlEgid's llama-server bridge); false = as before (A/B first) | not evaluated yet |  |  |
 | `agent.picture_program_hint` | `false` | one craft line (back to front, sky gradient, light, shading, details) in the turn note of a program that paints a picture; false = none (A/B first) | not evaluated yet |  |  |
 | `agent.program_request_soft_image_guide` | `false` | a program turn: no "images" pack (generate_image), a turn-note line that the picture is drawn by running code (quality-gap study, A/B first) | not evaluated yet |  |  |

@@ -32,7 +32,7 @@ import { COMMAND_SYMBOLS, commandLabel } from "./media_player.js";
 import { TodoPanel } from "./todo_panel.js";
 import { renderVerificationCard } from "./verification_card.js";
 import { renderIntentCard } from "./intent_card.js";
-import { renderExpertCard } from "./expert_card.js";
+import { renderExpertCard, showCloudBadge } from "./expert_card.js";
 import { renderDeliveryReport } from "./run_view.js";
 import { isMeshFileName, model3dPreview } from "./model3d_viewer.js";
 import { citationMap, markUnsupported, renderEvidenceCard } from "./evidence_card.js";
@@ -413,7 +413,7 @@ export class AssistantTurnView {
     const text = turnFooter(stats, t);
     this.footer.textContent = text;
     this.footer.hidden = !text;
-    this.renderTurnKind(stats?.turn_kind);
+    this.renderTurnKind(stats?.turn_kind); showCloudBadge(this.body, stats?.cloud);   // the cloud step (PC-2.1)
   }
 
   /** "Conversation" / "Coding" with the thumbs: up = the right kind, down = the wrong one (a labelled example). */

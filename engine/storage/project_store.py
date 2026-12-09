@@ -77,8 +77,11 @@ class ProjectStore:
 
     def update(self, project_id: str, **fields: Any) -> dict[str, Any] | None:
         allowed = {k: v for k, v in fields.items() if k in {"name", "instructions", "knowledge_source_id", "folder", "hooks",
-                                                                 "verification_level", "tool_preset", "toolbox"}
+                                                                 "verification_level", "tool_preset", "toolbox",
+                                                                 "never_leaves"}
                    and v is not None}
+        if "never_leaves" in allowed:
+            allowed["never_leaves"] = int(bool(allowed["never_leaves"]))   # "never leaves this computer" (PC-2.1)
         for key in ("folder", "tool_preset", "toolbox"):
             if allowed.get(key) == "":
                 allowed[key] = None                        # "" = none (no code folder, no preset, no toolbox)

@@ -1470,6 +1470,24 @@ export type ClonedVoice = {
   [key: string]: any;
 };
 
+/** GET /api/system/cloud-step (engine/agents/strategy/cloud_step/report.py): the cloud step of the escalation chain, today's spend against the daily budget (in `currency`) and the reason it would not run now (problem). */
+export type CloudStepState = {
+  approval: string;
+  budget: number;
+  chain: Array<string>;
+  currency: string;
+  max_steps: number;
+  model: string;
+  never_leaves: boolean;
+  on: boolean;
+  price: Record<string, any> | null;
+  problem: string;
+  recent: Array<Record<string, any>>;
+  today: Record<string, any>;
+  usable: boolean;
+  [key: string]: any;
+};
+
 export type CodeBody = {
   code: string;
   [key: string]: any;
@@ -3010,6 +3028,7 @@ export type LiveMetrics = {
 /** GET /api/system/monitor (engine/maintenance/live_monitor.py snapshot), read by `carlegid monitor`: None = a part that could not be read (shown as unknown). */
 export type LiveMonitor = {
   calibration: Record<string, any> | null;
+  cloud?: Record<string, any> | null;
   gpu: Record<string, any>;
   jobs: Array<Record<string, any>> | null;
   machine: Record<string, any> | null;
@@ -4249,6 +4268,7 @@ export type Project = {
   id: string;
   instructions: string;
   name: string;
+  never_leaves?: number;
   updated_at: string;
   user_id: string | null;
   [key: string]: any;
@@ -4260,6 +4280,7 @@ export type ProjectBody = {
   instructions?: string | null;
   knowledge_path?: string | null;
   name?: string | null;
+  never_leaves?: boolean | null;
   tool_preset?: string | null;
   toolbox?: Record<string, any> | null;
   verification_level?: string | null;
@@ -4292,6 +4313,7 @@ export type ProjectListItem = {
   instructions: string;
   member_count: number;
   name: string;
+  never_leaves?: number;
   owner_name: string | null;
   shared: boolean;
   updated_at: string;

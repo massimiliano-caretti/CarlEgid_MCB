@@ -9,6 +9,10 @@
 import { mark, t } from "../i18n/index.js";
 import { el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
+import { renderCloudCard } from "./cloud_badge.js";
+
+// The answer's cloud badge, for turn_views.js (the cloud step's requests are cards of this kind: renderCloudCard)
+export { showCloudBadge } from "./cloud_badge.js";
 
 const TRIGGER_LABELS = {
   failure: mark("the fix keeps failing"), stuck: mark("the agent is stuck"), selection: mark("choosing between two attempts"),
@@ -21,6 +25,7 @@ const TRIGGER_LABELS = {
  * @returns {HTMLElement}
  */
 export function renderExpertCard(card) {
+  if (card?.role === "cloud_step") return renderCloudCard(card);   // the coding turn's cloud step (PC-2.1)
   const trigger = TRIGGER_LABELS[card?.trigger] ? t(TRIGGER_LABELS[card.trigger]) : String(card?.trigger || "");
   const details = el("details.expert-card");
   details.append(el("summary", {}, [

@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 34,
-  "sha256": "110a87806b5fc4b9f8515c7e91f8ee6c2ddaeb8def3997171dfd8cfa1f8f152e",
+  "version": 35,
+  "sha256": "e14f0613efe552683a75be02807103771d9174bfa9b3280ecd12a63f5fbd0a62",
   "schema": [
    "index idx_agent_run_stats_started: CREATE INDEX idx_agent_run_stats_started ON agent_run_stats(started_at, user_id)",
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
@@ -110,7 +110,7 @@
    "table project_hook_chat_decisions: conversation_id:TEXT:1:None:1, decided_at:REAL:1:None:0, decision:TEXT:1:None:0, signature:TEXT:1:None:2 | pk:1:conversation_id+signature",
    "table project_members: added_at:TEXT:1:None:0, project_id:TEXT:1:None:1, role:TEXT:1:'editor':0, user_id:TEXT:1:None:2 | pk:1:project_id+user_id",
    "table project_memories: author_id:TEXT:0:None:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, id:TEXT:0:None:1, kind:TEXT:1:'fact':0, name:TEXT:1:None:0, project_id:TEXT:1:None:0, updated_at:TEXT:1:None:0 | pk:1:id, u:1:project_id+name",
-   "table projects: created_at:TEXT:1:None:0, folder:TEXT:0:None:0, hooks:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:1:'':0, knowledge_source_id:TEXT:0:None:0, name:TEXT:1:None:0, shared_assistant:INTEGER:1:0:0, tool_preset:TEXT:0:None:0, toolbox:TEXT:0:None:0, updated_at:TEXT:1:None:0, user_id:TEXT:0:None:0, verification_level:TEXT:0:None:0 | pk:1:id",
+   "table projects: created_at:TEXT:1:None:0, folder:TEXT:0:None:0, hooks:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:1:'':0, knowledge_source_id:TEXT:0:None:0, name:TEXT:1:None:0, never_leaves:INTEGER:1:0:0, shared_assistant:INTEGER:1:0:0, tool_preset:TEXT:0:None:0, toolbox:TEXT:0:None:0, updated_at:TEXT:1:None:0, user_id:TEXT:0:None:0, verification_level:TEXT:0:None:0 | pk:1:id",
    "table push_subscriptions: auth:TEXT:1:None:0, created_at:TEXT:1:None:0, endpoint:TEXT:0:None:1, p256dh:TEXT:1:None:0, restricted:INTEGER:1:0:0, user_id:TEXT:0:None:0 | pk:1:endpoint",
    "table scheduled_tasks: automation:TEXT:0:None:0, conversation_id:TEXT:0:None:0, created_at:TEXT:1:None:0, enabled:INTEGER:1:1:0, id:TEXT:0:None:1, kind:TEXT:1:None:0, last_run_at:TEXT:0:None:0, last_status:TEXT:0:None:0, next_run_at:TEXT:0:None:0, prompt:TEXT:1:'':0, schedule:TEXT:1:None:0, schedule_type:TEXT:1:None:0, skill_id:TEXT:0:None:0, state:TEXT:0:None:0, title:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table scim_links: email:TEXT:0:None:0, external_id:TEXT:0:None:0, id:TEXT:1:None:2, kind:TEXT:1:None:1, updated_at:TEXT:1:None:0 | pk:1:kind+id",

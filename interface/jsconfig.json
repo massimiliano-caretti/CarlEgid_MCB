@@ -146,6 +146,8 @@
     "js/components/metrics_requests.js",
     "js/components/metrics_sections.js",
     "js/components/metrics_engines.js",
-    "js/components/metrics_page.js"
+    "js/components/metrics_page.js",
+    "js/components/cloud_badge.js",
+    "js/components/cloud_step_settings.js"
   ]
 }

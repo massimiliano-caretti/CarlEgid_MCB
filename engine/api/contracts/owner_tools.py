@@ -157,6 +157,7 @@ class LiveMonitor(Contract):
     requests: dict[str, Any] | None
     jobs: list[dict[str, Any]] | None
     calibration: dict[str, Any] | None
+    cloud: dict[str, Any] | None = None      # the cloud step's spend today (None while it is off, PC-2.1)
 
 
 class LiveMetrics(Contract):
@@ -268,6 +269,25 @@ class IdleRestart(Contract):
     """GET / POST / DELETE /api/system/restart-when-idle (engine/app/idle_restart.py): the guarded restart's state."""
 
     state: str
+
+
+class CloudStepState(Contract):
+    """GET /api/system/cloud-step (engine/agents/strategy/cloud_step/report.py): the cloud step of the escalation
+    chain, today's spend against the daily budget (in `currency`) and the reason it would not run now (problem)."""
+
+    on: bool
+    model: str                               # the last entry of agent.escalation_models when remote, else ""
+    chain: list[str]
+    usable: bool
+    problem: str                             # "" | off | escalation_off | no_cloud_model | not_set_up | no_price ...
+    never_leaves: bool                       # agent.never_leaves: nothing leaves this computer
+    approval: str                            # ask | auto
+    max_steps: int
+    currency: str
+    budget: Number
+    today: dict[str, Any]                    # date, spent, left, calls, turns, input/output tokens, estimated_calls
+    price: dict[str, Any] | None             # {input, output, per}: None = no price declared (never guessed)
+    recent: list[dict[str, Any]]             # the last days: date, spent, currency, calls
 
 
 class UpdateCheck(Contract):

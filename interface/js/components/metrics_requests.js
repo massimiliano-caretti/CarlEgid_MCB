@@ -25,6 +25,20 @@ function statusCell(status) {
 /** @param {any} value */
 const ms = (value) => duration(value);
 
+/** A cloud call's cost as the engine counted it ("-" when none). @param {any} row */
+const cost = (row) => (typeof row.cost === "number" ? `${row.cost.toFixed(4)} ${row.currency || ""}`.trim() : "-");
+
+/** The model, and a cloud mark (icon + word) when the call left this computer. @param {any} row */
+function modelCell(row) {
+  const name = el("span.metrics-model", { text: row.model || "-", title: row.model || "" });
+  if (!row.remote) return name;
+  const tip = typeof row.cost === "number" ? t("This call left this computer (cost {cost}).", { cost: cost(row) })
+    : t("This call left this computer.");
+  return el("span.metrics-model-cell", {}, [name, el("span.metrics-remote", { "data-tip": tip }, [
+    el("span", { "aria-hidden": "true", text: "☁" }), el("span", { text: t("cloud") }),
+    el("span.visually-hidden", { text: tip })])]);
+}
+
 /** Every number of one call, in plain words. @param {any} row */
 function details(row) {
   const items = [
@@ -39,6 +53,7 @@ function details(row) {
     [t("Drafter"), row.drafter || t("none")], [t("Drafted tokens"), count(row.draft_tokens)],
     [t("Accepted tokens"), count(row.accepted_tokens)], [t("Acceptance"), share(row.acceptance)],
     [t("Context window"), count(row.context)], [t("Context used"), share(row.context_fill, 1)],
+    [t("Left this computer"), row.remote ? t("yes") : t("no")], [t("Cost"), cost(row)],
   ];
   const notes = [];
   if (row.decode_measured) notes.push(t("The engine did not report its writing time: CarlEgid measured it."));
@@ -92,7 +107,7 @@ export function buildRequests() {
   const calls = table([
     { label: t("Time"), cell: opener },
     { label: t("Asked by"), cell: (row) => clientName(row.client) },
-    { label: t("Model"), cell: (row) => el("span.metrics-model", { text: row.model || "-", title: row.model || "" }) },
+    { label: t("Model"), cell: modelCell },
     { label: t("Engine"), cell: (row) => engineName(row.engine) },
     { label: t("Prompt"), tip: explain("promptTokens"), cell: (row) => count(row.prompt_tokens), number: true },
     { label: t("Reused"), tip: explain("hits"), cell: (row) => count(row.cached_tokens), number: true },

@@ -142,6 +142,8 @@ class ExpertSession:
         model = model or self.model
         if not self.remaining or not model:
             return ""
+        if await self._never_leaves(trigger, detail, model, role, recorder):
+            return ""
         scrubber = Scrubber(extra_secrets=(api_key(self.services.settings),))
         # A confidential chat (engine/security/privacy/sensitive.py): identifiers masked too, and always the dialog
         categories = sensitive_categories(self)
@@ -253,6 +255,31 @@ class ExpertSession:
             except Exception as exc:
                 logger.debug("Expert denial not recorded in the run: %s", exc)
         return False
+
+    async def _never_leaves(self, trigger: str, detail: str, model: str, role: str, recorder: Any) -> bool:
+        """The chat never leaves this computer (engine/security/privacy/never_leaves.py): True = not sent, said once
+        per turn and logged (without any payload)."""
+        from engine.security.privacy.never_leaves import flag_of_context
+
+        flag = flag_of_context(self)
+        if not flag.flagged:
+            return False
+        self.denied += 1
+        if not getattr(self, "_local_said", False):
+            self._local_said = True
+            await self._status(msg("Expert call not sent: this chat never leaves this computer (set by {where}).",
+                                   where=flag.where))
+        self._log({"id": f"expert-{new_id()}", "kind": "expert_call", "trigger": trigger, "detail": detail,
+                   "endpoint": self.endpoint, "model": model, "chars_sent": 0, "secrets_masked": 0,
+                   "at": utc_now_iso(), "reply": "", "error": "", "approved": False, "role": role,
+                   "refused": "never_leaves", "where": flag.where})
+        if recorder is not None:
+            try:
+                recorder.decision("expert_call", f"expert {model}: {trigger} refused (never leaves this computer)",
+                                  trigger=trigger, detail=detail, chars_sent=0, ok=False, approved=False)
+            except Exception as exc:
+                logger.debug("Expert refusal not recorded in the run: %s", exc)
+        return True
 
     async def _refuse_health(self, trigger: str, detail: str, model: str, role: str, masked: int, recorder: Any) -> None:
         """medimaging.remote_calls "refuse": nothing sent, said and logged (without the payload)."""

@@ -11,6 +11,8 @@ the terminal. Pure text, no terminal I/O, so it is tested with any size.
            last turns' speeds
   API      the newest /v1 requests (time, method, path, client, status, latency, tokens), newest first
   JOBS     background jobs (indexing, automations...) and the engine calibration
+  CLOUD    the coding turns' cloud step, only while it is on: its model, today's spend of the daily budget, the
+           reason it could not run now
 
 A narrow terminal clips every line and drops table columns; a short one shows fewer requests, then cuts the bottom.
 A value the engine could not read is "unknown", never a made-up number. Every text that comes from the engine passes
@@ -486,7 +488,23 @@ def jobs_section(snapshot: dict, options: ViewOptions) -> list[Line]:
     if calibration.get("running"):
         lines.append(Line(("     engine calibration: ", "dim"), clean(calibration.get("model")),
                           f" on {clean(calibration.get('engine'), 'the next engine')}"))
-    return lines
+    return lines + cloud_lines(snapshot, g)
+
+
+def cloud_lines(snapshot: dict, g: Glyphs) -> list[Line]:
+    """CLOUD (see the module docstring): nothing while the engine sends no `cloud` part (the cloud step is off)."""
+    cloud = snapshot.get("cloud")
+    if not isinstance(cloud, dict):
+        return []
+    money = f"{float(cloud.get('spent') or 0):.2f} of {float(cloud.get('budget') or 0):.2f}"
+    line = Line(("CLOUD ", "bold"), (clean(cloud.get("model"), "no cloud model"), "cyan"),
+                f"{g.sep}today {money} {clean(cloud.get('currency'), '')}".rstrip(),
+                f"{g.sep}{count(cloud.get('calls'))} calls")
+    if cloud.get("never_leaves"):
+        line.add(f"{g.sep}nothing leaves this computer", "yellow")
+    elif cloud.get("problem"):
+        line.add(f"{g.sep}would not run now: {clean(cloud['problem'])}", "yellow")
+    return [line]
 
 
 # --------------------------------------------------------------------------- #
