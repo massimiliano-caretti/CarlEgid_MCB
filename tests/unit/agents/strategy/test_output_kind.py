@@ -2,7 +2,8 @@
 What a turn's answer mostly writes (engine/agents/strategy/output_kind.py) and how the turn tells the backends
 (engine/agents/chat/turn_phases/prepare.py _tell_request_kind; TODO_LIST.md INF-6): EDIT for a coding turn that may
 edit or a program follow-up, QUOTE for a rewrite of a given text (a rewriting verb + a long message or a file),
-CHAT otherwise; the switch off sets nothing.
+CODE for a new program, CHAT otherwise; told with llamacpp.speculation_per_turn or llamacpp.draft_rule on, both off
+sets nothing.
 """
 
 from __future__ import annotations
@@ -17,8 +18,16 @@ from engine.llm.context import request_kind
 LONG = "La lettera dice: " + "il mulino girava in ogni stagione. " * 25
 
 
-def kind(text="", coding=False, plan=False, follow_up=False, attached=False):
-    return of_turn(coding=coding, plan=plan, program_follow_up=follow_up, user_text=text, attached=attached)
+def kind(text="", coding=False, plan=False, follow_up=False, attached=False, program=False):
+    return of_turn(coding=coding, plan=plan, program_follow_up=follow_up, user_text=text, attached=attached,
+                   program=program)
+
+
+def test_a_new_program_is_code_an_edit_or_a_quote_first():
+    assert kind("write a python script that renames files", program=True) == request_kind.CODE
+    assert kind("fix the bug in a.py", coding=True, program=True) == request_kind.EDIT
+    assert kind(f"Riassumi: {LONG}", program=True) == request_kind.QUOTE
+    assert request_kind.CODE in request_kind.KINDS
 
 
 def test_coding_and_program_follow_ups_are_edits():
@@ -60,3 +69,11 @@ def test_the_turn_tells_its_kind_only_with_the_switch_on():
     assert told(turn(True)) == request_kind.CHAT
     assert told(turn(True, user_text="falla rossa", program_origin="fammi un gioco in python")) == request_kind.EDIT
     assert told(turn(True, user_text="fammi un gioco", program_origin="fammi un gioco")) == request_kind.CHAT
+
+
+def test_the_drafter_rule_alone_tells_the_kind_and_a_new_program_is_code():
+    state = turn(False, user_text="scrivi una funzione python che ordina una lista")
+    assert told(state) is None
+    state.services.settings.llamacpp.draft_rule = True
+    assert told(state) == request_kind.CODE
+    assert told(turn(True, user_text="Come stai oggi?")) == request_kind.CHAT
