@@ -6,6 +6,10 @@ engine's; nothing here decides a permission.
 
   /fork [title]          POST /api/conversations/{id}/fork at the last message: the chat goes on in the fork, the
                          original stays as it is (--fork-session does it before the first turn of ask / run / chat)
+  /commands              GET /api/conversations/{id}/commands: the file commands, skills and workflows of the chat's
+                         folder and of the owner; "/<name> [arguments]" sends one as the message and the engine
+                         resolves it (its allowed-tools only narrow the turn, every permission is asked as always).
+                         A command of this chat (the list in HELP) keeps its name
 """
 
 from __future__ import annotations
@@ -26,12 +30,13 @@ HELP = """Commands:
   /effort auto|fast|normal|deep|heavy
   /continue              resume the work interrupted by a shutdown (also: write "continue")
   /dismiss               forget the interrupted work of this chat
-{plan}  /help                  this help
+{plan}  /commands              the file commands and skills of the project and yours; /<name> [arguments] runs one
+  /help                  this help
   /quit                  exit (also Ctrl+D)
 Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
 Ctrl+C interrupts the current answer."""
 
-NAMES = ("fork",)
+NAMES = ("fork", "commands")
 STATE_MARKS = {"running": ("●", "*"), "exited": ("✓", "+"), "failed": ("✗", "x"), "stopped": ("■", "-")}
 
 
@@ -77,6 +82,41 @@ class SessionCommands:
         session = self.session
         if name == "fork":
             fork(session, argument)
+        elif name == "commands":
+            self.list_commands()
+
+    # -- file commands and skills -----------------------------------------------
+
+    def catalogue(self) -> list[dict]:
+        session = self.session
+        conversation_id = session.ensure_conversation()        # the list belongs to the chat's folder
+        return list(session.client.get(f"/api/conversations/{conversation_id}/commands").get("commands") or [])
+
+    def list_commands(self) -> None:
+        entries = self.catalogue()
+        if not entries:
+            self.session.info("no file commands or skills here (.claude/commands, .agents/skills... of the project "
+                              "or of your home folder)")
+            return
+        for entry in entries:
+            hint = f" {entry['argument_hint']}" if entry.get("argument_hint") else ""
+            kind = f"[{entry.get('kind', '?')}, {entry.get('source', '?')}]"
+            line = f"  /{entry.get('name')}{hint}  {kind}  {entry.get('description') or ''}"
+            self.session.info(terminal_safe(line.rstrip()), "")
+
+    def run_file_command(self, name: str, line: str) -> bool:
+        """'/<name> ...' when the chat's catalogue has it: sent as the message, resolved by the engine. False = none."""
+        try:
+            entries = self.catalogue()
+        except EngineError:                       # an older engine without the list: the name stays unknown
+            return False
+        if not any(str(entry.get("name", "")).lower() == name for entry in entries):
+            return False
+        try:
+            self.session.send(line)
+        except KeyboardInterrupt:
+            self.session.info("interrupted")
+        return True
 
 
 

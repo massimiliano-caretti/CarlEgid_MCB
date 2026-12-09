@@ -369,8 +369,8 @@ class Repl:
                 session.info(f"plan mode: {'on' if session.plan_mode else 'off'}")
             elif self.commands.handles(name):
                 self.commands.run(name, argument)
-            else:
-                session.info(f"unknown command /{name} (see /help)", YELLOW)
+            elif not self.commands.run_file_command(name, line):       # a file command or skill of the chat
+                session.info(f"unknown command /{name} (see /help, /commands)", YELLOW)
         except EngineError as exc:
             session.error(exc.detail)
         return None

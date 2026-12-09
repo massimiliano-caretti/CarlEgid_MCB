@@ -16,7 +16,7 @@ Headless flags of ask / run / chat (carlegid_cli/headless.py, docs/CLIENTS.md "S
 --disallowed-tools, --permission-mode, --system-prompt, --append-system-prompt, --max-turns, --cwd, --resume,
 --output-format text | json | stream-json. Exit codes: 0 ok, 1 error, 2 permission denied or usage error.
 Session flags and the chat's session commands (carlegid_cli/session_commands.py): --fork-session;
-/fork.
+/fork, /commands, /<name>.
 
 Only the standard library is used: the CLI talks to the engine over HTTP (/api/chat, SSE)
 exactly like the VS Code extension, so the engine treats it as the owner at this computer.

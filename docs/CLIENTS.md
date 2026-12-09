@@ -599,6 +599,8 @@ only, nothing while an answer is running
 | `/fork [title]` | go on in a new chat copied up to the last answer; this chat stays as it is |
 | `/project <name\|path>`, `/model [name]`, `/effort <level>`, `/plan` | the code folder or project, the model, the effort, plan mode |
 | `/continue`, `/dismiss` | resume, or forget, the work a shutdown interrupted |
+| `/commands` | the file commands, skills and workflows of the project and yours (`.claude/commands`, `.agents/skills`...) |
+| `/<name> [arguments]` | runs one of them: the engine resolves it as in the web composer (its `allowed-tools` only narrow the turn; every permission is asked as always). A command of this table keeps its name |
 | `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
 ### GitHub Actions
@@ -628,7 +630,9 @@ cancelled dialog or an unknown option is a refusal, and a destructive action off
 
 The editor can reopen an earlier thread (`session/load`, carlegid_cli/acp_sessions.py): CarlEgid replays that chat's
 messages into the editor and the next prompt goes on in it (a chat with no code folder gets the editor's folder; one
-that has its own keeps it; another user's chat is refused).
+that has its own keeps it; another user's chat is refused). After a new or reopened session the editor's "/" menu
+lists the file commands, skills and workflows of the project and yours (`available_commands_update`): choosing one
+sends `/<name> [arguments]` and the engine resolves it as in the web composer.
 
 Zed (`~/.config/zed/settings.json`):
 
