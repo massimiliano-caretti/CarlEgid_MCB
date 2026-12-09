@@ -186,7 +186,9 @@
 .composer .composer-row .agents-badge { height: 32px; margin: 0; align-items: stretch; }
 .composer .composer-row > .web-activity { height: 32px; margin: 0; padding: 0 10px; flex: none; }   /* WEB (2026-12-09) */
 .composer .composer-row .agents-badge.web-agents > .web-activity.mcp-web { padding: 0 8px; }
-.composer .composer-row .web-activity.blocked, .composer .composer-row .mcp-web:not(.enabled) { text-decoration: line-through; }
+.composer .composer-row .web-activity.blocked, .composer .composer-row .mcp-web:not(.enabled),
+.composer .composer-row .agents-badge.blocked .agents-switch-text { text-decoration: line-through; }
+.composer .composer-row .agents-badge.web-agents.blocked .web-activity-led { background: var(--danger, #d64545); }
 .composer .composer-row .web-agents .web-agents-list { bottom: calc(100% + 6px); top: auto; }
 .composer .composer-row .agents-badge .agents-switch, .composer .composer-row .agents-badge .agents-badge-toggle,
 .composer .composer-row .agents-badge .agents-badge-count { padding: 0 8px; }

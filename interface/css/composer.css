@@ -414,7 +414,8 @@ body.model-unloaded .voice-mode-button .voice-face { filter: grayscale(1); opaci
 body.model-unloaded .voice-mode-button.active,
 body.model-unloaded .composer.compact-row .voice-mode-button.active { background: var(--bg-hover); color: var(--text-muted); }
 body.model-unloaded .web-activity.on, body.model-unloaded .mcp-web.enabled.lit,
-body.model-unloaded .agents-badge { color: var(--text-muted); border-color: var(--border); background: transparent; }
+body.model-unloaded .agents-badge:not(.blocked) { color: var(--text-muted); border-color: var(--border); background: transparent; }
+/* excluded with a click: red like WEB, also with no model (the owner, 2026-12-09) */
 body.model-unloaded .composer-row .icon-button { color: var(--text-muted); }
 
 /* R button of the remote control through Telegram (remote_control.js): green on, grey off, amber on with an error */
