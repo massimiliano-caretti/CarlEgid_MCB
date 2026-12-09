@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0640 - 2026-12-09
+- The chat bar has the WEB and Agents-W buttons inside it, beside Agents-L, in the browser and in the VS Code panel.
+  They are no longer in the top bar. WEB turns green while CarlEgid uses the Internet; a click blocks the Internet for
+  you, and the button turns red and struck through. Agents-W switches the MCP servers of the Internet on and off in the
+  same way; only the owner sees it.
+- The chat bar has no separate "Add context" button any more, in the browser and in VS Code. It is in the paperclip
+  and camera menu (the browser's menu gains "Add context or an agent (@)"), and typing @ still opens the list.
+- The "Internet blocked" pill under the chat bar is gone: the red WEB button says the same thing.
+- Action: to get the new VS Code panel, update the extension: run `bash scripts/install/install_vscode_extension.sh`
+  (or Settings > Integrations > "CarlEgid in VS Code"), then in VS Code run "Developer: Reload Window".
+
 ## G:001.0639 - 2026-12-09
 - The cloud as the last step of the escalation (`agent.escalation_cloud`, off by default): when a coding turn is still
   stuck after the bigger local model took over (or no bigger local model exists), the last entry of
