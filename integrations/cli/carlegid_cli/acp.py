@@ -12,6 +12,8 @@ protocol messages; diagnostics go to stderr. Implemented directly (standard libr
                           when cwd lies in the folder of a CarlEgid project, the chat belongs to that project.
                           The sessionId IS the chat id (it appears in CarlEgid's history). Client MCP servers are not
                           attached: CarlEgid's own connectors and permission policies apply.
+    session/load          {sessionId, cwd, mcpServers} -> {modes}: an existing chat replayed into the editor
+                          (carlegid_cli/acp_sessions.py)
     session/set_mode      {sessionId, modeId: agent | plan} -> {}  ("plan" = Plan first: read-only, the answer is a plan)
     session/prompt        {sessionId, prompt: [ContentBlock]} -> {stopReason: end_turn | cancelled | refusal}
     session/cancel        notification {sessionId}: stops the turn on the engine; the prompt ends with "cancelled"
@@ -45,7 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-from carlegid_cli import __version__
+from carlegid_cli import __version__, acp_sessions
 from carlegid_cli.client import EngineClient, EngineError
 
 PROTOCOL_VERSION = 1
@@ -324,7 +326,8 @@ class AcpServer:
     def handlers(self) -> dict[str, Callable[[dict], Any]]:
         """The methods of the protocol (carlegid_cli/mcp_serve.py reuses this server with its own)."""
         return {"initialize": self.initialize, "authenticate": lambda p: {}, "session/new": self.new_session,
-                "session/prompt": self.prompt, "session/set_mode": self.set_mode}
+                "session/prompt": self.prompt, "session/set_mode": self.set_mode,
+                "session/load": lambda params: acp_sessions.load_session(self, params)}
 
     def _serve_request(self, request_id: Any, method: str, params: dict,
                        reply: Callable[[dict], None] | None = None) -> None:
@@ -366,7 +369,7 @@ class AcpServer:
         return {
             "protocolVersion": PROTOCOL_VERSION,
             "agentCapabilities": {
-                "loadSession": False,
+                "loadSession": True,
                 "promptCapabilities": {"image": False, "audio": False, "embeddedContext": True},
                 "mcpCapabilities": {"http": False, "sse": False},
             },

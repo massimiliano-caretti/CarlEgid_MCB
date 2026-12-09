@@ -563,6 +563,7 @@ UI, like `claude -p`. `ask`, `run` and `chat` take these flags (carlegid_cli/hea
 | `--model NAME` | the model of the turn |
 | `--cwd DIR` | run in DIR: the chat's code folder (unless `--project` names another) and the base of relative paths |
 | `--continue` / `-c`, `--resume ID` / `--chat ID` | continue the last CLI chat / the chat ID |
+| `--fork-session` | with `--continue`, `--resume` or `--chat`: the turn goes into a fork of that chat made at its last message; the original stays as it is |
 | `--output-format text\|json\|stream-json` | `text` (default); `json`: one object at the end (`type: "result"`, `result`, `conversation_id`, `exit_code`, `is_error`, `denied`, `interrupted`, `error`, `stats`); `stream-json`: every SSE event of the turn as one JSON line (as `--json`) |
 | `--output-schema FILE`, `--image FILE`, `--yes` | the final answer as JSON following a schema; an attachment; every plain dialog approved |
 
@@ -584,6 +585,21 @@ request was denied (non-interactive runs deny every dialog unless `--yes`), or a
 carlegid run --cwd . --permission-mode accept_edits --allowed-tools "Bash(pytest:*)" \
   --disallowed-tools "Bash(git push:*)" --max-turns 30 --output-format json "make the failing test pass"
 ```
+
+### The terminal chat (`carlegid chat`)
+
+`carlegid chat` takes the same flags and keeps one chat open; a line starting with `/` is a command. Each command
+calls the engine's own route, the one the web interface and VS Code call, so the checks are the same: your chats
+only, nothing while an answer is running
+(carlegid_cli/session_commands.py).
+
+| Command | What it does |
+|---|---|
+| `/new`, `/list`, `/switch <id\|number>` | a new chat, the recent chats, another chat |
+| `/fork [title]` | go on in a new chat copied up to the last answer; this chat stays as it is |
+| `/project <name\|path>`, `/model [name]`, `/effort <level>`, `/plan` | the code folder or project, the model, the effort, plan mode |
+| `/continue`, `/dismiss` | resume, or forget, the work a shutdown interrupted |
+| `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
 ### GitHub Actions
 
@@ -609,6 +625,10 @@ chat's turn only (engine/integrations/mcp_chat.py: owner only, loopback Streamab
 it; each editor session is a CarlEgid chat whose code folder is the editor's working folder (and which belongs to the
 CarlEgid project whose folder contains it). CarlEgid's permission dialogs appear in the editor; no answer, a
 cancelled dialog or an unknown option is a refusal, and a destructive action offers only "Yes, do it" / "No".
+
+The editor can reopen an earlier thread (`session/load`, carlegid_cli/acp_sessions.py): CarlEgid replays that chat's
+messages into the editor and the next prompt goes on in it (a chat with no code folder gets the editor's folder; one
+that has its own keeps it; another user's chat is refused).
 
 Zed (`~/.config/zed/settings.json`):
 

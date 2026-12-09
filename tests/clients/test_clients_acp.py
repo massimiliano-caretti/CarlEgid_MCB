@@ -217,7 +217,7 @@ def test_initialize_announces_protocol_and_capabilities(engine):
     result = response["result"]
     assert response["jsonrpc"] == "2.0"
     assert result["protocolVersion"] == 1
-    assert result["agentCapabilities"]["loadSession"] is False
+    assert result["agentCapabilities"]["loadSession"] is True              # PC-2.2: session/load (acp_sessions.py)
     assert result["agentCapabilities"]["promptCapabilities"] == {"image": False, "audio": False, "embeddedContext": True}
     assert result["authMethods"] == [] and result["agentInfo"]["name"] == "carlegid"
     assert editor.call("authenticate", {"methodId": "x"})["result"] == {}
@@ -225,7 +225,7 @@ def test_initialize_announces_protocol_and_capabilities(engine):
 
 def test_errors_unknown_method_parse_error_and_unknown_session(engine):
     editor = Editor(engine.url)
-    assert editor.call("session/load", {"sessionId": "x"})["error"]["code"] == acp.METHOD_NOT_FOUND
+    assert editor.call("session/list", {})["error"]["code"] == acp.METHOD_NOT_FOUND
     editor.server.handle_line("{not json")
     assert editor.messages[-1]["error"]["code"] == acp.PARSE_ERROR
     response = editor.call("session/prompt", {"sessionId": "nope", "prompt": [{"type": "text", "text": "hi"}]})
