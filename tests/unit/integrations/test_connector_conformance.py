@@ -561,6 +561,7 @@ def test_connector_turned_off_makes_no_connection(services, tmp_path, monkeypatc
 SHUTDOWN_STEPS = {
     "chat channels": "channels", "Garmin live session": "garmin_live", "MCP connectors": "mcp", "ComfyUI": "comfyui",
     "Avatar instance": "avatar_instance",
+    "session containers": None,              # engine/sandbox/session: local Podman / Docker, off by default
     "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None,
     "Julia sessions": None, "terminals": None, "browser sessions": None, "language servers": None,
     "llama.cpp server": None, "colibrì / vLLM": None, "reranker server": None, "helper workers": None,
@@ -576,6 +577,7 @@ SYSTEM_JOBS = {
     "Learning from feedback": None, "Nightly batch jobs": None, "To-do reminders": None, "Briefing cards": None,
     "Presence": None,
     "Update check": None,                     # engine/maintenance: off by default, one GitHub read, WEB button
+    "Session containers": None,               # engine/sandbox/session: stops idle containers, off by default
     "Engine calibration": None,               # engine/llm/engines: engines.selector off by default, local engines only
 }
 

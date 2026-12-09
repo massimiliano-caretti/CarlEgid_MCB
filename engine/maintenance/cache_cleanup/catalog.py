@@ -94,6 +94,8 @@ BY_ID: dict[str, Item] = {item.id: item for item in ITEMS}
 NEVER_OFFERED: dict[str, str] = {
     **dict.fromkeys(("run", "mcp", "notify", "engines"), "runtime state of the running engine"),
     "deletion_snapshots": "the deletion guard's safety net",
+    "session_containers.json": "the names of the running session containers: freeing it would leave them "
+                               "running after the next start",
     "model_conversions": "a few bytes of measured conversion speeds (UNS-27): nothing worth freeing",
     "engine_calibration.json": "a few kilobytes of engine measurements and the owner's answers to their proposals: "
                                "freeing it would ask him again",
