@@ -265,6 +265,19 @@ class Services:
             time.sleep(3)
         raise RuntimeError("the OpenHands container does not answer")
 
+    def ensure_alive(self, projects: Path) -> None:
+        """Before an OpenHands task: the proxy and the container still answer, else started again (logged)."""
+        if self.proxy is None or self.proxy.poll() is not None:
+            self.log("the proxy had stopped: started again")
+            self.start_proxy()
+        try:
+            alive = httpx.get(f"http://127.0.0.1:{OH_PORT}/openapi.json", timeout=10).status_code == 200
+        except httpx.HTTPError:
+            alive = False
+        if not alive:
+            self.log("the OpenHands container did not answer: started again")
+            self.start_container(projects)
+
     def stop(self) -> None:
         if self.container:
             logs = subprocess.run(["docker", "logs", "--tail", "400", CONTAINER], capture_output=True, text=True)
@@ -346,10 +359,13 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
                 if code != 0:
                     log(f"CarlEgid's bench ended with code {code}")
             else:
+                def ready(task) -> None:
+                    chats.wait_free(MAX_WAIT_S, log)
+                    services.ensure_alive(projects)
+
                 tasks = load_tasks("v2", block)
                 oh.run_tasks(tasks, api=api, projects=projects, meta_dir=meta_dir, model=MODEL, llm_base=llm_base,
-                             container=CONTAINER, before_task=lambda task: chats.wait_free(MAX_WAIT_S, log), log=log,
-                             budget_s=args.budget_s)
+                             container=CONTAINER, before_task=ready, log=log, budget_s=args.budget_s)
                 command = bench_command(block, arm, label, "", root, projects)
                 with (root / "grading.log").open("a", encoding="utf-8") as out:
                     graded = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
@@ -374,7 +390,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
                             for task in done},
                "staging_config_digest": services.config_digest,
                "_run": {"runs_planned": plan["sample"]["n"], "runs_done": len(done), "stopped_by": stopped_by,
-                        "complete": True}}
+                        # complete only when every task run so far has a graded row on both arms
+                        "complete": analysis["resolved"].get("n") == len(done)}}
     results = {**summary, "rows": {arm: {task: {key: row.get(key) for key in (*ROW_KEYS, "tokens") if key in row}
                                          for task, row in rows[arm].items()} for arm in ARMS}}
     models = {MODEL: plan["frozen"]["digests"]["model"], IMAGE: plan["frozen"]["openhands_image"]}
