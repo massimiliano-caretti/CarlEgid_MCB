@@ -124,7 +124,11 @@ export function table(columns, { caption, empty }) {
       return el(`td${column.number ? ".number" : ""}`, {}, [cell instanceof Node ? cell : String(cell ?? "")]);
     }))));
   }
-  return { node, update, body };
+  /** The sentence shown while there is no row (e.g. "not known now" instead of "none"). @param {string} text */
+  function setEmpty(text) {
+    if (none.textContent !== text) none.textContent = text;
+  }
+  return { node, update, body, setEmpty };
 }
 
 /** A titled group of the page. @param {string} id @param {string} title @param {string} intro @param {Node[]} body */

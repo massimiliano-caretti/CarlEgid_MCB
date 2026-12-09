@@ -151,6 +151,8 @@ function gpuCard(device) {
 }
 
 const OWNERS = { carlegid: () => t("CarlEgid"), other: () => t("another program"), leaving: () => t("leaving") };
+const OLLAMA_UNREAD = { unreachable: () => t("Ollama does not answer"), slow: () => t("Ollama answered too slowly"),
+  unknown: () => t("unknown") };
 
 /** What holds the GPU now, in a sentence. @param {any} holders */
 export function holdersText(holders) {
@@ -165,7 +167,8 @@ export function holdersText(holders) {
     parts.push(lease.holding ? t("{holder} (on the GPU)", { holder: lease.holder })
       : t("{holder} (paused)", { holder: lease.holder }));
   }
-  return parts.length ? parts.join(" · ") : t("Nobody: the GPU is free");
+  // Nobody's request: the GPU may still hold loaded models and other programs' memory (the cards and the table say)
+  return parts.length ? parts.join(" · ") : t("No request is using the GPU now");
 }
 
 export function buildMachine() {
@@ -215,6 +218,10 @@ export function buildMachine() {
     noGpu.hidden = devices.length > 0;
     holders.textContent = holdersText(monitor.gpu?.holders);
     resident.update(monitor.gpu?.resident || []);
+    // Ollama not read (not running, slow, unknown): its loaded models are not known, never "none"
+    const unread = OLLAMA_UNREAD[monitor.ollama];
+    resident.setEmpty(unread ? t("Ollama's loaded models were not read: {reason}.", { reason: unread() })
+      : t("No model loaded now."));
     const machine = monitor.machine || {};
     const cpuJudged = { state: "none", why: "" };
     cpuBar.update(known(machine.cpu_pct) ? machine.cpu_pct / 100 : null, cpuJudged.state);

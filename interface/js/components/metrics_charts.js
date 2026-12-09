@@ -77,6 +77,7 @@ export function sparkline({ label, width = 240, height = 56, floor = 0 }) {
     let fill = "";
     let run = [];
     const flush = () => {
+      if (run.length === 1) path += "l0.1,0 ";        // a measure alone between gaps: a dot (round caps), not nothing
       if (run.length) {
         const [first] = run;
         const last = run[run.length - 1];

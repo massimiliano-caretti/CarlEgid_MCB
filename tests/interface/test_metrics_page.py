@@ -246,3 +246,28 @@ def test_nothing_of_the_page_loads_at_start_up_and_the_pages_close_each_other():
     css = (ROOT / "interface" / "css" / "metrics_page.css").read_text(encoding="utf-8")
     assert not any(re.search(r"""(import|from)\s*\(?["']https?:""", source) for source in sources)   # no CDN
     assert "url(http" not in css and "prefers-reduced-motion" in css and "forced-colors" in css
+
+
+@needs_node
+def test_an_unread_ollama_is_not_none_loaded_and_a_lone_measure_is_a_dot():
+    snap = snapshot()
+    snap["monitor"]["ollama"] = "unreachable"
+    snap["monitor"]["gpu"]["resident"] = []
+    snap["monitor"]["gpu"]["holders"] = {"requests": 0, "generation_running": False, "generations_waiting": 0,
+                                         "background": []}
+    out = run_page("""
+const client = fakeClient({ "/api/system/metrics-live": () => SNAP });
+const { openMetricsPage } = await import("__JS__/components/metrics_page.js");
+const page = await openMetricsPage(client);
+const drawn = text(page_root());
+const { sparkline } = await import("__JS__/components/metrics_charts.js");
+const spark = sparkline({ label: "first word" });
+spark.update([null, 0.4, null, null, 2.5, 0.3]);
+const line = walk(spark.node).find((n) => (n.attrs.class || "") === "metrics-spark-line").attrs.d;
+page.close();
+console.log(JSON.stringify({ drawn, line }));
+""", snap)
+    assert "Ollama's loaded models were not read: Ollama does not answer." in out["drawn"]
+    assert "No model loaded now." not in out["drawn"]                   # unknown is never "none"
+    assert "No request is using the GPU now" in out["drawn"] and "the GPU is free" not in out["drawn"]
+    assert out["line"].startswith("M48,") and "l0.1,0" in out["line"]   # the lone 0.4 drawn as a dot
