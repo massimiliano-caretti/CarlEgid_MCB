@@ -139,23 +139,26 @@ COLIBRI_START_COMMAND = ("cd ~/colibri/c && /usr/bin/python3 ./coli serve --mode
 VLLM_START_COMMAND = ("~/miniforge3/envs/carlegid_vllm/bin/vllm serve {model_path} --host {host} --port {port} "
                       "--served-model-name {model_id} --gpu-memory-utilization 0.85 --max-model-len 8192 "
                       "--enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3")
+# Strata's Terminal finds its engine through the run config ("exe"): no environment variable is needed. --offline: no
+# MCP / tool subprocesses of its own and no remote image fetches (CarlEgid does the tools)
+STRATA_START_COMMAND = "~/strata/bin/strata serve --profile {model_path} --host {host} --port {port} --offline"
 
 
 @dataclass
 class EnginesSettings:
     """
     The engine selector (engine/llm/engines/): for each chat model "auto" or a manual engine among Ollama, llama.cpp
-    (CarlEgid's llama-server), colibrì and vLLM, chosen per user (GET/PUT /api/models/{model}/engine). Off = every
-    turn exactly as before, no preference read, no engine started. With it on, "auto" is still today's choice until a
-    calibration of this machine exists (engine/llm/engines/routing.py choose_engine).
+    (CarlEgid's llama-server), colibrì, vLLM and Strata, chosen per user (GET/PUT /api/models/{model}/engine). Off =
+    every turn exactly as before, no preference read, no engine started. With it on, "auto" is still today's choice
+    until a calibration of this machine exists (engine/llm/engines/routing.py choose_engine).
 
     calibration (block E2, engine/llm/engines/calibration.py; only with the selector on): while the GPU stays free,
     the engines that serve the same weights of a model in use are measured (a short benchmark each); a clearly faster
     one is PROPOSED to the owner (GET /api/engines/proposals) and nothing changes until he accepts it.
     """
     selector: bool = False
-    start_timeout_s: float = 600              # a started colibrì / vLLM must answer GET /health within this
-    stop_timeout_s: float = 20                # after SIGINT, then as much again after SIGTERM
+    start_timeout_s: float = 600              # a started colibrì / vLLM / Strata must answer GET /health within this
+    stop_timeout_s: float = 20                # after SIGINT, then as much again after SIGTERM (Strata's /unload wait)
     calibration: bool = True                  # with the selector on at start: measure the engines while the GPU is free
     calibration_idle_s: float = 600           # the GPU free (no turn, generation, job or other program) this long first
     calibration_max_age_days: float = 30      # a measure older than this is taken again
@@ -205,7 +208,35 @@ class VllmSettings:
     model_id: str = ""
 
 
-LOCAL_SERVER_SETTINGS = {"colibri": ColibriSettings, "vllm": VllmSettings}   # remote_models.<name>: local_server.py
+@dataclass
+class StrataSettings:
+    """
+    remote_models.strata: a Strata server (`strata serve`) running on THIS computer as one more local backend, models
+    "<model>@strata" (the run config's model_name). Off by default. The same rules as colibrì (loopback only, nothing
+    leaves the computer); Strata holds its own VRAM and gives it back on POST /unload, keeping the server
+    (engine/llm/backends/openai_compatible/strata.py).
+    """
+    enabled: bool = False
+    url: str = "http://127.0.0.1:8797/v1"     # strata serve --host 127.0.0.1 --port 8797 (loopback only)
+    api_key_env: str = ""                     # the environment variable holding its key (STRATA_API_KEY); "" = none
+    context_window: int = 0                   # tokens, when its model list reports none (Strata lists its context);
+                                              # 0 = ollama.num_ctx
+    timeout_s: float = 600                    # seconds between two streamed pieces (the first request loads the model)
+    vision: bool = False                      # images sent as image_url parts (a run config with images on only)
+    # The engine selector may start and stop a Strata server of its own (as remote_models.colibri.start_command):
+    # model_path a run config (strata-<model>.json, written by `strata launch` into ~/.local/share/strata/install) or a
+    # folder of them; model_id the name it serves ("" = the run config's model_name). "" = never started by CarlEgid
+    start_command: str = STRATA_START_COMMAND
+    model_path: str = ""
+    model_id: str = ""
+    # The owner's word that a run config whose model file is a Strata pack (.strata: another quantisation) is another
+    # file of a model CarlEgid already has: {"<Strata model name>": "<Ollama or llamacpp.local_models name>"}. Its
+    # measures and proposals then say that the file and the quantisation differ (identity.py). {} = none
+    same_as: dict[str, str] = field(default_factory=dict)
+
+
+LOCAL_SERVER_SETTINGS = {"colibri": ColibriSettings, "vllm": VllmSettings,   # remote_models.<name>: local_server.py
+                         "strata": StrataSettings}
 
 
 def local_server_settings(name: str, value):
@@ -232,6 +263,11 @@ def vllm_settings(value) -> VllmSettings:
     return local_server_settings("vllm", value)
 
 
+def strata_settings(value) -> StrataSettings:
+    """remote_models.strata (a dict, None or the object) as its settings object; unknown keys raise."""
+    return local_server_settings("strata", value)
+
+
 @dataclass
 class RemoteModelsSettings:
     """
@@ -251,10 +287,13 @@ class RemoteModelsSettings:
     colibri: ColibriSettings = field(default_factory=ColibriSettings)
     # a vLLM server on this computer, the same rules (loopback only, off by default): models "<model>@vllm"
     vllm: VllmSettings = field(default_factory=VllmSettings)
+    # a Strata server on this computer, the same rules (loopback only, off by default): models "<model>@strata"
+    strata: StrataSettings = field(default_factory=StrataSettings)
 
     def __post_init__(self):
         self.colibri = colibri_settings(self.colibri)
         self.vllm = vllm_settings(self.vllm)
+        self.strata = strata_settings(self.strata)
 
 
 @dataclass

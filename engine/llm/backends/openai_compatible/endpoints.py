@@ -25,6 +25,7 @@ PROVIDERS = (OPENAI, ANTHROPIC)
 # reasoning_fields). Only the servers on this computer have one (local_server.py SERVERS); the others get no field
 EFFORT_FIELD = "effort_field"             # colibrì: `reasoning_effort` low / medium / high on, `enable_thinking` off
 TEMPLATE_SWITCH = "template_switch"       # vLLM: `chat_template_kwargs.enable_thinking` on / off
+EFFORT_LEVEL = "effort_level"             # Strata: `reasoning_effort` low / medium / high on, none off
 
 
 @dataclass
@@ -46,14 +47,14 @@ class Endpoint:
                                           # address is fixed (loopback only) and nothing leaves the computer
     api_key_env: str = ""                 # local_gpu: the environment variable with its key ("" = the secret store)
     reasoning: str = ""                   # local_gpu: how it takes the turn's reasoning choice (EFFORT_FIELD,
-                                          # TEMPLATE_SWITCH); "" = nothing sent, the server's own default
+                                          # TEMPLATE_SWITCH, EFFORT_LEVEL); "" = nothing sent, the server's default
 
 
 def endpoints(section: Any) -> dict[str, Endpoint]:
     """
     The usable endpoints of the remote_models settings: the owner's own (remote_models.endpoints, when enabled; a bad
     name or entry is skipped, logged), the panel's provider connections switched on (providers.py, UNS-27) and the
-    model servers on this computer (remote_models.colibri, remote_models.vllm: local_server.py).
+    model servers on this computer (remote_models.colibri, .vllm, .strata: local_server.py).
     """
     from engine.llm.backends.openai_compatible.local_server import local_server_endpoints
     from engine.llm.backends.openai_compatible.providers import preset_endpoints
@@ -104,5 +105,5 @@ def split_name(name: str) -> tuple[str, str] | None:
     return model, endpoint
 
 
-__all__ = ["ANTHROPIC", "EFFORT_FIELD", "ENDPOINT_NAME", "Endpoint", "OPENAI", "PROVIDER", "PROVIDERS", "REMOTE_SOURCE",
-           "SEPARATOR", "TEMPLATE_SWITCH", "endpoints", "model_name", "own_endpoints", "split_name"]
+__all__ = ["ANTHROPIC", "EFFORT_FIELD", "EFFORT_LEVEL", "ENDPOINT_NAME", "Endpoint", "OPENAI", "PROVIDER", "PROVIDERS",
+           "REMOTE_SOURCE", "SEPARATOR", "TEMPLATE_SWITCH", "endpoints", "model_name", "own_endpoints", "split_name"]

@@ -259,10 +259,67 @@ models (an image / video / music generation still waits for a vLLM answer to end
 A chat with a stopped server ends with the error (it names `vllm serve`); it never falls back to another model.
 With the engine selector on (next section), CarlEgid can also start and stop vLLM itself.
 
+### A Strata server as a local backend (`remote_models.strata`, off by default)
+
+Strata (`strata serve`, github.com/Niko1221/Strata, MIT) serves one model on this computer with an OpenAI-compatible
+API (`/v1/chat/completions`, `/v1/models`, health at `GET /health`, which also says whether the model is loaded).
+CarlEgid uses a running Strata server exactly like colibrì and vLLM above
+(engine/llm/backends/openai_compatible/strata.py): loopback address only, health first, its model as `<model>@strata`
+(the run config's `model_name`), tool calls on, never the automatic router or network users, no confidential-chat
+dialog, the GPU coordinator's shared use and the chat's priority over a fine-tuning run. Strata also speaks
+Anthropic's `/v1/messages`; CarlEgid does not use it. CarlEgid does not install Strata or download its models; it
+starts it only with the engine selector on ("Choosing the engine" below).
+
+A Strata model is a **run config**: `strata launch` writes `strata-<model>.json` into
+`~/.local/share/strata/install` (its engine program, the model file after `--native` or `--model`, the served
+`model_name`, its tokenizer). A run config made with `--model-path <gguf>` reads your own GGUF where it is, so it can
+serve the same weights as Ollama or llama.cpp; a Strata pack (a `.strata` file, Strata's own quantisation such as
+SQ-10) is another file of the model, never the same weights. The engine itself is a Strata component
+(`"exe": "component:strata-inkling"`), found in `~/.local/share/strata/components` (`STRATA_COMPONENTS_DIR`
+overrides it): CarlEgid needs no variable of its own for it.
+
+1. Start Strata yourself, on the loopback address and port 8797 (8780-8789 are CarlEgid's ports, 8790-8795 another
+   program's):
+
+   ```bash
+   ~/strata/bin/strata serve --profile ~/.local/share/strata/install/strata-<model>.json \
+       --host 127.0.0.1 --port 8797 --offline
+   ```
+
+   `--offline` keeps Strata's own MCP servers, tool programs and remote image fetches off (CarlEgid runs the tools);
+   Strata refuses a run config with MCP servers or `before_load` commands under it. `--plan` prints what would start
+   without loading anything. With a key (in the run config or `STRATA_API_KEY`), export the same variable in the
+   shell that starts CarlEgid.
+2. Switch it on: Settings > Models > "Strata server (on this computer)", or in `config/settings.local.yaml`:
+
+   ```yaml
+   remote_models:
+     strata:
+       enabled: true
+       url: http://127.0.0.1:8797/v1    # loopback only: any other address is refused
+       api_key_env: ""                  # STRATA_API_KEY when Strata was started with a key; "" = no key
+       context_window: 0                # 0 = the context its model list reports, else ollama.num_ctx
+       vision: false                    # true only for a run config with images on
+   ```
+
+3. Pick the `<model>@strata` model for the chat. The panel shows whether the server answers now and its models.
+
+Reasoning: its models think when CarlEgid would let an Ollama model think. A request that thinks carries
+`reasoning_effort` from the turn's effort (Low `low`, Medium `medium`, High and Max `high`), a request that does not
+carries `reasoning_effort: "none"`; the reasoning comes back apart from the answer.
+
+The GPU: Strata loads its model at the first request and holds it, but unlike colibrì and vLLM it can give the memory
+back without stopping: `POST /unload` (the server keeps running and answers `"loaded": false` on `/health`; the next
+request loads the model again). When CarlEgid needs the GPU for another engine, a Strata server **it started** is
+unloaded first (waiting at most `engines.stop_timeout_s`) and stopped only when the unload is refused (a request still
+running: `busy`) or fails. A Strata server you started by hand is never unloaded or stopped by CarlEgid: stop it
+(Ctrl+C) before going back to the Ollama / llama-server models, as with colibrì. A chat with a stopped server ends with the
+error; it never falls back to another model.
+
 ### Choosing the engine (`engines.selector`, off by default)
 
 The same chat model can often be served by more than one program. The engine selector lets each user choose, per chat
-model, **Auto** or one engine: Ollama, llama.cpp (CarlEgid's own `llama-server`), colibrì or vLLM. With
+model, **Auto** or one engine: Ollama, llama.cpp (CarlEgid's own `llama-server`), colibrì, vLLM or Strata. With
 `engines.selector: false` (the default) nothing changes: no choice is read, no engine is started.
 
 **Auto** is CarlEgid's choice of today (Ollama, or llama.cpp for a model switched on for it in Settings > Models),
@@ -276,12 +333,13 @@ measures the engines that serve the SAME weights of a model in use (the default 
 engine, the models used lately): a cold one-token answer (the cost of a switch), then three short fixed prompts (time
 to the first token, tokens per second written and read). One model at a time; today's engine first. A turn, a
 generation or another program on the GPU stops the measure at once: what it started is stopped (a colibrì / vLLM
-server only when the calibration started it, with the configured start command; a server you started is used as it
-is), and what it measured is kept. A measure is taken again after `engines.calibration_max_age_days` (30), at once for
-a new engine version or another computer, and a failed one after a day. The results are in
-`data/engine_calibration.json` (versioned; a file of a newer CarlEgid is ignored and never rewritten). Its system
-job ("Engine calibration") is added at the engine's start only when the selector and the calibration are both on:
-switched on later, it starts at the next start; switched off, it stops at once.
+server only when the calibration started it, with the configured start command; a Strata server of CarlEgid's is
+unloaded; a server you started is used as it is), and what it measured is kept. A measure is taken again after
+`engines.calibration_max_age_days` (30), at once for a new engine version (for Strata: its Terminal's folder or an
+engine component installed under `~/.local/share/strata/components`) or another computer, and a failed one after a
+day. The results are in `data/engine_calibration.json` (versioned; a file of a newer CarlEgid is ignored and never
+rewritten). Its system job ("Engine calibration") is added at the engine's start only when the selector and the
+calibration are both on: switched on later, it starts at the next start; switched off, it stops at once.
 
 **Proposals.** An engine is proposed when it writes at least 15% faster, its first token is not later (5% + 50 ms of
 noise), it reads the prompt no more than 10% slower, and its slower cold start is won back within 5 turns. Accepting
@@ -298,6 +356,8 @@ quantisation:
 | a GGUF of `llamacpp.local_models` (in `~/00_MODELLI_LLM`) | llama.cpp, Ollama, colibrì | same file, or same size and same quick fingerprint (the first and last MiB) as the Ollama blob or the GGUF a colibrì import names |
 | a colibrì import (`coli import <gguf>` -> `<name>.colibri/gguf.json`) | colibrì, and the engines of its GGUF | its `gguf.json` names the GGUF and its size |
 | a vLLM model (a Hugging Face folder) | vLLM only | vLLM reads safetensors, not a GGUF: never offered for a GGUF model |
+| a Strata run config made with `--model-path <gguf>` | Strata, and the engines of its GGUF | the file after `--native` / `--model` in its `args` is that GGUF (same file, or same size and fingerprint) |
+| a Strata pack (`.strata`, e.g. SQ-10) | Strata only | another quantisation: never the same weights (but see `same_as` below) |
 
 **Another file of the same model (`same_as`).** The one exception is yours to declare: a GGUF of
 `llamacpp.local_models` with `same_as: <ollama model>` (e.g. Unsloth's Qwen3.5-9B Q4_K_M with its MTP head for
@@ -312,21 +372,34 @@ Q4_K_M; another one, IQ4_XS or Q8_0, is another model, never a speed proposal), 
 files of one type may still mix their tensors differently, so the proposal says that the answers may differ
 slightly; a twin without the vision projector (an MTP model is text only) says so too, and a message with attachments
 then stays on the model's usual engine. A model already switched on for llama.cpp (`llamacpp.models`) keeps its own
-file.
+file. The engine menus mark such an engine "(another file of the model)", with the reason in its tooltip.
 
-**Manual choice.** The turn uses that engine. colibrì and vLLM are started when they are not running (below); the
-chat then answers with the server's name of the same weights (`<id>@colibri`). When the engine cannot serve the turn
-(not installed, other weights, a start that failed, llama-server out of memory) the turn goes on as today and a status
-line in the chat says why. colibrì and vLLM are never offered to users connected from the network.
+**A Strata pack of the same model (`remote_models.strata.same_as`).** A Strata pack is another quantisation (SQ-10 is
+neither Q4_K_M nor any GGUF type), so its answers are NOT of the same quality as the GGUF's: it is never offered by
+itself. You may still declare it, `same_as: {<Strata model_name>: <Ollama or llamacpp.local_models model>}` (e.g.
+`{inkling-2-mini-sq-10: <your Inkling-2-Mini GGUF entry>}`): it then becomes that model's Strata engine, chosen by
+hand or measured by the calibration (a group of its own, keyed by both files) and proposed when faster. Everywhere it
+appears (the engine menus, the proposal) CarlEgid says in plain words that it is another file in another
+quantisation and that a faster measure is a change of quality as well as of speed. Nothing switches until you
+accept.
 
-**Starting colibrì and vLLM.** One GPU engine at a time on an 8 GB card: before a start CarlEgid stops the other
-server it started, stops its own llama-server when idle (never in the middle of a request: then nothing starts) and
-asks Ollama to unload its models; then it runs the start command on the loopback address and the port of the
-server's `url`, and waits for `GET /health` (`engines.start_timeout_s`, 600 s). A start that exits or does not answer
-in time is stopped and the turn goes on with Ollama. CarlEgid stops ONLY the processes it started itself (their pid
-and start time are in `data/engines/owned.json`; their output in `data/engines/<name>.log`): `SIGINT` to the process
-group, `SIGTERM` after `engines.stop_timeout_s`; a server you started by hand is used when it serves the wanted model
-and is never stopped. The engine's shutdown stops the servers it started.
+**Manual choice.** The turn uses that engine. colibrì, vLLM and Strata are started when they are not running
+(below); the chat then answers with the server's name of the same weights (`<id>@colibri`). When the engine cannot
+serve the turn (not installed, other weights, a start that failed, llama-server out of memory) the turn goes on as
+today and a status line in the chat says why. colibrì, vLLM and Strata are never offered to users connected from the
+network.
+
+**Starting colibrì, vLLM and Strata.** One GPU engine at a time on an 8 GB card: before a start CarlEgid frees the
+other server it started (a Strata server is unloaded with `POST /unload` and keeps running; colibrì and vLLM, which
+cannot give their memory back, are stopped), stops its own llama-server when idle (never in the middle of a request:
+then nothing starts) and asks Ollama to unload its models; then it runs the start command on the loopback address and
+the port of the server's `url`, and waits for `GET /health` (`engines.start_timeout_s`, 600 s). A Strata server it
+unloaded is used again without a start: the GPU is freed the same way first, and its next answer loads the model. A
+start that exits or does not answer in time is stopped and the turn goes on with Ollama. CarlEgid unloads and stops
+ONLY the processes it started itself (their pid and start time are in `data/engines/owned.json`; their output in
+`data/engines/<name>.log`): `SIGINT` to the process group, `SIGTERM` after `engines.stop_timeout_s`; a server you
+started by hand is used when it serves the wanted model and is never unloaded or stopped. The engine's shutdown stops
+the servers it started.
 
 ```yaml
 engines:
@@ -341,21 +414,29 @@ remote_models:
     url: http://127.0.0.1:8787/v1
     model_path: ~/00_MODELLI_LLM/<hugging-face-folder>
     model_id: <name>                                       # its --served-model-name ("" = the folder's name)
+  strata:
+    enabled: true
+    url: http://127.0.0.1:8797/v1
+    model_path: ~/.local/share/strata/install              # one run config (strata-<model>.json), or a folder of them
+    model_id: ""                                           # "" = the run config's model_name
+    same_as: {}                                            # {<Strata model>: <model>}: a pack, declared by you
 ```
 
 The start commands default to the ones tested on this machine (`remote_models.<name>.start_command`, run without a
 shell; `{model_path}`, `{model_id}`, `{host}`, `{port}` are filled in): colibrì
 `cd ~/colibri/c && /usr/bin/python3 ./coli serve --model {model_path} --host {host} --port {port} --model-id {model_id}
---ctx 16384 --gpu auto --auto-tier`, vLLM the `vllm serve` command above.
+--ctx 16384 --gpu auto --auto-tier`, vLLM the `vllm serve` command above, Strata
+`~/strata/bin/strata serve --profile {model_path} --host {host} --port {port} --offline` (`model_path` is then the
+run config serving the wanted model, picked by its `model_name`).
 
 The routes (owner only unless noted):
 
 | Route | What it does |
 |---|---|
 | `GET /api/engines` | each engine: installed, switched on, running, its models, VRAM when known, the process CarlEgid owns |
-| `POST /api/engines/{colibri,vllm}/start`, `.../stop` | start (the other GPU models leave first) / stop one CarlEgid started |
-| `GET /api/models/{model}/engine` (every user) | the user's own choice, today's engine, each engine's option with its reason when unavailable |
-| `PUT /api/models/{model}/engine` (every user) | `{"engine": "auto" \| "ollama" \| "llamacpp" \| "colibri" \| "vllm"}`; refused (409) when off or when that engine cannot serve the model |
+| `POST /api/engines/{colibri,vllm,strata}/start`, `.../stop` | start (the other GPU models leave first) / stop one CarlEgid started |
+| `GET /api/models/{model}/engine` (every user) | the user's own choice, today's engine, each engine's option with its reason when unavailable and `other_file` when it reads another file of the model |
+| `PUT /api/models/{model}/engine` (every user) | `{"engine": "auto" \| "ollama" \| "llamacpp" \| "colibri" \| "vllm" \| "strata"}`; refused (409) when off or when that engine cannot serve the model |
 | `GET /api/engines/proposals` | the calibration (running, last run, why it stopped) and its proposals, the open ones first |
 | `POST /api/engines/proposals/{id}/accept`, `.../dismiss` | the owner's answer; refused (409) when off or already decided |
 
@@ -373,10 +454,11 @@ only: `router.agent_model` written into `config/settings.local.yaml` after a bac
 `.../dismiss` hides it until a new run of either model. The answers are in `data/coding_model_proposal.json`. Runs
 measured in another copy (a staging copy) are brought in with `scripts/bench/import_bench_results.py`.
 
-Reasoning: as with colibrì, its models think when CarlEgid would let an Ollama model think. Each request that decides
-it carries `chat_template_kwargs: {"enable_thinking": true | false}` (a template without that switch ignores it; Qwen3
-thinks by default); no `reasoning_effort` is sent. Serve the model with its Hugging Face tokenizer: vLLM's Mistral
-tokenizer mode (`--tokenizer-mode mistral`) refuses `chat_template_kwargs`.
+Reasoning with vLLM: as with colibrì, its models think when CarlEgid would let an Ollama model think. Each request
+that decides it carries `chat_template_kwargs: {"enable_thinking": true | false}` (a template without that switch
+ignores it; Qwen3 thinks by default); no `reasoning_effort` is sent. Serve the model with its Hugging Face tokenizer:
+vLLM's Mistral tokenizer mode (`--tokenizer-mode mistral`) refuses `chat_template_kwargs`. Strata takes
+`reasoning_effort` instead, `none` when the turn does not think (its section above).
 
 ### Fine-tuning with the OpenAI API (`/v1/files`, `/v1/fine_tuning/jobs`)
 

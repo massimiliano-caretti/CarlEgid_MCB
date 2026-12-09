@@ -2135,6 +2135,7 @@ export type EngineOptionRow = {
   available: boolean;
   engine: string;
   label: string;
+  other_file?: string;
   reason: string;
   running: boolean | null;
   startable: boolean;
@@ -2143,6 +2144,7 @@ export type EngineOptionRow = {
 };
 
 export type EngineOutcome = {
+  cold?: boolean;
   engine: string;
   model_id: string;
   ok: boolean;

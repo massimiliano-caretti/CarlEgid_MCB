@@ -3,10 +3,11 @@ The engine of a chat turn (the engine selector, engines.selector; called at the 
 engine/agents/chat/turn_phases/prepare.py, before the GPU room is made for the model).
 
   the user's choice for the model (preferences.py)
-    manual engine  -> that engine: colibrì / vLLM started when needed (lifecycle.py) and the turn's model becomes the
-                      name the engine serves these weights as ("<id>@colibri"); Ollama / llama.cpp bound for the turn
-                      (turn_route.py). When the engine cannot serve the turn (not installed, other weights, a start
-                      that failed) the turn goes on the default path, exactly as today, with a status event saying why
+    manual engine  -> that engine: colibrì / vLLM / Strata started when needed (lifecycle.py) and the turn's model
+                      becomes the name the engine serves these weights as ("<id>@colibri"); Ollama / llama.cpp bound
+                      for the turn (turn_route.py). When the engine cannot serve the turn (not installed, other
+                      weights, a start that failed) the turn goes on the default path, exactly as today, with a status
+                      event saying why
     "auto"         -> choose_engine(model, context). Until a calibration of this machine is installed, and for every
                       model it does not cover, it returns today's choice and nothing at all happens: no option read,
                       no binding, no probe
@@ -111,9 +112,10 @@ class Route:
 
 
 async def _loaded_engine(selector: EngineSelector) -> str:
-    """The engine holding the GPU now, from what CarlEgid knows without asking anyone."""
+    """The engine holding the GPU now, from what CarlEgid knows without asking anyone (a Strata it released holds
+    none)."""
     for engine in SERVERS:
-        if selector.lifecycle.owned(engine) is not None:
+        if engine not in selector.lifecycle.released and selector.lifecycle.owned(engine) is not None:
             return engine
     backend = getattr(selector._services, "llamacpp", None)
     return LLAMACPP if getattr(backend, "_server", None) is not None else ""
@@ -191,7 +193,8 @@ async def _fall_back(emit, info: Any, engine: str, reason: str) -> Any:
 
 
 async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any, route: Route, emit) -> Any:
-    """colibrì / vLLM: running (started when needed), then the turn's model is the server's name of these weights."""
+    """colibrì / vLLM / Strata: running (started when needed; a Strata CarlEgid released: the GPU made free for its
+    model first), then the turn's model is the server's name of these weights."""
     label, model_id = LABELS[route.engine], route.target.rpartition("@")[0]
     if not await selector.lifecycle.probe.healthy(selector.lifecycle.url(route.engine)):
         await emit(_status(f"Starting {label} for {info.name} (CarlEgid's other models leave the GPU first)..."))

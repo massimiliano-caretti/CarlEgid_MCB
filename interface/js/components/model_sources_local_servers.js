@@ -1,11 +1,11 @@
 /**
- * Settings > Models > colibrì server / vLLM server (C1a, owner only): a model server running on THIS computer as one
- * more local backend, each OFF by default (engine/llm/backends/openai_compatible/local_server.py). The owner switches
- * it on and sees whether it answers now and its models ("<model>@colibri", "<model>@vllm"). The address (loopback
- * only) and the key variable are set in config/settings.local.yaml (remote_models.colibri, remote_models.vllm).
- * Loaded the first time a section opens.
+ * Settings > Models > colibrì server / vLLM server / Strata server (C1a, owner only): a model server running on THIS
+ * computer as one more local backend, each OFF by default (engine/llm/backends/openai_compatible/local_server.py). The
+ * owner switches it on and sees whether it answers now and its models ("<model>@colibri", "<model>@vllm",
+ * "<model>@strata"). The address (loopback only) and the key variable are set in config/settings.local.yaml
+ * (remote_models.colibri, remote_models.vllm, remote_models.strata). Loaded the first time a section opens.
  *
- *   GET /api/models/providers/{colibri|vllm}    PUT /api/models/providers/{colibri|vllm} {enabled}
+ *   GET /api/models/providers/{colibri|vllm|strata}    PUT /api/models/providers/{colibri|vllm|strata} {enabled}
  */
 
 import { t } from "../i18n/index.js";
@@ -23,6 +23,9 @@ const NOTES = {
   vllm: () => [
     t("Off by default. A vLLM server you start yourself on this computer (vllm serve); its models are listed as <model>@vllm and used only when you pick one for a chat. Nothing leaves this computer."),
     t("vLLM reserves its share of the GPU memory when it starts and keeps it until it stops: on an 8 GB card it cannot run beside an Ollama or llama.cpp model. Stop vllm serve before using the other models.")],
+  strata: () => [
+    t("Off by default. A Strata server you start yourself on this computer (strata serve); its models are listed as <model>@strata and used only when you pick one for a chat. Nothing leaves this computer."),
+    t("Strata keeps its model in the GPU memory: do not use a Strata model and an Ollama or llama.cpp model on the GPU at the same time. A Strata that CarlEgid started gives the memory back by unloading its model, and keeps running.")],
 };
 
 function state(row) {
@@ -57,7 +60,7 @@ function card(row, client, redraw, path) {
   ]);
 }
 
-/** Renders the section of server `name` ("colibri" | "vllm") into `box` (a <details>). */
+/** Renders the section of server `name` ("colibri" | "vllm" | "strata") into `box` (a <details>). */
 export async function renderLocalServer(box, client, name) {
   await loadPageCatalog("model_sources");
   const path = BASE + name;
@@ -71,3 +74,4 @@ export async function renderLocalServer(box, client, name) {
 
 export const renderColibri = (box, client) => renderLocalServer(box, client, "colibri");
 export const renderVllm = (box, client) => renderLocalServer(box, client, "vllm");
+export const renderStrata = (box, client) => renderLocalServer(box, client, "strata");

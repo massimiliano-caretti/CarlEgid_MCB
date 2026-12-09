@@ -9270,6 +9270,11 @@
       "title": "Label",
       "type": "string"
      },
+     "other_file": {
+      "default": "",
+      "title": "Other File",
+      "type": "string"
+     },
      "reason": {
       "title": "Reason",
       "type": "string"
@@ -9309,6 +9314,11 @@
    "EngineOutcome": {
     "additionalProperties": true,
     "properties": {
+     "cold": {
+      "default": false,
+      "title": "Cold",
+      "type": "boolean"
+     },
      "engine": {
       "title": "Engine",
       "type": "string"
@@ -53265,6 +53275,76 @@
      }
     },
     "summary": "Colibri Switch",
+    "tags": [
+     "models"
+    ]
+   }
+  },
+  "/api/models/providers/strata": {
+   "get": {
+    "operationId": "strata_status_api_models_providers_strata_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Strata Status",
+    "tags": [
+     "models"
+    ]
+   },
+   "put": {
+    "operationId": "strata_switch_api_models_providers_strata_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocalServerChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalServer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Strata Switch",
     "tags": [
      "models"
     ]

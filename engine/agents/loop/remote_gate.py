@@ -16,8 +16,9 @@ the start (bind(): a context variable, inherited by the tasks the turn starts).
   not confidential                   sent (the user chose this model)
   a panel connection (UNS-27,        only the owner's turns: refused for another account, a network user, and outside
   remote_models.anthropic ...)       a turn
-  colibrì, vLLM (remote_models.      the network-user rule only (never allowed); no confidential-chat dialog: the
-  colibri / .vllm, loopback only)    server runs on this computer and nothing leaves it
+  colibrì, vLLM, Strata              the network-user rule only (never allowed); no confidential-chat dialog: the
+  (remote_models.colibri / .vllm /   server runs on this computer and nothing leaves it
+  .strata, loopback only)
 A refusal raises RemoteModelRefused before anything is sent; the turn ends with its text.
 """
 
@@ -133,7 +134,8 @@ def _is_owner(services: ConversationStorage | None, user_id: str | None, restric
 
 
 def _stays_local(backend: Any, model: str) -> bool:
-    """A server on this computer (remote_models.colibri / .vllm, loopback only): no confidential-chat dialog."""
+    """A server on this computer (remote_models.colibri / .vllm / .strata, loopback only): no confidential-chat
+    dialog."""
     check = getattr(backend, "stays_local", None) if backend is not None else None
     return bool(callable(check) and check(model))
 

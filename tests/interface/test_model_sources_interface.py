@@ -34,7 +34,7 @@ def test_nothing_loads_at_start_up():
     settings = (JS / "llamacpp_settings.js").read_text(encoding="utf-8")
     selector = (JS / "model_selector.js").read_text(encoding="utf-8")
     assert 'import("./model_sources_folders.js")' in settings and 'import("./model_sources_providers.js")' in settings
-    assert settings.count('import("./model_sources_local_servers.js")') == 2       # C1a colibrì, vLLM: on demand too
+    assert settings.count('import("./model_sources_local_servers.js")') == 3       # colibrì, vLLM, Strata: on demand
     assert re.search(r'import\("\./model_sources_convert\.js"\)', selector) and 'from "./model_sources' not in selector
     start_up = json.loads((ROOT / "interface" / "i18n" / "it.json").read_text(encoding="utf-8"))
     page = json.loads((ROOT / "interface" / "i18n" / "pages" / "model_sources" / "it.json").read_text(encoding="utf-8"))
@@ -130,6 +130,28 @@ console.log(JSON.stringify({ before, after: box.textContent, calls: client.calls
     assert out["calls"] == [{"path": "/api/models/providers/vllm", "method": "GET", "body": None},
                             {"path": "/api/models/providers/vllm", "method": "PUT", "body": {"enabled": True}}]
     assert "Running: 1 models" in out["after"] and "qwen3-4b@vllm" in out["after"]
+
+
+@needs_node
+def test_the_strata_section_switches_its_own_server():
+    out = run_node(r"""
+const ROW = { name: "strata", label: "Strata", enabled: false, url: "http://127.0.0.1:8797/v1", refused: "",
+  reachable: null, key_env: "", key_set: false, models: [], error: "" };
+const client = fakeClient({ "/api/models/providers/strata": (path, options) => options.method === "PUT"
+  ? { ...ROW, enabled: true, reachable: true, models: ["inkling-2-mini-sq-10@strata"] } : ROW });
+const { renderStrata } = await import("__JS__/components/model_sources_local_servers.js");
+const box = new FakeNode("details");
+await renderStrata(box, client);
+const before = box.textContent;
+const toggle = walk(box).find((n) => n.tagName === "input" && n.attrs.type === "checkbox");
+toggle.checked = true; await toggle.dispatch("change"); await tick();
+console.log(JSON.stringify({ before, after: box.textContent, calls: client.calls }));
+""")
+    assert "<model>@strata" in out["before"] and "unloading its model" in out["before"]
+    assert "127.0.0.1:8797" in out["before"] and "vLLM" not in out["before"]
+    assert out["calls"] == [{"path": "/api/models/providers/strata", "method": "GET", "body": None},
+                            {"path": "/api/models/providers/strata", "method": "PUT", "body": {"enabled": True}}]
+    assert "Running: 1 models" in out["after"] and "inkling-2-mini-sq-10@strata" in out["after"]
 
 
 PLAN = r"""

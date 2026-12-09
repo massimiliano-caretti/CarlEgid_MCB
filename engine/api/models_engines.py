@@ -185,7 +185,7 @@ async def language_rows(services: ModelAccess, known: Known, user_id: str | None
     for task, model in (("chat", chat), ("coding", coding)):
         engine, preference, selector = await _engine_of(services, known, model, user_id)
         choice = _choice(ENGINE_CHOICE, preference, editable=selector, reason="" if selector else "selector_off",
-                         model=model, options=("auto", "ollama", "llamacpp", "colibri", "vllm"))
+                         model=model, options=("auto", "ollama", "llamacpp", "colibri", "vllm", "strata"))
         rows.append(_row(task, model=model, engine=engine, choices=[choice], installed=known.installed(model),
                          in_use=known.in_use(model), measured=calibrated()))
     vision = str(settings.ollama.vision_model or "")

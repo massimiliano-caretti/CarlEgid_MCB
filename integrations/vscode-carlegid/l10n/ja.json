@@ -600,6 +600,8 @@
  "CarlEgid picks the engine": "CarlEgid がエンジンを選びます",
  "not available": "利用不可",
  "started when needed": "必要なときに起動",
+ "another file of the model": "モデルの別のファイル",
+ "The program that runs this model. One marked as another file of the model gives different answers, not only a different speed": "このモデルを実行するプログラム。モデルの別のファイルと表示されたものは、速度だけでなく回答も異なります",
  "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "先にモデルを選んでください。自動では CarlEgid がモデルとそのエンジンを選びます",
  "Only one engine can run {model}": "{model} を実行できるエンジンは 1 つだけです",
  "The engine selector is off (Settings > Models and engines)": "エンジン選択はオフです（設定 > モデルとエンジン）",

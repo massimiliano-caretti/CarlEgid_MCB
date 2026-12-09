@@ -9,6 +9,10 @@ the SAME file.
                               "colibri-gguf-v1") names the GGUF it was made from and its size
   a vLLM model                a Hugging Face folder (safetensors / compressed-tensors): never a GGUF, so never "the
                               same weights" as any of the above
+  a Strata run config         strata-<model>.json (`strata launch`): its "args" name the model file (--native or
+                              --model; --pack for a pack made from a GGUF) and "model_name" the name it serves. A GGUF
+                              (one made with --model-path reads the owner's own file where it is) is compared like any
+                              GGUF; a Strata pack (.strata, or --pack) is another file in another quantisation
 
 Two GGUFs are the same weights when they are the same file (real path) or have the same size AND the same quick
 fingerprint (sha256 of the size, the first and the last MiB: the header names every tensor and its quantisation type,
@@ -20,6 +24,11 @@ another file of that model (e.g. Unsloth's Qwen3.5-9B Q4_K_M with its MTP head f
 The owner's word, never a guess: the two files' own names disagree (that Ollama blob calls itself "Source", based on
 "Qwen3.5 9B Base"; Unsloth's "Qwen3.5-9B", based on "Qwen3.5 9B") and a fine-tune of the same shape (an uncensored
 Qwen3.5-9B) would pass any test of the header. twin_problem checks that its answers are of the same quality.
+
+A Strata pack is the other exception, declared by the owner too (remote_models.strata.same_as: {<Strata model>:
+<model>}): another quantisation of the model, so its answers are NOT of the same quality. It is measured and proposed
+all the same (the owner asked for it), and pack_note says so in plain words wherever it is offered: a faster measure
+of a pack is a change of quality as well as speed, never shown as a speed change alone.
 """
 
 from __future__ import annotations
@@ -38,6 +47,9 @@ logger = logging.getLogger(__name__)
 EDGE_BYTES = 1 << 20                     # the fingerprint reads this much at the start and at the end of the file
 COLIBRI_FORMAT = "colibri-gguf-v1"
 COLIBRI_SUFFIX = ".colibri"
+STRATA_CONFIG = re.compile(r"^strata-.+\.json$")       # Strata's run configs in its data folder
+STRATA_PACK_SUFFIX = ".strata"
+STRATA_MODEL_FLAGS = ("--native", "--model")           # the model file of a run config's "args"
 BLOB_NAME = re.compile(r"sha256[-:]([0-9a-f]{64})$")
 _fingerprints: dict[tuple[str, int, int], str] = {}
 
@@ -59,6 +71,18 @@ class ColibriImport:
     folder: str
     model_id: str                        # the name colibrì serves it as (--model-id)
     weights: Weights | None              # None: its gguf.json is missing, unreadable or of an unknown format
+
+
+@dataclass(frozen=True)
+class StrataConfig:
+    """A Strata run config and the model file it serves."""
+    path: str                            # the run config (strata-<model>.json)
+    model_id: str                        # the name Strata serves it as (its model_name; "" = not named)
+    model_file: str                      # the file its engine reads ("" = none named)
+    weights: Weights | None              # that file's (None: missing, unreadable or a folder)
+    pack: bool                           # a Strata pack: another quantisation, never the same weights as a GGUF
+    exe: str = ""                        # its engine program: a path, or "component:<name>" (an installed component)
+    cwd: str = ""                        # the Terminal's folder it runs in (its name is the Terminal's version)
 
 
 def weights_of_file(path: str | os.PathLike | None) -> Weights | None:
@@ -214,6 +238,60 @@ def served_id(model_path: str, model_id: str = "") -> str:
     return model_id or Path(os.path.expanduser(model_path or "")).name.removesuffix(COLIBRI_SUFFIX)
 
 
+def strata_config(path: str | os.PathLike, model_id: str = "") -> StrataConfig | None:
+    """A Strata run config (None: not readable, or not a run config: no "args" list or no "exe"). Its model file is
+    the --pack of its args when it has one (a pack made from a GGUF), else --native / --model."""
+    file = Path(os.path.expanduser(str(path)))
+    try:
+        data = json.loads(file.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("args"), list) or not data.get("exe"):
+        return None
+    args = [str(item) for item in data["args"]]
+    flag_value = {flag: args[index + 1] for index, flag in enumerate(args[:-1]) if flag.startswith("--")}
+    packed = flag_value.get("--pack", "")
+    model_file = packed or next((flag_value[flag] for flag in STRATA_MODEL_FLAGS if flag in flag_value), "")
+    pack = bool(packed) or model_file.lower().endswith(STRATA_PACK_SUFFIX)
+    return StrataConfig(path=str(file), model_id=str(model_id or data.get("model_name") or ""), model_file=model_file,
+                        weights=weights_of_file(model_file), pack=pack, exe=str(data.get("exe")),
+                        cwd=str(data.get("cwd") or ""))
+
+
+def strata_engine_versions(environ=None) -> list[str]:
+    """The engine components Strata has installed (a run config's "component:<name>" is the newest of them): the
+    folders <components>/[shapes/<shape>/]engine/<version>, where <components> is STRATA_COMPONENTS_DIR, else
+    $XDG_DATA_HOME/strata/components, else ~/.local/share/strata/components. Another version measures again."""
+    environ = os.environ if environ is None else environ
+    data = Path(environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    root = Path(environ.get("STRATA_COMPONENTS_DIR") or data / "strata" / "components")
+    found = [*root.glob("engine/*"), *root.glob("shapes/*/engine/*")]
+    return sorted(str(path.relative_to(root)) for path in found if path.is_dir())
+
+
+def strata_configs(model_path: str, model_id: str = "") -> list[StrataConfig]:
+    """remote_models.strata.model_path: one run config (named model_id when set), or a folder of them (strata-*.json,
+    each named by its own model_name)."""
+    if not model_path:
+        return []
+    root = Path(os.path.expanduser(model_path))
+    if root.is_file():
+        found = strata_config(root, model_id)
+        return [found] if found is not None else []
+    try:
+        children = sorted(child for child in root.iterdir() if STRATA_CONFIG.match(child.name) and child.is_file())
+    except OSError:
+        return []
+    return [found for child in children if (found := strata_config(child)) is not None]
+
+
+def pack_note(model: str, config: StrataConfig) -> str:
+    """What an option and a proposal say of a Strata run config the owner declared another file of `model`."""
+    kind = "a Strata pack, another quantisation" if config.pack else "another GGUF"
+    return (f"Strata reads another file of {model}: {os.path.basename(config.model_file)} ({kind}), not the same "
+            f"weights. Its answers differ: a faster measure is a change of quality as well as of speed.")
+
+
 async def ollama_weights(ollama: Any, model: str, shown: dict | None = None) -> Weights | None:
     """The GGUF of an Ollama model (its blob, from /api/show), None when it cannot be read."""
     from engine.llm.backends.llamacpp.profile import gguf_path_from_show
@@ -226,6 +304,7 @@ async def ollama_weights(ollama: Any, model: str, shown: dict | None = None) -> 
     return weights_of_file(gguf_path_from_show(shown or {}))
 
 
-__all__ = ["COLIBRI_FORMAT", "ColibriImport", "EDGE_BYTES", "TWIN_CAPABILITIES", "TWIN_SIZE_TOLERANCE", "Weights",
-           "colibri_import", "colibri_imports", "fingerprint", "hf_folder", "ollama_weights", "same_weights",
-           "served_id", "twin_problem", "weights_of_file"]
+__all__ = ["COLIBRI_FORMAT", "ColibriImport", "EDGE_BYTES", "StrataConfig", "TWIN_CAPABILITIES", "TWIN_SIZE_TOLERANCE",
+           "Weights", "colibri_import", "colibri_imports", "fingerprint", "hf_folder", "ollama_weights", "pack_note",
+           "same_weights", "served_id", "strata_config", "strata_configs", "strata_engine_versions", "twin_problem",
+           "weights_of_file"]

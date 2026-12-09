@@ -29,10 +29,10 @@ const ROW = (task, fields = {}) => ({ task, model: "", also: [], engine: "", cho
   measured: null, detail: "", licence: false, available: true, ...fields });
 const PAGE = (selector) => ({ selector, calibrated: false, tasks: [
   ROW("chat", { model: "qwen3.5:4b", engine: "Ollama", installed: true, measured: false,
-    choices: [CHOICE("engine", "auto", ["auto", "ollama", "llamacpp", "colibri", "vllm"],
+    choices: [CHOICE("engine", "auto", ["auto", "ollama", "llamacpp", "colibri", "vllm", "strata"],
       { model: "qwen3.5:4b", editable: selector, reason: selector ? "" : "selector_off" })] }),
   ROW("coding", { model: "qwen3.5:9b", engine: "Ollama", in_use: true,
-    choices: [CHOICE("engine", "auto", ["auto", "ollama", "llamacpp", "colibri", "vllm"],
+    choices: [CHOICE("engine", "auto", ["auto", "ollama", "llamacpp", "colibri", "vllm", "strata"],
       { model: "qwen3.5:9b", editable: selector, reason: selector ? "" : "selector_off" })] }),
   ROW("vision", { model: "qwen3.5:4b", also: ["qwen3-vl:8b"], engine: "Ollama" }),
   ROW("embedding", { model: "bge-m3", engine: "Ollama" }),
@@ -260,3 +260,36 @@ console.log(JSON.stringify({ file: drawn.includes("qwen3.5-9b-mtp is another fil
   once: drawn.split("another file").length - 1 }));
 """)
     assert out == {"file": True, "pictures": True, "once": 1}
+
+
+@needs_node
+def test_a_strata_packs_proposal_and_option_say_the_answers_differ():
+    out = run_page("""
+const pack = { engine: "strata", target: "inkling-2-mini-sq-10@strata", file: "Inkling-2-Mini-SQ-10.strata", pack: true,
+  note: "Strata reads another file of qwen3.5:4b" };
+const client = fakeClient({ "/api/engines/proposals": { selector: true, calibration: { enabled: true }, proposals: [
+    { id: "p6", model: "qwen3.5:4b", engine: "strata", target: "inkling-2-mini-sq-10@strata", today: "ollama",
+      status: "open", created_at: 4, gain: {}, measured: {}, pack }] },
+  "/api/models/qwen3.5%3A4b/engine": { model: "qwen3.5:4b", selector: true, preference: "auto", today: "ollama",
+    options: [{ engine: "ollama", label: "Ollama", available: true, reason: "", other_file: "" },
+              { engine: "strata", label: "Strata", available: true, reason: "",
+                other_file: "Strata reads another file" }] },
+  "/api/models-and-engines": PAGE(true), "/api/models/": { options: [] } });
+const box = new FakeNode("details");
+await renderModelsAndEngines(box, client);
+await wait(5);
+const chat = selects(rowOf(box, "chat"))[0];
+const strata = chat.children.find((o) => o.value === "strata");
+const ollama = chat.children.find((o) => o.value === "ollama");
+console.log(JSON.stringify({
+  note: text(box).includes("inkling-2-mini-sq-10@strata is another file of the same model "
+    + "(Inkling-2-Mini-SQ-10.strata), in another quantisation: its answers differ. "
+    + "Accepting it changes the quality of the answers, not only their speed."),
+  boxed: walk(box).some((n) => n.className.includes("models-engines-pack")),
+  strata: { text: strata._text || strata.textContent, title: strata.title, disabled: flag(strata, "disabled") },
+  ollama: ollama.title || "" }));
+""")
+    assert out["note"] and out["boxed"]
+    assert out["strata"] == {"text": "Strata (another file of the model)", "title": "Strata reads another file",
+                             "disabled": False}
+    assert out["ollama"] == ""

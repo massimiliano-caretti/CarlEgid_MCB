@@ -419,7 +419,7 @@ def _attach_telemetry(settings: Settings) -> None:
 def _attach_remote_models(services: ModelAccess) -> None:
     """The OpenAI-compatible backend, its secrets from the store and the confidential-chat gate (None when off): the
     owner's endpoints (remote_models.enabled), the panel's provider connections (remote_models.anthropic ...) and the
-    model servers on this computer (remote_models.colibri.enabled, remote_models.vllm.enabled)."""
+    model servers on this computer (remote_models.colibri / .vllm / .strata .enabled)."""
     from engine.core.settings.models import LOCAL_SERVER_SETTINGS
 
     remote = services.settings.remote_models            # read here: nothing is imported while all of it is off

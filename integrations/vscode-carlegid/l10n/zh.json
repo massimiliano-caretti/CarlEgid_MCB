@@ -600,6 +600,8 @@
  "CarlEgid picks the engine": "由 CarlEgid 选择引擎",
  "not available": "不可用",
  "started when needed": "需要时启动",
+ "another file of the model": "模型的另一个文件",
+ "The program that runs this model. One marked as another file of the model gives different answers, not only a different speed": "运行此模型的程序。标为模型的另一个文件的引擎给出不同的回答，而不只是速度不同",
  "Choose a model first: with Automatic, CarlEgid picks the model and its engine": "请先选择一个模型：选择自动时，CarlEgid 会选择模型及其引擎",
  "Only one engine can run {model}": "只有一个引擎可以运行 {model}",
  "The engine selector is off (Settings > Models and engines)": "引擎选择器已关闭（设置 > 模型和引擎）",
