@@ -208,7 +208,8 @@ class StreamMapper:
         llama-server's timings in Ollama's fields (P1-7: before, the final chunk dropped them, so slow mode, the
         speed store and the prefill tracker saw nothing on llama.cpp). Milliseconds -> nanoseconds; a value the
         server did not send is ABSENT, never 0. prompt_new_tokens / prompt_cached_tokens: llama-server says exactly
-        what it read and what its cache held (Ollama does not: engine/llm/residency/prefill_cache.py infers it).
+        what it read and what its cache held (Ollama does not: engine/llm/residency/prefill_cache.py infers it);
+        draft_tokens / draft_accepted_tokens: its speculative drafts.
         """
         out: dict[str, int] = {}
         timings = self._timings
@@ -221,4 +222,7 @@ class StreamMapper:
             out["prompt_new_tokens"] = int(timings["prompt_n"])
         if isinstance(timings.get("cache_n"), (int, float)):
             out["prompt_cached_tokens"] = int(timings["cache_n"])
+        for source, target in (("draft_n", "draft_tokens"), ("draft_n_accepted", "draft_accepted_tokens")):
+            if isinstance(timings.get(source), (int, float)):     # speculative decoding: drafted / kept (metrics)
+                out[target] = int(timings[source])
         return out

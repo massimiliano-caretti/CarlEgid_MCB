@@ -191,6 +191,36 @@ def test_a_route_can_name_its_model_and_tokens():
     assert only["model"] == "whisper-1" and only["completion_tokens"] == 9 and only["prompt_tokens"] == 0
 
 
+def test_a_forwarded_generation_reaches_the_live_metrics_once():
+    """A request no model call measured (forwarded as it is to llama-server) is recorded by the probe, with
+    llama-server's timings; a request whose call was measured, or that is not a generation, is not."""
+    from engine.llm.backends.call_metering import API_CLIENT
+    from engine.llm.speeds import inference_metrics
+
+    store = inference_metrics.reset()
+    asked = b'{"model":"qwen3:8b","messages":[{"role":"user","content":"' + SECRET.encode() + b'"}]}'
+    answer = (b'{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":2000,"completion_tokens":50},'
+              b'"timings":{"cache_n":1800,"prompt_n":200,"prompt_ms":400.0,"predicted_n":50,"predicted_ms":1250.0}}')
+
+    async def measured(scope, receive, send):
+        API_CLIENT.get().metered = True                      # a model call of this request was measured
+        await _json_app(answer)(scope, receive, send)
+
+    try:
+        log = monitor.RequestLog(10)
+        asyncio.run(_call(V1MonitorMiddleware(_json_app(answer), log), "/v1/chat/completions", body=asked))
+        asyncio.run(_call(V1MonitorMiddleware(measured, log), "/v1/chat/completions", body=asked))
+        asyncio.run(_call(V1MonitorMiddleware(_json_app(b'{"data":[]}'), log), "/v1/embeddings", body=asked))
+        assert store.totals()["requests"] == 1 and log.total == 3
+        record = store.records[-1]
+        assert record["engine"] == "llama-server" and record["client"] == "API curl/8.5.0"
+        assert (record["prompt_tokens"], record["cached_tokens"], record["fresh_tokens"]) == (2000, 1800, 200)
+        assert record["prompt_tokens_per_s"] == 500.0 and record["tokens_per_s"] == 40.0
+        assert SECRET not in json.dumps(list(store.records))
+    finally:
+        inference_metrics.reset()
+
+
 def test_the_probe_costs_microseconds_per_request():
     """Measured: the same request through the bare app and through the probe; the median difference per request."""
     body = (b'{"id":"cmpl-1","object":"text_completion","choices":[{"text":"' + b"x" * 2000

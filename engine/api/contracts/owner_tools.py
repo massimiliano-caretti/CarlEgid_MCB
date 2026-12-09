@@ -140,6 +140,21 @@ class LiveMonitor(Contract):
     calibration: dict[str, Any] | None
 
 
+class LiveMetrics(Contract):
+    """GET /api/system/metrics-live (engine/maintenance/live_metrics.py snapshot), read by the Metrics page: None = a
+    part that could not be read (shown as unknown)."""
+
+    version: str | None
+    time: Number
+    monitor: dict[str, Any] | None           # GET /api/system/monitor's snapshot
+    inference: dict[str, Any]                # live, running, waiting, totals, engines, histograms, drafters, records
+    servers: dict[str, Any]                  # llama_server, vllm, strata (None: not running / not configured)
+    moe: dict[str, Any] | None
+    saved: list[dict[str, Any]] | None       # the drafters' saved acceptance and speed (speeds/speculation.py)
+    api_monitor: dict[str, Any]
+    cost_ms: Number                          # the engine's own time for this answer
+
+
 class ModelCatalogue(Contract):
     """GET /api/system/model-catalogue (engine/llm/catalogue/model_catalogue.py catalogue_report)."""
 

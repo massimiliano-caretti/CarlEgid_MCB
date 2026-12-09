@@ -27,7 +27,7 @@ export const PAGE_HASH = /^#\/api-monitor\/?$/;
 const STYLE_ID = "api-monitor-page-style";
 const SNAPSHOT = "/api/api-monitor?limit=200";
 const STREAM = "/api/api-monitor/stream";
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics";
 
 let active = null;
 let watchingChats = false;

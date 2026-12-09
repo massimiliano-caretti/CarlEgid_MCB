@@ -31,7 +31,7 @@ const STYLE_ID = "cache-cleanup-page-style";
 const CATALOG = "/api/cache-cleanup";
 const SIZES = "/api/cache-cleanup/sizes";
 const RENDER_MS = 120;
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-team-channels";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-team-channels, #open-metrics";
 
 let active = null;
 let watchingChats = false;

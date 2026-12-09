@@ -31,7 +31,7 @@ export const PAGE_ID = "model-arena-page";
 export const OPEN_CLASS = "model-arena-page-open";
 export const PAGE_HASH = /^#\/model-arena\/?$/;
 const STYLE_ID = "model-arena-page-style";
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics";
 
 let active = null;           // the page shown: {close}
 let watchingChats = false;

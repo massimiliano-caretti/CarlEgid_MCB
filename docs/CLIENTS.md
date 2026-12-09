@@ -765,8 +765,27 @@ calls that failed or were denied (never a message's text). Two outputs, both off
   `carlegid_chat_turns_waiting`, `carlegid_gpu_generations_queued`, `carlegid_gpu_admission_waiters`). Off it
   answers 404. It is owner-only: a scraper on this computer reads it as it is; from the network only with an admin
   account's session token (`authorization: {credentials: ...}` in the scrape config), never for a network user.
-  A scrape reads memory only. The two outputs can be on together and share the same counts, cumulative since the
-  engine started (a restart resets them, as Prometheus expects of counters).
+  A scrape reads memory and shared caches only (see below). The two outputs can be on together and share the same
+  counts, cumulative since the engine started (a restart resets them, as Prometheus expects of counters).
+- After those, the same `GET /metrics` writes every model call (the chat, background work, API clients) under
+  **vLLM's names**, so the dashboards and alerts written for a vLLM server read CarlEgid unchanged. The labels are
+  `engine` (ollama, llama-server, colibri, vllm, an endpoint's name) and `model_name`:
+  `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`, `vllm:prompt_tokens_total`,
+  `vllm:generation_tokens_total`, `vllm:request_success_total{finished_reason="stop"|"abort"}`,
+  `vllm:prefix_cache_queries_total`, `vllm:prefix_cache_hits_total`, `vllm:spec_decode_num_draft_tokens_total`,
+  `vllm:spec_decode_num_accepted_tokens_total`, and the histograms `vllm:time_to_first_token_seconds`,
+  `vllm:inter_token_latency_seconds`, `vllm:e2e_request_latency_seconds`, `vllm:request_queue_time_seconds`,
+  `vllm:request_prefill_time_seconds`, `vllm:request_decode_time_seconds`. CarlEgid's own facts use `carlegid:`
+  names: `carlegid:request_failure_total`, `carlegid:prompt_cached_tokens_total`,
+  `carlegid:prompt_fresh_tokens_total`, `carlegid:model_load_seconds`, `carlegid:live_tokens_per_second`; the GPUs
+  (`carlegid:gpu_utilization_percent`, `..._memory_used_bytes`, `..._temperature_celsius`, `..._power_watts`,
+  `..._clock_sm_mhz`...), CPU and RAM, CarlEgid's processes, the MoE placement (`carlegid:moe_gpu_layers`,
+  `carlegid:moe_ram_layers`) and a Strata server's expert cache (`carlegid:strata_expert_hit_rate`...). A value the
+  engine does not know is not written (no invented zero). The older `carlegid_` names above stay as they were.
+  The GPU is read at most every 2 s and the servers' own figures (llama-server's `/metrics` and `/slots`, vLLM's,
+  Strata's) at most every 3 s, in shared caches: a scrape never waits for them twice.
+- `docs/monitoring/prometheus.yml` is a ready scrape configuration and `docs/monitoring/grafana-dashboard.json` a
+  Grafana dashboard for these names (Dashboards > New > Import, then pick the Prometheus data source).
 
 ```yaml
 scrape_configs:
@@ -803,6 +822,42 @@ The engine answers it from memory and shared caches (nvidia-smi at most every 2 
 5 s, the CPU figures at most every second, the slow parts in a worker thread), so watching does not slow a running
 turn: about 1 ms of the engine's time per refresh, 30 ms in a worker thread when nvidia-smi runs. It never changes
 anything. An older engine without the route is read from its older routes with fewer details, at most every 5 s.
+
+### Live in the browser: More > System > Live metrics
+
+The same facts and every inference metric, on one page of the interface (`#/metrics`, owner only): More > System >
+Live metrics. The biggest numbers come first, with live sparklines; every number explains itself in plain words
+when the pointer rests on it or the keyboard moves to it (Tab), and a state word with its icon (good, watch, bad)
+says whether it needs a look, with the reason. The page refreshes every 1, 2 or 5 s (chosen in its header, kept in
+the browser), pauses when hidden or when "Pause" is pressed, and follows the light / dark theme and the system's
+reduced motion.
+
+- **Now**: live tokens/s of every model call together (last 3 s), time to first token, drafting acceptance, GPU use
+  with its VRAM; then calls running and waiting, totals, success, prompt cache hits, prompt reading speed and the
+  page's own refresh cost.
+- **Speed and latency**: TTFT, time between tokens, end to end, queue wait and model load as p50 / p90 / p99;
+  writing speed (tokens over the engine's own writing time) and prompt reading speed (only the new tokens the engine
+  really read, over its prompt time; the cached ones are not counted); vLLM-style histograms for TTFT, time between
+  tokens and end to end (each with a hidden table for screen readers); every engine side by side.
+- **Requests**: the calls running now (chat turns with their context fill), the waiting ones, and the newest calls
+  with a filter by engine and "Problems only"; a call opens into a waterfall (waited, loading, prompt, writing) and
+  every number measured. Only numbers are kept, in memory: never a prompt or an answer. `/v1` requests sent straight
+  to an engine count only while the API monitor (Settings) is on.
+- **Cache and drafting**: prompt cache hits, llama-server's prefix cache and KV cache per slot, speculative decoding
+  per drafter (MTP, n-gram lookup, a draft model, DFlash 2) with its acceptance and the speed it bought against the
+  same model without a drafter, and what was saved across restarts.
+- **Machine**: each GPU (use, VRAM, temperature, power against its limit, core and memory clocks), who holds it,
+  the models loaded (CarlEgid's own or another program's), CPU, RAM, CarlEgid's processes, the jobs running.
+- **Engines**: one card each for Ollama, CarlEgid's llama-server (its `/slots` and `/metrics`; the MoE placement:
+  which layers keep their experts on the GPU and which in RAM), colibrì, vLLM (its `/metrics`) and a Strata server
+  (its `GET /metrics` JSON, by default `http://127.0.0.1:8797`, when `remote_models.strata` is on). A value an
+  engine does not report reads "unknown", never an invented number.
+
+Each refresh is one request, `GET /api/system/metrics-live?requests=50` (owner-only). The engine answers it from
+memory and the same shared caches as `carlegid monitor` and `GET /metrics` (nvidia-smi at most every 2 s, the
+servers' own figures at most every 3 s with a 0.8 s limit, a stale reading answered while a fresh one is fetched).
+The page shows what the answer cost the engine ("Refresh cost"). CarlEgid's llama-server is started with
+`--metrics` when its build has it (from the next model load); without it the KV and prefix cache read "unknown".
 
 ## Context window of the local model
 

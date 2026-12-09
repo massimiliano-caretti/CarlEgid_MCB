@@ -27,7 +27,7 @@ export const PAGE_ID = "gallery-page";
 export const OPEN_CLASS = "gallery-page-open";
 export const PAGE_HASH = /^#\/gallery\/?$/;
 const STYLE_ID = "gallery-page-style";
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-data-builder, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-api-monitor, #open-data-builder, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics";
 const SEARCH_DELAY_MS = 250;
 
 let active = null;

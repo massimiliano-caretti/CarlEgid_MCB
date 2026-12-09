@@ -138,6 +138,13 @@
     "js/components/agents_map_detail.js",
     "js/components/agents_map.js",
     "js/components/mcp_approval.js",
-    "js/components/model_engine_choice.js"
+    "js/components/model_engine_choice.js",
+    "js/components/metrics_format.js",
+    "js/components/metrics_charts.js",
+    "js/components/metrics_view.js",
+    "js/components/metrics_requests.js",
+    "js/components/metrics_sections.js",
+    "js/components/metrics_engines.js",
+    "js/components/metrics_page.js"
   ]
 }

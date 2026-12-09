@@ -58,6 +58,7 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                               "interface/js/components/llamacpp_accelerator",      # accelerator and builds (UNS-29)
                               "interface/js/components/llamacpp_drafter"),         # the drafter rule (INF-6)
                  "api_monitor": ("interface/js/components/api_monitor_",),
+                 "metrics": ("interface/js/components/metrics_",),                  # the live metrics page
                  "team_channels": ("interface/js/components/team_channels_",),     # the team channels (FEAT-18)
                  "chat_options": ("interface/js/components/chat_options_",),
                  "data_builder": ("interface/js/components/data_builder_",),

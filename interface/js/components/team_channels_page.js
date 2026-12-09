@@ -24,7 +24,7 @@ const API = "/api/team-channels";
 const POLL_MS = 4000;
 const MAX_FILES = 5;                      // engine/assistant/team_channels.py MAX_FILES / MAX_FILE_BYTES
 const MAX_FILE_MB = 25;
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-api-monitor";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-api-monitor, #open-metrics";
 
 let active = null;
 let watchingChats = false;

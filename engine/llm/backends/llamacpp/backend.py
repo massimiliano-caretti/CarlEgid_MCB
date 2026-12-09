@@ -27,6 +27,7 @@ from engine.llm.backends.llamacpp.speculation_kind import SpeculationKindMixin
 from engine.llm.backends.llamacpp.turn_context import TurnContextMixin
 from engine.llm.backends.llamacpp.vram_yield import VramYieldMixin
 from engine.core.service_views import ModelAccess
+from engine.llm.speeds.inference_metrics import note_load
 
 if TYPE_CHECKING:
     from engine.llm.backends.llamacpp.profile import ModelProfile
@@ -216,8 +217,8 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
                                 self._calibration_observe(ticket, mapper.timings)
                                 await self._speculation_observe(served, mapper.timings)   # INF-6
                                 await self._confirm_gpu_fit()       # once per server: the VRAM left, measured
-                                yielded = True
-                                yield mapper.final()
+                                yielded = True                  # + the drafter (the live metrics' per-drafter rows)
+                                yield {**mapper.final(), "speculation": getattr(self._server, "speculation", None)}
                                 break
                     return
                 except (BackendUnavailable, LocalModelUnavailable):
@@ -293,6 +294,7 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
 
     async def _acquire(self, model: str, options: dict | None, need: int = 0) -> str:
         served = self.served_name(model)               # every alias of a local model: one server
+        began, wall = time.perf_counter(), time.time()
         try:
             requested = int((options or {}).get("num_ctx") or 0)
             base_url = await (self._ensure_server(served, requested, need) if need else
@@ -303,6 +305,8 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
             raise self._fallback(model, str(exc)) from exc
         except Exception as exc:
             raise self._fallback(model, f"{type(exc).__name__}: {exc}") from exc
+        if getattr(self._server, "started_at", 0) >= wall:    # this call started the server: its load time
+            note_load(time.perf_counter() - began)
         self._active += 1
         self._last_used = time.time()
         self._turn_request(served)                     # inside a turn: the server is held and its context pinned

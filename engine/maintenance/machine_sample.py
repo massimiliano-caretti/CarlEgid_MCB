@@ -160,7 +160,18 @@ def _gpu_row(item: dict) -> dict:
     return {"index": "" if index is None else str(index), "name": str(item.get("name") or ""),
             "memory_used_mb": whole(item.get("memory_used")), "memory_total_mb": whole(item.get("memory_total")),
             "utilization_pct": whole(item.get("load")), "temperature_c": whole(item.get("temp")),
-            "power_w": _round(item.get("power")) if isinstance(item.get("power"), (int, float)) else None}
+            "power_w": _round(item.get("power")) if isinstance(item.get("power"), (int, float)) else None,
+            "power_limit_w": _round(item.get("power_limit")) if isinstance(item.get("power_limit"), (int, float))
+            else None, "clock_sm_mhz": whole(item.get("clock_sm")), "clock_mem_mhz": whole(item.get("clock_mem")),
+            "clock_sm_max_mhz": whole(item.get("clock_sm_max"))}
 
 
-__all__ = ["MachineSampler"]
+def shared_sampler(state: Any) -> MachineSampler:
+    """The application's one sampler (app.state.machine_sampler): every poller shares its readings."""
+    sampler = getattr(state, "machine_sampler", None)
+    if sampler is None:
+        sampler = state.machine_sampler = MachineSampler()
+    return sampler
+
+
+__all__ = ["MachineSampler", "shared_sampler"]

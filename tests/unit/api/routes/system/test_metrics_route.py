@@ -4,7 +4,8 @@ format 0.0.4 parses (one # HELP and # TYPE per family, cumulative buckets ending
 _total, escaped label values) and carries the turn metrics and the in-memory gauges; only the owner reads it: a
 request from the network without an account is refused by the network gate, a signed-in network user by
 require_owner, an admin account from the network passes. A turn observer with only the metrics on records the metrics
-and builds no span.
+and builds no span. After the turn metrics (whose names stay), every model call under vLLM's names and CarlEgid's own
+under carlegid: names (engine/maintenance/metrics_export.py; tests/unit/maintenance/test_live_metrics.py).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from engine.api.routes.system import metrics as metrics_route
 from engine.core import telemetry
 from engine.core.telemetry.metric_store import FIRST_TOKEN, TOOL_ERRORS, TURN_DURATION, MetricStore
 from engine.core.telemetry.prometheus import (Gauge, escape_label_value, metric_name, number, render)
+from engine.llm.speeds import inference_metrics
 
 LOCAL = ("127.0.0.1", 50000)
 LAN = ("192.168.1.50", 50001)
@@ -142,6 +144,23 @@ def test_with_only_the_metrics_on_a_turn_records_metrics_and_no_span(monkeypatch
 # The route
 # --------------------------------------------------------------------------- #
 
+class NoMachine:
+    """No GPU and no psutil reading: the route's machine part stays unknown (and nvidia-smi is never run)."""
+
+    async def gpus(self):
+        return None
+
+    async def system(self):
+        return {"machine": None, "processes": None, "uptime_s": None}
+
+
+@pytest.fixture(autouse=True)
+def fresh_inference_metrics():
+    inference_metrics.reset()
+    yield
+    inference_metrics.reset()
+
+
 def make_app(prometheus: bool) -> FastAPI:
     app = FastAPI()
     install_error_handlers(app)
@@ -152,6 +171,7 @@ def make_app(prometheus: bool) -> FastAPI:
         users=SimpleNamespace(user_for_token=lambda token: TOKENS.get(token or "")),
         ollama=SimpleNamespace(gpu=SimpleNamespace(queued_generations=1)))
     app.state.chat_runner = SimpleNamespace(active_conversations=lambda: ["c1", "c2"], _slot_waiting={"c3"})
+    app.state.machine_sampler = NoMachine()
     return app
 
 
@@ -178,7 +198,8 @@ def test_on_answers_the_owner_on_this_computer_in_the_text_format(recorded):
     assert response.headers["content-type"] == "text/plain; version=0.0.4; charset=utf-8"
     types, _, samples = parse(response.text)
     assert types["carlegid_turn_duration_seconds"] == "histogram" and types["carlegid_tool_errors_total"] == "counter"
-    gauges = {name: value for name, labels, value in samples if types.get(name) == "gauge"}
+    gauges = {name: value for name, labels, value in samples if types.get(name) == "gauge"
+              and name.startswith("carlegid_")}
     assert gauges == {"carlegid_chat_turns_running": "2", "carlegid_chat_turns_waiting": "1",
                       "carlegid_gpu_generations_queued": "1", "carlegid_gpu_admission_waiters": "0"}
 
@@ -192,6 +213,21 @@ def test_on_without_a_metric_store_still_answers_the_gauges():
         telemetry._metrics = previous
     types, _, _ = parse(response.text)
     assert set(types.values()) == {"gauge"}
+
+
+def test_every_model_call_follows_under_vllm_s_names(recorded):
+    call = inference_metrics.metrics().begin("qwen3:8b", "chat", True, 4096)
+    call.piece()
+    call.final = {"prompt_eval_count": 120, "eval_count": 1, "prompt_cached_tokens": 100}
+    call.end("ollama")
+    response = TestClient(make_app(prometheus=True), client=LOCAL).get("/metrics")
+    types, _, samples = parse(response.text)
+    assert types["carlegid_turn_duration_seconds"] == "histogram"                     # the older names stay
+    assert types["vllm:time_to_first_token_seconds"] == "histogram" and types["vllm:prompt_tokens_total"] == "counter"
+    assert response.text.index("carlegid_turn_duration_seconds") < response.text.index("vllm:")
+    hits = [(labels, value) for name, labels, value in samples if name == "vllm:prefix_cache_hits_total"]
+    assert hits == [({"engine": "ollama", "model_name": "qwen3:8b"}, "100")]
+    assert "carlegid:gpu_utilization_percent" not in types and "carlegid:cpu_percent" not in types   # unknown
 
 
 def test_the_network_is_refused_unless_an_admin_account_asks(recorded):

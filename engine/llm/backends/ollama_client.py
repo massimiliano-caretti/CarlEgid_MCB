@@ -23,6 +23,7 @@ import httpx
 from engine.core.i18n import msg
 from engine.core.temporary_scope import keeps_nothing
 from engine.llm.backends import embedding_prompts
+from engine.llm.backends.call_metering import metered_call, metered_stream
 from engine.llm.backends.call_observers import observe_final
 from engine.llm.backends.ps_sizes import whole_sizes
 from engine.llm.backends.embed_guard import EmbedGuard, _is_embedding_name, own_server_holds_gpu
@@ -437,6 +438,7 @@ class OllamaClient:
             payload["options"] = options
         return payload
 
+    @metered_stream                                    # the live metrics (call_metering.py)
     async def chat_stream(
         self,
         model: str,
@@ -557,6 +559,7 @@ class OllamaClient:
         usage = {key: value for key, value in final.items() if key not in ("message", "model", "created_at", "done")}
         return reply, usage
 
+    @metered_call
     async def chat(
         self,
         model: str,
