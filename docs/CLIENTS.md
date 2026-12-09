@@ -603,6 +603,9 @@ only, nothing while an answer is running, and what writes asks you to type `yes`
 | `/commands` | the file commands, skills and workflows of the project and yours (`.claude/commands`, `.agents/skills`...) |
 | `/<name> [arguments]` | runs one of them: the engine resolves it as in the web composer (its `allowed-tools` only narrow the turn; every permission is asked as always). A command of this table keeps its name |
 | `/worktree [start\|status\|merge\|discard]` | the chat in an isolated git worktree; `merge` writes the changed files into your folder (a restore point first) and `discard` moves the copy to CarlEgid's trash, each after `yes` |
+| `/rewind [point]` | the restore points of the file changes, newest first; with a point, its files go back to before it after `yes` (the later turns' changes too) |
+| `/compact` | the conversation summarised now; the messages stay in the history |
+| `/tasks [stop <id>]` | the chat's background tasks (running, exited, failed, stopped) and their output file; stop one |
 | `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
 ### GitHub Actions
@@ -634,7 +637,8 @@ The editor can reopen an earlier thread (`session/load`, carlegid_cli/acp_sessio
 messages into the editor and the next prompt goes on in it (a chat with no code folder gets the editor's folder; one
 that has its own keeps it; another user's chat is refused). After a new or reopened session the editor's "/" menu
 lists the file commands, skills and workflows of the project and yours (`available_commands_update`): choosing one
-sends `/<name> [arguments]` and the engine resolves it as in the web composer.
+sends `/<name> [arguments]` and the engine resolves it as in the web composer. `/compact` is there too: it summarises
+the conversation without a turn of the model.
 
 Zed (`~/.config/zed/settings.json`):
 

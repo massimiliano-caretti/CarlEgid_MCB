@@ -13,6 +13,10 @@ engine's; nothing here decides a permission.
   /worktree [start|status|merge|discard]   the chat in an isolated git worktree (engine/coding/workspace/
                          chat_worktree.py); merge and discard only after "yes" (the routes need confirm=true).
                          --worktree starts it before the first turn; the end of an ask / run says what to do next
+  /rewind [point]        the restore points of the file changes, newest first; with a point, its files go back to
+                         before it after "yes" (POST .../checkpoints/{point}/restore)
+  /compact               POST .../compact: the conversation summarised now (the messages stay in the history)
+  /tasks [stop <id>]     the chat's background tasks (GET /api/chat/{id}/background-tasks) and their state
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ import argparse
 from typing import Any, Callable
 
 from carlegid_cli.client import EngineError
-from carlegid_cli.render import BOLD, GREEN, terminal_safe
+from carlegid_cli.render import BOLD, GREEN, RED, YELLOW, terminal_safe
 
 HELP = """Commands:
   /new                   start a new chat
@@ -35,12 +39,15 @@ HELP = """Commands:
   /dismiss               forget the interrupted work of this chat
 {plan}  /commands              the file commands and skills of the project and yours; /<name> [arguments] runs one
   /worktree [start|status|merge|discard]   work in an isolated git worktree, then merge or discard it
+  /rewind [point]        the restore points of the file changes; with a point, undo the files from there
+  /compact               summarise the conversation now (the messages stay in the history)
+  /tasks [stop <id>]     the background tasks of this chat
   /help                  this help
   /quit                  exit (also Ctrl+D)
 Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
 Ctrl+C interrupts the current answer."""
 
-NAMES = ("fork", "commands", "worktree")
+NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks")
 YES = {"y", "yes", "s", "si", "sì"}
 MAX_LISTED = 12                       # files and entries printed in one list (the rest counted)
 STATE_MARKS = {"running": ("●", "*"), "exited": ("✓", "+"), "failed": ("✗", "x"), "stopped": ("■", "-")}
@@ -111,6 +118,12 @@ class SessionCommands:
             self.list_commands()
         elif name == "worktree":
             self.worktree(argument)
+        elif name == "rewind":
+            self.rewind(argument)
+        elif name == "compact":
+            self.compact()
+        elif name == "tasks":
+            self.tasks(argument)
 
     def confirm(self, question: str) -> bool:
         try:
@@ -188,6 +201,77 @@ class SessionCommands:
                 kept = "the branch is kept (it has commits)" if result.get("branch_kept") else "the branch is deleted"
                 session.info(f"{mark(session, 'stopped')} worktree ended, the copy is in the trash; {kept}", GREEN)
 
+    # -- restore points ---------------------------------------------------------
+
+    def rewind(self, argument: str) -> None:
+        session = self.session
+        if not session.conversation_id:
+            session.info("no chat yet: nothing to rewind")
+            return
+        path = f"/api/conversations/{session.conversation_id}/checkpoints"
+        points = list(session.client.get(path) or [])
+        if not points:
+            session.info("no restore points in this chat (a turn makes one when it changes a file)")
+            return
+        if not argument:
+            session.info("Restore points, newest first (/rewind <point> undoes the files from there):", BOLD)
+            for point in sorted(points, key=lambda p: p.get("id", 0), reverse=True)[:MAX_LISTED]:
+                when = str(point.get("created_at") or "")[:16].replace("T", " ")
+                label = " ".join(str(point.get("label") or "").split())[:60]
+                session.info(terminal_safe(f"  {point.get('id'):>4}  {when}  {label}  ({files_text(point)})"), "")
+            return
+        chosen = next((p for p in points if str(p.get("id")) == argument.strip()), None)
+        if chosen is None:
+            session.info(f"no restore point {argument.strip()} (/rewind lists them)", YELLOW)
+            return
+        if not self.confirm(f"Bring {files_text(chosen)} back to before point {chosen['id']}? "
+                            "The changes of the later turns are undone too."):
+            session.info("nothing changed")
+            return
+        restored = session.client.post(f"{path}/{chosen['id']}/restore", {}).get("restored") or []
+        session.info(f"{mark(session, 'exited')} restored {len(restored)} files", GREEN)
+
+    # -- compaction -------------------------------------------------------------
+
+    def compact(self) -> None:
+        session = self.session
+        if not session.conversation_id:
+            session.info("no chat yet: nothing to summarise")
+            return
+        session.info("summarising the conversation...")
+        result = session.client.post(f"/api/conversations/{session.conversation_id}/compact", {})
+        ok = bool(result.get("compacted"))
+        text = terminal_safe(str(result.get("message") or ("summarised" if ok else "not summarised")))
+        session.info(f"{mark(session, 'exited' if ok else 'failed')} {text}", GREEN if ok else YELLOW)
+
+    # -- background tasks -------------------------------------------------------
+
+    def tasks(self, argument: str) -> None:
+        session = self.session
+        if not session.conversation_id:
+            session.info("no chat yet: no background tasks")
+            return
+        path = f"/api/chat/{session.conversation_id}/background-tasks"
+        words = argument.split()
+        if words[:1] == ["stop"]:
+            if len(words) < 2:
+                session.info("usage: /tasks stop <id>")
+                return
+            result = session.client.post(f"{path}/{words[1]}/stop", {})
+            session.info(f"{mark(session, 'stopped')} stopped" if result.get("stopped") else "it was not running")
+            return
+        tasks = list(session.client.get(path).get("tasks") or [])
+        if not tasks:
+            session.info("no background tasks in this chat")
+            return
+        for task in tasks:
+            status = str(task.get("status") or "?")
+            code = f" (exit code {task['exit_code']})" if task.get("exit_code") is not None else ""
+            label = task.get("label") or task.get("kind")
+            line = f"  {mark(session, status)} {status:<8} {task.get('id')}  {label}{code}"
+            session.info(terminal_safe(line), RED if status == "failed" else "")
+            if task.get("output_path"):
+                session.info(terminal_safe(f"      output: {task['output_path']}"))
 
 
 # --------------------------------------------------------------------------- #
@@ -231,6 +315,12 @@ def show_worktree(session: Any, state: dict) -> None:
         session.info(terminal_safe(f"  {change.get('status', '?'):<9} {change.get('path')}"), "")
     if count > MAX_LISTED:
         session.info(f"  ... and {count - MAX_LISTED} more")
+
+
+def files_text(point: dict) -> str:
+    files = [str(name).replace("\\", "/").rsplit("/", 1)[-1] for name in point.get("files") or []]
+    shown = ", ".join(files[:4]) + (f" and {len(files) - 4} more" if len(files) > 4 else "")
+    return f"{len(files)} files: {shown}" if files else "no files"
 
 
 def mark(session: Any, state: str) -> str:

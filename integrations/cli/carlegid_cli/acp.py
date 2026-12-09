@@ -13,7 +13,7 @@ protocol messages; diagnostics go to stderr. Implemented directly (standard libr
                           The sessionId IS the chat id (it appears in CarlEgid's history). Client MCP servers are not
                           attached: CarlEgid's own connectors and permission policies apply.
     session/load          {sessionId, cwd, mcpServers} -> {modes}: an existing chat replayed into the editor, then
-                          the "/" commands announced (carlegid_cli/acp_sessions.py)
+                          the "/" commands announced (carlegid_cli/acp_sessions.py, which also answers /compact)
     session/set_mode      {sessionId, modeId: agent | plan} -> {}  ("plan" = Plan first: read-only, the answer is a plan)
     session/prompt        {sessionId, prompt: [ContentBlock]} -> {stopReason: end_turn | cancelled | refusal}
     session/cancel        notification {sessionId}: stops the turn on the engine; the prompt ends with "cancelled"
@@ -462,6 +462,8 @@ class AcpServer:
         if session.mode == "plan":
             body["plan_mode"] = True
         try:
+            if acp_sessions.builtin(self, session, message):        # "/compact": answered without a turn
+                return {"stopReason": "end_turn"}
             for event in self.client.stream_chat(body):
                 self._on_event(session, event)
                 if session.cancelled and event.get("type") == "done":
