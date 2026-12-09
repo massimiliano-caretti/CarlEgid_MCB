@@ -38943,6 +38943,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "web"
    ]
   },
@@ -41769,6 +41770,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "python-client",
     "vscode",
     "jetbrains",
@@ -41965,6 +41967,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "vscode",
     "web"
    ]
@@ -42012,6 +42015,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "vscode",
     "web"
    ]
@@ -42336,6 +42340,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "vscode",
     "web"
    ]
@@ -43333,6 +43338,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "python-client",
     "vscode",
     "web"
