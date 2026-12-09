@@ -82,6 +82,7 @@ export function plusSections(composer, cameraButtons) {
   return [
     { items: [
       { label: t("Add files or photos"), svg: LUCIDE.paperclip, run: () => composer.attachButton.click() },
+      { label: t("Add context or an agent (@)"), svg: LUCIDE.atSign, run: () => composer.mentionButton.click() },
       ...cameraItems(composer, cameraButtons),
       { label: t("Use a project folder"), svg: LUCIDE.folderOpen, run: () => project.click(), hidden: !visible(project),
         hint: project?.title },

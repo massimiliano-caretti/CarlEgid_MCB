@@ -242,7 +242,6 @@ body.model-unloaded .composer .composer-row :is(.remote-switch, .toggle-chip).on
 .composer .composer-row .plus-menu-button { order: 50; }
 .composer .composer-row .attach-button { order: 60; }
 .composer .composer-row .commands-button { order: 70; }
-.composer .composer-row .mention-button { order: 75; }     /* "@", as the VS Code panel's (the owner, 2026-11-28) */
 .composer .composer-row .context-meter { order: 80; }
 .composer .composer-row .memory-clock { order: 90; }
 .composer .composer-row .agents-badge { order: 100; }

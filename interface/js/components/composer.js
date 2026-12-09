@@ -142,7 +142,8 @@ export class Composer {
     this.commandsButton = el("button.icon-button.commands-button", { type: "button", title: t("Commands"),
       "aria-label": t("Commands"), onclick: () => this.openCommands() },
       [icon('<rect width="18" height="18" x="3" y="3" rx="2"/><line x1="9" x2="15" y1="15" y2="9"/>')]);
-    // "@" in the same square, as the VS Code panel's (the owner, 2026-11-28): writes "@" at the caret, which opens the
+    // Not in the row since 2026-12-09 (the owner: "Add context" is already in the paperclip and camera menu): kept
+    // for that menu entry, which clicks it. It writes "@" at the caret, which opens the
     // agents' list at the start of the box (with @file / @folder) and the file / folder kinds after other text
     this.mentionButton = el("button.icon-button.mention-button", { type: "button", title: t("Add context or an agent (@)"),
       "aria-label": t("Add context or an agent (@)"), onclick: () => this.openMention() },
@@ -174,7 +175,7 @@ export class Composer {
       // The text and the microphone on one line, as in Claude (the owner, 2026-11-16); the icons below a divider
       this.inputLine = el("div.composer-input-line", {}, [this.textarea]),
       el("div.composer-row", {}, [
-        this.powerSlot, this.attachButton, this.commandsButton, this.mentionButton, this.fileInput, this.templatesButton, this.arenaControl.element, this.cameraButton, this.cameraInput,
+        this.powerSlot, this.attachButton, this.commandsButton, this.fileInput, this.templatesButton, this.arenaControl.element, this.cameraButton, this.cameraInput,
         this.windowCaptureButton,
         this.locationButton, this.contextMeter, this.memoryClock, this.vim.indicator, modeChip(),
         el("span.spacer"), this.recordButton, this.voiceNoteButton, this.micButton, this.voiceModeButton, this.stopButton, this.sendButton,
