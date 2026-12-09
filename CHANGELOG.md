@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0641 - 2026-12-09
+- Agents-W and Agents-L turn red and struck through when you exclude them with a click, like WEB, in the browser and in
+  the VS Code panel. Before, with no model loaded, they stayed grey.
+- Action: to get it in VS Code, update the extension: run `bash scripts/install/install_vscode_extension.sh` (or
+  Settings > Integrations > "CarlEgid in VS Code"), then in VS Code run "Developer: Reload Window".
+
 ## G:001.0640 - 2026-12-09
 - The chat bar has the WEB and Agents-W buttons inside it, beside Agents-L, in the browser and in the VS Code panel.
   They are no longer in the top bar. WEB turns green while CarlEgid uses the Internet; a click blocks the Internet for
