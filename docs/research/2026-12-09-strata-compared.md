@@ -54,14 +54,49 @@ v0.2.29 release files, and install.sh (read before it ran).
 - **Media:** speech, music, image and video generation.
 - **The rest:** the Arena, artifacts, MCP with OAuth, LAN users, backups, and ten interface languages.
 
+## Measured on this computer (2026-12-09)
+
+**Setup:**
+- RTX 3070 Laptop 8 GB and 61 GB of RAM. Another program held 0.6 GB of VRAM throughout.
+- Model: Inkling-2-Mini.
+- Method: one server at a time, under the GPU lock. Each prompt (chat, code, code edit, a 5,385-token document) was
+  warmed up once and then run 3 times at temperature 0, with up to 384 generated tokens. The tables give the median.
+- Speed is counted by the client: generated tokens per second after the first token.
+- Prompt reading was not measured. The warm-up cached each prompt, so the times to first token (0.3-0.6 s
+  everywhere) only show the cached path.
+- Raw rows: `~/CarlEgid_staging/bench_archive/2026-12-09/strata_ab/`. Script: `engine_ab.py` beside it.
+
+**Generated tokens per second:**
+
+| Server | File | VRAM | chat | code | code edit | long doc |
+|---|---|---|---|---|---|---|
+| llama-server b13043, CarlEgid's MoE plan (loop layers 12-17 on the GPU) | owner's Q4_K_M | 6.5 GB | 17.3 | 17.1 | 16.6 | 16.6 |
+| the same, one loop layer fewer on the GPU | owner's Q4_K_M | 5.9 GB | 16.5 | 16.7 | 16.7 | 16.2 |
+| the same plus DFlash 2 (`--spec-type draft-dflash2`, Q8_0 drafter) | owner's Q4_K_M | 7.4 GB | 11.3 | 19.1 | 20.2 | 16.5 |
+| Strata 0.1.73 (strata-inkling), no drafter | **owner's Q4_K_M (same weights)** | 5.7 GB | **24.5** | **21.2** | **21.1** | **21.7** |
+| Strata 0.1.73, SQ-10 pack (DFlash 2 left out by Strata, see below) | SQ-10, another quantisation | 7.1 GB | 30.5 | 26.1 | 26.6 | 28.0 |
+
+**What this says:**
+- **On the same weights**, Strata generates 23-42% faster than CarlEgid's llama-server and uses 0.8 GB less VRAM.
+  This is S1-S2 at work: the learning expert cache, and the CPU and GPU computing at the same time.
+- **The SQ-10 pack** is 50-75% faster still, but it is another file. Its answers can differ, so the engine selector
+  shows it as "another file" and never as the same model.
+- **DFlash 2 on llama-server** has a drafter acceptance of 0.60-0.64 on code. It pays on code (+12%) and code edits
+  (+22%), costs chat 35% (acceptance 0.28) and leaves long documents unchanged (0.51). Hence the per-kind 10% rule.
+- **Strata left DFlash 2 out by itself** on this card: "it would move part of the model off the card (the experts need
+  8.0 GiB, 2.9 GiB fit with the drafter's 1217 MiB, 4.1 GiB without it)". This is the same lesson: on 8 GB, a drafter
+  that costs experts' room can lose more than it gains.
+- **Answer lengths differ.** Strata's runs stopped earlier on some prompts (176-274 tokens against 384), because each
+  server applies the chat template and thinking defaults its own way. The speeds stay comparable; the answers are not
+  compared here.
+
 ## Plan
 
-1. S14 (Strata as an engine) and S10 (`carlegid monitor`): being built.
-2. **Measure on this computer, under the GPU lock, when the GPU is free.**
-   - **Same weights:** Strata on the owner's `Inkling-2-Mini.gguf` against llama-server on the same file. llama-server
-     measured 55 prompt tok/s and 20-22 generated tok/s.
-   - **Strata's own pack:** Strata SQ-10 with DFlash 2.
-   - **The coding model:** Strata on `Qwen3.6-35B-A3B-UD-IQ4_XS.gguf`.
+1. S14 (Strata as an engine) and S10 (`carlegid monitor`): built. Strata is off by default; with
+   `remote_models.strata` set, the calibration measures it and proposes it where it is faster.
+2. **Measured** (above). Still to measure:
+   - prompt reading with a cold cache;
+   - Strata on `Qwen3.6-35B-A3B-UD-IQ4_XS.gguf`.
 3. S6: llama-server with the DFlash 2 GGUF, after the owner's OK for the download. Then the calibration rule that keeps a
    drafter only where it is measured at least 10% faster.
 4. S8: the first-start llama.cpp download and a Linux AppImage. The Windows and Mac installers wait for the owner's
