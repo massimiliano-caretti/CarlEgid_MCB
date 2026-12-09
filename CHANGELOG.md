@@ -7,6 +7,65 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0638 - 2026-12-09
+- New page More > System > Live metrics: every model call as it happens (how fast it writes, how long the first word
+  takes, how much of the prompt came from the cache, how many drafted words were accepted), then the machine (GPU,
+  video memory, power, temperature, RAM) and the state of every engine (Ollama, llama.cpp, vLLM, colibrì, Strata).
+  Each figure turns green, amber or red with the reason in words. The page refreshes on its own. A figure nothing
+  has measured yet says "unknown" (an answer sent in one piece through /v1 has no separate reading and writing
+  time, so its writing speed stays unknown rather than guessed).
+- `GET /metrics` (with `telemetry.prometheus: true`) now publishes every model call under vLLM's metric names
+  (`vllm:time_to_first_token_seconds`, `vllm:kv_cache_usage_perc`...), so dashboards made for vLLM work with
+  CarlEgid; CarlEgid's own figures are under `carlegid:` names. A ready Prometheus configuration and Grafana
+  dashboard are in `docs/monitoring/`.
+- New terminal command `carlegid monitor`: the same live view in a terminal (speed, memory, running turns, the last
+  API requests), refreshed every 2 seconds; `--once` and `--json` print one snapshot for a script. It only reads.
+- Strata can be one of CarlEgid's engines (`remote_models.strata`, off by default): CarlEgid starts and stops a local
+  `strata serve` like its own llama-server, counts its memory, and offers it in the engine selector. A Strata pack
+  (`.strata`, another quantisation) can be declared `same_as` a model CarlEgid already has, so the calibration
+  measures the two against each other. Nothing is chosen without your Accept.
+- DFlash 2 drafting for llama.cpp: a small drafter model that proposes several words at a time, declared with
+  `draft: {type: dflash2, path: ...}` in `llamacpp.local_models` (needs llama.cpp b13043 or newer). CarlEgid measures
+  it separately for chat, code, edits and long documents, and keeps it only where it is at least 10% faster on this
+  computer (`llamacpp.draft_rule`, `llamacpp.draft_min_gain: 0.10`). Requests to `/v1` that carry tools count as
+  code. The drafter's video memory is counted when the model is placed on the GPU.
+- The engine for your graphics card: when no llama.cpp build is installed, the installer's one plan lists the
+  official build for this computer's card with its size and licence (MIT), fetched with the rest after the one
+  question (`--no-llamacpp` skips it). The first-run guide and Settings > Models offer the same build behind a
+  "Get the official build" button; nothing is downloaded until you confirm, and a build in use is never replaced.
+- Every graphics card is read: AMD cards and APUs such as Strix Halo (dedicated plus shared memory), Intel Arc,
+  NVIDIA DGX Spark's unified memory, and several NVIDIA cards at once (llama.cpp splits the model by each card's
+  free memory, only with the options its build lists). Settings > Models, Live metrics and `carlegid monitor` show
+  every card. These paths are tested on simulated hardware only; a computer with one NVIDIA card runs exactly as
+  before. An integrated Intel GPU whose memory cannot be read is not listed beside a dedicated card.
+- Fix: the llama.cpp update check finds the newest build again (GitHub's "latest" release had become a pointer
+  to the nightly tag).
+- Settings > Coding clients > "Check this client" and `carlegid connect <client> --check`: the model list, one
+  short prompt and one tool call, sent the way that client sends them (Chat Completions, Responses or Anthropic
+  Messages), each step with its time and a verdict in plain words. It runs the model, so only on your click.
+  `carlegid connect` lists the clients and `carlegid connect <client>` prints its ready configuration (the key
+  masked unless `--reveal`).
+- Desktop icon: `scripts/install/install_desktop.sh --desktop-icon` puts an icon on the desktop that opens CarlEgid in
+  a tab of the default browser, and starts CarlEgid first (with a notification) when it is not running.
+  `--remove` takes the icon away too.
+- A dated research note compares CarlEgid with Strata and records the measures taken on the owner's laptop:
+  `docs/research/2026-12-09-strata-compared.md`.
+- docs/CLAIMS.md has its first measured results, each under a plan committed before its run, with its interval and
+  what went against CarlEgid: fine-tuning against Unsloth (QLoRA on Qwen3-1.7B) and questions on private documents
+  with citations against Open WebUI. The coding comparison against OpenHands is planned as a one-hour pilot (4
+  tasks) and will be listed whatever it shows. The scripts that ran them are in `scripts/bench/`
+  (`finetune_vs_unsloth.py`, `rag_vs_openwebui.py`, `coding_vs_openhands.py`).
+- The GitHub page (README) has a "What's new" section, a "Measured so far" table that quotes docs/CLAIMS.md, and
+  lists the new pages and engines.
+- Action: to get the desktop icon, run `scripts/install/install_desktop.sh --desktop-icon` once.
+- Action: in VS Code, run `scripts/install/install_vscode_extension.sh` again so the chat bar's engine menu lists
+  Strata.
+- Action: optional. To use Strata, install it from its own site, then set `remote_models.strata.enabled: true` and
+  `model_path` (the run configuration `strata launch` wrote in `~/.local/share/strata/install`) in
+  `config/settings.local.yaml`.
+- Action: optional. For a llama.cpp drafter, add `draft:` to the model in `llamacpp.local_models` and keep llama.cpp
+  at b13043 or newer (Settings > Models > llama.cpp > Check for an update).
+
 ## G:001.0637 - 2026-12-08
 - New page Settings > Models and engines: one row per task (chat, coding, vision, document search, reranker, PDF
   reading, transcription, voice, audio separation, images, video, music). Each row says which model and which engine
