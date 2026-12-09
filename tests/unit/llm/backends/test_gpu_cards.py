@@ -160,6 +160,17 @@ def test_other_cards_reads_each_vendor_once_and_summary_counts_the_known():
     assert gc.other_cards(accelerators, FakeProbe(system="Windows")) == []    # sysfs only on Linux
 
 
+def test_the_integrated_intel_gpu_is_left_out_beside_a_dedicated_card_and_kept_alone():
+    """This laptop (2026-12-09): an RTX 3070 Laptop and the Alder Lake iGPU at 0000:00:02.0, whose memory (the RAM)
+    no sysfs file gives: listed as "unknown" it was only noise, the engines run on the NVIDIA card."""
+    files = {**intel(1, device="0x46a6"),
+             "/sys/class/drm/card1/device/uevent": "DRIVER=i915\nPCI_SLOT_NAME=0000:00:02.0\n"}
+    beside = [Accelerator("nvidia", "RTX 3070 Laptop", ("cuda",)), Accelerator("intel", "UHD", ("sycl",))]
+    assert gc.other_cards(beside, FakeProbe(files=files)) == []
+    cards = gc.read_cards(beside, FakeProbe(files=files), "0, RTX 3070 Laptop, 8192, 600, 7592\n")
+    assert [c.vendor for c in cards] == ["nvidia"]
+    [alone] = gc.other_cards([Accelerator("intel", "UHD", ("sycl",))], FakeProbe(files=files))
+    assert alone.vendor == "intel" and not alone.known         # the only GPU: still shown, its memory unknown
 def test_the_pool_prefers_dedicated_cards_then_unified_ones():
     probe = FakeProbe(files={**amd(0, mem_info_vram_total=f"{16 * GB}\n", mem_info_vram_used=f"{4 * GB}\n"),
                              **amd(1, device="0x1586", mem_info_vram_total=f"{512 * MB}\n", mem_info_vram_used="0\n",

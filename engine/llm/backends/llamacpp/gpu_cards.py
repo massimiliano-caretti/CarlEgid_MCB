@@ -195,7 +195,13 @@ def _lmem(probe, card_dir: str, name: str) -> int:
     return 0
 
 
-def intel_cards(probe) -> list[Card]:
+# Intel's integrated graphics always sit at this PCI address; its memory is the RAM and no engine plans with it
+INTEL_INTEGRATED_SLOT = "0000:00:02.0"
+
+
+def intel_cards(probe, skip_integrated: bool = False) -> list[Card]:
+    """skip_integrated: leave out the integrated GPU whose memory cannot be read (a dedicated card is present: the
+    integrated one is not where the engines run, and an "unknown" row for it is only noise)."""
     cards = []
     sysman: dict[str, dict[str, int]] | None = None
     for number, device in _drm_cards(probe, "intel"):
@@ -218,7 +224,7 @@ def intel_cards(probe) -> list[Card]:
         if reading:
             total, free = reading["total_mb"], reading["free_mb"]
             cards.append(Card("intel", name, number, total, total - free, free, True, False, "xpu-smi"))
-        else:
+        elif not (skip_integrated and slot == INTEL_INTEGRATED_SLOT):
             cards.append(Card("intel", name, number))
     return cards
 
@@ -274,7 +280,8 @@ def other_cards(accelerators: list, probe) -> list[Card]:
         if "amd" in vendors:
             cards += amd_cards(probe)
         if "intel" in vendors:
-            cards += intel_cards(probe)
+            dedicated = "nvidia" in vendors or any(card.known and not card.unified for card in cards)
+            cards += intel_cards(probe, skip_integrated=dedicated)
     return cards
 
 
