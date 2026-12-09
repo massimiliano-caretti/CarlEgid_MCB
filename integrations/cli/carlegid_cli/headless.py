@@ -143,8 +143,11 @@ def apply_cwd(args: argparse.Namespace) -> None:
 
 
 def json_result(result: Any, exit_code: int, conversation_id: str | None) -> str:
-    """--output-format json: the one object printed at the end of the turn."""
-    return json.dumps({"type": "result", "conversation_id": conversation_id, "result": result.text,
+    """--output-format json: the one object printed at the end of the turn. "result" is the last answer the engine
+    saved (a turn that worked in several steps saves one message per step; their tokens together repeat earlier
+    drafts), or the streamed text when no answer was saved."""
+    return json.dumps({"type": "result", "conversation_id": conversation_id,
+                       "result": getattr(result, "final", "") or result.text,
                        "exit_code": exit_code, "is_error": exit_code != 0, "denied": result.denied,
                        "interrupted": result.interrupted, "error": result.error, "stats": result.stats},
                       ensure_ascii=False)

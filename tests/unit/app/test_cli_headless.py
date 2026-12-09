@@ -145,6 +145,17 @@ def test_output_format_json_prints_one_result_object(engine):
     assert result["stats"] == {"elapsed_s": 3, "output_tokens": 12}
 
 
+def test_the_json_result_is_the_last_saved_answer_not_every_steps_tokens(engine):
+    engine.script = [{"type": "token", "text": "First draft:"},
+                     {"type": "message_end", "message": {"id": "m1", "content": "First draft:"}},
+                     {"type": "tool_call", "name": "read_file", "arguments": {"path": "calc.py"}},
+                     {"type": "token", "text": "## Review\nThe loop skips the first value."},
+                     {"type": "message_end", "message": {"id": "m2",
+                                                         "content": "## Review\nThe loop skips the first value."}}]
+    code, out, _ = run_cli("ask", "--output-format", "json", "review")      # live 2026-12-09: "draft:## Review"
+    assert code == 0 and json.loads(out)["result"] == "## Review\nThe loop skips the first value."
+
+
 def test_output_format_stream_json_is_the_events_as_json_lines(engine):
     code, out, _ = run_cli("ask", "--output-format", "stream-json", "hi")
     assert code == 0

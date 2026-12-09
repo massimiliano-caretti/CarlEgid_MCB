@@ -49,6 +49,8 @@ class TurnResult:
     interrupted: bool = False
     events: list[dict] = field(default_factory=list)
     stats: dict | None = None         # final statistics of the turn (last "activity" event, phase "done")
+    final: str = ""                   # the last saved answer (message_end): a turn of several steps saves one
+                                      # message per step, and `text` holds the tokens of them all
 
     @property
     def exit_code(self) -> int:
@@ -364,6 +366,8 @@ class TurnPrinter:
             self.note(f"error: {self.result.error}", RED)
         elif kind == "message_end":
             message = event.get("message") or {}
+            if message.get("content"):
+                self.result.final = str(message["content"])
             if not self.result.text and message.get("content"):
                 # Answer delivered only at the end (e.g. a question of the agent): show it anyway
                 self.result.text = str(message["content"])
