@@ -12,6 +12,11 @@ silently (a native abort) and were found only hours later, with nothing in the l
                                   port: the running engine's marker is left alone)
   RunMarker.end()                 the clean end: any exit that ran Python's shutdown (a signal handled, an error
                                   raised); a native crash, a SIGKILL or a power cut never get here
+  RunMarker.end_on_sigterm()      the clean end of a stop (stop_carlegid.sh sends SIGTERM): uvicorn shuts down
+                                  gracefully, then raises the SIGTERM again with its default action, which ends the
+                                  process at once, before any `finally` (until 2026-12-09 every stop read as an
+                                  unclean end at the next start); the handler records the end, then ends the process
+                                  by the same signal, as before
 
 The cause of a native crash is read from logs/engine_crash.log (faulthandler, engine/app/main.py): the first
 "Fatal Python error" line after the previous engine's own header. Diagnostics only: nothing here stops the start.
@@ -22,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import signal
 import threading
 import time
 from pathlib import Path
@@ -126,6 +132,20 @@ class RunMarker:
                 self._write({**state, "clean": True, "ended": time.time()})
         except (OSError, ValueError) as exc:
             logger.warning("Clean end not recorded: %s", exc)
+
+
+    def end_on_sigterm(self) -> None:
+        """SIGTERM records the clean end, then ends the process by that signal's default action (module docstring).
+        POSIX and the main thread only; elsewhere nothing changes."""
+        if not hasattr(signal, "SIGTERM") or threading.current_thread() is not threading.main_thread():
+            return
+
+        def ended(signum, _frame) -> None:
+            self.end()
+            signal.signal(signum, signal.SIG_DFL)
+            signal.raise_signal(signum)
+
+        signal.signal(signal.SIGTERM, ended)
 
 
 def begin(data_dir: Path | str) -> RunMarker | None:

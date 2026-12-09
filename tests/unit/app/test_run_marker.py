@@ -9,9 +9,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from engine.app import run_marker
 
@@ -92,3 +94,29 @@ def test_the_heartbeat_moves_the_last_sign_of_life(tmp_path, monkeypatch):
         time.sleep(0.02)
     marker.end()
     assert path.stat().st_mtime > 1
+
+
+def test_a_stop_by_sigterm_is_a_clean_end_and_still_ends_the_process(tmp_path):
+    """stop_carlegid.sh sends SIGTERM; uvicorn shuts down, restores the handler it found and raises the signal again.
+    Before 2026-12-09 that handler was the default action: the process died before main()'s `finally`, and every
+    stop read as an unclean end at the next start (31 times in engine.log)."""
+    if not hasattr(signal, "SIGTERM") or sys.platform == "win32":
+        return
+    child = (
+        "import signal, sys\n"
+        f"sys.path.insert(0, {str(Path(__file__).resolve().parents[3])!r})\n"
+        "from engine.app import run_marker\n"
+        f"marker = run_marker.begin({str(tmp_path)!r})\n"
+        "marker.end_on_sigterm()\n"
+        "captured = []\n"
+        "found = signal.signal(signal.SIGTERM, lambda s, f: captured.append(s))   # uvicorn's handle_exit\n"
+        "signal.raise_signal(signal.SIGTERM)                                       # the stop arrives\n"
+        "signal.signal(signal.SIGTERM, found)                                      # uvicorn restores the handler\n"
+        "for s in captured:\n"
+        "    signal.raise_signal(s)                                                # and raises the signal again\n"
+        "print('not reached', flush=True)\n")
+    done = subprocess.run([sys.executable, "-c", child], capture_output=True, text=True, timeout=60)
+    assert done.returncode == -signal.SIGTERM, done.stderr
+    assert "not reached" not in done.stdout
+    state = json.loads((tmp_path / "run" / run_marker.STATE_FILE).read_text(encoding="utf-8"))
+    assert state["clean"] is True and state["ended"] >= state["started"]

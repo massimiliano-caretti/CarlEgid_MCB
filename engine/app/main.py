@@ -510,6 +510,8 @@ def main() -> None:
     from engine.app import run_marker                  # the previous engine's unclean end, said in this log
     data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
     marker = run_marker.begin(data_dir) if data_dir else None
+    if marker is not None:
+        marker.end_on_sigterm()                        # a stop (SIGTERM) is a clean end too (run_marker.py)
     try:
         _serve(settings)
     finally:                                           # a native crash, a SIGKILL or a power cut never get here
