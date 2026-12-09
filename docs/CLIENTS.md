@@ -564,6 +564,7 @@ UI, like `claude -p`. `ask`, `run` and `chat` take these flags (carlegid_cli/hea
 | `--cwd DIR` | run in DIR: the chat's code folder (unless `--project` names another) and the base of relative paths |
 | `--continue` / `-c`, `--resume ID` / `--chat ID` | continue the last CLI chat / the chat ID |
 | `--fork-session` | with `--continue`, `--resume` or `--chat`: the turn goes into a fork of that chat made at its last message; the original stays as it is |
+| `--worktree` | the chat works in an isolated git worktree of its code folder (`--project PATH` or `--cwd`) from its first turn; the end of the run prints the branch, the changed files and how to merge or discard them |
 | `--output-format text\|json\|stream-json` | `text` (default); `json`: one object at the end (`type: "result"`, `result`, `conversation_id`, `exit_code`, `is_error`, `denied`, `interrupted`, `error`, `stats`); `stream-json`: every SSE event of the turn as one JSON line (as `--json`) |
 | `--output-schema FILE`, `--image FILE`, `--yes` | the final answer as JSON following a schema; an attachment; every plain dialog approved |
 
@@ -590,7 +591,7 @@ carlegid run --cwd . --permission-mode accept_edits --allowed-tools "Bash(pytest
 
 `carlegid chat` takes the same flags and keeps one chat open; a line starting with `/` is a command. Each command
 calls the engine's own route, the one the web interface and VS Code call, so the checks are the same: your chats
-only, nothing while an answer is running
+only, nothing while an answer is running, and what writes asks you to type `yes` first
 (carlegid_cli/session_commands.py).
 
 | Command | What it does |
@@ -601,6 +602,7 @@ only, nothing while an answer is running
 | `/continue`, `/dismiss` | resume, or forget, the work a shutdown interrupted |
 | `/commands` | the file commands, skills and workflows of the project and yours (`.claude/commands`, `.agents/skills`...) |
 | `/<name> [arguments]` | runs one of them: the engine resolves it as in the web composer (its `allowed-tools` only narrow the turn; every permission is asked as always). A command of this table keeps its name |
+| `/worktree [start\|status\|merge\|discard]` | the chat in an isolated git worktree; `merge` writes the changed files into your folder (a restore point first) and `discard` moves the copy to CarlEgid's trash, each after `yes` |
 | `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
 ### GitHub Actions

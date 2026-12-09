@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--agent", metavar="NAME", help="a custom agent of CarlEgid answers (its file in the agents "
                         "folder; the same as starting the message with @NAME)")
     add_headless_arguments(common)                 # --allowed-tools, --permission-mode, --output-format... (headless.py)
-    add_session_arguments(common)                  # --fork-session (session_commands.py)
+    add_session_arguments(common)                  # --fork-session, --worktree (session_commands.py)
 
     parser = argparse.ArgumentParser(prog="carlegid", description="CarlEgid in the terminal.",
                                      epilog="Exit codes: 0 ok, 1 error, 2 permission denied (or a usage error), 3 review found a "

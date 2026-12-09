@@ -210,7 +210,15 @@ def _start(session: Session, args: argparse.Namespace) -> bool:
         except EngineError as exc:
             session.error(exc.detail)
             return False
-    return session_commands.prepare(session, args)          # --fork-session
+    return session_commands.prepare(session, args)          # --fork-session, --worktree
+
+
+def _one_turn(session: Session, args: argparse.Namespace, message: str) -> int:
+    if not _start(session, args):
+        return EXIT_ERROR
+    code = session.send(message)
+    session_commands.finish(session, args)                 # --worktree: its branch and how to merge it
+    return code
 
 
 def cmd_ask(session: Session, args: argparse.Namespace, stdin: TextIO) -> int:
@@ -218,9 +226,7 @@ def cmd_ask(session: Session, args: argparse.Namespace, stdin: TextIO) -> int:
     if not message and not session.images:
         session.error("empty question (usage: carlegid ask \"question\")")
         return EXIT_ERROR
-    if not _start(session, args):
-        return EXIT_ERROR
-    return session.send(message)
+    return _one_turn(session, args, message)
 
 
 def cmd_recipe(session: Session, args: argparse.Namespace) -> int:
@@ -259,9 +265,7 @@ def cmd_run(session: Session, args: argparse.Namespace, stdin: TextIO) -> int:
     if not message and not session.images:
         session.error("empty task (usage: carlegid run --project PATH \"task\")")
         return EXIT_ERROR
-    if not _start(session, args):
-        return EXIT_ERROR
-    return session.send(message)
+    return _one_turn(session, args, message)
 
 
 class Repl:

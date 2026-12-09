@@ -59,8 +59,8 @@ for external clients unless `integrations.openai_api.auto_approve` is true.
 - SDK: [integrations/python-client/README.md](../../integrations/python-client/README.md) (sessions, permissions,
   custom tools in Python, structured answers, batches over folders, notebooks, version policy).
 - Clients (Codex, Claude Code, Continue, Cline, OpenCode, Zed / JetBrains via ACP, CI): [docs/CLIENTS.md](../CLIENTS.md).
-  The terminal chat's session commands (`/fork`, `/commands`) and flags
-  (`--fork-session`): its "The terminal chat" section; how they compare with Claude Code and Codex:
+  The terminal chat's session commands (`/fork`, `/commands`, `/worktree`) and flags
+  (`--fork-session`, `--worktree`): its "The terminal chat" section; how they compare with Claude Code and Codex:
   [docs/research/2026-12-09-workflow-parity.md](../research/2026-12-09-workflow-parity.md).
 - The HTTP contract: [docs/openapi.json](../openapi.json) (652 `/api` paths and 26 `/v1` paths on 2026-12-07); the
   stream events of a chat turn: [docs/stream_events.schema.json](../stream_events.schema.json).
