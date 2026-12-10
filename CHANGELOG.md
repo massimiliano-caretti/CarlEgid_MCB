@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0670 - 2026-12-10
+- Chat channels: the report of an agent task that other people can read (a shared Slack thread or a group, or a task
+  asked by someone allowed who is not you) now starts with the notice that an AI system wrote it, once per thread,
+  like the other channels' first answer (EU AI Act art. 50). The same switch turns it off. Your own direct chat with
+  CarlEgid is unchanged.
+- The MIT license text now ships inside every sub-package (the VS Code extension, the Python client, the browser
+  extension, the JetBrains plugin). docs/THIRD_PARTY_NOTICES.md states that no bundle (Docker image, offline
+  installer, packed environment) is distributed, because of the GPL and AGPL packages it would contain.
+- README: a short "Responsible use" section (not legal advice).
+- Action: restart CarlEgid.
+
 ## G:001.0669 - 2026-12-10
 - Projects run by several agents now deliver patches you can trust:
   - the combined patch is tested as a whole before it is called verified (verified, partial, failed or not
