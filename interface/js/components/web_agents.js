@@ -2,12 +2,14 @@
  * Agents-W (the owner, 2026-11-26: "deve comportarsi come il bottone agenti dentro la chat"): the MCP-W chip of the
  * top bar as a pill like Agents-L (agents_badge.js), its CSS reused:
  *   body   the MCP-W switch itself (#mcp-web, web_activity.js): grey enabled, green in use, red off; a click switches it
- *   count  the web agents CarlEgid is configured to use (the MCP servers of the Internet: Parallel Search, the official
- *          registry, every remote connector); a click opens / closes their list (aria-expanded): name, how it is
+ *   count  the web agents IN USE now (the owner, 2026-12-10: "il numero in base agli agenti in uso, se non ci sono
+ *          agenti non dovrebbero comparire numeri"), as Agents-L counts its running sub-agents: no number while none
+ *          works, only the caret ▾; a click opens / closes the list of every configured web agent (the MCP servers
+ *          of the Internet: Parallel Search, the official registry, every remote connector) with name, how it is
  *          reached, what it is doing now, when it was last used, its state (GET /api/system/mcp-web,
  *          engine/integrations/mcp_web_servers.py). No hover popup: only a short native title.
- * The list is asked again at every paint while it is open (web_activity.js paints once a second while the tab is
- * visible), else every LIST_MS for the count; an engine without the route: no count, the switch as before.
+ * The list is asked again at every paint (web_activity.js paints once a second while the tab is visible) while it is
+ * open or an agent works, else every LIST_MS; an engine without the route: no count, the switch as before.
  */
 
 import { el } from "../utils/dom.js";
@@ -43,7 +45,8 @@ export class WebAgents {
     this.expanded = false;
     this.label = el("span.agents-badge-text");
     this.count = el("button.agents-badge-count.settled", { type: "button", "aria-expanded": "false",
-      onclick: (event) => { event.stopPropagation?.(); this.setExpanded(!this.expanded); } }, [this.label]);
+      onclick: (event) => { event.stopPropagation?.(); this.setExpanded(!this.expanded); } },
+    [this.label, el("span.agents-badge-caret", { "aria-hidden": "true", text: "▾" })]);
     this.count.hidden = true;
     this.list = el("ul.agents-badge-list.web-agents-list");
     this.list.hidden = true;
@@ -63,7 +66,7 @@ export class WebAgents {
     this.root.classList.toggle("blocked", !enabled);
     this.root.classList.toggle("lit", lit);
     this.root.classList.toggle("idle", !lit);
-    if (this.expanded || Date.now() - this.loadedAt > LIST_MS) this.load();
+    if (this.expanded || lit || this.inUse() > 0 || Date.now() - this.loadedAt > LIST_MS) this.load();
   }
 
   hide() {
@@ -89,11 +92,18 @@ export class WebAgents {
     if (this.expanded) this.render();
   }
 
+  /** The web agents working now (state in_use). */
+  inUse() {
+    return this.agents.filter((agent) => agent.state === "in_use").length;
+  }
+
   showCount() {
     const total = this.agents.length;
-    this.label.textContent = String(total);
+    const busy = this.inUse();
+    this.label.textContent = busy > 0 ? String(busy) : "";          // no number while no web agent works
+    this.label.hidden = busy === 0;
     this.count.hidden = total === 0;
-    this.count.classList.toggle("settled", !this.agents.some((agent) => agent.state === "in_use"));
+    this.count.classList.toggle("settled", busy === 0);
     const what = this.expanded ? t("Hide the web agents") : t("Show the web agents");
     this.count.title = what;
     this.count.setAttribute("aria-label", `${webAgentsCountText(total)}: ${what}`);

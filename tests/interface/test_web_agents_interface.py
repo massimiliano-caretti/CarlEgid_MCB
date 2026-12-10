@@ -78,7 +78,8 @@ console.log(JSON.stringify({ out, requests, title: mcp.title }));
     first = by["in use"]
     assert first["name"] == "Agents-W" and first["inside"] and first["home"]          # the switch inside the pill
     assert {"agents-badge", "web-agents", "enabled", "lit"} <= set(first["cls"]) and "blocked" not in first["cls"]
-    assert first["count"] == "3" and first["countShown"] and first["aria"] == "false" and first["listHidden"]
+    # the number counts the web agents IN USE (1 of the 3), not the configured ones (owner, 2026-12-10)
+    assert first["count"] == "1" and first["countShown"] and first["aria"] == "false" and first["listHidden"]
     assert first["countName"].startswith("3 web agents:")
     opened = by["open"]
     assert opened["aria"] == "true" and not opened["listHidden"]
@@ -94,6 +95,27 @@ console.log(JSON.stringify({ out, requests, title: mcp.title }));
     assert "blocked" in off["cls"] and "enabled" not in off["cls"] and "lit" not in off["cls"]
     assert ["/api/system/mcp-web", "PUT", {"enabled": False}] in out["requests"]
     assert out["title"].startswith("Agents-W off")
+
+
+@needs_node
+def test_no_number_while_no_web_agent_works():
+    """Configured but idle web agents: no number, only the caret that opens their list."""
+    out = run_node("""
+const { WebAgents } = await import("__JS__/components/web_agents.js");
+const bar = mount("topbar");
+const mcp = document.createElement("button"); bar.append(mcp);
+const idle = [{ id: "search", name: "Parallel Search", role: "search", state: "idle", doing: [], last_at: null },
+  { id: "registry", name: "MCP registry", role: "registry", state: "idle", doing: [], last_at: null }];
+const agents = new WebAgents({ request: async () => ({ enabled: true, now: 1000, agents: idle }) }, mcp);
+agents.paint({ enabled: true, lit: false }); await agents.loading;
+const before = { text: agents.label.textContent, labelHidden: agents.label.hidden, countShown: !agents.count.hidden,
+  settled: agents.count.className.includes("settled"), caret: agents.count.textContent };
+agents.count.click(); await tick(); await tick();
+console.log(JSON.stringify({ before, rows: walk(agents.list).filter((n) => n.tagName === "LI").length }));
+""")
+    assert out["before"]["text"] == "" and out["before"]["labelHidden"] and out["before"]["settled"]
+    assert out["before"]["countShown"] and out["before"]["caret"] == "▾"       # the list stays reachable
+    assert out["rows"] == 3                                                       # head + the 2 idle agents
 
 
 @needs_node
