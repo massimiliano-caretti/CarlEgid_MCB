@@ -25,6 +25,7 @@ import { renderResumeSection, STATUS_LABELS, taskStateDownload } from "./resume_
 import { showToast } from "./toast.js";
 import { renderTurnPhases } from "./turn_phases_bar.js";
 import { environmentRows } from "./environment_record.js";
+import { proofEvidenceRows } from "./proof_evidence.js";
 
 const FILTERS = [
   ["model_call", mark("Model calls")], ["tool", mark("Tools")], ["decision", mark("Decisions")],
@@ -259,6 +260,7 @@ function proofRows(proof, environment = {}) {
     (proof.regressions || []).length ? el("div.verification-row.bad", { text: t("Broken by this change: {tests}", { tests: proof.regressions.join(", ") }) }) : null,
     (proof.pre_existing || []).length ? el("div.verification-row.muted", { text: t("Already failing before: {tests}", { tests: proof.pre_existing.join(", ") }) }) : null,
     ...environmentRows(proof.environment, environment),        // PC-8.11: where this green ran, and running it again
+    ...proofEvidenceRows(proof, environment),                  // PC-8 part C: reproduction, targeted checks, QA
   ];
 }
 

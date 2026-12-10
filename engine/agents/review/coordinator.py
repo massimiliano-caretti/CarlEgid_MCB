@@ -551,6 +551,8 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
             session = _session_of(loop, options.get("verification"))
             await attach_to_card(card, session, context, loop)
             await environment_record.attach(card, session, context, loop)
+            from engine.coding.verification import delivery_evidence      # PC-8 part C: reproduction, checks, QA
+            await delivery_evidence.attach(card, session, context, loop)
         if modified or card_worth_showing(card) or ripple_rows:
             outcome.card = card
             await attach_card(services, conversation_id, card, emit)

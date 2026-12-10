@@ -286,6 +286,10 @@ class CodingReviewSettings:
     # lock files, setup commands; engine/coding/verification/environment_record.py) with the turn's proof and the
     # project, so the same check can run again there. Metadata only; False = nothing recorded
     verification_environment_record: bool = True
+    # PC-8.6: bug-fix turns run the Bug Reproducer role before the first edit (its test is confirmed by a run, never by
+    # its words) and the delivery shows the same reproduction run on the old and on the new code, or the blocker
+    # (engine/coding/verification/bug_reproduction.py). False = the ordinary reproduction-test-first note only
+    bug_reproducer_first: bool = False
 
 
 # The switches a single turn may set for itself: the chat request's fields of the same names (the coding bench's

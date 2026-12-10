@@ -55,6 +55,28 @@ project's files changed since, the check still runs and says it checked the file
 `engine/coding/verification/environment_record.py`, `environment_rerun.py`; the routes are
 `/api/chat/{id}/environment-records/{record}` and `.../rerun` (owner only).
 
+### A bug reproduced before the fix
+
+A bug-fix turn already asks the agent to write a test that shows the bug before it changes the code, and the final
+check proves new tests red on the old code and green on the new one. With `agent.bug_reproducer_first` (off by
+default) two steps are added:
+
+- **Before the first edit**, the Bug reproducer role (the callable role `bug-reproducer`) tries to reproduce the
+  report and writes the failing regression test. Its word is not enough: CarlEgid runs that test itself on the
+  current code, and only a failure for the reported reason (the reported error, or a failing assertion on the
+  behaviour; not an import or setup error) makes it the turn's reproduction. The agent is then told to fix the code so
+  that test passes. If the role could not reproduce the bug, the agent gets what was observed and the missing
+  conditions, and is told never to claim a reproduction.
+- **At delivery**, the same test runs on the old code (the files as they were before the turn, in an isolated copy)
+  and on the new code. Under "Proof", the delivery report and Run details say which: it fails before and passes after;
+  it still fails after; it passes on the old code too (not a reproduction); it fails before for another reason; or the
+  bug depends on something not available here (missing data, another platform, timing, a service that cannot be
+  reached), with the lines that show it and what was observed. A test kept outside the project (when you asked for
+  no new test files) runs in the copies and is never written into the project.
+
+Code: `engine/coding/verification/bug_reproduction.py`, `copy_runs.py`; the role is
+`engine/agents/roles/builtin/bug-reproducer.md`.
+
 ### From an issue to a pull request and back from CI
 
 With `gh` or `glab` logged in, a coding chat goes from an issue to a draft pull request and back from its CI:

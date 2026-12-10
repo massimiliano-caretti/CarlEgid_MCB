@@ -596,6 +596,10 @@ agent:
   verification_environment_record: true   # a green check records its environment (sandbox, image, interpreter,
                                        # packages, lock files, setup) with the proof: "Run again in the same
                                        # environment" reuses it, refused when that environment is gone
+  bug_reproducer_first: false          # bug fixes: the Bug Reproducer role tries to reproduce the bug before the first
+                                       # edit (its test counts only when CarlEgid's own run fails for the reported
+                                       # reason), and the delivery shows that test on the old and on the new code, or
+                                       # what blocked the reproduction (data, platform, timing, a service)
   review_max_seconds: 300              # independent reviewer of coding turns: skipped (with the reason) when its time
                                        # estimated from the measured tokens/s exceeds this
   review_min_budget_share: 0.25        # ... and when less than this share of the turn's time budget is left (the request's

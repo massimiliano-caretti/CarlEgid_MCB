@@ -104,6 +104,12 @@ async def _archive_texts(loop, request_text: str) -> list[str]:
     return [hit.text for hit in hits if getattr(hit, "text", "")]
 
 
+async def _reproducer_first(loop, request_text: str, result) -> None:
+    """PC-8.6, agent.bug_reproducer_first: the Bug Reproducer role before the fix (verification/bug_reproduction.py)."""
+    from engine.coding.verification import bug_reproduction
+    await bug_reproduction.before_fix(loop, request_text, result)
+
+
 async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = None, spec: bool = True,
                        extra_texts: list[str] | None = None) -> Localization | None:
     """
@@ -123,6 +129,7 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
         from engine.coding.analysis import reproduction
         if not _setting(loop._services, "localization", True):
             reproduction.request_first(loop, request_text, None)     # localization off: the reproduction note only
+            await _reproducer_first(loop, request_text, None)
             return None
         from engine.core.i18n import msg
         from engine.core import stream_events
@@ -158,6 +165,7 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
             await context.emit(stream_events.attachment(result.card()))
             loop._localization_card_due = True
         reproduction.request_first(loop, request_text, result)
+        await _reproducer_first(loop, request_text, result)
         if note and spec:
             from engine.coding.analysis.spec_inference import prepare as infer_spec
             await infer_spec(loop, request_text, result)    # bug fix: intended behaviour first (note + reviewer)
