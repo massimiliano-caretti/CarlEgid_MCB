@@ -390,6 +390,27 @@ class InferenceMetrics:
                          "speedup": _round(rate / base_rate, 3) if rate and base_rate and mode != "none" else None})
         return rows
 
+    def speed_now(self) -> dict[str, Any]:
+        """The top bar's meter (GET /api/system/token-speed, polled every second or so): the live writing speed, the
+        newest measured reading speed (an engine reports it only when a call ends) and the phase now: "reading" while
+        a call waits for its first piece, "writing" while pieces stream, "idle" otherwise."""
+        writing = self.live_rate()
+        waiting = [call for call in self.running.values() if call.first is None]
+        streaming = [call for call in self.running.values() if call.first is not None]
+        phase = "writing" if streaming and writing else "reading" if waiting else "idle"
+        read = next((r for r in reversed(self.records) if r.get("prompt_tokens_per_s")), None)
+        wrote = next((r for r in reversed(self.records) if r.get("tokens_per_s")), None)
+        active = (streaming or waiting)[-1:] or []
+        newest = self.records[-1] if self.records else None
+        ended = (newest["started"] + (newest.get("e2e_ms") or 0) / 1000) if newest else None
+        return {"phase": phase, "running": len(self.running), "writing_tokens_per_s": writing,
+                "reading_tokens_per_s": read["prompt_tokens_per_s"] if read else None,
+                "reading_tokens": read.get("fresh_tokens") if read else None,
+                "last_writing_tokens_per_s": wrote["tokens_per_s"] if wrote else None,
+                "model": active[0].model if active else (newest or {}).get("model") or None,
+                "idle_s": round(max(0.0, self.wall() - ended), 1) if ended and not self.running else None,
+                "calls": len(self.records)}
+
     def snapshot(self, limit: int = 50) -> dict[str, Any]:
         """The page's part: live, running, totals (overall and per engine), histograms, drafters, newest records."""
         engines = sorted({series.engine for series in self.series.values()})

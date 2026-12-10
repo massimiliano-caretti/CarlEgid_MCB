@@ -176,6 +176,20 @@ class LiveMetrics(Contract):
     cost_ms: Number                          # the engine's own time for this answer
 
 
+class TokenSpeed(Contract):
+    """GET /api/system/token-speed (inference_metrics.speed_now), the top bar's live meter: None = not measured."""
+
+    phase: str                                # reading, writing, idle
+    running: int
+    writing_tokens_per_s: Number | None       # pieces streamed over the last seconds (None: nothing streaming)
+    reading_tokens_per_s: Number | None       # the newest call's prompt-reading speed (fresh tokens / prompt time)
+    reading_tokens: int | None                # the fresh tokens that call read
+    last_writing_tokens_per_s: Number | None  # the newest call's own writing speed
+    model: str | None
+    idle_s: Number | None                     # seconds since the newest call ended (None while one runs)
+    calls: int                                # calls kept (0: nothing ran since the start)
+
+
 class ModelCatalogue(Contract):
     """GET /api/system/model-catalogue (engine/llm/catalogue/model_catalogue.py catalogue_report)."""
 

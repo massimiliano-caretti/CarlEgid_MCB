@@ -224,3 +224,39 @@ def test_the_snapshot_keeps_numbers_only_and_the_newest_records_first(store, clo
                          "records"}
     assert running.end("ollama") is not None and running.end("ollama") is None       # recorded once
     assert inference_metrics.reset() is inference_metrics.metrics()
+
+
+# --------------------------------------------------------------------------- #
+# The top bar's meter (GET /api/system/token-speed)
+# --------------------------------------------------------------------------- #
+
+def test_the_meter_is_idle_and_unmeasured_before_any_call(store):
+    speed = store.speed_now()
+    assert speed["phase"] == "idle" and speed["calls"] == 0 and speed["running"] == 0
+    assert speed["writing_tokens_per_s"] is speed["reading_tokens_per_s"] is speed["last_writing_tokens_per_s"] is None
+
+
+def test_the_meter_shows_reading_then_writing_then_the_measured_speeds(store, clock):
+    call = store.begin("qwen3:8b", "chat", True, 8192)
+    clock.now += 0.2
+    reading = store.speed_now()
+    assert reading["phase"] == "reading" and reading["running"] == 1 and reading["model"] == "qwen3:8b"
+    for _ in range(30):
+        clock.now += 0.04
+        call.piece()
+    writing = store.speed_now()
+    assert writing["phase"] == "writing" and writing["writing_tokens_per_s"] == 10.0       # 30 pieces in the 3 s window
+    call.final = LLAMA_FINAL
+    call.end("llama-server")
+    clock.now += 10
+    after = store.speed_now()
+    assert after["phase"] == "idle" and after["writing_tokens_per_s"] is None
+    assert after["reading_tokens_per_s"] == 500.0 and after["reading_tokens"] == 200       # 200 fresh / 0.4 s
+    assert after["last_writing_tokens_per_s"] == 40.0 and after["calls"] == 1              # 10 tokens / 0.25 s
+    assert after["idle_s"] is not None and after["model"] == "qwen3:8b"
+
+
+def test_a_call_without_a_prompt_time_keeps_the_previous_reading_speed(store, clock):
+    stream(store, clock, final=LLAMA_FINAL)
+    stream(store, clock, final=None)                       # an engine that reports nothing: no reading speed
+    assert store.speed_now()["reading_tokens_per_s"] == 500.0

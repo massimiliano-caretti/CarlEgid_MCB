@@ -19,6 +19,7 @@ import { deleteAutomationDialog, openAutomationEditor } from "./automation_dialo
 import { openDialog } from "./dialog.js";
 import { ResultsInbox } from "./results_inbox.js";
 import { showToast } from "./toast.js";
+import { TokenSpeed } from "./token_speed.js";
 
 /** Title and body in the current language: engine msg() texts carry their template (older rows only the stored text). */
 export function notificationTexts(notification) {
@@ -144,6 +145,7 @@ export class ActivityPanel {
     this.bell.onclick = () => this.open(this.unread ? "notifications" : "jobs");   // unread: straight to them
     document.getElementById("toolbar").before(this.bell);
     this.inbox = new ResultsInbox(client, onOpenConversation, this.bell);    // what ran while the person was away
+    this.speed = new TokenSpeed(client, this.inbox.button);                  // live tokens/s, before the inbox
   }
 
   // ------------------------------------------------------------ periodic notifications
@@ -151,6 +153,7 @@ export class ActivityPanel {
     this.poll();
     setInterval(() => this.poll(), POLL_INTERVAL_MS);
     this.inbox.startPolling();
+    this.speed.start();
   }
 
   async poll() {

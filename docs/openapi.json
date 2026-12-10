@@ -26952,6 +26952,115 @@
     "title": "TokenBody",
     "type": "object"
    },
+   "TokenSpeed": {
+    "additionalProperties": true,
+    "description": "GET /api/system/token-speed (inference_metrics.speed_now), the top bar's live meter: None = not measured.",
+    "properties": {
+     "calls": {
+      "title": "Calls",
+      "type": "integer"
+     },
+     "idle_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Idle S"
+     },
+     "last_writing_tokens_per_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Writing Tokens Per S"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "phase": {
+      "title": "Phase",
+      "type": "string"
+     },
+     "reading_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reading Tokens"
+     },
+     "reading_tokens_per_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reading Tokens Per S"
+     },
+     "running": {
+      "title": "Running",
+      "type": "integer"
+     },
+     "writing_tokens_per_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Writing Tokens Per S"
+     }
+    },
+    "required": [
+     "phase",
+     "running",
+     "writing_tokens_per_s",
+     "reading_tokens_per_s",
+     "reading_tokens",
+     "last_writing_tokens_per_s",
+     "model",
+     "idle_s",
+     "calls"
+    ],
+    "title": "TokenSpeed",
+    "type": "object"
+   },
    "ToolEntry": {
     "additionalProperties": true,
     "description": "A CarlEgid tool (engine/tools/framework/registry.py describe) and its permission policy.",
@@ -64892,6 +65001,41 @@
     "summary": "Session Container State",
     "tags": [
      "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/token-speed": {
+   "get": {
+    "description": "Read only and in memory (a few microseconds): polled by the top bar's meter about every second.",
+    "operationId": "token_speed_api_system_token_speed_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenSpeed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Token Speed",
+    "tags": [
+     "health"
     ]
    },
    "x-clients": [

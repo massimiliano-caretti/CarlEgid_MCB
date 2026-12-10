@@ -6260,6 +6260,20 @@ export type TokenBody = {
   [key: string]: any;
 };
 
+/** GET /api/system/token-speed (inference_metrics.speed_now), the top bar's live meter: None = not measured. */
+export type TokenSpeed = {
+  calls: number;
+  idle_s: number | null;
+  last_writing_tokens_per_s: number | null;
+  model: string | null;
+  phase: string;
+  reading_tokens: number | null;
+  reading_tokens_per_s: number | null;
+  running: number;
+  writing_tokens_per_s: number | null;
+  [key: string]: any;
+};
+
 /** A CarlEgid tool (engine/tools/framework/registry.py describe) and its permission policy. */
 export type ToolEntry = {
   description: string;

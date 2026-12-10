@@ -144,3 +144,18 @@ def test_the_readiness_report_is_owner_only():
 
     route = next(r for r in system.router.routes if getattr(r, "path", "").endswith("/ready"))
     assert any(getattr(d, "dependency", None) is require_owner for d in route.dependencies)
+
+
+def test_the_token_meter_answers_the_owner_only(monkeypatch):
+    from engine.llm.speeds import inference_metrics
+
+    store = inference_metrics.reset()
+    call = store.begin("qwen3:4b", "chat")
+    local = TestClient(make_app(), client=LOCAL).get("/api/system/token-speed")
+    assert local.status_code == 200 and local.json()["phase"] == "reading" and local.json()["running"] == 1
+    call.end("ollama")
+    lan = TestClient(make_app(), client=LAN)
+    assert lan.get("/api/system/token-speed").status_code == 401
+    user = lan.get("/api/system/token-speed", headers={"Authorization": "Bearer user-token"})
+    assert user.status_code == 403
+    inference_metrics.reset()

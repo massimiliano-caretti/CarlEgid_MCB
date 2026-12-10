@@ -17,6 +17,8 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
                                              monitor's snapshot plus every model call's speed, latency, cache and
                                              drafting figures, the servers' own (llama-server, vLLM, Strata) and the
                                              MoE placement (engine/maintenance/live_metrics.py), one cheap request
+    GET  /api/system/token-speed             the top bar's meter: live writing and newest reading tokens/s, the phase
+                                             (engine/llm/speeds/inference_metrics.py speed_now), memory only
     GET  /api/system/performance             the engine's own time: chat-turn phase durations (p50 / p90 / max) and
                                              the event-loop stalls with their blocking code (engine/core/perf), and
                                              the cost to an accepted change (engine/agents/runs/solution_cost.py)
@@ -41,7 +43,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from engine.api.contracts.owner_tools import (ClientConfigCheck, ClientConfigProbe, ClientConfigs, LiveMetrics,
-                                              LiveMonitor, ModelCatalogue, OperationsView, Released)
+                                              LiveMonitor, ModelCatalogue, OperationsView, Released,
+                                              TokenSpeed)
 from engine.api.dependencies import get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts.system import DoctorReport
@@ -122,6 +125,14 @@ async def live_metrics(request: Request, requests: int = Query(50, ge=0, le=200)
     return await snapshot(services, _runner(request), shared_sampler(state), shared_probes(state), requests=requests,
                           api_log=getattr(state, "v1_monitor", None) or monitor.request_log(),
                           gpu_waiters=gpu_admission.waiting())
+
+
+@router.get("/token-speed", **typed(TokenSpeed))
+async def token_speed():
+    """Read only and in memory (a few microseconds): polled by the top bar's meter about every second."""
+    from engine.llm.speeds import inference_metrics
+
+    return inference_metrics.metrics().speed_now()
 
 
 @router.get("/agent-capabilities")
