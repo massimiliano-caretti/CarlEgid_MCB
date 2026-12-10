@@ -42,7 +42,7 @@ export async function renderRemoteWorkspace(client, section, ensureConversation,
   const allowed = hosts.filter((host) => host.allowed);
   const rerender = (next) => { onChange(next); renderRemoteWorkspace(client, section, ensureConversation, onChange); };
   const current = state.url
-    ? el("p", { text: t("This chat works on {url}: its file tools and commands run there, every command asks first.", { url: state.url }) })
+    ? el("p", { text: t("This chat works on {url}: its file tools and commands run there, under this chat's permission rules.", { url: state.url }) })
     : el("p.muted", { text: t("This chat works on this computer.") });
   if (!allowed.length) {
     section.replaceChildren(current, el("p.muted", { text: t("No SSH host allowed yet: add one to remote_workspace.hosts in the settings.") }));

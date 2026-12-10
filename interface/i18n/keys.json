@@ -6487,7 +6487,7 @@
  "This chat now works on {after}.",
  "This chat will not be saved in the history and CarlEgid will not draw memories from it. It is deleted after 24 hours.",
  "This chat works on this computer.",
- "This chat works on {url}: its file tools and commands run there, every command asks first.",
+ "This chat works on {url}: its file tools and commands run there, under this chat's permission rules.",
  "This choice expired: look at the list again and confirm",
  "This client will be signed out at once. Continue?",
  "This command",
