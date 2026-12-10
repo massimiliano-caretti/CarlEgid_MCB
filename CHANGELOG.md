@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0644 - 2026-12-10
+- Agents-L opens the list of the agents that can work (built-in and your own) even when none is at work, so its
+  arrow is always there; Agents-W shows how many web agents are in use. Same in the VS Code chat bar.
+- The memory clock can switch off and on again a model on CarlEgid's own llama.cpp server, as it does for Ollama.
+- `carlegid batch tasks.txt --project PATH` runs many coding tasks at once: one chat, one git worktree and one
+  branch each. The queue is sized by the free memory and model slots; `carlegid monitor` shows the progress, and
+  pull requests are opened only with `--open-prs`. Your project folder is never touched.
+- The Python SDK (`carlegid-sdk`) reaches version 1.0.0: its public API is now frozen and follows semantic
+  versioning, with four tested examples in `integrations/python-client/EXAMPLES.md` (run a task, stream events,
+  approve a permission step, batch).
+- A worked example in `integrations/langgraph-example/` shows CarlEgid's coding and document tools inside a
+  LangGraph graph through `carlegid mcp-serve`, with CarlEgid's permissions. Nothing changes in the engine.
+- Action: restart CarlEgid after updating.
+- Action: update the VS Code extension (Settings > Integrations, or `bash scripts/install/install_vscode_extension.sh`),
+  then reload the VS Code window.
+- Action: if you use the Python SDK, install it again: `pip install ./integrations/python-client`.
+
 ## G:001.0643 - 2026-12-10
 - The memory clock shows a model on CarlEgid's own llama.cpp server as loaded, with its real countdown. Before, such a
   model always read "unloaded".
