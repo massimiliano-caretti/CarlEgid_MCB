@@ -9,6 +9,9 @@ Cameras (the "cameras" domain agent, engine/domains/everyday/cameras/agent.py).
     archive.py  the local searchable archive (date, camera, description) and its retention to CarlEgid's trash
     vision.py   analysis by the LOCAL vision model only, never face recognition, false-alarm filtering
     blink.py    Blink through blinkpy (optional, online after the user's OK)
+    blink_usb.py   the clips on a Blink Sync Module 2's USB drive (list, download, delete)
+    blink_live.py  a Blink live view, relayed by blinkpy on a local port and read by ffmpeg
+    hls.py      live sessions with an HLS output in a temporary folder, served to the owner, removed at the end
     lease.py    the webcam / microphone of this computer shared with background readings (they give way to you)
     modules.py  module hooks: RTSP / ONVIF and Blink built in, Home Assistant plugged in by its own agent
     tools.py    the agent's tools

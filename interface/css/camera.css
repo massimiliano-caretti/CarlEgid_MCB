@@ -105,8 +105,10 @@
   .camera-dot { animation: none; }
 }
 
-/* Security cameras dialog (/cameras, security_cameras.js): the list and the live MJPEG view */
+/* Security cameras dialog (/cameras, security_cameras.js): the list, the live view (MJPEG or HLS) and Blink */
 .security-camera-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
 .security-camera-row .button { margin-left: auto; }
+.security-camera-row .button + .button { margin-left: 0; }
+.security-camera-blink { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
 .security-camera-live { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .security-camera-image { max-width: 100%; border-radius: 6px; background: #000; }

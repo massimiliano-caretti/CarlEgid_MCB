@@ -239,6 +239,55 @@ failures in a row it is left aside until the engine restarts). Compare the engin
 Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); used
 unmodified, through the Hugging Face transformers port of the checkpoint.
 
+## Security cameras
+
+The cameras agent (owner only) runs RTSP / ONVIF cameras of the home network and Blink cameras: snapshots, short
+clips, motion checks, arming, and questions about what happened, answered from CarlEgid's local camera archive with a
+local vision model. Nothing records continuously. Type `/cameras` in the web interface for the camera list.
+
+```text
+What happened at the front door camera last night?
+Arm the Blink cameras, I'm leaving.
+```
+
+In the `/cameras` dialog:
+
+- **Live view**: MJPEG made by ffmpeg from the camera's stream; it stops when the dialog closes or after
+  `cameras.live_max_minutes`.
+- **Video (HLS)**: a live session. ffmpeg writes a rolling HLS playlist into a temporary folder
+  (`data/cameras/live/hls_*`, readable only by your account) that the engine serves to the owner only; the button is
+  shown where the browser plays HLS by itself.
+- **Show the Blink cameras** > **Live view**: a Blink live view, relayed by blinkpy on `127.0.0.1` and read by ffmpeg
+  into a live session; shown as HLS, or as MJPEG made from the session where the browser has no HLS player.
+- **USB clips of the sync module**: the clips a Blink Sync Module 2 keeps on its USB drive. **Download** puts one into
+  the camera archive (the sync module uploads it through the Blink cloud first, so it takes a while); **Delete from
+  the drive** is offered only for clips already in the archive, and always asks first.
+
+A live session ends at its time limit, when nobody has watched it for 45 seconds, when the stream stops, on **Stop** or
+when the dialog closes; then ffmpeg is stopped and its folder removed (folders left by an engine that did not stop
+cleanly are removed at the next start). At most two live sessions run at once. A camera password never appears on
+ffmpeg's command line, and the folder holds only the playlist and the video segments.
+
+Blink limits: Blink is an online service (Amazon cloud, an unofficial API that may change). The dialog contacts it only
+after asking you, unless you allowed Blink for good in a chat (revocable in Settings). Blink ends every live view by
+itself after a while (how long depends on the camera, its power supply and the Blink plan), and a live view uses the
+camera's battery; CarlEgid stops it after `cameras.blink_live_max_seconds` (120) in any case. A camera whose live view
+blinkpy cannot relay is refused with the reason.
+
+| Setting | Default | What |
+|---|---|---|
+| `cameras.live_max_minutes` | 10 | longest live view and RTSP / ONVIF live session |
+| `cameras.live_fps` | 5 | frames per second of the MJPEG view |
+| `cameras.hls_transcode` | false | true: the HLS video is encoded to H.264 (for an H.265 camera) instead of copied |
+| `cameras.blink_live_max_seconds` | 120 | longest Blink live view |
+
+Routes (owner only): `GET /api/cameras`, `GET /api/cameras/{id}/live`, `POST /api/cameras/{id}/hls`,
+`GET /api/cameras/blink`, `POST /api/cameras/blink/live`, `GET /api/cameras/blink/usb-clips`,
+`POST /api/cameras/blink/usb-clips/download`, `POST /api/cameras/blink/usb-clips/delete`,
+`GET /api/cameras/live-sessions/{session}/files/{name}`, `GET /api/cameras/live-sessions/{session}/mjpeg`,
+`DELETE /api/cameras/live-sessions/{session}`. Code: `engine/domains/everyday/cameras/` (`hls.py`, `blink_live.py`,
+`blink_usb.py`), `engine/api/routes/devices/security_cameras.py`, `interface/js/components/security_cameras.js`.
+
 ## Custom agents, saved prompts, recipes
 
 ```markdown

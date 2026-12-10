@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**198 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 8 waiting for its GPU run, 11 waiting for its live check.
+**199 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 8 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -290,6 +290,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `agent_bridge.allow_edits` | `false` | false: the agents answer read-only (Claude Read/Grep/Glob, Codex read-only sandbox) | not evaluated yet |  |  |
+
+## cameras
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `cameras.hls_transcode` | `false` | HLS view: encode to H.264 (for an H.265 camera) instead of copying the video | opt-in by design | I142: only an H.265 camera needs it (copying keeps the camera's own H.264 video; encoding uses the CPU for every view) | the owner has a camera that sends H.265 |
 
 ## garmin
 

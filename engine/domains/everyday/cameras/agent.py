@@ -17,7 +17,8 @@ from engine.domains.framework.spec import ENGINE, PROGRAM, Dependency, OnlineSer
 from engine.domains.everyday.cameras.tools import AGENT_TOOLS, MAIN_TOOLS  # noqa: F401  (main_tools: the .md)
 
 BLINK = OnlineService(
-    "blink", "Blink (Amazon cloud)", "Blink cameras and sync modules: status, arm / disarm, snapshots, motion clips",
+    "blink", "Blink (Amazon cloud)", "Blink cameras and sync modules: status, arm / disarm, snapshots, motion clips, "
+    "USB clips, live view",
     consent=True, note="Unofficial API (blinkpy): it may stop working when Amazon changes it.")
 
 AGENT = load_agent(

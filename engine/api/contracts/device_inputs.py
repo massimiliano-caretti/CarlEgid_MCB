@@ -60,6 +60,45 @@ class HomeAssistantConnection(Contract):
 class SecurityCameras(Contract):
     cameras: list[dict[str, Any]]        # public(): no secret, credentials stored | none
     live: bool                           # FFmpeg found: the live view works
+    blink: dict[str, Any]                # ready (blinkpy + a saved login, nothing contacted), allowed (a stored OK)
+    sessions: list[dict[str, Any]]       # the live sessions running (CameraLiveSession)
+
+
+class BlinkCameras(Contract):
+    """What Blink answered (engine/domains/everyday/cameras/blink.py status()): never a token."""
+
+    sync_modules: list[dict[str, Any]]
+    cameras: list[dict[str, Any]]
+
+
+class BlinkUsbClips(Contract):
+    """The clips on a Sync Module 2's USB drive, newest first (engine/domains/everyday/cameras/blink_usb.py)."""
+
+    clips: list[dict[str, Any]]          # id, camera, time, size, sync_module, archived
+    total: int
+
+
+class BlinkUsbOutcome(Contract):
+    done: list[dict[str, Any]]           # {"id"[, "item_id": the archive item]}
+    kept: list[int]                      # delete: never downloaded into the archive, so left on the drive
+    missing: list[int]                   # not on the USB drive
+    problems: list[str]
+
+
+class CameraLiveSession(Contract):
+    """A live session with its HLS output (engine/domains/everyday/cameras/hls.py)."""
+
+    id: str
+    camera: str
+    source: str                          # rtsp | blink
+    seconds_left: int
+    ready: bool                          # the first playlist is written
+    playlist: str                        # the HLS playlist (owner only)
+    mjpeg: str                           # the same session as MJPEG, for a browser without HLS
+
+
+class CameraLiveStopped(Contract):
+    stopped: bool                        # false: no such session (it had already ended)
 
 
 class SpeechModelDownload(Contract):

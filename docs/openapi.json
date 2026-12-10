@@ -4940,6 +4940,146 @@
     "title": "BindingBody",
     "type": "object"
    },
+   "BlinkCameras": {
+    "additionalProperties": true,
+    "description": "What Blink answered (engine/domains/everyday/cameras/blink.py status()): never a token.",
+    "properties": {
+     "cameras": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Cameras",
+      "type": "array"
+     },
+     "sync_modules": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Sync Modules",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sync_modules",
+     "cameras"
+    ],
+    "title": "BlinkCameras",
+    "type": "object"
+   },
+   "BlinkLiveBody": {
+    "properties": {
+     "camera": {
+      "title": "Camera",
+      "type": "string"
+     },
+     "online_ok": {
+      "default": false,
+      "title": "Online Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "camera"
+    ],
+    "title": "BlinkLiveBody",
+    "type": "object"
+   },
+   "BlinkUsbBody": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Ids",
+      "type": "array"
+     },
+     "online_ok": {
+      "default": false,
+      "title": "Online Ok",
+      "type": "boolean"
+     },
+     "sync_module": {
+      "default": "",
+      "title": "Sync Module",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "BlinkUsbBody",
+    "type": "object"
+   },
+   "BlinkUsbClips": {
+    "additionalProperties": true,
+    "description": "The clips on a Sync Module 2's USB drive, newest first (engine/domains/everyday/cameras/blink_usb.py).",
+    "properties": {
+     "clips": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Clips",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "clips",
+     "total"
+    ],
+    "title": "BlinkUsbClips",
+    "type": "object"
+   },
+   "BlinkUsbOutcome": {
+    "additionalProperties": true,
+    "properties": {
+     "done": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Done",
+      "type": "array"
+     },
+     "kept": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Kept",
+      "type": "array"
+     },
+     "missing": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "problems": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Problems",
+      "type": "array"
+     }
+    },
+    "required": [
+     "done",
+     "kept",
+     "missing",
+     "problems"
+    ],
+    "title": "BlinkUsbOutcome",
+    "type": "object"
+   },
    "Body_add_artifact_asset_api_artifacts__artifact_id__assets_post": {
     "properties": {
      "file": {
@@ -6110,6 +6250,65 @@
      "name"
     ],
     "title": "CallBody",
+    "type": "object"
+   },
+   "CameraLiveSession": {
+    "additionalProperties": true,
+    "description": "A live session with its HLS output (engine/domains/everyday/cameras/hls.py).",
+    "properties": {
+     "camera": {
+      "title": "Camera",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "mjpeg": {
+      "title": "Mjpeg",
+      "type": "string"
+     },
+     "playlist": {
+      "title": "Playlist",
+      "type": "string"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "seconds_left": {
+      "title": "Seconds Left",
+      "type": "integer"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "camera",
+     "source",
+     "seconds_left",
+     "ready",
+     "playlist",
+     "mjpeg"
+    ],
+    "title": "CameraLiveSession",
+    "type": "object"
+   },
+   "CameraLiveStopped": {
+    "additionalProperties": true,
+    "properties": {
+     "stopped": {
+      "title": "Stopped",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "stopped"
+    ],
+    "title": "CameraLiveStopped",
     "type": "object"
    },
    "CameraSettings": {
@@ -24460,6 +24659,11 @@
    "SecurityCameras": {
     "additionalProperties": true,
     "properties": {
+     "blink": {
+      "additionalProperties": true,
+      "title": "Blink",
+      "type": "object"
+     },
      "cameras": {
       "items": {
        "additionalProperties": true,
@@ -24471,11 +24675,21 @@
      "live": {
       "title": "Live",
       "type": "boolean"
+     },
+     "sessions": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Sessions",
+      "type": "array"
      }
     },
     "required": [
      "cameras",
-     "live"
+     "live",
+     "blink",
+     "sessions"
     ],
     "title": "SecurityCameras",
     "type": "object"
@@ -41179,6 +41393,430 @@
      }
     },
     "summary": "List Cameras",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/blink": {
+   "get": {
+    "operationId": "blink_cameras_api_cameras_blink_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "online_ok",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Online Ok",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlinkCameras"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Blink Cameras",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/blink/live": {
+   "post": {
+    "operationId": "blink_live_api_cameras_blink_live_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlinkLiveBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CameraLiveSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Blink Live",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/blink/usb-clips": {
+   "get": {
+    "operationId": "blink_usb_clips_api_cameras_blink_usb_clips_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "online_ok",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Online Ok",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sync_module",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Sync Module",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "camera",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Camera",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlinkUsbClips"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Blink Usb Clips",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/blink/usb-clips/delete": {
+   "post": {
+    "description": "Only clips already in the archive (the dialog asked the owner first): a clip never downloaded stays.",
+    "operationId": "blink_usb_delete_api_cameras_blink_usb_clips_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlinkUsbBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlinkUsbOutcome"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Blink Usb Delete",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/blink/usb-clips/download": {
+   "post": {
+    "operationId": "blink_usb_download_api_cameras_blink_usb_clips_download_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlinkUsbBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BlinkUsbOutcome"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Blink Usb Download",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/live-sessions/{session_id}": {
+   "delete": {
+    "operationId": "stop_live_session_api_cameras_live_sessions__session_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CameraLiveStopped"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Stop Live Session",
+    "tags": [
+     "cameras"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/cameras/live-sessions/{session_id}/files/{name}": {
+   "get": {
+    "operationId": "live_session_file_api_cameras_live_sessions__session_id__files__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Live Session File",
+    "tags": [
+     "cameras"
+    ]
+   }
+  },
+  "/api/cameras/live-sessions/{session_id}/mjpeg": {
+   "get": {
+    "operationId": "live_session_mjpeg_api_cameras_live_sessions__session_id__mjpeg_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Live Session Mjpeg",
+    "tags": [
+     "cameras"
+    ]
+   }
+  },
+  "/api/cameras/{camera_id}/hls": {
+   "post": {
+    "operationId": "start_hls_api_cameras__camera_id__hls_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "camera_id",
+      "required": true,
+      "schema": {
+       "title": "Camera Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CameraLiveSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Hls",
     "tags": [
      "cameras"
     ]

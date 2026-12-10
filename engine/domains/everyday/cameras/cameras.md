@@ -7,9 +7,9 @@ summary: >-
   happened in the camera archive.
 description: >-
   security cameras of the home: RTSP / ONVIF IP cameras and Blink, discovery on the LAN, snapshots, short motion
-  clips, motion checks and unattended motion watches, PTZ moves, arming and disarming Blink, event summaries and
-  searches in the camera archive with the local vision model, false-alarm filtering, notifications, exports of the
-  event log and clips
+  clips, motion checks and unattended motion watches, PTZ moves, arming and disarming Blink, the clips on a Blink
+  Sync Module USB drive, event summaries and searches in the camera archive with the local vision model, false-alarm
+  filtering, notifications, exports of the event log and clips
 boundary: >-
   the user's IP cameras, RTSP / ONVIF streams and Blink: snapshots, clips, arming, events; editing a video belongs
   to film
@@ -22,8 +22,8 @@ produces: >-
   PTZ moves and camera changes happen only after the user confirms.
 limits: >-
   Needs FFmpeg for RTSP cameras and blinkpy for Blink (an unofficial cloud API that may break); descriptions need a
-  vision model served by the local Ollama. No face recognition or identification of people, no continuous recording,
-  no Blink live view or Sync Module USB clips.
+  vision model served by the local Ollama. No face recognition or identification of people, no continuous recording;
+  a Blink live view is short (Blink ends it by itself) and runs only in the /cameras dialog of the web interface.
 triggers:
   # "telecamera" alone is also the user's webcam ("guardami dalla telecamera"): only security phrases
   - re:\btelecamer[ae]\s+(?:di\s+(?:sorveglianza|sicurezza|videosorveglianza)|esterna|esterne|ip|wi-?fi|del\s+(?:cancello|giardino|portone|garage|vialetto|cortile)|della\s+porta|in\s+giardino)\b
@@ -110,8 +110,9 @@ main_tools:
    say Blink's API may have changed. Login: `blink_login` action login, then action verify with the 2FA code the
    user receives. The Blink password is NEVER asked or typed in the chat: the user saves it as a secret (the tool
    says where). Then `blink_status` (armed, battery, last motion), `blink_clips` to bring the cloud motion clips
-   into the archive before `camera_analyze`. Clips from the Sync Module 2 USB storage and Blink live view are not
-   supported.
+   into the archive before `camera_analyze`. Clips on a Sync Module 2 USB drive and a Blink live view: the /cameras
+   dialog of the web interface (Blink section: the USB clips are downloaded into the archive, then `camera_analyze`;
+   a live view ends by itself after a while and uses the camera's battery).
 7. False alarms (shadows, leaves, rain, insects, light changes, passing cars): `camera_analyze` marks them
    `relevant: false`; notify only relevant events (`camera_notify`: one sentence; a photo to a channel such as
    Telegram is confirmed by the user because it leaves this computer).
@@ -124,5 +125,6 @@ main_tools:
 9. Archive: snapshots and clips stay on this computer (CarlEgid's camera archive, a copy shown in the chat). Exports:
    `camera_export` (CSV / JSON event log, GIF / JPEG / MP4). Old items: `camera_archive_cleanup` lists them; with
    the user's OK, apply=true moves them to CarlEgid's trash (restorable) — never delete anything.
-10. Live view: `camera_live` gives the link (also the /cameras command in the web interface).
+10. Live view: `camera_live` gives the link (also the /cameras command in the web interface, which also offers the
+    video as HLS and the Blink live view).
 11. Home Assistant cameras come through the Home Assistant agent when it is installed; say so if asked.

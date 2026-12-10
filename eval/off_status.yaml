@@ -68,6 +68,7 @@ backup.encrypt: {status: opt-in by design, item: needs a passphrase the owner ke
 browser_agent.allow_private_network: {status: opt-in by design, item: local network exposure}
 graphics.gimp_allow_snap: {status: opt-in by design, item: runs outside CarlEgid's sandbox}
 garmin.usb_auto_import: {status: opt-in by design, item: acts by itself when a device is plugged in}
+cameras.hls_transcode: {status: opt-in by design, item: "I142: only an H.265 camera needs it (copying keeps the camera's own H.264 video; encoding uses the CPU for every view)", on_when: the owner has a camera that sends H.265}
 presence.diary: {status: opt-in by design, item: keeps a diary of the day (privacy)}
 presence.proactive: {status: opt-in by design, item: speaks up by itself}
 presence.tone_from_text: {status: opt-in by design, item: reads hurry / tiredness from the words}

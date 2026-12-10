@@ -8,6 +8,7 @@ by the model. Commands are lists (no shell), outputs never overwrite an existing
     gif_args        a GIF export of a clip (fps / width reduced)
     gray_args       small grey frames (raw bytes) for the local motion check (motion.py)
     live_args       the MJPEG stream of the live view (multipart/x-mixed-replace, boundary "ffmpeg")
+    hls_args        the HLS of a live view (a rolling index.m3u8 and its segments in a folder: hls.py)
     spawn()         starts ffmpeg (own session) from a worker thread (core/platform/spawn.py: under uvloop the fork on
                     the loop held it 50-450 ms); an input URL with credentials is opened in this process by PyAV
                     and fed through stdin (feed.py, I176): no credential ever appears in ffmpeg's argv / ps
@@ -32,6 +33,8 @@ from engine.domains.everyday.cameras.store import masked
 
 MOTION_WIDTH, MOTION_HEIGHT = 64, 36
 LIVE_BOUNDARY = "ffmpeg"
+HLS_PLAYLIST = "index.m3u8"
+HLS_SEGMENT_S, HLS_LIST_SIZE = 2, 6               # 2-second segments, the last 6 listed (older ones deleted)
 BASE = ["-hide_banner", "-loglevel", "error", "-nostdin"]
 
 
@@ -69,6 +72,24 @@ def gray_args(ffmpeg: str, url: str, frames: int, fps: float, transport: str = "
 def live_args(ffmpeg: str, url: str, fps: int = 5, width: int = 960, transport: str = "tcp") -> list[str]:
     return [ffmpeg, *BASE, *_input(url, transport), "-an", "-vf", f"fps={max(1, min(int(fps), 15))},scale={width}:-2",
             "-q:v", "7", "-f", "mpjpeg", "pipe:1"]
+
+
+def hls_args(ffmpeg: str, url: str, folder: Path, seconds: float, transport: str = "tcp",
+             transcode: bool = False) -> list[str]:
+    """
+    HLS of a live stream into `folder`: index.m3u8 and seg_NNNNN.ts. The video is copied as the camera sends it
+    (H.264 plays in the browsers), or encoded to H.264 with cameras.hls_transcode (an H.265 camera); no audio (the
+    cameras' G.711 / PCM is not HLS audio). ffmpeg ends by itself after `seconds` (-t), a second deadline beside the
+    session's own.
+    """
+    video = ["-c:v", "copy"] if not transcode else [
+        "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+        "-force_key_frames", f"expr:gte(t,n_forced*{HLS_SEGMENT_S})"]
+    folder = Path(folder)
+    return [ffmpeg, *BASE, *_input(url, transport), "-map", "0:v:0", "-an", *video,
+            "-t", f"{max(float(seconds), 1.0):.0f}", "-f", "hls", "-hls_time", str(HLS_SEGMENT_S),
+            "-hls_list_size", str(HLS_LIST_SIZE), "-hls_flags", "delete_segments+omit_endlist+temp_file",
+            "-hls_segment_filename", str(folder / "seg_%05d.ts"), str(folder / HLS_PLAYLIST)]
 
 
 class FfmpegError(RuntimeError):

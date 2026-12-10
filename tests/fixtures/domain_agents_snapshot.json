@@ -4031,8 +4031,8 @@
   },
   "cameras": {
    "candidate": {
-    "chars": 2178,
-    "sha256": "fdf5b88f5383e44c86fe055bc03a555373808513ed6159dd45554a3267825881"
+    "chars": 2266,
+    "sha256": "72bea02960805ab815b75f18be38c625334c2bad4bfa1e707645e86d9049187d"
    },
    "declared_tools": [
     "blink_arm",
@@ -4091,7 +4091,7 @@
      "chars": 760,
      "sha256": "9e9fc586692d78864fc45c81281216714e05293a01af6592fc495620a9edbe84"
     },
-    "description": "security cameras of the home: RTSP / ONVIF IP cameras and Blink, discovery on the LAN, snapshots, short motion clips, motion checks and unattended motion watches, PTZ moves, arming and disarming Blink, event summaries and searches in the camera archive with the local vision model, false-alarm filtering, notifications, exports of the event log and clips",
+    "description": "security cameras of the home: RTSP / ONVIF IP cameras and Blink, discovery on the LAN, snapshots, short motion clips, motion checks and unattended motion watches, PTZ moves, arming and disarming Blink, the clips on a Blink Sync Module USB drive, event summaries and searches in the camera archive with the local vision model, false-alarm filtering, notifications, exports of the event log and clips",
     "effort": "",
     "examples": [
      "what happened at the front door camera last night?",
@@ -4114,7 +4114,7 @@
     ],
     "inputs": "A camera already added (RTSP URL or ONVIF address with its credentials stored as a secret) or found on the LAN, or a Blink account logged in with 2FA; for event questions a time range and what to look for.",
     "label": "Cameras",
-    "limits": "Needs FFmpeg for RTSP cameras and blinkpy for Blink (an unofficial cloud API that may break); descriptions need a vision model served by the local Ollama. No face recognition or identification of people, no continuous recording, no Blink live view or Sync Module USB clips.",
+    "limits": "Needs FFmpeg for RTSP cameras and blinkpy for Blink (an unofficial cloud API that may break); descriptions need a vision model served by the local Ollama. No face recognition or identification of people, no continuous recording; a Blink live view is short (Blink ends it by itself) and runs only in the /cameras dialog of the web interface.",
     "main_keywords": "\\btelecamer[ae]\\s+(?:di\\s+(?:sorveglianza|sicurezza|videosorveglianza)|esterna|esterne|ip|wi-?fi|del\\s+(?:cancello|giardino|portone|garage|vialetto|cortile)|della\\s+porta|in\\s+giardino)\\b|\\bvideosorveglianza\\b|\\bsecurity cameras?\\b|\\bsurveillance cameras?\\b|\\bcctv\\b|\\bip cameras?\\b|\\bblink\\s+cameras?\\b|\\bcamera archive\\b|\\barchivio (?:delle )?telecamere\\b",
     "main_tools": [
      "engine.domains.everyday.cameras.tools.camera_list.CameraListTool",
@@ -4125,13 +4125,13 @@
     "name": "cameras",
     "network_access": null,
     "online": {
-     "chars": 241,
-     "sha256": "7c19bc2edd29d10d1b543b3363cad3df15c94753ce9d3796b7169846c485b6c5"
+     "chars": 263,
+     "sha256": "34f68ca21561c35f26698bc5017a79fd3f663c3d8666b8388db7be782de664cf"
     },
     "owner_only": true,
     "playbook": {
-     "chars": 3808,
-     "sha256": "e41cf0192d4ac6ff3d2f26868415a770f40dd32c11a8f29d4119463236fb02a5"
+     "chars": 4053,
+     "sha256": "9e5c4c51b39b0077932b4cff2b9542e1276d1b30e66346c1aa9fce576824a0be"
     },
     "produces": "Snapshots (JPEG / PNG) and short clips (MP4 / MKV) in CarlEgid's local camera archive, motion and event reports, category-only descriptions; exports (CSV / JSON event log, GIF / JPEG / MP4) in the chat's outputs; Blink arming, PTZ moves and camera changes happen only after the user confirms.",
     "report_check": null,
@@ -4174,10 +4174,10 @@
      "re:\\bregistrazion[ei] (?:della|delle) telecamer[ae]\\b"
     ]
    },
-   "offer_line": "domain agent (Cameras): security cameras of the home: RTSP / ONVIF IP cameras and Blink, discovery on the LAN, snapshots, short motion clips, motion checks and unattended motion watches, PTZ moves, arming and disarming Blink, event summaries and searches in the camera archive with the local vision model, false-alarm filtering, notifications, exports of the event log and clips",
+   "offer_line": "domain agent (Cameras): security cameras of the home: RTSP / ONVIF IP cameras and Blink, discovery on the LAN, snapshots, short motion clips, motion checks and unattended motion watches, PTZ moves, arming and disarming Blink, the clips on a Blink Sync Module USB drive, event summaries and searches in the camera archive with the local vision model, false-alarm filtering, notifications, exports of the event log and clips",
    "role_prompt": {
-    "chars": 6035,
-    "sha256": "d06333621b130ee741df2deaa21075fbcd8689752a3762296497046d898de63a"
+    "chars": 6413,
+    "sha256": "9ff001b891d364a42b2f54eaaf7a743671799de5430a81684f5b066156819b6e"
    },
    "run": {
     "extra_tools": [
@@ -4202,8 +4202,8 @@
     ],
     "spec_name": "cameras",
     "spec_summary": {
-     "chars": 354,
-     "sha256": "bf4069abb3c7ae032013817622dbb716b508b47cdd5a210823f05f899046bb7f"
+     "chars": 398,
+     "sha256": "442f3a53b2375a00792826b103fe2a1d78c4bfa943942c70e366c2c545f03e8d"
     },
     "tool_names": [
      "camera_list",

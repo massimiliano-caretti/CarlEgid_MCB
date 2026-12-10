@@ -2140,6 +2140,8 @@ cameras:                               # cameras agent: RTSP / ONVIF cameras of 
   retention_days: 30                   # archive items older than this are PROPOSED for CarlEgid's trash (0 = keep all)
   live_max_minutes: 10                 # a live view stops by itself after this long
   live_fps: 5                          # frames per second of the live view (MJPEG)
+  hls_transcode: false                 # HLS view: encode to H.264 (for an H.265 camera) instead of copying the video
+  blink_live_max_seconds: 120          # a Blink live view stops by itself after this (Blink may end it before)
   # camera_watch (unattended motion snapshots for a bounded time, started only on the user's confirmation)
   watch_max_hours: 12                  # longest watch
   watch_min_interval_s: 15             # checks of one watch are at least this far apart

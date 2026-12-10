@@ -1180,6 +1180,41 @@ export type BindingBody = {
   [key: string]: any;
 };
 
+/** What Blink answered (engine/domains/everyday/cameras/blink.py status()): never a token. */
+export type BlinkCameras = {
+  cameras: Array<Record<string, any>>;
+  sync_modules: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+export type BlinkLiveBody = {
+  camera: string;
+  online_ok?: boolean;
+  [key: string]: any;
+};
+
+export type BlinkUsbBody = {
+  ids: Array<number>;
+  online_ok?: boolean;
+  sync_module?: string;
+  [key: string]: any;
+};
+
+/** The clips on a Sync Module 2's USB drive, newest first (engine/domains/everyday/cameras/blink_usb.py). */
+export type BlinkUsbClips = {
+  clips: Array<Record<string, any>>;
+  total: number;
+  [key: string]: any;
+};
+
+export type BlinkUsbOutcome = {
+  done: Array<Record<string, any>>;
+  kept: Array<number>;
+  missing: Array<number>;
+  problems: Array<string>;
+  [key: string]: any;
+};
+
 export type BodyAddArtifactAssetApiArtifactsArtifactIdAssetsPost = {
   file: string;
   [key: string]: any;
@@ -1462,6 +1497,23 @@ export type CallBody = {
   conversation_id: string;
   name: string;
   read_only?: boolean;
+  [key: string]: any;
+};
+
+/** A live session with its HLS output (engine/domains/everyday/cameras/hls.py). */
+export type CameraLiveSession = {
+  camera: string;
+  id: string;
+  mjpeg: string;
+  playlist: string;
+  ready: boolean;
+  seconds_left: number;
+  source: string;
+  [key: string]: any;
+};
+
+export type CameraLiveStopped = {
+  stopped: boolean;
   [key: string]: any;
 };
 
@@ -5678,8 +5730,10 @@ export type SecretValue = {
 };
 
 export type SecurityCameras = {
+  blink: Record<string, any>;
   cameras: Array<Record<string, any>>;
   live: boolean;
+  sessions: Array<Record<string, any>>;
   [key: string]: any;
 };
 

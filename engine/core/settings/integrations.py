@@ -119,6 +119,8 @@ class CameraSettings:
     retention_days: int = 30                 # archive items older than this are proposed for CarlEgid's trash (0 = keep)
     live_max_minutes: int = 10               # a live view (MJPEG) stops by itself after this long
     live_fps: int = 5                        # frames per second of the live view
+    hls_transcode: bool = False              # HLS view: encode to H.264 (an H.265 camera) instead of copying
+    blink_live_max_seconds: int = 120        # a Blink live view stops by itself after this (Blink may end it before)
     # camera_watch: unattended motion snapshots for a bounded time (started only on the user's confirmation)
     watch_max_hours: float = 12              # longest watch
     watch_min_interval_s: float = 15         # checks of one watch are at least this far apart
