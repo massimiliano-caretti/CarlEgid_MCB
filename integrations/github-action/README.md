@@ -88,8 +88,11 @@ never pushes, commits or comments by itself: what happens to the answer is alway
 
 [examples/issue-to-pr.yml](examples/issue-to-pr.yml): label an issue `carlegid` and CarlEgid works on it on a new
 branch (`command: run`, `accept_edits`, edit tools only, so it runs no command); the next step commits, pushes the
-branch and opens a pull request with the workflow's own token, or comments on the issue when nothing changed. Only
-the repository owner's label starts the job, because the issue's text becomes a prompt. Nothing is merged.
+branch and opens a draft pull request with the workflow's own token, or comments on the issue when nothing changed.
+Only the repository owner's label starts the job, because the issue's text becomes a prompt. Nothing is merged and
+nothing is marked ready. To go on from the draft (the evidence of its exact commit, CI failures told apart from those
+already on the base, a bounded fix attempt), open the branch in a CarlEgid chat: see
+[the manual](../../docs/manual/capabilities.md#from-an-issue-to-a-pull-request-and-back-from-ci).
 
 ## Tried on a throw-away repository
 

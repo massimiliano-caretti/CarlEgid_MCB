@@ -124,7 +124,8 @@ class GitPushTool(Tool):
             return ToolResult.failure(f"'{branch}' is the default branch: CarlEgid pushes only work branches. Start one with "
                                       "git_start_branch (or the user pushes it themselves).")
         config = forge_config(context)
-        limit = int(config.get("max_ci_rounds") or 3)
+        from engine.integrations.forge.ci_compare import round_limit
+        limit = round_limit(config)                 # max_ci_rounds, lowered by ci_fix_attempts when ci_fix_loop is on
         rounds = CI_ROUNDS.rounds(CI_ROUNDS.key(context.conversation_id, repo, branch))
         if rounds >= limit:
             return ToolResult.failure(f"CI failed {rounds} times on this branch (limit {limit}): no more fix-and-push "

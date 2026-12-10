@@ -17,6 +17,11 @@
   font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-soft);
 }
 .git-warning { color: var(--danger); }
+.git-ok { color: var(--accent); }
+/* PC-8.15: a failing check against the base branch: the PR brought it, it was already failing, not compared */
+.git-origin-introduced { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.git-origin-pre_existing { color: var(--text-soft); border-style: dashed; }
+.git-origin-unknown { color: var(--text-soft); }
 .git-status {
   margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px;
   border: 1px solid var(--border); color: var(--text-soft);

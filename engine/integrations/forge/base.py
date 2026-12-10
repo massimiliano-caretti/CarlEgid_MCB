@@ -210,3 +210,7 @@ class ForgeClient:
     async def branch_runs(self, branch: str, limit: int) -> list[dict]: raise NotImplementedError
     async def issues_labeled(self, label: str, limit: int) -> list[Issue]: raise NotImplementedError
     async def issue_comment(self, number: int, body: str) -> str: raise NotImplementedError    # the bot's reply (a click)
+    # PC-8.15: the checks of one commit (the base branch's head: did a failing check already fail there?) and a draft
+    # PR / MR marked ready for review (forge_pr action=ready, outward: it asks like every publishing action)
+    async def commit_checks(self, sha: str) -> list[Check]: raise NotImplementedError
+    async def pr_ready(self, number: int) -> None: raise NotImplementedError

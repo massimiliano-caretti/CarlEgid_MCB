@@ -55,6 +55,30 @@ project's files changed since, the check still runs and says it checked the file
 `engine/coding/verification/environment_record.py`, `environment_rerun.py`; the routes are
 `/api/chat/{id}/environment-records/{record}` and `.../rerun` (owner only).
 
+### From an issue to a pull request and back from CI
+
+With `gh` or `glab` logged in, a coding chat goes from an issue to a draft pull request and back from its CI:
+`forge_issue` reads the issue, the turn makes the patch and its tests pass, `git_push` and `forge_pr action=create`
+open the draft (a draft is the default). Every publishing step asks first, also with full access: the push, opening
+the PR, a comment, marking it ready (`forge_pr action=ready`). Nothing is published by itself.
+
+- **Evidence tied to the exact commit** (`integrations.forge.pr_evidence`, on): the PR description gets an
+  "Evidence" section that names the commit and says whether the passing tests ran on exactly that commit (the
+  recorded environment of the green check keeps the content of every file, compared with the commit), on the same
+  files by time (no file of the commit changed after them), or not on it. `forge_pr action=evidence` posts it again as
+  a comment for a new head, with the state of its CI.
+- **Failures told apart, and a bounded fix loop** (`integrations.forge.ci_fix_loop`, off by default;
+  `ci_fix_attempts`, 2, at most 5): when `forge_ci` finds failing checks, each one is compared with the same check on
+  the base branch's commit (the local `<remote>/<base>`) and, for the tests CarlEgid ran itself, with the baseline
+  taken before the first edit. A failure the base already had is named in the PR and left alone; one the change
+  brought gets a targeted fix attempt (reproduce it with `run_tests`, change only what it needs, push again: asked).
+  After the last attempt the loop stops and reports. With the loop off, the CI guidance stays the one of
+  `max_ci_rounds`.
+
+The CI card shows the commit the checks ran on and, with the loop on, where each failure comes from. Code:
+`engine/integrations/forge/commit_evidence.py`, `ci_compare.py`, `engine/tools/git/forge.py`. The GitHub Action's
+[issue-to-pr example](../../integrations/github-action/examples/issue-to-pr.yml) opens the draft from CI.
+
 ### Working on another computer (SSH)
 
 A chat can work on a folder of another computer you reach over SSH: the interface and the model stay here, the

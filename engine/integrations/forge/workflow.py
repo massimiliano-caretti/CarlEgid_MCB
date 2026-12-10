@@ -6,7 +6,8 @@ The pieces of the issue -> branch -> commits -> PR -> CI flow that need no forge
   secret_hits()        secrets in the lines a commit would ADD (security_gate.scan_secrets): they block it
   add_changelog_entry  Keep a Changelog: the entry under ## [Unreleased] / ### <Section>
   tests_evidence()     what the verification recorded (current turn, else the latest delivery report) - never claims
-  pr_body()            the PR/MR description: summary, linked issue, changes, tests with outcomes, risks
+  pr_body()            the PR/MR description: summary, linked issue, changes, tests with outcomes, the
+                       evidence tied to the proposed commit (commit_evidence.py), risks
 """
 
 from __future__ import annotations
@@ -512,7 +513,7 @@ def tests_markdown(tests: dict) -> list[str]:
 
 
 def pr_body(summary: str, issue_line: str, changes: list[str], commits: list[str], tests: dict, risks: list[str],
-            notes: str = "") -> str:
+            notes: str = "", evidence: list[str] | None = None) -> str:
     parts = ["## Summary", (summary or "").strip() or "(no summary)", ""]
     if issue_line:
         parts += [issue_line, ""]
@@ -521,7 +522,10 @@ def pr_body(summary: str, issue_line: str, changes: list[str], commits: list[str
     parts += [f"- {item.lstrip('-* ').strip()}" for item in items[:20]] or ["- (see the commits)"]
     if changes and commits:
         parts += ["", "<details><summary>Commits</summary>", "", *[f"- {c}" for c in commits[:30]], "", "</details>"]
-    parts += ["", "## Tests", *tests_markdown(tests), "", "## Risks"]
+    parts += ["", "## Tests", *tests_markdown(tests)]
+    if evidence:                                    # PC-8.15: the commit the tests cover (commit_evidence.py)
+        parts += ["", *evidence]
+    parts += ["", "## Risks"]
     parts += [f"- {r.lstrip('-* ').strip()}" for r in risks if str(r).strip()] or ["- None identified."]
     if notes.strip():
         parts += ["", notes.strip()]

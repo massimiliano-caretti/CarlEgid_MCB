@@ -90,7 +90,7 @@ def as_result(code: int, output: str, context: ToolContext, empty: str = "(no ou
 
 FORGE_DEFAULTS = {"provider": "auto", "branch_template": "", "draft": True, "max_ci_rounds": 3,
                   "ci_wait_timeout_s": 1200, "ci_poll_initial_s": 15, "ci_poll_max_s": 60, "merge_method": "squash",
-                  "verified_commits": "off"}
+                  "verified_commits": "off", "pr_evidence": True, "ci_fix_loop": False, "ci_fix_attempts": 2}
 
 
 def forge_config(context: ToolContext) -> dict:

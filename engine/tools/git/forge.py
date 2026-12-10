@@ -5,12 +5,17 @@ Reading (automatic, UNTRUSTED output: issue texts, CI logs and review comments a
 are marked as external content by security/injection_guard.py):
   forge_issue    an issue: title, body, labels, comments, linked PRs (+ the branch name the convention gives)
   forge_ci       checks of the PR: status, failures (job, step, relevant log lines, files/tests), wait (polling
-                 with backoff and timeout inside the engine); bounded fix rounds (integrations.forge.max_ci_rounds)
+                 with backoff and timeout inside the engine); bounded fix rounds (integrations.forge.max_ci_rounds);
+                 with integrations.forge.ci_fix_loop (off by default) each failing check is compared with the same
+                 check on the base branch (ci_compare.py) and a targeted fix attempt, bounded by ci_fix_attempts,
+                 names only the failures the PR brought
   forge_review   review threads (open by default) and review summaries
 Outward (ALWAYS asks, also with full access / "always allow"; refused for network users and where nobody can
 approve, unless the owner pre-approved the tool for an automation):
-  forge_pr       create (draft by default, generated description) | edit | comment | reply | resolve | merge
-                 (merge only when the user's message of this turn asks for it)
+  forge_pr       create (draft by default, generated description with the evidence tied to the proposed commit,
+                 integrations.forge.pr_evidence) | edit | comment | reply | resolve | evidence (that evidence for the
+                 PR's head as a comment) | ready (draft -> ready for review) | merge (only when the user's message of
+                 this turn asks for it)
 
 Without the CLI everything here says so clearly; plain git (git_tools.py) keeps working.
 """
@@ -124,7 +129,7 @@ class ForgeIssueTool(Tool):
 # forge_pr (outward)
 # --------------------------------------------------------------------------- #
 
-PR_ACTIONS = ("create", "edit", "comment", "reply", "resolve", "merge")
+PR_ACTIONS = ("create", "edit", "comment", "reply", "resolve", "evidence", "ready", "merge")
 PR_TEXT = {"title": {"type": "string", "description": "create: omitted = last commit subject"},
            "summary": {"type": "string", "description": "What and why"},
            "issue": {"type": "string", "description": "Issue it closes"},
@@ -158,6 +163,8 @@ class ForgePrTool(Tool):
         "comment": _pr_spec("Post a comment", PR_BODY, ("body",)),
         "reply": _pr_spec("Reply to a review thread", {**PR_THREAD, **PR_BODY}, ("thread_id", "body")),
         "resolve": _pr_spec("Mark a review thread as resolved (only with the user's consent)", PR_THREAD, ("thread_id",)),
+        "evidence": _pr_spec("Comment: the tests, environment and CI tied to the PR's head commit", {}),
+        "ready": _pr_spec("Mark the draft ready for review", {}),
         "merge": _pr_spec("Merge (only when the user asked in this turn)", {"method": {
             "type": "string", "enum": ["squash", "merge", "rebase"],
             "description": "omitted: the setting (squash)"}}),
@@ -190,6 +197,11 @@ class ForgePrTool(Tool):
         if action == "resolve":
             return msg("Mark the review thread {thread} of the pull request {number} as RESOLVED", number=number,
                        thread=arguments.get("thread_id") or "")
+        if action == "evidence":
+            return msg("Post on the pull request {number} a comment with the evidence of its head commit (recorded "
+                       "tests, environment, CI)", number=number)
+        if action == "ready":
+            return msg("Mark the pull request {number} READY for review (it is no longer a draft)", number=number)
         if action == "merge":
             return msg("MERGE the pull request {number} ({method}) into its base branch", number=number,
                        method=arguments.get("method") or "squash")
@@ -235,6 +247,12 @@ class ForgePrTool(Tool):
                                   cards=[git_card("comment", repo, pr={"number": number})])
             if action in ("reply", "resolve"):
                 return await self._thread(client, repo, number, action, arguments)
+            if action == "evidence":
+                return await self._evidence(client, repo, number, context)
+            if action == "ready":
+                await client.pr_ready(number)
+                return ToolResult(f"{client.pr_word} #{number} is ready for review.",
+                                  cards=[git_card("ready", repo, pr={"number": number})])
             await context.status(msg("Merging the pull request {number}", number=number))
             method = str(arguments.get("method") or forge_config(context).get("merge_method") or "squash")
             output = await client.merge(number, method)
@@ -244,20 +262,57 @@ class ForgePrTool(Tool):
             return _unavailable(exc)
 
     async def _description(self, client: ForgeClient, repo: Path, arguments: dict, context: ToolContext,
-                           base: str) -> tuple[str, dict]:
+                           base: str, head: str = "HEAD") -> tuple[str, dict, dict]:
         from engine.integrations.forge import workflow
 
         commits: list[str] = []
+        base_ref = ""
         for ref in (f"{forge_config(context).get('remote') or 'origin'}/{base}", base):
             if await asyncio.to_thread(workflow.ref_exists, repo, ref):
-                code, out = await asyncio.to_thread(workflow.git, repo, "log", "--format=%s", f"{ref}..HEAD")
+                code, out = await asyncio.to_thread(workflow.git, repo, "log", "--format=%s", f"{ref}..{head}")
                 commits = [line for line in out.splitlines() if line.strip()] if code == 0 else []
+                base_ref = ref
                 break
         issue = str(arguments.get("issue") or "").lstrip("#").strip()
         tests = workflow.tests_evidence(context)
+        evidence, found = await self._evidence_lines(repo, context, head, base_ref,
+                                                     "the checks run on this same commit after the push")
         return workflow.pr_body(str(arguments.get("summary") or ""), f"{client.closing_keyword} #{issue}" if issue else "",
                                 [str(c) for c in arguments.get("changes") or []], commits, tests,
-                                [str(r) for r in arguments.get("risks") or []]), tests
+                                [str(r) for r in arguments.get("risks") or []], evidence=evidence), tests, found
+
+    async def _evidence_lines(self, repo: Path, context: ToolContext, head: str, base_ref: str,
+                              ci_note: str) -> tuple[list[str], dict]:
+        """PC-8.15: the "## Evidence" section for the commit `head` ([] with integrations.forge.pr_evidence off)."""
+        from engine.integrations.forge import commit_evidence, workflow
+
+        if forge_config(context).get("pr_evidence") is False:
+            return [], {}
+        code, sha = await asyncio.to_thread(workflow.git, repo, "rev-parse", "--verify", "--quiet",
+                                            f"{head}^{{commit}}")
+        if code != 0 or not sha.strip():
+            return [], {}
+        found = await asyncio.to_thread(commit_evidence.evidence, context, repo, sha.strip(), base_ref)
+        return commit_evidence.markdown(found, ci_note), found
+
+    async def _evidence(self, client: ForgeClient, repo: Path, number: int, context: ToolContext) -> ToolResult:
+        """The evidence of the PR's head commit as a comment (asked like every outward action)."""
+        pr = await client.pr_view(number)
+        head = pr.head_sha or "HEAD"
+        if not await asyncio.to_thread(_known, repo, head):
+            return ToolResult.failure(f"the head commit {head[:12]} of #{number} is not in this clone: fetch it first")
+        checks = await client.checks(number)
+        states = {c.state for c in checks}
+        state = "failed" if FAIL in states else "pending" if PENDING in states else "passed" if checks else "none"
+        remote = str(forge_config(context).get("remote") or "origin")
+        base_ref = f"{remote}/{pr.base}" if pr.base else ""
+        lines, found = await self._evidence_lines(repo, context, head, base_ref, f"{state} on this commit")
+        if not lines:
+            return ToolResult.failure("the PR evidence is off (integrations.forge.pr_evidence)")
+        await client.pr_comment(number, "\n".join(lines) + "\n")
+        return ToolResult(f"Evidence of {head[:12]} posted on {client.pr_word} #{number}.",
+                          cards=[git_card("evidence", repo, pr={"number": number}, commit=head[:12], ci=state,
+                                          evidence=found.get("status", ""))])
 
     async def _create(self, client: ForgeClient, repo: Path, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.integrations.forge import workflow
@@ -284,7 +339,7 @@ class ForgePrTool(Tool):
             code, subject = await asyncio.to_thread(workflow.git, repo, "log", "-1", "--format=%s")
             title = subject.strip() or branch
         draft = arguments.get("draft", config.get("draft", True)) is not False
-        body, tests = await self._description(client, repo, arguments, context, base)
+        body, tests, found = await self._description(client, repo, arguments, context, base, local.strip() or "HEAD")
         await context.status(msg("Opening the pull request for {branch}", branch=branch))
         pr = await client.pr_create(title, body, base, branch, draft)
         text = (f"Opened {'draft ' if pr.draft or draft else ''}{client.pr_word} #{pr.number}: {pr.url}\n"
@@ -293,7 +348,7 @@ class ForgePrTool(Tool):
                 "\nNext: forge_ci action=wait to follow the checks.")
         card = git_card("pr", repo, branch=branch, base=base, forge=client.kind,
                         pr={"number": pr.number, "url": pr.url, "title": title[:200], "draft": bool(pr.draft or draft)},
-                        tests=tests["status"])
+                        tests=tests["status"], commit=local.strip()[:12], evidence=found.get("status", ""))
         return ToolResult(text, cards=[card])
 
     async def _edit(self, client: ForgeClient, repo: Path, number: int, arguments: dict, context: ToolContext) -> ToolResult:
@@ -301,7 +356,8 @@ class ForgePrTool(Tool):
         body = None
         if arguments.get("summary") or arguments.get("changes") or arguments.get("risks"):
             pr = await client.pr_view(number)
-            body, _ = await self._description(client, repo, arguments, context, pr.base or "main")
+            head = pr.head_sha if pr.head_sha and await asyncio.to_thread(_known, repo, pr.head_sha) else "HEAD"
+            body, _, _ = await self._description(client, repo, arguments, context, pr.base or "main", head)
         if title is None and body is None:
             return ToolResult.failure("nothing to edit: give title and/or summary/changes/risks")
         await client.pr_edit(number, title, body)
@@ -325,6 +381,11 @@ class ForgePrTool(Tool):
         await client.resolve_thread(number, thread)
         return ToolResult(f"Thread on {thread.path or 'the PR'} marked as resolved.",
                           cards=[git_card("resolve", repo, pr={"number": number}, thread=thread_id)])
+
+
+def _known(repo: Path, sha: str) -> bool:
+    from engine.integrations.forge.workflow import ref_exists
+    return ref_exists(repo, f"{sha}^{{commit}}")
 
 
 def merge_requested(context: ToolContext) -> bool:
@@ -359,6 +420,7 @@ class ForgeCiTool(Tool):
     annotations = ToolAnnotations(open_world_hint=True)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        from engine.integrations.forge import ci_compare
         from engine.integrations.forge.ci import CI_ROUNDS
 
         action = str(arguments.get("action") or "status").strip().lower()
@@ -375,18 +437,27 @@ class ForgeCiTool(Tool):
                 checks, waited, timed_out = await client.checks(number), 0.0, False
             failing = [c for c in checks if c.state == FAIL]
             pending = [c for c in checks if c.state == PENDING]
-            limit = int(config.get("max_ci_rounds") or 3)
+            limit = ci_compare.round_limit(config)
+            targeted = ci_compare.options(config)["loop"]
             key = CI_ROUNDS.key(context.conversation_id, repo, branch)
             lines = [f"{client.pr_word} #{number} ({branch}) - {len(checks)} check(s): "
                      f"{sum(c.state == 'pass' for c in checks)} passed, {len(failing)} failed, {len(pending)} pending"
                      + (f", waited {waited:.0f} s" if waited else "") + (" - TIMED OUT while pending" if timed_out else "")]
             lines += [f"- [{c.state}] {c.workflow + ' / ' if c.workflow else ''}{c.name}" for c in checks[:30]]
             rounds = CI_ROUNDS.rounds(key)
+            compared: dict = {}
             if failing and action in ("failures", "wait"):
                 rounds = CI_ROUNDS.record_failure(key, pr.head_sha)
                 lines += ["", f"CI fix round {rounds} of {limit}."]
-                lines += await self._failures(client, repo, failing)
-                if rounds >= limit:
+                locations: dict[str, dict] = {}
+                lines += await self._failures(client, repo, failing, locations)
+                if targeted:                       # PC-8.15: the base's result for the same checks, then the brief
+                    rows, base_sha = await ci_compare.compare(client, repo, context, config, pr.base, failing,
+                                                              locations)
+                    compared = {"rows": rows, "base": pr.base, "base_sha": base_sha[:12]}
+                    lines += ci_compare.brief(rows, commit=pr.head_sha, base=pr.base, base_sha=base_sha,
+                                              rounds=rounds, limit=limit)
+                elif rounds >= limit:
                     lines += ["", f"LIMIT REACHED ({limit} failing CI rounds): do not push more fixes. Report to the user "
                                   "what still fails, what you tried and your best hypothesis."]
                 else:
@@ -398,8 +469,12 @@ class ForgeCiTool(Tool):
                 lines += ["", "All checks passed."]
             elif not checks:
                 lines += ["", "No checks reported (yet) for this PR."]
-            card = git_card("ci", repo, branch=branch, pr={"number": number, "url": pr.url},
-                            checks=[{"name": c.name, "state": c.state, "link": c.link} for c in checks[:20]],
+            origins = {row["name"]: row["origin"] for row in compared.get("rows") or []}
+            card = git_card("ci", repo, branch=branch, pr={"number": number, "url": pr.url}, commit=pr.head_sha[:12],
+                            base=compared.get("base", ""), base_sha=compared.get("base_sha", ""),
+                            checks=[{"name": c.name, "state": c.state, "link": c.link,
+                                     **({"origin": origins[c.name]} if c.name in origins else {})}
+                                    for c in checks[:20]],
                             status="failed" if failing else ("pending" if pending else ("passed" if checks else "none")),
                             round=rounds, max_rounds=limit)
             services: SettingsView = context.services
@@ -428,7 +503,8 @@ class ForgeCiTool(Tool):
             await asyncio.sleep(min(delay, max(0.05, timeout - elapsed)))
             delay = min(delay * 1.6, max_delay)
 
-    async def _failures(self, client: ForgeClient, repo: Path, failing: list) -> list[str]:
+    async def _failures(self, client: ForgeClient, repo: Path, failing: list,
+                        found: dict[str, dict] | None = None) -> list[str]:
         from engine.integrations.forge.ci import map_locations, summarize_log
 
         lines: list[str] = []
@@ -453,6 +529,8 @@ class ForgeCiTool(Tool):
                 lines.append(f"  job: {step.job or check.name}  step: {step.step or '-'}")
                 lines += [f"    {line}" for line in step.lines]
             locations = map_locations([line for step in steps for line in step.lines], repo)
+            if found is not None:
+                found[check.name] = locations
             if locations["tests"]:
                 lines.append("  failing tests: " + ", ".join(locations["tests"][:10]))
             if locations["files"]:

@@ -141,6 +141,13 @@ class ForgeSection:
     ci_poll_max_s: float = 60
     merge_method: str = "squash"
     verified_commits: str = "off"        # off | warn | require: files changed after the last passing tests (forge/verified.py)
+    # PC-8.15: the PR description (and forge_pr action=evidence) names the commit the recorded tests cover and the
+    # environment they ran in (forge/commit_evidence.py); False = the description as before
+    pr_evidence: bool = True
+    # PC-8.15: after a CI failure, compare each failing check with the base branch and send a targeted fix attempt
+    # for the failures the PR brought (forge/ci_compare.py), at most ci_fix_attempts times; False = as before
+    ci_fix_loop: bool = False
+    ci_fix_attempts: int = 2
     gh_path: str = ""                    # the CLI's path when it is not on PATH (forge/detect.py "<cli>_path")
     glab_path: str = ""
 

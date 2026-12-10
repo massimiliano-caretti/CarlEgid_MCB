@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -19,6 +20,8 @@ from engine.integrations.forge.base import (CANCELLED, FAIL, PASS, PENDING, SKIP
 JOB_STATES = {"success": PASS, "failed": FAIL, "canceled": CANCELLED, "cancelled": CANCELLED, "skipped": SKIPPED,
               "manual": SKIPPED, "created": PENDING, "pending": PENDING, "running": PENDING, "preparing": PENDING,
               "waiting_for_resource": PENDING, "scheduled": PENDING}
+COMMIT_ID = re.compile(r"[0-9a-fA-F]{7,64}")
+DRAFT_PREFIX = re.compile(r"^\s*(?:\[draft\]|\(draft\)|draft:|draft\s-|wip:)\s*", re.IGNORECASE)
 
 
 @contextmanager
@@ -246,3 +249,24 @@ class GitLabClient(ForgeClient):
         with body_file(body) as path:
             data = await self.api(f"projects/:id/issues/{int(number)}/notes", file_fields=(f"body=@{path}",), method="POST")
         return str((data or {}).get("id") or "")
+
+    # PC-8.15
+    async def commit_checks(self, sha: str) -> list[Check]:
+        """The jobs of the latest pipeline of one commit ([] when it has none)."""
+        if not COMMIT_ID.fullmatch(sha or ""):
+            raise ForgeError(f"not a commit id: {str(sha)[:60]!r}")
+        pipelines = await self.api(f"projects/:id/pipelines?sha={sha}&per_page=1")
+        if not isinstance(pipelines, list) or not pipelines:
+            return []
+        latest = pipelines[0]
+        checks = parse_jobs(await self.api(f"projects/:id/pipelines/{latest.get('id')}/jobs?per_page=100"))
+        for check in checks:
+            check.run_id = str(latest.get("id") or "")
+        return checks
+
+    async def pr_ready(self, number: int) -> None:
+        """An MR is a draft by its title ("Draft:", "[Draft]", "WIP:"): the prefix goes."""
+        mr = await self.pr_view(number)
+        title = DRAFT_PREFIX.sub("", mr.title)
+        if title != mr.title and title.strip():
+            await self.api(f"projects/:id/merge_requests/{int(number)}", f"title={title}", method="PUT")

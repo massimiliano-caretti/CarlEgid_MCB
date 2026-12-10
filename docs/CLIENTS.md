@@ -672,7 +672,10 @@ integrations/github-action is a composite action running `carlegid ask` / `run` 
 the answer as outputs (`result`, `json`, `conversation-id`, `exit-code`). The engine never listens to the Internet,
 so it runs on a self-hosted runner of the owner's computer; integrations/github-action/README.md has the setup and
 examples/review-pr.yml a "review this PR" workflow that posts the review with `gh` in its own step (the action never
-pushes or comments by itself).
+pushes or comments by itself). examples/issue-to-pr.yml turns a labelled issue into a draft pull request; the rest of
+the loop (the evidence tied to the PR's exact commit, CI failures compared with the base, a bounded targeted fix)
+runs in a CarlEgid chat on that branch, every push and comment asking first: see
+[the manual](manual/capabilities.md#from-an-issue-to-a-pull-request-and-back-from-ci).
 
 ## Python scripts (`carlegid_sdk`)
 

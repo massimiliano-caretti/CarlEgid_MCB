@@ -80,6 +80,7 @@ def test_the_issue_example_proposes_a_pull_request_only_after_the_owners_label()
     opened = steps[index + 1]
     assert "gh pr create" in opened["run"] and "git push" in opened["run"] and "exit-code != '1'" in opened["if"]
     assert "git reset -q -- CarlEgid.md" in opened["run"]       # CarlEgid's own new project notes stay out
+    assert "gh pr create --draft" in opened["run"]               # a draft: marking it ready stays with the owner
     assert workflow["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
 
 

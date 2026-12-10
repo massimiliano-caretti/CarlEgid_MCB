@@ -1,8 +1,8 @@
 # "Fix this issue" with CarlEgid on a self-hosted runner of the owner's computer.
 # Copy into .github/workflows/ of the repository. Label an issue `carlegid` and CarlEgid works on it on a new branch
 # of the runner's checkout (accept_edits: it edits files, it runs no command); the next step commits, pushes the
-# branch and opens a pull request with the workflow's own token. The action itself never pushes, commits or comments,
-# and nothing is merged: the pull request waits for you.
+# branch and opens a DRAFT pull request with the workflow's own token. The action itself never pushes, commits or
+# comments, and nothing is merged: the draft waits for you (and the repository's CI) before it is marked ready.
 # The issue's text becomes a prompt: only the repository owner's label starts the job, so label only issues you
 # have read.
 name: CarlEgid issue to pull request
@@ -57,7 +57,7 @@ jobs:
 
       # Exit code 2: CarlEgid was refused an action it asked for (in CI nobody answers); what it changed is still
       # proposed, with a note. Exit code 1 (an error): nothing is proposed.
-      - name: Open a pull request
+      - name: Open a draft pull request
         if: steps.fix.outputs.exit-code != '1'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,4 +84,4 @@ jobs:
               printf 'so the change may be partial.\n'
             fi
           } > "$RUNNER_TEMP/pr.md"
-          gh pr create --title "Fix #$NUMBER" --body-file "$RUNNER_TEMP/pr.md"
+          gh pr create --draft --title "Fix #$NUMBER" --body-file "$RUNNER_TEMP/pr.md"

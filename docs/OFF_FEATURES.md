@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**201 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 10 waiting for its GPU run, 11 waiting for its live check.
+**202 settings are off by default**: 110 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 10 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -381,6 +381,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.browser_extension.computer_access` | `false` | explanations need only the web: no shell/code/desktop tools from the browser | not evaluated yet |  |  |
 | `integrations.browser_extension.browsing_memory` | `false` | true = offer each user a switch (Settings > Integrations, off by default) that keeps the pages they ask about, with their text and date, in their own "Browsing" document collection, searchable later ("the article about X I read last week"); costs only the embeddings; false = never stored | not evaluated yet |  |  |
 | `integrations.forge.verified_commits` | `off` | off / warn (the commit says what the tests did not cover) / require (refused until they run again) | not evaluated yet |  |  |
+| `integrations.forge.ci_fix_loop` | `false` | after a CI failure: each failing check compared with the base branch, and a targeted fix attempt for the failures the PR brought (pushes still ask) | not evaluated yet |  |  |
 | `integrations.forge_watch.enabled` | `false` | false = nothing is polled or reviewed; true = the repositories you add are watched | not evaluated yet |  |  |
 | `integrations.forge_watch.review_drafts` | `false` | also review draft PRs the result is a DRAFT in CarlEgid: it is posted as PR comments only when you click Post | not evaluated yet |  |  |
 | `integrations.webhooks.enabled` | `false` | false = nothing is ever sent; endpoints are added in Settings > Integrations | not evaluated yet |  |  |

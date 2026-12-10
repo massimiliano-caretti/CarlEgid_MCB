@@ -2342,6 +2342,11 @@ integrations:
     ci_poll_max_s: 60
     merge_method: squash               # only when the user asks to merge in that message
     verified_commits: "off"            # off | warn (the commit says what the tests did not cover) | require (refused until they run again)
+    pr_evidence: true                  # the PR description names the commit the recorded tests cover and their
+                                       # environment (forge_pr action=evidence posts it again for a new head; it asks)
+    ci_fix_loop: false                 # after a CI failure: each failing check compared with the base branch, and a
+                                       # targeted fix attempt for the failures the PR brought (pushes still ask)
+    ci_fix_attempts: 2                 # targeted fix attempts at most (1-5); the loop then stops and reports
   forge_watch:                         # pull request reviews: CarlEgid reviews the new PRs / MRs of the repositories you add in
                                        # Settings > Integrations (owner only, only while CarlEgid runs, through gh / glab)
     enabled: false                     # false = nothing is polled or reviewed; true = the repositories you add are watched

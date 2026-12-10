@@ -29,6 +29,7 @@ MERGE_METHODS = {"squash": "--squash", "merge": "--merge", "rebase": "--rebase"}
 RUN_FIELDS = "databaseId,status,conclusion,headSha,name,url"
 RUN_FAILURES = {"failure", "timed_out", "startup_failure", "action_required"}
 ISSUE_NUMBER = re.compile(r"/issues/(\d+)$")
+COMMIT_ID = re.compile(r"[0-9a-fA-F]{7,64}")
 
 
 def _login(value) -> str:
@@ -67,6 +68,21 @@ def parse_checks(data) -> list[Check]:
         checks.append(Check(name=str(item.get("name") or ""), state=state, workflow=str(item.get("workflow") or ""),
                             link=link, run_id=match.group(1) if match else "",
                             job_id=(match.group(2) or "") if match else "", description=str(item.get("description") or "")))
+    return checks
+
+
+def parse_check_runs(data) -> list[Check]:
+    """The check runs of a commit (REST check-runs, filter=latest) as Checks."""
+    checks = []
+    runs = data.get("check_runs") if isinstance(data, dict) else None
+    for item in runs or []:
+        if not isinstance(item, dict):
+            continue
+        state = parse_run({"status": item.get("status"), "conclusion": item.get("conclusion")})["state"]
+        link = str(item.get("html_url") or item.get("details_url") or "")
+        match = RUN_LINK.search(link)
+        checks.append(Check(name=str(item.get("name") or ""), state=state, link=link,
+                            run_id=match.group(1) if match else "", job_id=(match.group(2) or "") if match else ""))
     return checks
 
 
@@ -244,3 +260,13 @@ class GitHubClient(ForgeClient):
 
     async def issue_comment(self, number: int, body: str) -> str:
         return (await self.run("issue", "comment", str(int(number)), "--body-file", "-", stdin=body)).strip()
+
+    # PC-8.15
+    async def commit_checks(self, sha: str) -> list[Check]:
+        if not COMMIT_ID.fullmatch(sha or ""):
+            raise ForgeError(f"not a commit id: {str(sha)[:60]!r}")
+        return parse_check_runs(await self.run_json(
+            "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs?filter=latest&per_page=100"))
+
+    async def pr_ready(self, number: int) -> None:
+        await self.run("pr", "ready", str(int(number)))

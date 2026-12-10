@@ -3,7 +3,11 @@
  * (engine/tools/git/git/ and forge_tools.py, attachment kind "git", no file).
  *
  * Shape: { kind: "git", action, repo, repo_name, branch?, base?, commits?, remote?, commits_pushed?, pr?, checks?,
- *          status?, round?, max_rounds?, issue?, open_threads?, resolved_threads?, stashed?, tests?, method? }
+ *          status?, round?, max_rounds?, issue?, open_threads?, resolved_threads?, stashed?, tests?, method?,
+ *          commit?, evidence?, base_sha?, ci? }
+ * PC-8.15: commit = the commit the PR proposes / the checks ran on; evidence = how the recorded tests are tied to
+ * it (exact | by_time | changed | failed | unknown | not_run); a check's origin = introduced | pre_existing |
+ * unknown when compared with the base branch (integrations.forge.ci_fix_loop).
  */
 
 import { t } from "../i18n/index.js";
@@ -21,10 +25,33 @@ const TITLES = {
   reply: () => t("Reply posted"),
   resolve: () => t("Thread resolved"),
   merge: () => t("Merged"),
+  evidence: () => t("Evidence posted"),
+  ready: () => t("Ready for review"),
   ci: () => t("CI checks"),
   review: () => t("Review comments"),
 };
 const STATE_MARK = { pass: "✓", fail: "✗", pending: "…", skipped: "–", cancelled: "–" };
+const EVIDENCE = {
+  exact: [".git-ok", () => t("The passing tests ran on exactly this commit")],
+  by_time: [".git-ok", () => t("No file of this commit changed after the passing tests")],
+  changed: [".git-warning", () => t("This commit differs from what the passing tests ran on")],
+  failed: [".git-warning", () => t("The last recorded test run failed")],
+  unknown: [".muted", () => t("The recorded tests are not tied to this commit")],
+};
+const ORIGIN = {
+  introduced: () => t("brought by this change"),
+  pre_existing: () => t("already failing on the base"),
+  unknown: () => t("not compared"),
+};
+
+function evidenceLine(card) {
+  const [tone, label] = EVIDENCE[card.evidence] || [];
+  if (!card.commit && !label) return null;
+  return el(`div.git-card-line${tone || ".muted"}`, {}, [
+    card.commit ? el("code", { text: card.commit }) : null,
+    label ? el("span", { text: label() }) : null,
+  ]);
+}
 
 function link(url, text) {
   return isSafeHttpUrl(url || "")
@@ -65,10 +92,21 @@ function body(card) {
   if (card.action === "pr" && card.tests === "not_run") {
     rows.push(el("div.git-card-line.git-warning", { text: t("No recorded test run: the description says so.") }));
   }
+  if (card.action === "pr" || card.action === "evidence") {
+    const line = evidenceLine(card);
+    if (line) rows.push(line);
+  }
   if (card.action === "ci") {
     const checks = card.checks || [];
+    if (card.commit) {
+      rows.push(el("div.git-card-line.muted", { text: card.base_sha
+        ? t("Checks of {commit}, compared with {base} at {base_sha}", card)
+        : t("Checks of {commit}", card) }));
+    }
     rows.push(el("div.git-checks", {}, checks.map((check) => el(`div.git-check.${check.state}`, {}, [
-      el("span.git-check-mark", { text: STATE_MARK[check.state] || "?" }), link(check.link, check.name)]))));
+      el("span.git-check-mark", { text: STATE_MARK[check.state] || "?" }), link(check.link, check.name),
+      ORIGIN[check.origin] ? el(`span.git-badge.git-origin-${check.origin}`, { text: ORIGIN[check.origin]() }) : null,
+    ]))));
     if (card.round) {
       rows.push(el("div.git-card-line.muted", { text: t("CI fix round {round} of {max}", { round: card.round, max: card.max_rounds }) }));
     }
