@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0654 - 2026-12-10
+- The admin panel: More > System > Admin panel (or Settings > Users and network). People with their role, groups,
+  sign-in source and last sign-in (disable or enable an account); the groups with their models, tools and
+  collections; daily quotas per account or group (messages or tokens a day, off until you turn them on, never for
+  an administrator); every shared collection; usage per account and group; and the audit log of everyone, with
+  filters and a CSV export. The owner's account and the last administrator can never be changed away.
+- Full screen just after the CarlEgid logo: one press puts the page in full screen, the next brings it back.
+- The chat in the browser is framed by the window of the space station: its edge runs along the left and the top of
+  the chat, with a large round corner, and your wallpaper shows through it. On by default; Settings > Appearance >
+  Porthole turns it off and leaves a plain edge. Not shown on phones.
+- Metrics: the engine of a running chat is named also when the model is called by another name of the same model; a
+  laptop GPU shows its power limit; a slow first word says "Reading the prompt" unless another program really holds
+  the GPU (it said "Waiting for the GPU" with the GPU free), in the browser and in VS Code; the phase of a running
+  chat is written in words.
+- A link you wrote, read after a web search, no longer asks for a confirmation as if the model had put data in it;
+  a changed or another address still asks.
+- The database gains one table for the quotas (automatic; the previous version still opens it).
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0653 - 2026-12-10
 - Training on several GPUs or computers: the Training page's run setup has a Devices choice (this GPU, all GPUs on
   this computer with DDP or FSDP, several computers). On a computer with one GPU nothing changes. Several computers
