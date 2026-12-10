@@ -11662,6 +11662,91 @@
     "title": "EntryBody",
     "type": "object"
    },
+   "EnvironmentRecordView": {
+    "additionalProperties": true,
+    "description": "PC-8.11: the environment of a green check and whether it is still this computer's\n(routes/chat/environment_records.py); reasons = why it is not ([] = it can be run again).",
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "record": {
+      "additionalProperties": true,
+      "title": "Record",
+      "type": "object"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     }
+    },
+    "required": [
+     "record",
+     "summary",
+     "available",
+     "reasons"
+    ],
+    "title": "EnvironmentRecordView",
+    "type": "object"
+   },
+   "EnvironmentRerun": {
+    "additionalProperties": true,
+    "description": "PC-8.11: the recorded commands run again in the same environment.",
+    "properties": {
+     "environment": {
+      "title": "Environment",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "record_id": {
+      "title": "Record Id",
+      "type": "string"
+     },
+     "results": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Results",
+      "type": "array"
+     },
+     "same_files": {
+      "title": "Same Files",
+      "type": "boolean"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Seconds"
+     }
+    },
+    "required": [
+     "record_id",
+     "ok",
+     "results",
+     "same_files",
+     "seconds",
+     "environment"
+    ],
+    "title": "EnvironmentRerun",
+    "type": "object"
+   },
    "EnvironmentText": {
     "properties": {
      "text": {
@@ -22831,6 +22916,17 @@
      "options"
     ],
     "title": "Reproduction",
+    "type": "object"
+   },
+   "RerunRequest": {
+    "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     }
+    },
+    "title": "RerunRequest",
     "type": "object"
    },
    "ResearchSites": {
@@ -43403,6 +43499,121 @@
     "summary": "Busy",
     "tags": [
      "chat"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/chat/{conversation_id}/environment-records/{record_id}": {
+   "get": {
+    "operationId": "environment_record_api_chat__conversation_id__environment_records__record_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "record_id",
+      "required": true,
+      "schema": {
+       "title": "Record Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentRecordView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Environment Record",
+    "tags": [
+     "environments"
+    ]
+   }
+  },
+  "/api/chat/{conversation_id}/environment-records/{record_id}/rerun": {
+   "post": {
+    "operationId": "rerun_environment_record_api_chat__conversation_id__environment_records__record_id__rerun_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "record_id",
+      "required": true,
+      "schema": {
+       "title": "Record Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RerunRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnvironmentRerun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Rerun Environment Record",
+    "tags": [
+     "environments"
     ]
    },
    "x-clients": [

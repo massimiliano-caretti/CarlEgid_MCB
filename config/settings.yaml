@@ -593,6 +593,9 @@ agent:
   verification_light_baseline: false   # light level (and lean turns) too: a baseline before the first edit (the cached
                                        # one, else the tests of the files about to change), so a failing test is told
                                        # apart as a regression or as already failing
+  verification_environment_record: true   # a green check records its environment (sandbox, image, interpreter,
+                                       # packages, lock files, setup) with the proof: "Run again in the same
+                                       # environment" reuses it, refused when that environment is gone
   review_max_seconds: 300              # independent reviewer of coding turns: skipped (with the reason) when its time
                                        # estimated from the measured tokens/s exceeds this
   review_min_budget_share: 0.25        # ... and when less than this share of the turn's time budget is left (the request's

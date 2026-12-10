@@ -547,7 +547,10 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
             card["status"] = "issues"                  # a missing dependency declaration / i18n key is still open
         if modified:                               # CA-3: the evidence bound to the tree it was proven on
             from engine.coding.verification.proof import attach_to_card
-            await attach_to_card(card, _session_of(loop, options.get("verification")), context, loop)
+            from engine.coding.verification import environment_record     # PC-8.11: the environment of a green
+            session = _session_of(loop, options.get("verification"))
+            await attach_to_card(card, session, context, loop)
+            await environment_record.attach(card, session, context, loop)
         if modified or card_worth_showing(card) or ripple_rows:
             outcome.card = card
             await attach_card(services, conversation_id, card, emit)

@@ -2653,6 +2653,26 @@ export type EntryBody = {
   [key: string]: any;
 };
 
+/** PC-8.11: the environment of a green check and whether it is still this computer's (routes/chat/environment_records.py); reasons = why it is not ([] = it can be run again). */
+export type EnvironmentRecordView = {
+  available: boolean;
+  reasons: Array<string>;
+  record: Record<string, any>;
+  summary: string;
+  [key: string]: any;
+};
+
+/** PC-8.11: the recorded commands run again in the same environment. */
+export type EnvironmentRerun = {
+  environment: string;
+  ok: boolean;
+  record_id: string;
+  results: Array<Record<string, any>>;
+  same_files: boolean;
+  seconds: number;
+  [key: string]: any;
+};
+
 export type EnvironmentText = {
   text?: string;
   [key: string]: any;
@@ -5313,6 +5333,11 @@ export type Reproduction = {
   conversation_id: string;
   options: Record<string, any>;
   warnings: Array<string>;
+  [key: string]: any;
+};
+
+export type RerunRequest = {
+  confirm?: boolean;
   [key: string]: any;
 };
 

@@ -92,6 +92,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.integrations.mail_oauth:router"),
     ("core", "engine.api.routes.chat.background:router"),
     ("coding", "engine.api.routes.chat.environments:router"),
+    ("coding", "engine.api.routes.chat.environment_records:router"),  # PC-8.11: re-run a green check
     ("core", "engine.api.routes.integrations.external_import:router"),
     ("mcp", "engine.api.routes.integrations.project_mcp:router"),
     ("coding", "engine.api.routes.chat.terminal:router"),

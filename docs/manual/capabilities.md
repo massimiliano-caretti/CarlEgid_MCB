@@ -35,6 +35,26 @@ restore point.
 Benchmarks: `python scripts/bench/run_coding_bench.py` (results are local; none is claimed yet). Code:
 `engine/coding/`, `engine/tools/code/`, `engine/sandbox/`.
 
+### The environment of a green check
+
+When the tests of a coding turn pass after its last change, CarlEgid writes down the environment that gave that
+green: where the commands ran (bubblewrap, a container, the chat's session container, limits only, a remote SSH
+folder), the container image and its id, the interpreter and its version, the package managers and the key packages,
+a fingerprint of each lock file (`uv.lock`, `package-lock.json`, `Cargo.lock`...), the setup commands that ran
+(`setup` of CarlEgid.md in the chat's worktree, the session container's own setup), the passing test commands and
+the exact content of the files they ran on. It is kept with the proof of the turn (the delivery report and Run
+details show it under "Proof") and with the project (`data/verification/environments/`, the last 20 per project;
+never for a temporary chat). It is only a record: `agent.verification_environment_record` (on) turns it off.
+
+**Run again in the same environment**, under the proof, runs the recorded test commands again, after you confirm, in
+the same sandbox and nothing else (only the commands CarlEgid's own verification chose; their reports go to a fresh
+folder in `data/verification/reruns/`). It is refused, with the reasons, when this computer no longer offers that
+environment: another sandbox, a missing or re-pulled image, another interpreter, a changed lock file or changed
+packages, a project folder that is gone. A check that ran on a remote folder is run again from its chat. If the
+project's files changed since, the check still runs and says it checked the files as they are now. Code:
+`engine/coding/verification/environment_record.py`, `environment_rerun.py`; the routes are
+`/api/chat/{id}/environment-records/{record}` and `.../rerun` (owner only).
+
 ### Working on another computer (SSH)
 
 A chat can work on a folder of another computer you reach over SSH: the interface and the model stay here, the

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from engine.api.contracts import Contract
+from engine.api.contracts import Contract, Number
 
 
 class TaskStateImported(Contract):
@@ -41,3 +41,24 @@ class TurnKindVote(Contract):
     vote: str | None             # up | down, null when undone
     kind: str                    # conversation | coding: the kind shown
     labelled_kind: str | None
+
+
+class EnvironmentRecordView(Contract):
+    """PC-8.11: the environment of a green check and whether it is still this computer's
+    (routes/chat/environment_records.py); reasons = why it is not ([] = it can be run again)."""
+
+    record: dict[str, Any]
+    summary: str
+    available: bool
+    reasons: list[str]
+
+
+class EnvironmentRerun(Contract):
+    """PC-8.11: the recorded commands run again in the same environment."""
+
+    record_id: str
+    ok: bool
+    results: list[dict[str, Any]]   # {command, exit_code, ok, passed, failed, errors, output}
+    same_files: bool                # the project files are the ones the record's checks ran on
+    seconds: Number
+    environment: str

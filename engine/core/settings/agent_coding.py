@@ -282,6 +282,10 @@ class CodingReviewSettings:
     # (memory.claude_instructions_file) joins the instructions next to CarlEgid.md. False = not read
     project_mcp: bool = True
     read_claude_home: bool = True
+    # PC-8.11: a green verification records the environment that produced it (sandbox, image, interpreter, packages,
+    # lock files, setup commands; engine/coding/verification/environment_record.py) with the turn's proof and the
+    # project, so the same check can run again there. Metadata only; False = nothing recorded
+    verification_environment_record: bool = True
 
 
 # The switches a single turn may set for itself: the chat request's fields of the same names (the coding bench's

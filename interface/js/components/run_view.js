@@ -24,6 +24,7 @@ import { appState } from "../state/app_state.js";
 import { renderResumeSection, STATUS_LABELS, taskStateDownload } from "./resume_section.js";
 import { showToast } from "./toast.js";
 import { renderTurnPhases } from "./turn_phases_bar.js";
+import { environmentRows } from "./environment_record.js";
 
 const FILTERS = [
   ["model_call", mark("Model calls")], ["tool", mark("Tools")], ["decision", mark("Decisions")],
@@ -155,7 +156,7 @@ export async function openRunView(context, { conversationId, messageId, runId })
     return el("label.run-filter", {}, [box, ` ${t(label)} (${count})`]);
   }));
   draw();
-  const proof = data.proof ? cardSection(t("Proof"), proofRows(data.proof)) : null;    // checked again by this read
+  const proof = data.proof ? cardSection(t("Proof"), proofRows(data.proof, { client, conversationId })) : null;    // checked again by this read
   const resume = renderResumeSection(data.resume, { send: context.onSend ? (text) => { close(); context.onSend(text); } : null,
     download: run.source === "store" ? taskStateDownload(client, conversationId, run.id) : null });
   body.replaceChildren(...[header, resume, renderTurnPhases(data.phases), proof, stateSection(data.state || {}), filters, list].filter(Boolean));
@@ -235,7 +236,7 @@ export function renderRepositories(repos) {
  * CA-3: the proof of the turn and whether the files are still the ones the checks ran on. Only a proof the Run API
  * checked again when it was read (rechecked) may say "as they are now"; the chat card's copy is the delivery's.
  */
-function proofRows(proof) {
+function proofRows(proof, environment = {}) {
   if (!proof) return [];
   const tree = String(proof.tree || "").replace(/^(git|files):/, "").slice(0, 10);
   const unknown = proof.rechecked && proof.delivered_state === "current"
@@ -257,6 +258,7 @@ function proofRows(proof) {
     (redGreen.ineffective || []).length ? el("div.verification-row.warn", { text: t("Passes on the old code too (proves nothing): {tests}", { tests: redGreen.ineffective.join(", ") }) }) : null,
     (proof.regressions || []).length ? el("div.verification-row.bad", { text: t("Broken by this change: {tests}", { tests: proof.regressions.join(", ") }) }) : null,
     (proof.pre_existing || []).length ? el("div.verification-row.muted", { text: t("Already failing before: {tests}", { tests: proof.pre_existing.join(", ") }) }) : null,
+    ...environmentRows(proof.environment, environment),        // PC-8.11: where this green ran, and running it again
   ];
 }
 
@@ -304,7 +306,7 @@ export function renderDeliveryReport(card, context = {}) {
       ...(tests.runs || []).map((run) => el(`div.verification-row${run.ok ? ".ok" : ".bad"}`, {
         text: t("{source}: {passed} passed, {failed} failing", { source: run.source, passed: run.passed, failed: run.failed }),
       }))]),
-    cardSection(t("Proof"), proofRows(card.proof)),
+    cardSection(t("Proof"), proofRows(card.proof, { client: context.client, conversationId: appState.get("currentConversationId") })),
     cardSection(t("Checks"), (card.checks || []).map((item) => el("div.verification-row", { text: t(CHECK_LABELS[item.kind] || item.kind, { count: item.count }), title: item.text || "" }))),
     cardSection(t("Known limits and unverified items"), (card.limits || []).map((item) => el("div.verification-row.warn", {}, [
       el("span", { text: t(LIMIT_LABELS[item.kind] || item.kind) }), item.text ? el("div.muted.verification-quote", { text: item.text }) : null]))),
