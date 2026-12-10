@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0645 - 2026-12-10
+- Server install in one command: `scripts/install/server_install.sh` builds and starts CarlEgid with Docker. It uses
+  an NVIDIA GPU when the NVIDIA Container Toolkit is there (otherwise the CPU), and the Ollama already running on
+  the server or its own. By default it listens only on the server itself; `--lan` opens it to the local network,
+  where everyone signs in. Data stay in the `carlegid-state` volume; `--stop` keeps them, `--dry-run` shows what it
+  would do. See docs/INSTALL.md, "Server install in one command".
+- Docker images: at each start the container's settings follow the installer's choices (ports, LAN access, Ollama's
+  address); everything else you changed in Settings stays.
+- Action: only for the Docker server install: Docker Compose 2.24 or newer (Ubuntu: `docker-compose-v2`) and, for
+  an NVIDIA GPU, the NVIDIA Container Toolkit. Nothing to do for a normal install.
+
 ## G:001.0644 - 2026-12-10
 - Agents-L opens the list of the agents that can work (built-in and your own) even when none is at work, so its
   arrow is always there; Agents-W shows how many web agents are in use. Same in the VS Code chat bar.
