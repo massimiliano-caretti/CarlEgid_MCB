@@ -9,6 +9,8 @@ tests/tooling/test_readme_wording.py: a quality or speed word or a percentage st
 the threshold of a rule, such as "kept only if at least 2 % faster", says when CarlEgid does something and is allowed).
 
 Results are reported with their interval; a result that did not meet its plan's thresholds is listed too, as it is.
+The method and the raw numbers of the comparisons below (PC-1.1, PC-1.2; PC-1.3 not recorded yet) are in
+[COMPARISONS.md](COMPARISONS.md).
 
 ## Words for inner states (L4.4)
 

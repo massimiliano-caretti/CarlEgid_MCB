@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LIVING = ["README.md", "eval/README.md", "eval/REPRODUCE.md"] + [f"docs/{name}.md" for name in (
     "CLIENTS", "EXTENDING", "CONNECTORS", "OFF_FEATURES", "DEVELOPMENT_RULES", "TOOL_MODEL",
     "SCALE_OUT", "LLM_WIKI", "SDK_TOOLS", "QA", "BLUEPRINTS", "LOCAL_CERTIFICATE",
-    "RELEASE_ARTIFACTS", "CLAIMS", "DEPENDENCY_MAP")]
+    "RELEASE_ARTIFACTS", "CLAIMS", "COMPARISONS", "DEPENDENCY_MAP")]
 LOCAL_ONLY = {"config/settings.local.yaml"}          # the owner's own file, never versioned
 CITED = re.compile(r"`((?:engine|scripts|bench|eval|requirements|config|interface|integrations|docs|tests)/[\w./-]+)`")
 COMMAND = re.compile(r"python (?:-m pytest )?((?:scripts|bench|tests)/[\w/.-]+\.py)")
