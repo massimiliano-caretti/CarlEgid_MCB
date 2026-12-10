@@ -560,16 +560,8 @@ class OllamaClient:
         return reply, usage
 
     @metered_call
-    async def chat(
-        self,
-        model: str,
-        messages: list[dict],
-        tools: list[dict] | None = None,
-        think: bool | None = None,
-        options: dict | None = None,
-        *,
-        format: dict | str | None = None,
-    ) -> dict[str, Any]:
+    async def chat(self, model: str, messages: list[dict], tools: list[dict] | None = None, think: bool | None = None,
+                   options: dict | None = None, *, format: dict | str | None = None) -> dict[str, Any]:
         """Complete answer in a single call. Returns the `message` field. format: "json" or a JSON schema."""
         limit = None                                   # largest num_ctx Ollama can serve, when a backend says so
         for dispatch in self._backends_for(model, messages):
