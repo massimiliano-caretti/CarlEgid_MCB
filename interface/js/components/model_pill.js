@@ -81,7 +81,7 @@ export class ModelPill {
     // 2026-11-28, "voglio vedere sempre il nome del modello che viene caricato")
     const loaded = (state.loaded || []).filter(Boolean);
     if (loaded.join("|") !== (appState.get("loadedModels") || []).join("|")) appState.set({ loadedModels: loaded });
-    setModelLoaded(this.on);                 // only the pill greys: her button, Garr and the voice face keep their colours
+    setModelLoaded(this.on);                 // only the pill greys: the other buttons and the voice face keep their colours
   }
 
   async refresh() {

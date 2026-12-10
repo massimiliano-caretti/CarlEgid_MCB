@@ -164,7 +164,7 @@ def _only_from_questions_to_it(text: str, user_text: str) -> bool:
 
 REPLY_ONLY_MIN = 2                 # distinctive stems an item about the user shares with the reply and never with him
 STEM = 5
-GENERIC = {"utent", "user", "users", "massi", "garri", "assis", "about", "della", "nella", "quest", "perch", "sempr"}
+GENERIC = {"utent", "user", "users", "massi", "assis", "about", "della", "nella", "quest", "perch", "sempr"}
 
 
 def _stems(text: str) -> set[str]:

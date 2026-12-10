@@ -217,7 +217,7 @@ test("extension: the panel asks the warm-state of the workspace chat and posts i
 });
 
 // --------------------------------------------------------------------------- //
-// The Model pill where the ON / OFF switch was (the owner, 2026-11-16), and Garr beside the self's button
+// The Model pill where the ON / OFF switch was (the owner, 2026-11-16)
 // --------------------------------------------------------------------------- //
 
 const ON = { running: true, loaded: ["main:7b"], on: true };
