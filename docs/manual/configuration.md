@@ -196,10 +196,16 @@ The image comes from the project, in this order:
    env: {PIP_INDEX_URL: "https://pypi.org/simple"}   # no secrets, no reserved names (HOME, PATH...)
    setup:                             # run once in every new container, in the project folder, offline
      - pip install --user --no-index --find-links wheels/ -r requirements.txt
+   setup_network: false               # true = the setup needs the Internet: asked first, then run once per chat
    ```
 
    The setup commands run with the container's own network: none for the offline container. Install from files
-   the project holds (as above), or bake the packages into the image.
+   the project holds (as above), or bake the packages into the image. A project whose setup needs the Internet
+   (`pip install`, `uv sync`, `npm ci`) adds `setup_network: true`: before the first command of a chat, CarlEgid
+   shows the commands and asks you (full access does not skip this question; with nobody to ask, the answer is no).
+   With your OK they run once for that chat, in a short container of the same image with the network, where they can
+   write only the project and the cache volume, so the offline session container finds what they installed. With a
+   no, the chat's commands stay in bubblewrap and the tool card says why.
 3. Otherwise `agent.sandbox_container_image`.
 
 **CarlEgid never pulls nor builds an image.** A missing image keeps the session in bubblewrap; the turn says so once

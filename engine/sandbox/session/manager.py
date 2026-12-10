@@ -49,6 +49,7 @@ OUTPUT_TAIL = 600
 NO_RUNTIME, IMAGE_MISSING, BUILD_NEEDED = "no_runtime", "image_missing", "build_needed"
 DECLARATION_ERROR = "declaration"
 START_FAILED, SETUP_FAILED = "start_failed", "setup_failed"
+SETUP_NOT_ALLOWED = "the setup needs the network (setup_network: true in .carlegid/sandbox.yaml) and it was not allowed"
 
 
 class Outcome(NamedTuple):
@@ -69,6 +70,7 @@ class Wanted:
     engine: str
     limits: Any = field(default=None, compare=False)
     setup_timeout_s: float = 600.0
+    setup_online: bool = field(default=False, compare=False)   # the user allowed the networked setup (binding.py)
 
     @property
     def key(self) -> tuple[str, bool]:
@@ -117,6 +119,7 @@ class SessionContainers:
         self._starting: dict[tuple[str, bool], threading.Lock] = {}
         self._images: dict[tuple[str, str], tuple[bool, float]] = {}
         self._failed: dict[tuple[tuple[str, bool], str], tuple[str, str, float]] = {}
+        self._setup_done: set[tuple[str, str, str]] = set()    # (chat, declaration, project) set up online
         self._chowned: set[tuple[str, str]] = set()
         self.told: set[tuple[str, str]] = set()        # (chat, reason) the model was already told about
         self.instance = ""
@@ -257,17 +260,42 @@ class SessionContainers:
         return Outcome(container)
 
     def _setup(self, container: SessionContainer, wanted: Wanted) -> str:
-        """The project's setup commands, once, in order; the first failure ends it (returned: "" = all done)."""
-        began, spec = time.monotonic(), container.spec
-        for command in wanted.declaration.setup:
+        """
+        The project's setup commands, once, in order; the first failure ends it (returned: "" = all done). With
+        setup_network they run once per chat and declaration, each in a short networked container (what they write
+        lands in the project or the cache volume, which both session containers share), and only when the user
+        allowed it (Wanted.setup_online).
+        """
+        began, spec, declaration = time.monotonic(), container.spec, wanted.declaration
+        online = declaration.setup_network
+        done_key = (wanted.chat, declaration.digest(), str(wanted.project))
+        if online and done_key in self._setup_done:
+            return ""
+        if online and not wanted.setup_online:
+            return SETUP_NOT_ALLOWED
+        for command in declaration.setup:
             left = wanted.setup_timeout_s - (time.monotonic() - began)
             if left <= 0:
                 return f"the setup took longer than {wanted.setup_timeout_s:.0f} s (sandbox.container_setup_timeout_s)"
-            done = self._run(commands.setup(spec.engine, spec.name, spec.project, command), left)
+            argv = commands.setup_online(spec, command) if online else \
+                commands.setup(spec.engine, spec.name, spec.project, command)
+            done = self._run(argv, left)
             if done.returncode != 0:
                 return f"`{command[:200]}` ended with exit {done.returncode}: {_tail(done.stderr or done.stdout)}"
         container.setup_s = time.monotonic() - began
+        if online:
+            with self._lock:
+                self._setup_done.add(done_key)
         return ""
+
+    def setup_pending(self, wanted: Wanted) -> bool:
+        """The chat's container would run a networked setup now (so the user is asked first: binding.prepare)."""
+        if not wanted.declaration.setup_network or not wanted.declaration.setup:
+            return False
+        current = self.get(wanted.key)
+        if current is not None and current.digest == wanted.digest():
+            return False
+        return (wanted.chat, wanted.declaration.digest(), str(wanted.project)) not in self._setup_done
 
     # ------------------------------------------------------------------ while it runs
     def acquire(self, container: SessionContainer) -> None:

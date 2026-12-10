@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -117,9 +117,11 @@ def environment(spec: ContainerSpec) -> list[tuple[str, str]]:
     return [*pairs, *spec.env]
 
 
-def run_arguments(spec: ContainerSpec) -> list[str]:
-    """`<engine> run -d ...`: the session container, started once (see the module docstring)."""
-    arguments = [spec.engine, "run", "-d", "--name", spec.name, "--init", "--pull", "never",
+def run_arguments(spec: ContainerSpec, once: str = "") -> list[str]:
+    """`<engine> run -d ...`: the session container, started once (see the module docstring). With `once`, the same
+    container runs that one command and is removed (`run --rm`): the networked setup (setup_online)."""
+    start = ["--rm", "--name", f"{spec.name}-setup"] if once else ["-d", "--name", spec.name]
+    arguments = [spec.engine, "run", *start, "--init", "--pull", "never",
                  "--label", f"{LABEL_SANDBOX}=1", "--label", f"{LABEL_SESSION}={spec.instance}",
                  "--label", f"{LABEL_CHAT}={spec.chat}", "--label", f"{LABEL_PROJECT}={spec.project.name[:60]}",
                  "--cap-drop", "ALL", "--security-opt", "no-new-privileges", *user_arguments(spec.user_mode)]
@@ -134,7 +136,12 @@ def run_arguments(spec: ContainerSpec) -> list[str]:
         arguments += ["-v", f"{path}:{path}"]
     for key, value in environment(spec):
         arguments += ["-e", f"{key}={value}"]
-    return [*arguments, "-w", str(spec.project), "--entrypoint", "/bin/sh", spec.image, "-c", KEEP_ALIVE]
+    return [*arguments, "-w", str(spec.project), "--entrypoint", "/bin/sh", spec.image, "-c", once or KEEP_ALIVE]
+
+
+def setup_online(spec: ContainerSpec, command: str) -> list[str]:
+    """One setup command in a short container WITH the network: same image, user, folders, cache volume, limits."""
+    return run_arguments(replace(spec, network=True), once=command)
 
 
 def exec_prefix(engine: str, name: str, cwd: Path, mark: str, env: dict[str, str] | None = None) -> list[str]:

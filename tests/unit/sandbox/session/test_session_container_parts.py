@@ -292,3 +292,70 @@ def test_rootful_docker_runs_as_the_user_and_gives_the_volume_to_the_user(tmp_pa
     monkeypatch.setattr("engine.sandbox.core.container.engine_rootless", lambda engine: True)
     rootless = registry.ensure(wanted(tmp_path, fake, chat="chat-2")).container
     assert value_after(fake.calls("run")[-1], "--user") == ["0:0"] and rootless.spec.user_mode == "root-mapped"
+
+
+# --------------------------------------------------------------------------- #
+# The networked setup (setup_network: true, owner 2026-12-10)
+# --------------------------------------------------------------------------- #
+
+def test_sandbox_yaml_setup_network_is_a_flag_and_part_of_the_declaration(tmp_path):
+    project = tmp_path / "app"
+    (project / ".carlegid").mkdir(parents=True)
+    (project / ".carlegid" / "sandbox.yaml").write_text("setup:\n  - pip install --user -e .\nsetup_network: true\n")
+    online = declaration(project, IMAGE)
+    assert online.setup_network and online.public()["setup_network"] is True
+    assert online.digest() != Declaration(IMAGE, online.source, online.file, setup=online.setup).digest()
+    (project / ".carlegid" / "sandbox.yaml").write_text("setup_network: yes please\n")
+    assert "setup_network must be true or false" in declaration(project, IMAGE).error
+    (project / ".carlegid" / "sandbox.yaml").write_text("setup_network: true\n")     # nothing to set up: no network
+    assert declaration(project, IMAGE).setup_network is False
+
+
+def test_the_networked_setup_runs_only_when_allowed_once_per_chat_in_a_short_container(tmp_path, fake, registry):
+    declared = Declaration(IMAGE, "sandbox.yaml", setup=("echo online >> made.txt",), setup_network=True)
+    refused = registry.ensure(wanted(tmp_path, fake, declared=declared))
+    assert refused.container is None and refused.reason == manager_module.SETUP_FAILED
+    assert refused.detail == manager_module.SETUP_NOT_ALLOWED and not (tmp_path / "project" / "made.txt").exists()
+    asked = wanted(tmp_path, fake, chat="chat-2", declared=declared)
+    assert registry.setup_pending(asked)
+    allowed = registry.ensure(Wanted(**{**asked.__dict__, "setup_online": True}))
+    assert allowed.container is not None and (tmp_path / "project" / "made.txt").read_text() == "online\n"
+    short = [call for call in fake.calls("run") if "--rm" in call]
+    assert len(short) == 1 and "--network" not in short[0] and short[0][-2:] == ["-c", "echo online >> made.txt"]
+    assert value_after(short[0], "--name") == [allowed.container.spec.name + "-setup"]
+    assert value_after(short[0], "-v")[0].startswith("carlegid-cache-")         # the session's cache volume
+    long = [call for call in fake.calls("run") if "--rm" not in call]
+    assert value_after(long[-1], "--network") == ["none"]                       # the session itself stays offline
+    assert not registry.setup_pending(asked)
+    twin = registry.ensure(wanted(tmp_path, fake, chat="chat-2", network=True, declared=declared))
+    assert twin.container is not None and len([c for c in fake.calls("run") if "--rm" in c]) == 1   # not again
+    assert (tmp_path / "project" / "made.txt").read_text() == "online\n"
+
+
+def test_the_user_is_asked_once_and_nobody_to_ask_means_no(tmp_path, fake):
+    import asyncio
+    from types import SimpleNamespace
+
+    from engine.sandbox.session import binding
+
+    asked = []
+
+    class Permissions:
+        async def request(self, conversation_id, tool, arguments, summary, emit, **options):
+            asked.append((tool, arguments["setup"], options.get("force_ask"), summary))
+            return True
+
+    declared = Declaration(IMAGE, "sandbox.yaml", setup=("uv sync",), setup_network=True)
+    need = wanted(tmp_path, fake, chat="ask-1", declared=declared)
+    context = SimpleNamespace(services=SimpleNamespace(permissions=Permissions()), interactive=True, restricted=False,
+                              emit=None)
+    binding._SETUP_ANSWERS.clear()
+    try:
+        assert asyncio.run(binding.setup_allowed(context, need)) is True
+        assert asyncio.run(binding.setup_allowed(context, need)) is True and len(asked) == 1     # remembered
+        assert asked[0][:3] == (binding.SETUP_PERMISSION_TOOL, ["uv sync"], True) and "uv sync" in asked[0][3]
+        headless = SimpleNamespace(**{**vars(context), "interactive": False})
+        other = wanted(tmp_path, fake, chat="ask-2", declared=declared)
+        assert asyncio.run(binding.setup_allowed(headless, other)) is False and len(asked) == 1
+    finally:
+        binding._SETUP_ANSWERS.clear()

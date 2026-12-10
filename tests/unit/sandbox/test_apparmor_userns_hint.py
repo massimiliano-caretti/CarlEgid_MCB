@@ -40,6 +40,8 @@ def machine(monkeypatch):
     monkeypatch.setattr(detection, "bwrap_works", lambda: False)
     monkeypatch.setattr(detection, "container_ready", lambda agent=None: False)
     monkeypatch.setattr(detection, "container_runtime", lambda: state["runtime"])
+    from engine.sandbox.core import container
+    monkeypatch.setattr(container, "image_present", lambda engine, image: False)   # whatever this computer holds
     monkeypatch.setattr(detection, "systemd_scope_works", lambda: True)
     monkeypatch.setattr(detection, "read_sysctl", lambda path: state["sysctl"] if path == detection.USERNS_SYSCTL else None)
     return state

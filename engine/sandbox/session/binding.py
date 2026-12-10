@@ -16,6 +16,11 @@ background process): the container is made sure to run (started in a worker thre
 prefix becomes `<engine> exec ... <container>`. A failure (no runtime, image missing, setup failed...) leaves the plan
 on bubblewrap with its reason, and the turn says it once per chat (report.session_note) with the command that would
 get the image.
+
+A project whose .carlegid/sandbox.yaml says `setup_network: true` gets its setup commands run with the network only
+after the user's OK (PC-3.1, owner 2026-12-10): prepare() asks once per chat and declaration, before the container
+starts (the permission dialog, forced: full access does not skip it; nobody to ask = no). A no keeps the chat in
+bubblewrap with the reason, and it is not asked again in this chat until the declaration changes.
 """
 
 from __future__ import annotations
@@ -24,21 +29,25 @@ import asyncio
 import os
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from engine.core.i18n import msg
 from engine.core.service_views import SettingsView
 from engine.sandbox.core.mounts import SECRET_ENV
 from engine.sandbox.core.profiles import PROFILE_TASK, PURPOSE_SCRIPT, PURPOSE_SESSION, PURPOSE_SHELL, PURPOSE_TESTS
 from engine.sandbox.session import commands
-from engine.sandbox.session.manager import MANAGER, NO_RUNTIME, SessionContainer, Wanted
+from engine.sandbox.session.manager import MANAGER, NO_RUNTIME, SETUP_FAILED, SETUP_NOT_ALLOWED, SessionContainer, \
+    Wanted
 
 SESSION_PURPOSES = frozenset({PURPOSE_TESTS, PURPOSE_SCRIPT, PURPOSE_SHELL, PURPOSE_SESSION})
 # Why a run stays in bubblewrap although the session container is on (besides the manager's own reasons)
 NEEDS_PATHS, GPU, LIMITED_NETWORK, HOST_PROGRAM, NO_BASH = "needs_paths", "gpu", "limited_network", "host_program", \
     "no_bash"
 # The engine's client could not reach the container (removed by hand, the engine restarted...): the command never ran
+SETUP_PERMISSION_TOOL = "session_setup"    # the name the permission dialog shows (not a model tool)
+_SETUP_ANSWERS: dict[tuple[str, str, str], bool] = {}     # (chat, declaration, project) -> the user's answer
 GONE = re.compile(r"^\s*Error[^\n]*(no such container|not running|state improper|no container with)", re.IGNORECASE)
 
 
@@ -56,6 +65,7 @@ class SessionBinding:
     detail: str = ""
     container: SessionContainer | None = None
     fallback: tuple = field(default=(), repr=False)
+    context: Any = field(default=None, repr=False, compare=False)   # the tool's context: who is asked for the setup
 
     @property
     def active(self) -> bool:
@@ -99,7 +109,7 @@ def attach(plan: Any, context: Any, cwd: Path) -> None:
     workspace = Path(os.path.realpath(context.workspace))
     extra = tuple(Path(os.path.realpath(path)) for path in (getattr(context, "extra_roots", None) or ()))
     roots = [project, workspace, *extra]
-    binding = SessionBinding(None, Path(os.path.realpath(cwd)), str(context.conversation_id))
+    binding = SessionBinding(None, Path(os.path.realpath(cwd)), str(context.conversation_id), context=context)
     plan.session = binding
     if plan.gpu:
         binding.reason = GPU
@@ -168,7 +178,13 @@ async def prepare(plan: Any, command: list[str] | str | None = None, cwd: Path |
     if binding is None or binding.wanted is None:          # not a session run, or a reason known at plan time
         return command
     start = Path(os.path.realpath(cwd)) if cwd is not None else binding.cwd
-    outcome = await asyncio.to_thread(MANAGER.ensure, binding.wanted)
+    wanted = binding.wanted
+    if MANAGER.setup_pending(wanted):
+        if not await setup_allowed(binding.context, wanted):
+            restore(plan, SETUP_FAILED, SETUP_NOT_ALLOWED)
+            return command
+        wanted = replace(wanted, setup_online=True)
+    outcome = await asyncio.to_thread(MANAGER.ensure, wanted)
     if outcome.container is None:
         restore(plan, outcome.reason, outcome.detail)
         return command
@@ -185,6 +201,31 @@ async def prepare(plan: Any, command: list[str] | str | None = None, cwd: Path |
         return command
     _switch(plan, binding, outcome.container, start)
     return translated
+
+
+async def setup_allowed(context: Any, wanted: Wanted) -> bool:
+    """The user's OK for the networked setup of this chat's container (asked once per chat and declaration)."""
+    declaration = wanted.declaration
+    key = (wanted.chat, declaration.digest(), str(wanted.project))
+    if key in _SETUP_ANSWERS:
+        return _SETUP_ANSWERS[key]
+    permissions = getattr(getattr(context, "services", None), "permissions", None)
+    if (permissions is None or not hasattr(permissions, "request") or getattr(context, "restricted", False)
+            or not getattr(context, "interactive", False)):
+        return False
+    commands_text = "\n".join(f"  {line[:300]}" for line in declaration.setup)
+    summary = msg("Run the setup commands of {project} with the Internet, once, in a short container of {image}? "
+                  "The project's .carlegid/sandbox.yaml asks for it (setup_network: true); they can write only the "
+                  "project and its cache. Commands:\n{commands}", project=wanted.project.name,
+                  image=declaration.image, commands=commands_text)
+    report: dict = {}
+    allowed = bool(await permissions.request(
+        wanted.chat, SETUP_PERMISSION_TOOL, {"project": str(wanted.project), "image": declaration.image,
+                                             "setup": list(declaration.setup)},
+        summary, context.emit, force_ask=True, report=report))
+    if report.get("answered", True):                # expired or stopped: asked again next time
+        _SETUP_ANSWERS[key] = allowed
+    return allowed
 
 
 def run_argv(plan: Any, argv: list[str], mark: str, extra_env: dict[str, str] | None) -> list[str]:
@@ -217,4 +258,4 @@ def release_marked(plan: Any) -> int:
 
 
 __all__ = ["SESSION_PURPOSES", "SessionBinding", "attach", "container_gone", "enabled", "prepare", "release_marked",
-           "restore", "run_argv", "stop_run"]
+           "restore", "run_argv", "setup_allowed", "stop_run"]

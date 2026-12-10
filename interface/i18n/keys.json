@@ -5123,6 +5123,7 @@
  "Run the original {language} code for comparison",
  "Run the same request again in a new chat with the same model, options and effort",
  "Run the setup again",
+ "Run the setup commands of {project} with the Internet, once, in a short container of {image}? The project's .carlegid/sandbox.yaml asks for it (setup_network: true); they can write only the project and its cache. Commands:\n{commands}",
  "Run the setup of the isolated copies of the project {root} (in each copy, never in the project):\n\n{commands}",
  "Run the skill {name} as a sub-agent: {task}",
  "Run the task in {count} isolated copies of the project at once, in the environment {name} (its setup runs once, sandboxed, then cached). Nothing is applied until you choose.\n\n{task}",

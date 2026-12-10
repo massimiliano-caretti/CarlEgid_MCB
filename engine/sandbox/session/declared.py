@@ -6,8 +6,9 @@ The image a project declares for its session container, read in this order (neve
      person builds (the exact command is in the message); CarlEgid never builds one. The other keys (features,
      postCreateCommand, mounts, forwardPorts, ...) are not used: only what the sandbox can guarantee.
   2. .carlegid/sandbox.yaml: image, mounts (read-only, each at its own path), env, setup (commands run once in each
-     new container, before its first command). With a devcontainer image too, the devcontainer's image wins and the
-     file still gives the mounts, variables and setup.
+     new container, before its first command), setup_network (true: the setup needs the Internet; it then runs once
+     per chat in a short networked container, after the user's OK: manager.py, binding.py). With a devcontainer image
+     too, the devcontainer's image wins and the file still gives the mounts, variables and setup.
   3. agent.sandbox_container_image: the sandbox's default image.
 
 devcontainer.json is JSON with comments: // and /* */ comments and trailing commas are accepted. sandbox.yaml is
@@ -33,7 +34,7 @@ from engine.sandbox.core.mounts import DEFAULT_HIDDEN_PATHS, NEVER_WRITABLE_PART
 
 DEVCONTAINER_FILES = (Path(".devcontainer") / "devcontainer.json", Path(".devcontainer.json"))
 SANDBOX_FILE = Path(".carlegid") / "sandbox.yaml"
-KEYS = {"image", "mounts", "env", "setup"}
+KEYS = {"image", "mounts", "env", "setup", "setup_network"}
 MAX_FILE_BYTES = 64 * 1024
 MAX_MOUNTS, MAX_VARIABLES, MAX_SETUP, MAX_SETUP_CHARS = 16, 64, 20, 4000
 # An image reference: [registry[:port]/]path[:tag][@digest], no spaces, no option-like start (as environments/spec.py)
@@ -58,15 +59,20 @@ class Declaration:
     build: str = ""                         # devcontainer "build": the command the person runs to make `image`
     refused: tuple[str, ...] = ()           # mounts refused, each with its reason (shown in Settings)
     error: str = ""                         # a file that cannot be used: the session stays in bubblewrap
+    # sandbox.yaml setup_network: true = the setup commands need the network (pip / npm / uv installs): they run once
+    # per chat in a short networked container of the same image, folders and cache volume, after the user's OK
+    # (PC-3.1, owner 2026-12-10); false = they run in the session container, offline
+    setup_network: bool = False
 
     def digest(self) -> str:
         """What a container of this declaration is: a change of any of it gives a new container."""
-        text = json.dumps([self.image, self.mounts, self.env, self.setup], ensure_ascii=False)
+        text = json.dumps([self.image, self.mounts, self.env, self.setup, self.setup_network], ensure_ascii=False)
         return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
     def public(self) -> dict[str, Any]:
         return {"image": self.image, "source": self.source, "file": self.file, "mounts": list(self.mounts),
-                "env": sorted(name for name, _ in self.env), "setup": len(self.setup), "build": self.build,
+                "env": sorted(name for name, _ in self.env), "setup": len(self.setup),
+                "setup_network": self.setup_network, "build": self.build,
                 "refused": list(self.refused), "error": self.error}
 
 
@@ -166,6 +172,14 @@ def _image(value: Any, where: str) -> str:
 # .carlegid/sandbox.yaml
 # --------------------------------------------------------------------------- #
 
+def _flag(value: Any, name: str) -> bool:
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ValueError(f"sandbox.yaml: {name} must be true or false")
+    return value
+
+
 def _setup(value: Any) -> tuple[str, ...]:
     if value is None:
         return ()
@@ -254,7 +268,7 @@ def sandbox_file(project: Path, toolchains: Callable[[], list[Path]]) -> dict[st
     mounts, refused = _mounts(data.get("mounts"), project, toolchains() if data.get("mounts") else [])
     image = _image(data["image"], "sandbox.yaml") if data.get("image") is not None else ""
     return {"image": image, "mounts": mounts, "refused": refused, "env": _variables(data.get("env")),
-            "setup": _setup(data.get("setup"))}
+            "setup": _setup(data.get("setup")), "setup_network": _flag(data.get("setup_network"), "setup_network")}
 
 
 def declaration(project: Path, default_image: str, toolchains: Callable[[], list[Path]] | None = None,
@@ -270,12 +284,12 @@ def declaration(project: Path, default_image: str, toolchains: Callable[[], list
     source = SOURCE_DEVCONTAINER if image else SOURCE_DEFAULT
     if not image and extra and extra["image"]:
         image, source, file = extra["image"], SOURCE_SANDBOX_FILE, str(SANDBOX_FILE)
-    extra = extra or {"mounts": (), "refused": (), "env": (), "setup": ()}
+    extra = extra or {"mounts": (), "refused": (), "env": (), "setup": (), "setup_network": False}
     if not image and not default:
         return Declaration("", SOURCE_DEFAULT, error="no image: the project declares none (.devcontainer/"
                            "devcontainer.json, .carlegid/sandbox.yaml) and agent.sandbox_container_image is empty")
     return Declaration(image or default, source, file, extra["mounts"], extra["env"], extra["setup"], build,
-                       extra["refused"])
+                       extra["refused"], setup_network=bool(extra["setup_network"] and extra["setup"]))
 
 
 __all__ = ["Declaration", "declaration", "devcontainer_image", "mount_problem", "sandbox_file", "strip_jsonc"]

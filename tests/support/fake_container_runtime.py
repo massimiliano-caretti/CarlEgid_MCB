@@ -4,7 +4,7 @@ A fake `podman` (or `docker`) program on PATH for the session container tests (t
 It records every command line (one JSON list per line in its log) and answers like the real program for what
 CarlEgid's session container uses: `image inspect` (only the images it was given: nothing is ever pulled), `run -d`
 (remembers the container, its labels and image; "already in use" for a name that runs; the image must be present,
-as with --pull never), `exec` (runs the command on this computer in the given folder with the given variables, in a
+as with --pull never), `run --rm` (runs its one /bin/sh -c command here, in its -w folder: the networked setup), `exec` (runs the command on this computer in the given folder with the given variables, in a
 process tree of its own: killing the client does not stop it, as with a real container), `ps -a --filter label=...`,
 `rm -f`, `info`. Any other verb (pull, build...) fails: the tests check none is ever called.
 """
@@ -50,6 +50,16 @@ elif verb == "run":
     image = options[options.index("--entrypoint") + 2]
     if state.get("fail_run"):
         fail(state["fail_run"])
+    if "--rm" in options:                    # one command in a short container (the networked setup), then gone
+        if image not in state["images"]:
+            fail(f"Error: {image}: image not known")
+        command = options[options.index("--entrypoint") + 3:]
+        if state.get("fail_setup") and state["fail_setup"] in command[-1]:
+            fail("setup refused by the fake", 3)
+        env = dict(options[i + 1].split("=", 1) for i, part in enumerate(options[:-1]) if part == "-e")
+        done = subprocess.run(["/bin/sh", *command], cwd=options[options.index("-w") + 1],
+                              env={**os.environ, **env, "PATH": os.environ.get("PATH", "")})
+        sys.exit(done.returncode)
     if name in state["containers"]:
         fail(f'Error: creating container storage: the container name "{name}" is already in use by 0123')
     if image not in state["images"]:

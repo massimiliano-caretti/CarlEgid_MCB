@@ -44,6 +44,7 @@ def registry():
         MANAGER._failed.clear()
         MANAGER._images.clear()
         MANAGER._chowned.clear()
+        MANAGER._setup_done.clear()
         MANAGER.told.clear()
         MANAGER.instance, MANAGER.marker = "", None
     empty()
