@@ -1,7 +1,7 @@
 """
 Response contracts of the integrations pages (engine/api/routes/integrations/): the morning briefing's cards, the
 browser extension's pairing, calendar and contacts, pull request reviews, the chat's git state, MCP-W, the song
-generator, remote access, shared chats, news sources, steering and webhooks.
+generator, the AI-generated mark, remote access, shared chats, news sources, steering and webhooks.
 """
 
 from __future__ import annotations
@@ -114,6 +114,12 @@ class MusicModel(Contract):
     configured: bool
     current: str | None
     generators: list[dict[str, Any]]
+
+
+class AiMark(Contract):
+    """GET / PUT /api/media/ai-mark (engine/storage/ai_mark.py): media.ai_mark, the owner's own generations marked."""
+
+    on: bool
 
 
 class RemoteAccess(Contract):

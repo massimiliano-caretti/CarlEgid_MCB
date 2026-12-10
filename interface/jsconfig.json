@@ -131,6 +131,7 @@
     "js/components/model_hub_page.js",
     "js/components/hub_token_settings.js",
     "js/components/secret_sealing.js",
+    "js/components/media_settings.js",
     "js/components/openapi_import_dialog.js",
     "js/components/automation_history.js",
     "js/components/model_hub_publish.js",

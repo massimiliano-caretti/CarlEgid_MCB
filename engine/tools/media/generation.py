@@ -32,6 +32,7 @@ from engine.tools.media.video_editing import AUDIO_PARAMETERS, VideoEditingError
 from engine.core.platform import spawn
 from engine.core.platform.processes import communicate
 from engine.core.service_views import MediaBackends, ModelMedia, SettingsView
+from engine.storage import ai_mark
 
 
 # ---------------------------------------------------------------------------
@@ -44,7 +45,8 @@ async def run_comfy_workflow(context: ToolContext, workflow: dict, start_image: 
     Runs a ComfyUI workflow. `uploads` = {node_id: local file}: the file is uploaded to ComfyUI
     and its name is put in the "image" field of the node (LoadImage / LoadImageMask).
     No run leaves anything in ComfyUI's folders (engine/integrations/comfyui/run_folders.py); its files go to the
-    chat's working folder, in the media folder of its person or of CarlEgid (engine/storage/media_home.py).
+    chat's working folder, in the media folder of its person or of CarlEgid (engine/storage/media_home.py), each with
+    the machine-readable "AI-generated" mark (engine/storage/ai_mark.py: every ComfyUI output lands here).
     """
     services: ModelMedia = context.services
     await services.comfy_server.ensure_running(on_status=context.status)
@@ -63,7 +65,9 @@ async def run_comfy_workflow(context: ToolContext, workflow: dict, start_image: 
         if gpu.generation_busy:
             await context.status(msg("Queued for the GPU: {count} generations before this one", count=gpu.queued_generations))
         async with gpu.exclusive():
-            return await _generate_with_exclusive_gpu(context, run.place(workflow), run)
+            files = await _generate_with_exclusive_gpu(context, run.place(workflow), run)
+        await ai_mark.mark_for(context, files)              # images, edits, upscales, video (WEBP), music (MP3)
+        return files
     finally:
         await run.finish()
 
@@ -247,6 +251,7 @@ class GenerateVideoTool(Tool):
         if not files:
             return ToolResult.failure("ComfyUI produced no videos")
         converted = [await convert_webp_to_mp4(f, fps) for f in files]
+        await ai_mark.mark_for(context, converted)          # the MP4 is a new file: marked again
         length, note = await checked_length(converted[0], video_length(config, frames), fps)
         text = f"Video generated ({length}): " + ", ".join(str(f) for f in converted) + note
         if converted[0].suffix.lower() == ".mp4":
@@ -358,6 +363,7 @@ class TextToAudioTool(Tool):
         if audio_format == "wav":
             wav_path = unique_output(outputs, stem, ".wav")                # never replaces an earlier delivery
             wav_path.write_bytes(wav_bytes)
+            await ai_mark.mark_for(context, [wav_path])
             return ToolResult(f"Audio created: {wav_path}", files=[wav_path])
         # The intermediate WAV lives in the scratch folder (CarlEgid's own): removing it never touches a
         # same-named WAV delivered earlier in outputs/ (deletion guard)
@@ -377,8 +383,10 @@ class TextToAudioTool(Tool):
         if returncode != 0:
             delivered = unique_output(outputs, stem, ".wav")
             shutil.move(str(wav_path), str(delivered))
+            await ai_mark.mark_for(context, [delivered])
             return ToolResult(f"Conversion failed, WAV audio: {delivered}", files=[delivered])
         wav_path.unlink(missing_ok=True)
+        await ai_mark.mark_for(context, [target])
         return ToolResult(f"Audio created: {target}", files=[target])
 
 

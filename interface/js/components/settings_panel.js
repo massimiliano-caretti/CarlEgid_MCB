@@ -23,7 +23,6 @@ import { renderPersonaSettings, samplingFields } from "./persona_settings.js";
 import { renderPermissionRules } from "./permission_rules.js";
 import { renderSandboxNetworkSettings } from "./sandbox_network_settings.js";
 import { renderLlamaCppSettings } from "./llamacpp_settings.js";
-import { renderMusicModelSettings } from "./music_model_settings.js";
 import { renderOllamaTuningSettings } from "./ollama_tuning_settings.js";
 import { renderSteeringSettings } from "./steering_settings.js";
 import { renderProgrammingSections as ownerSections, verificationLevelField } from "./verification_card.js";
@@ -74,7 +73,8 @@ export class SettingsPanel {
     if (owner) renderPermissionRules(body, this.client);   // allow / ask / deny per folder
     if (owner && on("coding")) renderSandboxNetworkSettings(body, this.client);   // limited network of the sandbox (allowed hosts)
     if (owner && on("backends")) renderLlamaCppSettings(body, this.client);  // optional llama.cpp backend for big MoE models
-    if (owner && on("media")) renderMusicModelSettings(body, this.client);   // song generator: ACE-Step v1 (default) or 1.5 turbo
+    if (owner && (on("media") || on("voice"))) mountLater(body, "div.media-settings", () => import("./media_settings.js"),
+      (m, place) => m.renderMediaSettings(place, this.client, on));   // the AI-generated mark (LC-1), the song generator
     if (owner) renderOllamaTuningSettings(body, this.client);   // recommended Ollama settings (scripts/install/ollama_tuning.sh)
     if (owner && on("backends")) renderSteeringSettings(body, this.client);  // optional directional steering of Hugging Face models
     if (owner) renderHealthSettings(body, this.client);    // checks (carlegid doctor), support bundle, model guide, operations

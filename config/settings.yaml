@@ -1676,6 +1676,14 @@ comfyui:
       timesignature: "4"
       language: en                     # lyrics language when it cannot be guessed (it / en are guessed from the lyrics)
 
+media:                                 # the images, videos, music and speech CarlEgid generates (storage/ai_mark.py)
+  ai_mark: true                        # a machine-readable "AI-generated" mark in each generated file's metadata (XMP /
+                                       # IPTC DigitalSourceType in PNG, JPEG, WEBP; ID3 or tags in MP3, WAV, FLAC, OGG,
+                                       # MP4; EU AI Act Art. 50(2)): no visible watermark, the pixels and the sound stay
+                                       # the same. false = the owner's own generations are not marked (personal use:
+                                       # whoever shares them says they are AI-generated); a network user's always are.
+                                       # Settings > Generated media
+
 email:                                 # mail: the password goes in the environment variable named below
   address: ""                          # e.g. name@gmail.com
   username: ""

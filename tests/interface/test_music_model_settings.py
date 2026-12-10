@@ -94,4 +94,7 @@ def test_syntax_labels_collected_and_owner_only_in_settings():
     keys = set(extract_i18n.collect_keys())
     assert {"Song generator", "ACE-Step v1 3.5B (default: steadier vocals, slower)", "{name} (not installed)"} <= keys
     panel = (JS / "components" / "settings_panel.js").read_text(encoding="utf-8")
-    assert "if (owner && on(\"media\")) renderMusicModelSettings(body, this.client);" in panel   # + the media feature (I217)
+    owner_only = "if (owner && (on(\"media\") || on(\"voice\"))) mountLater(body, \"div.media-settings\""
+    assert owner_only in panel
+    media = (JS / "components" / "media_settings.js").read_text(encoding="utf-8")
+    assert "if (on(\"media\")) {" in media and "renderMusicModelSettings(container, client)" in media   # + media (I217)

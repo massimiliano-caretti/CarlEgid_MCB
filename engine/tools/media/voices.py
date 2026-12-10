@@ -263,4 +263,6 @@ class SpeakWithVoiceTool(Tool):
                 wav = mp3
             else:
                 mp3.unlink(missing_ok=True)             # a half-written MP3: the WAV is the result
+        from engine.storage import ai_mark                  # metadata only: the engine's own watermark stays as it is
+        await ai_mark.mark_for(context, [wav])
         return ToolResult(f"Audio created with the voice '{reference.stem}': {wav}", files=[wav])

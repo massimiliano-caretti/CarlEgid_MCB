@@ -45,6 +45,7 @@ The latest updates, in short. Every change, with the steps to do by hand after u
 
 | New | Where | In plain words |
 |---|---|---|
+| **Generated media marked as AI-generated** | Settings > Generated media, `config/settings.yaml` > `media.ai_mark`, then [the manual](docs/manual/configuration.md#generated-media-the-ai-generated-mark) | Every image, video, piece of music and speech CarlEgid makes carries a machine-readable "AI-generated" mark in the file's metadata, as the EU AI Act asks: no visible watermark, the picture and the sound stay exactly the same. The owner can turn it off for his own files (personal use: whoever shares them says they are AI-generated); what people on the network generate is always marked. |
 | **The same delivery view in the browser, VS Code and the terminal** | The Run page, the agents board, VS Code's **Show a project run by several agents**, `carlegid delivery`, then [the manual](docs/manual/capabilities.md#the-same-delivery-view-in-the-browser-vs-code-and-the-terminal) | What a coding turn or a project delivered reads the same everywhere: whether the checks still hold for your files now, which checks to run again, and one undo for the whole change. A project's patch can now be applied hunk by hunk (a part is always marked unverified) and undone, the patch staying ready to apply again. |
 | **A frontend change shown in the browser, before and after (off until tried)** | `config/settings.yaml` > `agent.frontend_qa`, then [the manual](docs/manual/capabilities.md#a-frontend-change-shown-in-the-browser) | After a change of a web page, CarlEgid follows one user path in the browser on the old code and on the new one (the path written in CarlEgid.md, else taken from the change, else proposed by the Frontend QA role): the delivery report shows whether it works, the console errors and the screenshots before and after. It uses the browser already installed and never downloads one. |
 | **Targeted checks of what a change can break, and edited tests explained** | `config/settings.yaml` > `agent.targeted_checks` (off until tried) and `agent.tests_edited_notice` (on), then [the manual](docs/manual/capabilities.md#targeted-checks-on-complex-changes) | Beyond the tests of the changed files, CarlEgid can check the code that uses them: callers broken by a new signature and their tests, an API's permission checks, a migration's way back and whether it was tried on old data, a refactor's behaviour on the old and new code. The delivery report also lists every existing test the agent changed, with its reason in its own words, or says that it gave none. |
@@ -606,6 +607,8 @@ In short, and not legal advice:
   consent. Spreading deepfakes is a crime in Italy (art. 612-quater of the criminal code).
 - **Model licenses.** Each model's license is accepted by whoever downloads it; the Model Hub shows it before the
   download.
+- **AI-generated mark.** Generated images, video, music and speech carry a machine-readable "AI-generated" mark by
+  default; whoever turns it off and shares the files must label them.
 
 ## Disclaimers
 

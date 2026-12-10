@@ -116,7 +116,8 @@ from engine.core.settings.science_engineering import (
     VehiclesSettings,
 )
 from engine.core.settings.voice import AudioSettings, SpeechSettings
-from engine.core.settings.root import InterfaceSettings, PathSettings, ServerSettings, Settings, UpdatesSettings
+from engine.core.settings.root import (InterfaceSettings, MediaSettings, PathSettings, ServerSettings, Settings,
+                                       UpdatesSettings)
 
 
 # Defaults of the integrations subsections that are read through integration_options() (settings.yaml documents
@@ -386,6 +387,7 @@ def _construct_settings(raw: dict) -> Settings:
         mlresearch=MlResearchSettings(**_section(raw, "mlresearch")),
         llm_wiki=LlmWikiSettings(**_section(raw, "llm_wiki")),
         updates=UpdatesSettings(**_section(raw, "updates")),
+        media=MediaSettings(**_section(raw, "media")),
     )
 
 

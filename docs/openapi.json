@@ -1689,6 +1689,34 @@
     "title": "AgentsStopped",
     "type": "object"
    },
+   "AiMark": {
+    "additionalProperties": true,
+    "description": "GET / PUT /api/media/ai-mark (engine/storage/ai_mark.py): media.ai_mark, the owner's own generations marked.",
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "AiMark",
+    "type": "object"
+   },
+   "AiMarkBody": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "AiMarkBody",
+    "type": "object"
+   },
    "AnswerVariants": {
     "additionalProperties": true,
     "description": "The versions of the answer to a user message (conversation_store variants_info), 1-based.",
@@ -55988,6 +56016,80 @@
     "summary": "End Temporary",
     "tags": [
      "media studio"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/media/ai-mark": {
+   "get": {
+    "operationId": "get_ai_mark_api_media_ai_mark_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AiMark"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Get Ai Mark",
+    "tags": [
+     "media"
+    ]
+   },
+   "put": {
+    "description": "media.ai_mark on or off: the owner's settings.local.yaml, applied at once (no restart).",
+    "operationId": "set_ai_mark_api_media_ai_mark_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AiMarkBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AiMark"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Ai Mark",
+    "tags": [
+     "media"
     ]
    },
    "x-clients": [

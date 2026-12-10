@@ -329,3 +329,4 @@
   .cloud-card, .cloud-steps li, .cloud-where { transition: none; animation: none; }
   .cloud-card:hover { transform: none; }
 }
+.ai-mark-note { font-size: 13px; margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--warning); }

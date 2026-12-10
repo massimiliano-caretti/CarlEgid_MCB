@@ -12,7 +12,9 @@ own video model, and the background job that makes it.
                               not the Media studio page's): the network user's heavy slot, the wait for the chat
                               turns in progress (gpu_admission.before_generation), then the SAME pipeline as the
                               generate_video tool (build_video_workflow, run_comfy_workflow on GpuCoordinator.exclusive,
-                              the WebP -> MP4 conversion), then the thumbnail and spritesheet (video_previews.py)
+                              the WebP -> MP4 conversion), then the thumbnail and spritesheet (video_previews.py);
+                              each file with the machine-readable "AI-generated" mark (engine/storage/ai_mark.py: a
+                              network user's always, the owner's unless he turned media.ai_mark off)
 
 The tool's progress lines become the video's progress (0-100): the sampler's steps fill 5-90. Cancelling the task
 (DELETE) stops the generation as the tools stop on cancellation; the record then says "cancelled".
@@ -162,8 +164,11 @@ def progress_of(data: dict) -> int | None:
     return PHASES.get(str(data.get("key") or data.get("text") or ""), None)
 
 
-async def generate(services: CompatMedia, context: Any, record: dict, prompt: str, start_image: Path | None) -> dict:
-    """The video and its pictures ({"video", "thumbnail"?, "spritesheet"?} paths), as generate_video makes it."""
+async def generate(services: CompatMedia, context: Any, record: dict, prompt: str, start_image: Path | None,
+                   owner: bool = False) -> dict:
+    """The video and its pictures ({"video", "thumbnail"?, "spritesheet"?} paths), as generate_video makes it; owner:
+    the request is the owner's (his media.ai_mark applies; anybody else's files are always marked)."""
+    from engine.storage import ai_mark
     from engine.api.compat import video_previews
     from engine.integrations.comfyui.workflows import build_video_workflow
     from engine.tools.media.generation import convert_webp_to_mp4, run_comfy_workflow
@@ -177,6 +182,7 @@ async def generate(services: CompatMedia, context: Any, record: dict, prompt: st
     await context.status(CONVERTING)
     video = await convert_webp_to_mp4(outputs[0], _fps(config))
     pictures = await asyncio.to_thread(video_previews.make, outputs[0], video)
+    await asyncio.to_thread(ai_mark.mark_files, [*outputs[:1], video, *pictures.values()], services.settings, owner)
     return {"video": str(video), **pictures}
 
 
@@ -210,7 +216,7 @@ def start(services: CompatMedia, access: Access, record: dict, prompt: str, star
                 store.update(video_id, status=video_store.IN_PROGRESS, progress=1)
                 registry.update(key, job, state=studio_jobs.RUNNING)
                 await store.save()
-                files = await generate(services, context, record, prompt, start_image)
+                files = await generate(services, context, record, prompt, start_image, access.owner)
         except asyncio.CancelledError:
             store.update(video_id, status=video_store.FAILED, error=_failure("cancelled", "The generation was stopped"))
             store.save_now()

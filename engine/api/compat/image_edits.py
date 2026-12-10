@@ -313,7 +313,9 @@ async def _run(request: Request, services: CompatMedia, source: Path, mask: Path
     if not files:
         return unavailable("ComfyUI produced no images", 502)
     output_format = fields["output_format"]
-    pictures = [await asyncio.to_thread(_resized, path, output_format, fields["size"]) for path in files]
+    pictures = await asyncio.to_thread(images.answer_pictures, files, output_format, services.settings,
+                                       caller_access(request).owner,
+                                       lambda path: _resized(path, output_format, fields["size"]))   # marked after
     encoded = [base64.b64encode(picture).decode("ascii") for picture in pictures]
     data = [{"b64_json": text} if fields["response_format"] == "b64_json"
             else {"url": f"data:{images.FORMATS[output_format]};base64,{text}"} for text in encoded]

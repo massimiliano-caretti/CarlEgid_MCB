@@ -389,6 +389,17 @@ export type AgentsStopped = {
   [key: string]: any;
 };
 
+/** GET / PUT /api/media/ai-mark (engine/storage/ai_mark.py): media.ai_mark, the owner's own generations marked. */
+export type AiMark = {
+  on: boolean;
+  [key: string]: any;
+};
+
+export type AiMarkBody = {
+  on: boolean;
+  [key: string]: any;
+};
+
 /** The versions of the answer to a user message (conversation_store variants_info), 1-based. */
 export type AnswerVariants = {
   current: number;

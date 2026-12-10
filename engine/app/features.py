@@ -88,6 +88,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.quiet_bench:router"),
     ("agents", "engine.api.routes.integrations.society:router"),
     ("media", "engine.api.routes.integrations.music_model:router"),
+    ("core", "engine.api.routes.integrations.media_mark:router"),     # the AI-generated mark's switch (LC-1)
     ("core", "engine.api.routes.integrations.connectors:router"),
     ("core", "engine.api.routes.integrations.mail_oauth:router"),
     ("core", "engine.api.routes.chat.background:router"),

@@ -7,6 +7,8 @@ engines (the same services.tts / services.stt as the speech routes and the text_
                                   default voice (an OpenAI voice name such as "alloy" reads with it); formats in
                                   audio_formats.SPEECH_FORMATS (wav as made, the others through ffmpeg); the X-Voice
                                   header names the voice that read. stream_format "sse" is not offered (400).
+                                  The audio carries the machine-readable "AI-generated" mark (engine/storage/
+                                  ai_mark.py; wav, mp3, flac, opus: raw aac and pcm have no place for it).
   POST /v1/audio/transcriptions   multipart {file, model, language, prompt, response_format, temperature,
                                   timestamp_granularities[]} -> json {text} | text | srt | vtt | verbose_json;
                                   faster-whisper's fast model, or its accurate one when `model` names it and it is on
@@ -35,6 +37,7 @@ from engine.api.disconnect import answer_unless_disconnected
 from engine.api.network_limits import audio_max_bytes, check_tts_text
 from engine.core.service_views import CompatMedia
 from engine.llm.context.context_builder.tokens import estimate_text_tokens
+from engine.storage import ai_mark
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +46,7 @@ router = APIRouter(prefix="/v1", tags=["OpenAI compatibility"])
 MAX_SPEECH_CHARS = 4096                       # the spec's longest input
 MAX_AUDIO_BYTES = 200 * 1024 * 1024           # as /api/speech/transcribe (network users: server.network_audio_max_mb)
 SPEED_RANGE = (0.25, 4.0)
+MARK_SUFFIX = {"wav": ".wav", "mp3": ".mp3", "flac": ".flac", "opus": ".ogg"}    # aac (ADTS) and pcm: no tags
 
 TRANSCRIPTION_FORM = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
     "type": "object", "required": ["file"], "properties": {
@@ -101,6 +105,8 @@ async def audio_speech(request: Request, services: CompatMedia = Depends(get_ser
         return invalid(str(exc), "response_format")
     except FileNotFoundError as exc:                         # no voice installed at all
         return unavailable(f"No voice can read here: {exc}")
+    audio = await asyncio.to_thread(ai_mark.marked, audio, MARK_SUFFIX.get(audio_format, ""), services.settings,
+                                    access.owner)
     note_usage(request, estimate_text_tokens(text), 0)             # the text read, as the monitor's tokens
     return Response(content=audio, media_type=audio_formats.SPEECH_FORMATS[audio_format][0],
                     headers={"X-Voice": voice or "default"})

@@ -38,6 +38,7 @@ from engine.core.i18n import localization_fields, msg
 from engine.assistant.speech.text_to_speech import lexicon, markdown_to_speech_text
 from engine.api.routes.devices.pronunciation import checked as checked_pronunciation
 from engine.assistant.speech import speech_override
+from engine.storage import ai_mark
 from engine.assistant.speech import answering_voice, clone_engines, voice_tempo
 from engine.assistant.speech.cloned_voice import ClonedVoiceError, consented_reference, speak_saved
 from engine.assistant.style.personas import SAVED_VOICE_PREFIX, voice_settings
@@ -156,7 +157,8 @@ async def synthesize(body: SynthesisRequest, user_id: str | None = Depends(curre
         lipsync = access.owner and avatar_photo.visemes_on(services.settings)
         his = body.speaker == "carlegid"          # CarlEgid himself reads
         with lexicon().reading_for(user_id, draft):          # the reader's own entries (and the editor's draft)
-            response = await _synthesize(body, user_id, services, lipsync=lipsync, self_on=False if his else None)
+            response = await _synthesize(body, user_id, services, lipsync=lipsync, self_on=False if his else None,
+                                         owner=access.owner)
     return response
 
 
@@ -170,7 +172,9 @@ def _for_lips(settings, wav: bytes, text: str, language: str | None) -> None:
 
 
 async def _synthesize(body: SynthesisRequest, user_id: str | None, services: SpokenAnswer,
-                      lipsync: bool = False, self_on: bool | None = None) -> Response:
+                      lipsync: bool = False, self_on: bool | None = None, owner: bool = False) -> Response:
+    """The reading's WAV, with the machine-readable "AI-generated" mark (engine/storage/ai_mark.py: a network user's
+    always, the owner's unless he turned media.ai_mark off; a saved voice's own watermark is untouched)."""
     persona = services.personas.get(body.persona, user_id) if services.personas and body.persona else None
     settings = voice_settings(persona)
     settings.update({key: value for key in ("speed", "pitch", "expressiveness")
@@ -202,6 +206,7 @@ async def _synthesize(body: SynthesisRequest, user_id: str | None, services: Spo
                 wav = await asyncio.to_thread(voice_tempo.stretch, spoken.wav, tempo)    # the clone's own pace
                 if lipsync:
                     _for_lips(services.settings, wav, body.text, body.language)
+                wav = ai_mark.marked(wav, ".wav", services.settings, owner)
                 return Response(content=wav, media_type="audio/wav",
                                 headers={**headers, "X-Voice": "saved", "X-Voice-Engine": spoken.engine})
         except ClonedVoiceError as exc:
@@ -219,7 +224,8 @@ async def _synthesize(body: SynthesisRequest, user_id: str | None, services: Spo
     except FileNotFoundError as exc:
         # Voice not found: one text written by CarlEgid; an error of the operating system carries (errno, text)
         raise HTTPException(status_code=404, detail=exc.args[0] if len(exc.args) == 1 else str(exc)) from exc
-    return Response(content=wav, media_type="audio/wav", headers=headers)
+    return Response(content=ai_mark.marked(wav, ".wav", services.settings, owner), media_type="audio/wav",
+                    headers=headers)
 
 
 @router.post("/override", **typed(SpeechOverride))

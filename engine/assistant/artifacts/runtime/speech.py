@@ -362,6 +362,8 @@ async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, 
         if fmt == "mp3":
             encoded = await asyncio.to_thread(audio_tools.to_mp3, wav)
             data, mime, fmt = (encoded, "audio/mpeg", "mp3") if encoded else (wav, "audio/wav", "wav")
+        from engine.storage import ai_mark          # the "AI-generated" mark: a network viewer's always (LC-1)
+        data = await asyncio.to_thread(ai_mark.marked, data, fmt, services.settings, opened.viewer.admin)
         name = f"voice-{datetime.now().strftime('%Y%m%d-%H%M%S')}.{fmt}"
         stored = await asyncio.to_thread(core(services).add_asset, opened.artifact, name=name, data=data,
                                          content_type=mime, added_by=opened.viewer.author)
@@ -425,6 +427,8 @@ async def preview(services: ChatMedia, opened: Opened, wanted: Any, limiter: Ask
         logger.warning("Voice preview failed (%s): %s", voice.id, exc)
         raise RuntimeRefused(502, msg("The audio could not be generated: {error}", error=str(exc)[:300])) from exc
     duration, _ = audio_tools.info(wav)
+    from engine.storage import ai_mark              # cached for every viewer: always marked (LC-1)
+    wav = ai_mark.mark_bytes(wav, ".wav")
     answer = {"voice": voice.id, "audio": "data:audio/wav;base64," + base64.b64encode(wav).decode("ascii"),
               "duration": round(duration, 2)}
     PREVIEW_CACHE[key] = answer

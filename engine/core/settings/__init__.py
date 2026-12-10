@@ -147,6 +147,7 @@ from engine.core.settings.voice import (
 )
 from engine.core.settings.root import (
     InterfaceSettings,
+    MediaSettings,
     PathSettings,
     ServerSettings,
     Settings,

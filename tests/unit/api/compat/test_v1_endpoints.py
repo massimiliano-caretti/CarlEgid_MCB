@@ -18,6 +18,7 @@ from array import array
 import httpx
 import pytest
 
+from engine.storage import ai_mark
 from tests.unit.llm.catalogue.test_api_compat import LOCAL_MODEL, app_client, fake_agent  # noqa: F401 - fixture
 
 PROMPT = "a secret prompt that must never be kept"
@@ -199,14 +200,15 @@ def comfy_runs(app_client, monkeypatch, tmp_path):
 def test_images_answer_b64_json_and_data_urls(app_client, comfy_runs):
     body = app_client.post("/v1/images/generations", json={"prompt": "a red fox", "n": 2, "size": "512x768",
                                                            "response_format": "b64_json"}).json()
-    assert [base64.b64decode(item["b64_json"]) for item in body["data"]] == [PNG, PNG]
+    marked = ai_mark.mark_bytes(PNG, "png")                    # LC-1: the "AI-generated" mark, nothing else changed
+    assert marked != PNG and [base64.b64decode(item["b64_json"]) for item in body["data"]] == [marked, marked]
     assert body["data"][0]["revised_prompt"] == "a red fox" and isinstance(body["created"], int)
     workflow = comfy_runs[-1][1]
     sizes = [node["inputs"] for node in workflow.values() if node["class_type"] == "EmptySD3LatentImage"]
     assert (sizes[0]["width"], sizes[0]["height"]) == (512, 768) and len(comfy_runs) == 2
     assert comfy_runs[0][0] == "v1-images"
     url = app_client.post("/v1/images/generations", json={"prompt": "a fox"}).json()["data"][0]["url"]
-    assert url.startswith("data:image/png;base64,") and base64.b64decode(url.split(",", 1)[1]) == PNG
+    assert url.startswith("data:image/png;base64,") and base64.b64decode(url.split(",", 1)[1]) == marked
 
 
 def test_images_refusals(app_client, comfy_runs):
@@ -283,7 +285,7 @@ def test_speech_reads_with_an_installed_voice_or_the_default(app_client, monkeyp
     answer = app_client.post("/v1/audio/speech", json={"model": "tts-1", "input": "Ciao", "voice": "nicola",
                                                       "response_format": "wav", "speed": 1.5})
     assert answer.status_code == 200 and answer.headers["content-type"] == "audio/wav"
-    assert answer.content == wav_bytes() and answer.headers["x-voice"] == "nicola"
+    assert answer.content == ai_mark.mark_bytes(wav_bytes(), "wav") and answer.headers["x-voice"] == "nicola"
     answer = app_client.post("/v1/audio/speech", json={"model": "tts-1", "input": "Hi", "voice": "alloy",
                                                       "response_format": "wav"})
     assert answer.headers["x-voice"] == "default"
@@ -299,7 +301,8 @@ def test_speech_converts_through_ffmpeg(app_client, monkeypatch):
     monkeypatch.setattr(app_client.app_ref.state.services, "tts", FakeTts())
     monkeypatch.setattr(audio_formats, "convert", convert)
     answer = app_client.post("/v1/audio/speech", json={"model": "tts-1", "input": "Hi", "voice": "x"})
-    assert answer.headers["content-type"] == "audio/mpeg" and answer.content == b"MP3:RIFF"
+    assert answer.headers["content-type"] == "audio/mpeg" and answer.content == ai_mark.mark_bytes(b"MP3:RIFF", "mp3")
+    assert answer.content.endswith(b"MP3:RIFF")                 # an ID3 tag in front of the converted audio
 
 
 def test_speech_refusals(app_client, monkeypatch):

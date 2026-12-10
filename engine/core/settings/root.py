@@ -130,6 +130,15 @@ class UpdatesSettings:
 
 
 @dataclass
+class MediaSettings:
+    """The media CarlEgid generates (engine/storage/ai_mark.py)."""
+    # LC-1 (EU AI Act Art. 50(2)): generated images, videos, music and speech carry a machine-readable "AI-generated"
+    # mark in their metadata. Off = the owner's own generations are not marked (his personal use, Settings >
+    # Generated media); a network user's always are
+    ai_mark: bool = True
+
+
+@dataclass
 class ServerSettings:
     engine_host: str = "127.0.0.1"
     engine_port: int = 8780
@@ -410,6 +419,7 @@ class Settings:
     mlresearch: MlResearchSettings = field(default_factory=MlResearchSettings)
     llm_wiki: LlmWikiSettings = field(default_factory=LlmWikiSettings)
     updates: UpdatesSettings = field(default_factory=UpdatesSettings)
+    media: MediaSettings = field(default_factory=MediaSettings)
 
     def ensure_directories(self) -> None:
         """Creates the data folder. The chats' files and working folders are made on demand in the media folder of

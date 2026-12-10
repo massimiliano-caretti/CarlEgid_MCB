@@ -32,6 +32,7 @@ from engine.tools.media.video_editing import (
     stream_durations, tag_audio_file,
 )
 from engine.core.service_views import MediaBackends, SettingsView
+from engine.storage import ai_mark
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,7 @@ async def generate_clip(context: ToolContext, prompt: str, start_image: Path | N
     clip = await ensure_mp4(files[0], float(config.get("fps", 24)))
     if clip.suffix.lower() != ".mp4":
         raise VideoEditingError(f"the generated clip could not be converted to MP4: {clip}")
+    await ai_mark.mark_for(context, [clip])
     return clip
 
 
@@ -174,6 +176,7 @@ async def extend_video_chain(context: ToolContext, source: Path, prompts: list[s
         await context.status(msg("Extension {index} of {total}: joining the clips", index=index, total=total))
         output = extension_name(outputs_dir / f"{current.stem}.mp4")
         await _new_file(output, concat_continuation(current, clip, output))
+        await ai_mark.mark_for(context, [output])           # the joined video: a new file, marked again
         results.append(output)
         current = output
         if on_step is not None:
@@ -209,6 +212,7 @@ async def generate_soundtrack_music(context: ToolContext, mode: str, mood: str, 
         await tag_audio_file(files[0], soundtrack_metadata(f"{title} soundtrack".strip(), mode, mood))
     except (VideoEditingError, OSError) as exc:       # the music is still good without its tags
         logger.warning("Soundtrack %s not tagged: %s", files[0].name, exc)
+    await ai_mark.mark_for(context, files[:1])              # after its tags were rewritten
     return files[0]
 
 
@@ -260,6 +264,7 @@ async def add_soundtrack(context: ToolContext, video: Path, mode: str, narration
     finally:
         if narration:
             narration.unlink(missing_ok=True)
+    await ai_mark.mark_for(context, [output])              # generated music / narration in it
     notes += await _fit_notes(output, info.fps, music)
     return output, notes
 

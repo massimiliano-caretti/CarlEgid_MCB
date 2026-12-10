@@ -10,7 +10,9 @@ GpuCoordinator.exclusive behind any other one. Before it queues, it waits for th
   -> {created, data: [{url | b64_json, revised_prompt}], output_format, size}
 
 There is no file host for the API: a "url" is a data: URL of the picture. The files stay where the tool keeps its
-own (the workspace of the "v1-images" folder), never removed by this route. A network user's key gets one heavy
+own (the workspace of the "v1-images" folder), never removed by this route. Every picture carries the machine-readable
+"AI-generated" mark (engine/storage/ai_mark.py), written AFTER the JPEG / WEBP encoding (which drops all metadata); a
+network user's always, the owner's unless he turned media.ai_mark off. A network user's key gets one heavy
 request at a time (engine/api/network_limits.py); a project or collection key is refused (agent only).
 POST /v1/images/edits (image_edits.py) shares this module's tool context, sizes and encoding.
 """
@@ -69,6 +71,16 @@ def picture_bytes(path: Path, output_format: str) -> bytes:
         buffer = io.BytesIO()
         (image.convert("RGB") if output_format == "jpeg" else image).save(buffer, format=output_format.upper())
         return buffer.getvalue()
+
+
+def answer_pictures(files: list[Path], output_format: str, settings, owner: bool, encode=None) -> list[bytes]:
+    """The answer's pictures (blocking: call it in a thread): each encoded, then marked when wanted; the files kept
+    in the workspace are marked too (a network user's always)."""
+    from engine.storage import ai_mark
+
+    ai_mark.mark_files(files, settings, owner)
+    encode = encode or (lambda path: picture_bytes(path, output_format))
+    return [ai_mark.marked(encode(path), output_format, settings, owner) for path in files]
 
 
 def tool_context(services: CompatMedia):
@@ -140,7 +152,8 @@ async def images_generations(request: Request, services: CompatMedia = Depends(g
         return files
     if not files:
         return unavailable("ComfyUI produced no images", 502)
-    pictures = [await asyncio.to_thread(picture_bytes, path, output_format) for path in files]
+    pictures = await asyncio.to_thread(answer_pictures, files, output_format, services.settings,
+                                       caller_access(request).owner)
     encoded = [base64.b64encode(picture).decode("ascii") for picture in pictures]
     data = [{"b64_json": text} if reply_as == "b64_json" else {"url": f"data:{FORMATS[output_format]};base64,{text}"}
             for text in encoded]

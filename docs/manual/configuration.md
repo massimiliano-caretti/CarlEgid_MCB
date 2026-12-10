@@ -324,6 +324,35 @@ Each person reads their own quota at `GET /api/quotas/mine`.
 Code: `engine/api/routes/system/admin.py`, `engine/security/auth/admin_people.py`, `engine/security/auth/quotas.py`,
 `engine/maintenance/audit_query.py`; the page `interface/js/components/admin_panel.js`.
 
+## Generated media: the AI-generated mark
+
+Every image, video, piece of music and speech CarlEgid generates carries a machine-readable "AI-generated" mark in
+the file's own metadata, as the EU AI Act asks of generated media (art. 50(2), from 2 August 2026). There is no
+visible watermark and nothing is re-encoded: the pixels and the audio frames stay exactly the same.
+
+| File | Where the mark is |
+|---|---|
+| PNG | XMP (IPTC `DigitalSourceType` = `trainedAlgorithmicMedia`), a `Comment`: "Generated with AI (CarlEgid)" |
+| JPEG, WEBP (animated too) | the same XMP: a JPEG APP1 segment, a WEBP `XMP ` chunk |
+| MP3, WAV | ID3: `TXXX:DigitalSourceType` and a comment |
+| FLAC, OGG / Opus, MP4 / M4A | their own tags (`DIGITALSOURCETYPE`, `COMMENT`; MP4 `©cmt`), with `mutagen` |
+
+Without `mutagen` (not in `requirements/`) the FLAC, OGG and MP4 files stay unmarked and the log says so; the other
+formats need no package.
+
+Where: every ComfyUI output (images, edits, upscales, videos, music) as it reaches the chat's folder, the MP4 and the
+soundtracked or extended videos made from it, every voice (Piper, Kokoro, Qwen3-TTS, WhisperSpeech, Chatterbox) in
+the text_to_audio and speak_with_voice tools, the read-aloud answers, the artifacts' voices, and the `/v1` images,
+audio and videos answers (marked after their own encoding). Metadata already in a file is kept. Chatterbox's own
+watermark, inside its audio, is left as it is. A mark that cannot be written never stops the generation.
+
+The switch is `media.ai_mark` (on by default), or Settings > Generated media, which only the owner sees. Off leaves
+only the owner's own generations unmarked, for his personal use: whoever shares them must then say they are
+AI-generated. What a person on the network generates is always marked, whatever the switch says.
+
+Code: `engine/storage/ai_mark.py`, `engine/storage/ai_mark_formats.py`; the switch
+`engine/api/routes/integrations/media_mark.py` and `interface/js/components/media_settings.js`.
+
 ## Updates
 
 Settings > Updates (or `carlegid update [--check] [--yes]`) brings the installed copy to the latest version of the
