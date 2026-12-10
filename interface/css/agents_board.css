@@ -172,6 +172,15 @@ button.agp-evidence:hover { border-color: var(--accent); color: var(--text); }
 .agp-patch.conflict, .agp-patch.error { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
 .agp-patch.applied { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); }
 .agp-patch-line { margin: 0; font: 600 12.5px/1.4 var(--font-sans); color: var(--text); }
+/* The integration checks of the patch (PC-8 A1): verified in green, a failure in red, everything unproven amber */
+.agp-checks { margin: 0; padding: 4px 8px; border-left: 3px solid var(--warning); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--text); font-size: 12px;
+  overflow-wrap: anywhere; }
+.agp-checks.verified { border-color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+.agp-checks.failed { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.agp-checks.running { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.agp-runs { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--text-soft); font-size: 12px;
+  font-variant-numeric: tabular-nums; }
 .agp-log summary { cursor: pointer; color: var(--text-soft); font-size: 12px; }
 .agp-log ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; font-size: 12px; color: var(--text-soft); }
 

@@ -11,7 +11,10 @@ as the web board, VS Code and ACP (the engine's /api/projects/agents routes).
     carlegid project reopen <id> <task> [--note "..."]                       a blocked / failed / stopped task again
     carlegid project reopen <id> <task> --rebase                             a conflict of the patch: the later task
                                                                              runs again on top of the earlier one
-    carlegid project apply <id> [--yes]                                      the integrated patch into the folder
+    carlegid project check <id>                                              its integration checks again
+    carlegid project apply <id> [--yes] [--unverified]                       the integrated patch into the folder
+                                                                             (one its checks did not verify: only
+                                                                             after your answer, or --unverified)
 
 Small requests do not need a project: `carlegid run` keeps them with one agent. Nothing reaches the folder until
 `apply` (it asks first, unless --yes): the workers change only their own worktrees.
@@ -60,6 +63,7 @@ def add_parser(commands) -> None:
     for name, text in (("list", "your projects"), ("show", "a project's tasks, budget, patch and decisions"),
                        ("run", "start or resume a project"), ("stop", "stop a project, or one of its workers"),
                        ("reopen", "a blocked, failed or stopped task waits again"),
+                       ("check", "run the integration checks of the patch again (on exactly the combined change)"),
                        ("apply", "write the integrated patch into the project's folder")):
         sub = actions.add_parser(name, help=text)
         if name != "list":
@@ -78,6 +82,9 @@ def add_parser(commands) -> None:
                                   "for the earlier one and runs again on top of its changes")
         if name == "apply":
             sub.add_argument("--yes", action="store_true", help="do not ask before writing")
+            sub.add_argument("--unverified", action="store_true",
+                             help="apply a patch its integration checks did not verify (said explicitly; --yes "
+                                  "alone never applies one)")
     for sub in actions.choices.values():
         sub.add_argument("--json", action="store_true", help="print the engine's JSON")
         sub.add_argument("--engine", metavar="URL", help="engine address (default: from config/settings.yaml)")
@@ -95,6 +102,20 @@ def budget_line(budget: dict) -> str:
         used = round(used) if isinstance(used, float) else used
         parts.append(f"{used}/{item['limit']} {unit}" if item.get("limit") else f"{used} {unit}")
     return " · ".join(parts)
+
+
+def checks_state(patch: dict) -> str:
+    """verified | partial | failed | running | unverified (the integration checks of the patch)."""
+    state = str((patch.get("checks") or {}).get("state") or "")
+    return state if state in ("verified", "partial", "failed", "running") else "unverified"
+
+
+def checks_line(patch: dict) -> str:
+    state = checks_state(patch)
+    why = str((patch.get("checks") or {}).get("why") or "")
+    word = {"verified": "VERIFIED", "partial": "PARTIAL (only failures the base has too)",
+            "failed": "FAILED (a new failure)", "running": "running now"}.get(state, "NOT VERIFIED")
+    return word + (f" — {why}" if why and state != "running" else "")
 
 
 def waiting_text(seconds: Any) -> str:
@@ -121,9 +142,17 @@ def render(view: dict, diff: str = "") -> str:
                      f"{task['title'][:48]}" + "".join(f"  {item}" for item in extra if item))
     patch = view.get("integration") or {}
     if patch.get("status") not in (None, "none"):
+        ready = patch["status"] == "ready"
+        apply = f"carlegid project apply {view['id'][:8]}" + ("" if checks_state(patch) == "verified"
+                                                               else " --unverified")
         lines.append(f"  patch: {patch['status']}, {patch.get('file_count', 0)} file(s)"
                      + (f"; conflicts: {'; '.join(patch.get('conflicts') or [])}" if patch.get("conflicts") else "")
-                     + (f" — carlegid project apply {view['id'][:8]}" if patch["status"] == "ready" else ""))
+                     + (f" — {apply}" if ready else ""))
+        if ready:
+            lines.append(f"    checks: {checks_line(patch)}")
+            lines += [f"      {row['what']}: {row['passed']} passed, {row['failed'] + row['errors']} failing"
+                      + (", timed out" if row.get("timed_out") else "")
+                      for row in (patch.get("checks") or {}).get("runs") or [] if row.get("ran")]
         lines += [f"    rebase and retry: carlegid project reopen {view['id'][:8]} {later} --rebase"
                   for later in dict.fromkeys(item["later"] for item in patch.get("clashes") or [])]
     decisions = (view.get("decisions") or [])[-DECISIONS_SHOWN:]
@@ -209,7 +238,10 @@ def _wait(client: EngineClient, project_id: str, out: TextIO) -> dict:
 
 
 def _confirm(view: dict, stdin: Any, err: TextIO) -> bool:
-    files = [item["path"] for item in (view.get("integration") or {}).get("files") or []]
+    patch = view.get("integration") or {}
+    files = [item["path"] for item in patch.get("files") or []]
+    if checks_state(patch) != "verified":
+        err.write(f"This patch is NOT verified: {checks_line(patch)}\n")
     err.write("Write these files into the project's folder? " + ", ".join(files[:20]) + " [y/N] ")
     err.flush()
     answer = stdin.readline() if stdin is not None else ""
@@ -247,12 +279,19 @@ def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err
         elif args.action == "reopen":
             action = "rebase" if args.rebase else "reopen"
             show(client.post(f"{base}/tasks/{args.task}/{action}", {"note": args.note}))
+        elif args.action == "check":
+            show(client.post(f"{base}/checks", {}))
         elif args.action == "apply":
             view = client.get(base)
+            verified = checks_state(view.get("integration") or {}) == "verified"
+            if not verified and args.yes and not args.unverified:
+                err.write(f"Not applied: the patch is not verified ({checks_line(view.get('integration') or {})}); "
+                          "add --unverified to apply it anyway.\n")
+                return EXIT_ERROR
             if not args.yes and not _confirm(view, stdin, err):
                 err.write("Nothing written.\n")
                 return EXIT_ERROR
-            applied = client.post(f"{base}/apply", {"confirm": True})
+            applied = client.post(f"{base}/apply", {"confirm": True, "unverified": not verified})
             out.write(json.dumps(applied, indent=1) + "\n" if args.json else
                       f"Written: {', '.join(applied.get('written') or []) or 'nothing'}\n")
         return EXIT_OK

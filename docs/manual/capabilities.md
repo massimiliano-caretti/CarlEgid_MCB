@@ -120,6 +120,7 @@ carlegid project run 3f2a                     # run, or resume after a stop or a
 carlegid project stop 3f2a [--task t2]        # the whole project, or one worker
 carlegid project reopen 3f2a t3 --note "use the smaller fixture"
 carlegid project reopen 3f2a t4 --rebase      # rebase and retry: t4 again, on top of the task it clashed with
+carlegid project check 3f2a                   # the integration checks of the combined patch again
 carlegid project apply 3f2a                   # shows the patch and asks before writing anything
 ```
 
@@ -137,6 +138,19 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   the finished tasks are combined into one patch, in dependency order. The patch reaches your folder only with
   `project apply` (or Apply... on the board) and your confirmation, after a restore point. The patch is kept as long
   as the project exists (other Arena records still go after 14 days) and is removed with it.
+- **The combined patch is checked as a whole.** A patch being available is not the same as a patch that works: when
+  the run ends, the project's tests (the same `run_tests` machinery as a tester task, or the project's configured
+  verification command) run on exactly the combined change, applied in a scratch worktree. The patch is then
+  *verified* (tests passed, none failed, nothing timed out), *partial* (the only failures are ones the base has too),
+  *failed* (a test fails that passes without the patch) or *not verified* (no tests, zero tests run, a timeout, the
+  checks stopped or switched off). A reproduction a task recorded (the bug reproducer's regression test) is also run
+  red on the base and green on the combination. Only a verified patch is applied on a plain confirmation; any other
+  one shows **Apply unverified...** on the board, says so in its dialog, and in the terminal needs your answer or
+  `--unverified` (`--yes` alone refuses). A patch prepared again into a different one loses its checks until they
+  run again (**Run the checks again**, `carlegid project check`, `POST /api/projects/agents/{id}/checks`). Settings:
+  `agent.project_patch_checks` (on; off = the diff only, always unverified) and `agent.project_patch_baseline` (off;
+  on = the whole suite also on the base when the patch passes, so a test failing before and passing after counts as
+  a reproduction; it doubles the time of the checks).
 - **Same files.** Two writing tasks whose declared files overlap (the rules of `file_ownership.py`: the same path, or
   a folder and a path inside it) and that do not depend on each other are put in order when the plan is made, by
   the planner or by you: the later one in plan order waits for the earlier one and works on top of its changes. The

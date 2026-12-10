@@ -115,13 +115,33 @@ def test_stop_one_worker_reopen_and_errors():
 
 
 def test_apply_asks_first_and_writes_only_on_yes():
-    engine = FakeEngine([view("done", integration={"status": "ready", "files": [{"path": "src/parser.py"}]})])
+    verified = {"status": "ready", "files": [{"path": "src/parser.py"}],
+                "checks": {"state": "verified", "why": "4 passed on the combined change",
+                           "runs": [{"what": "combined change", "ran": True, "passed": 4, "failed": 0, "errors": 0}]}}
+    engine = FakeEngine([view("done", integration=verified)])
     code, _, err = run(engine, "apply", PID, stdin="n\n")
     assert code == 1 and "src/parser.py" in err and not [c for c in engine.calls if c[1].endswith("/apply")]
+    assert "NOT verified" not in err
     code, out, _ = run(engine, "apply", PID, stdin="y\n")
     assert code == 0 and "src/parser.py" in out
-    assert engine.calls[-1] == ("POST", f"{project.ROUTE}/{PID}/apply", {"confirm": True})
+    assert engine.calls[-1] == ("POST", f"{project.ROUTE}/{PID}/apply", {"confirm": True, "unverified": False})
     assert json.loads(run(engine, "apply", PID, "--yes", "--json")[1])["written"] == ["src/parser.py"]
+    shown = run(engine, "show", PID)[1]
+    assert "checks: VERIFIED — 4 passed" in shown and "combined change: 4 passed, 0 failing" in shown
+
+
+def test_an_unverified_patch_is_applied_only_when_said_explicitly():
+    unverified = {"status": "ready", "files": [{"path": "src/parser.py"}],
+                  "checks": {"state": "unverified", "why": "the checks timed out: nothing is proven"}}
+    engine = FakeEngine([view("done", integration=unverified)])
+    code, _, err = run(engine, "apply", PID, "--yes")
+    assert code == 1 and "--unverified" in err and not [c for c in engine.calls if c[1].endswith("/apply")]
+    code, _, err = run(engine, "apply", PID, stdin="y\n")
+    assert code == 0 and "NOT verified" in err and "timed out" in err
+    assert engine.calls[-1][2] == {"confirm": True, "unverified": True}
+    assert run(engine, "apply", PID, "--yes", "--unverified")[0] == 0
+    assert f"apply {PID[:8]} --unverified" in run(engine, "show", PID)[1]
+    assert run(engine, "check", PID)[0] == 0 and engine.calls[-1][1] == f"{project.ROUTE}/{PID}/checks"
 
 
 def test_the_command_line_reaches_the_project_command(monkeypatch):

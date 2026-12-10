@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**202 settings are off by default**: 110 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 10 waiting for its GPU run, 11 waiting for its live check.
+**203 settings are off by default**: 111 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 10 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -50,6 +50,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `agent.tool_dialect_standard_only` | `false` | false = dual: the standard tools plus CarlEgid's tools without a standard counterpart; true = only the harness's default set (pi: read, bash, edit, write) | not evaluated yet |  |  |
 | `agent.forge_bot` | `false` | @carlegid on pull requests / issues of the watched repositories (no webhook, no bot account: their comments are polled with gh / glab); the reply is a DRAFT in the results inbox, posted on your click | not evaluated yet |  |  |
 | `agent.background_wake_network_users` | `false` | the chats of users connected from the network may be woken too | not evaluated yet |  |  |
+| `agent.project_patch_baseline` | `false` | a project's integration checks also run the whole suite on the base when the combined change passes: a test failing before and passing after proves "reproduced and fixed" (doubles the checks' time; false = the base runs only to tell failures apart) | not evaluated yet |  |  |
 | `agent.ultra_effort` | `false` | a deep / heavy request plans independent sub-tasks and fans them out to background sub-agents (explorer / coder), then synthesises (false = as before) | not evaluated yet |  |  |
 | `agent.permission_guardian` | `off` | off / advise (a one-line risk assessment in the dialog: the model's when a side call cannot wipe the chat's cache, else from the impact) / auto (it also approves low-risk reversible in-project requests; never outward, destructive, installs, sudo, network, rules, D65 / D67, network users, unattended turns; all logged) | not evaluated yet |  |  |
 | `agent.auto_mode` | `false` | true = the chat mode "Auto" is offered (as Claude Code's): the guardian above runs at level auto for the chats set to it, approving only low-risk reversible in-project requests; false = not offered, a chat left in auto runs as ask | not evaluated yet |  |  |

@@ -70,7 +70,8 @@ def parse_test_counts(output: str, exit_code: int | None = None) -> tuple[int, i
 
 
 async def run_worktree_tests(context: ToolContext, root: Path, test_command: str, test_target: str) -> dict | None:
-    """Tests in the worktree: {passed, failed, errors, output}; None when the project has no recognisable tests."""
+    """Tests in the worktree: {passed, failed, errors, output, failing_names, command, timed_out}; None when the
+    project has no recognisable tests."""
     if test_command:
         from engine.coding.verification.run_counts import failing_names
         from engine.core.platform.os_support import sandboxed_shell_argv
@@ -97,7 +98,8 @@ async def run_worktree_tests(context: ToolContext, root: Path, test_command: str
             output = f"{output}\n{note}"
         passed, failed, errors, uncounted = parse_test_outcome(output, code)
         return {"passed": passed, "failed": failed, "errors": errors, "uncounted": uncounted, "output": output[-3000:],
-                "failing_names": failing_names(output, failed + errors)}
+                "failing_names": failing_names(output, failed + errors), "command": test_command[:300],
+                "timed_out": code == -1 and output.startswith("Timed out")}
     from engine.agents.loop.invoke import ORIGIN_INTERNAL, invoke_tool    # a model-chosen target: the checked path
     from engine.coding.verification.run_counts import result_failing_names
     from engine.tools.code.tests import RUN_TESTS_TOOL, RunTestsTool
@@ -107,8 +109,11 @@ async def run_worktree_tests(context: ToolContext, root: Path, test_command: str
         return None
     passed, failed, errors = parse_test_counts(result.output)
     errors += int(not (passed or failed or errors) and not result.ok)    # nothing counted and a failure: one error
+    record = getattr(result, "test_record", None)          # the evidence log's record: its command and timeout
     return {"passed": passed, "failed": failed, "errors": errors, "output": result.output[-3000:],
-            "failing_names": result_failing_names(result, failed + errors)}
+            "failing_names": result_failing_names(result, failed + errors),
+            "command": str(getattr(record, "command", "") or "")[:300],
+            "timed_out": bool(getattr(record, "timed_out", False))}
 
 
 async def score_reproduction(context: ToolContext, work_context: ToolContext, root: Path, record: ArenaRecord,

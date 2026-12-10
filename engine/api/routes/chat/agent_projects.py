@@ -16,7 +16,11 @@ Projects run by several agents over sessions and days (PC-7.1, engine/agents/pro
   POST   /api/projects/agents/{id}/tasks/{task}/replan      {tasks}: the user's plan replaces that task's branch
   GET    /api/projects/agents/{id}/patch                    the integrated patch: its state and its diff
   POST   /api/projects/agents/{id}/patch                    the patch prepared again from the done tasks
-  POST   /api/projects/agents/{id}/apply                    {confirm: true}: the patch written into the folder
+  POST   /api/projects/agents/{id}/checks                   the integration checks of the ready patch run again (on
+                                                            exactly the combined change, in a scratch worktree)
+  POST   /api/projects/agents/{id}/apply                    {confirm: true, unverified?}: the patch written into the
+                                                            folder; a patch its checks did not verify only with
+                                                            unverified: true (409 otherwise)
   POST   /api/projects/agents/{id}/discard                  the patch thrown away
   DELETE /api/projects/agents/{id}                          the project, its log and its saved patch (not while it runs)
 
@@ -71,6 +75,7 @@ class AgentPlanBody(BaseModel):
 
 class AgentConfirmBody(BaseModel):
     confirm: bool = False
+    unverified: bool = False                # the user applies a patch its checks did not verify, knowingly
 
 
 def _owner(access: Access) -> None:
@@ -262,10 +267,25 @@ async def apply_patch(project_id: str, body: AgentConfirmBody, access: Access = 
     store = _store(services)
     project = _project(store, project_id, access)
     try:
-        written = actions.apply(services, store, project)
+        written = actions.apply(services, store, project, unverified=body.unverified)
     except actions.ProjectError as exc:
         raise _refused(exc) from exc
     return {"written": written, "project": views.project_view(store, project)}
+
+
+@router.post("/{project_id}/checks", **typed(AgentProjectView))
+async def check_patch(project_id: str, access: Access = Depends(get_access),
+                      services: AgentJobs = Depends(get_services)):
+    from engine.agents.projects import runtime, views
+
+    _owner(access)
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        await runtime.start_checks(services, store, project)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return views.project_view(store, project)
 
 
 @router.post("/{project_id}/discard", **typed(AgentProjectView))

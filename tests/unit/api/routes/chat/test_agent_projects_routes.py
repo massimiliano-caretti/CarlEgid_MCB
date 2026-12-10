@@ -30,6 +30,9 @@ class FakeWorkers:
     def __init__(self):
         self.context = type("Context", (), {"model_name": "fake-model"})()
         self.calls: list[str] = []
+        self.checked: list[str] = []
+        self.passing = True
+        self.services = None
 
     def known(self, name):
         return False
@@ -39,13 +42,29 @@ class FakeWorkers:
         changes = [FileChange("hello.txt", None, "hello\n", "")] if run.task.id == "write" else []
         return Execution(text=DONE_BLOCK, tokens=42, changes=changes)
 
+    def verify_patch(self, project, tasks):
+        """The integration checks with a fake test run: it passes when the scratch tree holds hello.txt."""
+        from engine.agents.projects import checks
+
+        async def tests(worktree, target):
+            present = (worktree.path / "hello.txt").exists()
+            self.checked.append((worktree.path / "hello.txt").read_text() if present else "")
+            ok = self.passing or not present                  # failing: only with the patch, the base passes
+            return {"passed": 1 if ok else 0, "failed": 0 if ok else 1, "errors": 0,
+                    "failing_names": [] if ok else ["test_hello"], "command": "pytest"}
+        return checks.verify(self.services, project, tasks, tests)
+
 
 @pytest.fixture()
 def clients(isolated_settings, monkeypatch, tmp_path):
     from engine.main import create_app
 
     fake = FakeWorkers()
-    monkeypatch.setattr(workers, "executor_for", lambda services, project: fake)
+
+    def executor_for(services, project):
+        fake.services = services
+        return fake
+    monkeypatch.setattr(workers, "executor_for", executor_for)
     monkeypatch.setattr(runtime, "batch_room", lambda services, runner, model: None)
     app = create_app()
     folder = tmp_path / "code"
@@ -82,15 +101,43 @@ def test_a_project_runs_in_the_background_and_its_patch_waits_for_the_decision(c
     write = view["tasks"][0]
     assert write["result"]["artifacts"] == ["hello.txt"] and write["result"]["evidence"][0]["text"] == "2 passed"
     assert view["integration"]["status"] == "ready" and not (folder / "hello.txt").exists()
+    assert view["integration"]["checks"]["state"] == "verified" and fake.checked == ["hello\n"]
+    assert [d for d in view["decisions"] if d["kind"] == "checks"][-1]["text"].startswith("integrated patch verified")
     patch = local.get(f"/api/projects/agents/{project['id']}/patch").json()
     assert "+hello" in patch["diff"]
     refused = local.post(f"/api/projects/agents/{project['id']}/apply", json={})
     assert refused.status_code == 400 and not (folder / "hello.txt").exists()
+    assert fake.checked == ["hello\n"], "the checks ran on something else than the combined change"
     applied = local.post(f"/api/projects/agents/{project['id']}/apply", json={"confirm": True}).json()
     assert applied["written"] == ["hello.txt"] and (folder / "hello.txt").read_text() == "hello\n"
     assert applied["project"]["integration"]["status"] == "applied"
     kinds = [d["kind"] for d in applied["project"]["decisions"]]
     assert kinds[0] == "plan" and kinds[-1] == "apply"
+
+
+def test_a_patch_its_checks_did_not_verify_is_applied_only_when_said_explicitly(clients):
+    local, _, _, folder, fake = clients
+    fake.passing = False
+    project = local.post("/api/projects/agents", json={"goal": "Say hello", "folder": str(folder), "plan": PLAN,
+                                                       "run": True}).json()
+    view = wait_until_ended(local, project["id"])
+    base = f"/api/projects/agents/{project['id']}"
+    assert view["integration"]["checks"]["state"] == "failed"         # failing here, and on the base it passes
+    assert [row["what"] for row in view["integration"]["checks"]["runs"]] == ["combined change", "base"]
+    refused = local.post(f"{base}/apply", json={"confirm": True})
+    assert refused.status_code == 409 and "not verified" in refused.json()["detail"]
+    assert not (folder / "hello.txt").exists()
+    fake.passing = True
+    assert local.post(f"{base}/checks").status_code == 200
+    again = wait_until_ended(local, project["id"])
+    assert again["integration"]["checks"]["state"] == "verified"
+    fake.passing = False
+    local.post(f"{base}/checks")
+    wait_until_ended(local, project["id"])
+    applied = local.post(f"{base}/apply", json={"confirm": True, "unverified": True}).json()
+    assert applied["written"] == ["hello.txt"] and applied["project"]["integration"]["applied_unverified"] is True
+    assert "UNVERIFIED" in applied["project"]["decisions"][-1]["text"]
+    assert local.post(f"{base}/checks").status_code == 409                # nothing ready to check any more
 
 
 def test_another_account_never_sees_nor_runs_the_project(clients):

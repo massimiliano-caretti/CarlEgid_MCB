@@ -21,6 +21,8 @@ hardware allows, and keeps the project's state in the database after every chang
   resume       run() again after a stop or a crash: done tasks are never run again; a task the user or a restart
                stopped starts again, unless it has side effects outside its worktree (then it waits for a reopen)
   log          every change of the plan goes to the decisions log with who and why
+  checks       at the end, a ready integrated patch gets its integration checks (verify, checks.py: the project's
+               tests on exactly the combined change, in a scratch worktree); stopped or broken = unverified, logged
 
 Nothing here applies a change to the user's project: the done tasks' changes wait in the integrated patch
 (integration.py) for the user's decision.
@@ -74,13 +76,15 @@ class Coordinator:
     def __init__(self, store: ProjectStore, project_id: str, executor: Executor, *, gate: Gate | None = None,
                  room: Room | None = None, known: Callable[[str], bool] | None = None,
                  changes: Callable[[Project, Task, list], list[str]] | None = None,
-                 integrate: Callable[[Project, list[Task]], None] | None = None, auto_replan: bool = True):
+                 integrate: Callable[[Project, list[Task]], None] | None = None, auto_replan: bool = True,
+                 verify: Callable[[Project, list[Task]], Awaitable[dict]] | None = None):
         self.store, self.project_id, self.executor = store, project_id, executor
         self.gate = gate or Gate()
         self._room = room
         self.known = known or (lambda name: False)
         self._changes = changes
         self._integrate = integrate
+        self._verify = verify
         self.auto_replan = auto_replan
         self.flights: dict[str, asyncio.Task] = {}
         self.user_stops: set[str] = set()
@@ -117,7 +121,7 @@ class Coordinator:
             project.status, project.note = P_STOPPED, USER_NOTE
             self.store.save_project(project)
             raise
-        return self._finish()
+        return await self._finish()
 
     async def _room_now(self) -> int:
         """How many tasks may work at once now: the first always starts; the others as the hardware allows."""
@@ -168,7 +172,7 @@ class Coordinator:
             await asyncio.gather(*self.flights.values(), return_exceptions=True)
         self.flights.clear()
 
-    def _finish(self) -> Project:
+    async def _finish(self) -> Project:
         project = self.project
         tasks = self.store.tasks(project.id)
         statuses = {task.status for task in tasks}
@@ -190,6 +194,10 @@ class Coordinator:
                 logger.warning("Project %s: integrated patch not prepared: %s", project.id, exc)
                 project.integration = {**project.integration, "status": "error", "error": _one_line(str(exc))}
         self.store.save_project(project)
+        if self._verify is not None and project.integration.get("status") == "ready":
+            from engine.agents.projects import checks
+
+            await checks.run_and_log(self.store, project, tasks, self._verify)
         return project
 
     # ------------------------------------------------------------------ one task

@@ -24,6 +24,14 @@ class BackgroundWorkSettings:
     # project_gpu_generations: model generations at once inside one project run by several agents
     # (engine/agents/projects/concurrency.py); its tests, file and CPU work overlap them. 1 = one at a time
     project_gpu_generations: int = 1
+    # project_patch_checks: the integrated patch of a project gets its integration checks (engine/agents/projects/
+    # checks.py: the project's tests on exactly the combined change, in a scratch worktree) before it is offered as
+    # verified. False = the diff only, shown and applied as unverified
+    project_patch_checks: bool = True
+    # project_patch_baseline: the checks also run the whole suite on the base when the combined change passes, so a
+    # test failing before and passing after is a measured reproduction ("reproduced and fixed"); doubles their time.
+    # False = the base runs only when the combined change has failures (to tell the pre-existing ones apart)
+    project_patch_baseline: bool = False
     # Finished sub-agent runs kept on disk for delegate_task(continue=<run>) in later turns (agent.delegation_resume,
     # engine/agents/delegation/run_records.py): dropped after this many hours, the newest N per chat, none over N KB
     delegation_resume_max_age_hours: float = 24

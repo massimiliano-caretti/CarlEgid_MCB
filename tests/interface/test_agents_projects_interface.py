@@ -28,7 +28,8 @@ const PROJECT = { id: "p1", title: "Fix the parser", status: "blocked", running:
 const DETAIL = { ...PROJECT, folder: "/work/repo",
   decisions: [{ who: "planner", kind: "plan", text: "4 tasks", why: "first plan" }],
   integration: { status: "ready", file_count: 2, files: [{ path: "src/a.py" }, { path: "tests/test_a.py" }],
-    conflicts: [] },
+    conflicts: [], checks: { state: "verified", why: "3 passed on the combined change",
+      runs: [{ what: "combined change", ran: true, passed: 3, failed: 0, errors: 0 }] } },
   tasks: [
     { id: "t1", title: "Explore", role: "explorer", status: "done", files: [],
       spent: { seconds: 40, tokens: 9000, attempts: 1 },
@@ -125,6 +126,42 @@ console.log(JSON.stringify({ question, afterCancel, kept,
     assert out["posts"] == [["/api/projects/agents/p1/tasks/t2/stop", {}],
                             ["/api/projects/agents/p1/tasks/t3/reopen", {"note": "use the smaller fixture"}],
                             ["/api/projects/agents/p1/apply", {"confirm": True}]]
+
+
+@needs_node
+def test_an_unverified_patch_says_so_and_is_applied_only_as_unverified():
+    out = run("""
+const { ProjectsPanel } = await import("__JS__/components/agents_map_projects.js");
+const { checksState, runLines } = await import("__JS__/components/agents_map_patch.js");
+const unverified = { ...DETAIL, integration: { ...DETAIL.integration, checks: { state: "failed",
+  why: "1 new failure(s) on the combined change", runs: [
+    { what: "combined change", ran: true, passed: 2, failed: 1, errors: 0 },
+    { what: "base", ran: true, passed: 3, failed: 0, errors: 0, timed_out: true }] } } };
+const client = fakeClient({ "/api/projects/agents/p1": unverified, "/api/projects/agents": { projects: [PROJECT] } });
+const panel = new ProjectsPanel(client);
+panel.expanded.add("p1");
+await panel.load();
+const section = panel.view();
+const shown = text(section);
+const plain = buttonsNamed(section, "Apply…").length;
+const applying = buttonsNamed(section, "Apply unverified…")[0].click();
+await tick();
+const question = layer.lastElementChild.textContent;
+await buttonsNamed(layer.lastElementChild, "Apply unverified").at(-1).click(); await applying;
+await buttonsNamed(panel.view(), "Run the checks again")[0].click();
+console.log(JSON.stringify({ shown, plain, question, checks: byClass(section, "agp-checks")[0].className,
+  states: [checksState({}), checksState({ checks: { state: "odd" } }), checksState({ checks: { state: "partial" } })],
+  lines: runLines(unverified.integration),
+  posts: client.calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body]) }));
+""")
+    assert "Not verified: a test fails on this combination that passes without it" in out["shown"]
+    assert "1 new failure(s)" in out["shown"] and out["plain"] == 0
+    assert "Not verified" in out["question"] and "src/a.py, tests/test_a.py" in out["question"]
+    assert out["checks"].endswith("failed")
+    assert out["states"] == ["unverified", "unverified", "partial"]
+    assert out["lines"] == ["combined change: 2 passed, 1 failing", "base: 3 passed, 0 failing timed out"]
+    assert out["posts"] == [["/api/projects/agents/p1/apply", {"confirm": True, "unverified": True}],
+                            ["/api/projects/agents/p1/checks", {}]]
 
 
 @needs_node

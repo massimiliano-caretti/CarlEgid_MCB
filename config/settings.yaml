@@ -1046,6 +1046,13 @@ agent:
                                        # run waits between its steps while a chat turn uses its model (one GPU)
   project_gpu_generations: 1           # a project run by several agents: model generations at once (its tests,
                                        # file and CPU work overlap them); more only with GPU room for both
+  project_patch_checks: true           # a project's integrated patch: the project's tests run on exactly the combined
+                                       # change (scratch worktree) before it is called verified (false = diff only,
+                                       # applied only as unverified, with your explicit word)
+  project_patch_baseline: false        # a project's integration checks also run the whole suite on the base when the
+                                       # combined change passes: a test failing before and passing after proves
+                                       # "reproduced and fixed" (doubles the checks' time; false = the base runs only
+                                       # to tell failures apart)
   delegation_resume_max_age_hours: 24  # finished runs kept for delegate_task(continue=...) in later turns: this long,
   delegation_resume_max_runs: 8        # the newest N of a chat,
   delegation_resume_max_kb: 512        # none bigger than this

@@ -12,6 +12,11 @@ a pair is kept in integration["clashes"] ({"path", "earlier", "later"}), which "
 reads. apply() is the Arena's: a file the user changed in the meantime refuses the whole patch, a restore point is
 made first (undo_changes / the chat's restore points).
 
+"ready" means a diff is available. Whether it is verified is integration["checks"] (checks.py: the project's tests run
+on exactly this combination): only a "verified" patch is applied on the user's plain confirmation; any other one only
+with unverified=True, the user's explicit word that they apply a patch nothing proved. integration["patch"] is the
+combined patch's identity: prepared again into a different patch, its earlier checks no longer hold ("stale").
+
 Retention: the record lives as long as its project. The Arena's two-week clean-up skips the records a project names
 (kept_records) and a deleted chat leaves them; forget() removes the record when the project goes (delete, the
 account's deletion).
@@ -24,6 +29,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from engine.agents.projects import checks
 from engine.agents.projects.model import DONE, Project, Task
 from engine.coding.workspace.worktrees import FileChange
 
@@ -41,6 +47,9 @@ def _store(services: "PermissionsSandbox"):
     from engine.coding.strategies.arena import arena_store
 
     return arena_store(services)
+
+
+store_of = _store
 
 
 def record_of(services: "PermissionsSandbox", project: Project, create: bool = False):
@@ -146,9 +155,9 @@ def prepare(services: "PermissionsSandbox", project: Project, tasks: list[Task],
         attempt = AttemptResult(INTEGRATED, hint="integrated", status="done", report=project.title)
         attempt.set_changes(changes, [])
         record.attempts.append(attempt)
-        diff_lines = attempt.diff_lines
+        diff_lines, identity = attempt.diff_lines, checks.patch_id(attempt.diff)
     else:
-        diff_lines = 0
+        diff_lines, identity = 0, ""
     if record.status != STATUS_APPLIED:
         record.status = STATUS_READY
     _store(services).save(record)
@@ -157,8 +166,21 @@ def prepare(services: "PermissionsSandbox", project: Project, tasks: list[Task],
                            "clashes": clashes[:MAX_SHOWN],
                            "files": [{"path": change.path, "status": change.status} for change in changes][:MAX_SHOWN],
                            "file_count": len(changes), "diff_lines": diff_lines,
-                           "tasks": [task.id for task in done]}
+                           "tasks": [task.id for task in done], "patch": identity,
+                           "checks": _checks_for(state.get("checks"), identity)}
     return project.integration
+
+
+def _checks_for(earlier: Any, identity: str) -> dict:
+    """The checks that still hold for the patch `identity`: the same patch keeps them, another one makes them stale
+    (unverified, their runs kept to show what to run again), no patch has none."""
+    earlier = dict(earlier) if isinstance(earlier, dict) else {}
+    if not identity or not earlier:
+        return {}
+    if earlier.get("patch") == identity:
+        return earlier
+    return {**earlier, "state": checks.UNVERIFIED, "stale": True,
+            "why": "the combined patch changed after its checks: run them again"}
 
 
 def diff(services: "PermissionsSandbox", project: Project) -> str:
@@ -167,18 +189,24 @@ def diff(services: "PermissionsSandbox", project: Project) -> str:
     return attempt.diff if attempt is not None else ""
 
 
-def apply(services: "PermissionsSandbox", project: Project) -> list[str]:
-    """Writes the integrated patch into the project (ArenaError: nothing written, e.g. a file changed meanwhile)."""
+def apply(services: "PermissionsSandbox", project: Project, unverified: bool = False) -> list[str]:
+    """Writes the integrated patch into the project (ArenaError: nothing written, e.g. a file changed meanwhile, or a
+    patch the checks did not verify without unverified=True)."""
     from engine.coding.strategies.arena import ArenaError
 
     if project.integration.get("status") != READY:
         raise ArenaError("the project has no integrated patch ready to apply")
+    verified = checks.state_of(project) == checks.VERIFIED
+    if not verified and not unverified:
+        why = (project.integration.get("checks") or {}).get("why") or "its checks did not run"
+        raise ArenaError(f"the integrated patch is not verified ({why}): apply it only as an unverified patch, "
+                         "with your explicit word")
     record = record_of(services, project)
     if record is None:
         raise ArenaError("the project's changes are no longer kept")
     written = _store(services).apply(services, record, INTEGRATED)
     project.integration = {**project.integration, "status": APPLIED, "checkpoint": record.checkpoint_id,
-                           "written": written[:MAX_SHOWN]}
+                           "written": written[:MAX_SHOWN], "applied_unverified": not verified}
     return written
 
 

@@ -2,7 +2,7 @@
 What the board, the CLI and the editors show of a project (the JSON of /api/projects/agents...): the tasks grouped by
 state with their role, files, budget used, evidence and the session working on them, the shared budget (with the
 seconds the tasks waited for the model, shown apart: waiting_s), the integrated patch (its conflicts and the clashes
-"Rebase and retry" fixes) and the decisions log. Read only.
+"Rebase and retry" fixes, its integration checks: integration.checks, checks.py) and the decisions log. Read only.
 """
 
 from __future__ import annotations
@@ -60,7 +60,8 @@ def summary_view(store: ProjectStore, project: Project) -> dict[str, Any]:
             "model": project.model, "running": runtime.is_running(project.id), "counts": counts_of(tasks),
             "total": len(tasks), "budget": budget.view(project), "waiting_s": project.spent.waiting,
             "integration": {"status": project.integration.get("status", "none"),
-                            "file_count": project.integration.get("file_count", 0)},
+                            "file_count": project.integration.get("file_count", 0),
+                            "checks": (project.integration.get("checks") or {}).get("state", "")},
             "created_at": project.created_at, "updated_at": project.updated_at}
 
 

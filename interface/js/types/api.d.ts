@@ -166,6 +166,7 @@ export type AdminQuotas = {
 
 export type AgentConfirmBody = {
   confirm?: boolean;
+  unverified?: boolean;
   [key: string]: any;
 };
 

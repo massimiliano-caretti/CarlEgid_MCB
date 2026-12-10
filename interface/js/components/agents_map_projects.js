@@ -11,9 +11,11 @@
  *             Done. Each task: its role, the files it owns, what it used, the session working on it, its evidence
  *             (commands, tests: unfolded on a click) and, when it waits for you, why; Stop on a running worker,
  *             Reopen (with a note for the role) on a blocked, failed or stopped one
- *   patch     the integrated patch: nothing reaches the folder before "Apply…" and its confirmation, which names
- *             the files; Discard throws it away; conflicts are listed, never combined; two tasks that changed the
- *             same file get "Rebase and retry": the later one runs again on top of the earlier one's changes
+ *   patch     the integrated patch (agents_map_patch.js): nothing reaches the folder before "Apply…" and its
+ *             confirmation, which names the files; a patch its integration checks did not verify is "Apply
+ *             unverified…" and its dialog says so; Discard throws it away; conflicts are listed, never combined; two
+ *             tasks that changed the same file get "Rebase and retry": the later one runs again on top of the
+ *             earlier one's changes
  *   log       the last decisions that changed the plan, with who and why
  *   new       a goal, an optional code folder, read-only, start now: the planner splits it when it runs
  * The board's look (one request at a time while it is open) also reads GET /api/projects/agents, and the project of
@@ -22,8 +24,10 @@
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
-import { confirmDialog } from "./dialog.js";
+import { applyPatch, patchView } from "./agents_map_patch.js";
 import { showToast } from "./toast.js";
+
+export { rebaseTargets } from "./agents_map_patch.js";
 
 export const PROJECTS_ROUTE = "/api/projects/agents";
 /** @type {[string, string[]][]} */
@@ -71,12 +75,6 @@ export function budgetParts(budget) {
 export function waitingText(seconds) {
   const waited = Math.round(Number(seconds) || 0);
   return waited ? t("waited {seconds} s for the model (not counted)", { seconds: waited }) : "";
-}
-
-/** The later tasks of the patch's clashes, once each @param {any} patch @returns {string[]} */
-export function rebaseTargets(patch) {
-  const clashes = Array.isArray(patch?.clashes) ? patch.clashes : [];
-  return [...new Set(clashes.map((/** @type {any} */ item) => String(item?.later || "")).filter(Boolean))];
 }
 
 /** @param {string} status */
@@ -242,30 +240,9 @@ export class ProjectsPanel {
         onclick: () => { this.reopening = ""; this.changed(); } })]);
   }
 
-  /** @param {any} detail */
+  /** The integrated patch, its checks and the decision on it (agents_map_patch.js) @param {any} detail */
   patch(detail) {
-    const patch = detail.integration || {};
-    if (!patch.status || patch.status === "none") return null;
-    const files = (patch.files || []).map((file) => el("span.agb-chip.agp-file", { text: file.path }));
-    const lines = {
-      ready: t("{count} file(s) ready: nothing reaches your folder before you apply", { count: patch.file_count || 0 }),
-      conflict: t("Not combined: the tasks' changes conflict"), applied: t("Applied, with a restore point"),
-      discarded: t("Discarded"), error: t("The patch could not be prepared"),
-    };
-    return el(`div.agp-patch.${patch.status}`, { role: "group", "aria-label": t("Integrated patch") }, [
-      el("p.agp-patch-line", { text: lines[patch.status] || patch.status }),
-      files.length ? el("div.agb-chips", {}, files) : null,
-      ...(patch.conflicts || []).map((line) => el("p.agp-why", { text: line })),
-      rebaseTargets(patch).length ? el("div.agb-actions", {}, rebaseTargets(patch).map((later) =>
-        el("button.agm-button.primary", { type: "button", text: t("Rebase and retry {task}", { task: later }),
-          title: t("Run {task} again on top of the other task's changes; the other tasks keep their results",
-            { task: later }),
-          onclick: () => this.act(detail.id, `tasks/${later}/rebase`) }))) : null,
-      patch.status === "ready" ? el("div.agb-actions", {}, [
-        el("button.agm-button.primary", { type: "button", text: t("Apply…"), onclick: () => this.apply(detail) }),
-        el("button.agm-button", { type: "button", text: t("Discard"), onclick: () => this.act(detail.id, "discard") }),
-      ]) : null,
-    ]);
+    return patchView(detail, this);
   }
 
   /** @param {any} detail */
@@ -318,6 +295,7 @@ export class ProjectsPanel {
       const detail = await this.client.request(`${PROJECTS_ROUTE}/${id}/${action}`, { method: "POST", body });
       if (detail?.id) this.details.set(id, detail);
       if (action === "run") showToast(t("The project runs: done tasks are never run again"));
+      if (action === "checks") showToast(t("Checking: the project's tests run on exactly this combination"));
     } catch (error) {
       showToast(String(/** @type {any} */ (error)?.message || error), { error: true });
     }
@@ -325,13 +303,9 @@ export class ProjectsPanel {
     this.changed();
   }
 
-  /** @param {any} detail */
-  async apply(detail) {
-    const files = (detail.integration?.files || []).map((file) => file.path).join(", ");
-    const yes = await confirmDialog(t("Apply the integrated patch"),
-      t("These files will be written into {folder}, with a restore point first: {files}",
-        { folder: detail.folder || "", files }), t("Apply"));
-    if (yes) await this.act(detail.id, "apply", { confirm: true });
+  /** @param {any} detail @param {boolean} [unverified] */
+  async apply(detail, unverified = false) {
+    await applyPatch(detail, this, unverified);
   }
 
   /** @param {any} body */

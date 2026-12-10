@@ -213,6 +213,25 @@ class AgentWorkers:
                          tool_calls=getattr(outcome, "tool_calls", 0),
                          error="" if ok else STATUS_TEXT.get(getattr(outcome, "status", ""), "the role did not run"))
 
+    async def verify_patch(self, project: Project, tasks: list) -> dict:
+        """The integration checks of the project's combined patch (checks.py), run by the tester's machinery (the
+        team's verify: run_tests in the scratch tree, or the project's configured command)."""
+        from engine.agents.delegation.background import detached
+        from engine.agents.projects import checks
+        from engine.agents.specialists.team_mode import TeamRoles
+
+        settings = self.services.settings
+        if not checks.enabled(settings):
+            return checks.set_state(project, checks.UNVERIFIED, "the integration checks are off "
+                                                           "(agent.project_patch_checks: false)")
+        own = detached(self.context, f"{PREFIX}-{project.id[:8]}-checks", [])
+
+        async def tests(worktree: Any, target: str) -> dict | None:
+            return await TeamRoles().verify(own, worktree, "", target)
+
+        return await checks.verify(self.services, project, tasks, tests, context=own,
+                                   baseline=bool(getattr(settings.agent, "project_patch_baseline", False)))
+
     async def _tests(self, own: Any, worktree: Any) -> list[Evidence]:
         from engine.agents.specialists.team_mode import TeamRoles
 

@@ -710,6 +710,11 @@
       "default": false,
       "title": "Confirm",
       "type": "boolean"
+     },
+     "unverified": {
+      "default": false,
+      "title": "Unverified",
+      "type": "boolean"
      }
     },
     "title": "AgentConfirmBody",
@@ -61928,6 +61933,48 @@
      }
     },
     "summary": "Apply Patch",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/checks": {
+   "post": {
+    "operationId": "check_patch_api_projects_agents__project_id__checks_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Check Patch",
     "tags": [
      "agent projects"
     ]
