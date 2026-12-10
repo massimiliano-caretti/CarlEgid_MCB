@@ -356,3 +356,39 @@ def test_chat_runner_turns_keep_the_last_chat_warm(services, monkeypatch):
     # Tracking adds nothing to the requests
     assert sent and all(set(body) <= {"model", "messages", "stream", "keep_alive", "options", "tools", "think"}
                         for body in sent)
+
+
+class FakeServer:
+    def __init__(self, model: str, alive: bool = True, context: int = 16384):
+        self.model, self.alive, self.context = model, alive, context
+
+
+class FakeLlamaBackend:
+    """Only what own_server_entry reads of the llamacpp backend."""
+
+    def __init__(self, server, idle: float = 600, last_used: float = 0.0, active: int = 0, held: bool = False):
+        self._server, self._active, self.held, self._last_used = server, active, held, last_used
+        self._settings = type("S", (), {"idle_timeout_s": idle})()
+
+    def served_name(self, model: str) -> str:
+        return "inkling-2-mini" if model == "inkling-2-mini-base" else model
+
+
+def test_a_model_on_carlegids_llama_server_is_loaded_with_its_idle_countdown():
+    """/api/ps does not list CarlEgid's own llama-server: the clock asked only Ollama and always read "unloaded"."""
+    ollama = FakeOllama(running=[])
+    ollama.dispatch = FakeLlamaBackend(FakeServer("inkling-2-mini"), idle=600, last_used=NOW.timestamp() - 100)
+    on = state(ollama, "c1", "inkling-2-mini-base")
+    assert on["loaded"] is True and on["seconds_left"] == 500.0 and on["kept"] is False
+    assert on["reason"] != "unloaded" and ollama.ps_calls == 0
+
+    ollama.dispatch = FakeLlamaBackend(FakeServer("inkling-2-mini"), idle=600, last_used=NOW.timestamp() - 10, active=1)
+    assert state(ollama, "c1", "inkling-2-mini-base")["seconds_left"] == 600.0      # in use: the timer restarts after
+    ollama.dispatch = FakeLlamaBackend(FakeServer("inkling-2-mini"), idle=0)
+    kept = state(ollama, "c1", "inkling-2-mini-base")
+    assert kept["kept"] is True and kept["seconds_left"] is None
+
+    # stopped, dead or serving another model: Ollama's /api/ps decides
+    for server in (None, FakeServer("inkling-2-mini", alive=False), FakeServer("qwen3.6-35b-a3b")):
+        ollama.dispatch = FakeLlamaBackend(server)
+        assert state(ollama, "c1", "inkling-2-mini-base")["loaded"] is False

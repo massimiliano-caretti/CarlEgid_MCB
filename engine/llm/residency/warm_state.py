@@ -19,7 +19,9 @@ the model is still loaded. With Ollama serving several requests in parallel (OLL
 keep a cache slot anyway: the tracker stays conservative and calls it cold.
 
 `chat_state()` answers from /api/ps (reused for a couple of seconds by OllamaClient.loaded_models) and the
-tracker: it never sends a request to a model, so it never loads one.
+tracker: it never sends a request to a model, so it never loads one. A model on CarlEgid's own llama-server
+(llamacpp backend, `ollama.dispatch`) is not listed by /api/ps: its state comes from the server itself
+(`own_server_entry`), its countdown from the server's idle stop (llamacpp.idle_timeout_s).
 """
 
 from __future__ import annotations
@@ -175,6 +177,35 @@ def _seconds_left(expires_at: Any, now: float) -> float | None:
     return moment.timestamp() - now
 
 
+def own_server_entry(ollama: Any, model: str, now: float) -> dict[str, Any] | None:
+    """
+    CarlEgid's own llama-server when it holds `model` (alive, serving it or its local alias): an /api/ps-like entry
+    {name, context_length, seconds_left | kept}. None when it does not hold it (then Ollama's /api/ps decides).
+    The countdown is the server's idle stop: idle_timeout_s after its last use, full while a request or a turn holds it.
+    """
+    backend = getattr(ollama, "dispatch", None)
+    server = getattr(backend, "_server", None)
+    if server is None or not getattr(server, "alive", False):
+        return None
+    served = getattr(backend, "served_name", None)
+    names = {model, served(model) if callable(served) else model}
+    if getattr(server, "model", None) not in names:
+        return None
+    entry: dict[str, Any] = {"name": model, "context_length": int(getattr(server, "context", 0) or 0)}
+    try:
+        idle = float(getattr(getattr(backend, "_settings", None), "idle_timeout_s", 600) or 0)
+    except (TypeError, ValueError):
+        idle = 600.0
+    if idle <= 0:
+        entry["kept"] = True                           # 0 = never stopped for inactivity
+    elif getattr(backend, "_active", 0) or getattr(backend, "held", False):
+        entry["seconds_left"] = idle                   # in use: the idle timer restarts when it ends
+    else:
+        last = float(getattr(backend, "_last_used", 0) or 0) or now
+        entry["seconds_left"] = max(0.0, last + idle - now)
+    return entry
+
+
 def _same_model(entry: dict, model: str) -> bool:
     names = {entry.get("name"), entry.get("model")}
     return model in names or (":" not in model and f"{model}:latest" in names)
@@ -186,7 +217,7 @@ async def chat_state(ollama, conversation_id: str, model: str | None, *, estimat
     The memory clock of a chat: {model, loaded, seconds_left, kept, warm, reason, reload_tokens, context}.
 
       model          the chat's model (the one of its last main step when known, else `model`)
-      loaded         True / False, None when Ollama could not be asked
+      loaded         True / False, None when Ollama could not be asked (CarlEgid's llama-server is asked first)
       seconds_left   until Ollama unloads it (None when not loaded, unknown or kept forever: kept = True)
       warm           the conversation is in the model's cache (a fast reply)
       reason         why it is cold: "unloaded", "other" (another request used the cache since) or "unknown"
@@ -201,7 +232,14 @@ async def chat_state(ollama, conversation_id: str, model: str | None, *, estimat
     window = last.window if last else 0            # the loaded model's context when /api/ps tells it
     seconds_left: float | None = None
     kept = False
-    if model:
+    own = own_server_entry(ollama, model, now) if model else None
+    if own is not None:                                # on CarlEgid's llama-server: /api/ps does not list it
+        loaded, window = True, loaded_window(own, last.window if last else 0)
+        if own.get("kept"):
+            kept = True
+        else:
+            seconds_left = max(0.0, round(float(own["seconds_left"]), 1))
+    elif model:
         try:
             running = await ollama.loaded_models()
         except Exception:                              # Ollama busy / unreachable: the countdown is unknown
