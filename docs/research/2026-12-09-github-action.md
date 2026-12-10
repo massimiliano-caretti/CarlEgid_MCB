@@ -59,7 +59,8 @@ with `read_file` in `allowed-tools`.
 
 ## Still to do (owner's word)
 
-- **A version tag** (for example `v1`) so workflows can pin `@v1` instead of `@main`. Pushing a tag to GitHub is the
-  owner's to decide.
+- **A version tag** `v1`: approved by the owner on 2026-12-10; the examples and the READMEs pin `@v1`, and the tag
+  goes on the release that carries this change.
 - **No Marketplace listing**, per the owner's answer of 2026-12-09. A listing would also need a public repository.
-- **Re-running both steps from a folder without a hidden part**, to see exit code 0.
+- **Re-running both steps from a folder without a hidden part**, to see exit code 0. Approved on 2026-12-10; it runs when the owner
+  says so, inside his 5-hour budget for all the trials.

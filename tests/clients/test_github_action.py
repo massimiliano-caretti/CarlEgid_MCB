@@ -88,7 +88,7 @@ def test_every_example_gives_the_action_only_its_inputs(example):
     inputs = set(yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))["inputs"])
     workflow = yaml.safe_load(example.read_text(encoding="utf-8"))
     uses = [step for job in workflow["jobs"].values() for step in job["steps"]
-            if str(step.get("uses", "")).endswith("integrations/github-action@main")]
+            if str(step.get("uses", "")).endswith("integrations/github-action@v1")]
     assert uses and all(set(step["with"]) <= inputs and step["with"].get("permission-mode") != "full" for step in uses)
     assert all(step["uses"].startswith("OWNER/CarlEgid_MCB/") for step in uses)       # this repository's name
 

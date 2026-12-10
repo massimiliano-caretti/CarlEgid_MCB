@@ -40,7 +40,7 @@ jobs:
       - name: CarlEgid works on the issue
         id: fix
         # In the CarlEgid repository itself: uses: ./integrations/github-action
-        uses: OWNER/CarlEgid_MCB/integrations/github-action@main
+        uses: OWNER/CarlEgid_MCB/integrations/github-action@v1
         with:
           engine-url: https://127.0.0.1:8780
           token: ${{ secrets.CARLEGID_TOKEN }}

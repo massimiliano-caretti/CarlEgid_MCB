@@ -55,7 +55,7 @@ No cloud service is involved; the model runs where CarlEgid runs.
 ## In one line
 
 ```yaml
-- uses: OWNER/CarlEgid_MCB/integrations/github-action@main   # OWNER: your GitHub account
+- uses: OWNER/CarlEgid_MCB/integrations/github-action@v1   # OWNER: your GitHub account
   with: { engine-url: "https://127.0.0.1:8780", token: "${{ secrets.CARLEGID_TOKEN }}", prompt: "Summarise this repository" }
 ```
 
@@ -64,6 +64,9 @@ repository, Settings > Actions > General > Access > "Accessible from repositorie
 downloads this repository at the given ref on your runner (`integrations/cli` comes with it). Inside this repository
 itself, `uses: ./integrations/github-action` is enough.
 
+`@v1` is the version tag: it moves only to a release whose inputs and outputs stay the same as above, so a workflow
+pinned to it does not break; a change that breaks them gets `@v2`. `@main` follows every update.
+
 ## Example: review a pull request
 
 [examples/review-pr.yml](examples/review-pr.yml): the diff of the pull request goes to CarlEgid in plan mode with read
@@ -71,7 +74,7 @@ tools only; the next step posts `result` as a comment with `gh pr comment` and t
 never pushes, commits or comments by itself: what happens to the answer is always a step of your workflow.
 
 ```yaml
-- uses: OWNER/CarlEgid_MCB/integrations/github-action@main  # ./integrations/github-action inside this repository
+- uses: OWNER/CarlEgid_MCB/integrations/github-action@v1  # ./integrations/github-action inside this repository
   id: carlegid
   with:
     engine-url: https://127.0.0.1:8780
