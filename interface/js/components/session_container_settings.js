@@ -2,7 +2,8 @@
 /**
  * Settings > Programming: the session container (PC-3.1, GET /api/system/session-container, owner only).
  *
- *  renderProgrammingSections(body, client)       the cloud step (cloud_step_settings.js), then this section;
+ *  renderProgrammingSections(body, client)       the cloud step (cloud_step_settings.js), this section, then the
+ *                                                remote workspaces' sandbox (remote_isolation_settings.js);
  *                                                returns `body` (settings_panel.js adds the language servers to it)
  *  renderSessionContainerSettings(body, client)  the state first, in plain words (on and ready, or off, or why the
  *                                                commands stay in bubblewrap), then the container runtime found, each
@@ -16,6 +17,7 @@
 import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { renderCloudStepSettings } from "./cloud_step_settings.js";
+import { renderRemoteIsolationSettings } from "./remote_isolation_settings.js";
 
 const INTRO = [
   mark("With Podman or Docker, a coding session's commands run in one container kept for the whole session."),
@@ -125,5 +127,6 @@ export function renderSessionContainerSettings(body, client) {
 
 /** The owner's sections of Settings > Programming. @param {HTMLElement} body @param {any} client */
 export function renderProgrammingSections(body, client) {
-  return renderSessionContainerSettings(renderCloudStepSettings(body, client), client);
+  const sections = renderSessionContainerSettings(renderCloudStepSettings(body, client), client);
+  return renderRemoteIsolationSettings(sections, client);          // the remote workspaces' sandbox (PC-3.3)
 }

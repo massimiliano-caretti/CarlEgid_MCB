@@ -35,6 +35,32 @@ restore point.
 Benchmarks: `python scripts/bench/run_coding_bench.py` (results are local; none is claimed yet). Code:
 `engine/coding/`, `engine/tools/code/`, `engine/sandbox/`.
 
+### Working on another computer (SSH)
+
+A chat can work on a folder of another computer you reach over SSH: the interface and the model stay here, the
+files and the commands are there. Allow the host first in `remote_workspace.hosts` (an `~/.ssh/config` name or
+`user@host`); its key is always checked, and a host seen for the first time shows its fingerprint until you accept
+exactly that one.
+
+- In the browser: Code project > Remote folder (SSH), pick the host and type the folder.
+- In the terminal: `carlegid chat --remote build-box:/home/me/project`, or `/remote build-box:/home/me/project` in a
+  chat (`/remote off` comes back to this computer). `ask` and `run` take `--remote` too.
+- In Zed and the other ACP editors: `carlegid acp --remote build-box:/home/me/project`.
+- A name you use often: `remote_workspace.folders: {build: "build-box:/home/me/project"}`, then `--remote build`.
+
+The file tools, `run_shell`, `run_tests` and `shell_session` act on that folder, under the chat's permission rules
+(`remote_workspace.command_approval`). Commands run in the sandbox the other computer has, chosen like this one's
+(`agent.sandbox*`): bubblewrap, then firejail, then Podman or Docker with the sandbox image already there. Only the
+project folder is writable, the rest of the system read-only, your home hidden, the network off unless a command asks
+for it and you agree. If none of these is there, the commands run without isolation (the secret variables removed),
+and the tool card and Settings > Programming > Remote workspaces say so; with the sandbox set to containers, or with
+the WEB button red and nothing that can cut the network, they are refused instead. CarlEgid never installs anything
+on the other computer.
+
+`shell_session` can also start long commands there in the background (a development server, a watcher), read their
+output, list and stop them. They stop when you stop them, when the chat is deleted or moved, or when CarlEgid
+stops; their output is kept in `~/.cache/carlegid/remote-jobs/` on the other computer only while they are listed.
+
 ## Documents (RAG)
 
 ```bash

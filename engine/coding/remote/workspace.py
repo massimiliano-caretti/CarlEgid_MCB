@@ -29,6 +29,9 @@ CWD_MARK = "__carlegid_cwd__"
 SKIPPED_FOLDERS = (".git", "node_modules", "__pycache__", ".venv", "venv", ".tox", ".mypy_cache", ".pytest_cache",
                    "dist", "build", "target")
 MAX_LISTED, MAX_FOUND, MAX_GREP_LINES = 200, 200, 400
+# Inside the sandbox: `sh -c LAUNCH carlegid <command> <folder>` goes to the folder and runs the line in bash (or sh)
+LAUNCH = ('cd -- "$2" 2>/dev/null; if command -v bash >/dev/null 2>&1; then exec bash -c "$1"; '
+          'else exec sh -c "$1"; fi')
 
 GUARD = r"""
 R=$(cd -- {root} 2>/dev/null && pwd -P) || {{ echo '__carlegid:noroot' >&2; exit 96; }}
@@ -204,14 +207,16 @@ class RemoteWorkspace:
 
     # ------------------------------------------------------------------ commands
 
-    async def run(self, command: str, cwd: str, timeout: float) -> tuple[RemoteResult, str]:
-        """Runs a command line in a folder of the workspace: (result, the folder it ended in, inside the root)."""
+    async def run(self, command: str, cwd: str, timeout: float, prefix: str | None = None) -> tuple[RemoteResult, str]:
+        """Runs a command line in a folder of the workspace: (result, the folder it ended in, inside the root).
+        prefix: the remote sandbox's lines that fill "$@" (isolation.py); None = run as it is."""
         q = shlex.quote(cwd)
         wrapped = command + f"\n__s=$?; printf '\\n{CWD_MARK}%s\\n' \"$(pwd -P)\" >&2; exit $__s"
-        result = await self._run(
-            f"p=$(inside {q}) || exit 97\ncd -- \"$p\" || exit 97\n"
-            f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(wrapped)}; "
-            f"else exec sh -c {shlex.quote(wrapped)}; fi", timeout=timeout, command=True)
+        start = (f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(wrapped)}; "
+                 f"else exec sh -c {shlex.quote(wrapped)}; fi") if prefix is None else \
+            f"{prefix}\nexec \"$@\" sh -c {shlex.quote(LAUNCH)} carlegid {shlex.quote(wrapped)} \"$p\""
+        result = await self._run(f"p=$(inside {q}) || exit 97\ncd -- \"$p\" || exit 97\n{start}", timeout=timeout,
+                                 command=True)
         error, _, tail = result.stderr.decode("utf-8", errors="replace").rpartition(CWD_MARK)
         ended = tail.strip() if tail.strip().startswith("/") else ""
         result.stderr = (error if ended else result.stderr.decode("utf-8", "replace")).rstrip("\n").encode("utf-8")

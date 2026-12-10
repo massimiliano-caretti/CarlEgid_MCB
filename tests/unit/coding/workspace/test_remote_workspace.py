@@ -81,7 +81,7 @@ def test_bind_stores_the_resolved_folder_and_closes_the_local_project(remote, tm
     assert workspace.root == str(remote.root) and workspace.transport is remote.made["build"]
     assert binding.workspace_for(remote.services, conversation) is workspace            # kept between turns
     assert binding.workspace_for(remote.services, conversation, restricted=True) is None
-    assert binding.unbind(remote.services, conversation)["url"] == ""
+    assert asyncio.run(binding.unbind(remote.services, conversation))["url"] == ""
     assert binding.workspace_for(remote.services, remote.services.conversations.get_conversation(bound["id"])) is None
 
 
@@ -295,7 +295,9 @@ def test_remote_commands_follow_the_rules_by_default_and_always_ask_with_always(
     first = _call(remote, "shell_session", context, action="run", command="cd pkg")
     assert first.ok and "folder: pkg" in first.output
     assert "calc.py" in _call(remote, "shell_session", context, action="run", command="ls").output
-    assert not _call(remote, "shell_session", context, action="start", command="sleep 9", name="x").ok
+    started = _call(remote, "shell_session", context, action="start", command="sleep 9", name="x")
+    assert started.ok and "'x'" in started.output                       # background processes work remotely too
+    assert _call(remote, "shell_session", context, action="stop", name="x").ok
 
 
 def test_a_remote_delete_always_asks_the_explicit_confirmation(remote, monkeypatch):

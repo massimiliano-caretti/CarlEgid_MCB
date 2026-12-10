@@ -14,12 +14,13 @@ import posixpath
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from engine.core.i18n import msg
 
 HOST_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}$")
 USER_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
+SCP_FORM = re.compile(r"^(?:(?P<user>[^@\s/:]+)@)?(?P<host>[^@\s/:]+):(?P<path>/.*)$")
 
 
 class RemoteAddressError(ValueError):
@@ -69,6 +70,23 @@ def parse(url: str) -> RemoteAddress:
     if not root.startswith("/") or root == "/" or "\x00" in root or "\n" in root:
         raise RemoteAddressError(msg("The remote folder must be an absolute path below / (e.g. ssh://me@host/home/me/project)"))
     return RemoteAddress(host=host, root=root, user=user, port=port)
+
+
+def expand(text: str, folders: dict | None = None) -> str:
+    """The ssh:// address of what a user may type: ssh://user@host/path, [user@]host:/path, or a name of
+    remote_workspace.folders (the terminal chat's and ACP's --remote); RemoteAddressError otherwise."""
+    value = (text or "").strip()
+    named = (folders or {}).get(value)
+    if isinstance(named, str) and named.strip() and named.strip() != value:
+        value = named.strip()
+    if value.startswith("ssh://"):
+        return value
+    match = SCP_FORM.match(value)
+    if not match:
+        raise RemoteAddressError(msg("Not a remote folder: write host:/path, ssh://user@host/path or a name of "
+                                     "remote_workspace.folders"))
+    user = f"{match['user']}@" if match["user"] else ""
+    return f"ssh://{user}{match['host']}{quote(match['path'], safe='/')}"
 
 
 # --------------------------------------------------------------------------- #

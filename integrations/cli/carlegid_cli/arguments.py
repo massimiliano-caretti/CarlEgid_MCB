@@ -82,6 +82,8 @@ def build_parser() -> argparse.ArgumentParser:
                               description="Runs CarlEgid as an ACP agent: the editor starts `carlegid acp` and talks "
                                           "JSON-RPC on stdin/stdout. Permission requests are answered in the editor.")
     acp.add_argument("--engine", metavar="URL", help="engine address (default: from config/settings.yaml)")
+    from carlegid_cli.remote_folder import add_arguments as add_remote_arguments
+    add_remote_arguments(acp)                      # every new session on a folder of another computer (PC-3.3)
     mcp = commands.add_parser("mcp-serve",
                               help="MCP server (stdio, or --http): a subset of CarlEgid's tools for MCP clients",
                               description="Offers CarlEgid's tools (integrations.mcp_serve in settings.yaml; default a "

@@ -7,8 +7,9 @@ chats only, the engine's busy checks), like the web interface and VS Code.
                             the chat id, as for session/new) is replayed into the editor as session/update
                             notifications, user_message_chunk / agent_message_chunk one per stored message in order,
                             BEFORE the answer, as the protocol requires. A chat without a code folder gets cwd as its
-                            folder; a chat that has one keeps it. An unknown chat, or another user's, is the engine's
-                            404: an error, nothing replayed.
+                            folder; a chat that has one keeps it; with --remote (or _meta.carlegid.remote) the chat
+                            is bound to that remote folder instead, and a chat bound to one keeps it. An unknown
+                            chat, or another user's, is the engine's 404: an error, nothing replayed.
   available_commands_update after the answer to session/new and session/load: the file commands, skills and workflows of
                             the chat's folder and of the owner (GET /api/conversations/{id}/commands) and /compact. The
                             editor sends "/<name> [arguments]" as the prompt's text and the engine resolves it (its
@@ -27,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from carlegid_cli import remote_folder
 from carlegid_cli.client import EngineError
 
 COMPACT = {"name": "compact", "description": "Summarise the conversation now (the messages stay in the history)"}
@@ -56,11 +58,15 @@ def load_session(server: Any, params: dict) -> AfterReply:
     if params.get("mcpServers"):
         server.log("the client's MCP servers are not attached: CarlEgid uses its own connectors")
     conversation = server.client.get_conversation(session_id)       # 404: not this user's chat
-    folder = Path(cwd)
-    if folder.is_dir() and not conversation.get("code_folder"):
+    folder, remote = Path(cwd), remote_folder.acp_target(server, params)
+    bound = (conversation.get("remote_workspace") or {}).get("url", "") if isinstance(
+        conversation.get("remote_workspace"), dict) else ""
+    if remote:                                   # --remote / _meta: bound (or moved) there
+        bound = remote_folder.acp_bind(server, session_id, remote)
+    elif folder.is_dir() and not conversation.get("code_folder") and not bound:
         server.client.set_code_folder(session_id, str(folder.resolve()))
     session = server.sessions.get(session_id) or Session(session_id, cwd)
-    session.cwd = cwd
+    session.cwd, session.remote = cwd, bound
     server.sessions[session_id] = session
     for message in conversation.get("messages") or []:
         kind, text = REPLAYED_ROLES.get(str(message.get("role"))), str(message.get("content") or "")

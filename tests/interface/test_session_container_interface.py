@@ -161,8 +161,9 @@ def test_settings_say_the_state_first_then_each_projects_image():
     assert out["off"] == "🛡Off: every command runs in bubblewrap."
     assert out["noRuntime"][0].endswith("neither Podman nor Docker is installed: commands run in bubblewrap.")
     assert out["noRuntime"][1] == "Container runtimenone found: install Podman (preferred, rootless) or Docker"
-    assert out["asked"] == ["/api/system/cloud-step", "/api/system/session-container"]
-    assert out["titles"] == ["Cloud step", "Session container"]
+    # PC-3.3: the remote workspaces' sandbox follows (remote_isolation_settings.js)
+    assert out["asked"] == ["/api/system/cloud-step", "/api/system/session-container", "/api/remote/hosts"]
+    assert out["titles"] == ["Cloud step", "Session container", "Remote workspaces (SSH)"]
 
 
 @needs_node

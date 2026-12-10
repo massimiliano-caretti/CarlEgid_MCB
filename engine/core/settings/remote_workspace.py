@@ -26,3 +26,6 @@ class RemoteWorkspaceSettings:
     # asks, as before. A line that deletes or overwrites files always asks the explicit confirmation
     command_approval: str = "rules"
     snapshot_points: int = 30                  # restore points kept per chat (data/checkpoints/<chat>/remote/)
+    # Named remote folders, name -> ssh://user@host/path or [user@]host:/path: `carlegid chat --remote NAME` and
+    # `carlegid acp --remote NAME` (PC-3.3). A name never allows a host: it must be in `hosts` too
+    folders: dict[str, str] = field(default_factory=dict)

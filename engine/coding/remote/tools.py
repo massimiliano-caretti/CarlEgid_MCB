@@ -7,7 +7,7 @@ annotations: the model sees exactly the tools of before, so the prompt and the s
 run() acting on the remote folder (file_tools.py, command_tools.py). Nothing changes in a chat without a binding.
 
 The permission path of the loop is unchanged; a RemoteTool declares what it needs:
-  - always_confirm: the remote undo always; a remote command (run_shell, run_tests, shell_session run) only with
+  - always_confirm: the remote undo always; a remote command (run_shell, run_tests, shell_session run / start) only with
     remote_workspace.command_approval "always" (then no allow rule, "always allow", full access, preset or guardian
     approves it: engine/agents/loop/rule_check.py). With "rules" (the default, owner 2026-12-10, PC-3.3) it goes
     through the chat's permission rules like the same local command;
@@ -48,7 +48,8 @@ def always_asks(workspace: Any) -> bool:
 
 
 def _runs_command(name: str, arguments: dict) -> bool:
-    return name in ("run_shell", "run_tests") or (name == "shell_session" and arguments.get("action") == "run")
+    return name in ("run_shell", "run_tests") or (name == "shell_session"
+                                                   and arguments.get("action") in ("run", "start"))
 
 
 class RemoteTool(Tool):

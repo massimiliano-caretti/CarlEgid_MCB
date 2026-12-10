@@ -51,9 +51,10 @@ class LocalShellTransport:
         self.opened = False
 
 
-def install(monkeypatch, settings, tmp_path, hosts=("max@build", "max@other"), keys=None):
-    """Remote workspaces on with the fake transport; returns the dict of the transports made (by host)."""
-    from engine.coding.remote import binding, transport
+def install(monkeypatch, settings, tmp_path, hosts=("max@build", "max@other"), keys=None, tools=None):
+    """Remote workspaces on with the fake transport; returns the dict of the transports made (by host). The remote
+    host's sandbox programs are `tools` (an isolation.HostTools; default: none found), never this computer's."""
+    from engine.coding.remote import binding, isolation, transport
 
     made: dict[str, LocalShellTransport] = {}
 
@@ -65,6 +66,15 @@ def install(monkeypatch, settings, tmp_path, hosts=("max@build", "max@other"), k
     pool.factory = factory
     monkeypatch.setattr(transport, "_POOL", pool)
     monkeypatch.setattr(binding, "_WORKSPACES", {})
+    monkeypatch.setattr(isolation, "_CACHE", isolation._Cache())
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "remote_cache"))     # the background processes' folder
+    found = tools if tools is not None else isolation.HostTools(checked_at=1.0)
+
+    async def host_tools(transport, address, agent, refresh=False):
+        isolation._CACHE.tools[(*isolation._key(address), isolation.image_of(agent))] = found     # as a real probe
+        return found
+
+    monkeypatch.setattr(isolation, "host_tools", host_tools)
     settings.remote_workspace.hosts = list(hosts)
     known = tmp_path / "user_known_hosts"
     known.write_text("", encoding="utf-8")

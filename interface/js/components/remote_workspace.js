@@ -4,12 +4,14 @@
  *   - binds the chat to a folder of an allowed host (the selector lists remote_workspace.hosts), or moves it to
  *     another one (the handoff: history kept, a note in the chat)
  *   - an unknown host shows its key's fingerprint: bound only after the owner accepts exactly that key
+ *   - what runs its commands there: the remote sandbox found on the host (remote_isolation_settings.js)
  */
 
 import { t } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
 import { el } from "../utils/dom.js";
 import { confirmDialog } from "./dialog.js";
+import { isolationText } from "./remote_isolation_settings.js";
 import { showToast } from "./toast.js";
 
 // The engine calls of the remote folder (only this section uses them: engine/api/routes/chat/remote_workspace.py)
@@ -44,6 +46,11 @@ export async function renderRemoteWorkspace(client, section, ensureConversation,
   const current = state.url
     ? el("p", { text: t("This chat works on {url}: its file tools and commands run there, under this chat's permission rules.", { url: state.url }) })
     : el("p.muted", { text: t("This chat works on this computer.") });
+  if (state.url && state.isolation) {
+    const sandbox = isolationText(state.isolation);
+    current.append(el("br"), el("span", { "aria-hidden": "true", text: `${sandbox.icon} ` }),
+      el("span.muted", { text: sandbox.text }));
+  }
   if (!allowed.length) {
     section.replaceChildren(current, el("p.muted", { text: t("No SSH host allowed yet: add one to remote_workspace.hosts in the settings.") }));
     return;

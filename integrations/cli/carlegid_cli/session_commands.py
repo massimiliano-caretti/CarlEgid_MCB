@@ -17,6 +17,8 @@ engine's; nothing here decides a permission.
                          before it after "yes" (POST .../checkpoints/{point}/restore)
   /compact               POST .../compact: the conversation summarised now (the messages stay in the history)
   /tasks [stop <id>]     the chat's background tasks (GET /api/chat/{id}/background-tasks) and their state
+  /remote [TARGET|off]   the chat on a folder of another computer over SSH (--remote before the first turn):
+                         carlegid_cli/remote_folder.py
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from __future__ import annotations
 import argparse
 from typing import Any, Callable
 
+from carlegid_cli import remote_folder
 from carlegid_cli.client import EngineError
 from carlegid_cli.render import BOLD, GREEN, RED, YELLOW, terminal_safe
 
@@ -42,12 +45,13 @@ HELP = """Commands:
   /rewind [point]        the restore points of the file changes; with a point, undo the files from there
   /compact               summarise the conversation now (the messages stay in the history)
   /tasks [stop <id>]     the background tasks of this chat
+  /remote [target|off]   work on a folder of another computer (host:/path) over SSH, or on this one again
   /help                  this help
   /quit                  exit (also Ctrl+D)
 Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
 Ctrl+C interrupts the current answer."""
 
-NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks")
+NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote")
 YES = {"y", "yes", "s", "si", "sì"}
 MAX_LISTED = 12                       # files and entries printed in one list (the rest counted)
 STATE_MARKS = {"running": ("●", "*"), "exited": ("✓", "+"), "failed": ("✗", "x"), "stopped": ("■", "-")}
@@ -62,6 +66,7 @@ def add_arguments(common: argparse.ArgumentParser) -> None:
                         help="with --resume / --chat / --continue: continue in a fork of that chat (it stays as it is)")
     common.add_argument("--worktree", action="store_true",
                         help="the chat works in an isolated git worktree of its code folder (--project PATH or --cwd)")
+    remote_folder.add_arguments(common)            # --remote, --accept-host-key (PC-3.3)
 
 
 def prepare(session: Any, args: argparse.Namespace) -> bool:
@@ -75,6 +80,7 @@ def prepare(session: Any, args: argparse.Namespace) -> bool:
                 return False
         if getattr(args, "worktree", False):
             start_worktree(session)
+        remote_folder.prepare(session, args, input if session.options.prompter is not None else None)
     except EngineError as exc:
         session.error(exc.detail)
         return False
@@ -124,6 +130,11 @@ class SessionCommands:
             self.compact()
         elif name == "tasks":
             self.tasks(argument)
+        elif name == "remote":
+            try:
+                remote_folder.command(session, argument, self.ask)
+            except EngineError as exc:
+                session.error(exc.detail)
 
     def confirm(self, question: str) -> bool:
         try:

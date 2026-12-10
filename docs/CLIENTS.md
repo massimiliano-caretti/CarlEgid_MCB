@@ -565,6 +565,7 @@ UI, like `claude -p`. `ask`, `run` and `chat` take these flags (carlegid_cli/hea
 | `--continue` / `-c`, `--resume ID` / `--chat ID` | continue the last CLI chat / the chat ID |
 | `--fork-session` | with `--continue`, `--resume` or `--chat`: the turn goes into a fork of that chat made at its last message; the original stays as it is |
 | `--worktree` | the chat works in an isolated git worktree of its code folder (`--project PATH` or `--cwd`) from its first turn; the end of the run prints the branch, the changed files and how to merge or discard them |
+| `--remote TARGET` | the chat works on a folder of another computer over SSH from its first turn: `host:/path`, `user@host:/path`, `ssh://user@host/path` or a name of `remote_workspace.folders`; the host must be in `remote_workspace.hosts`. A host seen for the first time shows its key's fingerprint: the terminal chat asks, the other commands need `--accept-host-key SHA256:...` (never `--yes`). [The manual](manual/capabilities.md#working-on-another-computer-ssh) |
 | `--output-format text\|json\|stream-json` | `text` (default); `json`: one object at the end (`type: "result"`, `result`, `conversation_id`, `exit_code`, `is_error`, `denied`, `interrupted`, `error`, `stats`); `stream-json`: every SSE event of the turn as one JSON line (as `--json`) |
 | `--output-schema FILE`, `--image FILE`, `--yes` | the final answer as JSON following a schema; an attachment; every plain dialog approved |
 
@@ -606,6 +607,7 @@ only, nothing while an answer is running, and what writes asks you to type `yes`
 | `/rewind [point]` | the restore points of the file changes, newest first; with a point, its files go back to before it after `yes` (the later turns' changes too) |
 | `/compact` | the conversation summarised now; the messages stay in the history |
 | `/tasks [stop <id>]` | the chat's background tasks (running, exited, failed, stopped) and their output file; stop one |
+| `/remote [TARGET\|off]` | where the chat works and the sandbox there; with a target the chat moves to that remote folder (an unknown host's fingerprint is asked), `off` brings it back to this computer |
 | `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
 ### Many tasks at once (`carlegid batch`)
@@ -687,6 +689,11 @@ that has its own keeps it; another user's chat is refused). After a new or reope
 lists the file commands, skills and workflows of the project and yours (`available_commands_update`): choosing one
 sends `/<name> [arguments]` and the engine resolves it as in the web composer. `/compact` is there too: it summarises
 the conversation without a turn of the model.
+
+A folder of another computer: `carlegid acp --remote host:/path` (add `--accept-host-key SHA256:...` once for a host
+seen the first time) binds every new or reopened session to that remote folder instead of the editor's one; an editor
+can also choose per session with `"_meta": {"carlegid": {"remote": "host:/path"}}` in `session/new` /
+`session/load`. The tool calls then carry no editor locations (the paths are on the other computer).
 
 Zed (`~/.config/zed/settings.json`):
 

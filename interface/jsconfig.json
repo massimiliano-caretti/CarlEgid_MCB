@@ -166,6 +166,7 @@
     "js/components/metrics_page.js",
     "js/components/cloud_badge.js",
     "js/components/cloud_step_settings.js",
+    "js/components/remote_isolation_settings.js",
     "js/components/sandbox_badge.js",
     "js/components/session_container_settings.js",
     "js/components/metrics_containers.js",

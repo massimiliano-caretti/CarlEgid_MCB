@@ -12,6 +12,8 @@ protocol messages; diagnostics go to stderr. Implemented directly (standard libr
                           when cwd lies in the folder of a CarlEgid project, the chat belongs to that project.
                           The sessionId IS the chat id (it appears in CarlEgid's history). Client MCP servers are not
                           attached: CarlEgid's own connectors and permission policies apply.
+                          `carlegid acp --remote TARGET` (or params._meta.carlegid.remote): the chat works on that
+                          folder of another computer over SSH instead (carlegid_cli/remote_folder.py)
     session/load          {sessionId, cwd, mcpServers} -> {modes}: an existing chat replayed into the editor, then
                           the "/" commands announced (carlegid_cli/acp_sessions.py, which also answers /compact);
                           after both session/new and session/load the engine is asked to pre-warm the chat's model
@@ -49,7 +51,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-from carlegid_cli import __version__, acp_sessions
+from carlegid_cli import __version__, acp_sessions, remote_folder
 from carlegid_cli.client import EngineClient, EngineError
 
 PROTOCOL_VERSION = 1
@@ -179,6 +181,7 @@ class Session:
     session_id: str                       # = the CarlEgid chat id
     cwd: str
     mode: str = "agent"
+    remote: str = ""                      # ssh://... when the chat works on a remote folder (no editor locations)
     cancelled: bool = False
     running: bool = False
     streamed: bool = False                # this prompt's answer arrived as tokens
@@ -209,6 +212,7 @@ class AcpServer:
         self._pending: dict[int, PendingRequest] = {}
         self.sessions: dict[str, Session] = {}
         self.permission_timeout = permission_timeout
+        self.remote, self.accept_host_key = "", ""   # carlegid acp --remote / --accept-host-key
         self.initialized = False
         self._threads: list[threading.Thread] = []
         self._state_lock = threading.Lock()          # session.running: checked and set by one worker at a time
@@ -416,10 +420,12 @@ class AcpServer:
             raise RpcError(INVALID_PARAMS, "cwd must be an absolute path")
         if params.get("mcpServers"):
             self.log("the client's MCP servers are not attached: CarlEgid uses its own connectors")
-        folder = Path(cwd)
-        conversation = self.client.create_conversation(project_id=self._project_for(folder))
+        folder, remote = Path(cwd), remote_folder.acp_target(self, params)
+        conversation = self.client.create_conversation(project_id=None if remote else self._project_for(folder))
         session = Session(str(conversation["id"]), cwd)
-        if folder.is_dir():
+        if remote:
+            session.remote = remote_folder.acp_bind(self, session.session_id, remote)
+        elif folder.is_dir():
             self.client.set_code_folder(session.session_id, str(folder.resolve()))
         self.sessions[session.session_id] = session
         return acp_sessions.AfterReply({"sessionId": session.session_id, "modes": {
@@ -511,7 +517,8 @@ class AcpServer:
         session.tool_calls[call_id] = {"name": name, "arguments": arguments, "done": False}
         self.update(session, {"sessionUpdate": "tool_call", "toolCallId": call_id, "title": tool_title(name, arguments),
                               "kind": tool_kind(name), "status": "in_progress",
-                              "locations": tool_locations(arguments, session.cwd), "rawInput": arguments})
+                              "locations": [] if session.remote else tool_locations(arguments, session.cwd),
+                              "rawInput": arguments})   # a remote path is not a file of the editor
         if name == "update_todos":
             entries = plan_entries(arguments)
             if entries:
@@ -579,9 +586,11 @@ class AcpServer:
             self.log(f"could not send the decision: {exc.detail}")
 
 
-def run_acp(engine_url: str, token: str | None, stdin: TextIO | None = None) -> int:
+def run_acp(engine_url: str, token: str | None, stdin: TextIO | None = None, remote: str = "",
+            accept: str = "") -> int:
     """Entry point of `carlegid acp`: serves the editor on stdin/stdout until it closes the pipe."""
     server = AcpServer(lambda: EngineClient(engine_url, token=token))
+    server.remote, server.accept_host_key = remote, accept
     try:
         return server.serve(stdin or sys.stdin)
     except KeyboardInterrupt:

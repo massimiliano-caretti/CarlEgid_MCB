@@ -113,10 +113,15 @@ class RemoteWorkspaceState(Contract):
     root: str
     bound_at: str
     host_key: dict | None = None       # an unknown host: {fingerprint, line} for the owner to confirm (not bound yet)
+    isolation: dict | None = None      # the remote sandbox (engine/coding/remote/isolation.py describe), None = local
+
+
+class RemoteIsolation(Contract):
+    isolation: dict                    # {kind, runtime, image, found, works, images, checked_at, error}
 
 
 class RemoteHosts(Contract):
-    hosts: list[Any]                   # {name, host, user, port, allowed, in_ssh_config}
+    hosts: list[Any]                   # {name, host, user, port, allowed, in_ssh_config, isolation (allowed only)}
 
 
 class CodeExcerpt(Contract):

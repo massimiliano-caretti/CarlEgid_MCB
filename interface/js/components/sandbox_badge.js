@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Which sandbox ran a tool's commands (PC-3.1, while sandbox.session_container is on): a small badge on the tool's
+ * Which sandbox ran a tool's commands (PC-3.1, while sandbox.session_container is on; always for the commands of a
+ * remote workspace, PC-3.3, with the host they ran on): a small badge on the tool's
  * own card, from the result's {kind: "sandbox", runs: [...]} attachment (engine/sandbox/core/run_cards.py).
  *
  *  showSandboxBadge(turn, result)   the badge before the step's state: the most important fact first, in words and
@@ -18,6 +19,7 @@ const KINDS = {
   container: { icon: "📦", label: mark("Container") },
   session: { icon: "📦", label: mark("Session container") },
   bubblewrap: { icon: "🛡", label: mark("Bubblewrap") },
+  firejail: { icon: "🛡", label: mark("Firejail") },
   limits: { icon: "⚠", label: mark("Limits only") },
   host: { icon: "⚠", label: mark("Not isolated") },
   off: { icon: "⚠", label: mark("Sandbox off") },
@@ -49,7 +51,9 @@ export function sandboxText(run) {
   const kind = session ? "session" : (KINDS[run?.kind] ? run.kind : "bubblewrap");
   const known = KINDS[kind];
   const image = run?.kind === "container" ? String(run.image || "") : "";
-  const text = [t(known.label), image].filter(Boolean).join(" · ");
+  // A remote workspace's command (PC-3.3): the host it ran on is part of the fact
+  const where = run?.remote ? t("on {host}", { host: String(run.remote) }) : "";
+  const text = [t(known.label), image, where].filter(Boolean).join(" · ");
   const parts = [text];
   if (run?.runtime) parts.push(String(run.runtime));
   if (NETWORK[run?.network]) parts.push(t(NETWORK[run.network]));

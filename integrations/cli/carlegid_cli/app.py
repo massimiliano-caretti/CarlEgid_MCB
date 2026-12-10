@@ -564,7 +564,7 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
         return EXIT_ERROR
     if args.command == "acp":                       # stdout belongs to the protocol from here on
         from carlegid_cli.acp import run_acp
-        return run_acp(engine_url, default_token(), stdin)
+        return run_acp(engine_url, default_token(), stdin, args.remote or "", args.accept_host_key)
     if args.command == "mcp-serve":                 # stdout belongs to the protocol from here on
         from carlegid_cli.mcp_serve import run_mcp_serve
         return run_mcp_serve(engine_url, default_token(), args.folder, stdin, getattr(args, "http", None))

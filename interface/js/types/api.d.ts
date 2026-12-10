@@ -3189,6 +3189,11 @@ export type InvitesPage = {
   [key: string]: any;
 };
 
+export type IsolationBody = {
+  host: string;
+  [key: string]: any;
+};
+
 /** GET /api/earth/iss: the ISS's two-line elements for the Earth wallpaper (engine/integrations/earth_live.py). */
 export type IssElements = {
   fetched_at: number;
@@ -5122,6 +5127,11 @@ export type RemoteHosts = {
   [key: string]: any;
 };
 
+export type RemoteIsolation = {
+  isolation: Record<string, any>;
+  [key: string]: any;
+};
+
 export type RemoteSecret = {
   api_key?: string | null;
   base_url?: string | null;
@@ -5133,6 +5143,7 @@ export type RemoteWorkspaceState = {
   bound_at: string;
   host: string;
   host_key?: Record<string, any> | null;
+  isolation?: Record<string, any> | null;
   root: string;
   url: string;
   [key: string]: any;

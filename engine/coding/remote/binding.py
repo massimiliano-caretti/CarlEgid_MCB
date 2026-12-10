@@ -6,10 +6,12 @@ A chat bound to a remote folder (conversations.remote_workspace, JSON {url, boun
           refused, an unknown one stops with its fingerprint until the owner confirms exactly that fingerprint
           (accept_host_key); then the folder is resolved on the host (it must exist). The chat's local code folder
           is closed: one workspace per chat.
-  unbind  the chat works on this computer again (nothing on the host is touched).
+  unbind  the chat works on this computer again (only its background processes there are stopped).
   move    the handoff: the same chat (its whole history) bound to another allowed host / folder, with a note in the
           chat saying where it worked before and where it works now. The restore points of the old workspace stay
-          listed but are not restored on the new one (snapshots.py).
+          listed but are not restored on the new one (snapshots.py); its background processes there stop.
+The address may be ssh://user@host/path, [user@]host:/path or a name of remote_workspace.folders (address.expand).
+A binding probes the host's sandbox programs (isolation.py); state() shows what the commands run in.
 
 Each turn of a bound chat gets its RemoteWorkspace (workspace_for, ToolContext.remote): one per chat, kept between
 turns (the files it read, the remote terminal's folder), over the pooled connection of its host (transport.py).
@@ -22,8 +24,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from engine.coding.remote import host_keys, hosts
-from engine.coding.remote.address import RemoteAddress, RemoteAddressError, parse
+from engine.coding.remote import background, host_keys, hosts, isolation
+from engine.coding.remote.address import RemoteAddress, RemoteAddressError, expand, parse
 from engine.coding.remote.tools import always_asks
 from engine.coding.remote.transport import RemoteTransportError, known_hosts_files, pool
 from engine.coding.remote.workspace import RemoteOpError, RemoteWorkspace
@@ -79,11 +81,28 @@ def address_of(conversation: dict | None) -> RemoteAddress | None:
         return None
 
 
-def state(conversation: dict | None) -> dict[str, Any]:
-    """What the routes answer: {url, bound_at, host, root} ("" when the chat works on this computer)."""
+def isolation_state(address: RemoteAddress, agent: Any) -> dict[str, Any]:
+    """The remote sandbox of a host as last probed (kind "unknown" before the first probe)."""
+    tools = isolation.cached(address, agent)
+    choice = isolation.choose(agent, tools) if tools is not None else None
+    return isolation.describe(choice, tools, isolation.cached_error(address))
+
+
+def state(conversation: dict | None, agent: Any = None) -> dict[str, Any]:
+    """What the routes answer: {url, bound_at, host, root, isolation} ("" when the chat works on this computer)."""
     address, binding = address_of(conversation), stored(conversation)
     return {"url": address.url if address else "", "bound_at": binding.get("bound_at", "") if address else "",
-            "host": address.target if address else "", "root": address.root if address else ""}
+            "host": address.target if address else "", "root": address.root if address else "",
+            "isolation": isolation_state(address, agent) if address and agent is not None else None}
+
+
+async def probe(services: SettingsView, address: RemoteAddress) -> dict[str, Any]:
+    """Probes the host's sandbox programs again (Settings, a new binding); the error stays in the state."""
+    try:
+        await isolation.host_tools(_transport(services, address), address, services.settings.agent, refresh=True)
+    except RemoteTransportError:
+        pass
+    return isolation_state(address, services.settings.agent)
 
 
 # --------------------------------------------------------------------------- #
@@ -115,8 +134,9 @@ def turn_note(workspace: RemoteWorkspace | None) -> str:
         "remote commands follow the chat's permission rules, and one that deletes or overwrites files asks first"
     return (f"## Remote workspace\nThis chat works on the remote folder {workspace.address.url} over SSH, not on this "
             f"computer: read_file, write_file, edit_file, multi_edit, list_directory, find_files, search_code take "
-            f"paths relative to {workspace.root} (never outside it), and run_shell, shell_session, run_tests run "
-            f"there; {asks}. undo_changes reverts the remote edits; remote commands cannot be undone.")
+            f"paths relative to {workspace.root} (never outside it), and run_shell, shell_session (with its background "
+            f"processes: start, logs, stop, list), run_tests run there, in the sandbox the host has; {asks}. "
+            f"undo_changes reverts the remote edits; remote commands cannot be undone.")
 
 
 # --------------------------------------------------------------------------- #
@@ -157,7 +177,7 @@ async def bind(services: ConversationStorage, conversation: dict, url: str, acce
     if restricted:
         raise BindingError(msg("Remote workspaces are reserved to the owner of this computer"))
     try:
-        address = parse(url)
+        address = parse(expand(url, dict(getattr(_settings(services), "folders", None) or {})))
     except RemoteAddressError as exc:
         raise BindingError(str(exc)) from None
     if not hosts.allowed(services.settings, address):
@@ -173,13 +193,16 @@ async def bind(services: ConversationStorage, conversation: dict, url: str, acce
     binding = {"url": address.url, "bound_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     services.conversations.update_conversation(conversation["id"], remote_workspace=binding, code_folder="")
     _WORKSPACES.pop(str(conversation["id"]), None)
-    return state(services.conversations.get_conversation(conversation["id"]))
+    await probe(services, address)                  # the remote sandbox it allows, shown at once (Settings, the card)
+    return state(services.conversations.get_conversation(conversation["id"]), services.settings.agent)
 
 
-def unbind(services: ConversationStorage, conversation: dict) -> dict[str, Any]:
+async def unbind(services: ConversationStorage, conversation: dict) -> dict[str, Any]:
+    """The chat works on this computer again; its background processes on the host stop (nothing else is touched)."""
+    await background.close_conversation(str(conversation["id"]))
     services.conversations.update_conversation(conversation["id"], remote_workspace="")
     _WORKSPACES.pop(str(conversation["id"]), None)
-    return state(services.conversations.get_conversation(conversation["id"]))
+    return state(services.conversations.get_conversation(conversation["id"]), services.settings.agent)
 
 
 async def move(services: ConversationStorage, conversation: dict, url: str, accept_host_key: str = "",
@@ -188,6 +211,7 @@ async def move(services: ConversationStorage, conversation: dict, url: str, acce
     before = state(conversation)["url"]
     after = await bind(services, conversation, url, accept_host_key, restricted)
     if after["url"] != before:
+        await background.close_conversation(str(conversation["id"]), keep_url=after["url"])
         note = (msg("This chat moved from {before} to {after}: from here on its files and commands are on the new "
                     "workspace.", before=before, after=after["url"]) if before else
                 msg("This chat now works on {after}.", after=after["url"]))

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -142,6 +143,8 @@ async def forget_chat(services: ChatRemoval, conversation_id: str) -> None:
     language_packs.forget(conversation_id)
     await services.shells.close_conversation(conversation_id)       # its background tasks stop: none wakes it
     await session_containers.close_conversation(conversation_id)    # its session container stops (PC-3.1)
+    if (remote_jobs := sys.modules.get("engine.coding.remote.background")) is not None:
+        await remote_jobs.close_conversation(conversation_id)       # its background processes on a remote host (PC-3.3)
     services.background_tasks.forget(conversation_id)
     await services.browsers.close_conversation(conversation_id)
     services.files.delete_conversation_files(conversation_id)

@@ -13723,6 +13723,19 @@
     "title": "InvitesPage",
     "type": "object"
    },
+   "IsolationBody": {
+    "properties": {
+     "host": {
+      "title": "Host",
+      "type": "string"
+     }
+    },
+    "required": [
+     "host"
+    ],
+    "title": "IsolationBody",
+    "type": "object"
+   },
    "IssElements": {
     "additionalProperties": true,
     "description": "GET /api/earth/iss: the ISS's two-line elements for the Earth wallpaper (engine/integrations/earth_live.py).",
@@ -22013,6 +22026,21 @@
     "title": "RemoteHosts",
     "type": "object"
    },
+   "RemoteIsolation": {
+    "additionalProperties": true,
+    "properties": {
+     "isolation": {
+      "additionalProperties": true,
+      "title": "Isolation",
+      "type": "object"
+     }
+    },
+    "required": [
+     "isolation"
+    ],
+    "title": "RemoteIsolation",
+    "type": "object"
+   },
    "RemoteSecret": {
     "properties": {
      "api_key": {
@@ -22064,6 +22092,18 @@
        }
       ],
       "title": "Host Key"
+     },
+     "isolation": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Isolation"
      },
      "root": {
       "title": "Root",
@@ -46260,6 +46300,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "web"
    ]
   },
@@ -62670,6 +62711,50 @@
      }
     },
     "summary": "List Hosts",
+    "tags": [
+     "chat-remote-workspace"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/remote/isolation": {
+   "post": {
+    "operationId": "check_isolation_api_remote_isolation_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IsolationBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RemoteIsolation"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Check Isolation",
     "tags": [
      "chat-remote-workspace"
     ]

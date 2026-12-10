@@ -16,6 +16,7 @@ import inspect
 import logging
 import os
 import signal
+import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -180,6 +181,8 @@ async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | 
         await close_all()                       # the coding sessions' containers (none outlives the engine)
 
     await step("session containers", stop_session_containers)
+    if (remote_jobs := sys.modules.get("engine.coding.remote.background")) is not None:
+        await step("remote background processes", remote_jobs.stop_all)     # started over SSH by this engine (PC-3.3)
     await step("browser sessions", method(services.browsers, "shutdown"))     # browser agent sessions (engine/integrations/browser)
 
     async def stop_language_servers() -> None:
