@@ -166,6 +166,7 @@
     "js/components/sandbox_badge.js",
     "js/components/session_container_settings.js",
     "js/components/metrics_containers.js",
-    "js/components/token_speed.js"
+    "js/components/token_speed.js",
+    "js/components/fullscreen_button.js"
   ]
 }

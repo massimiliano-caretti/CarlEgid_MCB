@@ -2212,6 +2212,7 @@
  "Executed",
  "Existing file that would be emptied or overwritten: {path} ({size})",
  "Exit",
+ "Exit full screen",
  "Expand the player",
  "Expand with more detail",
  "Experiment registry: {operation}",

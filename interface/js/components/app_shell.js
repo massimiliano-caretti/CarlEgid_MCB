@@ -24,6 +24,7 @@ import { appState } from "../state/app_state.js";
 import { effectiveBindings, registerAction } from "../state/keybindings.js";
 import { el } from "../utils/dom.js";
 import { displayTitle } from "./sidebar.js";
+import { startFullscreenButton } from "./fullscreen_button.js";
 
 const PHONE = "(max-width: 860px)";
 const KEYS = { rail: "carlegid.sidebarRail", projects: "carlegid.sidebarProjects", more: "carlegid.sidebarMore",
@@ -63,6 +64,7 @@ export function startSidebarToggle() {
   };
   if (!phone.matches) app.classList.toggle("sidebar-collapsed", remembered(KEYS.rail));
   app.classList.add("shell-ready");
+  startFullscreenButton();                             // just after the logo (the owner, 2026-12-10)
   toggle.addEventListener("click", () => set(!app.classList.contains("sidebar-collapsed")));
   byId("sidebar-open")?.addEventListener("click", () => set(false));
   byId("sidebar-backdrop")?.addEventListener("click", () => set(true));

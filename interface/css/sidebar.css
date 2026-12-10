@@ -272,3 +272,17 @@
   background: var(--accent); animation: working-pulse 1.2s ease-in-out infinite;
 }
 @keyframes working-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+/* Full screen, just after the logo (js/components/fullscreen_button.js; the owner, 2026-12-10): the logo and this
+   button sit together on the left, the sidebar's toggle stays on the right */
+.sidebar-header .fullscreen-button { margin-right: auto; flex: none; color: var(--text-muted); }
+.sidebar-header .fullscreen-button:hover, .sidebar-header .fullscreen-button.on { color: var(--text); }
+.sidebar-header .fullscreen-button svg { transition: transform .18s ease; }
+.sidebar-header .fullscreen-button:hover svg { transform: scale(1.12); }
+.sidebar-header .fullscreen-button.on:hover svg { transform: scale(.88); }
+@media (prefers-reduced-motion: reduce) { .sidebar-header .fullscreen-button svg { transition: none; } }
+/* the rail (sidebar collapsed on a computer): the logo hides, full screen stays above the toggle */
+@media (min-width: 861px) {
+  .app.sidebar-collapsed .sidebar-header { flex-wrap: wrap; justify-content: center; }
+  .app.sidebar-collapsed .sidebar-header .fullscreen-button { margin-right: 0; }
+}
