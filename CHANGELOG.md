@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0652 - 2026-12-10
+- Live token speed in the top bar, just before the results inbox: the eye is how fast the models read the prompt
+  (the newest call, glowing while a prompt is being read), the pen how fast they write (live, green while writing),
+  for every model call: chats, agents, the editors, /v1 clients. Hover for the details, click for the live metrics.
+  Only the owner sees it.
+- Document collections shared with groups: Documents > a collection > Edit > "Shared with groups". A group can own a
+  collection; each group gets "Can read" or "Can write". Anyone outside the granted groups neither finds its files
+  nor opens a cited one. Deleting a collection stays with its owner and the administrator.
+- A collection shared with you one by one can now also be chosen in the chat bar.
+- /board is a builtin command: a chat-folder command named board no longer hides the agents board.
+- Removed the last internal mentions of the old app name from code comments and the memory word filter; nothing
+  changes on screen.
+- The document index database gains one table (automatic; the previous version still opens it).
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0651 - 2026-12-10
 - Evaluation gate after training: Training > a finished run > Evaluation gate. The base model and the tuned one answer
   the same held-out prompts and one benchmark, and a third model judges each pair in both orders. The verdict
