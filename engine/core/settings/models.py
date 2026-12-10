@@ -379,6 +379,8 @@ class ResidencySettings:
     # in the background after the turn, so the next message starts warm. auto | off (off = no extra request)
     rewarm_chat_cache: str = "auto"
     external_wait_s: float = 300.0           # another program's model in use: wait at most this long (0 = never)
+    prewarm_on_open: bool = False            # PC-2.4: an editor chat panel that opens loads the next turn's model
+                                             # (only while idle; never evicts or unloads: editor_prewarm.py)
 
 @dataclass
 class EditorCompletionSettings:

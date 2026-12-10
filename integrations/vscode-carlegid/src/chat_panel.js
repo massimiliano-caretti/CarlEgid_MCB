@@ -29,7 +29,7 @@ const { ChatCommands } = require("./chat_commands"), { engineSelectorOn } = requ
 const { ChatLinks } = require("./chat_links"), { webSwitches } = require("./web_switches");
 const { agentsBlock, askSideQuestion, deleteConversation, deleteMessage, exitPlanMode, queuedMessage } = require("./chat_message_requests");
 const { mentionLabel } = require("./app"), { chatMode, modeOptions } = require("../lib/permission_mode");
-const { chatLabels } = require("../lib/speaker_label");
+const { chatLabels } = require("../lib/speaker_label"), { prewarm } = require("./prewarm");
 const OWN_COMMANDS = { reviewDiff: "carlegid.reviewDiff", initProject: "carlegid.initProject", companion: "carlegid.openCompanion" };
 
 const EFFORTS = ["auto", "fast", "normal", "deep", "heavy"];
@@ -181,8 +181,7 @@ ${scripts}
   /** A plan waiting for approval while the panel is hidden: open it, or approve and run at once (a click). */
   async notifyPlan(plan) {
     const t = this.app.t;
-    const open = t("Open the panel");
-    const approve = t("Approve and run");
+    const [open, approve] = [t("Open the panel"), t("Approve and run")];
     const choice = await vscode.window.showInformationMessage(t("CarlEgid's plan is ready for your approval"), open, approve);
     if (choice === open) this.show();
     else if (choice === approve && plan.message_id && plan.id) {
@@ -246,6 +245,7 @@ ${scripts}
   /** The snapshot of a panel that starts: init message, active file, history, memory clock, the running turn. */
   async start() {
     const features = await this.app.client.capabilities().then((c) => c.features).catch(() => []);
+    prewarm(this.app, features);                     // the engine may load the next turn's model now (PC-2.4)
     const models = await this.models();
     if (!this.panel) return;                         // closed meanwhile
     this.panel.webview.postMessage({
@@ -307,7 +307,7 @@ ${scripts}
       return;
     }
     try {
-      const conversation = await this.app.client.request(`/api/conversations/${id}`);
+      const conversation = await this.app.conversation(id);        // its code folder noted: no check at the send
       if (this.app.conversationId !== id) return;          // another chat was opened meanwhile: its own load draws it
       // Tool messages go along: the webview pairs them with the tool calls of the answers (lib/tool_rows.js)
       let messages = (conversation.messages || []).filter((m) => ["user", "assistant", "tool"].includes(m.role))

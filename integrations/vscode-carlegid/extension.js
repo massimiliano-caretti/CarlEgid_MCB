@@ -24,6 +24,8 @@
  *  - "/add-dir" (the chat's extra folders) and "/worktree" (start / merge / discard).  src/chat_workspace.js
  *  - CarlEgid's face in the chat opens his companion window (animated photograph, his voice reads his answers
  *    while it is open).                                                                 src/companion.js
+ *  - A panel that opens asks the engine to load the next turn's model in advance (the engine decides:
+ *    residency.prewarm_on_open, off by default).                                      src/prewarm.js
  *
  * Talks only to the configured engine address. Works with older engines: the new features are detected with
  * GET /api/editor/capabilities and fall back to what the engine offers.

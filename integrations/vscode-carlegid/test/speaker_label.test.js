@@ -98,7 +98,8 @@ test("the panel sends the chat's labels with its history, and the last ones with
     const replies = { "/api/conversations/c1": { id: "c1", messages: HISTORY, ...CarlEgid }, "/api/conversations/c2": { id: "c2", messages: [] } };
     const app = { conversationId: "c1", context: fakeContext(), attachments: [], on: () => ({ dispose() {} }),
       t: (text) => text, options: () => ({ planMode: false }), setOptions: async (o) => o, workspaceFolder: () => "",
-      permissionMode: () => "ask", client: { has: async () => true, request: async (path) => replies[path] } };
+      permissionMode: () => "ask", client: { has: async () => true, request: async (path) => replies[path] },
+      conversation(id) { return this.client.request(`/api/conversations/${id}`); } };   // src/app.js
     const panel = new ChatPanel(app, {});
     const posted = [];
     panel.panel = { webview: { postMessage: (m) => posted.push(m) }, visible: true };

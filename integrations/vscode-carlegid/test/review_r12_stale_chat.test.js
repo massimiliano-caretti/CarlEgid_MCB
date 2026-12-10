@@ -31,6 +31,7 @@ function stubApp() {
     setOptions: async (o) => o,
     setConversation: async () => {},
     workspaceFolder: () => "",
+    conversation(id) { return this.client.request(`/api/conversations/${id}`); },   // src/app.js
     client: {
       has: async () => true,
       request: (path) => {

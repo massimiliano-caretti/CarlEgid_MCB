@@ -88,8 +88,22 @@ test("HTTPS with the local authority: pinned once from this computer, then every
       assert.equal(answer.status, 200);
       assert.deepEqual(await answer.json(), { echo: "{\"a\":1}" });
       assert.ok(pinned.includes("BEGIN CERTIFICATE") && !pinned.includes("PRIVATE"));
-      const stream = await fetchImpl(`${base}/api/stream`);
-      assert.match(await stream.text(), /"ciao"/);                    // a web ReadableStream body: SSE reads it
+      const sent = https.request;
+      const agents = [];
+      https.request = (url, options, callback) => { agents.push(options.agent); return sent(url, options, callback); };
+      let connections = 0;
+      server.on("secureConnection", () => { connections += 1; });
+      try {
+        const stream = await fetchImpl(`${base}/api/stream`);
+        assert.match(await stream.text(), /"ciao"/);                  // a web ReadableStream body: SSE reads it
+        await (await fetchImpl(`${base}/api/x`, { method: "POST", body: "{}" })).json();
+      } finally {
+        https.request = sent;
+      }
+      // PC-2.4: one keep-alive agent with the trust store built once, not a new one at every new connection
+      assert.equal(agents.length, 2);
+      assert.ok(agents[0] && agents[0] === agents[1] && agents[0].options.secureContext && agents[0].keepAlive);
+      assert.equal(connections, 0);               // the first request's connection kept alive for the next ones
       assert.equal(seen.filter((line) => line.includes("authority.crt")).length, 1);   // pinned once
       // a wrong authority given by hand is never bypassed
       const other = authority();

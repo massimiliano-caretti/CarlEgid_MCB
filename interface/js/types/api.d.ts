@@ -4266,6 +4266,19 @@ export type PowerState = {
   [key: string]: any;
 };
 
+export type Prewarm = {
+  model: string;
+  reason: string;
+  state: string;
+  [key: string]: any;
+};
+
+export type PrewarmBody = {
+  conversation_id?: string | null;
+  model?: string | null;
+  [key: string]: any;
+};
+
 export type ProbeBody = {
   model?: string;
   [key: string]: any;

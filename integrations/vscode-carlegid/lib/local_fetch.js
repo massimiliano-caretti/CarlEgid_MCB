@@ -10,6 +10,9 @@
  *   - for any other host verifies normally against the system's authorities plus the pinned one (never unverified);
  *   - a pinned authority that no longer verifies a loopback engine (CarlEgid made a new one) is pinned again, once;
  *   - `caFile` (the carlegid.caFile setting) replaces the pin: no trust-on-first-use at all.
+ * The trust store (the system's authorities plus the pinned one) is built ONCE per authority, with a keep-alive agent
+ * of its own (PC-2.4): before, every new connection (a send after a pause: the engine closes idle connections after
+ * 5 s) parsed all the system's authorities again first. The caFile is read again only when it changes on disk.
  *
  * It returns a web Response (status, ok, json(), text(), body as a ReadableStream): lib/sse.js reads it unchanged.
  * Pure Node module: no VS Code dependency (tested with `node --test`).
@@ -24,6 +27,8 @@ const fs = require("node:fs");
 const { Readable } = require("node:stream");
 
 const AUTHORITY_PATH = "/api/tls/authority.crt";
+const IDLE_MS = 4000;                                    // an idle kept-alive connection closes (uvicorn: 5 s)
+const MAX_AGENTS = 4;                                    // trust stores kept (an authority made anew adds one)
 const LOOPBACK = new Set(["127.0.0.1", "::1", "[::1]", "localhost"]);
 
 function isLoopback(url) {
@@ -96,11 +101,39 @@ const TLS_ERRORS = new Set(["SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED
  * @returns {(url: string, init?: object) => Promise<Response>}
  */
 function createLocalFetch({ getPinned = () => null, setPinned = () => {}, caFile = () => "" } = {}) {
+  let readFile = null;                                   // {file, mtimeMs, pem}: the caFile as last read
+  const agents = new Map();                              // the authority's PEM -> an agent with its trust store
+
   function authorities() {
     const file = String(caFile() || "").trim();
-    if (file) return { pem: fs.readFileSync(file, "utf8"), fixed: true };
+    if (file) {
+      const mtimeMs = fs.statSync(file).mtimeMs;
+      if (!readFile || readFile.file !== file || readFile.mtimeMs !== mtimeMs) {
+        readFile = { file, mtimeMs, pem: fs.readFileSync(file, "utf8") };
+      }
+      return { pem: readFile.pem, fixed: true };
+    }
     const pinned = getPinned();
     return { pem: pinned || null, fixed: false };
+  }
+
+  /**
+   * The keep-alive agent that verifies with this authority (and the system's); one per authority, made once. Its
+   * idle connections close after IDLE_MS, before the engine's own 5 s (a reused connection the engine is closing
+   * would fail the request). An agent no longer used is dropped, never destroyed: a stream still running on it ends
+   * normally, and its idle connections close by themselves.
+   */
+  function agentFor(authority) {
+    const key = authority || "";
+    let agent = agents.get(key);
+    if (!agent) {
+      if (agents.size >= MAX_AGENTS) agents.delete(agents.keys().next().value);      // the oldest authority
+      const ca = authority ? [...tls.rootCertificates, authority] : undefined;      // undefined: the system's alone
+      agent = new https.Agent({ keepAlive: true, scheduling: "lifo", timeout: IDLE_MS,
+        secureContext: tls.createSecureContext({ ca }) });
+      agents.set(key, agent);
+    }
+    return agent;
   }
 
   async function pin(url) {
@@ -121,8 +154,7 @@ function createLocalFetch({ getPinned = () => null, setPinned = () => {}, caFile
     const loopback = isLoopback(url);
     let { pem, fixed } = authorities();
     if (!pem && !fixed && loopback) pem = await pin(url);
-    const options = (authority) => ({ ca: authority ? [...tls.rootCertificates, authority] : undefined,
-      rejectUnauthorized: true });                        // always verified
+    const options = (authority) => ({ agent: agentFor(authority), rejectUnauthorized: true });   // always verified
     try {
       return toResponse(await send(url, encoded, options(pem), init.signal));
     } catch (error) {

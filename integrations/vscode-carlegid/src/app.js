@@ -161,6 +161,14 @@ class CarlEgidApp {
     return conversation.id;
   }
 
+  /** GET of a chat (the panel's history): one that has a code folder already needs no check before its next turn. */
+  async conversation(id) {
+    const conversation = await this.client.request(`/api/conversations/${id}`);
+    const folder = this.workspaceFolder();
+    if (folder && conversation && String(conversation.code_folder || "").trim()) this.boundFolder = { id, folder };
+    return conversation;
+  }
+
   /**
    * A chat kept from before (or created while no folder was open) may have no code folder: the engine then writes
    * in its private workspace (data/workspace/<id>) instead of the project open in VS Code. Before a turn, a chat

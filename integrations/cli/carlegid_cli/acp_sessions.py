@@ -16,6 +16,9 @@ chats only, the engine's busy checks), like the web interface and VS Code.
                             engine has agent.file_commands / agent.portable_skills off: /compact alone.
   /compact                  answered here, not by the model: POST /api/conversations/{id}/compact, and the engine's
                             notice is the agent's message of the turn.
+  pre-warm                  after the answer to session/new and session/load (PC-2.4): POST /api/editor/prewarm, the
+                            engine may load the chat's model in advance. It decides (residency.prewarm_on_open, off by
+                            default; only while idle, never evicting or unloading a model) and answers at once.
 """
 
 from __future__ import annotations
@@ -64,7 +67,22 @@ def load_session(server: Any, params: dict) -> AfterReply:
         if kind and text:
             server.update(session, {"sessionUpdate": kind, "content": {"type": "text", "text": text}})
     result = {"modes": {"currentModeId": session.mode, "availableModes": [dict(mode) for mode in MODES]}}
-    return AfterReply(result, lambda: announce_commands(server, session_id))
+    return AfterReply(result, lambda: opened(server, session_id))
+
+
+def opened(server: Any, session_id: str) -> None:
+    """What follows the answer to session/new and session/load: the "/" commands, then the pre-warm."""
+    announce_commands(server, session_id)
+    prewarm(server, session_id)
+
+
+def prewarm(server: Any, session_id: str) -> None:
+    """The engine may load the chat's model in advance; a help: an engine without the route (404) or down is ignored.
+    Runs on the request's worker thread, after its response is out: the editor never waits for it."""
+    try:
+        server.client.post("/api/editor/prewarm", {"conversation_id": session_id})
+    except Exception:                                # noqa: BLE001 - EngineError, an answer that is not JSON, ...
+        pass
 
 
 # --------------------------------------------------------------------------- #

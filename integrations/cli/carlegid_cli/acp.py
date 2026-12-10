@@ -13,7 +13,9 @@ protocol messages; diagnostics go to stderr. Implemented directly (standard libr
                           The sessionId IS the chat id (it appears in CarlEgid's history). Client MCP servers are not
                           attached: CarlEgid's own connectors and permission policies apply.
     session/load          {sessionId, cwd, mcpServers} -> {modes}: an existing chat replayed into the editor, then
-                          the "/" commands announced (carlegid_cli/acp_sessions.py, which also answers /compact)
+                          the "/" commands announced (carlegid_cli/acp_sessions.py, which also answers /compact);
+                          after both session/new and session/load the engine is asked to pre-warm the chat's model
+                          (POST /api/editor/prewarm: it decides, residency.prewarm_on_open is off by default)
     session/set_mode      {sessionId, modeId: agent | plan} -> {}  ("plan" = Plan first: read-only, the answer is a plan)
     session/prompt        {sessionId, prompt: [ContentBlock]} -> {stopReason: end_turn | cancelled | refusal}
     session/cancel        notification {sessionId}: stops the turn on the engine; the prompt ends with "cancelled"
@@ -422,7 +424,7 @@ class AcpServer:
         self.sessions[session.session_id] = session
         return acp_sessions.AfterReply({"sessionId": session.session_id, "modes": {
             "currentModeId": session.mode, "availableModes": [dict(mode) for mode in MODES]}},
-            lambda: acp_sessions.announce_commands(self, session.session_id))
+            lambda: acp_sessions.opened(self, session.session_id))
 
     def set_mode(self, params: dict) -> dict:
         session = self._session(params)

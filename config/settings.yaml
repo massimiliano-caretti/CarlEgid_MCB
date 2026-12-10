@@ -145,6 +145,10 @@ residency:                             # auxiliary models (titles, memory, summa
                                        # evict it: CarlEgid waits for its turn (at most this many seconds; the status
                                        # line says so, Stop cancels) instead of evicting each other at every request
                                        # (engine/llm/residency/external_turns.py) | 0 = never wait
+  prewarm_on_open: false               # a chat panel opening in VS Code, a JetBrains IDE or an ACP editor loads the
+                                       # next turn's model in advance, so its first answer does not wait for the load;
+                                       # only while CarlEgid, the GPU and Ollama are idle and the model fits beside the
+                                       # loaded ones (it never evicts or unloads one) | false = load at the first turn
 
 performance:                           # speed of the local models (every value measured on this machine, no fixed speeds)
   pin_context_per_turn: true           # num_ctx never changes inside a turn, it only grows when the prompt needs it

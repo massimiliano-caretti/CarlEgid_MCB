@@ -30,6 +30,7 @@ test("chat panel: events queued while it opens are drawn after its history, in t
       conversationId: "c1", busy: true, activity: null, language: "en", context: fakeContext(),
       t: (text) => text, on: () => ({ dispose() {} }), options: () => ({ planMode: false }), setOptions: async (o) => o,
       workspaceFolder: () => "", agentsEvent: () => null, pendingPermissions: new Map(),
+      conversation(id) { return this.client.request(`/api/conversations/${id}`); },   // src/app.js
       client: {
         capabilities: async () => ({ features: [] }),
         url: (p) => `http://127.0.0.1:8780${p}`,

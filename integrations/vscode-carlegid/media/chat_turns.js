@@ -197,23 +197,35 @@ function answerBlock() {
   return current.answer;
 }
 
-function scheduleAnswer() {
-  if (renderFrame) return;
-  renderFrame = requestAnimationFrame(() => {
-    renderFrame = null;
-    if (turn && turn.answer) {
-      turn.answer.innerHTML = R.markdownLite(turn.text, t);
-      turn.answer.dataset.text = turn.text;
-      colourCodeBlocks(turn.answer, true);
-    }
-    scrollDown();
-  });
+function drawAnswer() {
+  renderFrame = null;
+  if (turn && turn.answer) {
+    turn.answer.innerHTML = R.markdownLite(turn.text, t);
+    turn.answer.dataset.text = turn.text;
+    colourCodeBlocks(turn.answer, true);
+  }
+  scrollDown();
 }
 
+function scheduleAnswer() {
+  if (renderFrame) return;
+  renderFrame = requestAnimationFrame(drawAnswer);
+}
+
+/** A frame still to draw is drawn now: the text block is about to close (a tool row, reasoning, a new model). */
+function flushAnswer() {
+  if (!renderFrame) return;
+  cancelAnimationFrame(renderFrame);
+  drawAnswer();
+}
+
+/** The first words of a text block are drawn at once (PC-2.4: not a frame later); the next ones once per frame. */
 function appendText(text) {
+  const opening = !turn || !turn.answer;
+  if (opening) flushAnswer();
   answerBlock();
   turn.text += text;
-  scheduleAnswer();
+  return opening ? drawAnswer() : scheduleAnswer();
 }
 
 // ------------------------------------------------------------------ code: highlighted blocks and coloured diffs
@@ -332,6 +344,7 @@ function openToolTab(row) {
 /** A tool call as a compact row: ● Verb argument, the result under it, details folded. */
 function toolRow(name, args, root) {
   const current = currentTurn();
+  flushAnswer();
   current.answer = null;                         // text after the tool goes below it
   const { verb, detail } = T.title(name, args || {}, root || setup.workspace || "");
   const row = el("details", `tool running${TAB_TOOLS.has(name) ? " opens-tab" : ""}`);   // tool rows: no time stamp
@@ -465,6 +478,7 @@ function thinkingBlock(live = true) {
     current.thinking.append(el("summary", "", live ? t("Thinking…") : t("Thinking")), el("pre", ""));
     current.thinking.startedAt = Date.now();
     current.body.append(current.thinking);
+    flushAnswer();
     current.answer = null;
   }
   return current.thinking;
@@ -496,6 +510,7 @@ function modelDivider(model) {
   line.title = t("Model changed to {model}", { model: model === "auto" ? t("Automatic") : model });
   if (turn && turn.body && turn.body.isConnected && busy) {
     turn.body.append(line);
+    flushAnswer();
     turn.answer = null;
   } else {
     log.append(line);

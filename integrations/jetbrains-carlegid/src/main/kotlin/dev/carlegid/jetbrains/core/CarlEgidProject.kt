@@ -322,6 +322,25 @@ class CarlEgidProject(val project: Project) : Disposable {
         return shared
     }
 
+    /**
+     * Pre-warm when the chat opens (PC-2.4): the engine may load the next turn's model in advance. The engine decides
+     * (residency.prewarm_on_open, off by default; only while it and the GPU are idle, never evicting or unloading a
+     * model) and answers at once. An engine without the route does not list "prewarm". Never throws. Background thread.
+     */
+    fun prewarm() {
+        try {
+            if (!client.has("prewarm")) return
+            val model = options().model
+            val body = JsonObject().apply {
+                conversationId?.let { addProperty("conversation_id", it) }
+                if (model != "auto") addProperty("model", model)
+            }
+            client.request("/api/editor/prewarm", "POST", body)
+        } catch (_: Exception) {
+            // a help: the turn loads its model as before (engine down, an older engine, a chat deleted meanwhile)
+        }
+    }
+
     @Volatile
     private var lastContext = ""
 

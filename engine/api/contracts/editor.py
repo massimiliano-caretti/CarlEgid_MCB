@@ -21,6 +21,12 @@ class EditorCapabilities(Contract):
     features: list[str]
 
 
+class Prewarm(Contract):
+    state: str                         # off | loaded | loading | skipped (engine/integrations/editor_prewarm.py)
+    model: str                         # the model of the next turn ("" when off)
+    reason: str                        # why it was skipped or is off; "" otherwise
+
+
 class ChangeCheckpoint(Contract):
     id: int
     label: str | None

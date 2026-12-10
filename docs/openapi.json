@@ -18237,6 +18237,59 @@
     "title": "PowerState",
     "type": "object"
    },
+   "Prewarm": {
+    "additionalProperties": true,
+    "properties": {
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state",
+     "model",
+     "reason"
+    ],
+    "title": "Prewarm",
+    "type": "object"
+   },
+   "PrewarmBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     }
+    },
+    "title": "PrewarmBody",
+    "type": "object"
+   },
    "ProbeBody": {
     "properties": {
      "model": {
@@ -44607,6 +44660,53 @@
      "editor"
     ]
    }
+  },
+  "/api/editor/prewarm": {
+   "post": {
+    "description": "A chat panel opened in an editor (PC-2.4): engine/integrations/editor_prewarm.py decides, answers at once.",
+    "operationId": "prewarm_on_open_api_editor_prewarm_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrewarmBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Prewarm"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Prewarm On Open",
+    "tags": [
+     "editor"
+    ]
+   },
+   "x-clients": [
+    "cli",
+    "vscode",
+    "jetbrains"
+   ]
   },
   "/api/editor/review-diff": {
    "post": {

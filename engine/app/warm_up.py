@@ -53,9 +53,11 @@ async def warm_up_default_model(services: ModelTools) -> bool:
     return await load_model(services, warm_up_model_name(services))
 
 
-async def load_model(services: ModelTools, name: str, evict: bool = False) -> bool:
+async def load_model(services: ModelTools, name: str, evict: bool = False,
+                     still_idle: Callable[[], bool] | None = None) -> bool:
     """Loads `name` with the planned context (the ON switch passes the selected model). Without `evict` a model that
-    would evict the one already loaded is skipped. True if loaded."""
+    would evict the one already loaded is skipped. `still_idle` (the editor pre-warm): when it answers False after the
+    load (a turn started meanwhile), the model is not loaded again with a corrected context. True if loaded."""
     model = await services.models.get(name)
     if model is None or model.source != "ollama":
         return False
@@ -84,7 +86,7 @@ async def load_model(services: ModelTools, name: str, evict: bool = False) -> bo
     after_load = getattr(services.memory_planner, "after_load", None)
     corrected = await after_load(model, services.context_builder.context_window(model), min_ctx=min_ctx) \
         if after_load is not None else None
-    if corrected and corrected.get("num_ctx") != options["num_ctx"]:
+    if corrected and corrected.get("num_ctx") != options["num_ctx"] and (still_idle is None or still_idle()):
         logger.info("Model %s reloaded with context %d (measured: %d did not fit on the GPU)", model.name,
                     corrected["num_ctx"], options["num_ctx"])
         options = corrected

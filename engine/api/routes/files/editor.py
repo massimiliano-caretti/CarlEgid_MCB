@@ -6,6 +6,9 @@ Only from the owner's computer: the editor is on their PC.
   GET  /api/editor/context                       the context as CarlEgid sees it
   GET  /api/editor/capabilities                  feature detection (older engines answer 404: the extension
                                                  falls back to what they offer)
+  POST /api/editor/prewarm                       a chat panel opened: the engine may load the next turn's model in
+                                                 advance (engine/integrations/editor_prewarm.py; off unless
+                                                 residency.prewarm_on_open, never evicts or unloads a model)
   GET  /api/editor/changes/{chat}                files changed by the latest turn (or ?checkpoint=n) with original,
                                                  current text and hunks (engine/integrations/editor_review/)
   POST /api/editor/changes/{chat}/accept         accept hunks / a file / everything; with a note (the user's comment
@@ -37,10 +40,10 @@ from engine.agents.chat.runner import ChatRunner
 from engine.api.dependencies import get_chat_runner, get_services, owned_conversation, require_owner
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
-from engine.integrations import editor_review as review
+from engine.integrations import editor_prewarm, editor_review as review
 from engine.api.contracts.editor import (
     Accepted, Changes, Completion, CompletionStatus, ContextSaved, CurrentContext, Diagnostics, EditorCapabilities,
-    Evidence, Rejected, Review,
+    Evidence, Prewarm, Rejected, Review,
 )
 from engine.api.contracts.conversations import RestoredFiles
 from engine.api.contracts import typed
@@ -52,7 +55,7 @@ router = APIRouter(prefix="/api/editor", tags=["editor"])
 
 EDITOR_API_VERSION = 3
 FEATURES = ["context", "changes", "hunks", "undo_turn", "review_notes", "diagnostics", "evidence", "complete",
-            "context_cards", "review_diff", "review_panel", "init", "compact", "hunk_notes"]
+            "context_cards", "review_diff", "review_panel", "init", "compact", "hunk_notes", "prewarm"]
 DISCONNECT_POLL_S = 0.03
 MAX_COMPLETION_TEXT = 200_000
 
@@ -85,6 +88,11 @@ class ReviewDiffBody(BaseModel):
     ref: str | None = Field(default=None, max_length=200)      # the branch, the commit, or the PR / MR number
     base: str | None = Field(default=None, max_length=200)     # the branch to compare with (default: the main one)
     reviewers: list[str] | None = Field(default=None, max_length=8)   # correctness, security, simplification
+
+
+class PrewarmBody(BaseModel):
+    conversation_id: str | None = None       # the panel's chat (its model, else the model of its last answer)
+    model: str | None = Field(default=None, max_length=200)   # the model the panel sends with its next turn
 
 
 class CompleteBody(BaseModel):
@@ -133,6 +141,20 @@ async def capabilities(access: Access = Depends(require_owner), services: Settin
 
     # "auto_mode": the chat permission mode auto is offered (agent.auto_mode on)
     return {"api": EDITOR_API_VERSION, "features": FEATURES + (["auto_mode"] if auto_enabled(services.settings) else [])}
+
+
+@router.post("/prewarm", **typed(Prewarm))
+async def prewarm_on_open(body: PrewarmBody, access: Access = Depends(require_owner),
+                          services: ChatModels = Depends(get_services)):
+    """A chat panel opened in an editor (PC-2.4): engine/integrations/editor_prewarm.py decides, answers at once."""
+    if not editor_prewarm.enabled(services.settings):
+        return {"state": "off", "model": "", "reason": "residency.prewarm_on_open is off"}
+    conversation, messages = None, []
+    if body.conversation_id:
+        conversation = owned_conversation(services, body.conversation_id, access.user_id)
+        if not body.model or body.model == editor_prewarm.AUTO:          # its messages only when they decide
+            messages = services.conversations.list_messages(body.conversation_id)
+    return await editor_prewarm.prewarm(services, body.model, conversation, messages)
 
 
 @router.get("/changes/{conversation_id}", **typed(Changes))

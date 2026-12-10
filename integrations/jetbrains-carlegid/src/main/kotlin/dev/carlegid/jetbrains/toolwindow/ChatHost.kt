@@ -45,6 +45,7 @@ class ChatHost(private val project: Project, private val parent: Disposable) : J
             }
         })
         chooseView()
+        background { carlegid.prewarm() }        // the engine may load the next turn's model now (PC-2.4)
     }
 
     private fun showCard(card: String) = (layout as CardLayout).show(this, card)

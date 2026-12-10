@@ -250,6 +250,17 @@ def test_new_session_maps_cwd_to_project_and_code_folder(engine, tmp_path):
     assert editor.call("session/new", {"cwd": "relative/dir", "mcpServers": []})["error"]["code"] == acp.INVALID_PARAMS
 
 
+def test_a_new_session_asks_the_engine_to_prewarm_after_its_answer(engine, tmp_path):
+    """PC-2.4: POST /api/editor/prewarm once the response is out; an engine without the route (this fake: 404)."""
+    editor = Editor(engine.url)
+    assert editor.call("session/new", {"cwd": str(tmp_path), "mcpServers": []})["result"]["sessionId"] == "conv-1"
+    deadline = time.monotonic() + 5
+    while not engine.bodies("POST", "/api/editor/prewarm") and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert engine.bodies("POST", "/api/editor/prewarm") == [{"conversation_id": "conv-1"}]
+    assert editor.call("session/set_mode", {"sessionId": "conv-1", "modeId": "plan"})["result"] == {}   # unharmed
+
+
 def test_prompt_streams_updates_and_permission_decided_in_the_editor(engine, tmp_path):
     editor = Editor(engine.url, answer=selected("allow_once"))
     session = editor.call("session/new", {"cwd": str(tmp_path), "mcpServers": []})["result"]["sessionId"]

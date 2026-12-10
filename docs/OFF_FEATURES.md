@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**187 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 10 waiting for its live check.
+**188 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -36,7 +36,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
-| `agent.escalation_cloud` | `off` | off / on: the LAST entry of escalation_models may be a remote model "<model>@<provider>" (e.g. claude-sonnet-4-5@anthropic with Settings > Models > Remote providers, or gpt-4.1@openai with an own endpoint named openai), its key in data/secrets/ or the environment, never here. Reached only after every local step failed or is stuck, never first; owner's turns only; what is sent is shown on a card, masked and logged in data/expert_calls.jsonl | waiting for its A/B | eval/plans/pc2-cloud-escalation.yaml (NOT RUN: needs the owner's key and his OK to spend) | the plan's pilot on six v2 tasks resolves at least one task only with the cloud step, loses none and stays within its spend; then the owner sets agent.cloud_daily_budget and the prices |
+| `agent.escalation_cloud` | `off` | off / on: the LAST entry of escalation_models may be a remote model "<model>@<provider>": the owner's choice (2026-12-10) is OpenRouter, a model as "<model>@openrouter" with Settings > Models > Remote providers > OpenRouter (remote_models.openrouter); <model>@anthropic or an own endpoint work too; its key in data/secrets/ or the environment, never here. Reached only after every local step failed or is stuck, never first; owner's turns only; what is sent is shown on a card, masked and logged in data/expert_calls.jsonl | waiting for its A/B | eval/plans/pc2-cloud-escalation.yaml (NOT RUN: needs the owner's key and his OK to spend) | the plan's pilot on six v2 tasks resolves at least one task only with the cloud step, loses none and stays within its spend; then the owner sets agent.cloud_daily_budget and the prices |
 | `agent.never_leaves` | `false` | true = nothing of any chat leaves this computer: it wins over the cloud step, expert calls and their roles, remote models. Per project: the project dialog, or `never_leaves: true` in the front matter of the project's CarlEgid.md | opt-in by design | PC-2.1 (nothing leaves this computer: no cloud step, expert call or remote model; per project in the project dialog or CarlEgid.md too) | the owner wants no request of any chat to leave this computer |
 | `agent.program_context_one_system` | `false` | a program turn: one leading system message, the turn context as a user-side "[System note]" (as CarlEgid's llama-server bridge); false = as before (A/B first) | not evaluated yet |  |  |
 | `agent.picture_program_hint` | `false` | one craft line (back to front, sky gradient, light, shading, details) in the turn note of a program that paints a picture; false = none (A/B first) | not evaluated yet |  |  |
@@ -189,6 +189,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `model_folders.scan` | `false` | list the convertible folders in the model menu (Settings > Models lists them anyway). false = the model list exactly as before | opt-in by design | TODO_LIST.md UNS-27 (the convertible Hugging Face folders in the model menu; Settings > Models lists them anyway) | the owner keeps safetensors folders to convert |
 | `model_folders.mlx` | `false` | MLX folders as chat models: macOS on Apple silicon with mlx-lm only (elsewhere "not available here"); never installed by CarlEgid | off until a dependency is installed | TODO_LIST.md UNS-27 (MLX folders: macOS on Apple silicon with mlx-lm only) | a Mac with mlx-lm runs CarlEgid |
+
+## residency
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `residency.prewarm_on_open` | `false` | a chat panel opening in VS Code, a JetBrains IDE or an ACP editor loads the next turn's model in advance, so its first answer does not wait for the load; only while CarlEgid, the GPU and Ollama are idle and the model fits beside the loaded ones (it never evicts or unloads one) / false = load at the first turn | waiting for its live check | docs/research/2026-12-09-editor-first-token.md (nothing measured yet: both benches written, NOT RUN; the owner decides when) | the staging measure of the research note: the first answer after a panel opens on an unloaded model is faster with it on, a panel opened while another program uses Ollama loads nothing, and a model that would evict the loaded one is never loaded |
 
 ## telemetry
 

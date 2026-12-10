@@ -63,6 +63,7 @@ class SwingChatPanel(private val project: Project, parent: Disposable) : JPanel(
     private val planFirst = JBCheckBox(message("chat.plan.first"))
     private val planBar = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply { isVisible = false }
     private val renderAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, parent)
+    private var renderPlanned = false                    // a render is waiting in renderAlarm (EDT only)
     private val ticker = Timer(1000) { updateActivity() }
 
     init {
@@ -173,9 +174,11 @@ class SwingChatPanel(private val project: Project, parent: Disposable) : JPanel(
     private fun onEvent(event: JsonObject) {
         when (str(event, "type")) {
             "token" -> {
+                val opening = answer == null
                 val current = answer ?: Entry("assistant", StringBuilder()).also { answer = it; entries.add(it) }
                 current.text.append(str(event, "text"))
                 streamed = true
+                if (opening) return renderNow()                 // the first words of an answer at once (PC-2.4)
             }
             "tool_call" -> entries.add(Entry("tool", StringBuilder("⚙ " + str(event, "name")))).also { answer = null }
             "tool_result" -> if (event.get("ok")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean == false) {
@@ -272,9 +275,24 @@ class SwingChatPanel(private val project: Project, parent: Disposable) : JPanel(
     }
 
     // ------------------------------------------------------------------ rendering
+    /**
+     * At most one render every RENDER_DELAY_MS while events arrive. A render already planned is kept (it draws this
+     * event too): cancelling it at every event, as before PC-2.4, put off the drawing until the stream paused for
+     * RENDER_DELAY_MS, so an answer whose tokens came closer than that appeared only when it ended.
+     */
     private fun scheduleRender() {
+        if (renderPlanned) return
+        renderPlanned = true
+        renderAlarm.addRequest({
+            renderPlanned = false
+            render()
+        }, RENDER_DELAY_MS)
+    }
+
+    private fun renderNow() {
         renderAlarm.cancelAllRequests()
-        renderAlarm.addRequest({ render() }, RENDER_DELAY_MS)
+        renderPlanned = false
+        render()
     }
 
     private fun render() {
