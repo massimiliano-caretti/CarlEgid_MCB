@@ -287,8 +287,12 @@ body.model-loaded .composer .voice-mode-button .voice-face { filter: none; opaci
    messages on large windows, the model's name shorter ------------------------------------------------------------ */
 /* The box as wide as its row of icons, no space left over (the owner, 2026-11-16); never wider than the window */
 .composer.compact-row { width: fit-content; max-width: calc(100% - 16px); box-sizing: border-box; }
-.composer.compact-row .composer-row { flex-wrap: nowrap; }
-@media (max-width: 1000px) { .composer.compact-row { width: auto; } .composer.compact-row .composer-row { flex-wrap: wrap; } }
+@media (max-width: 1000px) { .composer.compact-row { width: auto; } }
+/* Never squeezed (the owner, 2026-12-10): when the box is narrower than its icons (a small window, the side panels
+   open) the last icons go to the next line whole; on one line whenever it fits, as before */
+.composer.compact-row .composer-row { flex-wrap: wrap; }
+.composer .composer-row > *, .composer .composer-row .composer-switch-slot > * { flex-shrink: 0; }
+.composer .composer-row > .spacer { flex: 1 1 0; }
 .composer.compact-row .composer-input-line textarea { width: 100%; }
 .composer .composer-model-slot .model-selector-button .model-name { max-width: 200px; }   /* "Auto · qwen3.5:9b" whole */
 

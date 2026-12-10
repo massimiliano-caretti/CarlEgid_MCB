@@ -608,10 +608,10 @@ code.file-link:hover { text-decoration: underline; }
 /* The time of a folding row sits on its title line, measured from the row (the dot keeps its place too) */
 .tool > summary > .stamp, .thinking > summary > .stamp { top: 0.15em; right: 0; font-style: normal; }
 
-/* The bottom row of the box is ONE line: the buttons on the right never wrap or shrink (a wrapping group is sized
-   as if every button were on its own line: the box became huge); the left group gives way (the file name is cut) */
+/* The buttons on the right never wrap or shrink (a wrapping group is sized as if every button were on its own line:
+   the box became huge); the left group takes the rest and wraps inside it (the rules above) */
 .input-footer { flex-wrap: nowrap; }
-.input-left { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.input-left { flex: 1 1 auto; min-width: 0; }
 .input-left .chip { flex: none; }
 .input-left .chip.file-chip { flex: 0 1 auto; min-width: 0; }
 .input-right { flex: none; flex-wrap: nowrap; margin-left: 0; }
@@ -827,14 +827,15 @@ code.file-link:hover { text-decoration: underline; }
   background: transparent; color: var(--muted); font-size: 12px; }
 .input-footer .chip.effort-button:hover { color: var(--vscode-foreground); }
 
-/* ONE row, always (the owner, 2026-11-29: "le icone devono stare su un livello come sempre"): nothing wraps. A
-   narrow panel first drops two labels (the mode's name and the effort's level, both still in their tooltip and
-   menu), then fitFooter (chat_composer.js) scales the whole row down (CSS zoom) until it fits: Send stays on the
-   row of the icons, on the right */
-.input-footer { flex-wrap: nowrap; align-items: center; }
-.input-left { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; }
+/* One row whenever it fits; a narrower panel (the owner, 2026-12-10: "le icone vadano a capo e non si
+   sovrascrivono") first drops two labels (the mode's name and the effort's level, both still in their tooltip and
+   menu), then the last icons go to the next line WHOLE: never squeezed, scaled down or cut. Send stays at the bottom
+   right, beside the last line of icons */
+.input-footer { flex-wrap: nowrap; align-items: flex-end; }
+.input-left { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px;
+  overflow: visible; }
 .input-left > * { flex-shrink: 0; }
-.input-left > .chip.file-chip { flex: 0 1 auto; min-width: 0; }
+.input-left > .chip.file-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .input-right { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 6px; margin-left: auto; }
 .input-footer .input-right .chip.mode { margin-left: 0; }
 .input-footer .chip { white-space: nowrap; }

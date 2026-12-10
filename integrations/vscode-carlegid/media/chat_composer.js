@@ -254,7 +254,6 @@ function buildComposer() {
   right.append(...[mode, voiceFace(), send, stop].filter(Boolean));   // his face just before Send, as the browser's
   clearAgents();                                  // the grey Agents pill until a sub-agent starts
   footer.append(left, right);
-  watchFooterFit(footer);
   const chips = el("div", "attachment-chips");
   chips.id = "attachmentChips";
   chips.hidden = true;
@@ -380,41 +379,6 @@ function labelled(text, control) {
   const row = el("label", "settings-row");
   row.append(el("span", "settings-label", text), control);
   return row;
-}
-
-// ------------------------------------------------------------------ one row of icons, scaled to the panel
-const FOOTER_MIN_ZOOM = 0.42;  // below this the icons would be too small to click: the left group is cut instead
-
-/**
- * The row of icons always on ONE line (the owner, 2026-11-29): when its icons need more room than the panel gives,
- * the whole row is scaled down (CSS zoom, the same for every icon and text), down to FOOTER_MIN_ZOOM; wider again,
- * it grows back to its normal size. Measured at full size each time, so a new icon or a longer model name refits.
- */
-function fitFooter(footer) {
-  if (!footer || !footer.isConnected) return;
-  footer.style.zoom = "";
-  const left = footer.querySelector(".input-left");
-  const right = footer.querySelector(".input-right");
-  if (!left || !right) return;
-  const style = getComputedStyle(footer);
-  const room = footer.clientWidth - parseFloat(style.paddingLeft || "0") - parseFloat(style.paddingRight || "0");
-  const needed = left.scrollWidth + right.offsetWidth + parseFloat(style.columnGap || style.gap || "0");
-  if (room > 0 && needed > room) footer.style.zoom = String(Math.max(FOOTER_MIN_ZOOM, Math.floor((room / needed) * 100) / 100));
-}
-
-/** Refits the row when the panel is resized or its icons change (a model name, the file, an icon shown or hidden). */
-function watchFooterFit(footer) {
-  let pending = 0;
-  const refit = () => {
-    if (pending) return;
-    pending = (window.requestAnimationFrame || setTimeout)(() => { pending = 0; fitFooter(footer); });
-  };
-  if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(document.getElementById("composer") || footer);
-  if (typeof MutationObserver === "function") {
-    new MutationObserver(refit).observe(footer, { childList: true, subtree: true, characterData: true,
-      attributes: true, attributeFilter: ["hidden", "class"] });
-  }
-  refit();
 }
 
 /** The "+" menu: the row's own actions in one list (files, @ context, the checks), as the browser's "+". */
