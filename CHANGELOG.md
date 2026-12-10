@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0668 - 2026-12-10
+- The environment of a green check is recorded with its proof: where the tests ran (sandbox, container, remote),
+  the interpreter, the key packages, the lock files and the setup commands. "Run again in the same environment"
+  reruns the same tests there, after asking, and refuses with the reasons when that environment has changed.
+- From an issue to a pull request: the pull request is opened as a draft and its description carries the evidence of
+  the exact commit (the tests that passed, the environment, the CI state). A CI failure is compared with the same
+  check on the base branch, so failures that were already there are named and left alone. An optional fix loop for
+  the failures the change brought is off (integrations.forge.ci_fix_loop, at most 2 attempts). Publishing still
+  always asks first.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0667 - 2026-12-10
 - The trials run (scripts/trials/run_all.py) now also measures the first PC-8 points, still within 5 hours for
   everything, the optional trial included: the code reviewer with a real model on known defects (12 minutes), where
