@@ -57,8 +57,8 @@ def frozen_file(settings: Any) -> Path:
 
 
 def eval_file(run_dir: Path) -> Path | None:
-    data_dir = files.read_json(Path(run_dir) / files.PLAN).get("data_dir")
-    return Path(data_dir) / "validation.jsonl" if data_dir else None
+    prepared = files.read_json(Path(run_dir) / files.PLAN).get("data_dir")     # the run's prepared data, not data/
+    return Path(prepared) / "validation.jsonl" if prepared else None
 
 
 def source_file(settings: Any, run_dir: Path, source: str) -> Path | None:
