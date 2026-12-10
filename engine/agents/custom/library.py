@@ -5,7 +5,9 @@ Sources, in order of precedence when two have the same name:
   1. the custom assistants of the web UI (data/behavior_profiles.json, written by the owner: trusted);
   2. the agent files of the open project: .agents/agents/, .claude/agents/, .goose/agents/ (in this order);
   3. the agent files of the home folder: ~/.agents/agents/, ~/.claude/agents/, ~/.goose/agents/ (in this order);
-  4. the agent files of the enabled plugins (engine/storage/plugins/): <plugin>/agents/, named <plugin>:<agent>.
+  4. the agent files of the enabled plugins (engine/storage/plugins/): <plugin>/agents/, named <plugin>:<agent>;
+  5. CarlEgid's callable roles (engine/agents/roles: planner, tester, reviewer...), found by NAME only (get): they
+     are not in available(), so they never join a turn's delegation list, and a user's agent of the same name wins.
 A network user (restricted) never sees the agent files (they live in the owner's home and projects): only the
 assistants, as the profile list they already read.
 
@@ -68,10 +70,12 @@ class _FolderCache:
 
 class AgentLibrary:
     def __init__(self, profiles=None, home: Callable[[], Path] = Path.home,
-                 plugins: Callable[[], list[tuple[str, Path]]] | None = None):
+                 plugins: Callable[[], list[tuple[str, Path]]] | None = None,
+                 roles: Callable[[], list[AgentDefinition]] | None = None):
         self._profiles = profiles            # BehaviorProfileStore (None in tests of the files alone)
         self._home = home
         self._plugins = plugins              # () -> [(plugin name, agents folder)]; None = the installed plugins
+        self._roles = roles                  # () -> the roles' definitions; None = engine/agents/roles
         self._folders: dict[str, _FolderCache] = {}
 
     # ------------------------------------------------------------------ #
@@ -159,8 +163,19 @@ class AgentLibrary:
                 found.setdefault(definition.name, definition)
         return list(found.values())
 
+    def roles(self) -> list[AgentDefinition]:
+        """CarlEgid's callable roles (source "role"), last in precedence."""
+        if self._roles is not None:
+            return list(self._roles())
+        from engine.agents.roles.registry import definitions
+        return definitions()
+
     def get(self, name: str, project_root: Path | None = None, include_files: bool = True) -> AgentDefinition | None:
+        """The agent of that name: the user's own first, then (the owner only, like the files) a role of CarlEgid."""
         wanted = agent_key(name)
         if not wanted:
             return None
-        return next((d for d in self.available(project_root, include_files) if d.name == wanted), None)
+        found = next((d for d in self.available(project_root, include_files) if d.name == wanted), None)
+        if found is None and include_files:
+            found = next((d for d in self.roles() if d.name == wanted), None)
+        return found

@@ -155,6 +155,7 @@ class Agents(Contract):
     errors: list[Any]
     domain_agents: list[dict[str, Any]]
     built_in: list[str] = []          # the built-in specialists usable here (Agents-L's idle menu)
+    roles: list[dict[str, Any]] = []  # PC-7.3: the callable roles ({name, label, description}; the owner only)
 
 
 class McpTools(Contract):

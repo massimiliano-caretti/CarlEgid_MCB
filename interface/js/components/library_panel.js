@@ -71,6 +71,26 @@ export function domainAgentMentions(domainAgents, customAgents, setText) {
   }));
 }
 
+/**
+ * "@" menu entries of CarlEgid's callable roles (GET /api/agents `roles`, PC-7.3: planner, tester, reviewer...), after
+ * the domain agents; a custom agent with the same name wins. Choosing one writes "@name " in the box.
+ */
+export function roleMentions(roles, customAgents, setText) {
+  const taken = new Set((customAgents || []).map((agent) => agent.name));
+  return (roles || []).filter((role) => role && role.name && !taken.has(role.name)).map((role) => ({
+    id: role.name, label: role.label || role.name,
+    description: [t("Role"), role.description].filter(Boolean).join(" · "),
+    run: () => setText(`@${role.name} `),
+  }));
+}
+
+/** Every "@" agent entry: the custom agents, then the domain agents, then the roles (appState holds the lists). */
+export function allAgentMentions(state, setText) {
+  const custom = state.get("agents");
+  return agentMentions(custom, setText).concat(domainAgentMentions(state.get("domainAgents"), custom, setText),
+    roleMentions(state.get("roleAgents"), custom, setText));
+}
+
 function download(name, text) {
   downloadBlob(new Blob([text], { type: "text/markdown" }), name);
 }

@@ -77,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--harness-profile", choices=("full", "lean"),
                         help="harness profile of every turn (engine/agents/harness_profile.py): full = every layer, "
                              "lean = few model calls, context prepared by code (default: the engine's agent.harness)")
-    parser.add_argument("--scenario", choices=("delegation", "concurrent", "turns30"),
+    parser.add_argument("--scenario", choices=("delegation", "concurrent", "turns30", "single", "team"),
                         help="P2-10 (scripts/bench/coding_bench_scenarios.py): the task delegated to a sub-agent, a "
                              "second client asking meanwhile, or 29 follow-up turns in the same chat (v2 / external)")
     parser.add_argument("--keep-measures", action="store_true",

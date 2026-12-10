@@ -31,6 +31,7 @@ from engine.coding.turn.task_detection import is_coding_request
 from engine.coding.turn.program_request import is_program_request
 from engine.coding.turn import program_task
 from engine.agents.custom import turn as custom_turn
+from engine.agents.custom.definition import SOURCE_ROLE
 from engine.agents.runs.turn_journal import turn_options
 from engine.agents.runs import task_store as runs
 from engine.agents.delegation import turn as delegation_state
@@ -101,6 +102,12 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     # Custom agent of the turn ("@name", the composer, a recipe): engine/agents/custom/turn.py (None = as before)
     request.agent_definition = custom_turn.resolve_turn_agent(
         services, request, turn.user_text, None if request.restricted else runner._code_folder(turn.conversation))
+    if request.agent_definition is not None and request.agent_definition.source == SOURCE_ROLE:
+        # a role's own turn: what code establishes first (its snapshot, the integration dry run) joins its section
+        from engine.agents.roles.turn_facts import with_turn_facts
+        request.agent_definition = await asyncio.to_thread(
+            with_turn_facts, request.agent_definition, turn.user_text,
+            None if request.restricted else runner._code_folder(turn.conversation))
     turn.agent_def = request.agent_definition
     custom_turn.apply_effort(request, turn.agent_def)        # its effort replaces only "auto"; think: true turns it on
     turn.effort_decision = await _timed(turn, "effort", runner._resolve_auto_effort(request, turn.conversation,

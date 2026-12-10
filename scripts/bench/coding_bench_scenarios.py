@@ -3,6 +3,8 @@ Scenarios of the coding benchmark (P2-10), applied to any v2 / external task wit
 
   delegation   the prompt asks to hand the work to a sub-agent; the row counts the delegations (delegate_task /
                delegate_parallel / delegate calls) and the task is graded as usual
+  single       PC-7.5 (scripts/bench/team_vs_single.py): the prompt asks to do the work alone, without delegating
+  team         PC-7.5: the prompt asks to run the work as the coding team (team_task); counted like delegation
   concurrent   a second client asks a plain chat question in another conversation CONCURRENT_AFTER_S into the
                task's turn; the row says whether it was answered and in how long (two clients at once)
   turns30      29 follow-up turns in the same conversation after the task (the owner's long working chats): each
@@ -23,9 +25,13 @@ import httpx
 
 import bench_hygiene as hygiene
 
-SCENARIOS = ("delegation", "concurrent", "turns30")
-DELEGATE_TOOLS = ("delegate_task", "delegate_parallel", "delegate")
+SCENARIOS = ("delegation", "concurrent", "turns30", "single", "team")
+DELEGATE_TOOLS = ("delegate_task", "delegate_parallel", "delegate", "team_task")
 DELEGATION_NOTE = ("\n\nHand this work to a sub-agent (delegate it) and check its result before you answer.")
+SINGLE_NOTE = "\n\nDo this work yourself: do not delegate it to sub-agents or a team."
+TEAM_NOTE = ("\n\nRun this work as a team with team_task (explorer, implementers, tester, reviewer) and check its "
+             "result before you answer.")
+NOTES = {"delegation": DELEGATION_NOTE, "single": SINGLE_NOTE, "team": TEAM_NOTE}
 CONCURRENT_AFTER_S = 20.0
 CONCURRENT_QUESTION = "Mentre lavori: in una frase, che differenza c'è tra una lista e una tupla in Python?"
 CONCURRENT_BUDGET_S = 600.0
@@ -41,7 +47,7 @@ TURNS30 = 29
 
 
 def prompt_for(scenario: str | None, prompt: str) -> str:
-    return prompt + DELEGATION_NOTE if scenario == "delegation" else prompt
+    return prompt + NOTES.get(scenario or "", "")
 
 
 def follow_ups(scenario: str | None) -> list[str]:

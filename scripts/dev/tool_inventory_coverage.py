@@ -19,6 +19,7 @@ The census is every descriptor CarlEgid can show a model or an MCP client:
   mcp             tools only `carlegid mcp-serve` offers (ask_agent and its ask_agent_status / ask_agent_stop,
                   engine/integrations/mcp_agents.py)
   specialist / domain agent   the agent descriptors (engine/domains/framework/descriptor.py)
+  role            the callable roles (engine/agents/roles/builtin/*.md: planner, tester, reviewer...)
 
 The MCP bridge's tools (`mcp__<server>__<tool>`) are the user's servers' descriptors, read at run time: not part of
 any inventory. "MCP export" marks the tools `carlegid mcp-serve` can offer when the owner names them
@@ -90,6 +91,7 @@ def _turn_tools() -> list:
 
 def census() -> dict[str, Entry]:
     """name -> Entry for every runtime tool and built-in agent (module docstring)."""
+    from engine.agents.roles import registry as roles
     from engine.agents.specialists.project_assistant import RememberForProjectTool
     from engine.agents.specialists.specialists import SPECIALISTS
     from engine.domains.framework.registry import OPTIONAL_MODULES, all_agents
@@ -128,6 +130,8 @@ def census() -> dict[str, Entry]:
         add(name, "specialist", kind="agent")
     for agent in all_agents():
         add(agent.name, "domain agent", kind="agent")
+    for name in roles.names():
+        add(name, "role", kind="agent")
     return entries
 
 

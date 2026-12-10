@@ -1,7 +1,8 @@
 """
-Inventory of the agent descriptors (engine/domains/framework/descriptor.py): every built-in specialist and domain
-agent with its summary, the length of its description, the parts it declares, what it may change, its network use,
-the views rendered from it and the date its declaration file was last reviewed (its last commit).
+Inventory of the agent descriptors (engine/domains/framework/descriptor.py): every built-in specialist, domain
+agent and callable role (engine/agents/roles) with its summary, the length of its description, the parts it
+declares, what it may change, its network use, the views rendered from it and the date its declaration file was last
+reviewed (its last commit).
 
     python scripts/dev/agent_descriptor_inventory.py            # writes docs/inventory/AGENT_DESCRIPTORS.md
     python scripts/dev/agent_descriptor_inventory.py --check    # exit 1 when an agent misses a descriptor part
@@ -27,6 +28,7 @@ OUTPUT = ROOT / "docs" / "inventory" / "AGENT_DESCRIPTORS.md"
 VIEWS = {
     "specialist": "list_agents, system prompt specialists, delegation role, Agent Gate reference",
     "domain": "list_agents, @ menu, Agent Gate offer, delegated role prompt, MCP ask_agent",
+    "role": "list_agents, @ menu, /agents, delegated role prompt, project coordinator",
 }
 
 
@@ -45,7 +47,7 @@ def _reviewed(path: Path) -> str:
 
 
 def rows() -> list[dict]:
-    """One row per built-in agent (specialists in their order, then the domain agents by name)."""
+    """One row per built-in agent (specialists in their order, the domain agents by name, the roles in order)."""
     import inspect
 
     from engine.agents.specialists.specialists import FOLDER, SPECIALISTS
@@ -60,12 +62,15 @@ def rows() -> list[dict]:
         if source is None or not source.exists():
             source = next(ROOT.glob(f"engine/domains/*/*/{agent.name}.md"), ROOT)
         found.append((descriptor.for_domain(agent), source))
+    from engine.agents.roles import registry as roles
+    for role in roles.all_roles().values():
+        found.append((descriptor.for_role(role), Path(role.path)))
     result = []
     for item, source in found:
         result.append({
             "name": item.name, "kind": item.kind, "summary": item.summary, "summary_chars": len(item.summary),
             "description_chars": len(item.description), "details_chars": len(item.details()),
-            "missing": item.missing_parts() if item.kind == descriptor.DOMAIN else
+            "missing": item.missing_parts() if item.kind in (descriptor.DOMAIN, descriptor.ROLE) else
             [part for part in descriptor.REQUIRED_PARTS if not getattr(item, part)],
             "changes": "reads only" if item.reads_only else f"{len(item.write_tools)}/{item.tool_count} tools write",
             "network": ("online: " + ", ".join(item.online)) if item.online else ("web / mail" if item.web else "none"),

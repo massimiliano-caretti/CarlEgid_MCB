@@ -394,7 +394,7 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
         if len(walls) > 1:
             stats["turn_walls_s"] = walls
             stats["follow_up_answers"] = engine.answers(conversation_id)
-        if options.scenario == "delegation":
+        if options.scenario in ("delegation", "team"):
             stats["delegations"] = scenarios.delegations(stats.get("tools"))
     finally:
         elapsed = time.monotonic() - started

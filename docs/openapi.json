@@ -1517,6 +1517,15 @@
       "items": {},
       "title": "Errors",
       "type": "array"
+     },
+     "roles": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Roles",
+      "type": "array"
      }
     },
     "required": [
@@ -33246,6 +33255,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "vscode",
     "web"
    ]

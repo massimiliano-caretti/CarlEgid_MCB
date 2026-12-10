@@ -6,7 +6,9 @@ Access rules (decided per route, tested in tests/unit/agents/custom/test_agents_
                                          profiles route already gives everyone); the owner also sees the agent files
                                          of the home folder and of the open project of one of THEIR chats; and every
                                          caller gets `domain_agents`, the built-in domain agents it may use (the
-                                         owner-only ones only for the owner or a network user they were opened to)
+                                         owner-only ones only for the owner or a network user they were opened to),
+                                         and the owner `roles`, CarlEgid's callable roles (engine/agents/roles) not
+                                         shadowed by one of their own agents
   GET  /api/agents/{name}/export         per-user, same visibility (an agent file of the owner's disk never reaches
                                          a network user)
   POST /api/agents/import                owner only (it creates a custom assistant, like POST /api/profiles)
@@ -72,13 +74,18 @@ async def list_agents(conversation_id: str | None = None, access: Access = Depen
 
     from engine.agents.specialists.specialists import SPECIALISTS, usable
 
+    from engine.agents.roles import registry as roles
+
     library = library_of(services)
     root = _project_root(services, access, conversation_id)
     include_files = not access.restricted
     enabled = agents_enabled(services.settings)
     registry = getattr(services, "tools", None)          # one the profile left without its tools: not listed
+    agents = library.available(root, include_files)
     return {"enabled": enabled,
-            "agents": [d.to_dict() for d in library.available(root, include_files)],
+            "agents": [d.to_dict() for d in agents],
+            # the callable roles (PC-7.3), the owner's only like the agent files; a name of theirs wins
+            "roles": roles.menu_entries({d.name for d in agents}) if enabled and include_files else [],
             "errors": library.file_agents(root)[1] if include_files else [],
             # the built-in domain agents this caller may use (the "@" menu lists them after the custom agents)
             "domain_agents": domain_registry.menu_entries(services.settings, access.restricted, access.user_id),

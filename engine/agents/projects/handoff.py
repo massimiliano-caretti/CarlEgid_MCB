@@ -13,6 +13,9 @@ new role plugs in without changing them.
                                 no block = status "unclear" with the text kept as the summary, never a guessed "done";
                                 evidence= adds what the engine measured itself (the tests it ran)
   RoleResult.to_dict / from_dict, TaskBrief.to_dict / from_dict   the stored form (JSON in the project's tables)
+  TaskBrief.inputs              structured inputs a role's code reads (the patch integrator's worker patches); render()
+                                names them only, the role's runner turns them into facts (engine/agents/roles)
+  RoleResult.artifact_json(kind) the JSON artefact of that kind a role returned (the planner's plan...), or None
 """
 
 from __future__ import annotations
@@ -50,6 +53,7 @@ class TaskBrief:
     budget: Budget = field(default_factory=Budget)
     success: list[str] = field(default_factory=list)        # acceptance criteria, each checkable
     context: str = ""                          # what earlier tasks gave this one (their summaries), already short
+    inputs: dict[str, Any] = field(default_factory=dict)    # structured inputs for the role's code (not rendered)
 
     def render(self) -> str:
         lines = [f"Task {self.task_id} of project {self.project_id} — role: {self.role}", "", f"Goal: {self.goal}"]
@@ -68,6 +72,8 @@ class TaskBrief:
             lines += ["Done when:"] + [f"- {item}" for item in self.success]
         if self.context:
             lines += ["", "From earlier tasks:", self.context]
+        if self.inputs:
+            lines.append("Structured inputs (read by code): " + ", ".join(sorted(map(str, self.inputs))))
         lines += ["", f"End your answer with a ```{RESULT_FENCE}``` block holding JSON: "
                       '{"status": "done|blocked|failed", "summary": "...", "diff": "...", "artifacts": [...], '
                       '"evidence": [{"kind": "command|test|screenshot|note", "text": "..."}], "blockers": [...], '
@@ -133,7 +139,20 @@ class RoleResult:
         data = data if isinstance(data, dict) else {}
         evidence = [Evidence(kind=str(e.get("kind", "note")), text=str(e.get("text", "")))
                     for e in data.get("evidence") or [] if isinstance(e, dict)]
+        artifacts = [a if isinstance(a, str) else json.dumps(a, ensure_ascii=False, sort_keys=True)
+                     for a in data.get("artifacts") or []]          # a JSON artefact written as an object stays JSON
         return cls(status=str(data.get("status", "unclear")), summary=str(data.get("summary", ""))[:SUMMARY_CHARS],
-                   diff=str(data.get("diff", "")), artifacts=[str(a) for a in data.get("artifacts") or []],
+                   diff=str(data.get("diff", "")), artifacts=artifacts,
                    evidence=evidence, blockers=[str(b) for b in data.get("blockers") or []],
                    checked_snapshot=str(data.get("checked_snapshot", "")))
+
+    def artifact_json(self, kind: str) -> dict[str, Any] | None:
+        """The last artefact that is a JSON object with this "kind" (a plan, a reproduction...), or None."""
+        for artifact in reversed(self.artifacts):
+            try:
+                value = json.loads(artifact)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(value, dict) and value.get("kind") == kind:
+                return value
+        return None

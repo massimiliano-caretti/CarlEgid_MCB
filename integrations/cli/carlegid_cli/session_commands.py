@@ -21,6 +21,8 @@ engine's; nothing here decides a permission.
                          carlegid_cli/remote_folder.py
   /board [id]            the projects run by several agents (GET /api/projects/agents), or one of them as
                          `carlegid project show` prints it: the same ids as the web board, VS Code and ACP
+  /agents [NAME|off]     GET /api/agents: the custom agents, domain agents and roles (PC-7.3) this user may call;
+                         with a name, that agent answers the next messages (as --agent NAME); "off" goes back
 """
 
 from __future__ import annotations
@@ -49,12 +51,13 @@ HELP = """Commands:
   /tasks [stop <id>]     the background tasks of this chat
   /remote [target|off]   work on a folder of another computer (host:/path) over SSH, or on this one again
   /board [id]            the projects run by several agents, or one of them (carlegid project)
+  /agents [name|off]     the agents and roles you can call; with a name, it answers your next messages
   /help                  this help
   /quit                  exit (also Ctrl+D)
 Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
 Ctrl+C interrupts the current answer."""
 
-NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote", "board")
+NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote", "board", "agents")
 YES = {"y", "yes", "s", "si", "sì"}
 MAX_LISTED = 12                       # files and entries printed in one list (the rest counted)
 STATE_MARKS = {"running": ("●", "*"), "exited": ("✓", "+"), "failed": ("✗", "x"), "stopped": ("■", "-")}
@@ -138,6 +141,8 @@ class SessionCommands:
 
             for line in project.board_text(session.client, argument.strip()).splitlines():
                 session.info(terminal_safe(line))
+        elif name == "agents":
+            self.agents(argument)
         elif name == "remote":
             try:
                 remote_folder.command(session, argument, self.ask)
@@ -291,6 +296,37 @@ class SessionCommands:
             session.info(terminal_safe(line), RED if status == "failed" else "")
             if task.get("output_path"):
                 session.info(terminal_safe(f"      output: {task['output_path']}"))
+
+    # -- agents and roles --------------------------------------------------------
+
+    def agents(self, argument: str) -> None:
+        """The agents this user may call (custom, domain, roles); a name chooses one, "off" the chat again."""
+        session = self.session
+        name = argument.strip().lstrip("@").lower()
+        if name in {"off", "none"}:
+            session.agent = None
+            session.info("no agent: CarlEgid answers")
+            return
+        data = session.client.get("/api/agents" + (f"?conversation_id={session.conversation_id}"
+                                                   if session.conversation_id else ""))
+        groups = (("custom agent", data.get("agents") or []), ("domain agent", data.get("domain_agents") or []),
+                  ("role", data.get("roles") or []))
+        known = {str(item.get("name")) for _, items in groups for item in items if isinstance(item, dict)}
+        if name:
+            if name not in known:
+                session.info(f"no agent named {name} here (see /agents)", YELLOW)
+                return
+            session.agent = name
+            session.info(f"{name} answers your next messages (/agents off to stop)", GREEN)
+            return
+        if not known:
+            session.info("no agents to call here")
+            return
+        for kind, items in groups:
+            for item in items:
+                if isinstance(item, dict):
+                    line = f"  @{item.get('name')}  [{kind}]  {item.get('description') or item.get('label') or ''}"
+                    session.info(terminal_safe(line.rstrip()), BOLD if session.agent == item.get("name") else "")
 
 
 # --------------------------------------------------------------------------- #

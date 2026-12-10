@@ -14,6 +14,8 @@ answers from the same sources the delegation uses, with the same rules for the u
   custom agents  agent files and custom assistants (engine/agents/custom) when agent.custom_agents is on; a network
                  user sees only the assistants (as the library does). "@name"; delegate_task too when
                  agent.custom_agents_delegate is on
+  roles          the callable roles (engine/agents/roles: planner, tester, reviewer...) with agent.custom_agents on,
+                 for the owner only; "@name" or delegate_task(agent=<name>); a user's agent of the same name wins
 
 Every line is the agent's descriptor (engine/domains/framework/descriptor.py): its one-sentence summary (never cut
 mid-sentence) and the marks of what it may change and whether it goes online, read from its tools and declared
@@ -33,6 +35,7 @@ from engine.core.service_views import AgentTools, SettingsView, ToolCatalogue
 logger = logging.getLogger(__name__)
 
 KINDS = ("all", "specialists", "domain", "custom")
+ROLES_KIND = "roles"                    # accepted by run(); not in the schema's list (the schema stays the same)
 MAX_CUSTOM = 40
 
 
@@ -107,6 +110,24 @@ def custom_lines(context: ToolContext) -> list[str]:
     return lines
 
 
+def role_lines(context: ToolContext) -> list[str]:
+    """The roles the owner may call by name (none for a network user, none with custom agents off)."""
+    from engine.agents.custom.turn import enabled, library_of
+    from engine.agents.roles import registry
+    from engine.domains.framework.descriptor import for_role
+
+    services: AgentTools = context.services
+    if context.restricted or not enabled(services.settings):
+        return []
+    try:
+        taken = {d.name for d in library_of(services).available(context.project_root, include_files=True)}
+    except Exception as exc:                          # an unreadable folder never breaks the list
+        logger.warning("Custom agents not read for the roles: %s", exc)
+        taken = set()
+    return [f"- {for_role(role, services).list_line()} — call: @{role.name} at the start of a message, or "
+            f"delegate_task(agent=\"{role.name}\")" for role in registry.all_roles().values() if role.name not in taken]
+
+
 def describe(name: str, context: ToolContext) -> str:
     """The full description of one agent the user may call ("" = no such agent here)."""
     from engine.agents.custom.turn import enabled as custom_enabled
@@ -132,6 +153,9 @@ def describe(name: str, context: ToolContext) -> str:
     except Exception as exc:                          # an unreadable folder never breaks the answer
         logger.warning("Custom agent %s not read: %s", name, exc)
         return ""
+    if definition is not None and definition.source == "role":
+        from engine.agents.roles import registry as roles
+        return descriptor.for_role(roles.get(definition.name), services).details()
     return descriptor.for_custom(definition, services).details() if definition is not None else ""
 
 
@@ -162,13 +186,14 @@ class ListAgentsTool(Tool):
                 return ToolResult(text)
             return ToolResult.failure(f"no agent named {wanted!r} is available here: call list_agents for the list")
         kind = str(arguments.get("kind") or "all").strip().lower()
-        if kind not in KINDS:
+        if kind not in (*KINDS, ROLES_KIND):
             kind = "all"
         sections = []
         counts = []
         for key, title, build in (("specialists", "Built-in specialists", lambda: specialist_lines(context.services)),
                                   ("domain", "Domain agents", lambda: domain_lines(context)),
-                                  ("custom", "Custom agents of the user", lambda: custom_lines(context))):
+                                  ("custom", "Custom agents of the user", lambda: custom_lines(context)),
+                                  (ROLES_KIND, "Roles", lambda: role_lines(context))):
             if kind not in ("all", key):
                 continue
             lines = build()

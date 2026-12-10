@@ -72,7 +72,7 @@ def test_scripts_parse_and_are_wired():
     composer = (JS / "components" / "composer.js").read_text(encoding="utf-8")
     assert "parse: parseMentionInput" in composer and "this.mentionMenu.handleKeydown(event)" in composer
     main = (JS / "main.js").read_text(encoding="utf-8")
-    assert "agents: () => agentMentions(" in main and "library: libraryPanel" in main
+    assert "agents: () => allAgentMentions(" in main and "library: libraryPanel" in main
     assert 'appState.on("currentConversationId", refreshLibrary)' in main
     commands = (JS / "components" / "slash_commands.js").read_text(encoding="utf-8")
     assert 'id: "library"' in commands and "promptCommands(" in commands
@@ -120,5 +120,34 @@ def test_at_menu_lists_the_domain_agents_after_the_custom_ones():
                                    ["biology", "Biology", "Domain agent · Biology"]]
     assert out["none"] == 0
     main = (JS / "main.js").read_text(encoding="utf-8")
-    assert "domainAgentMentions(appState.get(\"domainAgents\"), appState.get(\"agents\")" in main
+    assert "allAgentMentions(appState, (text) => composer.setText(text))" in main       # custom, domain, roles
     assert "domainAgents: data.domain_agents || []" in main
+    panel = (JS / "components" / "library_panel.js").read_text(encoding="utf-8")
+    assert "domainAgentMentions(state.get(\"domainAgents\"), custom, setText)" in panel
+
+
+ROLES_SCRIPT = FAKE_DOM + """
+const { allAgentMentions, roleMentions } = await import("__JS__/components/library_panel.js");
+const lists = { agents: [{ name: "tester", label: "My tester" }], domainAgents: [{ name: "physics", label: "Physics" }],
+  roleAgents: [{ name: "planner", label: "Planner", description: "plans" }, { name: "tester", label: "Tester" }] };
+const state = { get: (key) => lists[key] };
+const written = [];
+const entries = allAgentMentions(state, (text) => written.push(text));
+entries[entries.length - 1].run();
+console.log(JSON.stringify({ ids: entries.map((e) => e.id), written,
+  described: roleMentions(lists.roleAgents, [], () => {}).map((e) => e.description),
+  none: roleMentions(undefined, undefined, () => {}).length }));
+"""
+
+
+@needs_node
+def test_at_menu_and_agents_command_list_the_roles_after_the_domain_agents():
+    """PC-7.3: the callable roles (GET /api/agents `roles`) come last in the "@" menu; a custom agent of the same name
+    wins; /agents offers the same list and writes "@name " in the box."""
+    out = run_node(ROLES_SCRIPT)
+    assert out["ids"] == ["tester", "physics", "planner"] and out["written"] == ["@planner "]
+    assert out["described"] == ["Role · plans", "Role"] and out["none"] == 0
+    main = (JS / "main.js").read_text(encoding="utf-8")
+    assert "roleAgents: data.roles || []" in main
+    commands = (JS / "components" / "slash_commands.js").read_text(encoding="utf-8")
+    assert '{ id: "agents", label: mark("Agents")' in commands and "composer.setText(`@${name} `)" in commands

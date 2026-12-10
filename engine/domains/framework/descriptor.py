@@ -11,7 +11,10 @@ in an MCP format):
   built-in          engine/agents/specialists/builtin/<name>.md: `description` is its summary line, plus the same
   specialist        optional boundary / inputs / produces / limits keys;
   custom agent      the user's own file or assistant (never rewritten): its description, cut at a sentence for the
-                    summary; what it may change is read from its tool allowlist.
+                    summary; what it may change is read from its tool allowlist;
+  role              engine/agents/roles/builtin/<name>.md: `description` is its summary, the `role:` block its boundary
+                    / inputs / produces / limits; what it may change is read from its tool allowlist (read-only mode
+                    keeps only the tools that change nothing).
 
 Views:
   summary           one sentence, at most SUMMARY_CHARS: list_agents, the "@" menu (GET /api/agents), MCP ask_agent's
@@ -37,7 +40,7 @@ from engine.core.service_views import ToolCatalogue
 logger = logging.getLogger(__name__)
 
 SUMMARY_CHARS = 160
-DOMAIN, SPECIALIST, CUSTOM = "domain", "specialist", "custom"
+DOMAIN, SPECIALIST, CUSTOM, ROLE = "domain", "specialist", "custom", "role"
 ANY_TOOL = ("*",)                              # write_tools of a custom agent without an allowlist
 # The parts a reviewed descriptor must have (scripts/dev/agent_descriptor_inventory.py, the descriptor tests)
 REQUIRED_PARTS = ("summary", "description", "boundary", "inputs", "produces", "limits")
@@ -79,7 +82,7 @@ def first_sentence(text: str, limit: int = SUMMARY_CHARS) -> str:
 class AgentDescriptor:
     name: str
     label: str
-    kind: str                                  # DOMAIN | SPECIALIST | CUSTOM
+    kind: str                                  # DOMAIN | SPECIALIST | CUSTOM | ROLE
     summary: str                               # one sentence, <= SUMMARY_CHARS
     description: str                           # what it does: its scope
     boundary: str = ""                         # when to use it instead of its neighbours
@@ -300,3 +303,15 @@ def for_custom(definition: Any, services: ToolCatalogue | None = None) -> AgentD
         summary=first_sentence(description) if description else "",
         description=description, write_tools=writes, tool_count=count,
         web=tools is None or _network(tools, lookup), owner_only=False)
+
+
+def for_role(role: Any, services: ToolCatalogue | None = None) -> AgentDescriptor:
+    """The descriptor of a callable role (engine/agents/roles/registry.Role)."""
+    lookup = tool_lookup(services)
+    names = list(role.definition.tools or ())
+    writes = [] if role.read_only else _writes(names, lookup)
+    return AgentDescriptor(
+        name=role.name, label=role.label, kind=ROLE, summary=one_line(role.summary),
+        description=one_line(role.summary), boundary=one_line(role.boundary), inputs=one_line(role.inputs),
+        produces=one_line(role.produces), limits=one_line(role.limits), write_tools=tuple(sorted(writes)),
+        tool_count=len(names), web=_network(names, lookup), owner_only=True)

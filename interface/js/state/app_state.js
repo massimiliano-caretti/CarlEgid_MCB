@@ -103,6 +103,7 @@ class AppState {
       knowledgeCollections: [],   // document collections of the user ("Home", "Work"...): chat-level selection
       agents: [],                 // custom agents the user can call with "@name" (library_panel.js)
       domainAgents: [],           // the built-in domain agents this user may call with "@name" (same menu, after them)
+      roleAgents: [],             // CarlEgid's callable roles (planner, tester...): "@name", after the domain agents
       savedPrompts: [],           // the user's saved prompts, "/name" in the message box (library_panel.js)
       chatCommands: [],           // the chat's skills and file commands, "/name args" (file_commands.js)
       outputStyles: [],           // output styles the user can choose (built-in and their own)

@@ -101,6 +101,7 @@ FOREIGN_TOOL_NAMES: dict[str, tuple[str, ...]] = {
 
 SOURCE_ASSISTANT, SOURCE_PROJECT, SOURCE_HOME, SOURCE_RECIPE = "assistant", "project", "home", "recipe"
 SOURCE_PLUGIN = "plugin"                         # an enabled plugin's agents/ (engine/storage/plugins/)
+SOURCE_ROLE = "role"                             # a callable role built into CarlEgid (engine/agents/roles/builtin/)
 
 
 class AgentFileError(ValueError):
@@ -115,7 +116,7 @@ class AgentDefinition:
     model: str = ""                             # "" = the chat's model
     tools: tuple[str, ...] | None = None        # None = no restriction; () = no tools at all
     verification: str = ""                      # "" = unchanged; a level can only raise the turn's level
-    source: str = SOURCE_ASSISTANT              # assistant | project | home | recipe | plugin
+    source: str = SOURCE_ASSISTANT              # assistant | project | home | recipe | plugin | role
     path: str = ""                              # agent file it was read from ("" for assistants)
     label: str = ""                             # display name (assistants: their label)
     emoji: str = ""
@@ -135,8 +136,8 @@ class AgentDefinition:
 
     @property
     def trusted(self) -> bool:
-        """Assistants are written by the owner in the interface; agent files and recipes are project data."""
-        return self.source == SOURCE_ASSISTANT
+        """Assistants (the owner's) and roles (CarlEgid's own code) are trusted; agent files and recipes are data."""
+        return self.source in (SOURCE_ASSISTANT, SOURCE_ROLE)
 
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "label": self.label or self.name, "description": self.description,

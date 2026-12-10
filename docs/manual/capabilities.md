@@ -240,6 +240,70 @@ the tools of the turn; its text never changes permissions. `.claude/agents/` and
 too. Saved prompts take `{{variables}}`; recipes (YAML, goose-compatible subset) run with
 `carlegid run --recipe file.yaml --params key=value`. Code: `engine/agents/custom/`, `engine/agents/recipes/`.
 
+### Callable roles
+
+```text
+@planner split "add CSV export to the reports" into tasks for two workers
+@bug-reproducer the invoice total is off by one cent when a discount is applied
+@tester the uncommitted changes of src/pricing/
+```
+
+CarlEgid has eight roles, each a job name: `planner`, `bug-reproducer`, `patch-integrator`, `tester`, `reviewer`,
+`frontend-qa`, `performance-analyst`, `release-reviewer`. Each one is callable alone: `@name` at the start of a
+message (the "@" menu lists them after the domain agents), `/agents` (web and terminal chat: pick one and it answers
+the next message), `carlegid ask --agent tester "..."`, `delegate_task(agent="tester")`, and the project coordinator,
+which runs one on a task with `engine/agents/roles/runner.py run_role(name, brief, context)`. A custom agent of yours
+with the same name wins. They follow `agent.custom_agents` (on by default) and are the owner's only, like the agent
+files. They never enter a turn's delegation list, so a turn that does not name one is unchanged.
+
+| Role | What it does | What it returns (its artefact) |
+|---|---|---|
+| planner | reads only; writes a plan another agent can execute | `plan`: module contracts, tasks with their own files, acceptance criteria, dependencies (order computed by code), risks |
+| bug-reproducer | a minimal reproduction, a regression test that fails before the fix | `reproduction`: command, first result, test; or the missing conditions |
+| patch-integrator | combines the workers' patches | `integration`: the code's report (ownership, applied, conflicts, checks, snapshot) and its explanation |
+| tester | writes and runs the tests of a change | `test_verdict`, bound to the snapshot it tested |
+| reviewer | independent review, reads only | `review_verdict` with findings, bound to the snapshot it reviewed |
+| frontend-qa | the app in a browser: paths, console errors, accessibility, layout | `frontend_qa` with the screenshots before and after |
+| performance-analyst | GPU wait, inference, tools and tests of two versions on the same load | `performance` with intervals and the uncertainty |
+| release-reviewer | compatibility, migrations, package, notes, rollback, over the release checks | `release_verdict`: go, no_go or conditional |
+
+Every role answers with the hand-off contract (`engine/agents/projects/handoff.py`): a ```` ```handoff-result ```` JSON
+block with status, summary, diff, artefacts, evidence, blockers and the checked snapshot. Code checks it
+(`engine/agents/roles/contract.py`): the artefact's fields, the plan's dependencies, the tester's and reviewer's
+snapshot against the tree as it is when they end (`commit:<sha>` or `tree:<sha>`,
+`engine/coding/workspace/work_snapshot.py`). A "done" without evidence, or with a problem the code found, becomes
+"unclear" with the problem as a blocker.
+
+The patch integrator's work is code, not judgement (`engine/coding/workspace/patch_integration.py`): every file inside
+its worker's assigned set and none touched by two workers (the same rules as the coding team,
+`file_ownership.py`), the patches applied in order by `git apply`, the first that does not apply rolled back with
+everything before it, the checks run, a failing check rolled back. A missing assigned set, overlapping sets,
+uncommitted changes or an empty patch is a question for you. In a chat, put the patches in a block:
+
+````text
+@patch-integrator combine these and run the tests
+```patches
+{"patches": [{"name": "api", "files": ["src/api/"], "branch": "work-api"},
+             {"name": "ui", "files": ["src/ui/"], "patch_file": "patches/ui.diff"}]}
+```
+````
+
+There the check runs in a temporary index (your files are untouched); the role then applies the patches with
+`apply_patch` (restore points, permissions) and runs the tests. Phases of two runs, from the terminal:
+`python scripts/bench/phase_compare.py BASELINE CANDIDATE` (trace files, bench `results.jsonl`, or folders).
+
+### When the team pays off
+
+`python scripts/bench/team_vs_single.py --dry-run` prints the trial: one agent, a targeted delegation and the coding
+team on the same tasks of `bench/suite_v2`, at the same model, machine and budget, with a resume probe (stopped at
+40% of the budget, then "continue"). It measures correct patches, false "done", time to the first valid patch,
+tokens and successful resumes per kind of work. The default set runs in about 3.3 hours (at most 5.4);
+`--extended` doubles it. It is a trial the owner launches; nothing runs without it.
+
+The rule: automatic orchestration is enabled for a kind of work only where the team (or the delegation) solved at
+least 15% more of the runs than one agent, with no more false "done" and a first valid patch at most 1.5 times
+later. Everywhere else one agent stays the default; `--report FILE` prints the decision of a finished trial.
+
 Built-in domain agents (science, engineering, humanities...) exist in `engine/domains/` but are **off by default**
 (`agent.domain_agents: false`): kept for later revision, not part of the current product.
 

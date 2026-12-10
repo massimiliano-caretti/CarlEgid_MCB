@@ -10,7 +10,8 @@ the specialist loop: agents/specialist_runner.py; the independent reviewer: agen
                    file set (paths, folders "src/api/" or globs "src/*.py"): declared sets that overlap are refused
                    before anything runs; after the work, a file changed outside its owner's set or by two
                    implementers is a conflict: NOTHING is merged and the message says which files and parts
-  3. tester        in an integration worktree holding all the implementers' changes: writes / extends the tests
+                   (the rules: engine/coding/workspace/file_ownership.py, shared with the patch integrator)
+  3. tester       in an integration worktree holding all the implementers' changes: writes / extends the tests
                    and runs them; then the verification runs the project's tests there
   4. reviewer      independent review of the whole diff (it did not write the code); findings are re-checked
                    deterministically (finding_check.py)
@@ -24,7 +25,6 @@ Progress goes to the activity line ("Running team_task… implementer: api (3/6)
 from __future__ import annotations
 
 import asyncio
-import fnmatch
 import logging
 import re
 import time
@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 from engine.agents.runs import activity
 from engine.coding.strategies.arena import STATUS_APPLIED, STATUS_FAILED, STATUS_READY, ArenaError, ArenaRecord, AttemptResult, arena_store
 from engine.core.atomic_write import atomic_write
+from engine.coding.workspace.file_ownership import declared_overlaps, ownership_conflicts, owns
 from engine.coding.workspace.worktrees import FileChange, Worktree
 from engine.core.i18n import msg
 from engine.core.ids import new_id
@@ -96,13 +97,6 @@ class TeamError(ValueError):
 # Parts and file ownership
 # --------------------------------------------------------------------------- #
 
-def _normal(path: str) -> str:
-    path = str(path or "").strip().replace("\\", "/")
-    while path.startswith("./"):
-        path = path[2:]
-    return path
-
-
 @dataclass
 class TeamPart:
     name: str
@@ -110,22 +104,7 @@ class TeamPart:
     files: list[str] = field(default_factory=list)        # owned paths, folders ("src/api/") or globs ("src/*.py")
 
     def owns(self, path: str) -> bool:
-        path = _normal(path)
-        for pattern in self.files:
-            pattern = _normal(pattern)
-            if not pattern:
-                continue
-            if pattern.endswith("/**"):
-                pattern = pattern[:-2]
-            if pattern.endswith("/"):
-                if path.startswith(pattern):
-                    return True
-            elif any(char in pattern for char in "*?["):
-                if fnmatch.fnmatchcase(path, pattern):
-                    return True
-            elif path == pattern or path.startswith(pattern.rstrip("/") + "/"):
-                return True
-        return False
+        return owns(self.files, path)
 
 
 def parse_parts(raw: Any, max_parts: int = DEFAULT_MAX_PARTS) -> list[TeamPart]:
@@ -150,33 +129,6 @@ def parse_parts(raw: Any, max_parts: int = DEFAULT_MAX_PARTS) -> list[TeamPart]:
     if len({part.name for part in parts}) != len(parts):
         raise TeamError(msg("Two parts have the same name"))
     return parts
-
-
-def declared_overlaps(parts: list[TeamPart]) -> list[str]:
-    """Owned sets that overlap ("a / b: src/x.py"): two implementers could edit the same files."""
-    problems = []
-    for index, first in enumerate(parts):
-        for second in parts[index + 1:]:
-            shared = sorted({_normal(p) for p in first.files if second.owns(_normal(p).rstrip("*/") or p)}
-                            | {_normal(p) for p in second.files if first.owns(_normal(p).rstrip("*/") or p)})
-            if shared:
-                problems.append(f"{first.name} / {second.name}: {', '.join(shared[:4])}")
-    return problems
-
-
-def ownership_conflicts(changes_by_part: dict[str, list[str]], parts: list[TeamPart]) -> tuple[list[str], list[str]]:
-    """(files changed outside their owner's set as "part: path", files changed by more than one part)."""
-    by_name = {part.name: part for part in parts}
-    outside = [f"{name}: {path}" for name, paths in changes_by_part.items() for path in paths
-               if name in by_name and not by_name[name].owns(path)]
-    seen: dict[str, str] = {}
-    overlapping: list[str] = []
-    for name, paths in changes_by_part.items():
-        for path in paths:
-            if path in seen and seen[path] != name:
-                overlapping.append(f"{path} ({seen[path]}, {name})")
-            seen.setdefault(path, name)
-    return outside, overlapping
 
 
 # --------------------------------------------------------------------------- #

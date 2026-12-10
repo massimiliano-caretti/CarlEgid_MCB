@@ -272,7 +272,8 @@ export class AgentsBadge {
     if (!fresh && this.client?.agents) {
       const chat = this.chat || appState.get?.("currentConversationId") || "";
       this.client.agents(chat || undefined).then((data) => {
-        appState.set?.({ agents: data.agents || [], domainAgents: data.domain_agents || [], builtInAgents: data.built_in || [] });
+        appState.set?.({ agents: data.agents || [], domainAgents: data.domain_agents || [],
+          builtInAgents: data.built_in || [], roleAgents: data.roles || [] });
         if (this.expanded && !this.agents.length) this.renderAvailable(true);
       }).catch(() => { /* an older engine or a refused read: what is known stays */ });
     }

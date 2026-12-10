@@ -23,7 +23,7 @@ import { askSideQuestion, openChatsDialog } from "./chat_links.js";
 import { openDialog } from "./dialog.js";
 import { openInitDraft } from "./init_draft.js";
 import { fileCommandEntries, watchChatCommands } from "./file_commands.js";
-import { openPromptForm, promptCommands } from "./library_panel.js";
+import { allAgentMentions, openPromptForm, promptCommands } from "./library_panel.js";
 import { openReviewDialog as openReviewPanel, reviewTarget } from "./review_dialog.js";
 import { isDefaultTitle } from "./sidebar.js";
 import { openStatsPanel } from "./stats_panel.js";
@@ -107,6 +107,7 @@ const DOMAIN_AGENT_COMMANDS = ["diary", "social-science", "music", "physics", "j
 export const COMMAND_FEATURES = {
   documents: "knowledge", collection: "knowledge", memory: "memory", voice: "voice",
   speech: "voice", record: "voice", cameras: "cameras", remote: "channels", share: "channels", terminal: "coding",
+  agents: "agents",
   ...Object.fromEntries(DOMAIN_AGENT_COMMANDS.map((id) => [id, "agents"])),
 };
 
@@ -271,6 +272,11 @@ export function slashCommands(context) {
       run: (path) => openAddedFolders(controller.client, appState.get("currentConversationId"), path || "") },
     { id: "worktree", label: mark("Isolated worktree"), description: mark("Run this chat in an isolated git worktree: merge or discard at the end"),
       available: hasConversation, run: () => openWorktreeDialog(controller.client, appState.get("currentConversationId")) },
+    // Every agent this user may call (custom, domain, the roles of PC-7.3): choosing one writes "@name " in the box
+    { id: "agents", label: mark("Agents"), description: mark("Call an agent or a role: it answers your next message"),
+      available: () => allAgentMentions(appState, () => {}).length > 0,
+      options: () => allAgentMentions(appState, () => {}).map((entry) => ({ value: entry.id, label: entry.label })),
+      run: (name) => (name ? composer.setText(`@${name} `) : null) },
     // The agents board (PC-3.5, agents_map_board.js, loaded now the first time): every running session, one card each
     { id: "board", label: mark("Agents board"),
       description: mark("Every agent session running now, one card each: open, stop or approve"),

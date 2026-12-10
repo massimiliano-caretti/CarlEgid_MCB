@@ -353,6 +353,7 @@ export type Agents = {
   domain_agents: Array<Record<string, any>>;
   enabled: boolean;
   errors: Array<any>;
+  roles?: Array<Record<string, any>>;
   [key: string]: any;
 };
 

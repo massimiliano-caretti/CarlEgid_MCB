@@ -21,7 +21,7 @@ import { ChangesPanel } from "./components/changes_panel.js"; import { TrashPane
 import { CodeProject } from "./components/code_project.js";
 import { dialogLayer, openDialog } from "./components/dialog.js";
 import { DocumentsPanel } from "./components/documents_panel.js";
-import { LibraryPanel, agentMentions, domainAgentMentions } from "./components/library_panel.js";
+import { LibraryPanel, allAgentMentions } from "./components/library_panel.js";
 import { FILE_MENTION_KINDS } from "./components/file_mentions.js";
 import { ProjectsBar } from "./components/projects_bar.js";
 import { WakeWordListener } from "./components/wake_word.js";
@@ -411,10 +411,8 @@ async function main() {
     onVoiceMode: () => controller.toggleVoiceMode(),
     ensureConversation: () => controller.ensureConversation(),
     // "@" menu: the custom agents of the user (and of the chat's open project), then CarlEgid's domain agents this user
-    // may use, loaded by refreshLibrary below, and "@file:" / "@folder:" when the chat has a project folder
-    agents: () => agentMentions(appState.get("agents"), (text) => composer.setText(text))
-      .concat(domainAgentMentions(appState.get("domainAgents"), appState.get("agents"), (text) => composer.setText(text)))
-      .concat(fileKindMentions()),
+    // may use and its roles, loaded by refreshLibrary below, and "@file:" / "@folder:" with a project folder
+    agents: () => allAgentMentions(appState, (text) => composer.setText(text)).concat(fileKindMentions()),
     fileMentions,
     // "/" menu: computed when it opens, so every component below exists by then
     commands: () => slashCommands({
@@ -528,7 +526,7 @@ async function main() {
     if (!featureOn(appState.get("config"), "agents")) return;   // not in this profile (I217): no library to read
     client.agents(appState.get("currentConversationId"))
       .then((data) => appState.set({ agents: data.agents, domainAgents: data.domain_agents || [],
-        builtInAgents: data.built_in || [] })).catch(() => {});
+        builtInAgents: data.built_in || [], roleAgents: data.roles || [] })).catch(() => {});
     client.savedPrompts().then((items) => appState.set({ savedPrompts: items })).catch(() => {});
   };
   appState.on("currentConversationId", refreshLibrary);
