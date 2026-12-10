@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0650 - 2026-12-10
+- Company sign-in, set up from a page: Settings > Users and network > "Company sign-in (SSO and LDAP)" configures the
+  "Sign in with ..." button (OpenID Connect: Entra, Google, Keycloak, Okta...) and the company directory (LDAP),
+  ticks each step as you fill it, and tests the connection before you save. Secrets are kept in data/secrets or
+  named as an environment variable, never in the settings files. Off until you turn it on.
+- The provider's groups keep CarlEgid's groups in step at every sign-in, through a map you write (provider group ->
+  CarlEgid group): only the mapped groups change, your own groups and the SCIM ones are never touched, and a sign-in
+  never makes anyone an administrator.
+- Tests no longer depend on this computer's own settings (Strata, the engine selector, a pulled container image).
+
 ## G:001.0649 - 2026-12-10
 - Cloud documents in your document search: Documents > "Add cloud documents" copies a OneDrive folder, a SharePoint
   document library, a Google Drive folder or a Confluence space into CarlEgid and indexes it like a folder on this
