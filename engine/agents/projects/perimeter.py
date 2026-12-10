@@ -21,9 +21,12 @@ from __future__ import annotations
 
 import fnmatch
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.agents.projects.model import READ_ONLY, Project, Task
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 INHERIT, OFF = "inherit", "off"
 BLOCKER = "perimeter: "
@@ -128,7 +131,7 @@ def plan_mode(user_plan_mode: bool, project: Project) -> str:
     return ""
 
 
-def remote_refusal(services: Any, project: Project, model: str) -> str:
+def remote_refusal(services: ModelAccess, project: Project, model: str) -> str:
     """Why the task may not run on `model` ("" = it may): permissions.remote_model off and a remote model."""
     if project.permissions.remote_model != OFF or not model:
         return ""

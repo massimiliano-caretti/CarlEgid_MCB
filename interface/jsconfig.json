@@ -156,6 +156,7 @@
     "js/components/agents_map_board_view.js",
     "js/components/agents_map_board.js",
     "js/components/agents_map_projects.js",
+    "js/components/agents_map_patch.js",
     "js/components/mcp_approval.js",
     "js/components/model_engine_choice.js",
     "js/components/metrics_format.js",

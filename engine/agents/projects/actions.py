@@ -34,7 +34,7 @@ from engine.agents.projects.roles import PLANNER
 from engine.agents.projects.store import ProjectStore
 
 if TYPE_CHECKING:
-    from engine.core.service_views import AccountData, ChatWorkspace
+    from engine.core.service_views import AccountData, ChatWorkspace, SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +105,7 @@ def create(services: "ChatWorkspace", user_id: str | None, data: dict[str, Any])
     return project
 
 
-def _pin(services: Any, store: ProjectStore, project: Project) -> None:
+def _pin(services: SettingsView, store: ProjectStore, project: Project) -> None:
     """The project's fixed base (base.py), recorded and logged with the local changes it includes."""
     if not project.folder or not base.enabled(getattr(services, "settings", None)):
         return
