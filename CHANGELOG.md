@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0643 - 2026-12-10
+- The memory clock shows a model on CarlEgid's own llama.cpp server as loaded, with its real countdown. Before, such a
+  model always read "unloaded".
+- Session containers (off by default): a project whose setup needs the Internet can add `setup_network: true` to its
+  `.carlegid/sandbox.yaml`. Before the first command of a chat, CarlEgid shows the setup commands and asks you; with
+  your OK they run once, in a short container with the network that can write only the project and its cache. With
+  a no, the chat's commands stay in the usual sandbox and the card says why.
+
 ## G:001.0642 - 2026-12-10
 - Agents-W shows how many web agents are working right now, like Agents-L, in the browser and in the VS Code panel;
   with none at work it shows no number.
