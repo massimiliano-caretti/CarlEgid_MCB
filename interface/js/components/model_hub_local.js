@@ -72,6 +72,16 @@ function runItem(run, client) {
   ]);
 }
 
+/**
+ * Where a model on this computer comes from when another app keeps it (hf_cache.py, app_caches.py); "" otherwise.
+ * @param {string | undefined} origin
+ */
+function cacheLabel(origin) {
+  if (origin === "hf_cache") return t("Hugging Face cache");
+  if (origin === "modelscope_cache") return t("ModelScope cache");
+  return origin === "lmstudio" ? "LM Studio" : "";
+}
+
 export function fineTunedView(client) {
   const box = el("div.model-hub-finetuned");
   fill(box, async () => {
@@ -177,7 +187,7 @@ export function localView(client) {
         el("ul.model-hub-local-entries", {}, local.entries.map((entry) => el("li", {}, [
           el("span.model-hub-result-id", { text: entry.name }),
           el("span.model-hub-result-meta", { text: [(entry.kinds || []).join(", "),
-            entry.origin === "hf_cache" ? t("Hugging Face cache") : entry.source?.repo].filter(Boolean).join(" · ") }),
+            cacheLabel(entry.origin) || entry.source?.repo].filter(Boolean).join(" · ") }),
           el("button.button.small", { type: "button", text: t("Scan"), onclick: () => runScan(entry.path) }),
           entry.trashable ? el("button.button.small.danger", { type: "button", text: t("Move to the Trash"),
             onclick: () => trashModel(client, entry.name, render) }) : null,

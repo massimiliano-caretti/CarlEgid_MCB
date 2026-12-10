@@ -3596,6 +3596,7 @@
  "Model: text",
  "Model: {model}",
  "Model: {name}",
+ "ModelScope cache",
  "Models",
  "Models and engines",
  "Models are never freed here",

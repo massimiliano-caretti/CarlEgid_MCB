@@ -367,6 +367,10 @@ class MlResearchSettings:
     # is, never copied or moved: its model repositories as base models of the Training page and in the Model Hub's
     # "On this computer" tab, labelled "hf_cache" (model_hub/hf_cache.py); off = the cache is not read
     hf_cache_models: bool = True
+    # PCC-25: the ModelScope cache (MODELSCOPE_CACHE, else ~/.cache/modelscope/hub) and LM Studio's models folder
+    # (~/.lmstudio/models, its home pointer or settings first) read in place the same way (model_hub/app_caches.py)
+    modelscope_cache_models: bool = True
+    lmstudio_models: bool = True
 
 
 @dataclass

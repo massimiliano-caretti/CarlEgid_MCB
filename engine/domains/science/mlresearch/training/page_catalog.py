@@ -4,7 +4,9 @@ UNS-1: what the Training page offers to pick, read from this computer only (noth
   models(settings)    local Hugging Face model folders the plan accepts (config.json + *.safetensors): under
                       paths.models_dir and <training_root>/models, a few levels deep, and (mlresearch.hf_cache_models,
                       on) the Hugging Face hub cache read where it is (model_hub/hf_cache.py: one snapshot per
-                      repository, refs/main first, incomplete downloads left out, origin "hf_cache")
+                      repository, refs/main first, incomplete downloads left out, origin "hf_cache"); PCC-25: the
+                      ModelScope cache and LM Studio's models folder the same way (model_hub/app_caches.py, origin
+                      "modelscope_cache" / "lmstudio", mlresearch.modelscope_cache_models / lmstudio_models)
   datasets(settings)  folders with train.jsonl (and validation.jsonl) under <training_root> (the exported trajectories
                       included), with their row counts
   configs(settings)   the saved YAML configurations (<training_root>/configs, run_config.py)
@@ -109,14 +111,16 @@ def _cache_row(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 def models(settings: Any) -> list[dict[str, Any]]:
-    from engine.domains.science.mlresearch.model_hub import hf_cache
+    from engine.domains.science.mlresearch.model_hub import app_caches, hf_cache
 
-    hub, roots = _hub(settings), model_roots(settings)
-    skip = (hub,) if hub else ()
+    hub, roots, apps = _hub(settings), model_roots(settings), app_caches.roots(settings)
+    skip = (*([hub] if hub else []), *(root for _, root in apps))
     rows = [_model_row(folder) for root in roots if root != hub
             for folder in _folders(root, MODEL_DEPTH, _is_model, skip)]
     if hub and hub in roots:                  # read where it is: one snapshot per repository, complete ones only
         rows += [_cache_row(entry) for entry in hf_cache.entries(hub) if entry["offered"]]
+    rows += [_cache_row(entry) for origin, root in apps for entry in app_caches.entries(origin, root)
+             if entry["offered"]]
     unique = {row["path"]: row for row in rows}
     return sorted(unique.values(), key=lambda row: row["name"].lower())[:MAX_FOUND]
 

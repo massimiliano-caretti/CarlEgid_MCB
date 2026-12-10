@@ -112,6 +112,16 @@ function folderInput(name, id, items, describe) {
 }
 
 /**
+ * Where a model on this computer comes from when another app keeps it (hf_cache.py, app_caches.py); "" otherwise.
+ * @param {string | undefined} origin
+ */
+function cacheLabel(origin) {
+  if (origin === "hf_cache") return t("Hugging Face cache");
+  if (origin === "modelscope_cache") return t("ModelScope cache");
+  return origin === "lmstudio" ? "LM Studio" : "";
+}
+
+/**
  * The form. catalog: GET /api/training/catalog. onChange: any field changed (the plan shown is then out of date).
  * @param {any} client @param {any} catalog @param {() => void} onChange
  */
@@ -128,7 +138,7 @@ export function trainingForm(client, catalog, onChange) {
   const inputs = new Map();
   const model = folderInput("base_model", "training-models", catalog.models || [],
     (item) => [item.name, item.model_type || (item.size_mb ? `${item.size_mb} MB` : "?"), item.size_gb !== undefined ? `${item.size_gb} GB` : "",
-      item.origin === "hf_cache" ? t("Hugging Face cache") : ""].filter(Boolean).join(" · "));
+      cacheLabel(item.origin)].filter(Boolean).join(" · "));
   const dataset = folderInput("data", "training-datasets", catalog.datasets || [], (item) => `${item.name} · ${item.clips !== undefined
     ? t("{count} clips", { count: item.clips }) : t("{train} train / {validation} validation rows", { train: item.train, validation: item.validation })}`);
   const rows = el("span.training-field-hint");

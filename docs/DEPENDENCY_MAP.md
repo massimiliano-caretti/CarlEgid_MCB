@@ -17,7 +17,7 @@ imports.
 | app | 0 | 19 | core 47, integrations 31, llm 20, agents 18, assistant 18, storage 14, memory 12, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, tools 3, formats 2, knowledge 2 | 5 |
 | assistant | 0 | 235 | core 162, tools 30, agents 25, memory 21, storage 19, domains 13, llm 13, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 334 | core 144, agents 47, tools 31, sandbox 28, llm 16, domains 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
-| domains | 0 | 1202 | tools 695, core 439, formats 266, coding 46, storage 36, security 31, llm 26, sandbox 26, agents 25, integrations 22, assistant 10, knowledge 8, memory 2 | 10 |
+| domains | 0 | 1203 | tools 695, core 439, formats 266, coding 46, storage 36, security 31, llm 26, sandbox 26, agents 25, integrations 22, assistant 10, knowledge 8, memory 2 | 10 |
 | formats | 0 | 362 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 182 | core 191, security 32, agents 23, coding 22, tools 22, storage 18, domains 9, assistant 6, memory 6, formats 4, sandbox 4, knowledge 3, llm 2, app 1 | 10 |
 | knowledge | 0 | 42 | core 28, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |

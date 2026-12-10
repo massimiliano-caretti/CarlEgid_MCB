@@ -7,7 +7,9 @@ entry (security/model_scan) runs only when the owner presses Scan.
 With mlresearch.hf_cache_models on (the default), the model repositories of the Hugging Face hub cache follow the
 folder's entries, read where they are (hf_cache.py: the snapshot refs/main names, "origin": "hf_cache"); those the
 Training page lists are among them (it takes only config.json + safetensors). A repository with an incomplete
-download is not an entry: it is named under "hf_cache" -> "incomplete", never offered.
+download is not an entry: it is named under "hf_cache" -> "incomplete", never offered. PCC-25: the ModelScope cache
+(mlresearch.modelscope_cache_models) and LM Studio's models folder (mlresearch.lmstudio_models) follow the same way
+(app_caches.py: "origin" "modelscope_cache" or "lmstudio", the incomplete ones under that origin's key).
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from engine.domains.science.mlresearch.model_hub import hf_cache
+from engine.domains.science.mlresearch.model_hub import app_caches, hf_cache
 
 MAX_ENTRIES = 400
 MAX_LISTED = 300
@@ -70,13 +72,18 @@ def listing(settings: Any) -> dict[str, Any]:
         cache = cache_listing(hf_cache.hub_root(), {entry["path"] for entry in entries})
         entries += cache.pop("entries")
         result["hf_cache"] = cache
+    for origin, root in app_caches.roots(settings):
+        cache = cache_listing(root, {entry["path"] for entry in entries}, origin)
+        entries += cache.pop("entries")
+        result[origin] = cache
     return result
 
 
-def cache_listing(hub: Path, listed: set[str]) -> dict[str, Any]:
+def cache_listing(hub: Path, listed: set[str], origin: str = hf_cache.ORIGIN) -> dict[str, Any]:
     """{"root", "entries": the complete model repositories as entries, "incomplete": the others (not offered)}."""
     complete, incomplete = [], []
-    for entry in hf_cache.entries(hub):
+    found = hf_cache.entries(hub) if origin == hf_cache.ORIGIN else app_caches.entries(origin, hub)
+    for entry in found:
         if entry["folder"] in listed:
             continue
         if entry["incomplete"]:
@@ -84,6 +91,6 @@ def cache_listing(hub: Path, listed: set[str]) -> dict[str, Any]:
             continue
         complete.append({"name": entry["repo"], "path": entry["folder"], "folder": True, "kinds": entry["kinds"],
                          "config": entry["config"], "tokenizer": entry["tokenizer"], "size": entry["size_bytes"],
-                         "origin": hf_cache.ORIGIN, "source": {"repo": entry["repo"], "revision": entry["commit"],
-                                                               "from": "huggingface cache"}})
+                         "origin": origin, "source": {"repo": entry["repo"], "revision": entry["commit"],
+                                                      "from": app_caches.FROM.get(origin, "huggingface cache")}})
     return {"root": str(hub), "entries": complete, "incomplete": incomplete}

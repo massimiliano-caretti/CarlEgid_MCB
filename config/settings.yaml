@@ -2977,6 +2977,14 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_gate_prompts: 24            # held-out prompts per gate (1-200)
   training_gate_benchmark: smoke       # smoke | reasoning | code | security | "" (none): graded as run_eval.py
   hf_cache_models: true                # item 25: the Hugging Face hub cache (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub) read in place, never copied or moved: one snapshot per model repository (refs/main) as a base model of the Training page and an entry of the Model Hub's "On this computer", labelled as from the Hugging Face cache; incomplete downloads not offered; off = the cache is not read
+  modelscope_cache_models: true        # PCC-25: the ModelScope cache (MODELSCOPE_CACHE, else ~/.cache/modelscope/hub)
+                                       # read in place like the Hugging Face cache: one entry per model folder,
+                                       # incomplete downloads left out, labelled as from the ModelScope cache; off = not
+                                       # read
+  lmstudio_models: true                # PCC-25: LM Studio's models folder (its settings' downloadsFolder, else
+                                       # ~/.lmstudio/models, else ~/.cache/lm-studio/models) read in place: one entry
+                                       # per model folder, partial downloads left out, labelled as from LM Studio; off =
+                                       # not read
 
 langpacks:                             # main-language packs of the coding turns (engine/coding/language_packs): JS / TS + web, SQL, Java / JVM, C / C++, .NET, Go, Rust, PHP, Ruby, shell, Dart, R
   enabled: true                        # a project in one of these languages gets lang_check (+ SQL tools; solution_search when asked), a short note and the language's guide; other projects unchanged

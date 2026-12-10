@@ -248,3 +248,17 @@ Search Hugging Face models and datasets, see each GGUF quantisation with its est
 download a file only after a confirmation that names it, its size and its license. Downloaded files are scanned
 (pickle formats flagged, `trust_remote_code` asks the owner). Models already in the Hugging Face cache are read in
 place. Page: More > Training and models > Model Hub; routes `/api/model-hub/*`.
+
+The models other apps keep are read in place too, never copied, moved or changed, and listed in "On this computer"
+and among the Training page's base models with where they come from:
+
+- **ModelScope cache**: `MODELSCOPE_CACHE`, else `~/.cache/modelscope/hub` (both of ModelScope's layouts,
+  `models/<org>/<name>` and the older `<org>/<name>`); a download still in its `._____temp` folder is left out.
+  Switch: `mlresearch.modelscope_cache_models`.
+- **LM Studio**: the downloads folder of LM Studio's settings, else `~/.lmstudio/models` (or the folder
+  `~/.lmstudio-home-pointer` names), else the older `~/.cache/lm-studio/models`; `CARLEGID_LMSTUDIO_MODELS` points
+  CarlEgid at another one. A model with a partial file (`.part`, `.download`, `.incomplete`, ...) is left out. Its
+  GGUF models are listed for the Model Hub; only folders with `config.json` and safetensors (not MLX-quantised) can
+  be trained. Switch: `mlresearch.lmstudio_models`.
+
+Each file is counted once in a model's size, even when it has two names (hard or symbolic links).

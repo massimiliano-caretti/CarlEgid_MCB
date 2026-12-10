@@ -269,6 +269,9 @@ def isolated_settings(tmp_path, monkeypatch):
     from engine.core import settings as settings_module
 
     monkeypatch.setenv("CARLEGID_CONFIG", str(write_isolated_config(tmp_path)))
+    # PCC-25: the other apps' model folders of this computer are not listed in tests (a test sets its own)
+    monkeypatch.setenv("MODELSCOPE_CACHE", str(tmp_path / "no-modelscope-cache"))
+    monkeypatch.setenv("CARLEGID_LMSTUDIO_MODELS", str(tmp_path / "no-lmstudio-models"))
     settings_module.get_settings.cache_clear()
     settings = settings_module.get_settings()
     template = database_template()
