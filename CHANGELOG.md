@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0663 - 2026-12-10
+- Cameras (/cameras):
+  - "Video (HLS)" plays an RTSP camera as video in the browser; a session ends by itself after its time limit or
+    when nobody watches for 45 seconds, and its temporary files are removed;
+  - Blink live view, for up to 120 seconds (Blink is contacted only after your OK);
+  - the clips on the USB drive of a Blink Sync Module 2: list, download, and delete from the drive (a clip is
+    deleted only once it is in the archive).
+  Tested with stand-ins only; the first check with your cameras is still to do.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0662 - 2026-12-10
 - Smoother start: every program CarlEgid starts (voices, language servers, Julia, OCR, desktop tools and 20 more)
   now starts outside the engine's main loop, so the interface no longer freezes for a moment while it happens; the
