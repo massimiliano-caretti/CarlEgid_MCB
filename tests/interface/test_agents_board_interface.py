@@ -229,9 +229,22 @@ const { slashCommands } = await import("__JS__/components/slash_commands.js");
 const command = slashCommands({ controller: { client: fakeClient() }, composer: {}, modelSelector: {}, panels: {}, templates: [],
   savedPrompts: () => [], chatModels: () => [], client: fakeClient() }).find((item) => item.id === "board");
 const items = byClass(badge.list, "agents-badge-item").length;
+const menuClient = fakeClient();                  // one client: the menu's chat-commands watcher is set once
+slashCommands({ controller: { client: menuClient }, composer: {}, modelSelector: {}, panels: {}, templates: [],
+  savedPrompts: () => [], chatModels: () => [], client: menuClient });
+const ids = () => slashCommands({ controller: { client: menuClient }, composer: {}, modelSelector: {}, panels: {},
+  templates: [], savedPrompts: () => [], chatModels: () => [], client: menuClient })
+  .filter((item) => item.id.endsWith("board")).map((item) => [item.id, item.label]);
+const before = ids();
+appState.set({ chatCommands: [{ name: "board", kind: "skill", description: "The project's own board" }] });
+const after = ids();
+appState.set({ chatCommands: [] });
 badge.clear();
 console.log(JSON.stringify({ opened, idle, running: running.length, items,
-  command: command && command.label }));
+  command: command && command.label, before, after }));
 """)
     assert out["opened"] == [True, True] and out["idle"] == 1 and out["running"] == 1
     assert out["items"] == 1 and out["command"] == "Agents board"
+    # A chat's own command or skill named "board" takes /board; the agents board stays at /agents-board
+    assert out["before"] == [["board", "Agents board"], ["agents-board", "Agents board"]]
+    assert out["after"] == [["agents-board", "Agents board"], ["board", "board"]]

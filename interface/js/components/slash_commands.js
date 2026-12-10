@@ -281,6 +281,10 @@ export function slashCommands(context) {
     { id: "board", label: mark("Agents board"),
       description: mark("Every agent session running now, one card each: open, stop or approve"),
       run: () => import("./agents_map_board.js").then((m) => m.openAgentsBoard(context.client, { controller })) },
+    // Always there: a chat's own command or skill named "board" takes /board (the rule of ACP and the terminal chat)
+    { id: "agents-board", label: mark("Agents board"),
+      description: mark("Every agent session running now, one card each: open, stop or approve"),
+      run: () => import("./agents_map_board.js").then((m) => m.openAgentsBoard(context.client, { controller })) },
     { id: "chats", label: mark("Open chats"), description: mark("The chats open in other tabs: open one, or send it a message"),
       run: () => openChatsDialog({ client: controller.client, controller }) },
     { id: "btw", label: mark("Side question"), description: mark("A quick question answered apart, without stopping or changing the answer in progress"),
@@ -414,6 +418,9 @@ export function slashCommands(context) {
   }
   // The chat's skills and file commands (file_commands.js): "/name arguments" goes to the engine as a message
   watchChatCommands(context.client);
+  if ((appState.get("chatCommands") || []).some((item) => item && item.name === "board")) {
+    commands.splice(commands.findIndex((command) => command.id === "board"), 1);   // the chat's own /board wins
+  }
   commands.push(...fileCommandEntries(appState.get("chatCommands"), commands.map((command) => command.id),
     (text) => controller.send({ text })));
   return commands;

@@ -14,7 +14,9 @@ let fileCommandsAsked = 0;        // when the list was last asked (it is asked a
 let fileCommandsChat = null;      // the chat shown when the list was reset
 
 function slashCommands() {
-  const builtins = builtinSlashCommands();
+  // A chat's own command or skill named "board" takes /board; the agents board stays at /agents-board
+  const ownBoard = fileCommands.some((item) => item && item.name === "board");
+  const builtins = builtinSlashCommands().filter((item) => !(ownBoard && item.name === "board"));
   return builtins.concat(fileCommandItems(fileCommands, builtins.map((item) => item.name)));
 }
 
@@ -84,6 +86,8 @@ function builtinSlashCommands() {
     { name: "hooks", description: t("Project hooks: commands on edits, tool calls, prompt submit, turn stop and chat start (in the browser)"), run: chatCommand("hooks") },
     { name: "permissions", description: t("Folder permissions: allow, ask or deny per folder"), run: chatCommand("permissions") },
     { name: "board", run: chatCommand("board"),
+      description: t("Agents board: the live sessions and the projects of several agents (in the browser)") },
+    { name: "agents-board", run: chatCommand("board"),
       description: t("Agents board: the live sessions and the projects of several agents (in the browser)") },
     { name: "compact", description: t("Summarise the conversation now (the messages stay in the history)"), run: command("command", { name: "compact" }) },
     { name: "btw", description: t("Side question: answered apart, without stopping the answer in progress"),

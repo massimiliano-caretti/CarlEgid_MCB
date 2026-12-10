@@ -74,3 +74,15 @@ test("the webview lists the file commands after the built-ins and lets the engin
   view.run("askFileCommands()");                                            // asked a moment ago: not again
   assert.equal(view.posted.length, before + 1);
 });
+
+test("a chat's own command named board takes /board; the agents board stays at /agents-board", () => {
+  const view = webview();
+  const boards = () => JSON.parse(JSON.stringify(view.run(
+    "slashCommands().filter((item) => item.name.endsWith('board')).map((item) => [item.name, Boolean(item.passThrough)])")));
+  assert.deepEqual(boards(), [["board", false], ["agents-board", false]]);
+  view.run(`setFileCommands([{ name: "board", kind: "skill", description: "The project's own board" }])`);
+  assert.deepEqual(boards(), [["agents-board", false], ["board", true]]);
+  assert.equal(view.run(`runSlash("/board today")`), false);               // sent to the engine: the skill runs
+  assert.equal(view.run(`runSlash("/agents-board")`), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(view.posted.at(-1))), { type: "chatCommand", name: "board", argument: "" });
+});

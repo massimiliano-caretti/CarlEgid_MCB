@@ -117,7 +117,8 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   the tasks in four lanes (running, needs you, waiting, done) with role, files, budget used and evidence. In the
   terminal chat and in the ACP editors, `/agents-board [id]` shows the same project and task ids; `/board [id]` does
   the same unless the folder has its own command or skill named `board`, which then wins (yours is never hidden,
-  and the projects stay at `/agents-board`). In VS Code, `/board` opens the board in the browser. API:
+  and the projects stay at `/agents-board`). The browser chat and VS Code follow the same rule: `/agents-board`
+  always opens the board, `/board` too unless the chat has its own `board`. API:
   `/api/projects/agents` (each account sees its own projects).
 
 Code: `engine/agents/projects/`, `engine/api/routes/chat/agent_projects.py`, `integrations/cli/carlegid_cli/project.py`.
