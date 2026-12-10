@@ -35,7 +35,7 @@ import logging
 from dataclasses import replace
 from typing import Awaitable, Callable
 
-from engine.agents.projects import budget, ordering, plan, usage
+from engine.agents.projects import base, budget, ordering, plan, usage
 from engine.agents.projects.briefs import brief_of
 from engine.agents.projects.concurrency import Gate
 from engine.agents.projects.handoff import RoleResult, TaskBrief
@@ -208,6 +208,8 @@ class Coordinator:
 
     async def _flight(self, task: Task) -> None:
         project = self.project
+        if project.folder:                      # the fixed base still there; a change pinned again and logged
+            await base.ensure_async(self.store, project, task.id)
         tasks = self.store.tasks(project.id)
         earlier = plan.ancestors(tasks, task.id)
         share = budget.share(project, task)

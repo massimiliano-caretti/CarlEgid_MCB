@@ -10,6 +10,8 @@
  *   apply      "Apply…" only on a verified patch; any other one is "Apply unverified…", whose dialog says so before
  *              anything is written ({confirm, unverified: true}); "Run the checks again" when they are not running
  *   conflicts  listed, never combined; two tasks that changed the same file get "Rebase and retry"
+ *   base       the one snapshot every worker starts from (engine/agents/projects/base.py): its commit, the local
+ *              changes it includes and how often it changed (each change is in the log); or that it is not pinned
  */
 
 import { t } from "../i18n/index.js";
@@ -53,6 +55,28 @@ export function runLines(patch) {
     t("{passed} passed, {failing} failing", { passed: row.passed || 0,
       failing: (row.failed || 0) + (row.errors || 0) }),
     row.timed_out ? t("timed out") : ""].filter(Boolean).join(" "));
+}
+
+/** The base line: what every worker starts from @param {any} detail @returns {string} */
+export function baseLine(detail) {
+  const base = detail?.integration?.base;
+  if (!base || typeof base !== "object") return "";
+  if (base.kind !== "git" || !base.commit) {
+    return t("Not pinned: each worker copies the folder as it finds it ({why})", { why: base.note || "" });
+  }
+  const local = Array.isArray(base.local) ? base.local : [];
+  const changes = Array.isArray(base.history) ? base.history.length : 0;
+  return [t("Every worker starts from commit {commit}", { commit: String(base.commit).slice(0, 10) }),
+    local.length ? t("local changes included: {files}", { files: local.slice(0, 6).join(", ")
+      + (local.length > 6 ? ` +${local.length - 6}` : "") }) : t("no local changes"),
+    changes ? t("the base changed {count} time(s): see the log", { count: changes }) : ""].filter(Boolean).join(" · ");
+}
+
+/** @param {any} detail */
+export function baseView(detail) {
+  const line = baseLine(detail);
+  return line ? el("p.agb-facts.agp-base", { title: t("The snapshot every worker of this project starts from"),
+    text: line }) : null;
 }
 
 /**

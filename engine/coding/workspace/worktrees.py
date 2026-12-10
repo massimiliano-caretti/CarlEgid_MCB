@@ -74,6 +74,8 @@ class Worktree:
     setup: str = ""                 # setup of the copy (copy_setup.py): "" none declared | ok | pending | failed | skipped
     left: bool = False              # a chat's copy kept while the chat works in its real folder again (chat_worktree.leave)
     base: str = ""                  # the commit a named branch started from (create(branch=...): `carlegid batch`)
+    pinned: bool = False            # started at exactly `base` (create(start=...): a project's fixed base), nothing
+                                    # of the folder overlaid; its changes' `before` is the content at that commit
 
     def to_json(self) -> dict:
         data = asdict(self)
@@ -85,7 +87,7 @@ class Worktree:
         return cls(group=data["group"], number=int(data["number"]), path=Path(data["path"]), source=Path(data["source"]),
                    kind=data.get("kind", "copy"), branch=data.get("branch", ""), baseline=dict(data.get("baseline") or {}),
                    setup=str(data.get("setup") or ""), left=bool(data.get("left", False)),
-                   base=str(data.get("base") or ""))
+                   base=str(data.get("base") or ""), pinned=bool(data.get("pinned", False)))
 
 
 def file_hash(path: Path) -> str:
@@ -197,7 +199,7 @@ class WorktreeManager:
         self._setup_outcomes[group] = status
 
     async def create(self, source: Path, group: str, number: int, context=None, defer_setup: bool = False,
-                     branch: str = "", from_head: bool = False) -> Worktree:
+                     branch: str = "", from_head: bool = False, start: str = "") -> Worktree:
         """
         Isolated copy of `source` (git worktree when possible, otherwise a filtered copy).
         context (the ToolContext of the run that wants the copy): the copy_include / setup of the project are applied
@@ -206,6 +208,9 @@ class WorktreeManager:
         branch: the git worktree's branch is this new branch (a batch item's, `carlegid batch`): never a copy instead,
         WorktreeError when git cannot make it (not a repository, a branch of that name exists); from_head: the copy
         starts from the last commit, without the folder's uncommitted changes (what a pull request is based on).
+        start: a commit the git worktree starts from instead of HEAD, nothing of the folder overlaid (a project's fixed
+        base, engine/agents/projects/base.py); WorktreeError when git cannot make it (never a copy of the folder,
+        which would be another base).
         """
         source = source.resolve()
         if not source.is_dir():
@@ -221,9 +226,11 @@ class WorktreeManager:
             created = False
             if is_git_repository(source):
                 async with self._git_lock:
-                    created = await self._create_git(worktree, branch, from_head)
+                    created = await self._create_git(worktree, branch, from_head, start)
             if branch and not created:
                 raise WorktreeError(f"not a git repository: the branch {branch} needs one ({source})")
+            if start and not created:
+                raise WorktreeError(f"git could not make a worktree at {start[:12]} in {source}")
             if not created:
                 worktree.kind, worktree.branch = "copy", ""
                 await asyncio.to_thread(self._copy_tree, source, tree)
@@ -240,22 +247,25 @@ class WorktreeManager:
         (slot / METADATA_FILE).write_text(json.dumps(worktree.to_json()), encoding="utf-8")
         return worktree
 
-    async def _create_git(self, worktree: Worktree, named: str = "", from_head: bool = False) -> bool:
+    async def _create_git(self, worktree: Worktree, named: str = "", from_head: bool = False, start: str = "") -> bool:
         source = worktree.source
         branch = named or f"{self.branch_prefix}{worktree.group[:12]}-{worktree.number}"
         if not named:
             # leftover of an interrupted run (kept when it holds commits not merged and the manager does not force)
             await _git(["branch", "-D" if self.force_branch_delete else "-d", branch], source)
-        code, output = await _git(["worktree", "add", "-b", branch, str(worktree.path), "HEAD"], source)
+        code, output = await _git(["worktree", "add", "-b", branch, str(worktree.path), start or "HEAD"], source)
         if code != 0:
             shutil.rmtree(worktree.path, ignore_errors=True)
-            if named:                               # a branch asked by name is never replaced by a copy
+            if named or start:                      # a branch asked by name / a fixed base is never replaced by a copy
                 raise WorktreeError(f"git could not make the worktree on {branch}: {output.strip()[:300]}")
             logger.info("git worktree not available for %s (%s): copying the folder", source, output.strip()[:200])
             return False
         if named:                                   # the commit the branch starts from (its diff and pull request)
             code, head = await _git(["rev-parse", "HEAD"], worktree.path)
             worktree.base = head.strip() if code == 0 else ""
+        if start:                                   # exactly the fixed base: nothing of the folder carried over
+            worktree.kind, worktree.branch, worktree.base, worktree.pinned = "git", branch, start, True
+            return True
         if from_head:                               # the last commit as it is: nothing of the folder carried over
             worktree.kind, worktree.branch = "git", branch
             return True
@@ -367,7 +377,12 @@ class WorktreeManager:
             if name in current and after is None:
                 skipped.append(name)
                 continue
-            if name in worktree.baseline:
+            if name in worktree.baseline and worktree.pinned:      # what the copy started from: the fixed base
+                before = _base_text(worktree, name)
+                if before is None:
+                    skipped.append(name)
+                    continue
+            elif name in worktree.baseline:
                 before = _read_text(worktree.source / name)
                 if before is None and (worktree.source / name).exists():
                     skipped.append(name)
@@ -440,6 +455,25 @@ class WorktreeManager:
                 if worktree.branch.startswith(self.branch_prefix):
                     await _git(["branch", "-D" if self.force_branch_delete else "-d", worktree.branch], worktree.source)
         shutil.rmtree(slot, ignore_errors=True)
+
+
+def _base_text(worktree: Worktree, name: str) -> str | None:
+    """The text of `name` at the worktree's fixed base (None: not there, binary, too large, or git failed)."""
+    import subprocess
+
+    from engine.sandbox.git_safety import git_argv
+    try:
+        done = subprocess.run(git_argv(worktree.source, "cat-file", "blob", f"{worktree.base}:{name}"),
+                              capture_output=True, timeout=GIT_TIMEOUT_S)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    data = done.stdout
+    if done.returncode != 0 or len(data) > MAX_CHANGE_FILE_BYTES or b"\0" in data[:8192]:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def _read_text(path: Path) -> str | None:

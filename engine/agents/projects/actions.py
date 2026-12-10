@@ -3,7 +3,8 @@ What the user decides on a project (the routes, the CLI and the board call these
 
   create    a project from a goal: the plan the user gives, or one planner task that splits the request when it
             runs (a planner task nobody waits for adds its plan to the project). Its own chat unless one is given
-            (the workers' agents map, model and permissions), the folder's commit as its snapshot
+            (the workers' agents map, model and permissions), the folder's commit as its snapshot and its fixed base
+            (base.py: that commit plus the local changes, which every worker starts from), logged
   reopen    a blocked, failed or stopped task waits again (with the user's note added to its goal)
   rebase    "Rebase and retry" a conflict of the integrated patch: the LATER of two tasks that changed the same file
             without seeing each other's work waits for the earlier one and runs again, alone, in a worktree holding
@@ -26,7 +27,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from engine.agents.projects import integration, ordering, plan, runtime
+from engine.agents.projects import base, integration, ordering, plan, runtime
 from engine.agents.projects.model import (DONE, P_STOPPED, PLANNED, REOPENABLE, WAITING, Permissions, Project, Task,
                                           budget_of)
 from engine.agents.projects.roles import PLANNER
@@ -99,8 +100,22 @@ def create(services: "ChatWorkspace", user_id: str | None, data: dict[str, Any])
               "project created: a planner task will split the request",
               why=f"permissions {permissions.mode}" + (f", tools {', '.join(permissions.tools)}"
                                                        if permissions.tools else ""))
+    _pin(services, store, project)
     ordering.record(store, project.id, ordered)
     return project
+
+
+def _pin(services: Any, store: ProjectStore, project: Project) -> None:
+    """The project's fixed base (base.py), recorded and logged with the local changes it includes."""
+    if not project.folder or not base.enabled(getattr(services, "settings", None)):
+        return
+    pinned = base.pin(project.folder, project.id)
+    project.integration = {**project.integration, "base": pinned}
+    store.save_project(project)
+    skipped = pinned.get("skipped") or []
+    store.log(project.id, "coordinator", "base", f"every worker starts from {base.describe(pinned)}",
+              why=(f"local changes left out (too large, or caches): {', '.join(skipped[:8])}" if skipped else
+                   "the folder as it was when the project was created"))
 
 
 def _not_running(project: Project) -> None:
@@ -175,6 +190,8 @@ def rebase(services: "ChatWorkspace", store: ProjectStore, project: Project, tas
     project.integration = {**project.integration, "status": integration.NONE, "conflicts": [], "clashes": []}
     store.save_task(task)
     store.save_project(project)
+    base.record(store, project, f"{task_id} now starts from the changes of {', '.join(dict.fromkeys(earlier))}",
+                why="Rebase and retry", task_id=task_id)
     store.log(project.id, YOU, "rebase", f"{task_id} rebased on {', '.join(dict.fromkeys(earlier))} and run again",
               why=f"conflict on {', '.join(paths)}" + (f"; {note}" if note else ""), task_id=task_id)
     _waiting_again(store, project)
@@ -220,6 +237,7 @@ def delete(services: "ChatWorkspace", store: ProjectStore, project: Project) -> 
     """The project, its tasks, its log and its saved patch (the Arena record kept for it)."""
     _not_running(project)
     integration.forget(services, project)
+    base.release(project.folder, project.id)
     store.delete(project.id)
 
 
@@ -235,6 +253,7 @@ async def forget_account(services: "AccountData", user_id: str) -> int:
             continue
         try:
             integration.forget(services, project)
+            base.release(project.folder, project.id)
         except OSError as exc:                  # the rows go all the same: a file left behind ages out with the Arena's
             logger.warning("Project %s: its saved patch was not removed: %s", project_id, exc)
         store.delete(project_id)

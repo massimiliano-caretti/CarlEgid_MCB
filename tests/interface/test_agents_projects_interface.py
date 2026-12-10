@@ -28,6 +28,7 @@ const PROJECT = { id: "p1", title: "Fix the parser", status: "blocked", running:
 const DETAIL = { ...PROJECT, folder: "/work/repo",
   decisions: [{ who: "planner", kind: "plan", text: "4 tasks", why: "first plan" }],
   integration: { status: "ready", file_count: 2, files: [{ path: "src/a.py" }, { path: "tests/test_a.py" }],
+    base: { kind: "git", commit: "1a2b3c4d5e6f7a8b", local: ["app.py", "new.txt"], history: [{ why: "rebase" }] },
     conflicts: [], checks: { state: "verified", why: "3 passed on the combined change",
       runs: [{ what: "combined change", ran: true, passed: 3, failed: 0, errors: 0 }] } },
   tasks: [
@@ -84,6 +85,8 @@ console.log(JSON.stringify({ closed, lanes, changes, evidence: text(byClass(sect
     assert "2 attempts" in opened and "9k tokens" in opened and "explorer" in opened
     assert "2 file(s) ready: nothing reaches your folder before you apply" in opened
     assert "planner: " in opened and "first plan" in opened and out["patch"].endswith("ready")
+    assert "Every worker starts from commit 1a2b3c4d5e · local changes included: app.py, new.txt · the base " \
+           "changed 1 time(s): see the log" in opened                     # the fixed base (PC-8 A2)
     assert out["helpers"][:3] == ["blocked", "waiting", "waiting"]
     assert out["helpers"][3] == "1/4 done · 1 running · needs you: 1"
     assert out["helpers"][4]["spent"] and out["helpers"][4]["ratio"] == 1 and out["helpers"][4]["text"] == "1.5k/1k s"

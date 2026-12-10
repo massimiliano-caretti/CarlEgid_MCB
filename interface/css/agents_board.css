@@ -181,6 +181,7 @@ button.agp-evidence:hover { border-color: var(--accent); color: var(--text); }
 .agp-checks.running { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .agp-runs { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--text-soft); font-size: 12px;
   font-variant-numeric: tabular-nums; }
+.agp-base { margin: 0; padding-left: 8px; border-left: 2px solid var(--accent); font-variant-numeric: tabular-nums; }
 .agp-log summary { cursor: pointer; color: var(--text-soft); font-size: 12px; }
 .agp-log ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; font-size: 12px; color: var(--text-soft); }
 

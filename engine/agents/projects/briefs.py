@@ -1,5 +1,6 @@
 """
-The brief of a task (PC-7.2, handoff.TaskBrief): goal, snapshot, files, tools within the project's ceiling, its
+The brief of a task (PC-7.2, handoff.TaskBrief): goal, snapshot (the project's fixed base and the local changes it
+includes, base.py, when it has one), files, tools within the project's ceiling, its
 budget share and success criteria, and what the earlier tasks gave it, kept short.
 
 The context holds the tasks it waits for, directly or not, newest first: their role, status, summary (cut at
@@ -9,6 +10,7 @@ hold anything a user typed, so "${" is written "$ {" before it reaches the workf
 
 from __future__ import annotations
 
+from engine.agents.projects import base
 from engine.agents.projects.handoff import Budget, RoleResult, TaskBrief
 from engine.agents.projects.model import Project, Task
 
@@ -56,6 +58,7 @@ def safe(text: str) -> str:
 def brief_of(project: Project, task: Task, tasks: list[Task], earlier: list[str], share: Budget) -> TaskBrief:
     goal = task.title if not task.goal else f"{task.title}\n{task.goal}"
     return TaskBrief(task_id=task.id, project_id=project.id, role=task.role,
-                     goal=safe(f"{goal}\n(Project goal: {project.goal})"), snapshot=project.snapshot,
+                     goal=safe(f"{goal}\n(Project goal: {project.goal})"),
+                     snapshot=base.commit_of(project) or project.snapshot, local_changes=base.local_of(project),
                      files=list(task.files), tools=project.permissions.narrow(task.tools), budget=share,
                      success=[safe(item) for item in task.success], context=safe(context_of(tasks, earlier)))

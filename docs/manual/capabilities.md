@@ -151,6 +151,16 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   `agent.project_patch_checks` (on; off = the diff only, always unverified) and `agent.project_patch_baseline` (off;
   on = the whole suite also on the base when the patch passes, so a test failing before and passing after counts as
   a reproduction; it doubles the time of the checks).
+- **One fixed base.** When a project with a code folder is created, CarlEgid records the snapshot every worker and
+  the checks start from: the folder's commit plus its local changes (modified, new and deleted files; ignored files
+  are left out, and so are caches, links and files over the copy limit, named in the log), kept as a commit under
+  `refs/carlegid/projects/<id>` without touching your branch, index, stash or files. A commit or a branch switch in
+  the folder while the project runs changes nothing for its workers. The brief of each task names the commit and
+  the local changes it includes; the board and `carlegid project show` show the base. Every base change is in the
+  project's log: a "Rebase and retry" (the task now starts from the other task's changes too), or a base that
+  vanished from the repository (pinned again from the folder, with the reason). A folder that is not a git
+  repository is not pinned: the log says so, and says when the folder changed. Deleting the project removes its
+  ref. Setting: `agent.project_fixed_base` (on; off = each worker copies the folder as it finds it).
 - **Same files.** Two writing tasks whose declared files overlap (the rules of `file_ownership.py`: the same path, or
   a folder and a path inside it) and that do not depend on each other are put in order when the plan is made, by
   the planner or by you: the later one in plan order waits for the earlier one and works on top of its changes. The

@@ -1053,6 +1053,9 @@ agent:
                                        # combined change passes: a test failing before and passing after proves
                                        # "reproduced and fixed" (doubles the checks' time; false = the base runs only
                                        # to tell failures apart)
+  project_fixed_base: true             # every worker of a project starts from one snapshot fixed at its creation (the
+                                       # commit + local changes, ref refs/carlegid/projects/<id>); false = each copies
+                                       # the folder as it finds it when it starts
   delegation_resume_max_age_hours: 24  # finished runs kept for delegate_task(continue=...) in later turns: this long,
   delegation_resume_max_runs: 8        # the newest N of a chat,
   delegation_resume_max_kb: 512        # none bigger than this

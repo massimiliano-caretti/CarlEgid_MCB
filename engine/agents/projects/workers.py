@@ -34,7 +34,7 @@ from pathlib import Path
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Callable
 
-from engine.agents.projects import integration, usage
+from engine.agents.projects import base, integration, usage
 from engine.agents.projects.handoff import RESULT_FENCE, Evidence, RoleResult, TaskBrief
 from engine.agents.projects.model import READ_ONLY, Project
 from engine.agents.projects.roles import REVIEWER, TESTER, Execution, TaskRun
@@ -124,13 +124,15 @@ class AgentWorkers:
         return execution
 
     async def _worktree(self, run: TaskRun, own: Any):
-        """The task's worktree, holding the done changes of the tasks it waits for."""
+        """The task's worktree at the project's fixed base (base.py), holding the done changes of the tasks it waits
+        for."""
         from engine.agents.specialists.arena_runner import worktree_manager, write_changes
 
         record = integration.record_of(self.services, run.project, create=True)
         manager = worktree_manager(self.services)
         manager.activate(record.id)
-        worktree = await manager.create(Path(run.project.folder), record.id, run.task.seq, context=own)
+        worktree = await manager.create(Path(run.project.folder), record.id, run.task.seq, context=own,
+                                        **base.start(run.project))
         earlier = [task for task in run.earlier if task.status == "done"]
         seen = {task.id: [other.id for other in earlier] for task in earlier}
         prior, _ = integration.combine(self.services, run.project, earlier, seen)
@@ -229,7 +231,7 @@ class AgentWorkers:
         async def tests(worktree: Any, target: str) -> dict | None:
             return await TeamRoles().verify(own, worktree, "", target)
 
-        return await checks.verify(self.services, project, tasks, tests, context=own,
+        return await checks.verify(self.services, project, tasks, tests, context=own, start=base.start(project),
                                    baseline=bool(getattr(settings.agent, "project_patch_baseline", False)))
 
     async def _tests(self, own: Any, worktree: Any) -> list[Evidence]:

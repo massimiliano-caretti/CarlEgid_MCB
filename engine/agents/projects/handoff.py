@@ -48,6 +48,7 @@ class TaskBrief:
     role: str
     goal: str
     snapshot: str = ""                         # the commit the task starts from ("" = the working tree as it is)
+    local_changes: list[str] = field(default_factory=list)  # the folder's uncommitted files that commit includes
     files: list[str] = field(default_factory=list)          # paths, folders ("src/api/") or globs it may change
     tools: list[str] = field(default_factory=list)          # [] = the role's own tools, within the project's rights
     budget: Budget = field(default_factory=Budget)
@@ -58,7 +59,9 @@ class TaskBrief:
     def render(self) -> str:
         lines = [f"Task {self.task_id} of project {self.project_id} — role: {self.role}", "", f"Goal: {self.goal}"]
         if self.snapshot:
-            lines.append(f"Start from commit: {self.snapshot}")
+            lines.append(f"Start from commit: {self.snapshot}" + (
+                f" (local changes included: {', '.join(self.local_changes[:12])}"
+                + (", ..." if len(self.local_changes) > 12 else "") + ")" if self.local_changes else ""))
         if self.files:
             lines.append("You may change only: " + ", ".join(self.files))
         if self.tools:

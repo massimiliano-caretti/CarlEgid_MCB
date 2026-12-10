@@ -131,6 +131,8 @@ def render(view: dict, diff: str = "") -> str:
              f"  budget used: {budget_line(view.get('budget') or {})}" + (f"; {waited}" if waited else "")]
     if view.get("note"):
         lines.append(f"  note: {view['note']}")
+    if view.get("base"):
+        lines.append(f"  base: {view['base']}")
     for task in view.get("tasks") or []:
         result = task.get("result") or {}
         evidence = len(result.get("evidence") or [])

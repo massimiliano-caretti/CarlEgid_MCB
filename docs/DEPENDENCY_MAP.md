@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 376 | core 340, coding 194, llm 115, tools 100, assistant 52, security 42, storage 38, memory 37, domains 28, integrations 10, sandbox 9, knowledge 7, formats 4, maintenance 3 | 11 |
+| agents | 0 | 377 | core 341, coding 196, llm 115, tools 100, assistant 52, security 42, storage 38, memory 37, domains 28, integrations 10, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
 | api | 0 | 250 | core 344, security 122, agents 86, integrations 86, assistant 82, llm 64, formats 51, domains 38, tools 37, coding 32, storage 27, memory 23, app 18, maintenance 15, sandbox 12, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 20, agents 18, assistant 18, storage 14, memory 12, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, tools 3, formats 2, knowledge 2 | 5 |
 | assistant | 0 | 235 | core 163, tools 30, agents 25, memory 21, storage 19, domains 13, llm 13, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
@@ -52,7 +52,7 @@ imports.
 | intent | core 3, storage 3, coding 2, llm 2, memory 1 |
 | loop | core 88, coding 47, tools 47, assistant 27, llm 26, security 19, domains 10, memory 8, storage 8, formats 2, maintenance 2, sandbox 1 |
 | modes | coding 17, core 11, tools 2, memory 1, storage 1 |
-| projects | coding 6, core 3, tools 1 |
+| projects | coding 8, core 4, sandbox 1, tools 1 |
 | prompts | core 6, llm 2, memory 2, coding 1, storage 1 |
 | recipes | core 4, coding 1, llm 1, tools 1 |
 | review | coding 15, core 15, assistant 1, llm 1, memory 1, tools 1 |

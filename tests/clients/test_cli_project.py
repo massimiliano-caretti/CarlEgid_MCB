@@ -89,6 +89,12 @@ def test_show_renders_the_board_as_text_from_a_short_id():
     assert "+strict = True" in out
 
 
+def test_show_names_the_fixed_base_every_worker_starts_from():
+    shown = project.render({**view(), "base": "commit 1a2b3c4d5e + 2 local change(s) (app.py, new.txt)"})
+    assert "  base: commit 1a2b3c4d5e + 2 local change(s) (app.py, new.txt)" in shown.splitlines()
+    assert "base:" not in project.render(view())
+
+
 def test_run_wait_follows_the_tasks_until_the_project_ends(monkeypatch):
     monkeypatch.setattr(project, "WAIT_EVERY_S", 0)
     running = view("running", True, [{"id": "fix", "role": "implementer", "status": "running", "title": "Fix",

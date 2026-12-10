@@ -24,7 +24,7 @@
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
-import { applyPatch, patchView } from "./agents_map_patch.js";
+import { applyPatch, baseView, patchView } from "./agents_map_patch.js";
 import { showToast } from "./toast.js";
 
 export { rebaseTargets } from "./agents_map_patch.js";
@@ -156,6 +156,7 @@ export class ProjectsPanel {
       project.note ? el("p.agb-note", { text: project.note }) : null,
       el("div.agp-meters", { "aria-label": t("Budget used") }, meters),
       waitingText(project.waiting_s) ? el("p.agb-note.agp-waiting", { text: waitingText(project.waiting_s) }) : null,
+      open && detail ? baseView(detail) : null,
       open && detail ? this.lanes(detail) : null,
       open && detail ? this.patch(detail) : null,
       open && detail ? this.log(detail) : null,

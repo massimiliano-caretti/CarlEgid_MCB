@@ -32,6 +32,10 @@ class BackgroundWorkSettings:
     # test failing before and passing after is a measured reproduction ("reproduced and fixed"); doubles their time.
     # False = the base runs only when the combined change has failures (to tell the pre-existing ones apart)
     project_patch_baseline: bool = False
+    # project_fixed_base: every worker of a project (and its checks) starts from one snapshot fixed when the project is
+    # created: the folder's commit plus its local changes, kept under refs/carlegid/projects/<id> (engine/agents/
+    # projects/base.py). False = each worker copies the folder as it finds it when it starts
+    project_fixed_base: bool = True
     # Finished sub-agent runs kept on disk for delegate_task(continue=<run>) in later turns (agent.delegation_resume,
     # engine/agents/delegation/run_records.py): dropped after this many hours, the newest N per chat, none over N KB
     delegation_resume_max_age_hours: float = 24
