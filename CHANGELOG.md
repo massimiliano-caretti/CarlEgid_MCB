@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0667 - 2026-12-10
+- The trials run (scripts/trials/run_all.py) now also measures the first PC-8 points, still within 5 hours for
+  everything, the optional trial included: the code reviewer with a real model on known defects (12 minutes), where
+  the agent looks first on tasks it was not tuned on (CPU, beside the rest), and a two-task pilot against OpenHands
+  (35 minutes, last; it uses the OpenHands image already on this computer and never downloads it).
+
 ## G:001.0666 - 2026-12-10
 - More tests: ten little-tested modules now have their own tests; the whole code measured is 89.7 % covered
   (88.9 % before) and docs/MAINTAINABILITY.md is updated. Six long files that run in a separate process are kept
