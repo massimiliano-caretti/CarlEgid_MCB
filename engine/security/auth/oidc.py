@@ -15,7 +15,9 @@ in settings.yaml.
                                               e-mail verified and in an allowed domain) a new ordinary account; never
                                               the owner's role, never an account matched by name or e-mail alone
                                               (save the one the same provider provisioned by SCIM for that verified
-                                              e-mail, scim.py); a disabled account never signs in
+                                              e-mail, scim.py); a disabled account never signs in; the
+                                              groups claim (groups_claim) keeps the mapped groups in step
+                                              (group_map, sso_groups.py): never the administrator role
 
 The provider's addresses come from its discovery document (<issuer>/.well-known/openid-configuration), whose issuer
 must be exactly the configured one; every request passes the owner-typed rule of the SSRF guard (a provider on the
@@ -211,7 +213,7 @@ def account(services: ConversationStorage, settings: Any, claims: dict[str, Any]
         if user is not None and user.get("disabled"):
             raise OidcProblem("this account is disabled: ask the owner")
         if user is not None:
-            return user
+            return _with_groups(services, settings, claims, user)
     provisioned = None
     if not link_user and claims.get("email_verified") is True and claims.get("email"):
         from engine.security.auth.scim import user_for_email          # the account this provider provisioned
@@ -239,6 +241,16 @@ def account(services: ConversationStorage, settings: Any, claims: dict[str, Any]
     with database.transaction() as conn:
         conn.execute("INSERT OR REPLACE INTO oidc_identities (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)",
                      (issuer, subject, user["id"], utc_now_iso()))
+    return _with_groups(services, settings, claims, user)
+
+
+def _with_groups(services: ConversationStorage, settings: Any, claims: dict[str, Any], user: dict) -> dict:
+    """PC-4.2: the mapped groups kept in step with the token's groups claim (sso_groups.py: never the admin role)."""
+    from engine.security.auth import sso_groups
+
+    found = options(settings)
+    values = sso_groups.claim_values(claims, str(found.get("groups_claim") or ""))
+    sso_groups.sync(services, user["id"], values, found, SECTION)
     return user
 
 

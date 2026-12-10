@@ -11,6 +11,8 @@ When a sign-in's password is not the CarlEgid account's own, and the directory i
   4. the CarlEgid account of that DN (scim_links kind "ldap"): the one linked before, else (create_accounts) a new
      ordinary account for it; never an account matched by name, never an administrator's
   5. the account's own two-step code when it has one
+  6. its groups (memberOf, and the group search under group_base_dn with group_filter when set) keep the groups of
+     group_map in step (sso_groups.py, PC-4.2): never the administrator role
 Every failure answers as a wrong password does and counts toward the sign-in limit; why is logged for the owner.
 """
 
@@ -30,7 +32,9 @@ logger = logging.getLogger(__name__)
 SECTION = "ldap"
 SECRET_FILE = "ldap_bind_password"
 NAME = re.compile(r"[^A-Za-z0-9_.-]+")
-ATTRIBUTES = ["mail", "displayName", "cn", "uid", "sAMAccountName"]
+ATTRIBUTES = ["mail", "displayName", "cn", "uid", "sAMAccountName", "memberOf"]
+GROUPS = "#groups"                     # the group search's DNs among the entry's attributes (not an attribute name)
+MAX_GROUPS = 500
 
 
 class LdapRefused(Exception):
@@ -82,11 +86,40 @@ def directory_entry(settings: Any, username: str, password: str) -> tuple[str, d
         code, _ = connection.bind(dn, password)
         if code != 0:
             raise LdapRefused("the directory refused the password")
+        if str(found.get("group_base_dn") or "").strip():
+            _search_groups(settings, connection, username, dn, attributes)
         return dn, attributes
     except (ldap_client.LdapError, OSError, ValueError) as exc:
         raise LdapRefused(f"the directory could not be read: {exc}") from None
     finally:
         connection.close()
+
+
+def _search_groups(settings: Any, connection: Any, username: str, dn: str, attributes: dict[str, list[str]]) -> None:
+    """PC-4.2: the groups that list this entry (group_base_dn, group_filter with {dn} / {username} escaped), searched
+    as CarlEgid's service account; a search that fails leaves the groups unknown (nothing changes), never the
+    sign-in refused."""
+    found = options(settings)
+    template = str(found.get("group_filter") or "(member={dn})")
+    text = template.replace("{dn}", ldap_client.escape(dn)).replace("{username}", ldap_client.escape(username))
+    try:
+        bind_dn = str(found.get("bind_dn") or "")
+        if bind_dn:
+            code, message = connection.bind(bind_dn, _bind_password(settings))
+            if code != 0:
+                raise ldap_client.LdapError(f"the service account was refused ({code}: {message})")
+        entries = connection.search(str(found["group_base_dn"]), text, ["cn"], size_limit=MAX_GROUPS)
+    except (ldap_client.LdapError, OSError, ValueError) as exc:
+        logger.info("Directory groups of %s not read: %s", dn, exc)
+        return
+    attributes[GROUPS] = [entry_dn for entry_dn, _ in entries]
+
+
+def group_values(attributes: dict[str, list[str]]) -> list[str] | None:
+    """The DNs of the entry's groups: memberOf and the group search together; None when neither was read."""
+    if GROUPS not in attributes and "memberof" not in attributes:
+        return None
+    return list(dict.fromkeys([*attributes.get("memberof", []), *attributes.get(GROUPS, [])]))[:MAX_GROUPS]
 
 
 def account(services: ConversationStorage, settings: Any, username: str, dn: str,
@@ -119,7 +152,10 @@ def sign_in(services: ConversationStorage, settings: Any, username: str, passwor
     dn, attributes = directory_entry(settings, username, password)
     user = account(services, settings, username, dn, attributes)
     services.users.second_step(user["id"], code)              # TotpRequired / AuthError as a local sign-in
+    from engine.security.auth import sso_groups                # PC-4.2: the mapped groups kept in step
+
+    sso_groups.sync(services, user["id"], group_values(attributes), options(settings), SECTION)
     return user
 
 
-__all__ = ["LdapRefused", "account", "directory_entry", "enabled", "options", "sign_in"]
+__all__ = ["LdapRefused", "account", "directory_entry", "enabled", "group_values", "options", "sign_in"]

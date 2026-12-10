@@ -5776,6 +5776,81 @@ export type SpeechVoices = {
   [key: string]: any;
 };
 
+export type SsoBody = {
+  secret?: string;
+  values?: Record<string, any>;
+  [key: string]: any;
+};
+
+export type SsoCheck = {
+  ok: boolean;
+  steps: Array<SsoCheckStep>;
+  [key: string]: any;
+};
+
+export type SsoCheckStep = {
+  detail: string;
+  ok: boolean;
+  step: string;
+  [key: string]: any;
+};
+
+/** integrations.ldap as the page shows it; the service account's password only as where it is. */
+export type SsoLdap = {
+  base_dn: string;
+  bind_dn: string;
+  ca_file: string;
+  create_accounts: boolean;
+  enabled: boolean;
+  group_base_dn: string;
+  group_filter: string;
+  group_map: Record<string, any>;
+  group_map_all: boolean;
+  password_env_var: string;
+  ready: boolean;
+  secret: string | null;
+  start_tls: boolean;
+  timeout_s: number;
+  url: string;
+  user_filter: string;
+  [key: string]: any;
+};
+
+/** integrations.oidc as the page shows it; the client secret only as where it is. */
+export type SsoOidc = {
+  allowed_domains: Array<string>;
+  client_id: string;
+  create_accounts: boolean;
+  enabled: boolean;
+  group_map: Record<string, any>;
+  group_map_all: boolean;
+  groups_claim: string;
+  issuer: string;
+  label: string;
+  ready: boolean;
+  scopes: string;
+  secret: string | null;
+  secret_env_var: string;
+  [key: string]: any;
+};
+
+export type SsoSaved = {
+  changed: Array<string>;
+  groups: Array<string>;
+  ldap: SsoLdap;
+  oidc: SsoOidc;
+  scim_groups: Array<string>;
+  [key: string]: any;
+};
+
+export type SsoSettings = {
+  groups: Array<string>;
+  ldap: SsoLdap;
+  oidc: SsoOidc;
+  scim_groups: Array<string>;
+  [key: string]: any;
+};
+
 /** The first line of the owner's status line script (engine/coding/workspace/status_line.py). */
 export type StatusLine = {
   configured: boolean;

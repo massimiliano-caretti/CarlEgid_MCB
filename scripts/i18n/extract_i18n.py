@@ -86,6 +86,7 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "agents_map": ("interface/js/components/agents_map", "engine/agents/runs/agent_board.py",
                                 "engine/api/routes/chat/agent_map.py"),             # the agents map (AGM-1)
                  "mcp_approval": ("interface/js/components/mcp_approval",),   # OAuth of mcp-serve --http (MCPP-C4)
+                 "sso": ("interface/js/components/sso_settings_",),             # the company sign-in (PC-4.2)
                  "models_engines": ("interface/js/components/models_engines_", "engine/api/models_engines.py",
                                     "engine/api/routes/system/models_engines.py")}   # Settings > Models and engines (E3a)
 

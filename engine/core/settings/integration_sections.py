@@ -188,6 +188,10 @@ class LdapSection:
     user_filter: str = "(uid={username})"          # Active Directory: (sAMAccountName={username})
     create_accounts: bool = False                  # a directory user without a linked account gets an ordinary one
     timeout_s: float = 10
+    group_base_dn: str = ""                        # PC-4.2: where the groups are ("" = memberOf only)
+    group_filter: str = "(member={dn})"            # {dn} / {username} escaped; posixGroup: (memberUid={username})
+    group_map: dict = field(default_factory=dict)  # a group's DN (or its cn) -> a CarlEgid group (sso_groups.py)
+    group_map_all: bool = False                    # an unmapped group -> the CarlEgid group of its cn
 
 
 @dataclass
@@ -208,6 +212,9 @@ class OidcSection:
     scopes: str = "openid email profile"
     create_accounts: bool = False          # a verified identity of an allowed domain gets an ordinary account
     allowed_domains: list = field(default_factory=list)
+    groups_claim: str = "groups"           # PC-4.2: the ID token's groups claim ("" = off; a.b = a nested claim)
+    group_map: dict = field(default_factory=dict)   # claim value -> CarlEgid group (sso_groups.py)
+    group_map_all: bool = False            # an unmapped value -> the CarlEgid group of that name
 
 
 @dataclass

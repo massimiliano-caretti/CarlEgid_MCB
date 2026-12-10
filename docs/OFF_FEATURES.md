@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**188 settings are off by default**: 106 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
+**190 settings are off by default**: 108 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 29 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -372,10 +372,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.automation_git.enabled` | `false` | false = nothing written; the switch is in an automation's History | not evaluated yet |  |  |
 | `integrations.oidc.enabled` | `false` | false = only CarlEgid's own accounts; true + issuer + client_id = the SSO button | not evaluated yet |  |  |
 | `integrations.oidc.create_accounts` | `false` | true: a verified e-mail of allowed_domains gets an ordinary account | not evaluated yet |  |  |
+| `integrations.oidc.group_map_all` | `false` | true: an unmapped value means the CarlEgid group of that name (created) | not evaluated yet |  |  |
 | `integrations.scim.enabled` | `false` | its endpoint: http(s)://<host>:8780/scim/v2, from the local network only | not evaluated yet |  |  |
 | `integrations.ldap.enabled` | `false` | off: a password that is not the CarlEgid account's own is never checked with a directory | not evaluated yet |  |  |
 | `integrations.ldap.start_tls` | `false` | ldap:// upgraded to TLS before any password (StartTLS); ldaps:// needs none | not evaluated yet |  |  |
 | `integrations.ldap.create_accounts` | `false` | true: a directory user without a linked account gets an ordinary one | not evaluated yet |  |  |
+| `integrations.ldap.group_map_all` | `false` | true: an unmapped group means the CarlEgid group of its cn (created) | not evaluated yet |  |  |
 | `integrations.mcp_serve.ask_agent` | `false` | true = also offer ask_agent(agent, task): one of your custom agents (assistants, home agent files, plugins; listed first) or a domain agent works on the task and returns its report. Nobody can answer a dialog over MCP: an action that needs a confirmation is refused; no nested delegation | not evaluated yet |  |  |
 | `integrations.mcp_serve.http` | `false` | true = `carlegid mcp-serve --http` may also serve the Streamable HTTP transport (http://127.0.0.1:8789/mcp): every request carries an owner's API key (Settings > Integrations > API keys, scope full or read_only); docs/CLIENTS.md | not evaluated yet |  |  |
 | `integrations.mcp_serve.http_allow_network` | `false` | true = http_host may be a network address (the key still required) | not evaluated yet |  |  |

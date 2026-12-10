@@ -226,6 +226,56 @@ Where it shows: each command's tool card has a badge (Session container and its 
 Programming has the state, the runtime found and the projects' images; the Machine group of the live metrics and
 `carlegid monitor` list the containers running now. Code: `engine/sandbox/session/`.
 
+## Accounts, groups and the company sign-in
+
+Several people can use one CarlEgid (`server.lan_access`). The owner (an administrator account, or this computer with
+nobody signed in) creates the accounts, or lets people sign up with an invite code; **groups** decide what an
+ordinary account may use (Settings > Users and network > Groups: chat models, tool groups, shared document
+collections). A group that lists nothing of a kind limits nothing of that kind; the owner is never limited.
+
+A company can bring its own accounts, all off by default and set in Settings > Users and network > **Company sign-in**
+(or in `config/settings.local.yaml`):
+
+| Way in | What it does | Settings |
+|---|---|---|
+| OpenID Connect (SSO) | a "Sign in with ..." button: Microsoft Entra, Google Workspace, Keycloak, Authentik, Okta... (code flow with PKCE, the ID token verified with the provider's keys) | `integrations.oidc` |
+| LDAP directory | the usual sign-in form also accepts the directory's password (Active Directory, OpenLDAP, FreeIPA), over `ldaps://` or StartTLS only | `integrations.ldap` |
+| SCIM 2.0 | the provider creates, updates and disables accounts and keeps groups in step by itself, at `/scim/v2` (local network only) | `integrations.scim` |
+
+`create_accounts: true` gives a first sign-in an ordinary account (OIDC: only a verified e-mail of
+`allowed_domains`); otherwise the owner links an account first. A secret (the OIDC client secret, the LDAP service
+account's password, the SCIM token) is never in a settings file: the setting holds the **name** of an environment
+variable (`secret_env_var`, `password_env_var`, `token_env_var`), or the page keeps the value once in
+`data/secrets/` (sealed at rest when that switch is on); it is never shown again. "Test connection" tries the values
+in the form before saving: the provider's discovery document and keys, or the directory's connection and the service
+account's bind.
+
+**Groups from the provider.** At every sign-in the provider's groups keep CarlEgid's groups in step, through a map
+you write: `group_map` {provider's value: CarlEgid group}.
+
+```yaml
+integrations:
+  oidc:
+    groups_claim: groups              # the ID token's claim ("" = off); nested: realm_access.roles
+    group_map: {carlegid-devs: Developers, interns: Interns}
+  ldap:
+    group_base_dn: ou=groups,dc=example,dc=org   # optional search; memberOf is always read
+    group_filter: (member={dn})                  # posixGroup: (memberUid={username})
+    group_map: {"cn=developers,ou=groups,dc=example,dc=org": Developers, interns: Interns}   # a DN or its cn
+```
+
+- The account joins the mapped groups its claim names (a missing group is created empty) and leaves the mapped groups
+  it no longer names. A value without a row is ignored; `group_map_all: true` makes it the group of the same name
+  (OIDC) or of its cn (LDAP), which from then on follows the claim too.
+- A group no map names, chosen by the owner, is never touched; a group SCIM keeps is left to SCIM.
+- A sign-in whose token carries no groups claim at all (or a directory entry with no memberOf and no group search)
+  changes nothing; an empty list is an answer and leaves every mapped group. The provider may need a mapper or the
+  `groups` scope to send the claim (the test says whether it lists it).
+- **The administrator role is never given or taken by a sign-in**, whatever the token or the directory says, and an
+  administrator's groups are never changed: in CarlEgid the "roles" of SSO are the groups and what each may use.
+
+Code: `engine/security/auth/` (`oidc.py`, `ldap_auth.py`, `scim.py`, `sso_groups.py`, `sso_settings.py`).
+
 ## Updates
 
 Settings > Updates (or `carlegid update [--check] [--yes]`) brings the installed copy to the latest version of the

@@ -2354,6 +2354,12 @@ integrations:
     user_filter: "(uid={username})"    # Active Directory: (sAMAccountName={username}); {username} is escaped (RFC 4515)
     create_accounts: false             # true: a directory user without a linked account gets an ordinary one
     timeout_s: 10
+    # PC-4.2: the directory's groups keep CarlEgid's groups in step at every sign-in (only the groups of group_map;
+    # never the administrator role). memberOf is always read; group_base_dn adds a search for the groups
+    group_base_dn: ""                  # e.g. ou=groups,dc=example,dc=org ("" = memberOf only)
+    group_filter: "(member={dn})"      # {dn} and {username} escaped; posixGroup: (memberUid={username})
+    group_map: {}                      # {"cn=developers,ou=groups,dc=example,dc=org": "Developers"} (or just the cn)
+    group_map_all: false               # true: an unmapped group means the CarlEgid group of its cn (created)
   scim:                                # the identity provider provisions accounts and groups (FEAT-20, SCIM 2.0)
     enabled: false                     # its endpoint: http(s)://<host>:8780/scim/v2, from the local network only
     token_env_var: CARLEGID_SCIM_TOKEN # or data/secrets/scim_token: the provider's bearer token (32+ characters)
@@ -2366,6 +2372,11 @@ integrations:
     scopes: "openid email profile"
     create_accounts: false             # true: a verified e-mail of allowed_domains gets an ordinary account
     allowed_domains: []
+    # PC-4.2: the ID token's groups keep CarlEgid's groups in step at every sign-in (only the groups of group_map;
+    # never the administrator role: CarlEgid's "roles" are its groups and what each may use)
+    groups_claim: groups               # "" = off; a nested claim with dots: realm_access.roles
+    group_map: {}                      # {"<claim value>": "<CarlEgid group>"}; a value not here is ignored
+    group_map_all: false               # true: an unmapped value means the CarlEgid group of that name (created)
   usage_prices:                        # Statistics: estimated costs (FEAT-21); no price is built in, a local model costs 0
     models: {}                         # e.g. {"claude-sonnet*": [3.0, 15.0]}: USD per million input / output tokens
   triggers:                            # POST /v1/triggers/{automation id} with a "trigger" API key (local network only)

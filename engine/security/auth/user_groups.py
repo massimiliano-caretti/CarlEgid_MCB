@@ -20,6 +20,7 @@ before every tool call costs a dictionary lookup.
     allowed(services, user_id, kind)      None = no limit, else the frozenset of allowed values
     tool_refusal(tool, services, user_id) why this account's groups refuse the tool (None = allowed)
     model_gate(services, user_id, model)  the model itself when allowed, else the first allowed one (sorted)
+    change_membership(services, user_id, add, remove)   one account in / out of some groups (the SSO sign-in's sync)
     collection_allowed(services, user_id, collection)   a collection row this account may use (its own: always)
 """
 
@@ -196,6 +197,21 @@ def delete(services: ConversationStorage, group_id: str) -> bool:
     return bool(gone)
 
 
+def change_membership(services: ConversationStorage, user_id: str, add: list[str] | tuple = (),
+                      remove: list[str] | tuple = ()) -> None:
+    """One account into and out of some groups (ids), every other member kept (the sign-in's group sync,
+    sso_groups.py; update() replaces a group's whole list): applied at the next check."""
+    add, remove = sorted(set(add)), sorted(set(remove) - set(add))
+    if not add and not remove:
+        return
+    with services.database.transaction() as conn:
+        conn.executemany("INSERT OR IGNORE INTO user_group_members (group_id, user_id) SELECT id, ? FROM user_groups "
+                         "WHERE id = ?", [(user_id, group_id) for group_id in add])
+        conn.executemany("DELETE FROM user_group_members WHERE group_id = ? AND user_id = ?",
+                         [(group_id, user_id) for group_id in remove])
+    _changed()
+
+
 def forget_user(services: ConversationStorage, user_id: str) -> None:
     """An account deleted: out of every group (account_cleanup)."""
     with services.database.transaction() as conn:
@@ -204,5 +220,5 @@ def forget_user(services: ConversationStorage, user_id: str) -> None:
 
 
 __all__ = ["ALWAYS_TOOLS", "ALWAYS_TOOL_GROUPS", "GroupProblem", "KINDS", "account_changed", "allowed",
-           "collection_allowed", "collection_gate", "create", "delete", "forget_user", "listing", "model_gate",
-           "tool_refusal", "update"]
+           "change_membership", "collection_allowed", "collection_gate", "create", "delete", "forget_user", "listing",
+           "model_gate", "tool_refusal", "update"]

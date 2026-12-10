@@ -134,9 +134,11 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # FEAT-20: sign-in with the company directory's password (engine/security/auth/ldap_auth.py): off
     "ldap": {"enabled": False, "url": "", "start_tls": False, "ca_file": "", "bind_dn": "",
              "password_env_var": "CARLEGID_LDAP_BIND_PASSWORD", "base_dn": "", "user_filter": "(uid={username})",
-             "create_accounts": False, "timeout_s": 10},
+             "create_accounts": False, "timeout_s": 10, "group_base_dn": "", "group_filter": "(member={dn})",
+             "group_map": {}, "group_map_all": False},
     "oidc": {"enabled": False, "label": "", "issuer": "", "client_id": "", "secret_env_var": "CARLEGID_OIDC_CLIENT_SECRET",
-             "scopes": "openid email profile", "create_accounts": False, "allowed_domains": []},
+             "scopes": "openid email profile", "create_accounts": False, "allowed_domains": [],
+             "groups_claim": "groups", "group_map": {}, "group_map_all": False},   # PC-4.2: groups (sso_groups.py)
     # Inbound automation trigger POST /v1/triggers/{id} (engine/api/routes/integrations/triggers.py), with a "trigger" API key
     "triggers": {"max_per_minute": 6, "max_payload_bytes": 16384},
     # `carlegid mcp-serve` (engine/integrations/mcp_server.py): tools offered to MCP clients; empty = a read-only set,

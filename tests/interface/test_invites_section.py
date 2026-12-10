@@ -42,7 +42,9 @@ const radios = (root) => walk(root).filter((n) => n.tagName === "input" && n.att
 def test_nothing_of_the_section_loads_at_start_up():
     assert not [name for name in module_graph() if "invites_" in name]
     settings = (ROOT / "interface" / "js" / "components" / "settings_panel.js").read_text(encoding="utf-8")
-    assert re.search(r'import\("\./invites_section\.js"\)', settings) and 'from "./invites' not in settings
+    sections = (ROOT / "interface" / "js" / "components" / "access_sections.js").read_text(encoding="utf-8")
+    assert 'from "./access_sections.js"' in settings and 'from "./invites' not in settings + sections
+    assert re.search(r'import\("\./invites_section\.js"\)', sections)            # the folded sections (PC-4.2)
     assert 't("New user")' in settings and 't("New password")' in settings        # the user controls stay
     start_up = json.loads((ROOT / "interface" / "i18n" / "it.json").read_text(encoding="utf-8"))
     page = json.loads((ROOT / "interface" / "i18n" / "pages" / "invites" / "it.json").read_text(encoding="utf-8"))

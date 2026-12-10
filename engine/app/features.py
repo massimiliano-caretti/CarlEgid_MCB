@@ -129,6 +129,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.chat.team_channels:router"),           # the shared team channels (FEAT-18)
     ("core", "engine.api.routes.system.scim:router"),                  # SCIM provisioning by the provider (FEAT-20)
     ("core", "engine.api.routes.system.scim:owner_router"),            # its token, made by the owner
+    ("core", "engine.api.routes.system.sso_settings:router"),          # the company sign-in settings (PC-4.2)
     ("core", "engine.api.routes.system.model_hub:router"),             # the Model Hub page (UNS-9, UNS-23)
     ("core", "engine.api.routes.system.appearance:router"),            # each user's look of the interface (UNS-20)
     ("core", "engine.api.routes.system.cache_cleanup:router"),         # the Cache cleanup page (UNS-25)

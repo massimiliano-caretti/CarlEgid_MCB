@@ -24779,6 +24779,338 @@
     "title": "SpeechVoices",
     "type": "object"
    },
+   "SsoBody": {
+    "properties": {
+     "secret": {
+      "default": "",
+      "title": "Secret",
+      "type": "string"
+     },
+     "values": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Values",
+      "type": "object"
+     }
+    },
+    "title": "SsoBody",
+    "type": "object"
+   },
+   "SsoCheck": {
+    "additionalProperties": true,
+    "properties": {
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/SsoCheckStep"
+      },
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ok",
+     "steps"
+    ],
+    "title": "SsoCheck",
+    "type": "object"
+   },
+   "SsoCheckStep": {
+    "additionalProperties": true,
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "step": {
+      "title": "Step",
+      "type": "string"
+     }
+    },
+    "required": [
+     "step",
+     "ok",
+     "detail"
+    ],
+    "title": "SsoCheckStep",
+    "type": "object"
+   },
+   "SsoLdap": {
+    "additionalProperties": true,
+    "description": "integrations.ldap as the page shows it; the service account's password only as where it is.",
+    "properties": {
+     "base_dn": {
+      "title": "Base Dn",
+      "type": "string"
+     },
+     "bind_dn": {
+      "title": "Bind Dn",
+      "type": "string"
+     },
+     "ca_file": {
+      "title": "Ca File",
+      "type": "string"
+     },
+     "create_accounts": {
+      "title": "Create Accounts",
+      "type": "boolean"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "group_base_dn": {
+      "title": "Group Base Dn",
+      "type": "string"
+     },
+     "group_filter": {
+      "title": "Group Filter",
+      "type": "string"
+     },
+     "group_map": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Group Map",
+      "type": "object"
+     },
+     "group_map_all": {
+      "title": "Group Map All",
+      "type": "boolean"
+     },
+     "password_env_var": {
+      "title": "Password Env Var",
+      "type": "string"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Secret"
+     },
+     "start_tls": {
+      "title": "Start Tls",
+      "type": "boolean"
+     },
+     "timeout_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Timeout S"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "user_filter": {
+      "title": "User Filter",
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled",
+     "url",
+     "start_tls",
+     "ca_file",
+     "bind_dn",
+     "password_env_var",
+     "base_dn",
+     "user_filter",
+     "create_accounts",
+     "timeout_s",
+     "group_base_dn",
+     "group_filter",
+     "group_map",
+     "group_map_all",
+     "ready",
+     "secret"
+    ],
+    "title": "SsoLdap",
+    "type": "object"
+   },
+   "SsoOidc": {
+    "additionalProperties": true,
+    "description": "integrations.oidc as the page shows it; the client secret only as where it is.",
+    "properties": {
+     "allowed_domains": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Domains",
+      "type": "array"
+     },
+     "client_id": {
+      "title": "Client Id",
+      "type": "string"
+     },
+     "create_accounts": {
+      "title": "Create Accounts",
+      "type": "boolean"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "group_map": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Group Map",
+      "type": "object"
+     },
+     "group_map_all": {
+      "title": "Group Map All",
+      "type": "boolean"
+     },
+     "groups_claim": {
+      "title": "Groups Claim",
+      "type": "string"
+     },
+     "issuer": {
+      "title": "Issuer",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "scopes": {
+      "title": "Scopes",
+      "type": "string"
+     },
+     "secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Secret"
+     },
+     "secret_env_var": {
+      "title": "Secret Env Var",
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled",
+     "label",
+     "issuer",
+     "client_id",
+     "secret_env_var",
+     "scopes",
+     "create_accounts",
+     "allowed_domains",
+     "groups_claim",
+     "group_map",
+     "group_map_all",
+     "ready",
+     "secret"
+    ],
+    "title": "SsoOidc",
+    "type": "object"
+   },
+   "SsoSaved": {
+    "additionalProperties": true,
+    "properties": {
+     "changed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "groups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "ldap": {
+      "$ref": "#/components/schemas/SsoLdap"
+     },
+     "oidc": {
+      "$ref": "#/components/schemas/SsoOidc"
+     },
+     "scim_groups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scim Groups",
+      "type": "array"
+     }
+    },
+    "required": [
+     "oidc",
+     "ldap",
+     "groups",
+     "scim_groups",
+     "changed"
+    ],
+    "title": "SsoSaved",
+    "type": "object"
+   },
+   "SsoSettings": {
+    "additionalProperties": true,
+    "properties": {
+     "groups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "ldap": {
+      "$ref": "#/components/schemas/SsoLdap"
+     },
+     "oidc": {
+      "$ref": "#/components/schemas/SsoOidc"
+     },
+     "scim_groups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scim Groups",
+      "type": "array"
+     }
+    },
+    "required": [
+     "oidc",
+     "ldap",
+     "groups",
+     "scim_groups"
+    ],
+    "title": "SsoSettings",
+    "type": "object"
+   },
    "StatusLine": {
     "additionalProperties": true,
     "description": "The first line of the owner's status line script (engine/coding/workspace/status_line.py).",
@@ -62137,6 +62469,150 @@
    },
    "x-clients": [
     "vscode",
+    "web"
+   ]
+  },
+  "/api/sso": {
+   "get": {
+    "operationId": "sso_view_api_sso_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SsoSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Sso View",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/sso/{section}": {
+   "put": {
+    "operationId": "sso_save_api_sso__section__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "section",
+      "required": true,
+      "schema": {
+       "title": "Section",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SsoBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SsoSaved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Sso Save",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/sso/{section}/test": {
+   "post": {
+    "operationId": "sso_test_api_sso__section__test_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "section",
+      "required": true,
+      "schema": {
+       "title": "Section",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SsoBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SsoCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Sso Test",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
     "web"
    ]
   },
