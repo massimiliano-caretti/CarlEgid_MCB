@@ -91,3 +91,42 @@ class TrainingRepeat(Contract):
     source: str
     field: str
     args: dict
+
+
+class TrainingGates(Contract):
+    """PC-5.3: the evaluation gate's summary per run that has one, the gate running (or the last one), the gate
+    settings, and the run whose gate this call started (training_gate_auto on; "" otherwise)."""
+
+    gates: dict[str, dict[str, Any]]
+    job: dict[str, Any] | None = None
+    settings: dict[str, Any]
+    started: str = ""
+
+
+class TrainingGateCatalog(Contract):
+    """PC-5.3: the models a gate can compare (Ollama and the PyTorch worker), the benchmarks, the gate settings."""
+
+    models: list[dict[str, Any]]
+    benchmarks: list[dict[str, Any]]
+    settings: dict[str, Any]
+
+
+class TrainingGateView(Contract):
+    """PC-5.3: a run's gate record (null before any), its export lock, the models proposed, the prompt sources."""
+
+    run: str
+    record: dict[str, Any] | None = None
+    lock: dict[str, Any]
+    defaults: dict[str, str]
+    sources: dict[str, int]
+    has_adapter: bool
+    adapter_path: str
+    base_folder: str
+    job: dict[str, Any] | None = None
+
+
+class TrainingGateJob(Contract):
+    """PC-5.3: the gate just started, or the one asked to stop."""
+
+    job: dict[str, Any] | None = None
+    stopped: bool | None = None

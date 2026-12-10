@@ -100,6 +100,7 @@
     "js/components/model_arena_ratings.js",
     "js/components/model_arena_page.js",
     "js/components/training_export.js",
+    "js/components/training_gate.js",
     "js/components/training_kinds.js",
     "js/components/training_kind_results.js",
     "js/components/api_monitor_view.js",

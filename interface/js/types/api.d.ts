@@ -2510,6 +2510,17 @@ export type GalleryPage = {
   [key: string]: any;
 };
 
+export type GateBody = {
+  base_model?: string;
+  benchmark?: string;
+  confirm?: boolean;
+  judge_model?: string;
+  prompts?: number;
+  source?: string;
+  tuned_model?: string;
+  [key: string]: any;
+};
+
 export type GazeBody = {
   active?: boolean;
   device?: number | null;
@@ -6298,6 +6309,7 @@ export type TrainingConfirmBody = {
 };
 
 export type TrainingExportBody = {
+  anyway?: boolean;
   base_model?: string | null;
   calibration?: string | null;
   checkpoint?: string | null;
@@ -6308,6 +6320,44 @@ export type TrainingExportBody = {
   quantize?: string | null;
   route?: string | null;
   run?: boolean;
+  [key: string]: any;
+};
+
+/** PC-5.3: the models a gate can compare (Ollama and the PyTorch worker), the benchmarks, the gate settings. */
+export type TrainingGateCatalog = {
+  benchmarks: Array<Record<string, any>>;
+  models: Array<Record<string, any>>;
+  settings: Record<string, any>;
+  [key: string]: any;
+};
+
+/** PC-5.3: the gate just started, or the one asked to stop. */
+export type TrainingGateJob = {
+  job?: Record<string, any> | null;
+  stopped?: boolean | null;
+  [key: string]: any;
+};
+
+/** PC-5.3: a run's gate record (null before any), its export lock, the models proposed, the prompt sources. */
+export type TrainingGateView = {
+  adapter_path: string;
+  base_folder: string;
+  defaults: Record<string, any>;
+  has_adapter: boolean;
+  job?: Record<string, any> | null;
+  lock: Record<string, any>;
+  record?: Record<string, any> | null;
+  run: string;
+  sources: Record<string, any>;
+  [key: string]: any;
+};
+
+/** PC-5.3: the evaluation gate's summary per run that has one, the gate running (or the last one), the gate settings, and the run whose gate this call started (training_gate_auto on; "" otherwise). */
+export type TrainingGates = {
+  gates: Record<string, any>;
+  job?: Record<string, any> | null;
+  settings: Record<string, any>;
+  started?: string;
   [key: string]: any;
 };
 
@@ -7098,6 +7148,7 @@ export type EngineApiRoutesSystemModelHubFileBody = {
 export type EngineApiRoutesSystemModelHubPublishBody = {
   accept_warnings?: boolean;
   adapter?: boolean;
+  anyway?: boolean;
   base_model?: string;
   kind?: string;
   method?: string;

@@ -27,6 +27,7 @@ import { showToast } from "./toast.js";
 import { needsPolling, trainingApi } from "./training_api.js";
 import { trainingForm } from "./training_form.js";
 import { openExport } from "./training_export.js";
+import { gateApi, lockOf, openGate } from "./training_gate.js";
 import { openLogs } from "./training_logs.js";
 import { openDetails, planView, queueRows, runRows } from "./training_runs.js";
 
@@ -83,18 +84,21 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
   const stale = () => planBox.classList.add("stale");
   const form = trainingForm(client, catalog, stale);
   let state = null;
+  let gates = null;          // PC-5.3: the evaluation gate's verdicts and the gate running (training_gate.js)
   let timer = null;
 
   // ---------------------------------------------------------------- following the runs
   const schedule = () => {
     clearTimeout(timer);
     timer = null;
-    if (active !== page || document.hidden || !needsPolling(state)) return;
+    if (active !== page || document.hidden || !(needsPolling(state) || gates?.job?.running)) return;
     timer = setTimeout(refresh, Math.max(pollMs, 1));
   };
   const refresh = async () => {
-    try { state = await trainingApi.state(client); } catch (_) { schedule(); return; }
-    runsBox.replaceChildren(...runRows(state.runs || [], actions));
+    try {
+      [state, gates] = await Promise.all([trainingApi.state(client), gateApi.gates(client).catch(() => null)]);
+    } catch (_) { schedule(); return; }
+    runsBox.replaceChildren(...runRows(state.runs || [], actions, gates));
     queueBox.replaceChildren(...queueRows(state.queue || [], unqueue));
     queueBox.hidden = !(state.queue || []).length;
     schedule();
@@ -138,7 +142,10 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
     details: async (handle) => { try { openDetails(await trainingApi.status(client, handle)); } catch (error) { failed(error); } },
     useConfig: async (handle) => { try { form.fill((await trainingApi.runConfig(client, handle)).args); showToast(t("Configuration loaded")); } catch (error) { failed(error); } },
     exportRun: async (run) => (run.kind && run.kind !== "lora"
-      ? (await import("./training_kind_results.js")).openKindExport(client, run) : openExport(client, run)),
+      ? (await import("./training_kind_results.js")).openKindExport(client, run)
+      : openExport(client, run, { lock: lockOf(gates?.gates?.[run.handle]),
+        onGate: () => openGate(client, run, refresh) })),
+    gate: (run) => openGate(client, run, refresh),                     // PC-5.3
     logs: (handle) => openLogs(client, handle),
     charts: async (handle, active) => (await import("./training_charts.js")).openCharts(client, handle, active),
   };

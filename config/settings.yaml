@@ -2942,6 +2942,12 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_eval_bf16: auto             # INF-9: auto = a QLoRA run's last evaluation made in bf16 (the adapter on the unquantised base, what an export serves) when it fits the free VRAM and the run's budget, else NF4 with the reason; metrics/eval.json says which (eval_precision); off = NF4 only
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
   training_embedding_adopt: false      # UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps
+  # PC-5.3, the evaluation gate after training: base vs tuned on held-out prompts, judged pairwise, + a benchmark;
+  # export and Hub publishing need its "better" verdict (or the owner's "export anyway")
+  training_gate_auto: false            # on = the Training page starts the gate of the newest finished run itself
+  training_gate_judge_model: ""        # "" = agent.arena_critic_model, else the chat's model (never base / tuned)
+  training_gate_prompts: 24            # held-out prompts per gate (1-200)
+  training_gate_benchmark: smoke       # smoke | reasoning | code | security | "" (none): graded as run_eval.py
   hf_cache_models: true                # item 25: the Hugging Face hub cache (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub) read in place, never copied or moved: one snapshot per model repository (refs/main) as a base model of the Training page and an entry of the Model Hub's "On this computer", labelled as from the Hugging Face cache; incomplete downloads not offered; off = the cache is not read
 
 langpacks:                             # main-language packs of the coding turns (engine/coding/language_packs): JS / TS + web, SQL, Java / JVM, C / C++, .NET, Go, Rust, PHP, Ruby, shell, Dart, R

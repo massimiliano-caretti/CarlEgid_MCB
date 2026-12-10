@@ -51,7 +51,8 @@ console.log(JSON.stringify({ before, afterImport, styles, states: states(client)
   calls: client.calls.map((c) => c.path) }));
 """)
     assert out["before"] == 0 and out["afterImport"] == 0 and out["styles"] == ["css/training_page.css"]
-    assert out["states"] == 1 and out["calls"] == ["/api/training/catalog", "/api/training/state"]
+    assert out["states"] == 1
+    assert out["calls"] == ["/api/training/catalog", "/api/training/state", "/api/training/gates"]
     assert out["open"] is False
 
 

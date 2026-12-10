@@ -19,7 +19,9 @@ imported at the first call (_Later), never at the engine's start.
   POST   /api/training/runs/{handle}/stop      finetune_run stop (a checkpoint first)
   POST   /api/training/runs/{handle}/resume    {confirm}
   POST   /api/training/runs/{handle}/export    {route, ollama_base, name, quantize, base_model, checkpoint, imatrix,
-                                               calibration, run, confirm}
+                                               calibration, run, confirm, anyway}; PC-5.3: an export that runs
+                                               needs the run's evaluation gate verdict "better" (training_gate.py),
+                                               else 423 with the reason, unless `anyway` (the page asked first)
   GET    /api/training/runs/{handle}/config    the run's own run_config.yaml
   GET    /api/training/runs/{handle}/logs      UNS-10: its training-log folders and the tensorboard command
   POST   /api/training/runs/{handle}/repeat    {field, value, name}   CA-7: a NEW saved configuration, the run's own
@@ -72,6 +74,7 @@ class TrainingExportBody(BaseModel):
     calibration: str | None = None
     run: bool = False
     confirm: bool = False
+    anyway: bool = False                       # PC-5.3: past the evaluation gate's lock, after the page's confirmation
 
 
 class TrainingTextBody(BaseModel):
@@ -234,9 +237,11 @@ async def resume(handle: str, body: TrainingConfirmBody, access: Access = Depend
 @router.post("/runs/{handle}/export", **typed(TrainingResult))
 async def export(handle: str, body: TrainingExportBody, access: Access = Depends(require_owner),
                  services: ToolTurn = Depends(get_services)):
-    args = _clean({"handle": handle, **body.model_dump(exclude={"confirm", "run", "imatrix"})})
+    args = _clean({"handle": handle, **body.model_dump(exclude={"confirm", "run", "imatrix", "anyway"})})
     if body.run:
         args["run"] = True
+        if body.confirm and not body.anyway:
+            await asyncio.to_thread(_gate_lock, services, handle)
     if body.imatrix:
         args["imatrix"] = True
     return await _operation(services, access, "finetune_run", "export", args, body.confirm)
@@ -283,6 +288,17 @@ async def run_history(handle: str, since: int = 0, services: SettingsView = Depe
     if run_dir is None:
         raise HTTPException(status_code=404, detail=refusal)
     return await asyncio.to_thread(history.read, run_dir, since)
+
+
+def _gate_lock(services: SettingsView, handle: str) -> None:
+    """PC-5.3: 423 unless the run's evaluation gate said "better" (an unknown handle: the tool answers it)."""
+    from engine.domains.science.mlresearch.training import gate_rule
+
+    run_dir, _refusal = _run_dir(services, handle)
+    if run_dir is not None:
+        lock = gate_rule.export_lock(run_dir)
+        if not lock["allowed"]:
+            raise HTTPException(status_code=423, detail=gate_rule.lock_text(lock))
 
 
 def _run_dir(services: SettingsView, handle: str):

@@ -6,9 +6,10 @@
  *   planView(data)        finetune_read plan: method, device, window, batch x accumulation, rank / alpha, learning
  *                         rate, memory against the budget, disk, time, the notes (the "fit:" suggestions first), why
  *                         it cannot run, what to install, the sample still unread
- *   runRows(runs, act)    the runs newest first: status, step / total, loss, ETA, tokens/s, checkpoints, and the
- *                         actions each one allows (stop, resume, details, use its configuration, open its
- *                         training logs, the live charts of training_charts.js, export)
+ *   runRows(runs, act, gates)  the runs newest first: status, step / total, loss, ETA, tokens/s, checkpoints, and
+ *                         the actions each one allows (stop, resume, details, use its configuration, open its
+ *                         training logs, the live charts of training_charts.js, export); PC-5.3: a chat model's
+ *                         finished run shows its evaluation gate's verdict (training_gate.js) and "Evaluation gate"
  *   queueRows(queue, act) the queued starts with their state and reason, each removable
  * The export dialog is training_export.js (UNS-7: checkpoint, quantisation, importance matrix, plan preview).
  */
@@ -17,6 +18,7 @@ import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { openDialog } from "./dialog.js";
 import { duration } from "./training_api.js";
+import { gateBadge } from "./training_gate.js";
 import { KIND_LABELS } from "./training_kinds.js";
 import { loggingNote } from "./training_logs.js";
 
@@ -81,17 +83,21 @@ function progressText(run) {
  * @param {any[]} runs
  * @param {{stop: (h: string) => void, resume: (h: string) => void, details: (h: string) => void,
  *          useConfig: (h: string) => void, logs: (h: string) => void, charts: (h: string, active: boolean) => void,
- *          exportRun: (run: any) => void}} act
+ *          exportRun: (run: any) => void, gate?: (run: any) => void}} act
+ * @param {any} [gates] GET /api/training/gates: {gates: {handle: summary}, job}
  */
-export function runRows(runs, act) {
+export function runRows(runs, act, gates = null) {
   if (!runs.length) return [el("p.training-empty", { text: t("No fine-tuning run yet") })];
   return runs.map((run) => {
     const active = ACTIVE.includes(run.status);
     const checkpoints = (run.checkpoints || []).length;
+    const gated = (!run.kind || run.kind === "lora") && run.status === "finished" && Boolean(act.gate);
+    const job = gates?.job?.run === run.handle ? gates.job : null;
     return el(`div.training-run.status-${run.status}`, {}, [
       el("div.training-run-head", {}, [el("span.training-run-name", { text: run.handle }),
         run.kind && run.kind !== "lora" ? el("span.training-run-kind", { text: t(KIND_LABELS[run.kind] || run.kind) }) : null,
-        el("span.training-run-status", { text: t(run.status) })]),
+        el("span.training-run-status", { text: t(run.status) }),
+        gated ? gateBadge(gates?.gates?.[run.handle], job) : null]),
       el("div.training-run-progress", { text: progressText(run) }),
       run.reason ? el("div.training-run-reason", { text: run.reason }) : null,
       el("div.training-run-meta", { text: checkpoints
@@ -104,6 +110,9 @@ export function runRows(runs, act) {
         el("button.button.small", { type: "button", text: t("Charts"), title: t("Loss, speed and GPU, live"), onclick: () => act.charts(run.handle, active) }),
         el("button.button.small", { type: "button", text: t("Use its configuration"), onclick: () => act.useConfig(run.handle) }),
         el("button.button.small", { type: "button", text: t("Open logs"), onclick: () => act.logs(run.handle) }),
+        gated ? el("button.button.small.gate-open", { type: "button", text: t("Evaluation gate"),
+          onclick: () => act.gate?.(run),
+          title: t("Base vs tuned on held-out prompts, judged pairwise, plus a benchmark") }) : null,
         run.status === "finished" || (!active && checkpoints) ? el("button.button.small", { type: "button", text: t("Export"), onclick: () => act.exportRun(run) }) : null,
       ]),
     ]);

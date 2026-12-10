@@ -393,6 +393,7 @@ class PublishBody(BaseModel):
     base_model: str = ""
     method: str = ""
     adapter: bool = False
+    anyway: bool = False                  # PC-5.3: past the evaluation gate's lock, after the page's confirmation
 
 
 _PUBLISHERS: list = []
@@ -414,6 +415,15 @@ async def _publish_plan(body: PublishBody, services: SettingsView) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
+def _gate_lock(services: SettingsView, source: str) -> None:
+    from engine.domains.science.mlresearch.training import gate_rule, run_record
+
+    run_dir = gate_rule.run_of_path(run_record.runs_root(services.settings), source)
+    lock = gate_rule.export_lock(run_dir) if run_dir is not None else {"allowed": True}
+    if not lock["allowed"]:
+        raise HTTPException(status_code=423, detail=gate_rule.lock_text(lock))
+
+
 @router.post("/publish/plan", **typed(HubPublishPlan))
 async def publish_plan(body: PublishBody, services: SettingsView = Depends(get_services)):
     """FEAT-4: what would leave this computer; nothing is sent."""
@@ -422,7 +432,10 @@ async def publish_plan(body: PublishBody, services: SettingsView = Depends(get_s
 
 @router.post("/publish", **typed(HubPublishJob))
 async def publish_start(body: PublishBody, services: SettingsView = Depends(get_services)):
-    """FEAT-4: the confirmed upload, in the background (private unless the owner chose public)."""
+    """FEAT-4: the confirmed upload, in the background (private unless the owner chose public). PC-5.3: a model of a
+    training run needs its evaluation gate's "better" verdict (423 with the reason otherwise, unless `anyway`)."""
+    if body.kind != "dataset" and not body.anyway:
+        await asyncio.to_thread(_gate_lock, services, body.source)
     prepared = await _publish_plan(body, services)
     try:
         return await _publisher().start(services.settings, prepared, body.accept_warnings)

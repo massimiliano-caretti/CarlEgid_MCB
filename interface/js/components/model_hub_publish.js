@@ -10,7 +10,7 @@
 import { t } from "../i18n/index.js";
 import { loadPageCatalog } from "../i18n/page_catalog.js";
 import { el } from "../utils/dom.js";
-import { openDialog } from "./dialog.js";
+import { confirmDialog, openDialog } from "./dialog.js";
 import { bytes } from "./model_hub_api.js";
 import { showToast } from "./toast.js";
 
@@ -79,7 +79,19 @@ export function openPublish(client, item) {
     publishButton.addEventListener("click", async () => {
       publishButton.setAttribute("disabled", "");
       try {
-        let job = await client.request("/api/model-hub/publish", { method: "POST", body: { ...request(), accept_warnings: accept.checked } });
+        const send = (extra) => client.request("/api/model-hub/publish", { method: "POST",
+          body: { ...request(), accept_warnings: accept.checked, ...extra } });
+        let job;
+        try { job = await send({}); } catch (error) {
+          // PC-5.3: a training run's model waits for its evaluation gate's "better" verdict (423): the owner may go on
+          if (/** @type {any} */ (error).status !== 423) throw error;
+          const why = /** @type {Error} */ (error).message;
+          if (!await confirmDialog(t("Publish without a better verdict?"), why, t("Publish anyway"))) {
+            publishButton.removeAttribute("disabled");
+            return;
+          }
+          job = await send({ anyway: true });
+        }
         const status = el("p.model-hub-note", { text: t("Uploading…") });
         result.append(status);
         while (job.state === "running" && body.isConnected) {

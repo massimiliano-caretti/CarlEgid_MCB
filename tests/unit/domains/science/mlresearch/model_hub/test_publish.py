@@ -136,7 +136,10 @@ def test_the_routes_plan_and_refuse_while_the_token_is_off(isolated_settings):
         assert plan["files"] == [{"name": "adapter_model.safetensors", "size": 64}] and plan["private"] is True
         assert plan["token"] == {"enabled": False, "stored": False}
         assert client.post("/api/model-hub/publish/plan", json={**body, "repo_id": "bad"}).status_code == 400
-        assert client.post("/api/model-hub/publish", json=body).status_code == 409             # the token is off
+        locked = client.post("/api/model-hub/publish", json=body)        # PC-5.3: no evaluation gate verdict yet
+        assert locked.status_code == 423 and "evaluation gate" in locked.json()["detail"]
+        anyway = {**body, "anyway": True}                                # the owner's "publish anyway"
+        assert client.post("/api/model-hub/publish", json=anyway).status_code == 409           # the token is off
         assert client.get("/api/model-hub/publish/nothing").status_code == 404
         network = TestClient(client.app, client=("192.168.1.40", 50000))
         assert network.post("/api/model-hub/publish/plan", json=body).status_code in (401, 403)

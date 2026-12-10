@@ -63,19 +63,20 @@ async def check(services: "ModelAccess", request: ArenaRequest, chat_running: bo
     return offered[request.model_a], offered[request.model_b]
 
 
-def _think(info: Any, wanted: bool) -> bool | None:
+def think_flag(info: Any, wanted: bool) -> bool | None:
     return bool(wanted) if getattr(info, "has_thinking", False) else None
 
 
-async def _ticket(services: "ModelAccess", model: str, user_id: str | None):
-    """The model queue's ticket for one answer (the engine's own queue, made as a chat turn would make it)."""
+async def ticket(services: "ModelAccess", model: str, user_id: str | None, party: str = QUEUE_PARTY):
+    """The model queue's ticket for one answer (the engine's own queue, made as a chat turn would make it; party: the
+    caller's place in it, the arena's own by default; PC-5.3's evaluation gate has its own)."""
     queue = getattr(services, "model_queue", None)
     if queue is None and hasattr(services, "settings"):
         from engine.llm.catalogue.model_queue import queue_for
         queue = queue_for(services)
     if queue is None:
         return None, None
-    return queue, await queue.acquire(model, user_id, conversation_id=QUEUE_PARTY)
+    return queue, await queue.acquire(model, user_id, conversation_id=party)
 
 
 async def run(services: "ModelAccess", request: ArenaRequest, infos: tuple[Any, Any], emit: Callable[[dict], None],
@@ -149,10 +150,10 @@ async def _one(services: "ModelAccess", request, slot, name, info, context, emit
     def should_stop() -> str:
         return "owner" if stop.is_set() else "chat" if chat_running() else ""
 
-    queue, ticket = await _ticket(services, name, user_id)
+    queue, held = await ticket(services, name, user_id)
     try:
         return await turns.answer(services.ollama, name, request.messages(), request.options(context),
-                                  _think(info, request.think), emit, slot, should_stop, gpu_probe,
+                                  think_flag(info, request.think), emit, slot, should_stop, gpu_probe,
                                   throttle_s=throttle_s, clock=clock, sample_s=sample_s)
     except Exception as exc:                       # Ollama refused or failed: the other model still answers
         logger.warning("Model Arena: %s failed: %s", name, exc)
@@ -161,7 +162,7 @@ async def _one(services: "ModelAccess", request, slot, name, info, context, emit
         return {"error": text}
     finally:
         if queue is not None:
-            await queue.release(ticket)
+            await queue.release(held)
 
 
 async def _resident_numbers(memory: ArenaMemory, name: str) -> dict:

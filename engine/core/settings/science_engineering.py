@@ -337,6 +337,12 @@ class MlResearchSettings:
     # the workflow examples would need re-embedding first). On: its export also lists the adoption steps, which the
     # owner makes by hand; off = the export shows the model and its retrieval measure only
     training_embedding_adopt: bool = False
+    # PC-5.3, the evaluation gate after training (training/gate_*.py): base vs tuned on held-out prompts, judged
+    # pairwise, plus one benchmark; export and Hub publishing need its "better" verdict (or "export anyway")
+    training_gate_auto: bool = False         # on: the Training page starts the gate of the newest finished run itself
+    training_gate_judge_model: str = ""      # "" = agent.arena_critic_model, else the chat's model (never base / tuned)
+    training_gate_prompts: int = 24          # held-out prompts per gate (1-200)
+    training_gate_benchmark: str = "smoke"   # smoke | reasoning | code | security | "" (none)
     # Item 25: the Hugging Face hub cache (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub) read where it
     # is, never copied or moved: its model repositories as base models of the Training page and in the Model Hub's
     # "On this computer" tab, labelled "hf_cache" (model_hub/hf_cache.py); off = the cache is not read

@@ -18,6 +18,7 @@ import { el } from "../utils/dom.js";
 import { confirmDialog, openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 import { trainingApi } from "./training_api.js";
+import { lockReason } from "./training_gate.js";
 
 const QUANTS = ["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"];         // offered when the engine does not list its own
 
@@ -59,8 +60,33 @@ export function planSummary(plan) {
   return lines.join("\n");
 }
 
-/** @param {any} client @param {any} run */
-export function openExport(client, run) {
+/**
+ * PC-5.3: the lock of the evaluation gate. Without a "better" verdict "Run the export" stays off, with the reason, the
+ * way to the gate and "Export anyway…" (a confirmation, then the request says `anyway`); planning is never locked.
+ * @param {any} lock @param {HTMLElement} runButton @param {() => void} [onGate]
+ */
+function gateLock(lock, runButton, onGate) {
+  const state = { anyway: false };
+  if (!lock || lock.allowed) return { box: null, state };
+  runButton.setAttribute("disabled", "");
+  const note = el("span", { text: lockReason(lock) });
+  const anyway = el("button.button.small", { type: "button", text: t("Export anyway…") });
+  anyway.addEventListener("click", async () => {
+    const asked = t("The evaluation gate has not shown this run to be better than its base. Export it anyway?");
+    if (!await confirmDialog(t("Export without a better verdict?"), asked, t("Export anyway"))) return;
+    state.anyway = true;
+    runButton.removeAttribute("disabled");
+    note.textContent = t("Exporting anyway: your choice, past the evaluation gate.");
+    anyway.remove();
+  });
+  const box = el("div.gate-lock", {}, [el("strong", { text: t("Locked by the evaluation gate") }), note,
+    el("div.training-buttons", {}, [onGate ? el("button.button.small", { type: "button",
+      text: t("Open the evaluation gate"), onclick: onGate }) : null, anyway])]);
+  return { box, state };
+}
+
+/** @param {any} client @param {any} run @param {{lock?: any, onGate?: () => void}} [options] */
+export function openExport(client, run, { lock = null, onGate } = {}) {
   const { body, footer, close } = openDialog(/** @type {any} */ ({ title: t("Export {run} into Ollama", { run: run.handle }), wide: true }));
   const source = el("select.training-input", { name: "checkpoint" }, [el("option", { value: "", text: t("Final adapter") })]);
   const route = el("select.training-input", { name: "route" }, [el("option", { value: "adapter", text: t("Adapter on its Ollama base") }),
@@ -96,7 +122,10 @@ export function openExport(client, run) {
     if (!data?.best && data?.best_reason) hint.textContent += ` · ${data.best_reason}`;
     sync();
   }).catch((error) => { hint.textContent = error.message; });
-  const request = (runIt) => {
+  const runButton = el("button.button.primary", { text: t("Run the export"), onclick: () => runIt() });
+  const gate = gateLock(lock, runButton, onGate && (() => { close(); onGate(); }));
+  const request = (runIt) => ({ ...asked(runIt), ...(runIt && gate.state.anyway ? { anyway: true } : {}) });
+  const asked = (runIt) => {
     const merged = route.value === "merged";
     const withMatrix = merged && imatrix.checked && !imatrix.disabled;
     const ollama = route.value !== "nvfp4";
@@ -121,7 +150,7 @@ export function openExport(client, run) {
       showToast(t("Export started"));
     } catch (error) { out.textContent = error.message; }
   };
-  body.append(el("div.training-grid", {}, [
+  body.append(...(gate.box ? [gate.box] : []), el("div.training-grid", {}, [
     field(t("Source"), source),
     field(t("Route"), route),
     field(t("Ollama base"), base),
@@ -132,6 +161,5 @@ export function openExport(client, run) {
     field(t("Calibration file"), calibrationFile),
   ]), hint, out);
   footer.append(el("button.button", { text: t("Close"), onclick: () => close() }),
-    el("button.button", { text: t("Plan the export"), onclick: () => planIt() }),
-    el("button.button.primary", { text: t("Run the export"), onclick: () => runIt() }));
+    el("button.button", { text: t("Plan the export"), onclick: () => planIt() }), runButton);
 }

@@ -109,6 +109,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.files.artifact_todo:router"),          # the owner's "What is left" page
     ("voice", "engine.api.routes.devices.companion_feed:router"),      # CarlEgid's companion window for VS Code
     ("finetuning", "engine.api.routes.system.training:router"),        # the Training page (UNS-1)
+    ("finetuning", "engine.api.routes.system.training_gate:router"),   # its evaluation gate (PC-5.3)
     ("core", "engine.api.routes.system.model_arena:router"),           # the Model Arena page (UNS-6)
     ("core", "engine.api.routes.knowledge.skill_editor:router"),       # the skills editor (UNS-15)
     ("api", "engine.api.compat.completions:router"),                   # /v1 beyond chat (UNS-21)

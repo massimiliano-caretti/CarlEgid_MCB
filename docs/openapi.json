@@ -10940,6 +10940,47 @@
     "title": "GalleryPage",
     "type": "object"
    },
+   "GateBody": {
+    "properties": {
+     "base_model": {
+      "default": "",
+      "title": "Base Model",
+      "type": "string"
+     },
+     "benchmark": {
+      "default": "smoke",
+      "title": "Benchmark",
+      "type": "string"
+     },
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     },
+     "judge_model": {
+      "default": "",
+      "title": "Judge Model",
+      "type": "string"
+     },
+     "prompts": {
+      "default": 24,
+      "title": "Prompts",
+      "type": "integer"
+     },
+     "source": {
+      "default": "holdout",
+      "title": "Source",
+      "type": "string"
+     },
+     "tuned_model": {
+      "default": "",
+      "title": "Tuned Model",
+      "type": "string"
+     }
+    },
+    "title": "GateBody",
+    "type": "object"
+   },
    "GazeBody": {
     "properties": {
      "active": {
@@ -27088,6 +27129,11 @@
    },
    "TrainingExportBody": {
     "properties": {
+     "anyway": {
+      "default": false,
+      "title": "Anyway",
+      "type": "boolean"
+     },
      "base_model": {
       "anyOf": [
        {
@@ -27182,6 +27228,189 @@
      }
     },
     "title": "TrainingExportBody",
+    "type": "object"
+   },
+   "TrainingGateCatalog": {
+    "additionalProperties": true,
+    "description": "PC-5.3: the models a gate can compare (Ollama and the PyTorch worker), the benchmarks, the gate settings.",
+    "properties": {
+     "benchmarks": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Benchmarks",
+      "type": "array"
+     },
+     "models": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "settings": {
+      "additionalProperties": true,
+      "title": "Settings",
+      "type": "object"
+     }
+    },
+    "required": [
+     "models",
+     "benchmarks",
+     "settings"
+    ],
+    "title": "TrainingGateCatalog",
+    "type": "object"
+   },
+   "TrainingGateJob": {
+    "additionalProperties": true,
+    "description": "PC-5.3: the gate just started, or the one asked to stop.",
+    "properties": {
+     "job": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
+     "stopped": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stopped"
+     }
+    },
+    "title": "TrainingGateJob",
+    "type": "object"
+   },
+   "TrainingGateView": {
+    "additionalProperties": true,
+    "description": "PC-5.3: a run's gate record (null before any), its export lock, the models proposed, the prompt sources.",
+    "properties": {
+     "adapter_path": {
+      "title": "Adapter Path",
+      "type": "string"
+     },
+     "base_folder": {
+      "title": "Base Folder",
+      "type": "string"
+     },
+     "defaults": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Defaults",
+      "type": "object"
+     },
+     "has_adapter": {
+      "title": "Has Adapter",
+      "type": "boolean"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
+     "lock": {
+      "additionalProperties": true,
+      "title": "Lock",
+      "type": "object"
+     },
+     "record": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     },
+     "sources": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Sources",
+      "type": "object"
+     }
+    },
+    "required": [
+     "run",
+     "lock",
+     "defaults",
+     "sources",
+     "has_adapter",
+     "adapter_path",
+     "base_folder"
+    ],
+    "title": "TrainingGateView",
+    "type": "object"
+   },
+   "TrainingGates": {
+    "additionalProperties": true,
+    "description": "PC-5.3: the evaluation gate's summary per run that has one, the gate running (or the last one), the gate\nsettings, and the run whose gate this call started (training_gate_auto on; \"\" otherwise).",
+    "properties": {
+     "gates": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Gates",
+      "type": "object"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
+     "settings": {
+      "additionalProperties": true,
+      "title": "Settings",
+      "type": "object"
+     },
+     "started": {
+      "default": "",
+      "title": "Started",
+      "type": "string"
+     }
+    },
+    "required": [
+     "gates",
+     "settings"
+    ],
+    "title": "TrainingGates",
     "type": "object"
    },
    "TrainingHistory": {
@@ -30332,6 +30561,11 @@
      "adapter": {
       "default": false,
       "title": "Adapter",
+      "type": "boolean"
+     },
+     "anyway": {
+      "default": false,
+      "title": "Anyway",
       "type": "boolean"
      },
      "base_model": {
@@ -53849,7 +54083,7 @@
   },
   "/api/model-hub/publish": {
    "post": {
-    "description": "FEAT-4: the confirmed upload, in the background (private unless the owner chose public).",
+    "description": "FEAT-4: the confirmed upload, in the background (private unless the owner chose public). PC-5.3: a model of a\ntraining run needs its evaluation gate's \"better\" verdict (423 with the reason otherwise, unless `anyway`).",
     "operationId": "publish_start_api_model_hub_publish_post",
     "requestBody": {
      "content": {
@@ -65480,6 +65714,108 @@
     "web"
    ]
   },
+  "/api/training/gate/catalog": {
+   "get": {
+    "operationId": "gate_catalog_api_training_gate_catalog_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGateCatalog"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Gate Catalog",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/gate/stop": {
+   "post": {
+    "operationId": "gate_stop_api_training_gate_stop_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGateJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Gate Stop",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/gates": {
+   "get": {
+    "operationId": "gates_api_training_gates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGates"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Gates",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/training/plan": {
    "post": {
     "operationId": "plan_api_training_plan_post",
@@ -65806,6 +66142,101 @@
    },
    "x-clients": [
     "cli",
+    "web"
+   ]
+  },
+  "/api/training/runs/{handle}/gate": {
+   "get": {
+    "operationId": "run_gate_api_training_runs__handle__gate_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "handle",
+      "required": true,
+      "schema": {
+       "title": "Handle",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGateView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Run Gate",
+    "tags": [
+     "training"
+    ]
+   },
+   "post": {
+    "operationId": "start_gate_api_training_runs__handle__gate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "handle",
+      "required": true,
+      "schema": {
+       "title": "Handle",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GateBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGateJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Gate",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
     "web"
    ]
   },

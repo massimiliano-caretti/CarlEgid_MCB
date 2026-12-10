@@ -26,6 +26,37 @@ Runs live in `data/training/`. The same jobs are reachable as the OpenAI fine-tu
 Measured: nothing about training speed or quality is claimed ([docs/CLAIMS.md](../CLAIMS.md)); the compatibility of
 model families with each path is [docs/MODEL_COMPATIBILITY.md](../MODEL_COMPATIBILITY.md).
 
+### Evaluation gate: export only a better model
+
+A finished chat-model run (kind LoRA, vision and full fine-tuning included) has an **Evaluation gate** button. The
+base model and the tuned one answer the same held-out prompts (the frozen evaluation set
+`data/training/frozen_evaluation/holdout.jsonl`, or the run's `validation.jsonl`; up to 200, 24 by default, a fixed
+choice by id), and a third model judges each pair in both orders, as the Model Arena's critic does: a winner only
+when both orders agree, otherwise a tie. Both models also run one benchmark of the app's capability evaluation
+(`smoke`, `reasoning`, `code` or `security`, graded as `scripts/eval/run_eval.py` grades it). The tuned model can be
+served without exporting it: "Serve the run through PyTorch" in the gate dialog adds it to the model list.
+
+The rule is fixed before the run and stored with it:
+
+- **better**: at least 8 decisive pairs, the tuned model wins more and the sign test gives p < 0.05, and the
+  benchmark is not worse (McNemar over its cases, as `scripts/training/keep_gate.py` reads it);
+- **not better**: worse in the arena or on the benchmark, or no more wins than losses;
+- **inconclusive**: fewer than 8 decisive pairs, the benchmark could not run, or ahead without significance.
+
+The verdict, the win rate with its Wilson interval and sign-test p, the benchmark pass rates and their delta, and
+every judged sample (the two answers, both votes, the judge's reason) are written to `<run>/eval_gate.json` and shown
+in a result card. GGUF / Ollama export and Hub publishing of a gated run are offered only with a "better" verdict;
+otherwise the reason is shown and "Export anyway" (or "Publish anyway") goes on after a confirmation. Embedding,
+voice and image runs are not gated.
+
+The gate goes through the same GPU queue as the Arena: it waits for a chat turn, stops an answer for it and retries
+it after, and restores the models that were loaded before. It starts only when the owner presses Start (after a
+confirmation naming its size and an estimated duration), or by itself for the newest finished run when
+`mlresearch.training_gate_auto` is on (off by default) and the Training page is open. Settings:
+`training_gate_judge_model` (empty: the Arena's critic, else the default model), `training_gate_prompts` (24),
+`training_gate_benchmark` (`smoke`). Routes: `GET /api/training/gates`, `GET /api/training/gate/catalog`,
+`GET|POST /api/training/runs/{handle}/gate`, `POST /api/training/gate/stop` (owner only).
+
 ## Synthetic data
 
 A recipe is a list of blocks (sampled categories and numbers, LLM text / JSON / code, an LLM judge, templates,
