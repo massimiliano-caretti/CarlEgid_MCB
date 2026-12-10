@@ -193,7 +193,7 @@
 @keyframes token-speed-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--carlegid-ring) 60%, transparent); }
   50% { box-shadow: 0 0 0 4px transparent; } }
 @keyframes token-speed-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@media (max-width: 760px) { .token-speed-unit, .token-speed-part svg { display: none; } .token-speed { gap: 5px; padding: 3px 6px; } }
+@media (max-width: 760px) { .token-speed-unit { display: none; } .token-speed { gap: 5px; padding: 3px 6px; } }
 @media (prefers-reduced-motion: reduce) {
   .token-speed, .token-speed-dot { transition: none; }
   .token-speed.writing .token-speed-dot, .token-speed.reading .token-speed-read { animation: none; }

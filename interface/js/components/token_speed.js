@@ -21,7 +21,7 @@ const FAST_MS = 1000;             // a model is working (or stopped a moment ago
 const SLOW_MS = 5000;             // idle
 const RECENT_S = 8;               // after a call ends, keep polling fast for a few seconds
 const TWEEN_MS = 450;
-const READ_ICON = '<path d="M4 4h10a4 4 0 0 1 4 4v12"/><path d="M4 4v14a2 2 0 0 0 2 2h12"/><path d="m8 10 3 3 3-3"/><path d="M11 13V7"/>';
+const READ_ICON = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>';   // an eye: reading
 const WRITE_ICON = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>';
 
 /** @param {number | null | undefined} value */
