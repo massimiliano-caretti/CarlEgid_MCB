@@ -128,7 +128,7 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             return False
         try:
             caution = self._services.guard.for_conversation(self._ctx.conversation_id).decision_for(
-                tool.name, tool.group, call["arguments"])
+                tool.name, tool.group, call["arguments"], self._user_urls())
             force_ask = caution.force_ask or tool.requires_confirmation(call["arguments"], self._ctx)
             # The same reasons _run_tool_safely asks ALWAYS: outward tools, an exact repeat of an interrupted turn's
             # action, a call sending data off this computer from a confidential chat
@@ -194,6 +194,10 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             logger.warning("Arguments of %s not redacted: %s", call["name"], exc)
             redacted = {key: "••••••" for key in (call.get("arguments") or {})}
         return call["arguments"] if redacted is None else redacted
+
+    def _user_urls(self) -> list[str]:
+        """The links the user wrote in this turn's request (the Intent Contract's; none when it is off)."""
+        return list(getattr(getattr(self, "intent", None), "urls", None) or ())
 
     async def _announce_call(self, call: dict) -> None:
         self._call_started[call["id"]] = time.monotonic()
@@ -420,7 +424,7 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 return ToolResult.failure(refusal), True
             # Defence against instruction injection: after external content the sensitive actions ask for confirmation
             guard = self._services.guard.for_conversation(self._ctx.conversation_id)
-            caution = guard.decision_for(tool.name, tool.group, call["arguments"])
+            caution = guard.decision_for(tool.name, tool.group, call["arguments"], self._user_urls())
             # Path permission rules of the user (allow / ask / deny on folders): a deny refuses without asking
             path_rules = getattr(self._services, "path_rules", None)
             paths = (await path_rules.check_async(tool, call["arguments"], self._ctx, offer_folder=not caution.always_ask)

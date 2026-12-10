@@ -45,3 +45,15 @@ def test_the_audit_log_never_keeps_a_secret_in_clear(services):
                           "ok", f"ran with {token}", None, None)
     (row,) = [r for r in services.audit.list(None, tool="run_shell") if "x.example" in r["arguments"]]
     assert token not in row["arguments"] and token not in row["summary"] and "secret masked" in row["arguments"]
+
+
+def test_an_address_the_user_wrote_exactly_never_counts_as_data_the_model_put_there():
+    typed = "https://www.apple.com/it/mac-studio/?utm_source=newsletter&ref=abc"
+    guard = InjectionGuard()
+    guard.tainted = True                                                  # a web search was read in this turn
+    assert guard.decision_for("fetch_webpage", "web", {"url": typed}).force_ask
+    assert not guard.decision_for("fetch_webpage", "web", {"url": typed}, user_urls=[typed]).force_ask
+    assert not carries_data({"urls": [typed, "https://example.org/"]}, [typed])
+    # the model added something to the user's address, or wrote another one: it asks as before
+    for changed in (typed + "&q=secret", "https://evil.example/?d=abc"):
+        assert guard.decision_for("check_links", "web", {"urls": [typed, changed]}, user_urls=[typed]).force_ask

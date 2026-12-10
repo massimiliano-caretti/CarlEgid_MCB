@@ -34,7 +34,7 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 from engine.core.i18n import mark, msg
 
@@ -214,14 +214,17 @@ class InjectionGuard:
             self._mark_suspicious(DOCUMENTS_SOURCE)
         return suspicious
 
-    def decision_for(self, tool_name: str, tool_group: str, arguments: dict | None = None) -> GuardDecision:
+    def decision_for(self, tool_name: str, tool_group: str, arguments: dict | None = None,
+                     user_urls: Iterable[str] = ()) -> GuardDecision:
+        """user_urls: the links the user wrote in this turn's request. An address that is exactly one of them carries
+        the user's own data, never data the model put there: it does not count for the outbound check (TST-1)."""
         sensitive = tool_name in SENSITIVE_TOOLS or tool_group in SENSITIVE_GROUPS
         if self.suspicious and (sensitive or tool_name in SENSITIVE_WHEN_SUSPICIOUS):
             source = ", ".join(self.sources[-2:]) or "external content"
             return GuardDecision(True, True, msg(USER_WARNING_SUSPICIOUS, source=source))
         if self.tainted and sensitive:
             return GuardDecision(True, False, msg(USER_WARNING_TAINTED))
-        if self.tainted and tool_name in OUTBOUND_DATA_TOOLS and carries_data(arguments):
+        if self.tainted and tool_name in OUTBOUND_DATA_TOOLS and carries_data(arguments, user_urls):
             return GuardDecision(True, False, msg(USER_WARNING_OUTBOUND))
         return GuardDecision()
 
@@ -253,10 +256,14 @@ def _addresses(arguments: dict | None) -> list[str]:
     return found
 
 
-def carries_data(arguments: dict | None) -> bool:
-    """An address of the call holds a query, a fragment or a long path segment: room for data the model put there."""
+def carries_data(arguments: dict | None, user_urls: Iterable[str] = ()) -> bool:
+    """An address of the call holds a query, a fragment or a long path segment: room for data the model put there.
+    An address written by the user exactly (user_urls) is left out: its data are the user's own."""
     from urllib.parse import urlsplit
+    typed = {str(url).strip() for url in user_urls or ()}
     for address in _addresses(arguments):
+        if address.strip() in typed:
+            continue
         try:
             parts = urlsplit(address.strip())
         except ValueError:
