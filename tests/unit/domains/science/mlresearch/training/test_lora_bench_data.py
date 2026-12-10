@@ -48,7 +48,7 @@ def test_the_child_finds_the_engine_package_from_any_folder(tmp_path):
 
     script = child.__file__
     probe = (f"import runpy, sys; sys.argv = ['x']; runpy.run_path({script!r}, run_name='probe'); "
-             "import engine.domains.science.mlresearch.training.ddp_launch")
+             "import engine.llm.training.launcher")
     done = subprocess.run([sys.executable, "-c", probe], cwd=tmp_path, capture_output=True, text=True,
                           env={"PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"})
     assert done.returncode == 0, done.stderr[-800:]

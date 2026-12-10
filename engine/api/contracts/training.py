@@ -16,6 +16,7 @@ class TrainingCatalog(Contract):
     fields: list[dict]
     defaults: dict
     kinds: list[dict] = []                 # UNS-28: lora, embedding, voice (and vision, on hold)
+    devices: dict = {}                     # PC-5.2: the GPUs found, each Devices choice and why one is not offered
 
 
 class TrainingState(Contract):

@@ -27328,6 +27328,12 @@
       "title": "Defaults",
       "type": "object"
      },
+     "devices": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Devices",
+      "type": "object"
+     },
      "fields": {
       "items": {
        "additionalProperties": true,

@@ -12,6 +12,8 @@
  *               download
  *   Type        UNS-28 (training_kinds.js): LoRA (the default: the form of before), an embedding model or a voice;
  *               a kind offers its own models and datasets and shows only the fields it uses
+ *   Devices     PC-5.2 (training_devices.js): this GPU, every GPU of this computer (DDP / FSDP) or several computers;
+ *               a LoRA (or vision) run only, sent only when it differs from the default
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -19,6 +21,7 @@ import { el } from "../utils/dom.js";
 import { confirmDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 import { trainingApi } from "./training_api.js";
+import { devicesSection } from "./training_devices.js";
 import { choices, kindSection, labels, uses } from "./training_kinds.js";
 import { LOG_FIELD } from "./training_logs.js";
 
@@ -57,6 +60,8 @@ const HYPER = {
   dpo_beta: [mark("DPO / KTO beta"), "0.1"],
   full_finetune: [mark("Full fine-tuning: every weight, no adapter"), mark("off (LoRA)")],
 };
+
+const SPREAD_KINDS = ["lora", "vision"];             // PC-5.2: the kinds a run over several devices applies to
 
 /** A labelled control in the form's grid. */
 function row(label, control, hint = "") {
@@ -155,10 +160,14 @@ export function trainingForm(client, catalog, onChange) {
     modelRow.querySelector(".training-field-label").textContent = modelLabel;
     dataRow.querySelector(".training-field-label").textContent = dataLabel;
     for (const [name, { line }] of inputs) line.hidden = !uses(kind, name);
+    if (devicesBox) devicesBox.hidden = !SPREAD_KINDS.includes(kind);             // PC-5.2: LoRA runs only
     onChange();
   };
+  const devices = devicesSection(catalog.devices || {}, onChange);
+  let devicesBox = null;
   const kinds = kindSection(catalog, onKind);
   const section = (title, ...children) => el("section.training-section", {}, [el("h2.training-section-title", { text: title }), ...children]);
+  devicesBox = section(t("Devices"), devices.element);
 
   // ---------------------------------------------------------------- values
   const values = () => {
@@ -171,12 +180,13 @@ export function trainingForm(client, catalog, onChange) {
       const value = line.hidden ? undefined : valueOf(input, field.kind);        // a field the kind does not use
       if (value !== undefined) args[name] = value;
     }
-    return { ...args, ...kinds.values() };
+    return { ...args, ...kinds.values(), ...(devicesBox.hidden ? {} : devices.values()) };
   };
   const fill = (args = {}) => {
     model.input.value = args.base_model || model.input.value;
     dataset.input.value = args.data || dataset.input.value;
     for (const [name, { input, field }] of inputs) setValue(input, field.kind, args[name]);
+    devices.fill(args);
     kinds.fill(args);
     showRows();
     onChange();
@@ -229,8 +239,9 @@ export function trainingForm(client, catalog, onChange) {
     section(t("Type"), kinds.element),
     section(t("Model"), modelRow, model.list, modelNote),
     section(t("Dataset"), dataRow, dataset.list, rows),
+    devicesBox,
     section(t("Parameters"), yaml, grid,
       el("details.training-advanced", {}, [el("summary", { text: t("Hyperparameters (empty = the plan's choice)") }), advanced])),
   ]);
-  return { element, values, fill };
+  return { element, values, fill, showPlan: devices.showPlan };
 }

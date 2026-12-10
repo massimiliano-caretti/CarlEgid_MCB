@@ -103,6 +103,7 @@
     "js/components/training_gate.js",
     "js/components/training_kinds.js",
     "js/components/training_kind_results.js",
+    "js/components/training_devices.js",
     "js/components/api_monitor_view.js",
     "js/components/api_monitor_page.js",
     "js/components/team_channels_page.js",

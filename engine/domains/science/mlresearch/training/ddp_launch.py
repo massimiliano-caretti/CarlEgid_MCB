@@ -1,3 +1,4 @@
+# RETIRED by PC-5.2 (2026-12-10): unused, the launcher is now engine/llm/training/launcher.py; delete in a later step.
 """
 FEAT-17: how the supervisor starts a worker group over several GPUs (scripts/training/lora_ddp.py has the worker's
 side): torchrun with one process per GPU, and rank 0's exit code read back from <run>/worker_exit.json, since

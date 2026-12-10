@@ -165,7 +165,17 @@ def record_config(run_dir: Path, job: dict, max_seq: int) -> Path:
                                        "rank": plan["lora_rank"], "epochs": plan["epochs"],
                                        "max_seq": int(max_seq or 0), "seed": plan["seed"],
                                        **({"log_to": job["logging"]["to"]} if job.get("logging") else {}),
-                                       **hyperparams.resolved(plan, job.get("hyper") or {})})
+                                       **_devices(job), **hyperparams.resolved(plan, job.get("hyper") or {})})
+
+
+def _devices(job: dict) -> dict:
+    """PC-5.2: a run over several processes records its Devices choice (one process: nothing, the record of before)."""
+    layout, world = job.get("distributed") or {}, int(job["plan"].get("world_size") or 1)
+    if int(layout.get("nodes") or 1) > 1:
+        return {"devices": "machines"}
+    if world > 1:
+        return {"devices": "all_gpus", **({"strategy": "fsdp"} if layout.get("strategy") == "fsdp" else {})}
+    return {}
 
 
 # --------------------------------------------------------------------------- #

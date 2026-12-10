@@ -28,10 +28,16 @@ def page(isolated_settings, lora, folders, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(page_catalog, "model_roots", lambda settings: [models])
     monkeypatch.setattr("engine.domains.science.mlresearch.training.lease_keeper.keep_lease",
                         lambda services, run_dir, alive: None)
+
+    async def one_gpu():                                    # PC-5.2: never this computer's own nvidia-smi
+        return [{"index": 0, "name": "RTX", "total_mb": 8192}]
+
+    monkeypatch.setattr("engine.llm.training.devices.detect_gpus", one_gpu)
     with _client() as client:
         async def start_background(conversation, name, command, cwd, log_dir, plan=None):
             started.append({"conversation": conversation, "command": command})
-            return SimpleNamespace(process=SimpleNamespace(pid=4242, returncode=None), log_path=log_dir / f"{name}.log")
+            return SimpleNamespace(process=SimpleNamespace(pid=4_194_305, returncode=None),   # never a live PID
+                                   log_path=log_dir / f"{name}.log")
 
         monkeypatch.setattr(client.app.state.services.shells, "start_background", start_background)
         base, data = folders
@@ -141,6 +147,27 @@ def test_configurations_load_save_and_replace_only_with_consent(page):
     assert page.client.get("/api/training/runs/r-1/config").status_code == 404
     (root / "r-1" / "run_config.yaml").write_text(text)
     assert _ok(page.client.get("/api/training/runs/r-1/config"))["args"]["rank"] == 8
+
+
+def test_the_devices_choice_is_offered_planned_and_passed_only_when_chosen(page):
+    """PC-5.2: one GPU here: This GPU, the others with their reason; a Devices choice reaches the plan and the start
+    command, a run left alone keeps the command of before; a YAML configuration keeps the choice."""
+    offered = _ok(page.client.get("/api/training/catalog"))["devices"]
+    assert offered["count"] == 1 and offered["default"] == "this_gpu"
+    assert [(m["id"], m["available"], m["reason"]) for m in offered["modes"]] == [
+        ("this_gpu", True, ""), ("all_gpus", False, "one_gpu"), ("machines", False, "no_machines")]
+    planned = _ok(page.client.post("/api/training/plan", json={"args": {**page.args, "devices": "all_gpus"}}))
+    assert planned["plan"]["world_size"] == 1 and "join" not in planned             # one GPU: one process
+    several = page.client.post("/api/training/plan", json={"args": {**page.args, "devices": "machines"}})
+    assert several.status_code == 200 and "no computers listed" in several.json()["plan"]["reason"]
+    assert page.client.post("/api/training/plan", json={"args": {**page.args, "devices": "cluster"}}).status_code \
+        in (400, 409, 422)
+    _ok(page.client.post("/api/training/start", json={"args": {**page.args, "devices": "all_gpus",
+                                                                "strategy": "fsdp"}, "confirm": True}))
+    assert "--devices all_gpus --strategy fsdp --train" in page.started[0]["command"]
+    text = _ok(page.client.post("/api/training/config/dump", json={"args": {"devices": "machines"}}))["text"]
+    assert "devices: machines" in text
+    assert page.client.post("/api/training/config/parse", json={"text": "devices: cluster\n"}).status_code == 400
 
 
 def test_a_network_client_is_refused(isolated_settings):

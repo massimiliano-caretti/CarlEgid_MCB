@@ -99,10 +99,10 @@ class LeaseKeeper:
         job = files.read_json(self.run_dir / files.PLAN)
         if not job:                                   # not written yet (or half): the next look reads it
             return
-        from engine.domains.science.mlresearch.training import ddp_launch
+        from engine.llm.training import launcher
 
         self._devices_read = True
-        run = ddp_launch.physical(ddp_launch.plan_devices(job.get("plan") or {}))
+        run = launcher.physical(launcher.plan_devices(job.get("plan") or {}))
         if run:
             lease.devices = frozenset(run)
 

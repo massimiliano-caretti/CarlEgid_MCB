@@ -1,5 +1,5 @@
 """
-FEAT-17: data-parallel training over several GPUs (scripts/training/lora_ddp.py, engine/.../training/ddp_launch.py,
+FEAT-17: data-parallel training over several GPUs (scripts/training/lora_ddp.py, engine/llm/training/launcher.py,
 the supervisor's launcher). Pure: one GPU unless asked and the plan fits on at least two (the accumulation divided so
 the effective batch stays, the owner's own kept), the unsloth backend kept on one GPU; the command is the script for
 one process and torchrun for more; the launcher answers rank 0's exit code from its file (torchrun's own is 0), and
@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.domains.science.mlresearch.training import ddp_launch
+from engine.llm.training import launcher as ddp_launch
 from tests.support.script_folders import add_script_folders
 from tests.unit.domains.science.mlresearch.training.test_lora_dpo import ROOT, _training_python
 
@@ -106,7 +106,7 @@ from pathlib import Path
 root, out = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path[:0] = [str(root)]
 from tests.support import tiny_causal_lm as tiny
-from engine.domains.science.mlresearch.training import ddp_launch
+from engine.llm.training import launcher as ddp_launch
 base = tiny.model_folder(out / "base"); data = tiny.write_dataset(out / "data", train=16, validation=4)
 result = {}
 for name, world, accum, cap in (("one", 1, 2, 0), ("two", 2, 1, 0), ("capped", 2, 1, 3)):

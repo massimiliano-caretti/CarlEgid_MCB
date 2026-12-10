@@ -67,6 +67,10 @@ class TrainingOptions:
     recompute: str = "auto"
     compile: bool = False                      # I213 A4: torch.compile per decoder layer (off until its A/B)
     gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
+    strategy: str = "auto"                     # PC-5.2: mlresearch.training_strategy (auto = ddp | ddp | fsdp)
+    machines: list = field(default_factory=list)   # PC-5.2: mlresearch.training_machines ([{address, port}])
+    this_machine: int = 0                      # PC-5.2: mlresearch.training_this_machine (its position there)
+    devices: str = ""                          # PC-5.2: the run's Devices choice ("" = the settings), not a setting
     eval_bf16: str = "auto"                    # INF-9: mlresearch.training_eval_bf16 (off | auto)
     dequant_cache: str = "auto"                # PC-1.D: mlresearch.training_dequant_cache (auto | on | off)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
@@ -104,7 +108,7 @@ def options_of(settings: Any) -> TrainingOptions:
     ml = getattr(settings, "mlresearch", None)
     defaults = TrainingOptions()
     pick = {name: getattr(ml, f"training_{name}", getattr(defaults, name)) for name in defaults.__dict__
-            if name != "measured"}
+            if name not in ("measured", "devices")}
     if pick["backend"] not in BACKENDS:
         pick["backend"] = defaults.backend
     if pick["optimizer"] not in OPTIMIZERS:

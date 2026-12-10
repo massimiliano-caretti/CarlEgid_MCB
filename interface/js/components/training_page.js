@@ -4,8 +4,9 @@
  * main area in place of the chat (the sidebar stays), like the artifacts page. Owner only. Its module, its stylesheet
  * (css/training_page.css) and its translations (i18n/pages/training) load when it first opens: nothing at start-up.
  *
- *   Type / Model / Dataset / Parameters   training_form.js (the YAML configuration there too); the type (UNS-28,
- *                                  training_kinds.js): LoRA, an embedding model, a voice (vision on hold)
+ *   Type / Model / Dataset / Devices / Parameters   training_form.js (the YAML configuration there too); the type
+ *                                  (UNS-28, training_kinds.js): LoRA, an embedding model, a voice (vision on hold);
+ *                                  the devices (PC-5.2, training_devices.js): this GPU, all GPUs, several computers
  *   Plan                           "Check the plan": finetune_read plan, shown by training_runs.js planView
  *   Run                            Start (a confirmation first; queued while the GPU is busy), the queue, the runs
  *                                  newest first with stop / resume / details / their configuration / export
@@ -114,6 +115,7 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
       const result = await trainingApi.plan(client, form.values());
       const other = result.kind && result.kind !== "lora";            // UNS-28: its view loads on first use
       planBox.replaceChildren(other ? (await import("./training_kind_results.js")).kindPlanView(result) : planView(result));
+      if (!other) form.showPlan(result);                                // PC-5.2: the layout, beside the choice
     }
     catch (error) { planBox.replaceChildren(el("p.training-verdict.refused", { text: error.message })); }
   };

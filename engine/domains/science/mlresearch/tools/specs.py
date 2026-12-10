@@ -269,6 +269,10 @@ LORA = {"base_model": text("Local Hugging Face model folder"),
         "config": text("Saved fine-tuning configuration (YAML) whose values the other arguments override"),
         "log_to": {"type": "string", "enum": ["none", "tensorboard", "wandb_offline", "both"],
                    "description": "Training logs in the run folder"},
+        # PC-5.2: the Devices choice (absent: mlresearch.training_gpus / training_strategy, the run of before)
+        "devices": text("this_gpu, all_gpus (every GPU here) or machines (mlresearch.training_machines)",
+                        enum=["this_gpu", "all_gpus", "machines"]),
+        "strategy": text("all_gpus: ddp (a whole copy per GPU) or fsdp (the weights sharded)", enum=["ddp", "fsdp"]),
         **hyperparams.schema_properties(),
         # UNS-28: other kinds of run (training/kinds): an embedding model on pairs, a Piper voice on recordings;
         # FEAT-15 image (a diffusion LoRA), FEAT-10 vision (a LoRA of a vision-language model)

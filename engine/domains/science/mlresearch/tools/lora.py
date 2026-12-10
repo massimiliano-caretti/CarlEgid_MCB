@@ -90,10 +90,13 @@ async def _facts(args: dict, context: ToolContext) -> dict:
         dataset = lora.DatasetFacts(train=windows, validation=max(1, windows // 10), p95_tokens=window,
                                     max_tokens=window)
     keep = int(_settings(context).training_keep_checkpoints)
+    options = lora.options_of(_sandbox(context).settings)
+    options.devices = args.get("devices") or ""                   # PC-5.2: the Devices choice (absent: the settings)
+    options.strategy = args.get("strategy") or options.strategy
     plan = lora.plan_training(hardware, env, model, dataset, rank=int(args.get("rank") or 16),
                               epochs=int(args.get("epochs") or 2), max_seq=int(args.get("max_seq") or 0),
                               seed=int(args.get("seed") if args.get("seed") is not None else 42), keep_checkpoints=keep,
-                              options=lora.options_of(_sandbox(context).settings), hyper=hyper or None)
+                              options=options, hyper=hyper or None)
     limits = run_record.limits_of(_sandbox(context).settings, lora.estimate_disk_mb(model, plan.lora_rank, keep)[1])
     logs = {}
     if log_to != run_logging.NONE:                          # only then is the training Python looked at for them
@@ -174,6 +177,9 @@ async def plan_data(args: dict, context: ToolContext) -> dict:
         data["hyper"] = facts["hyper"]                              # UNS-4: the overrides the plan applied
     if facts["logs"]:
         data["logging"] = facts["logs"]                             # UNS-10: the training logs, what is missing
+    if (getattr(facts["plan"], "distributed", None) or {}).get("nodes", 1) > 1:     # PC-5.2: the other computers
+        data["join"] = ("python scripts/training/train_lora.py --join <the run folder>/plan.json "
+                        "--base-model <the same base model folder there> --data <the same data folder there>")
     return data
 
 
@@ -208,15 +214,16 @@ def run_dir_of(handle: str, context: ToolContext) -> tuple[Path | None, str]:
 
 
 async def _launch(context: ToolContext, name: str, run_dir: Path, command: list[str], readable: list[Path],
-                  python: str) -> None:
-    """The supervisor as a background shell of the chat (sandboxed, GPU on, network off) and its GPU lease."""
+                  python: str, network: bool = False) -> None:
+    """The supervisor as a background shell of the chat (sandboxed, GPU on, network off: on only for a run over
+    several computers, PC-5.2, whose processes meet at the first computer's address) and its GPU lease."""
     from engine.domains.science.mlresearch import PROJECT_ROOT
     from engine.domains.science.mlresearch.training.lease_keeper import keep_lease
     from engine.sandbox.core import PURPOSE_SESSION, plan_for
     from engine.tools.code.python_session import python_prefix
 
     sandbox = plan_for(context, purpose=PURPOSE_SESSION, writable=[run_dir],
-                       readable=[PROJECT_ROOT, python_prefix(Path(python)), *readable], cwd=run_dir, network=False,
+                       readable=[PROJECT_ROOT, python_prefix(Path(python)), *readable], cwd=run_dir, network=network,
                        gpu=True, timeout_s=7 * 24 * 3600)
     text = " ".join(shlex.quote(part) for part in command)
     process = await _sandbox(context).shells.start_background(context.conversation_id, name, text, run_dir,
@@ -289,12 +296,15 @@ async def start(tool: Any, args: dict, context: ToolContext) -> ToolResult:
                *(["--max-seq", str(int(args["max_seq"]))] if args.get("max_seq") else []),
                *(["--hyper", json.dumps(facts["hyper"], sort_keys=True)] if facts["hyper"] else []),
                *(["--log-to", facts["logs"]["to"]] if facts["logs"] else []),
-               *(["--trust-remote-code"] if facts["trust_remote_code"] else []), "--train"]   # UNS-23: approved only
+               *(["--trust-remote-code"] if facts["trust_remote_code"] else []),               # UNS-23: approved only
+               *[part for key in ("devices", "strategy") if args.get(key) for part in (f"--{key}", str(args[key]))],
+               "--train"]                                               # PC-5.2: Devices only when chosen
     from engine.domains.science.mlresearch.training.job_status import run_status as job_record, total_steps
 
     job = job_handles.issue(run_dir, "start", estimated_mb=plan_.estimated_mb, total_steps=total_steps(
         facts["dataset"].train, plan_.batch_size, plan_.grad_accum, plan_.epochs))      # before the run can ask it
-    await _launch(context, name, run_dir, command, [facts["base"], facts["data"]], facts["python"])
+    several = (getattr(plan_, "distributed", None) or {}).get("nodes", 1) > 1          # PC-5.2
+    await _launch(context, name, run_dir, command, [facts["base"], facts["data"]], facts["python"], several)
     limits = facts["limits"]
     structured = {"operation": "start", "handle": run_dir.name, **job, "name": name, "run_dir": str(run_dir),
                   "method": plan_.method, "rank": plan_.lora_rank, "estimated_mb": plan_.estimated_mb,
@@ -341,7 +351,8 @@ async def resume(handle: str, context: ToolContext) -> ToolResult:
 
     script = TRAIN_LORA if kinds.of_job(job) == kinds.LORA else TRAIN_LORA.with_name(kinds.SCRIPT)    # UNS-28
     await _launch(context, JOB_PREFIX + re.sub(r"[^\w-]+", "_", name)[:32], run_dir,
-                  [sys.executable, str(script), "--resume", str(run_dir)], readable, python)
+                  [sys.executable, str(script), "--resume", str(run_dir)], readable, python,
+                  (job.get("distributed") or {}).get("nodes", 1) > 1)                      # PC-5.2
     checkpoint = files.latest_checkpoint(run_dir)
     return ToolResult(f"LoRA run {name} resumes from {checkpoint.name if checkpoint else 'its start'} "
                       f"(it stopped: {found.get('reason') or found.get('status')}). {_when(context)}. "

@@ -19,7 +19,7 @@ from engine.domains.science.mlresearch.tools.finetune import FinetuneReadTool, F
 from engine.domains.science.mlresearch.training import run_files as files
 from engine.domains.science.mlresearch.training import run_record
 from engine.tools.framework.validation import OUTPUT_STRICT, check_structured
-from tests.unit.domains.science.mlresearch.test_ml_train_lora import folders, lora, shells  # noqa: F401
+from tests.unit.domains.science.mlresearch.test_ml_train_lora import FAKE_PID, folders, lora, shells  # noqa: F401
 from tests.unit.domains.science.mlresearch.test_mlresearch_agent import _context, no_gpu   # noqa: F401
 
 HELP = "  15  or  Q4_K_M  : x\n  17  or  Q5_K_M  : x\n  18  or  Q6_K : x\n   7  or  Q8_0 : x\n  30  or  IQ4_XS  : x\n"
@@ -108,7 +108,8 @@ def test_an_imatrix_run_is_a_supervised_gpu_job(services, stopped, shells, tmp_p
         assert part in started["command"]
     assert started["plan"].gpu                                         # the CPU-only export keeps gpu=False
     folder = stopped / "export" / "checkpoint-100"
-    assert files.read_json(folder / "gpu.json")["pid"] == 4242 and files.read_json(folder / "lease.json")["state"] == "pause"
+    assert files.read_json(folder / "gpu.json")["pid"] == FAKE_PID
+    assert files.read_json(folder / "lease.json")["state"] == "pause"
     assert kept == [(folder, True, {"record": "gpu.json", "lease": "lease.json",
                                     "holder": f"importance matrix {stopped.name}"})]
 

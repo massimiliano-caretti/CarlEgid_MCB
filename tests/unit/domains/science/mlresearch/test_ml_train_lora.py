@@ -18,6 +18,11 @@ from engine.domains.science.mlresearch.training import run_files as files
 from engine.domains.science.mlresearch.training import run_record
 from tests.unit.domains.science.mlresearch.test_mlresearch_agent import _context, no_gpu   # noqa: F401
 
+# The fake supervisor's PID: above Linux's largest pid_max (2**22), so never a live process. It was 4242, and on a
+# computer where a real process had that PID (the owner's) run_record.active_run took the fake run for a live one,
+# so a second start in the same test was refused "one GPU job at a time".
+FAKE_PID = 4_194_305
+
 
 @pytest.fixture
 def lora(monkeypatch):
@@ -67,7 +72,7 @@ def shells(services, monkeypatch):
 
     async def start_background(conversation, name, command, cwd, log_dir, plan=None):
         started.append({"name": name, "command": command, "cwd": cwd, "plan": plan})
-        return SimpleNamespace(process=SimpleNamespace(pid=4242, returncode=None), log_path=log_dir / f"{name}.log")
+        return SimpleNamespace(process=SimpleNamespace(pid=FAKE_PID, returncode=None), log_path=log_dir / f"{name}.log")
 
     monkeypatch.setattr(services.shells, "start_background", start_background)
     monkeypatch.setattr("engine.domains.science.mlresearch.training.lease_keeper.keep_lease",
@@ -151,7 +156,7 @@ def test_a_start_hands_the_run_to_its_supervisor_with_its_gpu_lease(services, lo
     command = started[0]["command"]
     assert "--train" in command and f"--out {run_dir}" in command and "--seed 5" in command
     assert started[0]["plan"].gpu and not started[0]["plan"].network
-    assert files.read_json(run_dir / files.HOST)["pid"] == 4242 and kept == [(run_dir, True)]
+    assert files.read_json(run_dir / files.HOST)["pid"] == FAKE_PID and kept == [(run_dir, True)]
     assert "only_when_away" in result.output and "3.0 h, 500 Wh" in result.output
     files.write_json(run_dir / files.RUN, {"status": files.PAUSED, "reason": "a chat turn needs the VRAM"})
     files.write_json(run_dir / files.PROGRESS, {"step": 12, "loss": 0.4, "tokens": 900, "train_wall_s": 30.0})

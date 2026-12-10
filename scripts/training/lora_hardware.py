@@ -68,7 +68,7 @@ class HardwareFacts:
 # --------------------------------------------------------------------------- #
 
 def _run(command: list[str], timeout: int = 60) -> str | None:
-    # FEAT-17: the probe numbers the GPUs in PCI bus order, nvidia-smi's, as the worker does (ddp_launch.gpu_environment)
+    # FEAT-17: the probe numbers the GPUs in PCI bus order, nvidia-smi's, as the worker does (launcher.gpu_environment)
     environment = {**os.environ, "CUDA_DEVICE_ORDER": os.environ.get("CUDA_DEVICE_ORDER") or "PCI_BUS_ID"}
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=environment)

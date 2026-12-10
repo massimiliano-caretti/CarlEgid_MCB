@@ -64,6 +64,7 @@ from lora_report import format_report, measured_runs, plan_report               
 from lora_worker import assistant_mask                                                       # noqa: E402,F401
 from lora_data import CHARS_PER_TOKEN, DatasetFacts, dataset_facts                           # noqa: E402,F401
 from trajectory_dataset import confirm_sample, sample_unread                                 # noqa: E402
+import lora_ddp                                                                              # noqa: E402
 import lora_recipe_yaml                                                                      # noqa: E402
 
 DEFAULT_DATA = PROJECT_DIR / "data" / "training" / "trajectories"
@@ -251,8 +252,7 @@ def plan_training(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, dat
         plan.notes += lora_fit.suggestions(replan, plan, hyper, rank, wanted_length(model, data, max_seq), EFFECTIVE_BATCH)
     if vision:
         lora_vision.adjust(plan, hyper or {})
-    from lora_ddp import choose                       # FEAT-17: several GPUs only when asked and the plan fits
-    choose(plan, hardware, int((options or TrainingOptions()).gpus), "gradient_accumulation" in (hyper or {}))
+    lora_ddp.arrange(plan, hardware, options or TrainingOptions(), hyper or {})   # FEAT-17 / PC-5.2: asked only
     return plan
 
 
@@ -438,6 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gpu-lease", action="store_true", help=argparse.SUPPRESS)     # the engine keeps the lease
     parser.add_argument("--worker", help=argparse.SUPPRESS)
     parser.add_argument("--from-checkpoint", help=argparse.SUPPRESS)
+    lora_ddp.add_arguments(parser)                      # PC-5.2: --devices, --strategy, --join
     return parser
 
 
@@ -471,11 +472,9 @@ def supervise_run(run_dir: Path, job: dict) -> int:
 
 def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, env: EnvFacts | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.worker:
-        from lora_ddp import finish
-        from lora_worker import worker
-        code = worker(Path(args.worker), Path(args.from_checkpoint) if args.from_checkpoint else None)
-        return finish(Path(json.loads(Path(args.worker).read_text(encoding="utf-8"))["out_dir"]), code)   # FEAT-17
+    if args.worker or args.join:                 # FEAT-17 / PC-5.2: the worker; the other computer's node of a run
+        return lora_ddp.run_worker(args.worker, args.from_checkpoint) if args.worker else \
+            lora_ddp.join(args, _settings(), detect_env)
     if args.resume:
         run_dir = Path(args.resume).expanduser().resolve()
         job = json.loads((run_dir / "plan.json").read_text(encoding="utf-8")) if (run_dir / "plan.json").is_file() else {}
@@ -537,7 +536,8 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
     from engine.domains.science.mlresearch.training import run_record
     limits = run_record.limits_of(settings, estimate_disk_mb(model, args.rank)[1])
     options = options_of(settings)
-    options.backend = args.backend or options.backend
+    options.backend, options.devices = args.backend or options.backend, args.devices or ""      # PC-5.2: Devices
+    options.strategy = args.strategy or options.strategy
     options.measured = read_tuning(run_record.training_root(settings) / TUNING_FILE)   # I213 A6: what auto reads
     import lora_fit                            # UNS-4: the overrides, the run's configuration record
     try:
@@ -581,7 +581,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
         job["hyper"] = hyper                   # UNS-4: the worker reads the overrides from here
     if logs:
         job["logging"] = {"to": logs["to"]}    # UNS-10: lora_scalars.py writes them
-    job.update(trust, **lora_recipe_yaml.job_fields(args, plan))   # UNS-23 trust_remote_code; CA-6 the recipe's manifest
+    job.update(trust, **lora_recipe_yaml.job_fields(args, plan), **lora_ddp.job_fields(plan))   # UNS-23, CA-6, PC-5.2
 
     def start(run_dir: Path, run_job: dict) -> int:
         (run_dir / "plan.json").write_text(json.dumps(run_job, indent=1), encoding="utf-8")

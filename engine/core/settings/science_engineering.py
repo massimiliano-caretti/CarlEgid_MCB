@@ -327,6 +327,11 @@ class MlResearchSettings:
     training_dequant_cache: str = "auto"
     training_compile: bool = False           # I213 A4: torch.compile per decoder layer, padded batches (off until A/B)
     training_gpus: int = 1                  # FEAT-17: GPUs of a run in data parallel (1 = one; 0 = every usable one)
+    # PC-5.2 (engine/llm/training): a run over several GPUs of this computer: auto (= ddp) | ddp | fsdp; and the
+    # computers of a run over several ([{address, port}], the first the rendezvous; [] = off), this one's position
+    training_strategy: str = "auto"
+    training_machines: list[dict] = field(default_factory=list)
+    training_this_machine: int = 0
     # INF-9: auto = a QLoRA run's last evaluation is made again in bf16 (the adapter on the unquantised base, what an
     # export serves) when that fits in the run's memory, else it stays NF4 with the reason; metrics/eval.json says
     # which (eval_precision). off = NF4 only

@@ -193,3 +193,69 @@ body.training-page-open .training-page:not([hidden]) {
   .gate-bar span, .gate-meter span { transition: none; }
   .gate-chip.running { animation: none; }
 }
+
+/* ---------------------------------------------------------------- where a run trains (PC-5.2, training_devices.js) */
+.training-devices-found {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px;
+}
+.training-devices-found.none { color: var(--text-muted); }
+.training-devices-count { color: var(--text-soft); margin-right: 2px; }
+.training-devices-chip {
+  font: 12px var(--font-mono); padding: 2px 8px; border-radius: 999px; color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-elevated));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border-soft));
+}
+.training-device-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.training-device-card {
+  position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: var(--bg-elevated);
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.training-device-card:hover:not(.unavailable) {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); transform: translateY(-1px);
+}
+.training-device-card.selected {
+  border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--bg-elevated)), var(--bg-elevated) 70%);
+}
+.training-device-card.unavailable { cursor: not-allowed; opacity: .62; border-style: dashed; }
+.training-device-card:focus-within { box-shadow: var(--focus-ring); }
+.training-device-radio { position: absolute; opacity: 0; pointer-events: none; }
+.training-device-icon {
+  flex: none; min-width: 34px; height: 34px; padding: 0 6px; display: grid; place-items: center;
+  border-radius: var(--radius-sm); font-size: 15px; letter-spacing: -1px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.training-device-card.unavailable .training-device-icon { color: var(--text-muted); background: var(--bg-hover); }
+.training-device-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.training-device-label {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; font-size: 14px;
+}
+.training-device-help { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+.training-device-badge {
+  font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px; color: var(--text-soft);
+  border: 1px solid var(--border-soft);
+}
+.training-device-badge.here {
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border-soft));
+}
+.training-device-detail {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 10px 12px; background: var(--bg-elevated);
+  border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.training-strategy { display: flex; gap: 8px; align-items: baseline; font-size: 13px; cursor: pointer; }
+.training-machines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.training-machine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.training-machine-address { font: 13px var(--font-mono); }
+.training-devices-tested { font-style: italic; }
+.training-device-planned { margin-top: 10px; }
+.training-device-summary { margin: 0 0 6px; font-weight: 600; color: var(--success); }
+.training-device-command {
+  display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: var(--bg-code);
+}
+.training-device-command code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12px var(--font-mono); }
+@media (prefers-reduced-motion: reduce) {
+  .training-device-card { transition: none; }
+  .training-device-card:hover:not(.unavailable) { transform: none; }
+}

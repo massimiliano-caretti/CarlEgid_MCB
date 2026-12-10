@@ -203,10 +203,10 @@ class MlTrainTool(DomainTool):
     async def _devices_refusal(args: dict, share: float) -> str | None:
         """The check on each of the run's GPUs ('' = it fits); None when the run names no GPUs or they cannot be
         read one by one (then the summed check decides, as with one GPU)."""
-        from engine.domains.science.mlresearch.training import ddp_launch
+        from engine.llm.training import launcher
         from engine.llm.residency.gpu_memory import devices_shortfall, query_gpu_devices
 
-        run = ddp_launch.physical(list(args.get("devices") or []))
+        run = launcher.physical(list(args.get("devices") or []))
         if not run:
             return None
         found = await query_gpu_devices()

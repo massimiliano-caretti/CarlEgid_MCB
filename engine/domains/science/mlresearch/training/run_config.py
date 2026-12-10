@@ -26,8 +26,10 @@ MAX_BYTES = 64 * 1024
 NAME = re.compile(r"^[\w][\w.-]{0,63}$")
 RUN_KEYS = {"base_model": str, "data": str, "rank": int, "epochs": int, "max_seq": int, "seed": int, "name": str,
             "log_to": str,                         # UNS-10: none | tensorboard | wandb_offline | both
-            "kind": str, "consent": str, "voice_name": str, "voice_language": str}     # UNS-28 (training/kinds)
-CHOICES = {"kind": ("lora", "embedding", "voice", "vision"), "consent": ("own", "given")}
+            "kind": str, "consent": str, "voice_name": str, "voice_language": str,     # UNS-28 (training/kinds)
+            "devices": str, "strategy": str}       # PC-5.2: the Devices choice (engine/llm/training/devices.py)
+CHOICES = {"kind": ("lora", "embedding", "voice", "vision"), "consent": ("own", "given"),
+           "devices": ("this_gpu", "all_gpus", "machines"), "strategy": ("ddp", "fsdp")}
 SECTION = "hyperparameters"
 
 

@@ -76,18 +76,21 @@ def live_probes(run_dir: Path) -> Probes:
 
 def worker_launcher(python: str, train_lora: Path, job_file: Path) -> Callable[[Path | None], Any]:
     """Starts the worker in the training Python, Hugging Face offline, resuming from `checkpoint` when given; a plan
-    over several GPUs (FEAT-17, plan.world_size) starts one process per GPU through torchrun (ddp_launch.py)."""
-    from engine.domains.science.mlresearch.training import ddp_launch
+    over several GPUs (FEAT-17, plan.world_size) starts one process per GPU through torchrun, a run over several
+    computers (PC-5.2) this computer's node of it (the training core's launcher, engine/llm/training/launcher.py)."""
+    from engine.llm.training import launcher
 
     def launch(checkpoint: Path | None):
-        world = ddp_launch.world_of(job_file)
-        command = ddp_launch.command(python, train_lora, job_file, world, checkpoint)
+        world, layout = launcher.local_world(job_file), launcher.layout_from(job_file)
+        group = launcher.grouped(job_file)
+        command = launcher.command(python, train_lora, job_file, world, checkpoint, layout)
         environment = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1",
-                       **ddp_launch.gpu_environment(ddp_launch.devices_of(job_file), world)}   # the run's GPUs
-        if world > 1:
-            (Path(job_file).parent / ddp_launch.EXIT_FILE).unlink(missing_ok=True)     # never an older segment's
+                       **launcher.gpu_environment(launcher.devices_of(job_file), world),     # the run's GPUs
+                       **(launcher.platform_environment() if group else {})}
+        if group:
+            (Path(job_file).parent / launcher.EXIT_FILE).unlink(missing_ok=True)       # never an older segment's
         process = subprocess.Popen(command, cwd=str(train_lora.parents[2]), env=environment)
-        return ddp_launch.Launched(process, Path(job_file).parent) if world > 1 else process
+        return launcher.Launched(process, Path(job_file).parent) if group else process
     return launch
 
 
@@ -175,9 +178,9 @@ class Supervisor:
         need = float(plan.get("estimated_mb") or 0.0)
         if plan.get("device") != "cuda" or not need:
             return ""
-        from engine.domains.science.mlresearch.training import ddp_launch
+        from engine.llm.training import launcher
 
-        run = ddp_launch.physical(ddp_launch.plan_devices(plan))
+        run = launcher.physical(launcher.plan_devices(plan))
         found = self.probes.vram_devices() if run and self.probes.vram_devices is not None else []
         if found:
             from engine.llm.residency.gpu_memory import devices_shortfall

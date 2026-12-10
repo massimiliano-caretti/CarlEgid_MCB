@@ -547,8 +547,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         eval_strategy="epoch" if validation else "no", bf16=plan["dtype"] == "bf16", fp16=plan["dtype"] == "fp16",
         report_to=[], remove_unused_columns=False, gradient_checkpointing=plan.get("backend") != "unsloth",
         use_cpu=plan["device"] == "cpu", seed=seed, data_seed=seed,
-        **({"ddp_find_unused_parameters": False, "gradient_checkpointing_kwargs": {"use_reentrant": False},
-            **({"ddp_backend": "gloo"} if plan["device"] == "cpu" else {})} if distributed else {}),
+        **lora_ddp.trainer_arguments(plan, job, distributed),          # FEAT-17 DDP, PC-5.2 FSDP / several computers
         **argument_options(plan, fields, bool(plan.get("packing")) and not packed, job.get("hyper")))
     import inspect
 
@@ -558,6 +557,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                              data_collator=collate, callbacks=[callback, *logged], **own)
     trainer.train(resume_from_checkpoint=str(resume) if resume else None)
     finished[0] = True
+    lora_ddp.report(trainer.state.global_step, meter.tokens)        # PC-5.2: every rank's own steps, in the log
     if main:
         files.append_line(run_dir / files.METRICS / files.SEGMENTS, meter.summary())
     if pruned[0]:
@@ -572,14 +572,17 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
             evaluated = {**evaluated, "eval_precision": lora_eval_bf16.precision(plan, job.get("hyper")),
                          **({"eval_bf16": note} if note else {})}
             files.write_json(run_dir / files.METRICS / "eval.json", evaluated)
-    adapter_dir = run_dir / (files.MODEL if full else files.ADAPTER)
+    adapter_dir, sharded = run_dir / (files.MODEL if full else files.ADAPTER), lora_ddp.sharded(job)
+    if sharded:                                                     # PC-5.2 FSDP: every rank gathers, rank 0 writes
+        trainer.save_model(str(adapter_dir))
     if not main:
         return guard.record_exit(GO)                                # rank 0 alone writes the result
     if full:
         from lora_full import save as save_full
         save_full(model, tokenizer, adapter_dir, job["base_model"], torch)
-    else:
+    elif not sharded:
         lora_variants.save(model, adapter_dir, run_dir, hyper)      # PiSSA / OLoRA: for the original base
+    if not full:
         processor.save_pretrained(str(adapter_dir))                 # a vision model's whole processor
     print(f"{'Model' if full else 'Adapter'} saved in {adapter_dir}", flush=True)
     if validation and lora_eval_bf16.wanted(plan, distributed, full, vision):

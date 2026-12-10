@@ -346,7 +346,8 @@ def test_training_job_started_with_its_run_recorded(services, tmp_path, monkeypa
     async def start_background(conversation, name, command, cwd, log_dir, plan=None):
         launched.update(name=name, command=command, cwd=cwd, plan=plan)
         log_dir.mkdir(parents=True, exist_ok=True)
-        return SimpleNamespace(process=SimpleNamespace(pid=4242, returncode=None), log_path=log_dir / f"{name}.log")
+        return SimpleNamespace(process=SimpleNamespace(pid=4_194_305, returncode=None),   # never a live PID
+                                   log_path=log_dir / f"{name}.log")
 
     monkeypatch.setattr(services.shells, "start_background", start_background)
     (tmp_path / "train.py").write_text("import torch\ntorch.manual_seed(0)\n")

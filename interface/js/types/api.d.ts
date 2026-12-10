@@ -6343,6 +6343,7 @@ export type TrainingCatalog = {
   configs: Array<Record<string, any>>;
   datasets: Array<Record<string, any>>;
   defaults: Record<string, any>;
+  devices?: Record<string, any>;
   fields: Array<Record<string, any>>;
   kinds?: Array<Record<string, any>>;
   models: Array<Record<string, any>>;

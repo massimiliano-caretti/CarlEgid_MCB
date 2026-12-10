@@ -8,7 +8,8 @@ imported at the first call (_Later), never at the engine's start.
 
   GET    /api/training/catalog                 local models, datasets (rows), saved configurations, the fields,
                                                the kinds of run (UNS-28: embedding models, voice checkpoints and
-                                               recordings, the TTS engines that can be trained; vision on hold)
+                                               recordings, the TTS engines that can be trained; vision on hold),
+                                               PC-5.2 the Devices choice (engine/llm/training/devices.py)
   GET    /api/training/state                   the runs newest first (status, step, loss, ETA, checkpoints), the
                                                active run, the queue (polled by the page only while a run is active)
   POST   /api/training/plan       {args}       finetune_read plan
@@ -161,7 +162,14 @@ async def catalog(services: SettingsView = Depends(get_services)):
                                                      asyncio.to_thread(page_catalog.configs, settings))
     kinds = await asyncio.to_thread(kind_catalog.describe, settings, models)        # UNS-28
     return {"models": models, "datasets": datasets, "configs": configs, "fields": hyperparams.describe(),
-            "defaults": DEFAULTS, "kinds": kinds}
+            "defaults": DEFAULTS, "kinds": kinds, "devices": await _devices(settings)}
+
+
+async def _devices(settings: Any) -> dict:
+    """PC-5.2: the Devices choice: this computer's GPUs (nvidia-smi, never torch) and what each choice needs."""
+    from engine.llm.training import devices
+
+    return devices.offer(await devices.detect_gpus(), settings.mlresearch)
 
 
 @router.get("/state", **typed(TrainingState))

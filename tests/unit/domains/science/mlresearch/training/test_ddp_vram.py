@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.domains.science.mlresearch.training import ddp_launch
+from engine.llm.training import launcher as ddp_launch
 from engine.domains.science.mlresearch.training import run_files as files
 from engine.domains.science.mlresearch.training.lease_keeper import LeaseKeeper
 from engine.domains.science.mlresearch.training.supervisor import Probes, Supervisor

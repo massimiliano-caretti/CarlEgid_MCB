@@ -57,6 +57,55 @@ confirmation naming its size and an estimated duration), or by itself for the ne
 `training_gate_benchmark` (`smoke`). Routes: `GET /api/training/gates`, `GET /api/training/gate/catalog`,
 `GET|POST /api/training/runs/{handle}/gate`, `POST /api/training/gate/stop` (owner only).
 
+### Several GPUs or computers
+
+**Tested here only with processes on one computer's processor** (two CPU processes talking over gloo, a tiny model
+built in the test). The first run on real GPUs, and the first run over two real computers, are still to come.
+
+The run setup of a LoRA or vision run has a **Devices** choice:
+
+| Choice | What runs | Available when |
+|---|---|---|
+| **This GPU** (default) | One process on one GPU: the run exactly as before. | Always. |
+| **All GPUs on this computer** | One process per GPU (torchrun on this computer). **DDP**: each GPU holds the whole model and the batch is split (the usual choice). **FSDP**: the weights are sharded over the GPUs, for a model too big for one; LoRA on a 16-bit base, SFT or continued pre-training only (QLoRA, full fine-tuning and Unsloth stay DDP, and the plan says so). | nvidia-smi finds two or more GPUs. |
+| **Several computers** | One node per computer, joined over your network (DDP over gloo, which works between Linux and Windows). | `mlresearch.training_machines` lists two or more computers. |
+
+A choice that is not possible here is greyed out with the reason in words (one GPU, no GPU, no computers listed, a
+refused entry). The GPUs are counted with `nvidia-smi` when the Training page opens; the engine never imports torch
+for it, so its start is unchanged. Before starting, "Check the plan" shows what will run ("Planned: 2 processes on
+this computer (FSDP)").
+
+Settings (`config/settings.yaml`, section `mlresearch`; nothing changes until you choose):
+
+- `training_strategy: auto` - the way several GPUs of this computer share a run: `auto` (= `ddp`), `ddp` or `fsdp`.
+  The Devices choice of the page wins for its run.
+- `training_machines: []` - the computers of a run over several computers, the first one starts it, for example
+  `[{address: 192.168.1.20, port: 29500}, {address: 192.168.1.21}]`. Only an address (IP or host name) and a port
+  (1024-65535, default 29500): any other key, like a user name or a password, is refused.
+- `training_this_machine: 0` - this computer's position in that list. Each computer sets its own in its
+  `config/settings.local.yaml`; the first (0) is the one that starts the run.
+
+Running over two computers:
+
+1. On every computer: the same `training_machines` list, its own `training_this_machine`, the same base model and
+   data folders (each keeps its own copy), and the training Python with torch.
+2. The first computer's firewall lets the port in (29500 by default) from the other computers of your network.
+3. Start the run on the first computer (Devices: Several computers). The plan shows the command for the others.
+4. On each other computer, copy the run's `plan.json` and run its node:
+
+   ```bash
+   python scripts/training/train_lora.py --join plan.json --base-model <base model folder> --data <data folder>
+   ```
+
+From the command line on one computer: `python scripts/training/train_lora.py --devices all_gpus --strategy fsdp
+--base-model ... --data ... --train`.
+
+Only the first process (rank 0) writes the checkpoint, the logs, the metrics and the run record; the other processes
+and the other computers only train (a joined computer keeps its own `plan.json` and random-number states in
+`<run>-node<N>`). A distributed run's folder is therefore the same as a one-GPU run's, and the evaluation gate, the
+export and the Hub read it as usual. NCCL carries the work between GPUs on Linux; gloo is used on Windows (with
+`USE_LIBUV=0`), on the processor and always between computers. All computers must have the same number of GPUs.
+
 ## Synthetic data
 
 A recipe is a list of blocks (sampled categories and numbers, LLM text / JSON / code, an LLM judge, templates,
