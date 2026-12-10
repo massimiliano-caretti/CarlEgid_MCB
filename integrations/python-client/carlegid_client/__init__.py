@@ -12,5 +12,5 @@ carlegid_client: a small Python client of CarlEgid's HTTP API (standard library 
 
 from carlegid_client.client import Answer, CarlEgidClient, CarlEgidError, detect_url
 
-__all__ = ["Answer", "CarlEgidClient", "CarlEgidError", "detect_url"]
-__version__ = "0.4.0"                    # = carlegid_sdk.version (one distribution: carlegid-sdk)
+__all__ = ["Answer", "CarlEgidClient", "CarlEgidError", "__version__", "detect_url"]
+__version__ = "1.0.0"                    # = carlegid_sdk.version (one distribution: carlegid-sdk)

@@ -1,5 +1,5 @@
 """
-API version check ("stable but may evolve", docs/SDK_PLAN.md section 8): at the first call of a session the
+API version check (versioning: integrations/python-client/README.md "Versioning"): at the first call of a session the
 engine's version (GET /api/version, "G:<major>.<build>") is compared with the major this SDK was written for; a
 different major, or an engine too old to say its version, gives a CarlEgidCompatibilityWarning (never a silent
 failure, never a stop: the call goes on). An engine that cannot be reached raises as any other call.
@@ -18,6 +18,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Any
 
+__all__ = ["CarlEgidCompatibilityWarning", "Renamed", "accept_renamed", "check", "renamed"]    # the public API
 ENGINE_MAJOR = "001"
 VERSION = re.compile(r"^G:(\d{3})\.(\d{4})$")
 

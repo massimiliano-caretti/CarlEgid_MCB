@@ -126,7 +126,7 @@ class TraceView:
 
 async def trace(transport: Any, conversation_id: str, name: str = "latest") -> TraceView:
     """The chat's trace `name` ("latest" = the newest) through GET /api/traces/{chat}/{name}/timeline (owner only)."""
-    path = (f"/api/traces/{urllib.parse.quote(conversation_id, safe='')}/"
-            f"{urllib.parse.quote(name, safe='')}/timeline")
+    chat, file = urllib.parse.quote(conversation_id, safe=""), urllib.parse.quote(name, safe="")
+    path = f"/api/traces/{chat}/{file}/timeline"         # one literal: the engine's route contract sees it
     data = await asyncio.to_thread(transport.request, "GET", path, None) or {}
     return TraceView(str(data.get("name", name)), list(data.get("records") or []))

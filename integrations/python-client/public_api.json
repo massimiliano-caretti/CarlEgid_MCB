@@ -1,0 +1,3416 @@
+{
+ "command": {
+  "carlegid-sdk tool new": {
+   "dir": {
+    "choices": [],
+    "default": "'.'",
+    "flags": [
+     "--dir"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "lang": {
+    "choices": [
+     "python",
+     "typescript"
+    ],
+    "default": "'python'",
+    "flags": [
+     "--lang"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "name": {
+    "choices": [],
+    "default": "None",
+    "flags": [],
+    "nargs": "None",
+    "required": true
+   }
+  },
+  "carlegid-sdk tool register": {
+   "engine": {
+    "choices": [],
+    "default": "None",
+    "flags": [
+     "--engine"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "folder": {
+    "choices": [],
+    "default": "None",
+    "flags": [],
+    "nargs": "'?'",
+    "required": false
+   },
+   "name": {
+    "choices": [],
+    "default": "None",
+    "flags": [
+     "--name"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "project": {
+    "choices": [],
+    "default": "None",
+    "flags": [
+     "--project"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "replace": {
+    "choices": [],
+    "default": "False",
+    "flags": [
+     "--replace"
+    ],
+    "nargs": "0",
+    "required": false
+   },
+   "token": {
+    "choices": [],
+    "default": "None",
+    "flags": [
+     "--token"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "url": {
+    "choices": [],
+    "default": "None",
+    "flags": [
+     "--url"
+    ],
+    "nargs": "None",
+    "required": false
+   },
+   "yes": {
+    "choices": [],
+    "default": "False",
+    "flags": [
+     "--yes"
+    ],
+    "nargs": "0",
+    "required": false
+   }
+  },
+  "carlegid-sdk version": {}
+ },
+ "events": {
+  "*": {
+   "message": "RawEvent",
+   "reads": []
+  },
+  "activity": {
+   "message": "RawEvent",
+   "reads": [
+    "phase",
+    "turn"
+   ]
+  },
+  "conversation": {
+   "message": "SystemMessage",
+   "reads": [
+    "conversation"
+   ]
+  },
+  "error": {
+   "message": "ErrorMessage",
+   "reads": [
+    "error",
+    "text"
+   ]
+  },
+  "message_end": {
+   "message": "AssistantMessage",
+   "reads": [
+    "message"
+   ]
+  },
+  "message_start": {
+   "message": "RawEvent",
+   "reads": [
+    "model"
+   ]
+  },
+  "permission_request": {
+   "message": "PermissionRequest",
+   "reads": [
+    "arguments",
+    "decision",
+    "destructive",
+    "folder",
+    "request_id",
+    "summary",
+    "tool",
+    "warning"
+   ]
+  },
+  "permission_resolved": {
+   "message": "RawEvent",
+   "reads": [
+    "decision"
+   ]
+  },
+  "status": {
+   "message": "StatusMessage",
+   "reads": [
+    "text"
+   ]
+  },
+  "token": {
+   "message": "TextDelta",
+   "reads": [
+    "text"
+   ]
+  },
+  "tool_call": {
+   "message": "ToolUse",
+   "reads": [
+    "agent",
+    "arguments",
+    "call_id",
+    "name"
+   ]
+  },
+  "tool_result": {
+   "message": "ToolResult",
+   "reads": [
+    "agent",
+    "call_id",
+    "name",
+    "ok",
+    "output"
+   ]
+  }
+ },
+ "modules": {
+  "carlegid_client": {
+   "Answer": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "denied": "list[str]",
+     "error": "str",
+     "events": "list[dict]",
+     "text": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     },
+     {
+      "annotation": "str | None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "events"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "denied"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "error"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "CarlEgidClient": {
+    "attributes": [
+     "base_url",
+     "config_dir",
+     "engine_dir",
+     "timeout",
+     "token"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "base_url"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "token"
+     },
+     {
+      "annotation": "float",
+      "default": "30.0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "timeout"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "ca_file"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "engine_dir"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "config_dir"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "ask": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "message"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "Any",
+        "kind": "VAR_KEYWORD",
+        "name": "options"
+       }
+      ]
+     },
+     "chat": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "message"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "model"
+       },
+       {
+        "annotation": "str",
+        "default": "'normal'",
+        "kind": "KEYWORD_ONLY",
+        "name": "effort"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "KEYWORD_ONLY",
+        "name": "computer_access"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "KEYWORD_ONLY",
+        "name": "plan_mode"
+       },
+       {
+        "annotation": "PermissionHandler | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "on_permission"
+       },
+       {
+        "annotation": "Any",
+        "kind": "VAR_KEYWORD",
+        "name": "fields"
+       }
+      ]
+     },
+     "conversation": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       }
+      ]
+     },
+     "conversations": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "project_id"
+       }
+      ]
+     },
+     "create_conversation": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "title"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "model"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "project_id"
+       }
+      ]
+     },
+     "download": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       }
+      ]
+     },
+     "health": {
+      "kind": "sync",
+      "params": []
+     },
+     "login": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "username"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "password"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "code"
+       }
+      ]
+     },
+     "logout": {
+      "kind": "sync",
+      "params": []
+     },
+     "loop": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "text"
+       }
+      ]
+     },
+     "models": {
+      "kind": "sync",
+      "params": []
+     },
+     "request": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "method"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       },
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "body"
+       }
+      ]
+     },
+     "resolve_permission": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "request_id"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "decision"
+       }
+      ]
+     },
+     "stop": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       }
+      ]
+     },
+     "stream": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       },
+       {
+        "annotation": "dict",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "body"
+       }
+      ]
+     },
+     "tasks": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "CarlEgidError": {
+    "attributes": [
+     "detail",
+     "status"
+    ],
+    "bases": [
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "int",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "status"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "detail"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "__version__": {
+    "kind": "constant",
+    "type": "str"
+   },
+   "detect_url": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Path | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "config_dir"
+     },
+     {
+      "annotation": "Path | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "engine_dir"
+     }
+    ]
+   }
+  },
+  "carlegid_sdk": {
+   "Allow": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "always": "bool"
+    },
+    "init": [
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "always"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "Ask": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [],
+    "kind": "class",
+    "methods": {}
+   },
+   "AssistantMessage": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "message_id": "str | None",
+     "model": "str | None",
+     "raw": "dict",
+     "text": "str"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "message_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "model"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "AsyncCarlEgid": {
+    "attributes": [
+     "conversation_id",
+     "last_events",
+     "options",
+     "transport"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "Transport | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "__aenter__": {
+      "kind": "async",
+      "params": []
+     },
+     "__aexit__": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "Any",
+        "kind": "VAR_POSITIONAL",
+        "name": "exc_info"
+       }
+      ]
+     },
+     "ask": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "prompt"
+       }
+      ]
+     },
+     "connect": {
+      "kind": "async",
+      "params": []
+     },
+     "disconnect": {
+      "kind": "async",
+      "params": []
+     },
+     "interrupt": {
+      "kind": "async",
+      "params": []
+     },
+     "measure": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "prompt"
+       },
+       {
+        "annotation": "int | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "peak_vram_mb"
+       }
+      ]
+     },
+     "query": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "prompt"
+       }
+      ]
+     },
+     "receive_messages": {
+      "kind": "async generator",
+      "params": []
+     },
+     "receive_response": {
+      "kind": "async generator",
+      "params": []
+     },
+     "set_model": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str | None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "model"
+       }
+      ]
+     },
+     "set_permission_mode": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "mode"
+       }
+      ]
+     }
+    }
+   },
+   "CarlEgidClient": {
+    "attributes": [
+     "conversation_id",
+     "last_events",
+     "options",
+     "transport"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "Transport | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "__aenter__": {
+      "kind": "async",
+      "params": []
+     },
+     "__aexit__": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "Any",
+        "kind": "VAR_POSITIONAL",
+        "name": "exc_info"
+       }
+      ]
+     },
+     "ask": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "prompt"
+       }
+      ]
+     },
+     "connect": {
+      "kind": "async",
+      "params": []
+     },
+     "disconnect": {
+      "kind": "async",
+      "params": []
+     },
+     "interrupt": {
+      "kind": "async",
+      "params": []
+     },
+     "measure": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "prompt"
+       },
+       {
+        "annotation": "int | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "peak_vram_mb"
+       }
+      ]
+     },
+     "query": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "prompt"
+       }
+      ]
+     },
+     "receive_messages": {
+      "kind": "async generator",
+      "params": []
+     },
+     "receive_response": {
+      "kind": "async generator",
+      "params": []
+     },
+     "set_model": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str | None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "model"
+       }
+      ]
+     },
+     "set_permission_mode": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "mode"
+       }
+      ]
+     }
+    }
+   },
+   "CarlEgidCompatibilityWarning": {
+    "attributes": [],
+    "bases": [
+     "UserWarning",
+     "Warning",
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": null,
+    "kind": "class",
+    "methods": {}
+   },
+   "CarlEgidError": {
+    "attributes": [
+     "detail",
+     "status"
+    ],
+    "bases": [
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "int",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "status"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "detail"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "CarlEgidOptions": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {
+     "RENAMED": "dict"
+    },
+    "fields": {
+     "allowed_tools": "list[str]",
+     "append_system_prompt": "str | None",
+     "base_url": "str | None",
+     "can_use_tool": "CanUseTool | None",
+     "computer_access": "bool",
+     "continue_conversation": "bool",
+     "cwd": "str | None",
+     "disallowed_tools": "list[str]",
+     "effort": "str",
+     "extra": "dict[str, Any]",
+     "include_partial_messages": "bool",
+     "max_turns": "int | None",
+     "mcp_servers": "dict[str, Any]",
+     "model": "str | None",
+     "permission_fallback": "str",
+     "permission_mode": "str",
+     "policy": "Policy | None",
+     "resume": "str | None",
+     "system_prompt": "str | None",
+     "timeout": "float",
+     "token": "str | None"
+    },
+    "init": [
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "model"
+     },
+     {
+      "annotation": "str",
+      "default": "'normal'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "effort"
+     },
+     {
+      "annotation": "str",
+      "default": "'ask'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "permission_mode"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "allowed_tools"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "disallowed_tools"
+     },
+     {
+      "annotation": "Policy | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "policy"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "system_prompt"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "append_system_prompt"
+     },
+     {
+      "annotation": "int | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "max_turns"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "cwd"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "resume"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "continue_conversation"
+     },
+     {
+      "annotation": "CanUseTool | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "can_use_tool"
+     },
+     {
+      "annotation": "str",
+      "default": "'ask'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "permission_fallback"
+     },
+     {
+      "annotation": "dict[str, Any]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "mcp_servers"
+     },
+     {
+      "annotation": "bool",
+      "default": "True",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "computer_access"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "include_partial_messages"
+     },
+     {
+      "annotation": "dict[str, Any]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "extra"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "base_url"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "token"
+     },
+     {
+      "annotation": "float",
+      "default": "30.0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "timeout"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "body": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "message"
+       },
+       {
+        "annotation": "str | None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "dict[str, dict] | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "mcp_servers"
+       }
+      ]
+     },
+     "copy": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "Any",
+        "kind": "VAR_KEYWORD",
+        "name": "changes"
+       }
+      ]
+     },
+     "fallback": {
+      "kind": "sync",
+      "params": []
+     },
+     "instructions": {
+      "kind": "sync",
+      "params": []
+     },
+     "rules": {
+      "kind": "sync",
+      "params": []
+     },
+     "validate": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "ComparisonTable": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "columns": "tuple[str, ...]",
+     "rows": "list[dict]"
+    },
+    "init": [
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "rows"
+     },
+     {
+      "annotation": "tuple[str, ...]",
+      "default": "('model', 'strategy', 'ok', 'seconds', 'tokens', 'steps')",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "columns"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "__str__": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "Deny": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "reason": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "reason"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "ErrorMessage": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "raw": "dict",
+     "text": "str"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "FolderReport": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "done": "dict[str, Any]",
+     "failed": "dict[str, str]",
+     "skipped": "list[str]"
+    },
+    "init": [
+     {
+      "annotation": "dict[str, Any]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "done"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "skipped"
+     },
+     {
+      "annotation": "dict[str, str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "failed"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "summary": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "HttpClient": {
+    "attributes": [
+     "base_url",
+     "config_dir",
+     "engine_dir",
+     "timeout",
+     "token"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "base_url"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "token"
+     },
+     {
+      "annotation": "float",
+      "default": "30.0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "timeout"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "ca_file"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "engine_dir"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "config_dir"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "ask": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "message"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "Any",
+        "kind": "VAR_KEYWORD",
+        "name": "options"
+       }
+      ]
+     },
+     "chat": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "message"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "model"
+       },
+       {
+        "annotation": "str",
+        "default": "'normal'",
+        "kind": "KEYWORD_ONLY",
+        "name": "effort"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "KEYWORD_ONLY",
+        "name": "computer_access"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "KEYWORD_ONLY",
+        "name": "plan_mode"
+       },
+       {
+        "annotation": "PermissionHandler | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "on_permission"
+       },
+       {
+        "annotation": "Any",
+        "kind": "VAR_KEYWORD",
+        "name": "fields"
+       }
+      ]
+     },
+     "conversation": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       }
+      ]
+     },
+     "conversations": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "project_id"
+       }
+      ]
+     },
+     "create_conversation": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "title"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "model"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "project_id"
+       }
+      ]
+     },
+     "download": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       }
+      ]
+     },
+     "health": {
+      "kind": "sync",
+      "params": []
+     },
+     "login": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "username"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "password"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "code"
+       }
+      ]
+     },
+     "logout": {
+      "kind": "sync",
+      "params": []
+     },
+     "loop": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "text"
+       }
+      ]
+     },
+     "models": {
+      "kind": "sync",
+      "params": []
+     },
+     "request": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "method"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       },
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "body"
+       }
+      ]
+     },
+     "resolve_permission": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "request_id"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "decision"
+       }
+      ]
+     },
+     "stop": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "conversation_id"
+       }
+      ]
+     },
+     "stream": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       },
+       {
+        "annotation": "dict",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "body"
+       }
+      ]
+     },
+     "tasks": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "Message": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "raw": "dict"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "NightlyJob": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "id": "str",
+     "record": "dict",
+     "status": "str",
+     "title": "str",
+     "transport": "Any"
+    },
+    "init": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "id"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "title"
+     },
+     {
+      "annotation": "str",
+      "default": "'waiting'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "status"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "record"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "cancel": {
+      "kind": "async",
+      "params": []
+     },
+     "delete": {
+      "kind": "async",
+      "params": []
+     },
+     "ended": {
+      "kind": "property"
+     },
+     "files": {
+      "kind": "async",
+      "params": []
+     },
+     "refresh": {
+      "kind": "async",
+      "params": []
+     },
+     "retry": {
+      "kind": "async",
+      "params": []
+     },
+     "wait": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "float",
+        "default": "60.0",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "poll_s"
+       },
+       {
+        "annotation": "float | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "timeout_s"
+       }
+      ]
+     }
+    }
+   },
+   "PermissionRequest": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "decision": "str",
+     "destructive": "bool",
+     "input": "dict",
+     "raw": "dict",
+     "request_id": "str",
+     "summary": "str",
+     "tool": "str",
+     "warning": "str"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "request_id"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "tool"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "input"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "summary"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "warning"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "destructive"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "decision"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "Policy": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "allow": "tuple[str, ...] | list[str]",
+     "deny": "tuple[str, ...] | list[str]",
+     "otherwise": "str"
+    },
+    "init": [
+     {
+      "annotation": "tuple[str, ...] | list[str]",
+      "default": "()",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "allow"
+     },
+     {
+      "annotation": "tuple[str, ...] | list[str]",
+      "default": "()",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "deny"
+     },
+     {
+      "annotation": "str",
+      "default": "'ask_me'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "otherwise"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "RawEvent": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "raw": "dict"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "Renamed": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "new": "str",
+     "old": "str",
+     "removed_in": "str",
+     "since": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "old"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "new"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "since"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "removed_in"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "message": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "owner"
+       }
+      ]
+     }
+    }
+   },
+   "ResultMessage": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "denied": "list[str]",
+     "duration_s": "float",
+     "error": "str",
+     "interrupted": "bool",
+     "is_error": "bool",
+     "model": "str | None",
+     "num_turns": "int",
+     "raw": "dict",
+     "result": "str",
+     "stats": "dict",
+     "total_cost_usd": "float",
+     "usage": "Usage"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "result"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "is_error"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "error"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "interrupted"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "denied"
+     },
+     {
+      "annotation": "float",
+      "default": "0.0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "duration_s"
+     },
+     {
+      "annotation": "Usage",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "usage"
+     },
+     {
+      "annotation": "float",
+      "default": "0.0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "total_cost_usd"
+     },
+     {
+      "annotation": "int",
+      "default": "0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "num_turns"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "model"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "stats"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "SdkMcpServer": {
+    "attributes": [
+     "calls",
+     "name",
+     "token",
+     "tools",
+     "version"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "list[SdkTool]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "tools"
+     },
+     {
+      "annotation": "str",
+      "default": "'1.0.0'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "version"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "__enter__": {
+      "kind": "sync",
+      "params": []
+     },
+     "__exit__": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "",
+        "kind": "VAR_POSITIONAL",
+        "name": "exc_info"
+       }
+      ]
+     },
+     "config": {
+      "kind": "sync",
+      "params": []
+     },
+     "handle": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "Any",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "message"
+       }
+      ]
+     },
+     "serve_stdio": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "stdin"
+       },
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "stdout"
+       }
+      ]
+     },
+     "start": {
+      "kind": "sync",
+      "params": []
+     },
+     "stop": {
+      "kind": "sync",
+      "params": []
+     },
+     "url": {
+      "kind": "property"
+     }
+    }
+   },
+   "SdkTool": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "description": "str",
+     "handler": "Callable[[dict], Any]",
+     "input_schema": "dict",
+     "name": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "description"
+     },
+     {
+      "annotation": "dict",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "input_schema"
+     },
+     {
+      "annotation": "Callable[[dict], Any]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "handler"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "definition": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "StatusMessage": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "raw": "dict",
+     "text": "str"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "StructuredOutputError": {
+    "attributes": [
+     "errors",
+     "raw"
+    ],
+    "bases": [
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "message"
+     },
+     {
+      "annotation": "list[str]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "errors"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "StructuredResult": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "attempts": "int",
+     "conversation_id": "str | None",
+     "errors": "list[str]",
+     "raw": "str",
+     "value": "Any"
+    },
+    "init": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "value"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "int",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "attempts"
+     },
+     {
+      "annotation": "str | None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "errors"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "SystemMessage": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "raw": "dict",
+     "subtype": "str"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "'init'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "subtype"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "TextDelta": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "raw": "dict",
+     "text": "str"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "ToolPermissionContext": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "destructive": "bool",
+     "folder": "str",
+     "raw": "dict",
+     "request_id": "str",
+     "summary": "str",
+     "warning": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "request_id"
+     },
+     {
+      "annotation": "str | None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "summary"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "warning"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "destructive"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "folder"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "ToolResult": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "agent": "str | None",
+     "call_id": "str",
+     "name": "str",
+     "ok": "bool",
+     "output": "str",
+     "raw": "dict"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "bool",
+      "default": "True",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "ok"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "output"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "call_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "agent"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "ToolUse": {
+    "attributes": [],
+    "bases": [
+     "Message"
+    ],
+    "class_attributes": {},
+    "fields": {
+     "agent": "str | None",
+     "call_id": "str",
+     "input": "dict",
+     "name": "str",
+     "raw": "dict"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "raw"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "input"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "call_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "agent"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "type": {
+      "kind": "property"
+     }
+    }
+   },
+   "TraceView": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "name": "str",
+     "records": "list[dict]"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "records"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "__str__": {
+      "kind": "sync",
+      "params": []
+     },
+     "rows": {
+      "kind": "property"
+     },
+     "seeds": {
+      "kind": "property"
+     }
+    }
+   },
+   "Transport": {
+    "attributes": [],
+    "bases": [
+     "Protocol",
+     "Generic"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "",
+      "kind": "VAR_POSITIONAL",
+      "name": "args"
+     },
+     {
+      "annotation": "",
+      "kind": "VAR_KEYWORD",
+      "name": "kwargs"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "request": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "method"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       },
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "body"
+       }
+      ]
+     },
+     "stream": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       },
+       {
+        "annotation": "dict",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "body"
+       }
+      ]
+     }
+    }
+   },
+   "TurnResult": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "diff": "str",
+     "error": "str | None",
+     "events": "list[dict]",
+     "files_changed": "list[str]",
+     "resources": "dict",
+     "run": "dict | None",
+     "run_id": "str | None",
+     "status": "str | None",
+     "test_runs": "list[dict]",
+     "tests": "dict | None",
+     "text": "str",
+     "traces": "list[str] | None"
+    },
+    "init": [
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "status"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "error"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "files_changed"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "diff"
+     },
+     {
+      "annotation": "dict | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "tests"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "test_runs"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "resources"
+     },
+     {
+      "annotation": "list[str] | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "traces"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "events"
+     },
+     {
+      "annotation": "dict | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "to_dict": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "with_events"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "with_run"
+       }
+      ]
+     }
+    }
+   },
+   "Usage": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "output_tokens": "int",
+     "prompt_tokens": "int",
+     "steps": "int",
+     "tokens_per_s": "float | None"
+    },
+    "init": [
+     {
+      "annotation": "int",
+      "default": "0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "output_tokens"
+     },
+     {
+      "annotation": "int",
+      "default": "0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "prompt_tokens"
+     },
+     {
+      "annotation": "float | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "tokens_per_s"
+     },
+     {
+      "annotation": "int",
+      "default": "0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "steps"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "__version__": {
+    "kind": "constant",
+    "type": "str"
+   },
+   "ask_structured": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "prompt"
+     },
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "schema"
+     },
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     }
+    ]
+   },
+   "compare": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "dict[tuple[str, str], Any]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "results"
+     }
+    ]
+   },
+   "create_mcp_server": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "list[SdkTool]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "tools"
+     },
+     {
+      "annotation": "str",
+      "default": "'1.0.0'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "version"
+     }
+    ]
+   },
+   "for_each_file": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "str | Path",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "folder"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "pattern"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "prompt"
+     },
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "state_file"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "default": "'now'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "when"
+     },
+     {
+      "annotation": "Any",
+      "kind": "VAR_KEYWORD",
+      "name": "nightly"
+     }
+    ]
+   },
+   "parse_event": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "dict",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "event"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "partial"
+     }
+    ]
+   },
+   "query": {
+    "kind": "async generator function",
+    "params": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "prompt"
+     },
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "Transport | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     }
+    ]
+   },
+   "repeatable": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "int | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "seed"
+     }
+    ]
+   },
+   "tonight": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "str | Path",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "folder"
+     },
+     {
+      "annotation": "str",
+      "default": "'*'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "pattern"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "prompt"
+     },
+     {
+      "annotation": "str",
+      "default": "'custom'",
+      "kind": "KEYWORD_ONLY",
+      "name": "preset"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "KEYWORD_ONLY",
+      "name": "recursive"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "KEYWORD_ONLY",
+      "name": "language"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "KEYWORD_ONLY",
+      "name": "fields"
+     },
+     {
+      "annotation": "str | Path | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "output_folder"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "KEYWORD_ONLY",
+      "name": "title"
+     },
+     {
+      "annotation": "CarlEgidOptions | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "options"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "transport"
+     }
+    ]
+   },
+   "tool": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "description"
+     },
+     {
+      "annotation": "dict | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "input_schema"
+     }
+    ]
+   },
+   "trace": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str",
+      "default": "'latest'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     }
+    ]
+   }
+  },
+  "carlegid_sdk.compat": {
+   "CarlEgidCompatibilityWarning": {
+    "attributes": [],
+    "bases": [
+     "UserWarning",
+     "Warning",
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": null,
+    "kind": "class",
+    "methods": {}
+   },
+   "Renamed": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "new": "str",
+     "old": "str",
+     "removed_in": "str",
+     "since": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "old"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "new"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "since"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "removed_in"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "message": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "owner"
+       }
+      ]
+     }
+    }
+   },
+   "accept_renamed": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "type",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "cls"
+     },
+     {
+      "annotation": "dict[str, Renamed]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "table"
+     }
+    ]
+   },
+   "check": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     }
+    ]
+   },
+   "renamed": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "old"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "new"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "since"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "removed_in"
+     }
+    ]
+   }
+  },
+  "carlegid_sdk.runs": {
+   "checkpoints": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     }
+    ]
+   },
+   "restore_checkpoint": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "checkpoint_id"
+     }
+    ]
+   },
+   "run": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
+     }
+    ]
+   },
+   "runs": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     }
+    ]
+   },
+   "worktree": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     }
+    ]
+   }
+  },
+  "carlegid_sdk.turn_result": {
+   "TurnResult": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "diff": "str",
+     "error": "str | None",
+     "events": "list[dict]",
+     "files_changed": "list[str]",
+     "resources": "dict",
+     "run": "dict | None",
+     "run_id": "str | None",
+     "status": "str | None",
+     "test_runs": "list[dict]",
+     "tests": "dict | None",
+     "text": "str",
+     "traces": "list[str] | None"
+    },
+    "init": [
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "status"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "text"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "error"
+     },
+     {
+      "annotation": "list[str]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "files_changed"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "diff"
+     },
+     {
+      "annotation": "dict | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "tests"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "test_runs"
+     },
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "resources"
+     },
+     {
+      "annotation": "list[str] | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "traces"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "events"
+     },
+     {
+      "annotation": "dict | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "to_dict": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "with_events"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "with_run"
+       }
+      ]
+     }
+    }
+   },
+   "collect": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "list[dict] | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "events"
+     },
+     {
+      "annotation": "float | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "wall_s"
+     },
+     {
+      "annotation": "int | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "peak_vram_mb"
+     },
+     {
+      "annotation": "str | None",
+      "default": "'store'",
+      "kind": "KEYWORD_ONLY",
+      "name": "source"
+     }
+    ]
+   },
+   "fetch_run": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str | None",
+      "default": "'store'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "source"
+     }
+    ]
+   },
+   "latest_run_id": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "listing"
+     },
+     {
+      "annotation": "str | None",
+      "default": "'store'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "source"
+     }
+    ]
+   },
+   "trace_file": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     }
+    ]
+   },
+   "trace_names": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     }
+    ]
+   },
+   "turn_result": {
+    "kind": "async function",
+    "params": [
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "transport"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "list[dict] | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "events"
+     },
+     {
+      "annotation": "Any",
+      "kind": "VAR_KEYWORD",
+      "name": "options"
+     }
+    ]
+   }
+  }
+ },
+ "result_keys": {
+  "TurnResult.resources": [
+   "eval_tokens",
+   "model_seconds",
+   "peak_vram_mb",
+   "prompt_tokens",
+   "wall_s"
+  ],
+  "TurnResult.tests": [
+   "command",
+   "failed",
+   "ok",
+   "passed"
+  ]
+ },
+ "sdk_version": "1.0.0"
+}

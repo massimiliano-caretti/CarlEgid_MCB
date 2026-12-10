@@ -5,11 +5,11 @@
 # Its version follows carlegid-sdk's (carlegid_sdk/version.py; tests/clients/test_sdk_package.py checks both).
 [project]
 name = "carlegid-client"
-version = "0.4.0"
+version = "1.0.0"
 description = "Old name of carlegid-sdk (an alias with no code of its own: it installs carlegid-sdk)"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = ["carlegid-sdk==0.4.0"]
+dependencies = ["carlegid-sdk==1.0.0"]
 
 [build-system]
 requires = ["setuptools>=77"]

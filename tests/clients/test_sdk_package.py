@@ -45,7 +45,7 @@ def test_one_version_everywhere():
 
 def test_renamed_option_in_the_constructor():
     with pytest.warns(DeprecationWarning, match=r"'max_steps' is deprecated since carlegid-sdk 0\.4\.0 and goes "
-                                                r"away in 0\.6\.0: use 'max_turns'") as caught:
+                                                r"away in 2\.0\.0: use 'max_turns'") as caught:
         options = CarlEgidOptions(max_steps=7, system_prompt_append="Be brief.")
     assert len(caught) == 2 and all(w.filename == __file__ for w in caught)     # the warning points at the caller
     assert options.max_turns == 7 and options.append_system_prompt == "Be brief."

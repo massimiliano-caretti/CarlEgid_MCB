@@ -30,6 +30,8 @@ from typing import Any
 from carlegid_sdk.messages import ResultCollector
 
 STORE = "store"
+__all__ = ["TurnResult", "collect", "fetch_run", "latest_run_id", "trace_file", "trace_names",   # the public API
+           "turn_result"]
 
 
 @dataclass

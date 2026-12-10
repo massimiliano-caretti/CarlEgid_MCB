@@ -11,6 +11,9 @@ library only, Python 3.10+:
 Every call of both goes through the engine's HTTP API: permissions, sandbox, network gate and confirmations stay
 the engine's.
 
+carlegid-sdk is at **1.0.0** and follows semantic versioning (below, "Versioning"). Ready-to-run examples (run a
+task, stream events, approve a permission step, batch): [EXAMPLES.md](EXAMPLES.md).
+
 ## Install
 
 Nothing to download: use the folder directly, or install it into your own environment from this folder.
@@ -246,14 +249,35 @@ the chats of that folder, started at their first call, and every call asks permi
 file asks the approval again. `--url` adds a running HTTP server as a connector of every chat (the "remote" entry
 of Settings > Connectors, permission "ask"). Other languages: docs/SDK_TOOLS.md.
 
-### Stability
+## Versioning
 
-`carlegid_sdk.__version__`; at the first call of a session the engine's version (GET /api/version) is compared
-with the one the SDK was written for: a mismatch, or an engine too old to say it, gives a
-`CarlEgidCompatibilityWarning` (never a stop). A renamed option keeps its old form for at least one minor version,
-with a DeprecationWarning naming the new one (`carlegid_sdk.compat.renamed` / `accept_renamed`): today
-`CarlEgidOptions(max_steps=...)` and `system_prompt_append=...`, the chat request's own spellings, accepted until
-0.6.0. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+carlegid-sdk has its own version, `carlegid_sdk.__version__` (also `carlegid_client.__version__` and
+`carlegid-sdk version`), independent of the app's (G:001.xxxx). It follows semantic versioning, MAJOR.MINOR.PATCH:
+
+| Step | What it means for your scripts |
+|---|---|
+| **patch** (1.0.0 -> 1.0.1) | fixes only: nothing to change, upgrade freely |
+| **minor** (1.0.x -> 1.1.0) | something new (a function, an optional parameter, a field, a message type, a command option); everything that worked still works. An old spelling may start to give a DeprecationWarning that names the new one |
+| **major** (1.x -> 2.0.0) | something was removed or changed incompatibly: the CHANGELOG says what, under "Breaking", and how to update. Deprecated spellings go away only here |
+
+What is public, and so kept within a major version: the names in `__all__` of `carlegid_sdk`, `carlegid_client`,
+`carlegid_sdk.compat`, `carlegid_sdk.runs` and `carlegid_sdk.turn_result`, with their signatures (parameter names,
+order, kinds and defaults), the fields of the messages and results, the public methods and attributes of the
+classes, the engine events each message type comes from, and the `carlegid-sdk` command's options. Anything else
+(other modules, helpers not listed) is internal, even without a leading underscore, and may change in any release.
+
+The public API is frozen in [public_api.json](public_api.json). The repository's test
+tests/clients/test_sdk_public_api.py fails on any removal or incompatible change and says how to go on; an addition
+is recorded with a minor version (`python scripts/dev/sdk_public_api.py --write`, which refuses to record a
+difference the version was not raised for). The same test checks that every route the SDK calls exists in the
+engine's docs/openapi.json with its method, and that every event field it reads is in docs/stream_events.schema.json.
+
+Against the engine: at the first call of a session the engine's version (GET /api/version) is compared with the one
+the SDK was written for (G:001); a mismatch, or an engine too old to say it, gives a `CarlEgidCompatibilityWarning`
+(never a stop). Renamed options keep their old form, with a DeprecationWarning naming the new one
+(`carlegid_sdk.compat.renamed` / `accept_renamed`): today `CarlEgidOptions(max_steps=...)` and
+`system_prompt_append=...`, the chat request's own spellings, accepted until 2.0.0. What changed in each version:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Tests
 
@@ -263,6 +287,8 @@ python -m pytest integrations/python-client/tests -q
 
 They run against a small fake HTTP server; CarlEgid does not need to be running. The SDK's tests are in the
 repository suite (tests/clients/test_sdk_*.py, with the in-memory engine transport of tests/support/in_memory_engine.py)
-and tests/unit/integrations/test_mcp_chat.py (the engine side of the custom tools). Against a running engine:
+and tests/unit/integrations/test_mcp_chat.py (the engine side of the custom tools); among them the compatibility
+suite (test_sdk_public_api.py, also `python scripts/dev/sdk_public_api.py`) and the examples (test_sdk_examples.py).
+Against a running engine:
 `python scripts/release/smoke_live.py --scenario 9` (the SDK's scenario of the live smoke round; exit code 2, nothing
 run, when no engine answers).

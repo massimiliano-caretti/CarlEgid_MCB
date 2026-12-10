@@ -1,11 +1,33 @@
 # Changelog of carlegid-sdk
 
-"Stable but may evolve" (docs/SDK_PLAN.md section 8): an incompatible change is always announced here; a renamed
-or removed option keeps its old form for at least one minor version, with a DeprecationWarning that names the new
-form and the version that drops the old one (carlegid_sdk/compat.py). The version is `carlegid_sdk.__version__`
-(carlegid_sdk/version.py, read by pyproject.toml); the engine's own API version is checked at a session's first call.
+carlegid-sdk follows semantic versioning since 1.0.0 (README.md, "Versioning"): a patch only fixes, a minor version
+only adds, and only a major version removes or changes something incompatibly, always listed here under "Breaking"
+with how to update. A renamed option keeps its old form until the next major version, with a DeprecationWarning that
+names the new form (carlegid_sdk/compat.py). The public API is frozen in public_api.json. The version is
+`carlegid_sdk.__version__` (carlegid_sdk/version.py, read by pyproject.toml); it is independent of the app's version,
+and the engine's own API version is checked at a session's first call.
 
-## Unreleased
+## 1.0.0 (2026-12-10)
+
+- **Semantic versioning**: this is the first stable version. The public API (README.md, "Versioning": the names in
+  `__all__` of `carlegid_sdk`, `carlegid_client`, `carlegid_sdk.compat`, `carlegid_sdk.runs` and
+  `carlegid_sdk.turn_result`, their signatures, the message and result fields, the event each message comes from,
+  the `carlegid-sdk` command's options) is recorded in public_api.json and stays compatible until 2.0.0.
+- **Compatibility suite** (tests/clients/test_sdk_public_api.py, `python scripts/dev/sdk_public_api.py`): fails on
+  any removal or incompatible change; an addition is recorded with a minor version (`--write` refuses a difference
+  the version was not raised for). It also checks every route the SDK calls against the engine's docs/openapi.json
+  (path and method) and every event field it reads against docs/stream_events.schema.json.
+- **Examples** (EXAMPLES.md, examples/): run a task, stream events, approve a permission step, batch (several tasks
+  at once, each in its own chat, at most N together). Each is a script and a module, tested against an in-memory
+  engine.
+- `__all__` added to `carlegid_sdk.compat`, `carlegid_sdk.runs` and `carlegid_sdk.turn_result` (the public names
+  of those modules); `carlegid_client.__all__` now lists `__version__`. Nothing was renamed or removed.
+- The old option spellings `max_steps` and `system_prompt_append` (deprecated since 0.4.0) are now accepted until
+  2.0.0 instead of 0.6.0: under semantic versioning only a major version removes them.
+- `trace()` builds its route as one path, so the engine's route contract (docs/openapi.json, `x-clients`) lists the
+  SDK among the callers of `/api/traces/{conversation_id}/{name}/timeline`.
+
+Also new since 0.4.0, released with 1.0.0:
 
 - `TurnResult` (carlegid_sdk/turn_result.py): what one turn did, from its stream and its Run page: files changed,
   diff, tests run, resources (wall time, tokens, model seconds, the peak VRAM the caller sampled), trace names, events;

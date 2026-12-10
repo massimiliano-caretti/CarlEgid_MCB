@@ -667,6 +667,13 @@ the chat's dialogs through `POST /api/permissions/{id}` (never a destructive one
 reach the agent as an MCP server the SDK hosts on 127.0.0.1: `POST /api/chat` `mcp_servers` registers it for that
 chat's turn only (engine/integrations/mcp_chat.py: owner only, loopback Streamable HTTP only, every call asks).
 
+The SDK has its own semantic version (1.0.0; the README's "Versioning" says what a major, minor or patch step means
+for scripts). Its public API is frozen in integrations/python-client/public_api.json:
+tests/clients/test_sdk_public_api.py fails on a removal or an incompatible change, and checks every route the SDK
+calls against docs/openapi.json and every event field it reads against docs/stream_events.schema.json
+(`python scripts/dev/sdk_public_api.py --write` records an addition after a minor bump). Runnable examples (run a
+task, stream events, approve a permission step, batch): integrations/python-client/EXAMPLES.md.
+
 ## Zed, JetBrains, Neovim, Emacs (Agent Client Protocol)
 
 `carlegid acp` runs CarlEgid as an ACP agent on stdin/stdout (JSON-RPC, one message per line). The editor starts

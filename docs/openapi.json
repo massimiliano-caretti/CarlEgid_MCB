@@ -64371,7 +64371,10 @@
     "tags": [
      "traces"
     ]
-   }
+   },
+   "x-clients": [
+    "python-client"
+   ]
   },
   "/api/training/catalog": {
    "get": {

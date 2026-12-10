@@ -19,8 +19,8 @@ engine/api/routes/chat/chat.py ChatBody).
                                   harness, freeze_memory, autonomous, agent, temporary, time_budget_s...)
     base_url, token, timeout      the engine (CARLEGID_URL / CARLEGID_TOKEN / this computer's engine by default)
 
-Old forms (compat.py, "stable but may evolve"): the chat request's own spellings max_steps and
-system_prompt_append are accepted for max_turns / append_system_prompt with a DeprecationWarning until 0.6.0.
+Old forms (compat.py; versioning: README "Versioning"): the chat request's own spellings max_steps and
+system_prompt_append are accepted for max_turns / append_system_prompt with a DeprecationWarning until 2.0.0.
 """
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ EFFORTS = ("auto", "fast", "normal", "deep", "heavy")
 MAX_PROMPT_CHARS = 20_000                                 # the engine's limit of system_prompt_append
 MAX_RULES = 200
 RENAMED_OPTIONS = {entry.old: entry for entry in (
-    renamed("max_steps", "max_turns", since="0.4.0", removed_in="0.6.0"),
-    renamed("system_prompt_append", "append_system_prompt", since="0.4.0", removed_in="0.6.0"))}
+    renamed("max_steps", "max_turns", since="0.4.0", removed_in="2.0.0"),
+    renamed("system_prompt_append", "append_system_prompt", since="0.4.0", removed_in="2.0.0"))}
 
 
 @dataclass(frozen=True)

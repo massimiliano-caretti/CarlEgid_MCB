@@ -15,6 +15,8 @@ import asyncio
 import urllib.parse
 from typing import Any
 
+__all__ = ["checkpoints", "restore_checkpoint", "run", "runs", "worktree"]    # the public API
+
 
 def _q(value: str) -> str:
     return urllib.parse.quote(str(value), safe="")
