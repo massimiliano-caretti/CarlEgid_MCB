@@ -262,8 +262,8 @@ most; it waits while a chat runs on CarlEgid or ComfyUI works). It is also the o
 `scripts/trials/run_all.py --only inf7-decode`. The verdicts are fixed in advance: `decode_loop` is kept when it
 writes at least 1.5 times the usual tokens per second and picks the usual path's greedy token on at least 99 % of
 the positions (teacher-forced); `decode_int4` when it writes at least 1.2 times the own loop's tokens per second, its
-agreement with the 16-bit model is at most 2 points below the 4-bit one's, and the kernel is within 1 % of its
-reference.
+agreement with the 16-bit model is at most 2 points below the 4-bit one's, and the kernel differs by at most 1 %
+from its reference.
 
 ## Synthetic data
 
