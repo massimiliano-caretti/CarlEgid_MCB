@@ -39,8 +39,8 @@ sets:
   tuning: "bench/suite_v2 (CarlEgid's development set: a gain here is a gain on its own development set)"
 frozen:
   model: qwen3.5:9b
-  cloud_model: "chosen by the owner before the run (the last entry of agent.escalation_models, e.g.
-    <model>@anthropic or <model>@<endpoint>), with its price declared in agent.cloud_prices"
+  cloud_model: "an OpenRouter model (<model>@openrouter, the owner's provider since 2026-12-10), chosen by the owner
+    before the run as the last entry of agent.escalation_models, with its price declared in agent.cloud_prices"
   command: >-
     python scripts/bench/run_coding_bench.py --suite v2 --model qwen3.5:9b --timeout 300 16 17 02 03 04 05
     --engine STAGING_URL --results-dir DIR --label ARM, once per arm, the arms alternating (local_only first)

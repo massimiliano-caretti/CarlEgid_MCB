@@ -800,8 +800,9 @@ agent:
   escalation_carry_over: true          # a chat handed to a bigger model starts its next coding turns on it (3 h);
                                        # false = every turn starts again on the chosen model
   escalation_cloud: "off"              # off | on: the LAST entry of escalation_models may be a remote model
-                                       # "<model>@<provider>" (e.g. claude-sonnet-4-5@anthropic with Settings > Models >
-                                       # Remote providers, or gpt-4.1@openai with an own endpoint named openai), its key
+                                       # "<model>@<provider>": the owner's choice (2026-12-10) is OpenRouter, a model as
+                                       # "<model>@openrouter" with Settings > Models > Remote providers > OpenRouter
+                                       # (remote_models.openrouter); <model>@anthropic or an own endpoint work too; its key
                                        # in data/secrets/ or the environment, never here. Reached only after every local
                                        # step failed or is stuck, never first; owner's turns only; what is sent is
                                        # shown on a card, masked and logged in data/expert_calls.jsonl

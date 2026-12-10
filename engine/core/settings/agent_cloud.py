@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 @dataclass
 class CloudStepSettings:
     # escalation_cloud: off | on. On, the LAST entry of agent.escalation_models may be a remote model
-    # "<model>@<provider>" (claude-...@anthropic, a model of an own endpoint such as gpt-...@openai): a coding turn
+    # "<model>@<provider>" (the owner's choice, 2026-12-10: OpenRouter, "<model>@openrouter"; claude-...@anthropic or
+    # a model of an own endpoint such as gpt-...@openai work too): a coding turn
     # reaches it only after every local step of the chain failed or is stuck. Same approval, card, log and masking as
     # the expert calls; owner's turns only. Off = the chain stays local, as before
     escalation_cloud: str = "off"
