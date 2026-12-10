@@ -239,6 +239,20 @@ class ChannelTasks:
         path = Path(folder) if folder else None
         return path if path is not None and path.is_dir() else None
 
+    def _with_ai_notice(self, address: str, inbound: Inbound, state: ChannelState, report: str) -> str:
+        """LC-2 (EU AI Act art. 50(1)): a report others can read (a shared thread or group, or a task asked by an
+        allow-listed sender who is not the owner) starts with the AI notice, once per thread, under the same switch
+        as the other channels (server.network_ai_disclosure). Remembered in memory: after a restart it may be said
+        once more, never missed."""
+        from engine.security.auth import ai_disclosure
+
+        shared = not inbound.direct or str(inbound.sender_id) != str(self.owner_sender(state))
+        told = self.__dict__.setdefault("_ai_notice_told", set())
+        if not shared or address in told or not ai_disclosure.enabled(getattr(self._services, "settings", None)):
+            return report
+        told.add(address)
+        return f"{ai_disclosure.notice_text(inbound.language)}\n\n{report}"
+
     async def run_task(self, job: TaskJob) -> None:
         """One task: the turn, its progress, the permission relay, the report and the files."""
         from engine.agents.chat.runner import ChatAccessError, ChatTurnRequest
@@ -304,6 +318,7 @@ class ChannelTasks:
             return
         title = conversation.get("title") or self.label
         report = shorten_report(answer.strip() or error or msg("(no answer)"), settings.report_max_chars, title)
+        report = self._with_ai_notice(address, inbound, state, report)
         await self.deliver(address, report, self._answer_attachments(conversation_id, before))
         changes = await asyncio.to_thread(change_summary, self.task_folder(conversation_id))
         if changes:

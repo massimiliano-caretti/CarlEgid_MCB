@@ -132,7 +132,8 @@ def test_configure_pair_by_direct_message_and_tasks_in_threads(services, monkeyp
     assert len(runner.requests) == 1 and runner.requests[0].message.endswith("find the TODOs")
     thread = [p for p in fake.posted if p["channel"] == OPS]
     assert thread and all(p["thread_ts"] == ts(5) for p in thread)          # every answer in the post's thread
-    assert any("🔧 grep: TODO" in p["text"] for p in thread) and thread[-1]["text"] == "Done: the tests pass."
+    assert any("🔧 grep: TODO" in p["text"] for p in thread) and thread[-1]["text"].endswith("\n\nDone: the tests pass.")
+    assert thread[-1]["text"].startswith("You are talking to CarlEgid, an AI system")   # LC-2: a shared thread
     assert fake.updates and fake.updates[-1]["text"].startswith("✅ Done")       # the edited status
 
 

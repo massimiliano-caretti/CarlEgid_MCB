@@ -57,8 +57,13 @@ def channel_answer(services: ConversationStorage, conversation_id: str, answer: 
         answers = 0
     if answers > 1:
         return answer
+    return f"{notice_text(language)}\n\n{answer}"
+
+
+def notice_text(language: str | None) -> str:
+    """The notice in the reader's language, with the answerer's name."""
     from engine.agents.prompts.identity import assistant_name
 
     name = assistant_name()
     notice = msg(SYSTEM_NOTICE) if name == "CarlEgid" else msg(NOTICE, assistant=name)
-    return f"{localized(notice, language)}\n\n{answer}"
+    return localized(notice, language)

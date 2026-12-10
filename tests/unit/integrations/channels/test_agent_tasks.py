@@ -79,7 +79,36 @@ def test_only_allow_listed_senders_start_tasks(services):
     asyncio.run(scenario())
     assert len(runner.requests) == 1 and runner.requests[0].message.endswith("look at the CI")
     assert all(address == "C1/2" for address, _ in channel.mailbox.sent)          # back in the thread
-    assert "Task started" in channel.texts()[0] and channel.texts()[-1] == "Done: the tests pass."
+    assert "Task started" in channel.texts()[0] and channel.texts()[-1].endswith("Done: the tests pass.")
+
+
+def test_a_shared_thread_gets_the_ai_notice_once_and_the_owners_direct_chat_never(services):
+    """LC-2 (EU AI Act art. 50(1)): the report of a task others can read starts with the AI notice, once per thread;
+    the owner's own direct chat stays as before; the switch server.network_ai_disclosure turns it off."""
+    runner = ScriptedRunner(services)
+    channel = _channel(services, runner, allowed_senders=["anna"])
+    notice = "You are talking to CarlEgid, an AI system"
+
+    async def scenario():
+        for sender, address, direct in (("anna", "C1/2", False), ("anna", "C1/2", False), ("max", "max", True),
+                                        ("max", "C1/3", False)):
+            await channel.accept(message(sender, "@carlegid look at the CI", address=address, direct=direct))
+            await idle(channel)
+
+    asyncio.run(scenario())
+    reports = [(address, text) for address, text in channel.mailbox.sent if "Done: the tests pass." in text]
+    told = [address for address, text in reports if text.startswith(notice)]
+    assert len(reports) == 4 and told == ["C1/2", "C1/3"]       # once in C1/2, never in the owner's direct chat
+
+    services.settings.server.network_ai_disclosure = False
+    quiet = _channel(services, ScriptedRunner(services), allowed_senders=["anna"])
+
+    async def off():
+        await quiet.accept(message("anna", "@carlegid look at the CI", address="C9/1", direct=False))
+        await idle(quiet)
+
+    asyncio.run(off())
+    assert not any(text.startswith(notice) for _, text in quiet.mailbox.sent)
 
 
 def test_the_task_request_gets_only_what_the_owner_granted(services, tmp_path):
