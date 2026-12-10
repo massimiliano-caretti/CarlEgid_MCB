@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0664 - 2026-12-10
+- Own decode loop for the PyTorch worker (steering.decode_loop) and a 4-bit matrix-vector kernel in Triton
+  (steering.decode_int4): both are off until their GPU run. The trials runner can measure them with
+  `run_all.py --only inf7-decode` (about 6 minutes).
+- Action: restart CarlEgid.
+
 ## G:001.0663 - 2026-12-10
 - Cameras (/cameras):
   - "Video (HLS)" plays an RTSP camera as video in the browser; a session ends by itself after its time limit or
