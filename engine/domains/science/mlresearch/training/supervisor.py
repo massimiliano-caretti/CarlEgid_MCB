@@ -13,6 +13,7 @@ Then, every poll_s:
     FEAT-17: plan.devices); DONE = finished; STOPPED (heat at fear, a cap, the disk) = stopped, a resumable record;
     anything else = failed.
 A stop_request.json (finetune_run stop) is a STOP: the worker checkpoints first, the run is left STOPPED (resumable).
+At every end (finished, stopped, failed; not when CarlEgid itself stops) the loss chart is drawn (run_report.py).
 SIGTERM (CarlEgid stops): the worker is asked to checkpoint, given GRACE_S, and the run is left RESUMABLE.
 """
 
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engine.domains.science.mlresearch.training import run_files as files
-from engine.domains.science.mlresearch.training import run_record
+from engine.domains.science.mlresearch.training import run_record, run_report
 from engine.domains.science.mlresearch.training.run_meter import EnergyMeter, merge_segments
 from engine.domains.science.mlresearch.training.thermal_guard import HeatReading, ThermalPolicy
 
@@ -218,6 +219,8 @@ class Supervisor:
         latest = files.latest_checkpoint(self.run_dir)
         self._write_metrics()
         self._set(status, reason, worker_pid=None, holds_gpu=False, last_checkpoint=latest.name if latest else None)
+        if not self.terminating:                             # I213 M4: metrics/loss.png (never when CarlEgid stops)
+            run_report.finish_run(self.run_dir, self.job)
         print(f"Run {status}" + (f": {reason}" if reason else ""), flush=True)
         return code
 

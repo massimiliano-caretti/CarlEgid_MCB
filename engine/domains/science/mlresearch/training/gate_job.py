@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from engine.domains.science.mlresearch.training import gate_rule as rule
 from engine.domains.science.mlresearch.training import gate_samples as samples
+from engine.domains.science.mlresearch.training import run_report
 from engine.llm.model_arena import duel, turns
 from engine.llm.model_arena.memory import EMBEDDING_HINTS, ArenaMemory
 
@@ -307,4 +308,6 @@ def _write(run_dir: Path, request: GateRequest, prompts: list[dict], answers: di
               "models": progress["models"], "request": asdict(request), "arena": arena, "benchmark": bench,
               "samples": shown, "cases": cases, "rule": rule.rule(), "yielded": progress["yielded"],
               "started": started, "finished": time.time(), "seconds": round(time.time() - started, 1)}
-    return rule.write_record(run_dir, record)
+    written = rule.write_record(run_dir, record)
+    run_report.write_comparison(run_dir, written)          # I213 M4: comparison.json / .md beside the record
+    return written

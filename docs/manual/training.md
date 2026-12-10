@@ -96,6 +96,17 @@ confirmation naming its size and an estimated duration), or by itself for the ne
 `training_gate_benchmark` (`smoke`). Routes: `GET /api/training/gates`, `GET /api/training/gate/catalog`,
 `GET|POST /api/training/runs/{handle}/gate`, `POST /api/training/gate/stop` (owner only).
 
+### Loss chart and comparison report
+
+At the end of every run (finished, stopped or failed, not when the app itself is closing) the loss curve is drawn
+from `<run>/metrics/history.jsonl` into `<run>/metrics/loss.png`: the training loss and, when the run had a
+validation set, the validation loss. matplotlib draws it, in the app or else in the run's training Python; where
+neither has it, the same chart is written by hand as `<run>/metrics/loss.svg`. When a gate finishes with a verdict,
+`<run>/comparison.json` and `<run>/comparison.md` sum it up beside the run: the verdict and its reason, the models,
+the arena counts with the win rate, its interval and p, the benchmark rates, the run's first and last loss and its
+best validation loss, and a few judged samples (answers cut to 400 characters). A stopped gate writes neither. The
+chart and the comparison are among the run's results (`finetune_read` and `carlegid mcp-serve`).
+
 ### Several GPUs or computers
 
 **Tested here only with processes on one computer's processor** (two CPU processes talking over gloo, a tiny model

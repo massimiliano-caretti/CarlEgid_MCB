@@ -126,6 +126,8 @@ def test_a_gate_judges_both_orders_and_writes_a_better_verdict(gate):
     assert gate.services.residency.turns == ["started", "finished"]
     assert gate.ollama.names() == ["chat:9b"]                       # the resident model is put back
     assert gate_rule.export_lock(gate.run)["allowed"] is True
+    assert json.loads((gate.run / "comparison.json").read_text())["verdict"] == "better"   # I213 M4
+    assert "**Verdict: better**" in (gate.run / "comparison.md").read_text()
 
 
 def test_a_judge_that_prefers_the_base_gives_not_better_and_keeps_the_lock(gate):
@@ -166,6 +168,7 @@ def test_the_owners_stop_ends_the_gate_without_a_verdict(gate):
     assert last["phase"] == "stopped" and last["verdict"] is None and gate_job.stop() is False
     assert gate_rule.read_record(gate.run)["status"] == "stopped"
     assert gate_rule.export_lock(gate.run)["allowed"] is False
+    assert not (gate.run / "comparison.json").exists()                  # a stopped gate compares nothing
     assert gate.services.residency.turns == ["started", "finished"] and gate.ollama.names() == ["chat:9b"]
 
 

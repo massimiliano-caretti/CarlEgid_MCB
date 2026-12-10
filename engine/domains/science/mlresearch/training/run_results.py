@@ -5,9 +5,11 @@ I213 M4: the results of a fine-tuning run as MCP resource links (finetune_read s
   adapter           <run>/adapter/                 the LoRA adapter folder (inode/directory; read = its file list)
   merged_gguf       <run>/**/*.gguf (first found)  the merged / quantised model (E1), never sent: a link only
   metrics           <run>/metrics/run_metrics.json the run's measures
-  loss_chart        <run>/metrics/loss.png         the loss curve, when one was drawn
+  loss_chart        <run>/metrics/loss.png         the loss curve (loss.svg where matplotlib is missing), drawn at the
+                                                   end of the run (run_report.py)
   plan              <run>/plan.json                the job: plan, base model, data, limits, seed
-  comparison        <run>/comparison.json|.md      the comparison report (E4), when one was written
+  comparison        <run>/comparison.json|.md      the base / tuned comparison of the evaluation gate (E4), written
+                                                   when a gate finishes (run_report.py)
   embedding_model   <run>/model/                   UNS-28: an embedding run's trained model folder
   retrieval         <run>/metrics/retrieval.json   UNS-28: its retrieval measure before / after
   voice             <run>/voice/                   UNS-28: a voice run's trained Piper voice folder
@@ -28,6 +30,7 @@ TEXT_INLINE = 16 * 1024
 BLOB_MAX = 8 * 1024 * 1024
 WEIGHTS = (".safetensors", ".gguf", ".bin", ".pt", ".pth", ".ckpt", ".onnx", ".npz")
 MIME = {".json": "application/json", ".md": "text/markdown", ".txt": "text/plain", ".png": "image/png",
+        ".svg": "image/svg+xml",
         ".gguf": "application/octet-stream", ".safetensors": "application/octet-stream", ".jsonl": "application/x-ndjson"}
 DIRECTORY = "inode/directory"
 TEXT_TYPES = ("application/json", "text/markdown", "text/plain", "application/x-ndjson")
@@ -52,10 +55,12 @@ def _candidates(run_dir: Path) -> list[tuple[str, str, Path | None]]:
     gguf = next(iter(sorted(run_dir.rglob("*.gguf"))), None) if run_dir.is_dir() else None
     comparison = next((path for path in (run_dir / "comparison.json", run_dir / "comparison.md") if path.is_file()),
                       None)
+    chart = next((path for path in (run_dir / files.METRICS / "loss.png", run_dir / files.METRICS / "loss.svg")
+                  if path.is_file()), None)
     return [("adapter", "LoRA adapter folder", run_dir / files.ADAPTER),
             ("merged_gguf", "Merged GGUF model", gguf),
             ("metrics", "Run metrics", run_dir / files.METRICS / files.RUN_METRICS),
-            ("loss_chart", "Loss chart", run_dir / files.METRICS / "loss.png"),
+            ("loss_chart", "Loss chart", chart),
             ("plan", "Plan and job", run_dir / files.PLAN),
             ("comparison", "Comparison report", comparison),
             ("embedding_model", "Trained model folder (embedding, or a full fine-tuning)", run_dir / "model"),
