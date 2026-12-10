@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0658 - 2026-12-10
+- Training on several GPUs (DDP) with CarlEgid's own loss: the gradients now have the right size; before, they were
+  divided by the number of GPUs. Training on one GPU is unchanged.
+- The plan for agents and orchestration (docs/PLAN_PREFERRED_CHOICE.md, point 7): a project coordinator with a
+  project board that lasts across sessions and days, and callable roles (planner, bug reproducer, patch integrator,
+  tester, reviewer, frontend QA, performance analyst, release reviewer). Its first piece, the hand-off contract
+  between the coordinator and the roles, is in; nothing visible changes yet.
+- Action: restart CarlEgid.
+
 ## G:001.0657 - 2026-12-10
 - Own training techniques for LoRA / QLoRA, each behind its own switch in `config/settings.yaml` under
   `mlresearch.` and all off: compact labelled rows (`training_compact_rows`), an exact loss in full precision
