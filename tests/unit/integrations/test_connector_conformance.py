@@ -562,6 +562,7 @@ SHUTDOWN_STEPS = {
     "chat channels": "channels", "Garmin live session": "garmin_live", "MCP connectors": "mcp", "ComfyUI": "comfyui",
     "Avatar instance": "avatar_instance",
     "session containers": None,              # engine/sandbox/session: local Podman / Docker, off by default
+    "remote background processes": None,     # engine/coding/remote/background: the chat's own SSH jobs
     "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None,
     "Julia sessions": None, "terminals": None, "browser sessions": None, "language servers": None,
     "llama.cpp server": None, "colibrì / vLLM": None, "reranker server": None, "helper workers": None,

@@ -37,6 +37,7 @@ def test_run_bundle_is_served_only_to_the_owner_of_the_chat(api):
 
 def test_deleting_an_account_keeps_the_chats_of_the_members_of_its_projects(api):
     services = api.app.state.services
+    _register(api, "admin")              # the first account is the administrator, who always stays (PC-4.4)
     owner, owner_headers = _register(api, "projectowner")
     _, member_headers = _register(api, "member")
     project = api.post("/api/projects", json={"name": "Shared"}, headers=owner_headers).json()
