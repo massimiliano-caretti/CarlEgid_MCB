@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0642 - 2026-12-10
+- Agents-W shows how many web agents are working right now, like Agents-L, in the browser and in the VS Code panel;
+  with none at work it shows no number.
+- Commands on another machine over SSH (a chat bound to `ssh://...`) now follow the same permission rules as commands
+  on this computer: allow rules, "always allow" and full access apply to them, so `carlegid run`, batch runs and the
+  CI can use a remote folder. A command that deletes or overwrites files still asks first. To ask for every remote
+  command as before, set `remote_workspace.command_approval: always`.
+- Training: on video cards up to 8 GB the cache of dequantised weights is now off by default. It gave no speed there
+  and used about 2.9 GB more video memory. `mlresearch.training_dequant_cache: on` brings it back.
+- Editors (VS Code, JetBrains, ACP): the first words of an answer appear at once, and VS Code no longer rebuilds its
+  certificate store for every new connection. A new option, `residency.prewarm_on_open` (off by default), lets the
+  engine load the chat's model when a panel opens, only while the GPU is idle and never pushing another model out.
+- The cloud step names OpenRouter as its provider (`<model>@openrouter`). Its daily budget is still 0 by default, so
+  nothing is sent until you set an amount, and every hand-over asks you first.
+- The GitHub Action can be pinned as `@v1` (the READMEs and the example workflows now use it).
+- Action: to get the VS Code changes, update the extension: run `bash scripts/install/install_vscode_extension.sh`
+  (or Settings > Integrations > "CarlEgid in VS Code"), then in VS Code run "Developer: Reload Window".
+- Action: workflows that use the GitHub Action with `@main` keep working; to pin the version, change it to `@v1`.
+
 ## G:001.0641 - 2026-12-09
 - Agents-W and Agents-L turn red and struck through when you exclude them with a click, like WEB, in the browser and in
   the VS Code panel. Before, with no model loaded, they stayed grey.
