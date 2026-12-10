@@ -114,10 +114,13 @@ def test_the_plan_keeps_the_owners_order_and_caps():
                    ("PC-7.5", "pc75-team", 65), ("PC-7 + PC-8 A", "pc7-project", 25),
                    ("PC-2.4", "pc24-editor-clients", 5), ("PC-2.4", "pc24-editor-live", 20),
                    ("PC-3.2", "pc32-batch", 15), ("PC-3.4", "sdk-scenario9", 5), ("PC-2.3", "pc23-action", 8),
-                   ("PC-8.8", "pc8-review-seeded", 12), ("PC-8.17", "pc8-openhands-pilot", 35)]
+                   ("PC-8.8", "pc8-review-seeded", 12), ("PC-8 C", "pc8-proof-live", 15),
+                   ("PC-8.17", "pc8-openhands-pilot", 35)]
     assert sum(cap for item, _, cap in gpu if item in ("PC-2.4", "PC-3.2", "PC-3.4")) == 45   # the editor + batch block
     assert [t.id for t in plan.cpu_trials()] == ["pc31-container", "docker-smoke", "pc8-localization"]
-    assert plan.gpu_trials()[-1].own_staging and not any(t.own_staging for t in plan.gpu_trials()[:-1])
+    # the two trials with their own staging copy come last: the runner's copy is stopped once, before them
+    assert all(t.own_staging for t in plan.gpu_trials()[-2:])
+    assert not any(t.own_staging for t in plan.gpu_trials()[:-2])
     times = plan.estimate()
     assert times["max_min"] <= 5 * 60 and times["expected_min"] <= 4 * 60
 
@@ -134,10 +137,13 @@ def test_every_trial_with_the_optional_ones_fits_in_the_owners_five_hours():
     assert {name.split()[0] for name, _ in plan.PENDING_LATER} == {"PC-1.3", "PC-3.3", "PC-2.1.D"}
 
 
-def test_the_plan_keeps_fifteen_minutes_free_for_another_trial():
-    # 15 min of the 5 hours are reserved for PC-8 part C (a trial added later): every trial, the optional one
-    # included, stays at most 285 min of caps (300 - 15)
-    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= plan.TOTAL_CAP_MIN - 15 == 285
+def test_part_c_uses_the_fifteen_minutes_kept_for_it_and_every_trial_still_fits():
+    # the 15 min kept free for PC-8 part C are its cap: every trial, the optional one included, within the 5 hours
+    part_c = next(t for t in plan.PLAN if t.id == "pc8-proof-live")
+    assert part_c.cap_min <= 15 and part_c.estimate_min <= 12 and part_c.lane == plan.GPU and part_c.pause == "self"
+    assert part_c.own_staging and not part_c.staging and "model" in part_c.needs
+    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= plan.TOTAL_CAP_MIN
+    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] - part_c.cap_min <= plan.TOTAL_CAP_MIN - 15
     project = next(t for t in plan.PLAN if t.id == "pc7-project")
     assert project.cap_min <= 25 and project.estimate_min <= 20 and project.reduced and project.pause == "self"
     assert next(t for t in plan.PLAN if t.id == "pc75-team").cap_min <= 65

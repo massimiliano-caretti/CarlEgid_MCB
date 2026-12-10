@@ -5,7 +5,8 @@ existing code) and how its key numbers are read back. scripts/trials/run_all.py 
 
 GPU lane, one at a time: PC-5.1, PC-5.4 + PC-5.3, PC-7.5, PC-7, then the editor and batch block (PC-2.4 clients,
 PC-2.4 live, PC-3.2, SDK scenario 9), then PC-2.3 (its two steps are model turns: on the GPU lane, not beside it),
-then PC-8's: the reviewer on seeded defects and, last, the two-task OpenHands pilot (it starts its own staging copy).
+then PC-8's: the reviewer on seeded defects, part C's live proof (its own staging copy with the three PC-8 C switches
+on, so no other trial sees them) and, last, the two-task OpenHands pilot (it starts its own staging copy).
 CPU lane, beside the GPU lane from PC-7.5 on (never beside a trial that measures times): PC-3.1, the Docker smoke,
 PC-8's localization (no model).
 Owner 2026-12-10: every trial, these and the optional ones, fits in 5 hours of trial time (TOTAL_CAP_MIN).
@@ -168,6 +169,15 @@ PLAN: tuple[Trial, ...] = (
                      c.model, "--tasks", *REVIEW_TASKS, "--json", str(c.out / "pc8-review-seeded.bench.json")],
           reduced=f"{len(REVIEW_TASKS)} tasks (12 diffs), the model without the reviewer's tools: a lower bound",
           needs=("model",), collect="review"),
+    Trial("pc8-proof-live", "PC-8 C", "PC-8 part C live: a bug fix and a visual change delivered with their proof",
+          GPU, 15, 12, "the bug's reproduction red before (190) and green after (verdict fixed, never fixed without "
+          "a failing before), the targeted checks naming the caller pricing/report.py, edited tests with a reason; "
+          "the declared user path in the browser failing before and passing after, two screenshots, console errors",
+          lambda c: _wrapper("trial_proof_live.py", c, "pc8-proof-live", "--model", c.model,
+                             "--work", str(c.work / "proof")),
+          reduced="one bug task (slot 7 min) and one visual task (slot 6 min) on a scratch repository; its own "
+                  "staging copy with agent.bug_reproducer_first, targeted_checks and frontend_qa on (this trial only)",
+          pause="self", needs=("model",), own_staging=True),
     Trial("pc8-openhands-pilot", "PC-8.17", "CarlEgid against OpenHands on 2 tasks (eval/plans/ca0-pilot2.yaml)",
           GPU, 35, 33, "tasks resolved per arm by the same hidden checks, seconds, out-of-scope edits, CarlEgid's "
           "false 'done'; described only",
