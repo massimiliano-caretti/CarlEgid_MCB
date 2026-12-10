@@ -612,6 +612,9 @@ In short, and not legal advice:
 
 ## Disclaimers
 
+The full legal notices are in [DISCLAIMER.md](DISCLAIMER.md), the acceptable use policy in
+[ACCEPTABLE_USE.md](ACCEPTABLE_USE.md), how to report a vulnerability in [SECURITY.md](SECURITY.md).
+
 **No warranty.** CarlEgid is experimental software, provided "as is", without warranty of any kind, as the MIT License
 states. It may contain errors, lose data or behave unexpectedly. Keep backups of anything that matters, and try it
 first on data you can afford to lose.
@@ -661,4 +664,4 @@ of them.
 **Availability.** This repository is private. Its existence does not grant access, support or any service
 commitment; features may change or be removed between versions.
 
-<div align="center"><sub>CarlEgid · MIT License · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/manual/README.md">Manual</a> · <a href="docs/THIRD_PARTY_NOTICES.md">Third-party notices</a></sub></div>
+<div align="center"><sub>CarlEgid · MIT License · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/manual/README.md">Manual</a> · <a href="docs/THIRD_PARTY_NOTICES.md">Third-party notices</a> · <a href="DISCLAIMER.md">Legal notices</a> · <a href="ACCEPTABLE_USE.md">Acceptable use</a> · <a href="SECURITY.md">Security</a></sub></div>
