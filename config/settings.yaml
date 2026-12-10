@@ -1769,6 +1769,10 @@ knowledge:                             # private-document search (Documents pane
   whole_small_document_chars: 6000     # a collection's "whole small documents" switch: a document up to this long (or the collection's own limit) goes whole into the automatic document context
   whole_documents_total_chars: 24000   # ...all of them together at most this much (~6k tokens), then the turn's context budget decides
   grounding_regenerate: false          # document check finds unsupported sentences: one more call rewrites the answer (shown after it)
+  connector_max_file_mb: 15            # document connectors synced into the index (Documents > Add cloud documents:
+                                       # OneDrive, SharePoint, Google Drive, Confluence): a larger file is not copied
+  connector_max_sync_mb: 500           # one sync downloads at most this much; the rest at the next update
+  connector_max_items: 5000            # items of one connector source mirrored at most
 
 browser_agent:                         # the `browser` tool: open pages, click, fill and submit forms (Playwright, detected)
   enabled: auto                        # auto (when Playwright + a browser are installed; never installed by CarlEgid) | off
@@ -2492,7 +2496,8 @@ integrations:
     sources: []                        # https git URLs listed in Settings; any other URL is fetched only after you confirm it
     timeout_s: 120                     # time limit of a shallow clone (no hooks, no submodules, no LFS, nothing is run)
     max_repo_mb: 50                    # a larger repository is refused
-  connectors:                          # native connectors (docs/CONNECTORS.md): Google Workspace, Microsoft 365, Nextcloud,
+  connectors:                          # native connectors (docs/CONNECTORS.md): Google Workspace, Microsoft 365, SharePoint,
+                                       # Confluence, Nextcloud,
                                        # Dropbox, Box, Paperless-ngx, Joplin, Obsidian, Todoist, Asana, Trello, ClickUp,
                                        # Airtable, Baserow, Qdrant, Elasticsearch, OpenSearch, DuckDB, Redis, MySQL,
                                        # MongoDB, Docker, Podman, Kubernetes, Proxmox VE, Grafana, Prometheus, Loki,

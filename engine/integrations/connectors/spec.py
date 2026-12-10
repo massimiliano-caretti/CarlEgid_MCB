@@ -115,6 +115,9 @@ class Auth:
     oauth_write_scope: str = ""
     oauth_params: Mapping[str, str] = field(default_factory=dict)
     optional: bool = False                 # the service may run without credentials (a local Prometheus, Docker)
+    # basic without an account: the secret is sent as a bearer token instead (Confluence: an API token with the
+    # Atlassian e-mail on Cloud, a personal access token alone on Data Center)
+    bearer_without_account: bool = False
 
 
 @dataclass(frozen=True)

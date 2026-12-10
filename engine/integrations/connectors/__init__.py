@@ -22,6 +22,8 @@ covers them or a direct REST client is lighter.
     saved.py         the settings chosen in Settings > Connectors (data/connectors.json, over settings.yaml)
     panel.py         what Settings > Connectors shows (never a secret)
     oauth.py         the sign-in button of the OAuth connectors (McpOAuthManager.start_direct, PKCE)
+    doc_sync.py      OneDrive, SharePoint, Google Drive, Confluence synced into the document index (PC-4.5), through
+                     doc_sync_providers.py (Graph delta, Drive listing and exports, Confluence pages)
 
 Every connector is OFF until the owner configures it (integrations.connectors.services.<name>.enabled), read-only
 unless the owner turns its writes on (never for Stripe and Shopify), and each write is confirmed in a dialog.

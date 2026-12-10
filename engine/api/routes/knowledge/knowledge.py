@@ -11,12 +11,12 @@ from pydantic import BaseModel, Field
 from engine.api.contracts import typed
 from engine.api.contracts.chat import Ok
 from engine.api.contracts.knowledge import (
-    Collection, CollectionListItem, CollectionMember, DocumentInspection, Exclusions, ImportReport,
-    KnowledgeCapabilities, KnowledgeSource, KnowledgeSourceListItem, KnowledgeSourceRow, MailFolders, QueryTest,
-    Removed, SearchHit, ShareCheck
+    Collection, CollectionListItem, CollectionMember, DocumentInspection, DocumentLocations, DocumentServices,
+    Exclusions, ImportReport, KnowledgeCapabilities, KnowledgeSource, KnowledgeSourceListItem, KnowledgeSourceRow,
+    MailFolders, QueryTest, Removed, SearchHit, ShareCheck
 )
 from engine.api.contracts.records import Deleted
-from engine.api.dependencies import current_user_id, get_access, get_services
+from engine.api.dependencies import current_user_id, get_access, get_services, require_owner
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.core.service_views import ChatAgenda, ChatMemory, MemoryKnowledge
@@ -31,6 +31,16 @@ class SourceBody(BaseModel):
 
 class MailSourceBody(BaseModel):
     folders: list[str] = Field(default_factory=list)   # IMAP folders to index (e.g. ["INBOX", "Work"])
+    collection_id: str | None = None
+
+
+class ConnectorSourceBody(BaseModel):
+    service: str                              # onedrive | sharepoint | gdrive | confluence
+    location: str = ""                        # a folder path / library id / folder id / space key
+    site: str = ""                            # SharePoint: the site
+    folder: str = ""                          # OneDrive / SharePoint: a folder inside the library
+    label: str = ""                           # what the panel shows
+    refresh_hours: float | None = None        # None / 0 = the global interval
     collection_id: str | None = None
 
 
@@ -61,8 +71,10 @@ class SourceUpdate(BaseModel):
 
 
 def _start_indexing(services: ChatAgenda, source: dict, user_id: str | None) -> None:
+    remote = source.get("connector") or {}          # a connector source: its service and root, not the mirror path
+    where = f"{remote.get('service')}: {remote.get('label') or remote.get('location') or '/'}" if remote else ""
     services.scheduler.start_background_job(
-        f"Indexing {source['path']}", "documents", user_id,
+        f"Indexing {where or source['path']}", "documents", user_id,
         lambda progress: services.knowledge.index_source(source["id"], progress),
     )
 
@@ -111,6 +123,53 @@ async def add_mail_source(body: MailSourceBody, user_id: str | None = Depends(cu
         raise HTTPException(status_code=403, detail=msg("Only the owner can index the mailbox"))
     try:
         source = services.knowledge.add_mail_source(body.folders, user_id, collection_id=body.collection_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+    _start_indexing(services, source, user_id)
+    return source
+
+
+def _connector_syncer(services: MemoryKnowledge):
+    syncer = services.knowledge.connector_syncer
+    if syncer is None:
+        raise HTTPException(status_code=404, detail=msg("Document connectors are not available"))
+    return syncer
+
+
+@router.get("/connectors", **typed(DocumentServices))
+async def document_services(services: MemoryKnowledge = Depends(get_services), _: Access = Depends(require_owner)):
+    """OneDrive, SharePoint, Google Drive, Confluence with their connector's state (no request to any service)."""
+    syncer = _connector_syncer(services)
+    return {"services": await asyncio.to_thread(syncer.services)}
+
+
+@router.get("/connectors/{service}/locations", **typed(DocumentLocations))
+async def document_locations(service: str, site: str = "", user_id: str | None = Depends(current_user_id),
+                             services: MemoryKnowledge = Depends(get_services), _: Access = Depends(require_owner)):
+    """What can be mirrored: the folders, a site's document libraries or the spaces (asks the service)."""
+    syncer = _connector_syncer(services)
+    from engine.integrations.connectors.spec import ConnectorError
+
+    try:
+        return {"locations": await syncer.locations(service, site, user_id=user_id)}
+    except ConnectorError as exc:
+        status = 409 if exc.kind in ("refused", "invalid_input") else 502
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.post("/connector", **typed(KnowledgeSource))
+async def add_connector_source(body: ConnectorSourceBody, user_id: str | None = Depends(current_user_id),
+                               services: ChatAgenda = Depends(get_services), _: Access = Depends(require_owner)):
+    """A folder, library or space of a document connector as a source: mirrored locally, indexed, kept in sync."""
+    syncer = _connector_syncer(services)
+    row = next((item for item in await asyncio.to_thread(syncer.services) if item["service"] == body.service), None)
+    if row is not None and not row["ready"]:
+        raise HTTPException(status_code=409, detail=msg("Turn on the {connector} connector first (Settings > "
+                                                        "Connectors)", connector=row["connector_label"]))
+    try:
+        source = services.knowledge.add_connector_source(
+            body.service, body.location, user_id, site=body.site, folder=body.folder, label=body.label,
+            refresh_hours=body.refresh_hours, collection_id=body.collection_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     _start_indexing(services, source, user_id)

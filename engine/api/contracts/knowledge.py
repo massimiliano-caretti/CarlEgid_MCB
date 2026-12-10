@@ -23,8 +23,9 @@ class KnowledgeSourceRow(Contract):
 class KnowledgeSource(KnowledgeSourceRow):
     """A source as the panel shows it (engine/knowledge/index_sources.py _public_source)."""
 
-    kind: str                    # folder | mail | browsing
+    kind: str                    # folder | mail | browsing | connector
     folders: list[str]           # the IMAP folders of a mailbox source
+    connector: dict[str, str] | None = None   # a connector source: service, location, site, folder, label (PC-4.5)
     notice: Any                  # {text, key, params} of the last indexing, or null
     report: dict[str, int]       # files per import-report status
 
@@ -42,6 +43,16 @@ class ImportReport(Contract):
 
 class MailFolders(Contract):
     folders: list[str]
+
+
+class DocumentServices(Contract):
+    """The document connectors a source can mirror, with their connector's state (GET /api/knowledge/connectors)."""
+
+    services: list[dict[str, Any]]   # service, label, connector, connector_label, enabled, problem, credential, ready
+
+
+class DocumentLocations(Contract):
+    locations: list[dict[str, str]]  # id, label: the folders, document libraries or spaces to choose from
 
 
 class Removed(Contract):

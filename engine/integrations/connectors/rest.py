@@ -31,8 +31,8 @@ import json
 import logging
 import ssl
 import time
-from typing import Any
-from urllib.parse import quote, urlsplit
+from typing import Any, Callable
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 
@@ -238,6 +238,8 @@ class RestRunner:
                                  f"data/secrets/connector_{self.spec.name})", kind="refused")
         if auth.kind in ("bearer", "header"):
             headers[auth.header] = f"{auth.prefix if auth.kind == 'bearer' else ''}{secret}"
+        elif auth.kind == "basic" and not self.config.account and auth.bearer_without_account:
+            headers["Authorization"] = f"Bearer {secret}"
         elif auth.kind == "basic":
             if not self.config.account:
                 raise ConnectorError(f"{self.spec.label}: no account (integrations.connectors.services."
@@ -317,6 +319,73 @@ class RestRunner:
                 continue                                   # one refresh of the OAuth access token, one retry
             return answer
         raise AssertionError("unreachable")
+
+    async def fetch(self, url: str, query: dict | None = None, name: str = "sync") -> Any:
+        """A GET of an address of the service (a page of a listing, a nextLink / deltaLink), parsed like call()."""
+        operation = Operation(name, "a read of the document sync")
+        status, raw, content_type = await self.exchange(operation, url, dict(query or {}), None)
+        return self._answer(operation, status, raw, content_type)
+
+    async def download(self, url: str, query: dict | None, write: Callable[[bytes], None], *,
+                       redirect_hosts: tuple[str, ...] = ()) -> str:
+        """
+        A file's bytes streamed into `write`, which keeps its own size limit (it raises to stop): the credential, the
+        address checks and the one OAuth refresh of exchange(), but not MAX_BYTES. A 3xx to an https address on a
+        host ending in one of `redirect_hosts` (Graph's pre-authenticated download address) is followed once,
+        WITHOUT the credential, through a pinned public client. Returns the content type; ConnectorError otherwise.
+        """
+        operation = Operation("download", "a file of the document sync")
+        cloud = any(same_origin(url, base) for base in self.cloud_bases())
+        for attempt in (0, 1):
+            headers = {"Accept": "*/*", "User-Agent": "CarlEgid", **self.spec.headers}
+            request_query = dict(query or {})
+            await self._authorise(headers, request_query, force=attempt == 1)
+            status, detail, content_type = await self._stream(self._client(cloud), url, request_query, headers, write)
+            if not (status == 401 and attempt == 0 and self.credential.refresh_record() is not None):
+                break
+        if 300 <= status < 400:
+            target = urljoin(url, detail.decode("latin-1"))
+            where = urlsplit(target)
+            if where.scheme != "https" or not any((where.hostname or "").endswith(host) for host in redirect_hosts):
+                raise ConnectorError(f"{self.spec.label} download: HTTP {status}, a redirect to "
+                                     f"{where.scheme}://{where.hostname}, not followed", status=status)
+            options: dict[str, Any] = {"follow_redirects": False, "timeout": self.config.timeout_s}
+            client = (make_client("local", transport=self._transport, **options) if self._transport is not None
+                      else make_client("online", pinned=True, **options))
+            status, detail, content_type = await self._stream(client, target, {}, {"User-Agent": "CarlEgid"}, write)
+        if status >= 300:
+            raise self.failure(operation, status, detail if status >= 400 else b"")
+        return content_type
+
+    async def _stream(self, client: httpx.AsyncClient, url: str, query: dict, headers: dict,
+                      write: Callable[[bytes], None]) -> tuple[int, bytes, str]:
+        """(status, the Location of a 3xx or the start of an error body, content type); a 2xx body goes to write."""
+        try:
+            async with client:
+                request = client.build_request("GET", url, params=query or None, headers=headers)
+                response = await retry_safe(lambda: client.send(request, stream=True), method="GET")
+                try:
+                    content_type = response.headers.get("content-type", "")
+                    if 300 <= response.status_code < 400:
+                        return response.status_code, response.headers.get("location", "").encode("latin-1"), ""
+                    if response.status_code >= 400:
+                        detail = b""
+                        async for chunk in response.aiter_bytes():
+                            detail += chunk
+                            if len(detail) > 4000:
+                                break
+                        return response.status_code, detail, content_type
+                    async for chunk in response.aiter_bytes():
+                        write(chunk)
+                    return response.status_code, b"", content_type
+                finally:
+                    await response.aclose()
+        except (UrlRefused, PermissionError) as exc:
+            raise ConnectorError(f"{self.spec.label}: address refused ({exc})", kind="refused") from None
+        except httpx.HTTPError as exc:
+            where = urlsplit(url)
+            raise ConnectorError(f"{self.spec.label}: {type(exc).__name__} reaching {where.scheme}://{where.netloc}"
+                                 ) from None
 
     def failure(self, operation: Operation, status: int, raw: bytes) -> ConnectorError:
         detail = redact(raw.decode("utf-8", errors="replace"), self._secrets()).strip().replace("\n", " ")[:300]

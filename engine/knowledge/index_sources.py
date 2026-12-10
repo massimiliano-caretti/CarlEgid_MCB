@@ -1,6 +1,6 @@
 """
-Sources of the knowledge index: folders and mailboxes added, listed, updated and removed, the per-file import
-report, the sources due for a sync and the documents' paths (a mixin of KnowledgeIndex).
+Sources of the knowledge index: folders, mailboxes and document connectors added, listed, updated and removed, the
+per-file import report, the sources due for a sync and the documents' paths (a mixin of KnowledgeIndex).
 """
 
 from __future__ import annotations
@@ -18,13 +18,14 @@ from typing import Any
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
 from engine.knowledge.index_model import (
-    INDEX_VERSION, REPORT_INDEXED, REPORT_STATUSES, REPORT_UNSUPPORTED, SOURCE_BROWSING, SOURCE_FOLDER, SOURCE_MAIL,
-    STATUS_WAITING, logger
+    INDEX_VERSION, REPORT_INDEXED, REPORT_STATUSES, REPORT_UNSUPPORTED, SOURCE_BROWSING, SOURCE_CONNECTOR,
+    SOURCE_FOLDER, SOURCE_MAIL, STATUS_WAITING, logger
 )
+from engine.knowledge.index_connectors import ConnectorSourcesMixin
 
 
-class SourcesMixin:
-    """Sources (folders, mailboxes) and their per-file import report."""
+class SourcesMixin(ConnectorSourcesMixin):
+    """Sources (folders, mailboxes, document connectors) and their per-file import report."""
 
     # ------------------------------------------------------------------ #
     # Sources (folders)
@@ -112,6 +113,8 @@ class SourcesMixin:
             source["notice"] = None
         source["kind"] = source.get("kind") or SOURCE_FOLDER
         source["folders"] = self.mail_folders_of(source) if source["kind"] == SOURCE_MAIL else []
+        if source["kind"] == SOURCE_CONNECTOR:
+            source["connector"] = self.connector_of(source)
         source.pop("remote", None)
         source["report"] = self._report_summary(source["id"])
         return source
@@ -173,6 +176,10 @@ class SourcesMixin:
         if source.get("kind") == SOURCE_MAIL and self.mail_dir is not None:
             mirror = Path(source["path"]).resolve()
             if mirror.parent == self.mail_dir.resolve():          # only the mirror CarlEgid created
+                shutil.rmtree(mirror, ignore_errors=True)
+        if source.get("kind") == SOURCE_CONNECTOR and self.connector_dir is not None:
+            mirror = Path(source["path"]).resolve()
+            if mirror.parent == self.connector_dir.resolve():     # only the mirror CarlEgid created
                 shutil.rmtree(mirror, ignore_errors=True)
         if source.get("kind") == SOURCE_BROWSING and self.browsing_dir is not None:
             saved = Path(source["path"]).resolve()

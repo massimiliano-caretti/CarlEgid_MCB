@@ -472,15 +472,12 @@ def _attach_residency(services: EngineServices) -> None:
         if component is not None:
             component.residency = services.residency
     if services.knowledge is not None:
-        # IMAP mailbox sources (engine/knowledge/mail_source.py): mirrors under data/knowledge_mail, account of `email`
         from importlib import import_module
-        from engine.knowledge.mail_source import MailSyncer
+        from engine.app.document_sources import attach_document_sources
         from engine.security.auth.user_groups import collection_gate
 
-        services.knowledge.mail_syncer = MailSyncer(services.settings)
-        services.knowledge.mail_dir = services.settings.paths.data_dir / "knowledge_mail"
-        # Pages asked about through the browser extension, when the user turned the Browsing memory on
-        services.knowledge.browsing_dir = services.settings.paths.data_dir / "knowledge_browsing"
+        # Mailbox, Browsing and document-connector sources (PC-4.5): their syncers and mirror folders
+        attach_document_sources(services.knowledge, services.settings)
         # The groups' limit on the collections other accounts share (FEAT-19): listed and searched only when allowed
         services.knowledge.collection_gate = collection_gate(services)
         services.knowledge.reranker_llama = lambda: import_module("engine.knowledge.reranker_server").llama_config(

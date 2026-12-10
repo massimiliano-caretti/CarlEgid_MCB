@@ -11,6 +11,7 @@ import { clear, el, icon } from "../utils/dom.js";
 import { formatTime } from "../utils/dates.js";
 import { ICONS } from "../utils/icons.js";
 import { openDialog } from "./dialog.js";
+import { connectorSourceName, openConnectorDialog } from "./documents_connectors.js";
 import { openFileInspector, renderQueryTest } from "./documents_inspector.js";
 import { showToast } from "./toast.js";
 
@@ -353,7 +354,10 @@ export class DocumentsPanel {
     if (owner) {
       footer.append(el("div.form-row", { style: "flex:1" }, [el("label.form-field", {}, [path])]), add,
         el("button.button", { text: t("Add mailbox"), title: t("Index folders of your mailbox (the account of the email settings)"),
-          onclick: () => this.openMailDialog(null, refresh) }));
+          onclick: () => this.openMailDialog(null, refresh) }),
+        el("button.button", { text: t("Add cloud documents"),
+          title: t("OneDrive, SharePoint, Google Drive or Confluence, copied here and kept in sync"),
+          onclick: () => openConnectorDialog(this.client, refresh) }));
     }
     else footer.append(el("span.muted", { text: t("Folders of the computer are added by the owner of CarlEgid.") }));
 
@@ -403,7 +407,8 @@ export class DocumentsPanel {
           el("div.memory-item-header", {}, [
             status === "indexing" ? el("span.spinner") : null,
             el("span.memory-item-name", { text: source.kind === "mail" ? t("Mailbox: {folders}", { folders: (source.folders || []).join(", ") })
-              : source.kind === "browsing" ? t("Browsing: the pages you asked about from the browser") : source.path }),
+              : source.kind === "browsing" ? t("Browsing: the pages you asked about from the browser")
+                : source.kind === "connector" ? connectorSourceName(source) : source.path }),
             el("span.memory-type", { text: t(status) }),
             el("div.memory-item-actions", {}, [
               syncControls(source),

@@ -48,6 +48,9 @@ NOMIC_QUERY_PREFIX = "search_query: "
 SOURCE_FOLDER, SOURCE_MAIL = "folder", "mail"     # knowledge_sources.kind
 # The pages asked about through the browser extension (opt-in, engine/integrations/browsing_memory.py)
 SOURCE_BROWSING = "browsing"
+# A document connector mirrored into the data directory (OneDrive, SharePoint, Google Drive, Confluence: PC-4.5,
+# engine/knowledge/connector_source.py)
+SOURCE_CONNECTOR = "connector"
 STATUS_WAITING = mark("waiting")
 STATUS_INDEXING = mark("indexing")
 STATUS_READY = mark("ready")

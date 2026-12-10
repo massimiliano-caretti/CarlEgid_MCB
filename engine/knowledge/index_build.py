@@ -25,8 +25,8 @@ from engine.tools.files.files import is_sensitive_in_folder
 from engine.knowledge.index_model import (
     Candidates, EMBED_BATCH, INDEX_VERSION, MAX_FILES_PER_SOURCE, MAX_FILE_BYTES, ProgressCallback, REDACTION_BATCH,
     REDACTION_META_KEY, REPORT_SKIPPED_SENSITIVE, REPORT_TOO_LARGE, REPORT_UNSUPPORTED, SKIPPED_DIRECTORIES,
-    SOURCE_MAIL, STATUS_INDEXING, STATUS_READY, _redacted_rows, _to_blob, classify_import_error, file_hash,
-    import_status, logger
+    SOURCE_CONNECTOR, SOURCE_MAIL, STATUS_INDEXING, STATUS_READY, _redacted_rows, _to_blob, classify_import_error,
+    file_hash, import_status, logger
 )
 
 
@@ -111,6 +111,8 @@ class IndexingMixin:
             if not source:
                 return {}
             folder = Path(source["path"])
+            if source.get("kind") == SOURCE_CONNECTOR:
+                self._ensure_mirror(source)            # a mirror deleted by hand is filled again by the sync
             if not await asyncio.to_thread(folder.is_dir):
                 # Unmounted drive, network share offline, folder renamed: an empty walk would drop every indexed file
                 # of the source (and re-embed them all when it comes back). The index stays as it is, with a notice.
@@ -123,7 +125,10 @@ class IndexingMixin:
                         "updated": 0, "removed": 0, "skipped_sensitive": 0, "missing": True,
                         "report": self._report_summary(source_id)}
             self._set_status(source_id, STATUS_INDEXING)
-            mail_notice = await self._sync_mail(source) if source.get("kind") == SOURCE_MAIL else None
+            # Remote sources first bring their mirror up to date (a failure: a notice, the index kept as it is)
+            kind = source.get("kind")
+            mail_notice = (await self._sync_mail(source) if kind == SOURCE_MAIL
+                           else await self._sync_connector(source) if kind == SOURCE_CONNECTOR else None)
             # Sensitive files are not candidates: already indexed ones are removed below like deleted files
             candidates = await asyncio.to_thread(self._candidate_files, folder)
             files = candidates.files

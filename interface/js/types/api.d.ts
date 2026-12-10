@@ -1845,6 +1845,17 @@ export type ConnectorSignedIn = {
   [key: string]: any;
 };
 
+export type ConnectorSourceBody = {
+  collection_id?: string | null;
+  folder?: string;
+  label?: string;
+  location?: string;
+  refresh_hours?: number | null;
+  service: string;
+  site?: string;
+  [key: string]: any;
+};
+
 export type Connectors = {
   archived_mcp: Array<ArchivedMcp>;
   connectors: Array<ConnectorRow>;
@@ -2220,6 +2231,17 @@ export type DocumentInspection = {
   path: string;
   report: Record<string, any> | null;
   source_id: string;
+  [key: string]: any;
+};
+
+export type DocumentLocations = {
+  locations: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** The document connectors a source can mirror, with their connector's state (GET /api/knowledge/connectors). */
+export type DocumentServices = {
+  services: Array<Record<string, any>>;
   [key: string]: any;
 };
 
@@ -3052,6 +3074,7 @@ export type KnowledgeProposed = {
 /** A source as the panel shows it (engine/knowledge/index_sources.py _public_source). */
 export type KnowledgeSource = {
   chunk_count: number;
+  connector?: Record<string, any> | null;
   created_at: string;
   file_count: number;
   folders: Array<string>;
@@ -3068,6 +3091,7 @@ export type KnowledgeSource = {
 export type KnowledgeSourceListItem = {
   chunk_count: number;
   collection_ids: Array<string>;
+  connector?: Record<string, any> | null;
   created_at: string;
   file_count: number;
   folders: Array<string>;

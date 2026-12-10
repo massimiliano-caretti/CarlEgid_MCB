@@ -7882,6 +7882,61 @@
     "title": "ConnectorSignedIn",
     "type": "object"
    },
+   "ConnectorSourceBody": {
+    "properties": {
+     "collection_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Collection Id"
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "title": "Label",
+      "type": "string"
+     },
+     "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+     },
+     "refresh_hours": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Refresh Hours"
+     },
+     "service": {
+      "title": "Service",
+      "type": "string"
+     },
+     "site": {
+      "default": "",
+      "title": "Site",
+      "type": "string"
+     }
+    },
+    "required": [
+     "service"
+    ],
+    "title": "ConnectorSourceBody",
+    "type": "object"
+   },
    "Connectors": {
     "additionalProperties": true,
     "properties": {
@@ -9689,6 +9744,45 @@
      "limit"
     ],
     "title": "DocumentInspection",
+    "type": "object"
+   },
+   "DocumentLocations": {
+    "additionalProperties": true,
+    "properties": {
+     "locations": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "title": "Locations",
+      "type": "array"
+     }
+    },
+    "required": [
+     "locations"
+    ],
+    "title": "DocumentLocations",
+    "type": "object"
+   },
+   "DocumentServices": {
+    "additionalProperties": true,
+    "description": "The document connectors a source can mirror, with their connector's state (GET /api/knowledge/connectors).",
+    "properties": {
+     "services": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Services",
+      "type": "array"
+     }
+    },
+    "required": [
+     "services"
+    ],
+    "title": "DocumentServices",
     "type": "object"
    },
    "DownloadCheck": {
@@ -13073,6 +13167,20 @@
       "title": "Chunk Count",
       "type": "integer"
      },
+     "connector": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connector"
+     },
      "created_at": {
       "title": "Created At",
       "type": "string"
@@ -13155,6 +13263,20 @@
       },
       "title": "Collection Ids",
       "type": "array"
+     },
+     "connector": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connector"
      },
      "created_at": {
       "title": "Created At",
@@ -48820,6 +48942,142 @@
      }
     },
     "summary": "Set Collection Sources",
+    "tags": [
+     "documents"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/knowledge/connector": {
+   "post": {
+    "description": "A folder, library or space of a document connector as a source: mirrored locally, indexed, kept in sync.",
+    "operationId": "add_connector_source_api_knowledge_connector_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConnectorSourceBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KnowledgeSource"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Add Connector Source",
+    "tags": [
+     "documents"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/knowledge/connectors": {
+   "get": {
+    "description": "OneDrive, SharePoint, Google Drive, Confluence with their connector's state (no request to any service).",
+    "operationId": "document_services_api_knowledge_connectors_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentServices"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Document Services",
+    "tags": [
+     "documents"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/knowledge/connectors/{service}/locations": {
+   "get": {
+    "description": "What can be mirrored: the folders, a site's document libraries or the spaces (asks the service).",
+    "operationId": "document_locations_api_knowledge_connectors__service__locations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "service",
+      "required": true,
+      "schema": {
+       "title": "Service",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "site",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Site",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentLocations"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Document Locations",
     "tags": [
      "documents"
     ]

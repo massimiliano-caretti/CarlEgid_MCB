@@ -148,6 +148,12 @@ class KnowledgeSettings:
     whole_small_document_chars: int = 6000   # FEAT-6: a collection's "whole small documents": a document up to this long goes
     whole_documents_total_chars: int = 24000  # whole into the automatic document context, all of them together at most this
     grounding_regenerate: bool = False       # unsupported sentences found: one more call rewrites the answer (delivered after it)
+    # Document connectors synced into the index (PC-4.5, engine/knowledge/connector_source.py): a remote file larger
+    # than this is not copied (the indexer's own limit is 15 MB); one sync downloads at most this much (the rest at
+    # the next one); at most this many items of one source are mirrored
+    connector_max_file_mb: float = 15
+    connector_max_sync_mb: float = 500
+    connector_max_items: int = 5000
 
 
 @dataclass

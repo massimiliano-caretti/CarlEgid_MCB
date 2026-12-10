@@ -1,6 +1,7 @@
 """
-CN-1 documents and knowledge: Google Workspace, Microsoft 365 (Graph), Nextcloud, Dropbox, Box, Paperless-ngx,
-Joplin, Obsidian.
+CN-1 documents and knowledge: Google Workspace, Microsoft 365 (Graph), SharePoint (Graph), Confluence, Nextcloud,
+Dropbox, Box, Paperless-ngx, Joplin, Obsidian. Google Drive, OneDrive, SharePoint and Confluence can also be synced
+into the document index (PC-4.5, doc_sync.py).
 
 Every operation follows the service's official REST reference (the `docs` of each entry, read 2026-10-29). Reads
 first; the few writes (a draft e-mail, never a sent one; an event; a note; cell values) are offered only with the
@@ -186,6 +187,60 @@ MICROSOFT = ConnectorSpec(
                   query=("limit=$top",)),
     ))
 
+MICROSOFT_LOGIN = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/"
+DRIVE_ID = text("The document library (drive) id, as site_drives gives it")
+SHAREPOINT = ConnectorSpec(
+    name="sharepoint", label="SharePoint", group=DOCUMENTS,
+    summary="the document libraries of the owner's SharePoint sites (Microsoft Graph), also synced into the "
+            "document index from the Documents panel",
+    docs="https://learn.microsoft.com/graph/api/resources/sharepoint (v1.0: sites, drives, driveItem, delta)",
+    base_url=GRAPH,
+    auth=Auth(oauth_token_url=MICROSOFT_LOGIN + "token", oauth_authorize_url=MICROSOFT_LOGIN + "authorize",
+              oauth_scope="offline_access Sites.Read.All Files.Read.All"),
+    secret_hint='OAuth refresh record {"client_id", "client_secret" (empty for a public client), "refresh_token"}; '
+                "options.tenant = the directory id (default common)",
+    scopes="offline_access Sites.Read.All Files.Read.All",
+    operations=(
+        Operation("sites_search", "Find SharePoint sites by name", path="/sites", args={"q": text("Words to find")},
+                  required=("q",), query=("q=search",)),
+        Operation("site", "One site's details (id: host,site-guid,web-guid)", path="/sites/{site_id}",
+                  args={"site_id": text("The site id")}, required=("site_id",)),
+        Operation("site_drives", "A site's document libraries", path="/sites/{site_id}/drives",
+                  args={"site_id": text("The site id")}, required=("site_id",)),
+        Operation("library_items", "A library's root items", path="/drives/{drive_id}/root/children",
+                  args={"drive_id": DRIVE_ID, "limit": LIMIT}, required=("drive_id",), query=("limit=$top",),
+                  free_path=("drive_id",)),
+        Operation("folder_items", "A folder's items in a library", path="/drives/{drive_id}/root:/{path}:/children",
+                  args={"drive_id": DRIVE_ID, "path": text("Folder path, e.g. Reports/2026"), "limit": LIMIT},
+                  required=("drive_id", "path"), query=("limit=$top",), raw_path=("path",), free_path=("drive_id",)),
+        Operation("library_search", "Find files in a library", path="/drives/{drive_id}/root/search(q='{q}')",
+                  args={"drive_id": DRIVE_ID, "q": text("Words to find"), "limit": LIMIT},
+                  required=("drive_id", "q"), query=("limit=$top",), free_path=("drive_id",)),
+    ))
+
+CONFLUENCE = ConnectorSpec(
+    name="confluence", label="Confluence", group=DOCUMENTS,
+    summary="the spaces and pages of the owner's Confluence (Cloud or Data Center), also synced into the document "
+            "index from the Documents panel",
+    docs="https://developer.atlassian.com/cloud/confluence/rest/v1/ and https://docs.atlassian.com/"
+         "ConfluenceServer/rest/latest/ (content, space, search with CQL)",
+    default_url="https://your-site.atlassian.net/wiki", auth=Auth(kind="basic", bearer_without_account=True),
+    secret_hint="an API token (Cloud, with account = your Atlassian e-mail) or a personal access token "
+                "(Data Center, account left empty)",
+    account_hint="the Atlassian account e-mail (Cloud); empty with a Data Center personal access token",
+    operations=(
+        Operation("spaces", "The spaces", path="/rest/api/space", args={"limit": LIMIT}, query=("limit",)),
+        Operation("search", "Find pages with CQL (text ~ \"words\" and space = KEY)", path="/rest/api/content/search",
+                  args={"cql": text("A CQL query"), "limit": LIMIT}, required=("cql",), query=("cql", "limit")),
+        Operation("space_pages", "A space's pages (titles and versions)", path="/rest/api/content",
+                  args={"space_key": text("The space key"), "limit": LIMIT, "start": number("Offset", minimum=0)},
+                  required=("space_key",), query=("space_key=spaceKey", "limit", "start"),
+                  fixed_query={"type": "page", "expand": "version"}),
+        Operation("page", "One page with its content (storage format)", path="/rest/api/content/{page_id}",
+                  args={"page_id": text("The page id")}, required=("page_id",),
+                  fixed_query={"expand": "body.storage,version,space"}),
+    ))
+
 NEXTCLOUD = ConnectorSpec(
     name="nextcloud", label="Nextcloud", group=DOCUMENTS,
     summary="files and notes of the owner's Nextcloud (calendars stay with the CalDAV calendar)",
@@ -325,4 +380,4 @@ OBSIDIAN = ConnectorSpec(
                   required=("path", "content"), runner=LOCAL, write=True),
     ))
 
-DOCUMENT_SPECS = (GOOGLE, MICROSOFT, NEXTCLOUD, DROPBOX, BOX, PAPERLESS, JOPLIN, OBSIDIAN)
+DOCUMENT_SPECS = (GOOGLE, MICROSOFT, SHAREPOINT, CONFLUENCE, NEXTCLOUD, DROPBOX, BOX, PAPERLESS, JOPLIN, OBSIDIAN)

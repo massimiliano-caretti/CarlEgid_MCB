@@ -197,7 +197,7 @@ STORES: tuple[Store, ...] = (
     *_stores(EXCLUDE, "large user files and media, kept where they are (copy the folder itself)", "files",
              "workspace", "recordings", "trash", "team_channels"),
     *_stores(EXCLUDE, "downloaded models and reference data (downloaded again)", "models", "history", "steering",
-             "secaudit", "biology", "knowledge_mail"),
+             "secaudit", "biology", "knowledge_mail", "knowledge_connectors"),
 )
 
 BY_NAME: dict[str, Store] = {store.name: store for store in STORES}

@@ -121,7 +121,8 @@ def option_problem(spec, config: ServiceConfig) -> str:
     templates = [spec.base_url, *(op.base for op in spec.operations)]
     needed = {name for template in templates for name in re.findall(r"\{(\w+)\}", template)} - {"url"}
     missing = sorted(name for name in needed if name not in options)
-    if spec.auth.kind == "basic" and not spec.auth.optional and not config.account:
+    account_needed = spec.auth.kind == "basic" and not (spec.auth.optional or spec.auth.bearer_without_account)
+    if account_needed and not config.account:
         missing.insert(0, "account")
     if missing:
         return "no " + ", ".join(name if name == "account" else f"options.{name}" for name in missing) + " configured"

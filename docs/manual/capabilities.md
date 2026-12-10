@@ -55,6 +55,14 @@ default: `knowledge.granite_docling: true` with the optional `carlegid_media` en
 ([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). On the GPU it never starts while a ComfyUI
 generation or a fine-tuning run holds it (the CPU then), and a generation stops it first. Code: `engine/knowledge/`.
 
+Besides folders, a source can be a mailbox (Add mailbox: the chosen IMAP folders, read-only) or **cloud documents**
+(Add cloud documents): a OneDrive or Google Drive folder, a SharePoint document library or a Confluence space,
+copied into `data/knowledge_connectors/<id>/` and kept in sync at the interval chosen in the dialog (only the new and
+changed files are downloaded, deleted ones leave the index). It uses the connector of that service, which must be on
+with its sign-in or token (Settings > Connectors, [CONNECTORS](../CONNECTORS.md#synced-into-the-document-index-pc-45));
+the limits are `knowledge.connector_max_file_mb` (15), `connector_max_sync_mb` (500) and `connector_max_items` (5000).
+When a sync fails (a revoked sign-in, the service offline) the source keeps its index and says why.
+
 The top candidates of a search are reordered by a cross-encoder reranker when one is on this computer (never
 downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
 

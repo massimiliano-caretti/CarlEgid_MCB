@@ -282,3 +282,50 @@
 .documents-technical > summary { cursor: pointer; color: var(--text-muted); font-size: 13px; padding: 4px 0; }
 .documents-technical > summary:hover { color: var(--text); }
 .documents-technical[open] > summary { margin-bottom: 6px; }
+
+/* Cloud documents (Documents > Add cloud documents, PC-4.5): three steps read as one sentence, the services as cards
+   that say at a glance whether their connector is ready, the summary of what will happen before the button */
+.cloud-steps { display: flex; gap: 6px; list-style: none; margin: 4px 0 12px; padding: 0; counter-reset: cloud-step; }
+.cloud-steps li { counter-increment: cloud-step; flex: 1; display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-hover); color: var(--text-muted);
+  font-size: 13px; transition: background .25s ease, color .25s ease; }
+.cloud-steps li::before { content: counter(cloud-step); display: inline-grid; place-items: center; width: 20px;
+  height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 12px; font-weight: 600; }
+.cloud-steps li.current { background: var(--accent-soft); color: var(--text); }
+.cloud-steps li.done { color: var(--success); }
+.cloud-steps li.done::before { content: "\2713"; background: var(--success); border-color: var(--success);
+  color: var(--bg-app); }
+.cloud-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+  margin-bottom: 14px; }
+.cloud-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px;
+  text-align: left; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elevated);
+  color: var(--text); cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.cloud-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.cloud-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cloud-card.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-sm); }
+.cloud-card.not-ready { opacity: .78; }
+.cloud-card.not-ready .cloud-mark { filter: grayscale(.7); }
+.cloud-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  font-weight: 700; font-size: 13px; letter-spacing: .5px; color: #fff; }
+.cloud-mark.od { background: linear-gradient(135deg, #2b7cd3, #1650a3); }
+.cloud-mark.sp { background: linear-gradient(135deg, #1f9e96, #0b6a64); }
+.cloud-mark.gd { background: linear-gradient(135deg, #2f9a4a 0%, #b58600 55%, #2f6fd8 100%); }
+.cloud-mark.cf { background: linear-gradient(135deg, #2f6fd8, #0b3f8f); }
+.cloud-card-name { font-weight: 600; }
+.cloud-card-state { font-size: 12px; color: var(--text-muted); }
+.cloud-card-state.ready { color: var(--success); }
+.cloud-card-state.ready::before { content: "\25CF  "; }
+.cloud-where { animation: cloud-in .22s ease; }
+.cloud-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; max-height: 180px; overflow: auto; }
+.cloud-option { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--border-soft); background: var(--bg-input); font-size: 13px; cursor: pointer; }
+.cloud-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.cloud-every { max-width: 240px; }
+.cloud-summary { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); border-radius: 6px;
+  background: var(--accent-soft); color: var(--text); }
+.cloud-summary:empty { display: none; }
+@keyframes cloud-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cloud-card, .cloud-steps li, .cloud-where { transition: none; animation: none; }
+  .cloud-card:hover { transform: none; }
+}

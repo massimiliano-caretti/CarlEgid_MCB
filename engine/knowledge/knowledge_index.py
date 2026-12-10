@@ -41,7 +41,8 @@ from engine.knowledge.index_model import (  # noqa: F401 - re-exported: the inde
     NOMIC_DOCUMENT_PREFIX, NOMIC_QUERY_PREFIX, ProgressCallback, REDACTION_BATCH, REDACTION_META_KEY,
     REPORT_CORRUPT, REPORT_EMPTY, REPORT_FAILED, REPORT_INDEXED, REPORT_NEEDS_OCR, REPORT_PARTIAL, REPORT_PASSWORD,
     REPORT_SKIPPED_SENSITIVE, REPORT_STATUSES, REPORT_TOO_LARGE, REPORT_UNSUPPORTED, SKIPPED_DIRECTORIES,
-    SOURCE_BROWSING, SOURCE_FOLDER, SOURCE_MAIL, SPARSE_CANDIDATES, STATUS_INDEXING, STATUS_READY, STATUS_WAITING,
+    SOURCE_BROWSING, SOURCE_CONNECTOR, SOURCE_FOLDER, SOURCE_MAIL, SPARSE_CANDIDATES, STATUS_INDEXING, STATUS_READY,
+    STATUS_WAITING,
     SearchHit, _redacted_rows, _to_blob, classify_import_error, file_hash, import_status, passes_filters
 )
 from engine.knowledge.index_search import SearchMixin
@@ -60,8 +61,8 @@ ADDED_COLUMNS = {
     "knowledge_sources": [("notice", "TEXT"),      # JSON {"text","key","params"}: e.g. OCR not installed
                           ("sync_enabled", "INTEGER NOT NULL DEFAULT 1"),   # refreshed by the periodic job
                           ("refresh_hours", "REAL"),                       # NULL = the global interval
-                          ("kind", "TEXT"),                                # NULL / "folder" | "mail" (IMAP mirror)
-                          ("remote", "TEXT")],                             # mail: JSON {"folders": [...]}
+                          ("kind", "TEXT"),           # NULL / "folder" | "mail" (IMAP mirror) | "browsing" | "connector"
+                          ("remote", "TEXT")],        # mail: JSON {"folders": [...]}; connector: {"service", "location"...}
 }
 # Columns of the tables created by step 1 (below): added after their CREATE, for databases that already had them
 ADDED_LATER = {"knowledge_collections": [("description", "TEXT"), ("instructions", "TEXT"), ("model", "TEXT")]}
@@ -129,6 +130,10 @@ class KnowledgeIndex(SourcesMixin, CollectionsMixin, IndexingMixin, SearchMixin)
         self.mail_syncer = None                    # engine/knowledge/mail_source.MailSyncer (wired by services)
         self.mail_dir: Path | None = None          # where the mirrors of the mailbox sources live (data/knowledge_mail)
         self.browsing_dir: Path | None = None      # where the saved pages of the Browsing sources live (data/knowledge_browsing)
+        # Document connectors (PC-4.5): engine/integrations/connectors/doc_sync.ConnectorSyncer and its mirrors
+        # (data/knowledge_connectors), wired by engine/app/document_sources.py
+        self.connector_syncer = None
+        self.connector_dir: Path | None = None
         self._matrix_cache: dict[str | None, tuple[np.ndarray, list[str], np.ndarray]] = {}
         self._positions: dict[str | None, tuple[list[str], dict[str, int]]] = {}   # user -> (ids, chunk id -> row)
         self._locks: dict[str, asyncio.Lock] = {}

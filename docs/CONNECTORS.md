@@ -158,7 +158,7 @@ or changes a connector). Each connector's dialog sets:
 - **the secret**: shown only as its source (saved / environment variable / none). The field sets or replaces it:
   the engine writes `data/secrets/connector_<name>` with mode 600 and never sends it back (answers, validation
   errors: `engine/api/errors.py` hides the value of a secret field). A set `CARLEGID_CONNECTOR_<NAME>` still wins.
-- **sign-in** (Google, Microsoft 365, Dropbox, Box; Salesforce through a connected app): the owner creates the
+- **sign-in** (Google, Microsoft 365, SharePoint, Dropbox, Box; Salesforce through a connected app): the owner creates the
   OAuth client at the provider, registers CarlEgid's interface address (`http://localhost:<interface port>/`, the
   panel shows it) as redirect URI and types the client id (and the client secret when the provider needs one).
   The flow is `McpOAuthManager.start_direct` (`engine/integrations/mcp_oauth.py`): authorization code with PKCE
@@ -190,11 +190,45 @@ nothing reached the service; allowed once: one POST), trusted reads without a di
 CarlEgid's own `/openapi.json` (708 KB, 493 operations) is refused by address (the guard) and parsed in 48 ms when
 pasted.
 
+## Synced into the document index (PC-4.5)
+
+Four document services can also be mirrored into the knowledge index and kept in sync: Documents > **Add cloud
+documents** (`interface/js/components/documents_connectors.js`; `GET /api/knowledge/connectors`,
+`GET /api/knowledge/connectors/{service}/locations`, `POST /api/knowledge/connector`, owner only).
+
+| Service | Connector (its secret, its sign-in) | What is mirrored | How a sync finds the changes |
+|---|---|---|---|
+| OneDrive | `microsoft365` (Files.Read) | a folder path, or the whole drive | whole drive: Graph `/me/drive/root/delta`, the deltaLink kept as the cursor (an expired one, HTTP 410, lists the drive again); a folder: its children walked, compared with the mirror |
+| SharePoint | `sharepoint` (Sites.Read.All Files.Read.All) | a document library of a site (picked from `/sites/{site}/drives`), optionally one folder | as OneDrive, on `/drives/{id}` |
+| Google Drive | `google` (drive.readonly) | a folder and its sub-folders, or My Drive | the folder listed (`files.list`) and compared with the mirror by `version`; Docs / Sheets / Slides / Drawings exported to .docx / .xlsx / .pptx / .pdf, forms and other Google types skipped |
+| Confluence | `confluence` (API token with `account` = the Atlassian e-mail on Cloud, or a Data Center personal access token with no account) | the current pages of a space | the pages listed (REST v1 `/rest/api/content`), compared by version number; each page written as an HTML document (title, author, date, the storage-format body) |
+
+- **Nothing is contacted** unless the connector is on and usable (the same `enabled`, address and options as its
+  tool); the dialog shows each service's state and sends the owner to Settings > Connectors when it is not ready.
+  The credential, the address checks, the OAuth refresh and the 401 retry are the connector's own
+  (`connectors/rest.py`: `fetch` for listings, `download` streaming a file); Graph's pre-authenticated download
+  address (`*.sharepoint.com`, `*.1drv.com`...) is the only redirect followed, over https and without the
+  credential. A user who blocked the Internet with the WEB button gets no sync of an online service, and a sync
+  lights the WEB icon while it runs.
+- **The mirror** (`engine/knowledge/connector_source.py`): `data/knowledge_connectors/<source id>/`, flat file names
+  (the item's name cleaned of every separator plus a hash of its id: nothing is ever written outside the folder),
+  a small state file (`.carlegid_sync.json`: the cursor, item id -> file and version). New and changed items are
+  downloaded, the copies of the items that disappeared are deleted, and so is any file the state does not name.
+  Limits (`knowledge:`): `connector_max_file_mb` (15: a larger file is not copied and the notice names it),
+  `connector_max_sync_mb` (500: the rest at the next update), `connector_max_items` (5000 per source). The delta
+  cursor moves only when every change was applied.
+- **Schedule**: the source's own interval (`refresh_hours`, chosen in the dialog) through the hourly "Document index
+  refresh" job, like every folder. A sync that fails (credential refused, service offline) leaves the mirror and
+  the index as they were and shows why on the source; it never stops the job.
+- **Tests**: `tests/unit/integrations/connectors/test_doc_sync.py` and `tests/unit/knowledge/test_connector_sources.py`
+  against the local fake servers of `tests/support/fake_document_services.py` (Graph with delta and the download
+  host, Drive with its token endpoint and exports, Confluence); no account was used.
+
 ## Catalogue
 
 | Group | Native (written, tested offline) | Planned |
 |---|---|---|
-| CN-1 documents | Google Workspace (Drive, Docs, Sheets, Slides, Gmail, Calendar, Contacts), Microsoft 365 (Graph: OneDrive, Outlook mail, calendar, contacts), Nextcloud (WebDAV files, unified search, Notes; calendars stay with CalDAV), Dropbox, Box, Paperless-ngx, Joplin, Obsidian (local vault) | |
+| CN-1 documents | Google Workspace (Drive, Docs, Sheets, Slides, Gmail, Calendar, Contacts), Microsoft 365 (Graph: OneDrive, Outlook mail, calendar, contacts), SharePoint (Graph: sites, document libraries), Confluence (Cloud or Data Center: spaces, CQL search, pages), Nextcloud (WebDAV files, unified search, Notes; calendars stay with CalDAV), Dropbox, Box, Paperless-ngx, Joplin, Obsidian (local vault) | |
 | CN-2 work | Todoist (API v1), Asana, Trello, ClickUp, Airtable, Baserow | |
 | CN-3 dev / infra | Docker, Podman (Engine API on the socket, not the task sandbox), Kubernetes, Proxmox VE, Grafana, Prometheus, Loki, Jenkins, SSH / SFTP (asyncssh: upload, mkdir, remove; allow-listed commands), NAS / SMB (smbprotocol: upload, mkdir, remove); S3 and S3-compatible stores, AWS, Azure, Google Cloud (read-only, signed HTTP, no SDK: see "Cloud") | |
 | CN-4 databases | Qdrant, Elasticsearch, OpenSearch (REST), DuckDB, Redis, MySQL / MariaDB, MongoDB (their drivers, imported when called) | |
@@ -250,3 +284,7 @@ Each connector's first live call on a real account: one read and, with `writes: 
     knowledge mailbox sync; a refresh after an hour (the access token's lifetime); revoke the consent and check that
     the doctor shows "sign in again". Gmail with `oauth_provider: google` (a Desktop client, scope
     https://mail.google.com/) once the same way.
+19. The document sync (PC-4.5) with real accounts: a OneDrive folder and the whole drive (a delta after a change and
+    a deletion; the download address), a SharePoint site's library (site address, library list, a folder), a Google
+    Drive folder with a Doc, a Sheet and a large PDF, a Confluence Cloud space (API token + e-mail) and a Data
+    Center space (personal access token); then a revoked sign-in shown on the source.
