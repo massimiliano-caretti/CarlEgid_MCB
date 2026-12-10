@@ -588,6 +588,21 @@ their duties: [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md), sectio
 The code of this repository, except the third-party files listed above, is released under the [MIT License](LICENSE),
 Copyright (c) 2026 Massimiliano Caretti.
 
+## Responsible use
+
+In short, and not legal advice:
+
+- **As is.** CarlEgid is free software, distributed as is under the MIT License. Whoever runs a copy is responsible for
+  how it is used.
+- **Other people on your copy.** If you let other people use your copy (accounts, invites, the LAN, chat channels), you
+  are the data controller of their data under the GDPR: give them a privacy notice, handle their requests about their
+  data, decide how long you keep it, and follow the age rule (in Italy, law 132/2025: under 14 only with a parent's
+  consent).
+- **Real people.** Cloning a voice, enrolling a voiceprint or animating a photo of someone real needs their
+  consent. Spreading deepfakes is a crime in Italy (art. 612-quater of the criminal code).
+- **Model licenses.** Each model's license is accepted by whoever downloads it; the Model Hub shows it before the
+  download.
+
 ## Disclaimers
 
 **No warranty.** CarlEgid is experimental software, provided "as is", without warranty of any kind, as the MIT License

@@ -194,6 +194,12 @@ None of this applies while each user installs the packages from PyPI on their ow
 this repository work): nothing is distributed by the project. The Docker files under `scripts/install/docker/` build
 the image locally; publishing such an image would make the publisher a distributor with the duties above.
 
+**Rule of this project: no bundle is distributed.** No Docker image, offline installer or packed environment of
+CarlEgid may be published, because piper-tts (GPL-3.0+) and icalendar-searcher (AGPL-3.0+, via caldav) would bring
+their copyleft duties with it. CarlEgid is distributed as source (MIT); the dependencies are installed from PyPI by
+the user. The sub-packages (the VS Code extension, the Python client and its alias, the browser extension, the
+JetBrains plugin) each carry the same MIT `LICENSE`.
+
 ## 6. Trademarks
 
 Names such as Ollama, ComfyUI, Hugging Face, Qwen, Llama, Gemma, FLUX, Stable Diffusion, Whisper, Piper, Kokoro,
