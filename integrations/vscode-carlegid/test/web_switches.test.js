@@ -12,7 +12,20 @@ const { webState, webSwitches } = require("../src/web_switches");
 test("the owner's view: WEB in use, Agents-W allowed and idle", () => {
   const state = webState({ recent: true, what: ["web_search"], blocked: false, mcp_enabled: true, mcp: { recent: false } });
   assert.deepEqual(state, { web: { shown: true, on: true, blocked: false, what: ["web_search"] },
-    mcp: { shown: true, enabled: true, lit: false, what: [] } });
+    mcp: { shown: true, enabled: true, lit: false, what: [], inUse: 0 } });
+});
+
+test("Agents-W's number: the web agents IN USE, read only while it is green; none while none works", async () => {
+  const agents = { agents: [{ id: "search", state: "in_use" }, { id: "registry", state: "idle" }] };
+  const lit = fakePanel({ "GET /api/system/network": { blocked: false, mcp_enabled: true, mcp: { recent: true } },
+    "GET /api/system/mcp-web": agents });
+  await webSwitches(lit.panel, {});
+  assert.deepEqual([lit.posted[0].mcp.lit, lit.posted[0].mcp.inUse], [true, 1]);
+  const idle = fakePanel({ "GET /api/system/network": { blocked: false, mcp_enabled: true, mcp: { recent: false } },
+    "GET /api/system/mcp-web": agents });
+  await webSwitches(idle.panel, {});
+  assert.equal(idle.posted[0].mcp.inUse, 0);
+  assert.ok(!idle.calls.some((call) => call[1] === "/api/system/mcp-web"));      // an idle box costs no request
 });
 
 test("blocked: WEB red and not green; Agents-W off is never lit", () => {

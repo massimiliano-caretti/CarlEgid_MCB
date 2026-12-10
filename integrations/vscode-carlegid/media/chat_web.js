@@ -1,7 +1,8 @@
 // The WEB and Agents-W buttons of the box (the owner, 2026-12-09), as the browser's (interface/js/components/
 // web_activity.js): the extension reads and switches them (src/web_switches.js, {type: "webSwitches"}); the answer is
 // "webState". WEB: green while CarlEgid uses the Internet, red when blocked for this user, a click blocks / unblocks.
-// Agents-W: grey while allowed, green while in use, red when off, a click switches it. Hidden until the engine answers.
+// Agents-W: grey while allowed, green while in use, red when off, a click switches it; its number counts the web agents
+// in use now and is not shown while none works (the owner, 2026-12-10). Hidden until the engine answers.
 // Part of the chat script (lib/webview_scripts.js CHAT_SCRIPTS): it uses el, t, vscode of chat_base.js.
 
 const WEB_POLL_MS = 2000;
@@ -22,7 +23,9 @@ function webSwitchesNodes() {
   mcp.id = "mcpSwitch";
   mcp.type = "button";
   mcp.hidden = true;
-  mcp.append(el("span", "web-dot"), el("span", "web-switch-text", t("Agents-W")));
+  const count = el("span", "web-count");
+  count.hidden = true;
+  mcp.append(el("span", "web-dot"), el("span", "web-switch-text", t("Agents-W")), count);
   mcp.addEventListener("click", () => askWeb("mcp", !webView.mcp.enabled));
   if (!webPoller) {
     const ask = () => { if (!document.hidden && !webBusy) vscode.postMessage({ type: "webSwitches" }); };
@@ -75,6 +78,12 @@ function setWebState(data) {
   if (mcp) {
     mcp.hidden = !webView.mcp.shown;
     mcp.classList.toggle("on", Boolean(webView.mcp.lit));
+    const busy = webView.mcp.lit ? Number(webView.mcp.inUse) || 0 : 0;   // no number while no web agent works
+    const count = mcp.querySelector(".web-count");
+    if (count) {
+      count.textContent = busy > 0 ? String(busy) : "";
+      count.hidden = busy === 0;
+    }
     mcp.classList.toggle("blocked", webView.mcp.shown && !webView.mcp.enabled);
     mcp.setAttribute("aria-pressed", String(Boolean(webView.mcp.enabled)));
     mcp.title = mcpTitle(webView.mcp);

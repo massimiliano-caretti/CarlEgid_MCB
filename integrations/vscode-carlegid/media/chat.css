@@ -866,5 +866,8 @@ code.file-link:hover { text-decoration: underline; }
 .input-footer .web-switch.blocked { border-color: var(--vscode-errorForeground, #d64545); color: var(--vscode-errorForeground, #d64545);
   background: color-mix(in srgb, var(--vscode-errorForeground, #d64545) 12%, transparent); text-decoration: line-through; }
 .web-switch.blocked .web-dot { background: currentColor; opacity: 1; }
+/* Agents-W's number: the web agents in use now, after a thin line as Agents-L's count; none while none works */
+.web-switch .web-count { padding-left: 6px; border-left: 1px solid currentColor; font-weight: 600; font-variant-numeric: tabular-nums; }
+.web-switch .web-count[hidden] { display: none; }
 /* Agents-L excluded with a click: red and struck through, like WEB and Agents-W (the owner, 2026-12-09) */
 .input-footer .agents.blocked .agents-switch-text { text-decoration: line-through; }
