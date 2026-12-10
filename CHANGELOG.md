@@ -7,6 +7,22 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0659 - 2026-12-10
+- Projects run by several agents: give CarlEgid a goal (Agents board > New project, or `carlegid project new`) and
+  a coordinator splits it into tasks with dependencies, each given to a role with its files, tools, budget and the
+  criterion that says it is done. The board shows the tasks in lanes (running, needs you, waiting, done) with what
+  each one used and its evidence; the project, its tasks and its decisions stay after the chat is closed and after
+  a restart, and only the unfinished tasks run again. Nothing reaches your folder until you press Apply and
+  confirm. One model answer at a time on the GPU; one shared budget of time, tokens and attempts per project.
+  `/board` works in the browser, the terminal chat, the editors (ACP) and VS Code.
+- Callable roles: planner, bug reproducer, patch integrator, tester, reviewer, frontend QA, performance analyst and
+  release reviewer. Each can be called alone (the @ menu, `/agents`) or by a project. A role never reports "done"
+  without evidence, and the tester's and reviewer's verdicts name the exact version of the code they checked.
+- `scripts/bench/team_vs_single.py` compares one agent, a targeted delegation and the team on the same tasks
+  (`--dry-run` shows the plan: about 3.3 hours). It is not run: you decide when.
+- Tested with fakes only; the first real project run is still to do.
+- Action: restart CarlEgid, reload the page, and in VS Code run "Developer: Reload Window".
+
 ## G:001.0658 - 2026-12-10
 - Training on several GPUs (DDP) with CarlEgid's own loss: the gradients now have the right size; before, they were
   divided by the number of GPUs. Training on one GPU is unchanged.
