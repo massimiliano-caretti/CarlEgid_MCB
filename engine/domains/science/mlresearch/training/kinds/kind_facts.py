@@ -74,19 +74,20 @@ async def facts(kind: str, args: dict, settings: Any, path_of) -> dict:
             unread = lora.sample_unread(Path(data))
             if unread:
                 plan.update(ok=False, reason=unread)
-    elif kind == IMAGE:                                      # FEAT-15: a LoRA of a diffusion UNet
+    elif kind == IMAGE:                                      # FEAT-15: a LoRA of a diffusion UNet or transformer
         from engine.domains.science.mlresearch.training.kinds import image_data, image_plan
 
         base = path_of(args.get("base_model"), "diffusers model folder (model_index.json)")
         model = await asyncio.to_thread(image_data.read_pipeline, base)
         python = env.python
-        packages = await asyncio.to_thread(lora.package_versions, python, image_plan.REQUIRED) if python else {}
+        packages = await asyncio.to_thread(lora.package_versions, python,
+                                           (*image_plan.REQUIRED, *image_plan.OPTIONAL)) if python else {}
         hardware = (await asyncio.to_thread(lora.detect_hardware, python or training_python(settings))).to_dict()
-        dataset = await asyncio.to_thread(image_data.facts, data)
+        dataset = await asyncio.to_thread(image_data.facts, data, model["media"])
         plan = image_plan.plan(model, dataset, hardware, python, packages, epochs=int(args.get("epochs") or 0),
                                rank=int(args.get("rank") or image_plan.DEFAULT_RANK), seed=seed,
                                keep_checkpoints=keep, overhead_mb=float(ml.overhead_mb),
-                               learning_rate=hyper.get("learning_rate"))
+                               learning_rate=hyper.get("learning_rate"), allowed=image_plan.allowed_families(ml))
         output_mb = max(50.0, plan["estimated_disk_mb"] / 2)
     else:
         base, why = voice_plan.base_checkpoint(args.get("base_model") and path_of(args.get("base_model"),

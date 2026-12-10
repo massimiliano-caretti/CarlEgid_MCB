@@ -14,7 +14,10 @@ offline). The plan: engine/domains/science/mlresearch/training/kinds/image_plan.
   3. the adapter in <run>/lora: pytorch_lora_weights.safetensors (diffusers: pipe.load_lora_weights) and
      <name>_comfyui.safetensors (the kohya format ComfyUI's LoRA loaders read); a before / after sample with the
      first caption and a fixed seed in <run>/samples (a failure there never fails the run); metrics/image.json: the
-     denoising loss of the examples at fixed noise and timesteps before and after (probe_loss)
+     denoising loss of the examples at fixed noise and timesteps before and after (probe_loss); each step's loss in
+     metrics/history.jsonl (the page's chart, the run's loss chart)
+The denoiser's own parts are an "ops" object: UnetOps here (SD / SDXL); image_flow.FlowOps for a transformer trained by
+flow matching (Flux, SD3, Wan video: plan denoiser "transformer"). The loop, the guard and the checkpoints are shared.
 """
 
 from __future__ import annotations
@@ -194,6 +197,48 @@ def samples(base: Path, adapter: Path, out: Path, prompt: str, plan: dict, devic
         return {"error": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
 
+class UnetOps:  # pragma: no cover - a model (checked through the real worker on tiny pipelines)
+    """SD / SDXL: what the loop asks of a denoiser (image_flow.FlowOps is the same for Flux, SD3 and Wan)."""
+
+    def __init__(self, base: Path, rows: list, plan: dict, device: str, dtype: Any, torch: Any, seed: int):
+        self.family, self.device, self.dtype, self.torch = plan["family"], device, dtype, torch
+        found = _components(base, self.family, dtype)
+        self.cache = build_cache(found, rows, plan, device, torch, seed)
+        self.model, self.scheduler = found["unet"].to(device), found["scheduler"]
+        self.alphas = self.scheduler.alphas_cumprod.to(device)
+        self.prediction = str(self.scheduler.config.prediction_type or plan.get("prediction") or "epsilon")
+
+    def loss(self, batch: list[int]) -> Any:
+        torch, device, dtype, cache, scheduler = self.torch, self.device, self.dtype, self.cache, self.scheduler
+        latents = torch.stack([cache[i]["latent"] for i in batch]).to(device, dtype)
+        text = torch.stack([cache[i]["text"] for i in batch]).to(device, dtype)
+        noise = torch.randn_like(latents)
+        timesteps = torch.randint(0, scheduler.config.num_train_timesteps, (len(batch),), device=device)
+        noisy = scheduler.add_noise(latents, noise, timesteps)
+        target = scheduler.get_velocity(latents, noise, timesteps) if self.prediction == "v_prediction" else noise
+        extra_cond = {}
+        if self.family == "sdxl":
+            extra_cond = {"added_cond_kwargs": {
+                "text_embeds": torch.stack([cache[i]["pooled"] for i in batch]).to(device, dtype),
+                "time_ids": torch.stack([cache[i]["time_ids"] for i in batch]).to(device, dtype)}}
+        with torch.autocast(device_type=device if device != "mps" else "cpu", dtype=dtype,
+                            enabled=dtype != torch.float32):
+            predicted = self.model(noisy, timesteps, text, **extra_cond).sample
+        snr = self.alphas[timesteps] / (1 - self.alphas[timesteps])
+        per_image = torch.nn.functional.mse_loss(predicted.float(), target.float(), reduction="none")
+        return (per_image.mean(dim=(1, 2, 3)) * snr_weights(snr, self.prediction, torch)).mean()
+
+    def probe(self) -> float:
+        return probe_loss(self.model, self.cache, self.scheduler, self.family, self.prediction, self.device,
+                          self.dtype, self.torch)
+
+    def save(self, out: Path, name: str) -> dict:
+        return save_adapter(self.model, out, self.family, name)
+
+    def samples(self, base: Path, adapter: Path, out: Path, prompt: str, plan: dict, device: str) -> dict:
+        return samples(base, adapter, out, prompt, plan, device, self.torch)
+
+
 def worker(job_file: Path, resume: Path | None = None) -> int:  # pragma: no cover - needs torch + diffusers
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -213,20 +258,23 @@ def worker(job_file: Path, resume: Path | None = None) -> int:  # pragma: no cov
     limits, extra = Limits.from_dict(job.get("limits")), job.get("limits") or {}
     guard = StepGuard(run_dir, limits, parent_pid=os.getppid(), resume_from=resume)
     signal.signal(signal.SIGTERM, lambda *_: guard.request("CarlEgid stops: checkpoint and pause"))
-    device, family = plan["device"], plan["family"]
+    device = plan["device"]
     meter = RunMeter(torch, device)
     dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(plan["dtype"], torch.float32)
-    rows, _ = image_data.rows(Path(job["data_dir"]))
-    found = _components(base, family, dtype)
-    cache = build_cache(found, rows, plan, device, torch, seed)
-    unet, noise_scheduler = found["unet"].to(device), found["scheduler"]
-    unet.requires_grad_(False)
-    unet.enable_gradient_checkpointing()
-    unet.add_adapter(LoraConfig(r=int(plan["lora_rank"]), lora_alpha=int(plan["lora_alpha"]),
-                                init_lora_weights="gaussian", target_modules=TARGETS))
-    trained = [parameter for parameter in unet.parameters() if parameter.requires_grad]
+    rows, _ = image_data.rows(Path(job["data_dir"]), plan.get("media") or "image")
+    if plan.get("denoiser") == "transformer":                       # Flux, SD3, Wan video: flow matching
+        from image_flow import FlowOps
+        ops: Any = FlowOps(base, rows, plan, device, dtype, torch, seed)
+    else:
+        ops = UnetOps(base, rows, plan, device, dtype, torch, seed)
+    model = ops.model
+    model.requires_grad_(False)
+    model.enable_gradient_checkpointing()
+    model.add_adapter(LoraConfig(r=int(plan["lora_rank"]), lora_alpha=int(plan["lora_alpha"]),
+                                 init_lora_weights="gaussian", target_modules=TARGETS))
+    trained = [parameter for parameter in model.parameters() if parameter.requires_grad]
     for parameter in trained:
-        parameter.data = parameter.data.float()                     # the adapter in fp32, the UNet in 16 bits
+        parameter.data = parameter.data.float()                     # the adapter in fp32, the denoiser in 16 bits
     optimizer = torch.optim.AdamW(trained, lr=float(plan["learning_rate"]),
                                   weight_decay=float(hyper.get("weight_decay") or 1e-2))
     warmup = max(1, min(WARMUP_STEPS, int(plan.get("total_steps") or 1) // 10))
@@ -235,53 +283,35 @@ def worker(job_file: Path, resume: Path | None = None) -> int:  # pragma: no cov
     step, first_epoch, first_batch = 0, 0, 0
     if resume is not None and (resume / STATE).is_file():
         state = torch.load(resume / STATE, map_location="cpu", weights_only=False)
-        set_peft_model_state_dict(unet, state["adapter"])
+        set_peft_model_state_dict(model, state["adapter"])
         optimizer.load_state_dict(state["optimizer"])
         lr_schedule.load_state_dict(state["scheduler"])
         step, first_epoch, first_batch = int(state["step"]), int(state["epoch"]), int(state["batch"])
     clip = float(hyper.get("max_grad_norm") if hyper.get("max_grad_norm") is not None else 1.0)
     every = max(1, int(extra.get("checkpoint_steps") or 100))
-    alphas = noise_scheduler.alphas_cumprod.to(device)
-    prediction = str(noise_scheduler.config.prediction_type or plan.get("prediction") or "epsilon")
     losses: list[float] = []
     probe_file = run_dir / files.METRICS / "probe_before.json"
     before = files.read_json(probe_file).get("loss") if resume else None
     if before is None:
-        before = probe_loss(unet, cache, noise_scheduler, family, prediction, device, dtype, torch)
+        before = ops.probe()
         files.write_json(probe_file, {"loss": before})
 
     def checkpoint(epoch: int, batch: int):
         folder = run_dir / files.CHECKPOINTS / f"checkpoint-{step}"
         folder.mkdir(parents=True, exist_ok=True)
-        torch.save({"adapter": _adapter_state(unet), "optimizer": optimizer.state_dict(),
+        torch.save({"adapter": _adapter_state(model), "optimizer": optimizer.state_dict(),
                     "scheduler": lr_schedule.state_dict(), "step": step, "epoch": epoch, "batch": batch},
                    folder / STATE)
         files.write_json(folder / "trainer_state.json", {"global_step": step, "log_history": [
             {"step": index + 1, "loss": value} for index, value in enumerate(losses[-200:])]})
         return guard.checkpoint_saved()
 
-    unet.train()
+    model.train()
     for epoch in range(first_epoch, int(plan["epochs"])):
-        for index, batch in enumerate(batches_of(len(cache), int(plan["batch_size"]), seed, epoch)):
+        for index, batch in enumerate(batches_of(len(ops.cache), int(plan["batch_size"]), seed, epoch)):
             if epoch == first_epoch and index < first_batch:
                 continue
-            latents = torch.stack([cache[i]["latent"] for i in batch]).to(device, dtype)
-            text = torch.stack([cache[i]["text"] for i in batch]).to(device, dtype)
-            noise = torch.randn_like(latents)
-            timesteps = torch.randint(0, noise_scheduler.config.num_train_timesteps, (len(batch),), device=device)
-            noisy = noise_scheduler.add_noise(latents, noise, timesteps)
-            target = noise_scheduler.get_velocity(latents, noise, timesteps) if prediction == "v_prediction" else noise
-            extra_cond = {}
-            if family == "sdxl":
-                extra_cond = {"added_cond_kwargs": {
-                    "text_embeds": torch.stack([cache[i]["pooled"] for i in batch]).to(device, dtype),
-                    "time_ids": torch.stack([cache[i]["time_ids"] for i in batch]).to(device, dtype)}}
-            with torch.autocast(device_type=device if device != "mps" else "cpu", dtype=dtype,
-                                enabled=dtype != torch.float32):
-                predicted = unet(noisy, timesteps, text, **extra_cond).sample
-            snr = alphas[timesteps] / (1 - alphas[timesteps])
-            per_image = torch.nn.functional.mse_loss(predicted.float(), target.float(), reduction="none")
-            loss = (per_image.mean(dim=(1, 2, 3)) * snr_weights(snr, prediction, torch)).mean()
+            loss = ops.loss(batch)
             if scaler is not None:
                 scaler.scale(loss).backward()
                 scaler.unscale_(optimizer)
@@ -299,6 +329,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:  # pragma: no cov
             step += 1
             value = float(loss.detach())
             losses.append(value)
+            files.append_line(run_dir / files.METRICS / "history.jsonl", {"step": step, "train/loss": value})
             meter.step(len(batch))
             decision = guard.step(step, len(batch), value)
             saved = checkpoint(epoch, index + 1) if (step % every == 0 or not decision.go) else GO
@@ -307,19 +338,21 @@ def worker(job_file: Path, resume: Path | None = None) -> int:  # pragma: no cov
                 return guard.record_exit(decision if not decision.go else saved)
     files.append_line(run_dir / files.METRICS / files.SEGMENTS, meter.summary())
     name = str(job.get("name") or run_dir.name)
-    saved_files = save_adapter(unet, run_dir / "lora", family, name)
-    after = probe_loss(unet, cache, noise_scheduler, family, prediction, device, dtype, torch)
+    saved_files = ops.save(run_dir / "lora", name)
+    after = ops.probe()
     summary = {"steps": step, "probe_loss": {"before": before, "after": after}, "files": saved_files,
-               "prediction": prediction, "resolution": plan["resolution"]}
+               "prediction": ops.prediction, "resolution": plan["resolution"], "family": plan.get("family"),
+               **({"frames": plan.get("frames")} if plan.get("media") == "video" else {})}
     if plan.get("samples", True) and rows:
-        del unet, optimizer
+        ops.model = None
+        del model, optimizer, trained
         if device == "cuda":
             torch.cuda.empty_cache()
-        summary["samples"] = samples(base, run_dir / "lora", run_dir / "samples", rows[0][1], plan, device, torch)
+        summary["samples"] = ops.samples(base, run_dir / "lora", run_dir / "samples", rows[0][1], plan, device)
     files.write_json(run_dir / files.METRICS / "image.json", summary)
     print(f"Image adapter saved in {run_dir / 'lora'} (denoising loss on the examples {before:.4f} -> {after:.4f})",
           flush=True)
     return guard.record_exit(GO)
 
 
-__all__ = ["batches_of", "build_cache", "save_adapter", "snr_weights", "worker"]
+__all__ = ["UnetOps", "batches_of", "build_cache", "save_adapter", "snr_weights", "worker"]

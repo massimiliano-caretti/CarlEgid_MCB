@@ -7,8 +7,9 @@ UNS-28: what the Training page offers for each kind of run, read from this compu
   voice      the TTS engines and whether each can be trained here (voice_plan.ENGINES), the Piper training
              checkpoints (*.ckpt) under the model folders and <training_root>/voices, the recording folders
              (metadata.csv) under <training_root>, and the consent choices
-  image      FEAT-15: the diffusers pipeline folders (model_index.json with a UNet) under the model folders, and the
-             folders of captioned images under <training_root>
+  image      FEAT-15: the diffusers pipeline folders (model_index.json with a UNet, or a transformer when its switch is
+             on: Flux / SD3, Wan video) under the model folders, and the folders of captioned images or clips under
+             <training_root>
   vision     FEAT-10: the LoRA path with a vision-language base model (the page's own models and datasets)
 
 The walks are the bounded ones of page_catalog.py (depth, entries); the embedding folders reuse the models walk.
@@ -64,11 +65,16 @@ def recordings(settings: Any) -> list[dict]:
 
 
 def _is_pipeline(folder: Path, names: set[str]) -> bool:
-    return "model_index.json" in names and "unet" in names
+    return "model_index.json" in names and ("unet" in names or "transformer" in names)
 
 
 def pipelines(settings: Any) -> list[dict]:
-    """FEAT-15: the Stable Diffusion / SDXL folders an image run trains (the others are left out)."""
+    """FEAT-15: the pipeline folders an image run trains: SD / SDXL, and Flux / SD3 / Wan (video) when their switch
+    is on (image_plan.allowed_families); the others are left out."""
+    from engine.domains.science.mlresearch import ml_settings
+    from engine.domains.science.mlresearch.training.kinds import image_plan
+
+    allowed = image_plan.allowed_families(ml_settings(settings))
     rows = []
     for root in [root for root in page_catalog.model_roots(settings) if root.is_dir()]:
         for folder in page_catalog._folders(root, page_catalog.MODEL_DEPTH, _is_pipeline):
@@ -76,15 +82,17 @@ def pipelines(settings: Any) -> list[dict]:
                 found = image_data.read_pipeline(folder)
             except ValueError:
                 continue
-            rows.append({"path": str(folder), "name": folder.name, "family": found["family"],
-                         "resolution": found["resolution"]})
+            if found["family"] in allowed:
+                rows.append({"path": str(folder), "name": folder.name, "family": found["family"],
+                             "resolution": found["resolution"], "media": found["media"]})
     return list({row["path"]: row for row in rows}.values())[:page_catalog.MAX_FOUND]
 
 
 def _has_images(folder: Path, names: set[str]) -> bool:
     if image_data.METADATA in names or image_data.COMMON in names:
         return True
-    stems = {name.rsplit(".", 1)[0] for name in names if name.lower().endswith(image_data.IMAGE_SUFFIXES)}
+    kinds = image_data.IMAGE_SUFFIXES + image_data.VIDEO_SUFFIXES             # images, or clips for a video model
+    stems = {name.rsplit(".", 1)[0] for name in names if name.lower().endswith(kinds)}
     return any(f"{stem}.txt" in names for stem in stems)
 
 

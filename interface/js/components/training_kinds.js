@@ -14,7 +14,8 @@ import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 
 export const KIND_LABELS = { lora: mark("LoRA of a chat model"), embedding: mark("Embedding model (retrieval)"),
-  voice: mark("Voice (text to speech)"), image: mark("Image: a style or a subject (Stable Diffusion, SDXL)"),
+  voice: mark("Voice (text to speech)"),
+  image: mark("Image or video: a style or a subject (Stable Diffusion, SDXL, Flux, SD3, Wan)"),
   vision: mark("Vision: LoRA of an image-and-text model") };
 // The run fields and hyperparameters each kind uses (training/kinds/kind_facts.py KIND_HYPER); lora uses them all
 const USES = {
@@ -28,11 +29,12 @@ const LABELS = {
     mark("Pairs folder (train.jsonl: query, positive, optional negative; or imported chats)")],
   voice: [mark("Piper training checkpoint (.ckpt)"),
     mark("Recordings folder (metadata.csv with wavs/, or train.jsonl with audio and text)")],
-  image: [mark("Diffusers model folder (Stable Diffusion 1.x / 2.x or SDXL)"),
-    mark("Images folder (each image with its caption: a .txt beside it, caption.txt or metadata.jsonl)")],
+  image: [mark("Diffusers model folder (Stable Diffusion 1.x / 2.x, SDXL; Flux, SD3 or Wan video when switched on)"),
+    mark("Images or clips folder (each with its caption: a .txt beside it, caption.txt or metadata.jsonl)")],
   vision: [mark("Vision-language model folder (Qwen2-VL, Gemma 3, LLaVA...)"),
     mark("Examples folder (train.jsonl: image, prompt, answer; the images inside it)")],
 };
+const FLOW_NOTE = mark("Flux, SD3 and Wan video: a LoRA of their transformer, each off until its GPU run (Settings).");
 const ENGINE_WORDS = { piper: mark("Piper: can be trained here, from a Piper training checkpoint"),
   qwen3tts: mark("Qwen3-TTS: inference only here (its fine-tuning scripts are not installed)"),
   kokoro: mark("Kokoro: its training code is not published"), chatterbox: mark("Chatterbox: inference only") };
@@ -66,6 +68,7 @@ function notes(catalog, kind) {
   }
   if (kind === "image") {
     lines.push(t("A LoRA of the UNet: the images and captions are encoded once, then only the UNet trains on the GPU. Name the subject or the style with a rare word in every caption (e.g. 'sks'). The adapter is used in ComfyUI or diffusers, never by itself."));
+    lines.push(t(FLOW_NOTE));
   }
   if (kind === "vision") {
     lines.push(t("The adapter goes on the language model only; the vision part stays as it is. Each image counts in the tokens of its example."));

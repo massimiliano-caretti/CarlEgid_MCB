@@ -346,6 +346,9 @@ class MlResearchSettings:
     training_merge_rounding: str = "auto"    # an export's merge: auto (TRK-2's rule) | nearest | stochastic | float32
     # UNS-28: the other kinds of run (engine/domains/science/mlresearch/training/kinds)
     training_voice_python: str = ""          # Python with piper-tts[train] for voice runs; "" = the training Python
+    # FEAT-15: image runs of a transformer denoiser (Flux, SD3) and video runs (Wan 2.1), off until their GPU run
+    training_image_transformer: bool = False    # a LoRA of FLUX.1 / SD3's transformer (flow matching)
+    training_video: bool = False             # a LoRA of Wan 2.1 text-to-video on captioned clips
     # A trained embedding model is NEVER made memory.embedding_model by itself (the memories, the knowledge index and
     # the workflow examples would need re-embedding first). On: its export also lists the adoption steps, which the
     # owner makes by hand; off = the export shows the model and its retrieval measure only

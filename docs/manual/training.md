@@ -145,6 +145,28 @@ and the other computers only train (a joined computer keeps its own `plan.json` 
 export and the Hub read it as usual. NCCL carries the work between GPUs on Linux; gloo is used on Windows (with
 `USE_LIBUV=0`), on the processor and always between computers. All computers must have the same number of GPUs.
 
+### Image and video runs
+
+Type **Image or video** trains a LoRA for a style or a recurring subject from a folder of captioned images (or short
+clips for a video model): a `.txt` beside each file, one `caption.txt`, or `metadata.jsonl`. The images (clips) and
+captions are encoded once, then only the denoiser trains on the GPU; the adapter is saved for diffusers and for
+ComfyUI's LoRA loader, with a before / after sample (a GIF for a clip) and the denoising loss of the examples before
+and after. CarlEgid copies it into its own `data/training/image_loras` only when you export it.
+
+| Base (a diffusers folder) | How it trains | Setting |
+|---|---|---|
+| Stable Diffusion 1.x / 2.x, SDXL | the UNet, noise prediction | on |
+| FLUX.1, SD3 / 3.5 | the transformer, flow matching; in 4 bits (NF4) when 16 bits do not fit (bitsandbytes, NVIDIA) | `training_image_transformer` (off) |
+| Wan 2.1 text-to-video | the 3D transformer, flow matching, on square clips of 17-49 frames | `training_video` (off) |
+
+**Flux, SD3 and video are off until their GPU run.** They were checked on the CPU on tiny pipelines only. Wan 2.1
+was chosen for video because its 1.3B model trains in 16 bits on an 8 GB card with short clips, it learns the same
+way as Flux and SD3, and ComfyUI loads its LoRAs. FLUX.1 needs about 12 GB even in 4 bits (the plan says so on a
+smaller card); a T5 text encoder larger than the card encodes the captions on the CPU, slowly, once. Clips other
+than GIF need `imageio` with ffmpeg (or PyAV) in the training Python. To turn one on, set it in
+`config/settings.local.yaml` (section `mlresearch`); the trial that decides it is in
+[docs/OFF_FEATURES.md](../OFF_FEATURES.md).
+
 ### Own training techniques
 
 **Not measured yet: every one is off.** CarlEgid's own ways to make a LoRA / QLoRA run faster, leaner or steadier,

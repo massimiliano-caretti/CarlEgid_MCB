@@ -2960,6 +2960,10 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_nonfinite_limit: 3          # skipped NaN / inf steps in a row that stop the run (3 = as before)
   training_merge_rounding: auto        # an export's merge: auto (TRK-2 rule) | nearest | stochastic | float32
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
+  training_image_transformer: false    # FEAT-15: image runs of a transformer denoiser, FLUX.1 and SD3 / 3.5 (flow
+                                       # matching, NF4 when 16 bits do not fit); off until its GPU run
+  training_video: false                # FEAT-15: video runs, a LoRA of Wan 2.1 text-to-video on captioned clips
+                                       # (square, 17-49 frames); off until its GPU run
   training_embedding_adopt: false      # UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps
   # PC-5.3, the evaluation gate after training: base vs tuned on held-out prompts, judged pairwise, + a benchmark;
   # export and Hub publishing need its "better" verdict (or the owner's "export anyway")

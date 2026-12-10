@@ -39,7 +39,7 @@ def test_the_pipeline_folder_is_read_and_the_others_refused(tmp_path):
     found = image_data.read_pipeline(_pipeline(tmp_path / "sd15"))
     assert (found["family"], found["resolution"], found["prediction"], found["params_m"]) == ("sd", 512, "epsilon", 1.0)
     assert image_data.read_pipeline(_pipeline(tmp_path / "xl", "StableDiffusionXLPipeline", 128))["resolution"] == 1024
-    for name in ("FluxPipeline", "KandinskyPipeline"):
+    for name in ("FluxPipeline", "KandinskyPipeline"):           # Flux without transformer/config.json; Kandinsky
         with pytest.raises(ValueError):
             image_data.read_pipeline(_pipeline(tmp_path / name, name))
     with pytest.raises(ValueError):
