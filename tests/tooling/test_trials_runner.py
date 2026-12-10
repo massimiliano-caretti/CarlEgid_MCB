@@ -346,6 +346,30 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
         run_all.main(["--dry-run", "--total-cap-h", "6"])
 
 
+def test_the_optional_decode_trial_runs_only_by_name_within_the_five_hours(monkeypatch, capsys, tmp_path):
+    """INF-7: scripts/bench/inf7_decode_bench.py, an optional trial: never in the default run, chosen with
+    --only, about 15 minutes of cap beside the plan's maximum (well under the 5 hours)."""
+    (decode,) = plan.OPTIONAL
+    assert decode.id == "inf7-decode" and decode.lane == plan.GPU and decode.cap_min <= 15 and decode not in plan.PLAN
+    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= 5 * 60
+    ctx = plan.Ctx(out=tmp_path / "out", work=tmp_path / "work", training_python="/py", base_model="/m")
+    command = decode.command(ctx)
+    assert Path(command[1]).is_file() and command[command.index("--model") + 1] == "/m"
+    probes = {name: {"ok": True, "detail": name} for name in ("base_model", "training_python")}
+    monkeypatch.setattr(plan, "preconditions", lambda ctx, root: probes)
+    assert run_all.main(["--dry-run", "--date", "test-dry"]) == 0
+    assert "inf7-decode" not in capsys.readouterr().out
+    assert run_all.main(["--dry-run", "--date", "test-dry", "--only", "inf7-decode"]) == 0
+    text = capsys.readouterr().out
+    assert "inf7-decode" in text and "pc51-techniques" not in text
+    (ctx.out).mkdir(parents=True)
+    result = {"arms": {"current": {"median_tok_s": 55.0}, "own": {"median_tok_s": 101.0}},
+              "verdicts": {"INF-7": "KEEP"}, "agreement": {"own_vs_current": 0.995}}
+    (ctx.out / "inf7-decode.bench.json").write_text(json.dumps(result), encoding="utf-8")
+    found = plan.collect_inf7(decode, ctx, 0, "")
+    assert found["status"] == "passed" and found["numbers"]["tok_s"]["own"] == 101.0 and "INF-7 KEEP" in found["text"]
+
+
 def test_the_collectors_read_the_key_numbers(tmp_path):
     ctx = plan.Ctx(out=tmp_path, work=tmp_path)
     pc51 = next(t for t in plan.PLAN if t.id == "pc51-techniques")

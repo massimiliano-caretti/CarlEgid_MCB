@@ -227,6 +227,37 @@ baseline in any step) with a verdict per technique, fixed in advance: the loss m
 baseline at every step; then `compact_rows` and `recompute_measured` are kept only if at least 2 % faster (or 3 %
 leaner and at most 1 % slower), `precise_loss` and `step_report` only if at most 1 % slower and 1 % heavier.
 
+### Own decode loop of the PyTorch answers
+
+**Off until its GPU run; the speed is measured later.** The models served through PyTorch (a steered model, a run's
+adapter served for the evaluation gate, the gate's "steered" source) write their answers with transformers' step by
+default. Two switches in `config/settings.yaml` (section `steering`) hand that to CarlEgid's own loop:
+
+| Setting | What it does |
+|---|---|
+| `decode_loop: own` | INF-7. A KV cache allocated once and kept between answers (it grows in steps of 256, then doubling, keeping what it holds), the whole step of one token (every layer, the steering, the last norm and the output layer) captured in one CUDA graph and replayed, and the 4-bit layers calling bitsandbytes' GEMV directly with their scales decoded once. Llama, Mistral, Qwen2 and Qwen3 models, plain, 4-bit or with a LoRA adapter. |
+
+The steering stays exact: the scales of every token (fixed, scheduled or moved live) are read by the graph at each
+replay; a hook of another kind makes that token run without the graph. Any other model, an error, or a sliding
+window shorter than the answer: the usual path writes the answer, from the tokens already written, and the worker's
+log says why once. With the switch off nothing changes and the loop is never loaded. On the processor the same
+loop runs without graphs; the tests check on tiny models built from a configuration that it writes the same greedy
+tokens as the usual path.
+
+**The measurement (run it yourself, when the GPU is free):** the usual path and the own loop on
+Qwen3-1.7B in 4 bits, 3 prompts x 128 greedy tokens, two rounds in turn:
+
+```bash
+<training python> scripts/bench/inf7_decode_bench.py --model ~/00_MODELLI_LLM/<Qwen3-1.7B folder> \
+    --out data/bench/inf7_decode.json
+```
+
+`--dry-run` prints the plan and the estimate, about 2 minutes of GPU plus the waits for a free card (15 minutes at
+most; it waits while a chat runs on CarlEgid or ComfyUI works). It is also the optional trial `inf7-decode` of
+`scripts/trials/run_all.py --only inf7-decode`. The verdicts are fixed in advance: `decode_loop` is kept when it
+writes at least 1.5 times the usual tokens per second and picks the usual path's greedy token on at least 99 % of
+the positions (teacher-forced).
+
 ## Synthetic data
 
 A recipe is a list of blocks (sampled categories and numbers, LLM text / JSON / code, an LLM judge, templates,

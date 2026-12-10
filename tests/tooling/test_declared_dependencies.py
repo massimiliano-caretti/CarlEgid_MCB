@@ -36,6 +36,9 @@ OTHER_ENVIRONMENTS = {
     ROOT / "engine/llm/activation_steering/steer_core.py": "the steering worker (steering.python): requirements/optional.txt",
     ROOT / "engine/llm/activation_steering/worker.py": "the steering worker (steering.python): requirements/optional.txt",
     ROOT / "engine/llm/activation_steering/cli.py": "run with the steering worker's Python: requirements/optional.txt",
+    # INF-7: the worker's own decode loop
+    ROOT / "engine/llm/activation_steering/decode_loop.py": "the steering worker (steering.python)",
+    ROOT / "engine/llm/activation_steering/decode_linears.py": "the steering worker (steering.python)",
 }
 
 # Imported only inside a function or under try / except ImportError, used when installed, and not an ENGINE

@@ -151,6 +151,15 @@ PLAN: tuple[Trial, ...] = (
           lambda c: ["bash", _script("scripts", "ci", "docker_smoke.sh")], needs=("docker_compose",),
           collect="docker"),
 )
+# Run only when named with --only (never in the default run); each fits beside the plan's maximum within 5 hours
+OPTIONAL: tuple[Trial, ...] = (
+    Trial("inf7-decode", "INF-7", "own decode loop of the PyTorch worker, Qwen3-1.7B NF4", GPU,
+          15, 5, "decode tokens/s of the current path and of the own loop (3 prompts x 128 greedy tokens), "
+          "greedy agreement with the current path; keep / drop",
+          lambda c: [c.training_python, _script("scripts", "bench", "inf7_decode_bench.py"), "--model", c.base_model,
+                     "--out", str(c.out / "inf7-decode.bench.json")],
+          needs=("base_model", "training_python"), quiet=True, collect="inf7"),
+)
 STAGING_SETUP_MIN = 10
 
 
@@ -327,5 +336,16 @@ def collect_docker(trial: Trial, ctx: Ctx, exit_code: int | None, log: str) -> d
             "text": f"docker_smoke.sh {found[-1][0] if found else 'ended'}" + (f" in {seconds} s" if seconds else "")}
 
 
-COLLECTORS = {"facts": collect_facts, "pc51": collect_pc51, "editor_live": collect_editor_live,
+def collect_inf7(trial: Trial, ctx: Ctx, exit_code: int | None, log: str) -> dict:
+    found = _read_json(ctx.out / "inf7-decode.bench.json") or {}
+    verdicts = found.get("verdicts") or {}
+    rates = {arm: (row or {}).get("median_tok_s") for arm, row in (found.get("arms") or {}).items()}
+    text = ("decode tokens/s " + ", ".join(f"{arm} {rate}" for arm, rate in rates.items()) + "; verdicts "
+            + ", ".join(f"{item} {verdict}" for item, verdict in verdicts.items())) if verdicts else "no result written"
+    return {"status": "passed" if exit_code == 0 and verdicts and "ERROR" not in verdicts.values() else "failed",
+            "numbers": {"tok_s": rates, "agreement": found.get("agreement") or {}, "verdicts": verdicts},
+            "text": text}
+
+
+COLLECTORS = {"facts": collect_facts, "pc51": collect_pc51, "editor_live": collect_editor_live, "inf7": collect_inf7,
               "smoke": collect_smoke, "docker": collect_docker}

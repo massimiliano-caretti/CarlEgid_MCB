@@ -38,6 +38,10 @@ with `--resume`, `--only TRIAL`, `--date` (the results folder).
 Trial 4 is the owner's command as written: `carlegid project new "add slugify(text) with a test" --folder <scratch
 repo> --budget-seconds 900 --run`. Trial 9 never tags or pushes: when v1 is missing it prints the tag command.
 
+Optional, only with `--only inf7-decode` (never in the default run): INF-7, the PyTorch worker's own decode
+loop on Qwen3-1.7B (`scripts/bench/inf7_decode_bench.py`, cap 15 min, about 6 min; needs
+`--base-model` and the training Python). With it the plan's maximum stays under the 5 hours.
+
 The GPU trials (1-9) run one at a time; the CPU trials (10-11) run beside them from trial 3 on, never beside a trial
 that measures times. PC-2.3 runs model turns, so it is on the GPU lane. Not in the plan: the cloud step A/B (skipped)
 and, pending for later, the OpenHands pilot, SSH on the second PC and the cloud step.

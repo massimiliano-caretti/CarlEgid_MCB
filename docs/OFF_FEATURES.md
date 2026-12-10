@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**199 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 8 waiting for its GPU run, 11 waiting for its live check.
+**200 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 31 opt-in by design, 34 waiting for its A/B, 9 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -208,6 +208,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `steering.nf4_keep_bf16` | `off` | INF-9 (off until the decode-speed run is measured): a 4-bit (NF4) model keeps some layers in bf16 (llm_int8_skip_modules): vproj_downproj (or v_proj_down_proj) = every v_proj / down_proj (KLD 0.141 -> 0.079 on Qwen3-1.7B, about +588 MB), edge_layers = every linear layer of the first and last two layers; applied only when that extra VRAM is free at load (never unloads Ollama for it), else plain NF4 with a log line; Settings > Steering shows each model's VRAM with and without the kept layers; off = plain NF4 (docs/research/2026-12-01-inference-nf4-keep-bf16.md) | waiting for its GPU run | INF-9 (docs/research/2026-12-01-inference-nf4-keep-bf16.md: vproj_downproj halves the divergence for about 0.6 GB) | the decode-speed run of plain NF4 against vproj_downproj on Qwen3-1.7B shows a slowdown of 10% or less |
+| `steering.decode_loop` | `off` | INF-7 (off until its GPU run, scripts/bench/inf7_decode_bench.py): own = the PyTorch worker's answers (steered chats, a run served through PyTorch, the evaluation gate) come from CarlEgid's own decode loop: a static KV cache, the whole decode step in one CUDA graph, the 4-bit GEMV called directly; llama / mistral / qwen2 / qwen3 only, anything else or any error goes back to the current path (logged once); off = transformers' step, as before | waiting for its GPU run | TODO_LIST.md INF-7 (the PyTorch worker's own decode loop: static KV cache, the whole step in one CUDA graph, the 4-bit GEMV called directly, engine/llm/activation_steering/decode_loop.py; checked on CPU only: the same greedy tokens as the current path on tiny Qwen3 / Llama / Qwen2 models) | scripts/bench/inf7_decode_bench.py on Qwen3-1.7B NF4 (3 prompts x 128 greedy tokens) shows the own loop at 1.5x the current path's decode tokens/s or more, with its greedy choice equal to the current path's on 99% of the teacher-forced positions or more; about 10 min of GPU |
 
 ## virtual_context
 

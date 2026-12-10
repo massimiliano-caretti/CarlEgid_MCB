@@ -76,6 +76,7 @@ class WorkerState:
         self.generating = False
         self.task: str | None = None                   # build | sweep while a research lab job runs
         self.kept_bf16 = 0                             # INF-9: linear layers of an NF4 load kept in bf16
+        self.own_decode = None                         # INF-7: decode_loop.OwnDecode when the load asks for it
         self.last_used = time.time()
 
     # ------------------------------------------------------------------ #
@@ -145,8 +146,22 @@ class WorkerState:
             self.direction_path = ""
         self._load_direction(spec.get("direction") or "", spec.get("layers") or "")
         self.spec = dict(spec)
+        self._own_decode(spec)
         self.last_used = time.time()
         return self.health()
+
+    def _own_decode(self, spec: dict) -> None:
+        """INF-7: the own decode loop when the load names it (steering.decode_loop; absent when off, and then this
+        module is never imported); rebuilt at every load, its runner at the next answer."""
+        self.own_decode = None
+        if spec.get("decode_loop"):
+            from engine.llm.activation_steering import decode_loop
+            self.own_decode = decode_loop.OwnDecode()
+
+    def _tokens(self, ids: list[int], options, eos: list[int]):
+        if self.own_decode is not None:
+            return self.own_decode.tokens(self.model, ids, self.controller, options, eos)
+        return self.core.generate_tokens(self.model, ids, self.controller, options, eos)
 
     def _load_direction(self, path: str, layers_spec: str = "") -> None:
         core = self.core
@@ -170,7 +185,7 @@ class WorkerState:
     def unload(self) -> None:
         if self.hooks is not None:
             self.hooks.remove()
-        self.model = self.tokenizer = self.hooks = self.spec = None
+        self.model = self.tokenizer = self.hooks = self.spec = self.own_decode = None
         self.direction_path = self.direction_layers = ""
         gc.collect()
         try:
@@ -186,6 +201,8 @@ class WorkerState:
             info["device"] = str(next(self.model.parameters()).device)
             info["layers"], info["hidden"] = self.core.model_shape(self.model)
             info["kept_bf16"] = self.kept_bf16
+        if self.own_decode is not None:
+            info["decode_loop"] = self.own_decode.status()      # INF-7 (absent when off)
         return info
 
     # ------------------------------------------------------------------ #
@@ -211,7 +228,7 @@ class WorkerState:
         eos = core.eos_token_ids(self.model, self.tokenizer)
         count, reason = 0, "length"
         started = first = time.perf_counter()               # P1-7: timed like Ollama (prefill to the first token)
-        for token, ffn, attn in core.generate_tokens(self.model, ids, self.controller, options, eos):
+        for token, ffn, attn in self._tokens(ids, options, eos):
             if not count:
                 first = time.perf_counter()
             count += 1

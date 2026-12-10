@@ -110,6 +110,12 @@ class SteeringBackend(RegistryMixin, LabMixin):
             return nf4_keep.KeepPlan()
         return nf4_keep.keep_plan(nf4_keep.read_config(folder.path), mode)
 
+    def decode_spec(self, item: SteeredModel) -> dict:
+        """INF-7: the load's keys for the own decode loop; {} when steering.decode_loop is off (the load of before,
+        the worker never imports the loop)."""
+        mode = str(getattr(self._settings, "decode_loop", "off") or "off").strip().lower()
+        return {} if mode in ("off", "false", "none", "") else {"decode_loop": "own"}
+
     def keep_bf16(self, item: SteeredModel, folder: ModelFolder) -> tuple[str, int]:
         """INF-9: (steering.nf4_keep_bf16 mode applied to this 4-bit model, its extra MB); ("off", 0) otherwise."""
         plan = self._keep_plan(item, folder)
@@ -197,6 +203,7 @@ class SteeringBackend(RegistryMixin, LabMixin):
             spec = item.worker_spec(device)
             if keep != "off":
                 spec["nf4_keep_bf16"] = keep                  # INF-9 (absent when off: the load of before)
+            spec.update(self.decode_spec(item))               # INF-7 (nothing when off)
             # From start() on, ANY way out but success (a cancelled turn, a start-up timeout, a failed load) stops
             # the process: an orphan worker would hold its VRAM until the engine stops
             try:

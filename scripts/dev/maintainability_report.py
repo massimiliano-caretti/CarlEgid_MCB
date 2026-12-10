@@ -34,7 +34,8 @@ SUBPROCESS = ("sandbox/helpers/",                          # the sandbox's own P
               "sandbox/network/relay.py",                  # started inside the sandbox before the command
               "coding/runtime_trace/py_tracer.py",          # runs inside the traced program
               "llm/activation_steering/worker.py", "llm/activation_steering/cli.py",
-              "llm/activation_steering/steer_core.py")      # the steering worker, in the Python with torch
+              "llm/activation_steering/steer_core.py",      # the steering worker, in the Python with torch
+              "llm/activation_steering/decode_loop.py", "llm/activation_steering/decode_linears.py")
 BANNER = re.compile(r"^# ?[-=]{10,}")
 
 

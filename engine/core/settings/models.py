@@ -339,6 +339,11 @@ class SteeringSettings:
     # edge_layers = the first and last two layers; applied only when the extra memory is free, else plain NF4
     # (logged); Settings > Steering shows the VRAM with the kept layers. off = plain NF4
     nf4_keep_bf16: str = "off"   # vproj_downproj once its decode-speed run is measured (INF-9)
+    # INF-7 (engine/llm/activation_steering/decode_loop.py): own = the worker's answers (steered chats, a run served
+    # through PyTorch, the evaluation gate) decoded by CarlEgid's own loop: static KV cache, the whole decode step in
+    # one CUDA graph, the 4-bit GEMV called directly; any error goes back to the current path (logged once).
+    # off = transformers' step, as before. Off until scripts/bench/inf7_decode_bench.py is run on the GPU
+    decode_loop: str = "off"
 
 
 @dataclass

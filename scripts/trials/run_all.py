@@ -71,7 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gpu-lock", default="", help="the shared GPU lock file (taken first; env CARLEGID_GPU_LOCK)")
     parser.add_argument("--staging-lock", default="", help="the shared staging lock (env CARLEGID_STAGING_LOCK)")
     parser.add_argument("--total-cap-h", type=float, default=TOTAL_CAP_H, help="never more than 5")
-    parser.add_argument("--only", action="append", default=[], metavar="TRIAL", help="only these trials")
+    parser.add_argument("--only", action="append", default=[], metavar="TRIAL",
+                        help="only these trials (an optional one, such as inf7-decode, runs only this way)")
     return parser
 
 
@@ -307,7 +308,8 @@ def main(argv: list[str] | None = None) -> int:
     ctx = plan.Ctx(out=out, work=STAGING_ROOT / "trials_work" / args.date, training_python=args.training_python,
                    base_model=str(Path(args.base_model).expanduser()) if args.base_model else "", model=args.model,
                    editor_model=args.editor_model, engine="(staging, 8783)" if args.dry_run else "")
-    trials = [trial for trial in plan.PLAN if not args.only or trial.id in args.only]
+    trials = [trial for trial in plan.PLAN + plan.OPTIONAL                   # an optional trial: only by --only
+              if trial.id in args.only or (not args.only and trial in plan.PLAN)]
     checks = plan.preconditions(ctx, STAGING_ROOT)
     print(render_plan(trials, checks, ctx, args.total_cap_h), flush=True)
     if args.dry_run:

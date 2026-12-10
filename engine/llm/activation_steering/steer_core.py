@@ -320,11 +320,13 @@ def sample_next(logits: torch.Tensor, previous: list[int], options: SamplingOpti
 
 
 def generate_tokens(model, input_ids: list[int], controller: ScaleController, options: SamplingOptions,
-                    eos_ids: Iterable[int] = (), should_stop: Callable[[], bool] | None = None) -> Iterator[tuple[int, float, float]]:
+                    eos_ids: Iterable[int] = (), should_stop: Callable[[], bool] | None = None,
+                    first_step: int = 0) -> Iterator[tuple[int, float, float]]:
     """
     Token-by-token generation with KV cache. Before every forward pass the controller fixes the
     scales of that token (schedule / live value) and the hooks follow them (attached only for a
-    non-zero scale). Yields (token id, ffn scale, attn scale).
+    non-zero scale). Yields (token id, ffn scale, attn scale). first_step: the schedule's step of the
+    first token (INF-7's fallback goes on from the tokens the own loop already gave).
     """
     device = next(model.parameters()).device
     eos = set(int(i) for i in eos_ids)
@@ -333,7 +335,7 @@ def generate_tokens(model, input_ids: list[int], controller: ScaleController, op
     past = None
     step_input = torch.tensor([input_ids], dtype=torch.long, device=device)
     with torch.inference_mode():
-        for step in range(options.max_new_tokens):
+        for step in range(first_step, first_step + options.max_new_tokens):
             ffn, attn = controller.begin_token(step)
             for hooks in list(controller.hook_sets):     # zero overhead: only components with a non-zero scale
                 hooks.sync(ffn, attn)
