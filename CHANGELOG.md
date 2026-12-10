@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0662 - 2026-12-10
+- Smoother start: every program CarlEgid starts (voices, language servers, Julia, OCR, desktop tools and 20 more)
+  now starts outside the engine's main loop, so the interface no longer freezes for a moment while it happens; the
+  jobs and warm-ups due at start are spread out. Measured on this computer: the longest freeze in the first
+  8 seconds went from about 230 to about 110 ms; the start time did not grow (2.02 s before, 1.94 s after).
+- Internal: the chat turn, the agent loop, the scheduler and the tools now see only the services they use.
+- Fixed: a skill or file command named "agents-board" could hide the agents board; the name is now reserved.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0661 - 2026-12-10
 - Image LoRA for Flux and SD3, and video LoRA for Wan 2.1, on the Training page. Both are off until their first run
   on the GPU (`mlresearch.training_image_transformer`, `mlresearch.training_video`). Flux needs a card with at least
