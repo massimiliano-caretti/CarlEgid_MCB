@@ -7,8 +7,10 @@ annotations: the model sees exactly the tools of before, so the prompt and the s
 run() acting on the remote folder (file_tools.py, command_tools.py). Nothing changes in a chat without a binding.
 
 The permission path of the loop is unchanged; a RemoteTool declares what it needs:
-  - always_confirm: every remote command (run_shell, run_tests, shell_session run) shows its dialog every time, so
-    no allow rule, "always allow", full access, preset or guardian approves it (engine/agents/loop/rule_check.py);
+  - always_confirm: the remote undo always; a remote command (run_shell, run_tests, shell_session run) only with
+    remote_workspace.command_approval "always" (then no allow rule, "always allow", full access, preset or guardian
+    approves it: engine/agents/loop/rule_check.py). With "rules" (the default, owner 2026-12-10, PC-3.3) it goes
+    through the chat's permission rules like the same local command;
   - permission_plan: a command line that deletes or overwrites files, and an undo, ask the explicit destructive
     confirmation instead (refused where nobody can confirm it, never approved by anything else);
   - requires_confirmation: a secret-looking remote path (the rules of the local tools) asks first;
@@ -38,6 +40,11 @@ NOT_REMOTE = frozenset({"delegate_task", "delegate_parallel", "code_mode", "run_
 COPIED = ("name", "title", "description", "input_schema", "output_schema", "annotations", "group", "read_only",
           "plan_safe", "operations", "operation_key", "operation_args", "keyword_only", "owner_only",
           "harness_arguments", "multi_path")
+
+
+def always_asks(workspace: Any) -> bool:
+    """remote_workspace.command_approval "always": every remote command asks (an unknown value asks too)."""
+    return str(getattr(getattr(workspace, "settings", None), "command_approval", "rules") or "rules") != "rules"
 
 
 def _runs_command(name: str, arguments: dict) -> bool:
@@ -78,7 +85,9 @@ class RemoteTool(Tool):
         return any(path is not None and is_sensitive(path, self.workspace.root) for path in self._paths(arguments))
 
     def always_confirm(self, arguments: dict, context: ToolContext) -> bool:
-        return _runs_command(self.name, arguments) or (self.name == "undo_changes" and arguments.get("action") == "undo")
+        if self.name == "undo_changes" and arguments.get("action") == "undo":
+            return True
+        return _runs_command(self.name, arguments) and always_asks(self.workspace)
 
     def permission_plan(self, arguments: dict, context: ToolContext) -> PermissionPlan | None:
         if self.name == "undo_changes" and arguments.get("action") == "undo":

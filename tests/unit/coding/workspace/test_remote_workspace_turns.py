@@ -61,7 +61,7 @@ def test_two_turns_edit_a_remote_file_and_run_the_remote_tests(services, isolate
     async def scenario():
         conversation = services.conversations.create_conversation(model=MODEL, user_id=None)
         await binding.bind(services, conversation, f"ssh://max@build{root}")
-        services.permissions.set_full_access(conversation["id"], True)       # remote commands ask all the same
+        services.permissions.set_full_access(conversation["id"], True)       # PC-3.3: same rules as local
         fake.scripts = [tool_call("read_file", path="pkg/calc.py"),
                         tool_call("edit_file", path="pkg/calc.py", old_text="a - b", new_text="a + b"),
                         {"message": {"content": "Fixed add."}, "done": True}]
@@ -73,7 +73,7 @@ def test_two_turns_edit_a_remote_file_and_run_the_remote_tests(services, isolate
                         {"message": {"content": "Tests pass."}, "done": True}]
         second = await _answered(runner.stream_turn(ChatTurnRequest(
             conversation_id=conversation["id"], message="Run the tests there.", model=MODEL, language="en",
-            verification="off")), services, ["allow_once", "deny"], asked)
+            verification="off")), services, ["deny"], asked)
         await asyncio.gather(*runner._background, return_exceptions=True)
         return conversation["id"], first, second, turn_1, fake.requests[len(turn_1):]
 
@@ -83,14 +83,15 @@ def test_two_turns_edit_a_remote_file_and_run_the_remote_tests(services, isolate
     assert (root / "pkg").is_dir()                                       # the denied delete never ran
     assert made["build"].scripts and not any("rm -rf pkg" in script for script in made["build"].scripts)
     note = next(str(m["content"]) for m in turn_1[0]["messages"] if "## Remote workspace" in str(m["content"]))
-    assert f"ssh://max@build{root}" in note and "asks the user first" in note
+    assert f"ssh://max@build{root}" in note and "follow the chat's permission rules" in note
     local = {tool.name: tool.schema() for tool in (services.tools.get(n) for n in REMOTE_TOOLS)}
     offered = [tool for tool in turn_1[0]["tools"] if tool["function"]["name"] in local]
     assert len(offered) == len(REMOTE_TOOLS) and all(local[t["function"]["name"]] == t for t in offered)
     results = [m for m in turn_2[-1]["messages"] if m.get("role") == "tool"]
     assert any("Remote tests (make: make test): passed" in str(m["content"]) for m in results)
     assert any("DENIED" in str(m["content"]) for m in results)
-    assert [event["tool"] for event in asked] == ["run_tests", "run_shell"]     # asked with full access on
+    # full access: the remote tests ran without a dialog, as a local command would; the delete still asked
+    assert [event["tool"] for event in asked] == ["run_shell"]
     assert "remote workspace" in str(asked[0].get("summary", "")).lower()
     from engine.coding.remote.snapshots import for_chat
 

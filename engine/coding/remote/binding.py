@@ -24,6 +24,7 @@ from typing import Any
 
 from engine.coding.remote import host_keys, hosts
 from engine.coding.remote.address import RemoteAddress, RemoteAddressError, parse
+from engine.coding.remote.tools import always_asks
 from engine.coding.remote.transport import RemoteTransportError, known_hosts_files, pool
 from engine.coding.remote.workspace import RemoteOpError, RemoteWorkspace
 from engine.core.i18n import msg
@@ -110,11 +111,12 @@ def turn_note(workspace: RemoteWorkspace | None) -> str:
     """The turn note's line of a remote chat (model-facing, English); "" otherwise."""
     if workspace is None:
         return ""
+    asks = "every remote command asks the user first" if always_asks(workspace) else \
+        "remote commands follow the chat's permission rules, and one that deletes or overwrites files asks first"
     return (f"## Remote workspace\nThis chat works on the remote folder {workspace.address.url} over SSH, not on this "
             f"computer: read_file, write_file, edit_file, multi_edit, list_directory, find_files, search_code take "
             f"paths relative to {workspace.root} (never outside it), and run_shell, shell_session, run_tests run "
-            "there; every remote command asks the user first. undo_changes reverts the remote edits; remote "
-            "commands cannot be undone.")
+            f"there; {asks}. undo_changes reverts the remote edits; remote commands cannot be undone.")
 
 
 # --------------------------------------------------------------------------- #

@@ -2,8 +2,10 @@
 The command tools of a remote chat: run_shell, shell_session, run_tests and undo_changes on the remote folder.
 
   run_shell      one command line in a folder of the workspace (cwd relative to the root), over the chat's SSH
-                 connection; ALWAYS asked (tools.py: always_confirm, so no allow rule, "always allow" or full access
-                 skips it). A line that deletes or overwrites files (the destructive guard's structural analysis,
+                 connection; the chat's permission rules decide like for a local command (remote_workspace.
+                 command_approval "rules", owner 2026-12-10), or every one asks ("always": tools.py
+                 always_confirm, no allow rule, "always allow" or full access skips it). A line that deletes or
+                 overwrites files (the destructive guard's structural analysis,
                  engine/security/guards/destructive_guard.py candidates_for_tool) shows the explicit destructive
                  confirmation instead, refused where nobody can confirm it;
   shell_session  'run' keeps the remote terminal's folder between commands (variables do not persist); the

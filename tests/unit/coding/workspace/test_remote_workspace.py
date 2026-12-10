@@ -5,7 +5,8 @@ local sh (tests/support/remote_ssh.py): no network, no ssh.
   binding     allow-list, network users, the unknown host asked with its fingerprint, a changed key refused,
               the handoff to another host (history kept, a note added);
   paths       containment (.., absolute, a link out of the root), sensitive paths ask;
-  tools       each file tool on the remote folder, run_shell always asked (no allow rule skips it), a delete asks
+  tools       each file tool on the remote folder, run_shell under the chat's rules (command_approval rules) or
+              always asked (always: no allow rule skips it), a delete asks
               the explicit confirmation, snapshots + undo, the local file tools refused in a remote chat.
 """
 
@@ -259,19 +260,30 @@ def test_snapshots_and_undo_restore_edits_and_delete_created_files_after_confirm
 # Commands and the policy
 # --------------------------------------------------------------------------- #
 
-def test_remote_commands_always_ask_and_no_allow_rule_skips_them(remote):
+def test_remote_commands_follow_the_rules_by_default_and_always_ask_with_always(remote):
     from engine.agents.loop import rule_check
+    from engine.coding.remote import binding
     from engine.security.permissions.permission_rules import ALLOW, Rule, RuleSet, decide
 
     conversation, workspace = _bound(remote)
     context = _context(remote, conversation, workspace)
     shell = _tool(remote, "run_shell", context)
+    ruleset = RuleSet([Rule("Bash(ls:*)", ALLOW, "Bash", "ls:*", "test"), Rule("Bash", ALLOW, "Bash", None, "test")])
+    assert workspace.settings.command_approval == "rules"           # PC-3.3, owner 2026-12-10: the default
+    assert not shell.always_confirm({"command": "ls"}, context)
+    assert not _tool(remote, "run_tests", context).always_confirm({}, context)
+    allowed = decide(ruleset, shell, {"command": "ls"}, context)
+    always_ask, _, rule_action, _ = rule_check.request_options(allowed, False, "", None)
+    assert always_ask is False and rule_action == rule_check.RULE_ALLOW  # an allow rule approves it like a local one
+    assert "follow the chat's permission rules" in binding.turn_note(workspace)
+    assert _tool(remote, "undo_changes", context).always_confirm({"action": "undo"}, context)
+    workspace.settings.command_approval = "always"
+    assert "every remote command asks" in binding.turn_note(workspace)
     assert shell.always_confirm({"command": "ls"}, context) is True
     assert _tool(remote, "run_tests", context).always_confirm({}, context) is True
     session = _tool(remote, "shell_session", context)
     assert session.always_confirm({"action": "run", "command": "ls"}, context) and not session.always_confirm(
         {"action": "list"}, context)
-    ruleset = RuleSet([Rule("Bash(ls:*)", ALLOW, "Bash", "ls:*", "test"), Rule("Bash", ALLOW, "Bash", None, "test")])
     allow = decide(ruleset, shell, {"command": "ls"}, context)
     assert allow is not None and allow.effect == ALLOW              # the rule matches...
     always_ask, _, rule_action, _ = rule_check.request_options(allow, shell.always_confirm({}, context), "", None)

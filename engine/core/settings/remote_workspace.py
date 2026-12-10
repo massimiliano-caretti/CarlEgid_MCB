@@ -20,4 +20,9 @@ class RemoteWorkspaceSettings:
     control_persist_s: int = 600               # the kept connection closes after this many idle seconds
     output_bytes: int = 200_000                # stdout + stderr kept of one remote command
     snapshot_file_bytes: int = 2_000_000       # the largest remote file the edit tools change (its snapshot: undo)
+    # PC-3.3 (owner 2026-12-10): rules = a remote command (run_shell, run_tests, shell_session run) goes through the
+    # chat's permission rules exactly like a local one (allow / ask / deny rules, "always allow", full access, the
+    # guardian), so headless runs, `carlegid batch` and the CI can use a remote folder | always = every remote command
+    # asks, as before. A line that deletes or overwrites files always asks the explicit confirmation
+    command_approval: str = "rules"
     snapshot_points: int = 30                  # restore points kept per chat (data/checkpoints/<chat>/remote/)
