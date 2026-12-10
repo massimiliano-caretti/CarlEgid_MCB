@@ -9,6 +9,8 @@
  *   runs       each run of the checks: combined change, base, the recorded reproduction on both (red -> green)
  *   apply      "Apply…" only on a verified patch; any other one is "Apply unverified…", whose dialog says so before
  *              anything is written ({confirm, unverified: true}); "Run the checks again" when they are not running
+ *   stale      the checks no longer hold (a rebase, the base pinned again, an applied file edited since: the
+ *              project's "proof", checks.recheck): which files and which checks to run again
  *   conflicts  listed, never combined; two tasks that changed the same file get "Rebase and retry"
  *   outcome    on the card: what the recorded evidence supports (engine/agents/projects/outcome.py), from
  *              "reproduced and fixed" (a measured red -> green) down to "checks missing", "partial" and "failed";
@@ -120,10 +122,17 @@ export function patchView(detail, panel) {
   const state = checksState(patch);
   const ready = patch.status === "ready";
   const runs = ready ? runLines(patch) : [];
+  const held = detail.proof || {};
+  const stale = held.state === "stale";
   return el(`div.agp-patch.${patch.status}`, { role: "group", "aria-label": t("Integrated patch") }, [
     el("p.agp-patch-line", { text: lines[patch.status] || patch.status }),
     ready ? el(`p.agp-checks.${state}`, { text: checksLine(patch) }) : null,
     runs.length ? el("ul.agp-runs", {}, runs.map((line) => el("li", { text: line }))) : null,
+    stale ? el("p.agp-checks.failed.agp-stale", { role: "status", text: t("The checks no longer hold: {why}",
+      { why: [held.why, ...(held.changed || [])].filter(Boolean).join("; ") }) }) : null,
+    stale && (held.rerun || []).length ? el("ul.agp-runs.agp-rerun", { "aria-label": t("Checks to run again") },
+      held.rerun.map((/** @type {string} */ item) => el("li", { text: t("Run again: {check}", { check: item }) })))
+      : null,
     files.length ? el("div.agb-chips", {}, files) : null,
     ...(patch.conflicts || []).map((/** @type {string} */ line) => el("p.agp-why", { text: line })),
     rebaseTargets(patch).length ? el("div.agb-actions", {}, rebaseTargets(patch).map((later) =>

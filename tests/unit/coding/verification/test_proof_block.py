@@ -3,7 +3,8 @@ CA-3, the proof of a coding turn bound to its tree (engine/coding/verification/p
 tree changes with an edit of a tracked file, a new untracked file and a commit, and not with a file git ignores; a
 folder without git uses the content hash; the proof gathers the commands after the last edit, red -> green,
 regressions, pre-existing failures and what stayed unchecked from the card and the session; check() says current,
-then stale after an edit, and unknown without an identity. The delivery report carries the checked proof.
+then stale after an edit (with the checks to run again), and unknown without an identity. The delivery report
+carries the checked proof. PC-8 A4: a proof bound to files (bind, files_state), read in the folder or at a commit.
 """
 
 from __future__ import annotations
@@ -161,3 +162,25 @@ def test_a_view_without_a_proof_is_served_as_it_is():
     view = {"run": {"id": "r1"}, "state": {"proof_root": "/x"}, "proof": None, "report": None}
     served = proof.served_view(view)
     assert served["proof"] is None and served["report"] is None and "proof_root" not in served["state"]
+
+
+def test_a_stale_proof_names_the_checks_to_run_again(tmp_path):
+    root = _repo(tmp_path / "p")
+    block = proof.build(CARD, _session(), root)
+    assert proof.recheck(block, root)["rerun"] == []                        # current: nothing to run again
+    (root / "app.py").write_text("def add(a, b):\n    return b + a\n")      # a hunk accepted only in part
+    assert proof.recheck(block, root)["rerun"] == ["pytest -q", "pytest -q tests/test_app.py", "red -> green: t_new"]
+    assert proof.rerun_of(None) == []
+
+
+def test_a_proof_bound_to_files_reads_them_in_the_folder_or_at_a_commit(tmp_path):
+    root = _repo(tmp_path / "p")
+    binding = proof.bind({"app.py": "def add(a, b):\n    return a + b\n", "gone.py": None})
+    assert proof.files_state(binding, proof.folder_reader(root)) == {"state": proof.CURRENT, "changed": []}
+    assert proof.files_state(binding, proof.commit_reader(root, "HEAD"))["state"] == proof.CURRENT
+    (root / "app.py").write_text("edited by hand\n")
+    (root / "gone.py").write_text("back again\n")
+    assert proof.files_state(binding, proof.folder_reader(root)) == {"state": proof.STALE,
+                                                                     "changed": ["app.py", "gone.py"]}
+    assert proof.files_state(binding, proof.commit_reader(root, "HEAD"))["state"] == proof.CURRENT   # not committed
+    assert proof.files_state({}, proof.folder_reader(root))["state"] == proof.UNKNOWN

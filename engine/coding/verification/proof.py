@@ -21,6 +21,12 @@ tree, so a reader (the delivery report, the run API, the CLI, the SDK) can tell 
                          edited after the turn (by hand, by a partial accept, by a later turn) no longer inherits the
                          green of the delivered tree. The root comes from the run part "proof_root", never served.
   served_view(view)      the Run view with its proofs (view, report, state) rechecked and "proof_root" dropped
+  rerun_of(proof)        the checks to run again once the proof is stale ("rerun" of recheck): its test and check
+                         commands and the red -> green tests (after a rebase, an edit by hand, a diff accepted in part)
+
+A proof can also be bound to FILES instead of a whole tree (PC-8 A4: a project's team patch, a commit of a pull
+request): bind({path: text}) keeps a digest per file, and files_state(binding, read) tells which of them no longer
+hold the content the checks ran on, read from the folder (folder_reader) or from a commit (commit_reader).
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import logging
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 GIT_TIMEOUT_S = 10.0
@@ -40,6 +46,7 @@ LARGE_FILE_BYTES = 5 * 1024 * 1024
 MAX_COMMANDS = 12
 MAX_ITEMS = 20
 CURRENT, STALE, UNKNOWN = "current", "stale", "unknown"
+RERUN_KINDS = ("test", "check", "lint", "typecheck", "build")
 
 
 def _git(root: Path, *args: str) -> bytes | None:
@@ -166,6 +173,7 @@ def recheck(proof: dict | None, root: Path | str | None) -> dict | None:
     checked["state"] = UNKNOWN if not (before and now) else CURRENT if now == before else STALE
     checked["checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     checked["rechecked"] = True
+    checked["rerun"] = rerun_of(proof) if checked["state"] == STALE else []
     return checked
 
 
@@ -184,6 +192,53 @@ def served_view(view: dict) -> dict:
     return {**view, "state": state, "proof": proof, "report": report}
 
 
+def rerun_of(proof: dict | None) -> list[str]:
+    """The checks that must run again on a changed tree: the test and check commands that ran and the tests proven
+    red -> green (each once, in order)."""
+    if not proof:
+        return []
+    found = [str(row.get("command") or "") for row in proof.get("commands") or []
+             if str(row.get("kind") or "test") in RERUN_KINDS]
+    found += [f"red -> green: {test}" for test in (proof.get("red_green") or {}).get("proven") or []]
+    return list(dict.fromkeys(item for item in found if item))[:MAX_ITEMS]
+
+
+def _digest(data: bytes | None) -> str:
+    return "" if data is None else hashlib.sha1(data).hexdigest()
+
+
+def bind(files: dict[str, str | None]) -> dict[str, str]:
+    """{path: sha1 of the text the checks ran on, "" = the file absent} (see the module docstring)."""
+    return {str(path): _digest(None if text is None else text.encode("utf-8")) for path, text in files.items()}
+
+
+def folder_reader(root: Path | str) -> Callable[[str], bytes | None]:
+    """read(path): the bytes of root/path now, None when absent or unreadable."""
+    base = Path(root)
+
+    def read(path: str) -> bytes | None:
+        try:
+            return (base / path).read_bytes() if (base / path).is_file() else None
+        except OSError:
+            return None
+    return read
+
+
+def commit_reader(root: Path | str, commit: str) -> Callable[[str], bytes | None]:
+    """read(path): the bytes of path at `commit` of the repository at root, None when absent there."""
+    def read(path: str) -> bytes | None:
+        return _git(Path(root), "cat-file", "blob", f"{commit}:{path}")
+    return read
+
+
+def files_state(binding: dict[str, str] | None, read: Callable[[str], bytes | None]) -> dict:
+    """{"state": current | stale | unknown, "changed": [paths not holding the content the checks ran on]}."""
+    if not binding:
+        return {"state": UNKNOWN, "changed": []}
+    changed = [path for path, digest in sorted(binding.items()) if _digest(read(path)) != digest]
+    return {"state": STALE if changed else CURRENT, "changed": changed[:MAX_ITEMS * 2]}
+
+
 async def attach_to_card(card: dict, session: Any, context: Any, loop: Any) -> None:
     """The coordinator's step: card["proof"] built off the event loop, and the run part "proof"; a failure leaves the
     card as it was (the proof is an extra)."""
@@ -198,4 +253,5 @@ async def attach_to_card(card: dict, session: Any, context: Any, loop: Any) -> N
         recorder.set_part("proof_root", str(root) if root else "")
 
 
-__all__ = ["CURRENT", "STALE", "UNKNOWN", "attach_to_card", "build", "check", "recheck", "served_view", "tree_id"]
+__all__ = ["CURRENT", "STALE", "UNKNOWN", "attach_to_card", "bind", "build", "check", "commit_reader", "files_state",
+           "folder_reader", "recheck", "rerun_of", "served_view", "tree_id"]

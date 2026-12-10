@@ -21,6 +21,7 @@ class AgentProjectSummary(Contract):
     budget: dict[str, dict[str, Number | None]]   # seconds / tokens / attempts: {limit, used, left}
     waiting_s: Number = 0                  # seconds the tasks waited for the model (never charged to the budget)
     integration: dict[str, Any]
+    outcome: dict[str, Any] = {}           # what the evidence supports (outcome.py): level, label, why, evidence
     updated_at: str
 
 
@@ -33,6 +34,8 @@ class AgentProjectView(AgentProjectSummary):
     permissions: dict[str, Any]
     tasks: list[dict[str, Any]]            # plan order: id, title, role, depends, files, status, assignee, result...
     decisions: list[dict[str, Any]]        # the log: who, kind, text, why, task_id, at
+    base: str = ""                         # the snapshot every worker starts from, in words (base.py)
+    proof: dict[str, Any] = {}             # do the checks still hold (checks.recheck): state, why, changed, rerun
 
 
 class AgentProjectPatch(Contract):

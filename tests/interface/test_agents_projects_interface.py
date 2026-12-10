@@ -246,6 +246,24 @@ console.log(JSON.stringify({ text: shown._text, cls: shown.className, title: sho
     assert out["lines"] == ["", "Reproduced and fixed", "Checks missing (nothing proven): no test ran"]
 
 
+@needs_node
+def test_checks_that_no_longer_hold_name_the_files_and_what_to_run_again():
+    out = run("""
+const { ProjectsPanel } = await import("__JS__/components/agents_map_projects.js");
+const edited = { ...DETAIL, proof: { state: "stale", why: "files changed in the folder after the checks ran on them",
+  changed: ["src/a.py"], rerun: ["combined change (pytest -q)"] } };
+const client = fakeClient({ "/api/projects/agents/p1": edited, "/api/projects/agents": { projects: [PROJECT] } });
+const panel = new ProjectsPanel(client);
+panel.expanded.add("p1");
+await panel.load();
+const section = panel.view();
+console.log(JSON.stringify({ stale: text(byClass(section, "agp-stale")[0]),
+  rerun: text(byClass(section, "agp-rerun")[0]) }));
+""")
+    assert out["stale"] == "The checks no longer hold: files changed in the folder after the checks ran on them; src/a.py"
+    assert out["rerun"].strip() == "Run again: combined change (pytest -q)"
+
+
 def test_the_projects_strings_are_translated_and_typed():
     from scripts.i18n.extract_i18n import LANGUAGES, collect_keys, page_of
     keys = collect_keys()

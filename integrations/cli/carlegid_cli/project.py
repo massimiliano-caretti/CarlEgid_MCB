@@ -159,6 +159,11 @@ def render(view: dict, diff: str = "") -> str:
             lines += [f"      {row['what']}: {row['passed']} passed, {row['failed'] + row['errors']} failing"
                       + (", timed out" if row.get("timed_out") else "")
                       for row in (patch.get("checks") or {}).get("runs") or [] if row.get("ran")]
+        held = view.get("proof") or {}
+        if held.get("state") == "stale":
+            lines.append(f"    checks no longer hold: {held.get('why', '')}"
+                         + (f" ({', '.join(held.get('changed') or [])})" if held.get("changed") else ""))
+            lines += [f"      run again: {item}" for item in held.get("rerun") or []]
         lines += [f"    rebase and retry: carlegid project reopen {view['id'][:8]} {later} --rebase"
                   for later in dict.fromkeys(item["later"] for item in patch.get("clashes") or [])]
     decisions = (view.get("decisions") or [])[-DECISIONS_SHOWN:]

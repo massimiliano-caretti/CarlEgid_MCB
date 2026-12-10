@@ -159,6 +159,13 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   base has too; *checks missing* for a timeout, zero tests, checks off or stale; *partial* when some tasks did not
   finish; *failed* for a new failure or a conflict. A timeout, zero tests or a reviewer's approval alone are never
   more than *checks missing* (the approval is listed as an opinion, not a measurement).
+- **Checks bound to the files they ran on.** The checks of the combined patch keep a digest of each file they ran
+  on. Read later (the board, `carlegid project show`, the project's JSON `proof`), they still hold while those
+  files are there; after a rebase or a task run again (another patch), a base pinned again, or an applied file
+  edited since (by hand, or part of the patch undone) they are marked as no longer holding, with the files that
+  differ and the checks to run again. The same comparison works against a commit (the one of a pull request: did it
+  keep exactly what was checked?). A coding turn's proof says the same when read after a diff accepted only in part
+  or an edit: the run's `proof.rerun` lists the test commands and red -> green tests to run again.
 - **One fixed base.** When a project with a code folder is created, CarlEgid records the snapshot every worker and
   the checks start from: the folder's commit plus its local changes (modified, new and deleted files; ignored files
   are left out, and so are caches, links and files over the copy limit, named in the log), kept as a commit under

@@ -291,6 +291,7 @@ export type AgentProjectSummary = {
   id: string;
   integration: Record<string, any>;
   note: string;
+  outcome?: Record<string, any>;
   running: boolean;
   status: string;
   title: string;
@@ -301,6 +302,7 @@ export type AgentProjectSummary = {
 };
 
 export type AgentProjectView = {
+  base?: string;
   budget: Record<string, any>;
   conversation_id: string;
   counts: Record<string, any>;
@@ -310,7 +312,9 @@ export type AgentProjectView = {
   id: string;
   integration: Record<string, any>;
   note: string;
+  outcome?: Record<string, any>;
   permissions: Record<string, any>;
+  proof?: Record<string, any>;
   running: boolean;
   snapshot: string;
   status: string;

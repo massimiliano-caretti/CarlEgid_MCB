@@ -95,6 +95,15 @@ def test_show_names_the_fixed_base_every_worker_starts_from():
     assert "base:" not in project.render(view())
 
 
+def test_show_names_the_checks_to_run_again_once_they_no_longer_hold():
+    stale = {**view(integration={"status": "applied", "file_count": 1}),
+             "proof": {"state": "stale", "why": "files changed in the folder after the checks ran on them",
+                       "changed": ["calc.py"], "rerun": ["combined change (pytest -q)"]}}
+    lines = project.render(stale).splitlines()
+    assert "    checks no longer hold: files changed in the folder after the checks ran on them (calc.py)" in lines
+    assert "      run again: combined change (pytest -q)" in lines
+
+
 def test_run_wait_follows_the_tasks_until_the_project_ends(monkeypatch):
     monkeypatch.setattr(project, "WAIT_EVERY_S", 0)
     running = view("running", True, [{"id": "fix", "role": "implementer", "status": "running", "title": "Fix",

@@ -1184,6 +1184,12 @@
       "title": "Note",
       "type": "string"
      },
+     "outcome": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Outcome",
+      "type": "object"
+     },
      "running": {
       "title": "Running",
       "type": "boolean"
@@ -1238,6 +1244,11 @@
    "AgentProjectView": {
     "additionalProperties": true,
     "properties": {
+     "base": {
+      "default": "",
+      "title": "Base",
+      "type": "string"
+     },
      "budget": {
       "additionalProperties": {
        "additionalProperties": {
@@ -1298,9 +1309,21 @@
       "title": "Note",
       "type": "string"
      },
+     "outcome": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Outcome",
+      "type": "object"
+     },
      "permissions": {
       "additionalProperties": true,
       "title": "Permissions",
+      "type": "object"
+     },
+     "proof": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Proof",
       "type": "object"
      },
      "running": {

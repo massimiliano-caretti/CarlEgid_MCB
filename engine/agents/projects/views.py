@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from engine.agents.projects import base, budget, outcome, runtime
+from engine.agents.projects import base, budget, checks, outcome, runtime
 from engine.agents.projects.handoff import RoleResult
 from engine.agents.projects.model import TASK_STATUSES, Project, Task
 from engine.agents.projects.store import ProjectStore
@@ -78,5 +78,6 @@ def project_view(store: ProjectStore, project: Project) -> dict[str, Any]:
                                                       "tools": project.permissions.tools},
         "tasks": [task_view(task) for task in tasks], "integration": dict(project.integration),
         "decisions": [decision.to_dict() for decision in store.decisions(project.id, DECISIONS_SHOWN)],
+        "proof": checks.recheck(project),
     })
     return view

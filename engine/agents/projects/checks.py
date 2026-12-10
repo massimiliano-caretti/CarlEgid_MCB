@@ -28,6 +28,11 @@ States of checks["state"]:
               or the patch changed after them (then "stale": the earlier runs are kept to show what to run again)
 Only "verified" is offered as verified: any other patch is applied only when the user says so explicitly
 (integration.apply(unverified=True)).
+
+The checks are bound to the files they ran on (checks["files"], coding/verification/proof.py bind): recheck(project)
+tells, when the project is read, whether they still hold: stale after a rebase or a task run again (another patch),
+a base pinned again, or an applied file edited in the folder since (by hand, or only part of the patch kept), with
+the checks to run again; recheck_commit(project, commit) does the same against a commit (the one of a pull request).
 """
 
 from __future__ import annotations
@@ -39,6 +44,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.agents.projects.handoff import RoleResult
+from engine.coding.verification import proof
 from engine.agents.projects.model import DONE, Project, Task
 from engine.core.ids import utc_now_iso
 
@@ -192,7 +198,8 @@ async def verify(services: "PermissionsSandbox", project: Project, tasks: list[T
               "base": str((start or {}).get("start") or ""), "new_failures": new, "pre_existing": old,
               "runs": [_row(what, run, (reproduction or {}).get("test", "") if what in (GREEN, RED) else "")
                        for what, run in found.items()],
-              "proven": _proven(found), "reproduction": reproduction}
+              "proven": _proven(found), "reproduction": reproduction,
+              "files": proof.bind({change.path: change.after for change in changes})}
     combined = found[COMBINED] or {}
     attempt.tests_ran = bool(found[COMBINED])
     attempt.tests_passed, attempt.tests_failed = int(combined.get("passed") or 0), int(combined.get("failed") or 0)
@@ -216,6 +223,44 @@ def state_of(project: Project) -> str:
     """The checks' state of the project's patch (UNVERIFIED when none ran)."""
     state = str((project.integration.get("checks") or {}).get("state") or "")
     return state if state in STATES else UNVERIFIED
+
+
+def rerun_of(checks: dict) -> list[str]:
+    """The checks to run again: each run that ran, with its command."""
+    return [row["what"] + (f" ({row['command']})" if row.get("command") else "")
+            for row in checks.get("runs") or [] if row.get("ran")]
+
+
+def recheck(project: Project) -> dict:
+    """{"state": current | stale | unknown, "why", "changed", "rerun"}: whether the checks still hold for what the
+    project has now (see the module docstring). Reads the applied files of the folder: call it off the event loop."""
+    from engine.agents.projects import base
+
+    found = dict(project.integration.get("checks") or {})
+    if not found.get("runs"):
+        return {"state": proof.UNKNOWN, "why": "no checks ran", "changed": [], "rerun": []}
+    stale, why, changed = False, "", []
+    if found.get("stale"):
+        stale, why = True, "the combined patch changed after its checks (a rebase, a task run again)"
+    elif found.get("base") and base.commit_of(project) and found["base"] != base.commit_of(project):
+        stale, why = True, "the project's base changed after its checks"
+    elif project.integration.get("status") == "applied" and found.get("files") and project.folder:
+        now = proof.files_state(found["files"], proof.folder_reader(project.folder))
+        if now["state"] == proof.STALE:
+            stale, changed = True, now["changed"]
+            why = ("files changed in the folder after the checks ran on them (an edit by hand, part of the patch "
+                   "undone, a later change)")
+    return {"state": proof.STALE if stale else proof.CURRENT, "why": why, "changed": changed,
+            "rerun": rerun_of(found) if stale else []}
+
+
+def recheck_commit(project: Project, commit: str) -> dict:
+    """recheck against a commit of the project's folder (the commit of a pull request): {"state", "changed",
+    "rerun"}; unknown without checks bound to files."""
+    found = dict(project.integration.get("checks") or {})
+    now = proof.files_state(found.get("files"), proof.commit_reader(project.folder, commit)) if project.folder else \
+        {"state": proof.UNKNOWN, "changed": []}
+    return {**now, "rerun": rerun_of(found) if now["state"] == proof.STALE else []}
 
 
 def summary(checks: dict) -> str:
