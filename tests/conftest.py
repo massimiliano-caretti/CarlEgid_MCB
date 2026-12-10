@@ -108,6 +108,11 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
         config["history"]["zim_path"] = (versioned.get("history") or {}).get("zim_path", "")
     # video analysis (settings.local.yaml, 2026-10-27): the versioned defaults
     config["video"] = versioned.get("video") or {}
+    # this computer's extra engines (Strata on 8797, remote endpoints) and the engine selector (settings.local.yaml,
+    # 2026-12-09): the versioned defaults, or the route tests on the owner's machine reach a port the suite does not
+    # open (the network guard fails them) and see choices no other machine has
+    config["remote_models"] = versioned.get("remote_models") or {}
+    config["engines"] = versioned.get("engines") or {}
     # the retired sections of the legacy profiles (friend, its older name, personality): none in the tests, whatever
     # this machine's settings.local.yaml still holds
     from engine.core.legacy_ids import FRIEND_SECTION

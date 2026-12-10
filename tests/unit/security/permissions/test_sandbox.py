@@ -214,6 +214,7 @@ def test_missing_bubblewrap_asks_once_per_project(services, tmp_path, monkeypatc
     assert DEFAULT_POLICIES[CATEGORY_NO_SANDBOX] == "ask"
     monkeypatch.setattr(sb.detection, "bwrap_path", lambda: None)
     monkeypatch.setattr(sb.detection, "bwrap_works", lambda: False)
+    monkeypatch.setattr(sb.detection, "container_ready", lambda agent=None: False)   # no image pulled either
     services.settings.agent.sandbox = "task"
     project = tmp_path / "proj"
     project.mkdir()
@@ -269,6 +270,8 @@ def test_no_sandbox_category_only_when_isolation_is_missing(services, tmp_path, 
     def categories(sandbox: str, works: bool) -> set[str]:
         monkeypatch.setattr(sb.detection, "bwrap_path", lambda: "/usr/bin/bwrap" if works else None)
         monkeypatch.setattr(sb.detection, "bwrap_works", lambda: works)
+        # nor a container to fall back on: this machine may have pulled the session image (PC-3.1)
+        monkeypatch.setattr(sb.detection, "container_ready", lambda agent=None: False)
         services.settings.agent.sandbox = sandbox
         context = tool_context(services, project)
         services.permissions._impact_notes.clear()
