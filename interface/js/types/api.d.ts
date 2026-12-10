@@ -827,6 +827,50 @@ export type BackupRestored = {
   [key: string]: any;
 };
 
+export type BatchCapacity = {
+  jobs: number;
+  limited_by: Array<string>;
+  model: string;
+  model_slots: number;
+  ram?: Record<string, any> | null;
+  ram_fits?: number | null;
+  session_container: boolean;
+  turn_slots: Record<string, any>;
+  vram?: Record<string, any> | null;
+  [key: string]: any;
+};
+
+export type BatchCommit = {
+  base: string;
+  branch: string;
+  commit: string;
+  commits: number;
+  deletions: number;
+  file_count: number;
+  files: Array<Record<string, any>>;
+  insertions: number;
+  tests: Record<string, any>;
+  [key: string]: any;
+};
+
+export type BatchCommitBody = {
+  message?: string;
+  [key: string]: any;
+};
+
+export type BatchIssue = {
+  message: string;
+  number: number;
+  title: string;
+  url: string;
+  [key: string]: any;
+};
+
+export type BatchIssueBody = {
+  number: number;
+  [key: string]: any;
+};
+
 export type BatchJob = {
   conversation_id: string | null;
   counts: Record<string, any>;
@@ -855,6 +899,45 @@ export type BatchJobList = {
   jobs: Array<BatchJob>;
   presets: Array<string>;
   window: string;
+  [key: string]: any;
+};
+
+export type BatchList = {
+  batches: Array<BatchView>;
+  [key: string]: any;
+};
+
+export type BatchPullRequest = {
+  base: string;
+  branch: string;
+  number: number;
+  url: string;
+  [key: string]: any;
+};
+
+export type BatchPullRequestBody = {
+  confirm?: boolean;
+  issue?: number | null;
+  summary?: string;
+  title?: string;
+  [key: string]: any;
+};
+
+export type BatchReportBody = {
+  finished?: boolean;
+  folder?: string;
+  items?: Array<Record<string, any>>;
+  jobs?: number;
+  title?: string;
+  [key: string]: any;
+};
+
+export type BatchView = {
+  counts: Record<string, any>;
+  id: string;
+  items: Array<Record<string, any>>;
+  state: string;
+  total: number;
   [key: string]: any;
 };
 
@@ -6555,6 +6638,12 @@ export type WorkingMemoryText = {
 /** A merge or discard of the chat's worktree (engine/coding/workspace/chat_worktree.py) and the state after. */
 export type WorktreeOutcome = {
   state: WorktreeState;
+  [key: string]: any;
+};
+
+export type WorktreeStartBody = {
+  branch?: string;
+  from_head?: boolean;
   [key: string]: any;
 };
 

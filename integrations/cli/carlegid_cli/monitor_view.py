@@ -13,6 +13,7 @@ the terminal. Pure text, no terminal I/O, so it is tested with any size.
   JOBS     background jobs (indexing, automations...) and the engine calibration
   CLOUD    the coding turns' cloud step, only while it is on: its model, today's spend of the daily budget, the
            reason it could not run now
+  BATCH    the `carlegid batch` runs (only when one ran): items done / running / queued, the running ones' branches
 
 A narrow terminal clips every line and drops table columns; a short one shows fewer requests, then cuts the bottom.
 A value the engine could not read is "unknown", never a made-up number. Every text that comes from the engine passes
@@ -488,7 +489,28 @@ def jobs_section(snapshot: dict, options: ViewOptions) -> list[Line]:
     if calibration.get("running"):
         lines.append(Line(("     engine calibration: ", "dim"), clean(calibration.get("model")),
                           f" on {clean(calibration.get('engine'), 'the next engine')}"))
-    return lines + cloud_lines(snapshot, g)
+    return lines + cloud_lines(snapshot, g) + batch_lines(snapshot, g)
+
+
+def batch_lines(snapshot: dict, g: Glyphs) -> list[Line]:
+    """BATCH (see the module docstring): nothing while the engine sends no `batches` part."""
+    lines = []
+    for batch in (snapshot.get("batches") or [])[:2]:
+        counts = batch.get("counts") or {}
+        done = sum(int(counts.get(state) or 0) for state in ("done", "denied", "failed", "stopped", "not_started"))
+        state = {"no_news": "no news from its CLI", "finished": "finished"}.get(str(batch.get("state")), "")
+        line = Line(("BATCH ", "bold"), (clean(batch.get("id")), "cyan"),
+                    f"{g.sep}{done}/{count(batch.get('total'))} ended{g.sep}{count(batch.get('jobs'))} at once")
+        for name, style in (("failed", "red"), ("denied", "yellow")):
+            if counts.get(name):
+                line.add(f"{g.sep}{counts[name]} {name}", style)
+        if state:
+            line.add(f"{g.sep}{state}", "yellow" if state.startswith("no") else "dim")
+        lines.append(line)
+        for item in (batch.get("items") or [])[:MAX_JOBS]:
+            lines.append(Line((f"      #{count(item.get('n'))} {clean(item.get('state'))} ", "dim"),
+                              clean(item.get("branch"), "")))
+    return lines
 
 
 def cloud_lines(snapshot: dict, g: Glyphs) -> list[Line]:

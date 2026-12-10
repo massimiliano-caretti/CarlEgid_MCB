@@ -66,6 +66,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("automations", "engine.api.routes.chat.batch:router"), ("coding", "engine.api.routes.integrations.git:router"),
     ("core", "engine.api.routes.chat.workspace:router"), ("core", "engine.api.routes.knowledge.user_actions:router"),
     ("coding", "engine.api.routes.chat.remote_workspace:router"),
+    ("coding", "engine.api.routes.chat.coding_batches:router"),             # `carlegid batch` (PC-3.2)
     ("media", "engine.api.routes.files.media:router"), ("core", "engine.api.routes.system.health:router"), ("core", "engine.api.routes.system.tls_authority:router"), ("core", "engine.api.routes.system.version:router"),
     ("coding", "engine.api.routes.system.packages:router"), ("api", "engine.api.routes.system.api_keys:router"),
     ("automations", "engine.api.routes.integrations.webhooks:router"),

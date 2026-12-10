@@ -73,6 +73,7 @@ class Worktree:
     baseline: dict[str, str] = field(default_factory=dict)   # relative path -> sha1 at creation
     setup: str = ""                 # setup of the copy (copy_setup.py): "" none declared | ok | pending | failed | skipped
     left: bool = False              # a chat's copy kept while the chat works in its real folder again (chat_worktree.leave)
+    base: str = ""                  # the commit a named branch started from (create(branch=...): `carlegid batch`)
 
     def to_json(self) -> dict:
         data = asdict(self)
@@ -83,7 +84,8 @@ class Worktree:
     def from_json(cls, data: dict) -> "Worktree":
         return cls(group=data["group"], number=int(data["number"]), path=Path(data["path"]), source=Path(data["source"]),
                    kind=data.get("kind", "copy"), branch=data.get("branch", ""), baseline=dict(data.get("baseline") or {}),
-                   setup=str(data.get("setup") or ""), left=bool(data.get("left", False)))
+                   setup=str(data.get("setup") or ""), left=bool(data.get("left", False)),
+                   base=str(data.get("base") or ""))
 
 
 def file_hash(path: Path) -> str:
@@ -194,12 +196,16 @@ class WorktreeManager:
     def remember_setup(self, group: str, status: str) -> None:
         self._setup_outcomes[group] = status
 
-    async def create(self, source: Path, group: str, number: int, context=None, defer_setup: bool = False) -> Worktree:
+    async def create(self, source: Path, group: str, number: int, context=None, defer_setup: bool = False,
+                     branch: str = "", from_head: bool = False) -> Worktree:
         """
         Isolated copy of `source` (git worktree when possible, otherwise a filtered copy).
         context (the ToolContext of the run that wants the copy): the copy_include / setup of the project are applied
         (copy_setup.py); defer_setup: copy_include only, the setup is left pending for the first turn in the copy.
         Without either, or with nothing declared, the copy is made as always.
+        branch: the git worktree's branch is this new branch (a batch item's, `carlegid batch`): never a copy instead,
+        WorktreeError when git cannot make it (not a repository, a branch of that name exists); from_head: the copy
+        starts from the last commit, without the folder's uncommitted changes (what a pull request is based on).
         """
         source = source.resolve()
         if not source.is_dir():
@@ -215,7 +221,9 @@ class WorktreeManager:
             created = False
             if is_git_repository(source):
                 async with self._git_lock:
-                    created = await self._create_git(worktree)
+                    created = await self._create_git(worktree, branch, from_head)
+            if branch and not created:
+                raise WorktreeError(f"not a git repository: the branch {branch} needs one ({source})")
             if not created:
                 worktree.kind, worktree.branch = "copy", ""
                 await asyncio.to_thread(self._copy_tree, source, tree)
@@ -226,20 +234,31 @@ class WorktreeManager:
             worktree.baseline = await asyncio.to_thread(self._hash_tree, tree)
         except BaseException:
             await self._remove_slot(slot, worktree)
+            if branch and worktree.branch == branch:        # a named branch is not the manager's prefix: its own -d
+                await _git(["branch", "-d", branch], source)  # (just made at HEAD, nothing on it yet)
             raise
         (slot / METADATA_FILE).write_text(json.dumps(worktree.to_json()), encoding="utf-8")
         return worktree
 
-    async def _create_git(self, worktree: Worktree) -> bool:
+    async def _create_git(self, worktree: Worktree, named: str = "", from_head: bool = False) -> bool:
         source = worktree.source
-        branch = f"{self.branch_prefix}{worktree.group[:12]}-{worktree.number}"
-        # leftover of an interrupted run (kept when it holds commits not merged and the manager does not force)
-        await _git(["branch", "-D" if self.force_branch_delete else "-d", branch], source)
+        branch = named or f"{self.branch_prefix}{worktree.group[:12]}-{worktree.number}"
+        if not named:
+            # leftover of an interrupted run (kept when it holds commits not merged and the manager does not force)
+            await _git(["branch", "-D" if self.force_branch_delete else "-d", branch], source)
         code, output = await _git(["worktree", "add", "-b", branch, str(worktree.path), "HEAD"], source)
         if code != 0:
-            logger.info("git worktree not available for %s (%s): copying the folder", source, output.strip()[:200])
             shutil.rmtree(worktree.path, ignore_errors=True)
+            if named:                               # a branch asked by name is never replaced by a copy
+                raise WorktreeError(f"git could not make the worktree on {branch}: {output.strip()[:300]}")
+            logger.info("git worktree not available for %s (%s): copying the folder", source, output.strip()[:200])
             return False
+        if named:                                   # the commit the branch starts from (its diff and pull request)
+            code, head = await _git(["rev-parse", "HEAD"], worktree.path)
+            worktree.base = head.strip() if code == 0 else ""
+        if from_head:                               # the last commit as it is: nothing of the folder carried over
+            worktree.kind, worktree.branch = "git", branch
+            return True
         try:
             overlaid = await self._overlay_uncommitted(source, worktree.path)
         except BaseException:
@@ -254,6 +273,8 @@ class WorktreeManager:
             await _git(["worktree", "remove", "--force", str(worktree.path)], source)
             await _git(["branch", "-D", branch], source)
             shutil.rmtree(worktree.path, ignore_errors=True)
+            if named:
+                raise WorktreeError(f"git could not list the uncommitted changes of {source}: {branch} not made")
             return False
         worktree.kind, worktree.branch = "git", branch
         return True

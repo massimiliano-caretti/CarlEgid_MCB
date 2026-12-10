@@ -11,7 +11,8 @@ Code references of the answers (`path/file.py:42`, engine/coding/workspace/code_
 
 Isolated worktree ("/worktree", engine/coding/workspace/chat_worktree.py):
   GET  /api/conversations/{id}/worktree             state: active, branch, the files changed in the copy
-  POST /api/conversations/{id}/worktree             starts the mode (a code folder must be open)
+  POST /api/conversations/{id}/worktree             starts the mode (a code folder must be open); {branch, from_head}:
+                                                    a `carlegid batch` item's branch, from the last commit
   POST /api/conversations/{id}/worktree/merge       {confirm: true, close?}: writes the changes into the real folder
   POST /api/conversations/{id}/worktree/discard     {confirm: true}: ends the mode, the copy goes to the trash
 Merge and discard act only with confirm=true (the interface asks first, showing the files) and never while a turn of
@@ -27,7 +28,7 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from engine.agents.chat.runner import ChatRunner
 from engine.api.dependencies import current_user_id, get_chat_runner, get_services, owned_conversation, require_owner
@@ -43,6 +44,11 @@ router = APIRouter(prefix="/api/conversations", tags=["chat-workspace"], depende
 
 class FolderBody(BaseModel):
     path: str
+
+
+class WorktreeStartBody(BaseModel):
+    branch: str = Field("", max_length=100)     # a batch item's new branch, carlegid/batch-... ("" = carlegid/chat-...)
+    from_head: bool = False                     # from the last commit, without the folder's uncommitted changes
 
 
 class ConfirmBody(BaseModel):
@@ -104,12 +110,14 @@ async def worktree_state(conversation_id: str, user_id: str | None = Depends(cur
 
 
 @router.post("/{conversation_id}/worktree", **typed(WorktreeState))
-async def start_worktree(conversation_id: str, user_id: str | None = Depends(current_user_id),
+async def start_worktree(conversation_id: str, body: WorktreeStartBody | None = None,
+                         user_id: str | None = Depends(current_user_id),
                          services: ConversationStorage = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
     conversation = owned_conversation(services, conversation_id, user_id)
     _idle(runner, conversation_id)
+    body = body or WorktreeStartBody()
     try:
-        await chat_worktree.start(services, conversation)
+        await chat_worktree.start(services, conversation, branch=body.branch, from_head=body.from_head)
     except chat_worktree.ChatWorktreeError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     return await asyncio.to_thread(chat_worktree.status, services, conversation)

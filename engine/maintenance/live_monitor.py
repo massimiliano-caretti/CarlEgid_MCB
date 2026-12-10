@@ -21,6 +21,8 @@ shared cache, so a monitor asking every second does not slow a running turn:
              not run now; None while agent.escalation_cloud is off
   containers the coding sessions' containers running now (PC-3.1: image, project, busy, commands run); None while
              sandbox.session_container is off and none runs
+  batches    the `carlegid batch` runs their CLIs report (PC-3.2, engine/coding/batch/registry.py: items by state,
+             the busy ones with their branch); None while no batch ran since the start
 
 A part that cannot be read is None (the terminal shows "unknown"), never a made-up number.
 """
@@ -67,7 +69,8 @@ async def snapshot(services: "EngineReadiness", runner: Any, requests: dict | No
             "machine": system.get("machine"), "processes": system.get("processes"),
             "turns": _safe(_turns, services, runner, resident + servers), "requests": requests,
             "jobs": _safe(_jobs, services), "calibration": _safe(_calibration, services),
-            "cloud": await asyncio.to_thread(_safe, _cloud, services), "containers": _safe(_containers, services)}
+            "cloud": await asyncio.to_thread(_safe, _cloud, services), "containers": _safe(_containers, services),
+            "batches": _safe(_batches, services)}
 
 
 def _safe(part: Any, *args: Any) -> Any:
@@ -227,6 +230,12 @@ def _containers(services: "EngineReadiness") -> dict[str, Any] | None:
     from engine.sandbox.session.report import monitor_part as containers_part
 
     return containers_part(services.settings)
+
+
+def _batches(services: "EngineReadiness") -> list[dict] | None:
+    from engine.coding.batch.registry import monitor_part as batches_part
+
+    return batches_part(services)
 
 
 __all__ = ["engine_of", "snapshot"]

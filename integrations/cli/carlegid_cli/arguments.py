@@ -39,8 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
                                             "confirmed high finding.")
     parser.add_argument("--version", action="version", version=f"carlegid {__version__}")
     commands = parser.add_subparsers(dest="command",
-                                     metavar="{ask,chat,run,review,doctor,monitor,connect,acp,mcp-serve,start,stop,"
-                                            "open,status,login,logout,train,export,list-checkpoints}")
+                                     metavar="{ask,chat,run,batch,review,doctor,monitor,connect,acp,mcp-serve,start,"
+                                            "stop,open,status,login,logout,train,export,list-checkpoints}")
     ask = commands.add_parser("ask", parents=[common], help="one question, answer on stdout",
                               description='One question. Use "-" to attach stdin: cat log | carlegid ask - "explain"')
     ask.add_argument("prompt", nargs="*", help='the question ("-" first = read stdin as context)')
@@ -56,6 +56,8 @@ def build_parser() -> argparse.ArgumentParser:
                              help="attach an image (or another file) to the message; repeatable")
         command.add_argument("--output-schema", metavar="FILE",
                              help="print the final answer as JSON following this JSON schema (only the JSON on stdout)")
+    from carlegid_cli.batch import add_parser as add_batch_parser
+    add_batch_parser(commands)                     # many coding tasks in parallel (carlegid_cli/batch.py)
     from carlegid_cli.review import add_parser as add_review_parser
     add_review_parser(commands)
     add_launch_parsers(commands)

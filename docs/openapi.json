@@ -3262,6 +3262,198 @@
     "title": "BackupRestored",
     "type": "object"
    },
+   "BatchCapacity": {
+    "additionalProperties": true,
+    "properties": {
+     "jobs": {
+      "title": "Jobs",
+      "type": "integer"
+     },
+     "limited_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Limited By",
+      "type": "array"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "model_slots": {
+      "title": "Model Slots",
+      "type": "integer"
+     },
+     "ram": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ram"
+     },
+     "ram_fits": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ram Fits"
+     },
+     "session_container": {
+      "title": "Session Container",
+      "type": "boolean"
+     },
+     "turn_slots": {
+      "additionalProperties": true,
+      "title": "Turn Slots",
+      "type": "object"
+     },
+     "vram": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vram"
+     }
+    },
+    "required": [
+     "model",
+     "model_slots",
+     "jobs",
+     "limited_by",
+     "turn_slots",
+     "session_container"
+    ],
+    "title": "BatchCapacity",
+    "type": "object"
+   },
+   "BatchCommit": {
+    "additionalProperties": true,
+    "properties": {
+     "base": {
+      "title": "Base",
+      "type": "string"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "commit": {
+      "title": "Commit",
+      "type": "string"
+     },
+     "commits": {
+      "title": "Commits",
+      "type": "integer"
+     },
+     "deletions": {
+      "title": "Deletions",
+      "type": "integer"
+     },
+     "file_count": {
+      "title": "File Count",
+      "type": "integer"
+     },
+     "files": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "insertions": {
+      "title": "Insertions",
+      "type": "integer"
+     },
+     "tests": {
+      "additionalProperties": true,
+      "title": "Tests",
+      "type": "object"
+     }
+    },
+    "required": [
+     "branch",
+     "base",
+     "commit",
+     "commits",
+     "file_count",
+     "insertions",
+     "deletions",
+     "files",
+     "tests"
+    ],
+    "title": "BatchCommit",
+    "type": "object"
+   },
+   "BatchCommitBody": {
+    "properties": {
+     "message": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "title": "BatchCommitBody",
+    "type": "object"
+   },
+   "BatchIssue": {
+    "additionalProperties": true,
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "number": {
+      "title": "Number",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "number",
+     "title",
+     "url",
+     "message"
+    ],
+    "title": "BatchIssue",
+    "type": "object"
+   },
+   "BatchIssueBody": {
+    "properties": {
+     "number": {
+      "minimum": 1.0,
+      "title": "Number",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "number"
+    ],
+    "title": "BatchIssueBody",
+    "type": "object"
+   },
    "BatchJob": {
     "additionalProperties": true,
     "properties": {
@@ -3412,6 +3604,167 @@
      "jobs"
     ],
     "title": "BatchJobList",
+    "type": "object"
+   },
+   "BatchList": {
+    "additionalProperties": true,
+    "properties": {
+     "batches": {
+      "items": {
+       "$ref": "#/components/schemas/BatchView"
+      },
+      "title": "Batches",
+      "type": "array"
+     }
+    },
+    "required": [
+     "batches"
+    ],
+    "title": "BatchList",
+    "type": "object"
+   },
+   "BatchPullRequest": {
+    "additionalProperties": true,
+    "properties": {
+     "base": {
+      "title": "Base",
+      "type": "string"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "number": {
+      "title": "Number",
+      "type": "integer"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "number",
+     "branch",
+     "base"
+    ],
+    "title": "BatchPullRequest",
+    "type": "object"
+   },
+   "BatchPullRequestBody": {
+    "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     },
+     "issue": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issue"
+     },
+     "summary": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "BatchPullRequestBody",
+    "type": "object"
+   },
+   "BatchReportBody": {
+    "properties": {
+     "finished": {
+      "default": false,
+      "title": "Finished",
+      "type": "boolean"
+     },
+     "folder": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Folder",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "maxItems": 500,
+      "title": "Items",
+      "type": "array"
+     },
+     "jobs": {
+      "default": 0,
+      "maximum": 64.0,
+      "minimum": 0.0,
+      "title": "Jobs",
+      "type": "integer"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "BatchReportBody",
+    "type": "object"
+   },
+   "BatchView": {
+    "additionalProperties": true,
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "total",
+     "counts",
+     "items"
+    ],
+    "title": "BatchView",
     "type": "object"
    },
    "BehaviourProfile": {
@@ -28078,6 +28431,23 @@
     "title": "WorktreeOutcome",
     "type": "object"
    },
+   "WorktreeStartBody": {
+    "properties": {
+     "branch": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Branch",
+      "type": "string"
+     },
+     "from_head": {
+      "default": false,
+      "title": "From Head",
+      "type": "boolean"
+     }
+    },
+    "title": "WorktreeStartBody",
+    "type": "object"
+   },
    "WorktreeState": {
     "additionalProperties": true,
     "properties": {
@@ -40397,6 +40767,316 @@
     "web"
    ]
   },
+  "/api/coding-batches": {
+   "get": {
+    "operationId": "list_batches_api_coding_batches_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "List Batches",
+    "tags": [
+     "chat-workspace"
+    ]
+   }
+  },
+  "/api/coding-batches/capacity": {
+   "get": {
+    "operationId": "batch_capacity_api_coding_batches_capacity_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "session_ram_mb",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 262144,
+       "minimum": 0,
+       "title": "Session Ram Mb",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchCapacity"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Batch Capacity",
+    "tags": [
+     "chat-workspace"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/coding-batches/items/{conversation_id}/commit": {
+   "post": {
+    "operationId": "item_commit_api_coding_batches_items__conversation_id__commit_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchCommitBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchCommit"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Item Commit",
+    "tags": [
+     "chat-workspace"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/coding-batches/items/{conversation_id}/issue": {
+   "post": {
+    "operationId": "item_issue_api_coding_batches_items__conversation_id__issue_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchIssueBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchIssue"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Item Issue",
+    "tags": [
+     "chat-workspace"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/coding-batches/items/{conversation_id}/pull-request": {
+   "post": {
+    "operationId": "item_pull_request_api_coding_batches_items__conversation_id__pull_request_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchPullRequestBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchPullRequest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Item Pull Request",
+    "tags": [
+     "chat-workspace"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/coding-batches/{batch_id}": {
+   "put": {
+    "operationId": "report_batch_api_coding_batches__batch_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "batch_id",
+      "required": true,
+      "schema": {
+       "title": "Batch Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchReportBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Report Batch",
+    "tags": [
+     "chat-workspace"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
   "/api/companion-feed/ask": {
    "post": {
     "operationId": "companion_ask_api_companion_feed_ask_post",
@@ -43371,6 +44051,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/WorktreeStartBody"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {

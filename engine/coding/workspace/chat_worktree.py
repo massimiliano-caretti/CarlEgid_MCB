@@ -8,7 +8,9 @@ The copy lives in data/chat_worktrees/<chat>/ and, unlike the Arena's, is NOT re
 it holds the user's work until the user decides.
 
   start     creates the copy (owner only, a code folder must be open); from the next turn on the chat's project
-            root is the copy (preparation._code_folder)
+            root is the copy (preparation._code_folder). A batch item (`carlegid batch`, PC-3.2) names its branch
+            (carlegid/batch-...) and starts from the last commit, without the folder's uncommitted changes; discard
+            never deletes such a branch (it is the item's result)
   leave     the chat works in its real folder again and the copy is KEPT as it is (the model's exit_worktree keep,
             engine/tools/code/worktree.py): status, merge and discard still see it, start enters it again
   status    the copy, its branch, the files changed in it compared with the start
@@ -28,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -39,6 +42,7 @@ from engine.core.service_views import ConversationStorage, PermissionsSandbox, S
 logger = logging.getLogger(__name__)
 
 CHAT_BRANCH_PREFIX = "carlegid/chat-"
+BATCH_BRANCH = re.compile(r"^carlegid/batch-[a-z0-9][a-z0-9-]{0,80}$")      # a `carlegid batch` item's branch
 FOLDER = "chat_worktrees"
 MAX_LISTED_CHANGES = 300
 
@@ -107,9 +111,11 @@ def note_for(services: SettingsView, conversation: dict, root: Path | None) -> s
     return prompt_note(worktree) if worktree is not None and worktree.path == Path(root) else ""
 
 
-async def start(services: ConversationStorage, conversation: dict) -> Worktree:
+async def start(services: ConversationStorage, conversation: dict, branch: str = "", from_head: bool = False) -> Worktree:
     """Starts the mode (or returns the running worktree, entered again when it was left). ChatWorktreeError when no
-    code folder is open."""
+    code folder is open. branch / from_head: a batch item's worktree (module docstring)."""
+    if branch and not BATCH_BRANCH.match(branch):
+        raise ChatWorktreeError(f"Not a batch branch name: {branch[:120]} (carlegid/batch-, then a-z, 0-9 and -)")
     existing = current(services, conversation["id"])
     if existing is not None:
         if existing.left:
@@ -122,7 +128,8 @@ async def start(services: ConversationStorage, conversation: dict) -> Worktree:
     try:
         # A new number every time: a branch kept by an earlier discard (commits not merged) is never reused
         # copy_include of the project now; its setup waits for the first turn (it may need a permission dialog)
-        return await manager(services).create(main, conversation["id"], int(time.time()), defer_setup=True)
+        return await manager(services).create(main, conversation["id"], int(time.time()), defer_setup=True,
+                                              branch=branch, from_head=from_head)
     except WorktreeError as exc:
         raise ChatWorktreeError(str(exc)) from exc
 

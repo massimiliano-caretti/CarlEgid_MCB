@@ -608,6 +608,47 @@ only, nothing while an answer is running, and what writes asks you to type `yes`
 | `/tasks [stop <id>]` | the chat's background tasks (running, exited, failed, stopped) and their output file; stop one |
 | `/help`, `/quit` | this list; exit (also Ctrl+D) |
 
+### Many tasks at once (`carlegid batch`)
+
+`carlegid batch` runs a list of coding tasks on one git repository, each in its own chat and its own git worktree,
+as many at once as the machine allows (carlegid_cli/batch.py; the engine side is engine/coding/batch/ and
+engine/integrations/forge/batch_items.py):
+
+```bash
+carlegid batch tasks.txt --project ~/code/app                  # one prompt per line (# comments skipped)
+carlegid batch tasks.jsonl --summary result.json               # {"prompt": ..., "title": ...} or {"issue": 12}
+carlegid batch --issue 12,14 --project ~/code/app --open-prs   # issues of the repository, draft pull requests
+carlegid batch tasks.yaml --jobs 1 --permission-mode accept_edits --allowed-tools "Bash(pytest:*)"
+```
+
+- **Each item**: a new chat on the project; a worktree on its own branch `carlegid/batch-<batch>-<n>-<title>` made
+  from the last commit (your uncommitted work stays out, your folder is never touched); one headless turn, the same
+  request as `carlegid run`; then one local commit of what it changed on that branch, with its diff stat and the
+  tests CarlEgid recorded (never what the model says). An issue is read with `gh` / `glab` (your own sign-in) and
+  given to the model as quoted, untrusted data; its chat is marked tainted, so sensitive actions ask.
+- **Pull requests only with `--open-prs`**: for each item that is done and has a commit, the branch is pushed (refused
+  if it adds something that looks like a secret) and a DRAFT pull request is opened ("Closes #N" for an issue).
+  Without the flag every item ends as a local branch: `git log -p <branch>`.
+- **Permissions**: the same as every headless run. Nobody answers a dialog here, so whatever the engine would ask is
+  denied (the item ends `denied`, exit code 2) unless your rules allow it: `--allowed-tools`, `--disallowed-tools`,
+  `--permission-mode`, or `--yes` (as in `carlegid run`; a destructive action is still refused).
+- **Sandbox**: with `sandbox.session_container` on, each item's commands run in its own container (one per chat);
+  otherwise in the usual sandbox (bubblewrap).
+- **The queue**: `GET /api/coding-batches/capacity` measures how many items may run at once: the batch model's
+  server slots plus one (the model stays busy while another item runs its tests), the free RAM (MemAvailable minus
+  4 GB, divided by 1.5 GB per session, or `--session-ram-mb`), the engine's free turn slots
+  (`server.max_parallel_turns`); the free VRAM is reported. `--jobs` lowers the count, never raises it. On one GPU
+  with one Ollama slot that is 2. Before another item starts beside running ones the RAM is measured again.
+- **Progress**: one line per change on stderr, and a BATCH line in `carlegid monitor` (items ended, failed, denied,
+  the running ones' branches; "no news" when the CLI stopped reporting).
+- **Ctrl+C**: the queued items do not start and the running turns are stopped (a second Ctrl+C leaves at once);
+  the summary still lists every item. Worktrees are kept: `carlegid chat --resume <chat>`, then `/worktree discard`,
+  removes one (the branch stays).
+- **Result**: a table on stdout, or with `--json` the summary (also saved with `--summary FILE`): per item its
+  `state` (done, denied, failed, stopped, not_started), `branch`, `worktree`, `commit`, `files`, `insertions`,
+  `deletions`, `tests` ({status, runs}), `pr_url`, `error` and the final answer; plus the measured `capacity`.
+  Exit codes: `0` every item done, `2` a permission was denied (or a usage error), `1` an item failed or was stopped.
+
 ### GitHub Actions
 
 integrations/github-action is a composite action running `carlegid ask` / `run` headless with these flags as inputs
