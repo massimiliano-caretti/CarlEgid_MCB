@@ -9,6 +9,8 @@ as the web board, VS Code and ACP (the engine's /api/projects/agents routes).
     carlegid project run <id> [--wait]                                       start or resume (done tasks never again)
     carlegid project stop <id> [--task <task>]                               the project, or one worker
     carlegid project reopen <id> <task> [--note "..."]                       a blocked / failed / stopped task again
+    carlegid project reopen <id> <task> --rebase                             a conflict of the patch: the later task
+                                                                             runs again on top of the earlier one
     carlegid project apply <id> [--yes]                                      the integrated patch into the folder
 
 Small requests do not need a project: `carlegid run` keeps them with one agent. Nothing reaches the folder until
@@ -71,6 +73,9 @@ def add_parser(commands) -> None:
         if name == "reopen":
             sub.add_argument("task", help="the task id")
             sub.add_argument("--note", default="", help="a note for the role, added to the task's goal")
+            sub.add_argument("--rebase", action="store_true",
+                             help="Rebase and retry a conflict of the patch: this task (the later of the two) waits "
+                                  "for the earlier one and runs again on top of its changes")
         if name == "apply":
             sub.add_argument("--yes", action="store_true", help="do not ask before writing")
     for sub in actions.choices.values():
@@ -92,10 +97,17 @@ def budget_line(budget: dict) -> str:
     return " · ".join(parts)
 
 
+def waiting_text(seconds: Any) -> str:
+    """"waited 42 s for the model (not counted)", or "" when it did not wait."""
+    waited = round(float(seconds or 0))
+    return f"waited {waited} s for the model (not counted)" if waited else ""
+
+
 def render(view: dict, diff: str = "") -> str:
+    waited = waiting_text(view.get("waiting_s"))
     lines = [f"Project {view['id'][:8]} {view['title']}  [{view['status']}]" + (" (running now)" if view.get("running")
                                                                                  else ""),
-             f"  budget used: {budget_line(view.get('budget') or {})}"]
+             f"  budget used: {budget_line(view.get('budget') or {})}" + (f"; {waited}" if waited else "")]
     if view.get("note"):
         lines.append(f"  note: {view['note']}")
     for task in view.get("tasks") or []:
@@ -103,7 +115,8 @@ def render(view: dict, diff: str = "") -> str:
         evidence = len(result.get("evidence") or [])
         extra = [", ".join(task.get("files") or [])[:40],
                  task.get("assignee") if task["status"] == "running" else "",
-                 f"{evidence} evidence" if evidence else "", task.get("note") or ""]
+                 f"{evidence} evidence" if evidence else "", waiting_text((task.get("spent") or {}).get("waiting")),
+                 task.get("note") or ""]
         lines.append(f"  {MARKS.get(task['status'], '?')} {task['id']:<10} {task['role']:<14} {task['status']:<8} "
                      f"{task['title'][:48]}" + "".join(f"  {item}" for item in extra if item))
     patch = view.get("integration") or {}
@@ -111,6 +124,8 @@ def render(view: dict, diff: str = "") -> str:
         lines.append(f"  patch: {patch['status']}, {patch.get('file_count', 0)} file(s)"
                      + (f"; conflicts: {'; '.join(patch.get('conflicts') or [])}" if patch.get("conflicts") else "")
                      + (f" — carlegid project apply {view['id'][:8]}" if patch["status"] == "ready" else ""))
+        lines += [f"    rebase and retry: carlegid project reopen {view['id'][:8]} {later} --rebase"
+                  for later in dict.fromkeys(item["later"] for item in patch.get("clashes") or [])]
     decisions = (view.get("decisions") or [])[-DECISIONS_SHOWN:]
     if decisions:
         lines.append("  decisions:")
@@ -230,7 +245,8 @@ def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err
         elif args.action == "stop":
             show(client.post(f"{base}/tasks/{args.task}/stop" if args.task else f"{base}/stop", {}))
         elif args.action == "reopen":
-            show(client.post(f"{base}/tasks/{args.task}/reopen", {"note": args.note}))
+            action = "rebase" if args.rebase else "reopen"
+            show(client.post(f"{base}/tasks/{args.task}/{action}", {"note": args.note}))
         elif args.action == "apply":
             view = client.get(base)
             if not args.yes and not _confirm(view, stdin, err):

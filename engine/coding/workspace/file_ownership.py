@@ -5,6 +5,7 @@ Shared by the coding team (engine/agents/specialists/team_mode.py, its implement
 (engine/coding/workspace/patch_integration.py, the patches of a project's workers): the same rules in one place.
 
   owns(patterns, path)        a path is inside a set of paths, folders ("src/api/", "src/api/**") or globs ("src/*.py")
+  overlap(first, second)      the declared paths two sets share (a path, folder or glob of one inside the other)
   declared_overlaps(parts)    two declared sets that overlap ("a / b: src/x.py"): refused before anything runs
   ownership_conflicts(...)    after the work: (files changed outside their owner's set, files changed by two owners)
 
@@ -50,13 +51,19 @@ def owns(patterns: Iterable[str], path: str) -> bool:
     return False
 
 
+def overlap(first: Iterable[str], second: Iterable[str]) -> list[str]:
+    """The declared paths two sets share, sorted ([] = the two sets cannot touch the same file)."""
+    first, second = list(first), list(second)
+    return sorted({normal(p) for p in first if owns(second, normal(p).rstrip("*/") or p)}
+                  | {normal(p) for p in second if owns(first, normal(p).rstrip("*/") or p)})
+
+
 def declared_overlaps(parts: list[Owner]) -> list[str]:
     """Owned sets that overlap ("a / b: src/x.py"): two workers could edit the same files."""
     problems = []
     for index, first in enumerate(parts):
         for second in parts[index + 1:]:
-            shared = sorted({normal(p) for p in first.files if owns(second.files, normal(p).rstrip("*/") or p)}
-                            | {normal(p) for p in second.files if owns(first.files, normal(p).rstrip("*/") or p)})
+            shared = overlap(first.files, second.files)
             if shared:
                 problems.append(f"{first.name} / {second.name}: {', '.join(shared[:4])}")
     return problems

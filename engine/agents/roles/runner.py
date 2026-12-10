@@ -7,7 +7,9 @@ run_role: one role on one task of a project (the project coordinator's entry poi
                 ({"patches": [{"name", "files", "diff"}], "checks": ["pytest -q"], "keep_on_failure": false})
                 integrated in the brief's tree (context.project_root, the project's integration worktree) by
                 engine/coding/workspace/patch_integration.integrate, the checks through the sandbox
-                (run_worktree_tests); for the tester and the reviewer, the snapshot before they start;
+                (run_worktree_tests); for a reviewer given a diff (brief.inputs {"diff", "changed_files"}: a
+                project's reviewer task, the earlier tasks' combined changes already in its tree), that diff; for the
+                tester and the reviewer, the snapshot before they start;
   2. the role   brief.render() + the facts as its first message, run as a delegated sub-agent with the role's own
                 definition (custom_specialist: its tools, read-only mode, no nested delegation): the same machinery as
                 delegate_task(agent=<role>), never the user's agent file of the same name;
@@ -32,6 +34,7 @@ from engine.tools.framework.base import ToolContext
 
 RoleRun = Callable[[str, str, ToolContext], Awaitable[str]]
 FACTS_TITLE = "Facts established by code (do not redo them):"
+REVIEW_ARTEFACTS = ("review_verdict", "release_verdict", "performance")      # roles that review a given change
 
 
 async def default_run(name: str, task: str, context: ToolContext) -> str:
@@ -42,7 +45,7 @@ async def default_run(name: str, task: str, context: ToolContext) -> str:
     return outcome.report or ""
 
 
-def _checks(context: ToolContext, commands: list[str], loop: asyncio.AbstractEventLoop) -> integration.Checks:
+def checks_for(context: ToolContext, commands: list[str], loop: asyncio.AbstractEventLoop) -> integration.Checks:
     """The integration's checks: each command through the sandbox (run_worktree_tests), from the worker thread."""
     from engine.agents.specialists.arena_runner import run_worktree_tests
 
@@ -76,10 +79,16 @@ async def run_role(name: str, brief: TaskBrief, context: ToolContext, run: RoleR
         else:
             inputs = brief.inputs or {}
             commands = [str(c) for c in inputs.get("checks") or [] if str(c).strip()]
-            checks = _checks(context, commands, asyncio.get_running_loop()) if inputs.get("run_checks", True) else None
+            wanted = inputs.get("run_checks", True)
+            checks = checks_for(context, commands, asyncio.get_running_loop()) if wanted else None
             report = await asyncio.to_thread(integration.integrate, root, integration.worker_patches(
                 inputs.get("patches")), checks, bool(inputs.get("keep_on_failure")))
         facts.append(report.text())
+    diff = str((brief.inputs or {}).get("diff") or "")
+    if diff.strip() and role.artefact in REVIEW_ARTEFACTS:
+        changed = ", ".join(str(path) for path in (brief.inputs or {}).get("changed_files") or [])
+        facts.append(f"Changes to review ({changed or 'see the diff'}; already in your working tree):\n"
+                     f"```diff\n{diff}\n```")
     if role.binds_snapshot and root is not None:
         facts.append(f"Snapshot now: {await asyncio.to_thread(snapshot, root) or 'none (not a git project)'}")
     task = brief.render() + (f"\n\n{FACTS_TITLE}\n" + "\n".join(facts) if facts else "")

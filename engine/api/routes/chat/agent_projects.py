@@ -11,12 +11,14 @@ Projects run by several agents over sessions and days (PC-7.1, engine/agents/pro
   POST   /api/projects/agents/{id}/stop                     the project stops (its running tasks too)
   POST   /api/projects/agents/{id}/tasks/{task}/stop        one worker stops
   POST   /api/projects/agents/{id}/tasks/{task}/reopen      {note?}: a blocked, failed or stopped task waits again
+  POST   /api/projects/agents/{id}/tasks/{task}/rebase      {note?}: "Rebase and retry" a conflict of the patch: the
+                                                            later task waits for the earlier one and runs again
   POST   /api/projects/agents/{id}/tasks/{task}/replan      {tasks}: the user's plan replaces that task's branch
   GET    /api/projects/agents/{id}/patch                    the integrated patch: its state and its diff
   POST   /api/projects/agents/{id}/patch                    the patch prepared again from the done tasks
   POST   /api/projects/agents/{id}/apply                    {confirm: true}: the patch written into the folder
   POST   /api/projects/agents/{id}/discard                  the patch thrown away
-  DELETE /api/projects/agents/{id}                          the project and its log (not while it runs)
+  DELETE /api/projects/agents/{id}                          the project, its log and its saved patch (not while it runs)
 
 Every route is scoped to the caller's account (another account's project is a 404). Running a project, a code folder
 and applying a patch use this computer: the owner only, as workflows. Nothing here approves a permission: the workers
@@ -186,6 +188,22 @@ async def reopen_task(project_id: str, task_id: str, body: AgentNoteBody, access
     project = _project(store, project_id, access)
     try:
         actions.reopen(store, project, task_id, body.note)
+    except LookupError:
+        raise HTTPException(status_code=404, detail=msg("Task not found")) from None
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return views.project_view(store, project)
+
+
+@router.post("/{project_id}/tasks/{task_id}/rebase", **typed(AgentProjectView))
+async def rebase_task(project_id: str, task_id: str, body: AgentNoteBody, access: Access = Depends(get_access),
+                      services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        actions.rebase(services, store, project, task_id, body.note)
     except LookupError:
         raise HTTPException(status_code=404, detail=msg("Task not found")) from None
     except actions.ProjectError as exc:

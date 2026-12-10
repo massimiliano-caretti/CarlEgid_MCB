@@ -7,7 +7,8 @@ How many of a project's tasks work at once (PC-7.4), from the hardware, with the
               starts beside running ones, so a task that took RAM leaves less room for the next.
   generation  ONE model generation at a time by default (agent.project_gpu_generations, 1 when absent): a task's
               model work holds the gate; its tests, file I/O and CPU work run outside it, beside another task's
-              generation. On one GPU, two generations at once only make both slower (docs/SCALE_OUT.md).
+              generation. On one GPU, two generations at once only make both slower (docs/SCALE_OUT.md). The time a task
+              waits for the gate is its waiting time, not its work (usage.py): its seconds budget counts only the work.
 
 The gate is per project run; the model work also takes a background slot (agent.background_agents_max) and waits
 while a chat turn holds its model (delegation/background.py), as every background sub-agent does.
@@ -19,6 +20,8 @@ import asyncio
 import contextlib
 import time
 from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
+
+from engine.agents.projects import usage
 
 if TYPE_CHECKING:
     from engine.core.service_views import ModelAccess
@@ -37,7 +40,9 @@ class Gate:
 
     @contextlib.asynccontextmanager
     async def generation(self) -> AsyncIterator[None]:
-        async with self._semaphore:
+        """Held while a model generates; the time spent waiting for it is the task's waiting time (usage.py), never
+        its working time."""
+        async with usage.entered(self._semaphore):
             self.busy += 1
             self.most = max(self.most, self.busy)
             try:

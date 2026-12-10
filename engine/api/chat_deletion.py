@@ -157,7 +157,9 @@ async def forget_chat(services: ChatRemoval, conversation_id: str) -> None:
         services.checkpoints.delete_conversation(conversation_id)
     forget_conversation(services, conversation_id)                 # review state of the VS Code extension
     if getattr(services, "arenas", None):
-        services.arenas.delete_conversation(conversation_id)      # Arena attempts of the chat
+        from engine.agents.projects.integration import kept_records
+        # Arena attempts of the chat; a project's integrated patch stays as long as the project
+        services.arenas.delete_conversation(conversation_id, keep=kept_records(services.database))
     services.guard.forget(conversation_id)
     prompt_state.forget(services.settings.paths.data_dir, conversation_id)   # its frozen summary and memory index
     context_usage.forget(conversation_id)                          # "/context" snapshot of the chat

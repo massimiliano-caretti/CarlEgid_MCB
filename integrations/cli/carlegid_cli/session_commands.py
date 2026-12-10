@@ -19,8 +19,9 @@ engine's; nothing here decides a permission.
   /tasks [stop <id>]     the chat's background tasks (GET /api/chat/{id}/background-tasks) and their state
   /remote [TARGET|off]   the chat on a folder of another computer over SSH (--remote before the first turn):
                          carlegid_cli/remote_folder.py
-  /board [id]            the projects run by several agents (GET /api/projects/agents), or one of them as
-                         `carlegid project show` prints it: the same ids as the web board, VS Code and ACP
+  /agents-board [id]     the projects run by several agents (GET /api/projects/agents), or one of them as
+                         `carlegid project show` prints it: the same ids as the web board, VS Code and ACP. /board
+                         is the same unless the chat has a file command or skill named "board": that one wins
   /agents [NAME|off]     GET /api/agents: the custom agents, domain agents and roles (PC-7.3) this user may call;
                          with a name, that agent answers the next messages (as --agent NAME); "off" goes back
 """
@@ -50,14 +51,16 @@ HELP = """Commands:
   /compact               summarise the conversation now (the messages stay in the history)
   /tasks [stop <id>]     the background tasks of this chat
   /remote [target|off]   work on a folder of another computer (host:/path) over SSH, or on this one again
-  /board [id]            the projects run by several agents, or one of them (carlegid project)
+  /agents-board [id]     the projects run by several agents, or one of them (carlegid project); also /board
+                         when the project has no command or skill of that name
   /agents [name|off]     the agents and roles you can call; with a name, it answers your next messages
   /help                  this help
   /quit                  exit (also Ctrl+D)
 Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
 Ctrl+C interrupts the current answer."""
 
-NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote", "board", "agents")
+NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote", "board", "agents-board",
+         "agents")
 YES = {"y", "yes", "s", "si", "sì"}
 MAX_LISTED = 12                       # files and entries printed in one list (the rest counted)
 STATE_MARKS = {"running": ("●", "*"), "exited": ("✓", "+"), "failed": ("✗", "x"), "stopped": ("■", "-")}
@@ -136,7 +139,10 @@ class SessionCommands:
             self.compact()
         elif name == "tasks":
             self.tasks(argument)
-        elif name == "board":
+        elif name in ("board", "agents-board"):
+            own = name == "board" and getattr(session, "conversation_id", None)
+            if own and self.run_file_command(name, f"/board {argument}".rstrip()):
+                return                              # the chat's own command named board wins (/agents-board stays)
             from carlegid_cli import project
 
             for line in project.board_text(session.client, argument.strip()).splitlines():

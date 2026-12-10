@@ -10,7 +10,12 @@ hardware allows, and keeps the project's state in the database after every chang
                read as a RoleResult (handoff.py): done only with evidence; blocked waits for a decision; failed is
                tried again while the attempts of its share last; no result block = blocked, never done
   budget       each task runs within its share (budget.py): spent, it stops cleanly ("budget: ..."); the project's
-               budget spent, no further task starts and the project says so
+               budget spent, no further task starts and the project says so. Seconds are working seconds: the time a
+               task waits for the model is kept apart (usage.Clock); tokens are what the attempt's agents registry
+               counted for every model call of its sub-agents (usage.attempt), or the role's own figure if higher;
+               a stopped or timed-out attempt is charged what it used
+  order        two writing tasks that may change the same files and do not wait for each other: the later in plan
+               order waits for the earlier (ordering.py), so their changes never conflict; logged with the files
   replan       a task that says it is blocked gets its branch replanned once by the planner role (or the user's
                plan, POST .../replan): only the blocked task and the ones waiting for it are replaced
   resume       run() again after a stop or a crash: done tasks are never run again; a task the user or a restart
@@ -25,14 +30,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from dataclasses import replace
 from typing import Awaitable, Callable
 
-from engine.agents.projects import budget, plan
+from engine.agents.projects import budget, ordering, plan, usage
 from engine.agents.projects.briefs import brief_of
 from engine.agents.projects.concurrency import Gate
-from engine.agents.projects.handoff import RoleResult
+from engine.agents.projects.handoff import RoleResult, TaskBrief
 from engine.agents.projects.model import (BLOCKED, BUDGET_NOTE, DONE, FAILED, P_BLOCKED, P_DONE, P_FAILED, P_RUNNING,
                                           P_STOPPED, READY, RUNNING, STOPPED, USER_NOTE, WAITING, Project, Task)
 from engine.agents.projects.roles import PLANNER, Assignment, Execution, Executor, TaskRun, assign
@@ -211,6 +215,7 @@ class Coordinator:
         state = RunState(run_id=f"{project.id}-{task.id}", workflow="project-task",
                          conversation_id=project.conversation_id)
         outcomes: list[tuple[RoleResult, Execution]] = []
+        clock = usage.Clock()
 
         async def agent(_name: str, text: str) -> AgentResult:
             budget.check(task, share, len(outcomes))
@@ -218,9 +223,7 @@ class Coordinator:
             given = replace(brief, context=(brief.context + "\n" + extra).strip()) if extra else brief
             run = TaskRun(project, task, assignment, self.gate, share, len(outcomes) + 1,
                           [item for item in tasks if item.id in earlier], run_id)
-            started = time.monotonic()
-            execution = await self.executor(given, run)
-            budget.charge(project, task, execution.seconds or time.monotonic() - started, execution.tokens, 1)
+            execution = await self._metered(project, task, clock, given, run)
             result = (RoleResult.from_text(execution.text, evidence=execution.evidence) if execution.ok
                       else RoleResult("failed", summary=execution.error or "the run did not complete"))
             outcomes.append((result, execution))
@@ -233,10 +236,7 @@ class Coordinator:
 
         runner = WorkflowRunner(workflow, state, agent=agent)
         try:
-            if share.seconds:
-                await asyncio.wait_for(runner.run(), timeout=share.seconds)
-            else:
-                await runner.run()
+            await _within(runner.run(), share.seconds, clock)
         except asyncio.TimeoutError:
             return self._stopped_by_budget(task, f"{share.seconds} s share spent")
         except budget.BudgetSpent as exc:
@@ -253,6 +253,25 @@ class Coordinator:
             return self._end(task, FAILED, f"{type(exc).__name__}: {exc}")
         await self._settle(task, state, outcomes, assignment, tasks)
         return None
+
+    async def _metered(self, project: Project, task: Task, clock: usage.Clock, brief: TaskBrief,
+                       run: TaskRun) -> Execution:
+        """One attempt of the executor, charged with its working seconds, the time it waited for the model and the
+        tokens its sub-agents' model calls used (usage.attempt), also when it is stopped or fails."""
+        work, waited = clock.working(), clock.waited()
+        meter = usage.TokenMeter()
+
+        def charge(tokens: int) -> None:
+            budget.charge(project, task, clock.working() - work, tokens, 1, waiting=clock.waited() - waited)
+
+        try:
+            with usage.attempt(project, clock) as meter:
+                execution = await self.executor(brief, run)
+        except BaseException:
+            charge(meter.tokens)
+            raise
+        charge(max(meter.tokens, int(execution.tokens or 0)))
+        return execution
 
     def _stopped_by_budget(self, task: Task, why: str) -> None:
         self._end(task, STOPPED, BUDGET_NOTE + why)
@@ -307,9 +326,11 @@ class Coordinator:
             return
         for item in added:
             item.depends = item.depends or [task.id]
-        self.store.replace_tasks(project.id, [], [], added)
+        ordered = ordering.order_overlaps([*tasks, *added])
+        self.store.replace_tasks(project.id, [], ordering.changed_tasks(tasks, ordered), added)
         self.store.log(project.id, assignment.role, "plan", f"{len(added)} task(s) added by {task.id}: "
                        + ", ".join(item.id for item in added), task_id=task.id)
+        ordering.record(self.store, project.id, ordered)
 
     async def _replan(self, task: Task, result: RoleResult) -> None:
         """The planner replaces the blocked branch (once); an unusable plan leaves it blocked for the user."""
@@ -325,13 +346,13 @@ class Coordinator:
         brief = brief_of(project, planner, tasks, plan.ancestors(tasks, task.id), share)
         assignment = assign(PLANNER, self.known)
         try:
-            execution = await self.executor(brief, TaskRun(project, planner, assignment, self.gate, share,
-                                                           earlier=[item for item in tasks if item.status == DONE]))
+            earlier = [item for item in tasks if item.status == DONE]
+            execution = await self._metered(project, planner, usage.Clock(), brief, TaskRun(
+                project, planner, assignment, self.gate, share, earlier=earlier))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             execution = Execution(ok=False, error=str(exc))
-        budget.charge(project, planner, execution.seconds, execution.tokens, 1)
         raw = plan.plan_from_text(execution.text) if execution.ok else None
         try:
             if raw is None:
@@ -345,9 +366,34 @@ class Coordinator:
             return
         for item in added:
             item.replans = task.replans + 1
+        ordered = ordering.order_overlaps([*[item for item in tasks if item.id not in removed], *added])
+        changed = ordering.merged(changed, ordering.changed_tasks(tasks, ordered))
         self.store.replace_tasks(project.id, removed, changed, added)
         self.store.save_project(project)
         self.store.log(project.id, assignment.role, "replan",
                        f"branch {', '.join(removed)} replaced by {', '.join(item.id for item in added)}",
                        why="; ".join(result.blockers) or result.summary, task_id=task.id)
+        ordering.record(self.store, project.id, ordered)
         self.poke()
+
+
+async def _within(work: Awaitable, seconds: int, clock: usage.Clock):
+    """Awaits the work while the task's WORKING seconds stay within `seconds` (0 = no limit); asyncio.TimeoutError
+    (the work cancelled) when they are spent. The time it waits for the model never counts (usage.Clock)."""
+    if not seconds:
+        return await work
+    job = asyncio.ensure_future(work)
+    try:
+        while True:
+            left = seconds - clock.working()
+            if left <= 0:
+                job.cancel()
+                await asyncio.gather(job, return_exceptions=True)
+                raise asyncio.TimeoutError
+            done, _ = await asyncio.wait({job}, timeout=left)
+            if done:
+                return job.result()
+    except asyncio.CancelledError:
+        job.cancel()
+        await asyncio.gather(job, return_exceptions=True)
+        raise

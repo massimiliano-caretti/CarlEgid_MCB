@@ -5,13 +5,15 @@
  * engine/api/routes/chat/agent_projects.py, the same project and task ids as `carlegid project`, ACP and VS Code.
  *
  *   card      a project: its state, "3/5 done · 1 running · 1 blocked", the shared budget as thin meters (seconds,
- *             tokens, attempts; red when spent), Run / Resume, Stop, and the tasks on demand
+ *             tokens, attempts; red when spent; the seconds are working time, the time spent waiting for the model is
+ *             shown beside them and never counted), Run / Resume, Stop, and the tasks on demand
  *   lanes     the tasks in four lanes, read left to right: Running, Needs you (blocked, failed, stopped), Waiting,
  *             Done. Each task: its role, the files it owns, what it used, the session working on it, its evidence
  *             (commands, tests: unfolded on a click) and, when it waits for you, why; Stop on a running worker,
  *             Reopen (with a note for the role) on a blocked, failed or stopped one
  *   patch     the integrated patch: nothing reaches the folder before "Apply…" and its confirmation, which names
- *             the files; Discard throws it away; conflicts are listed, never combined
+ *             the files; Discard throws it away; conflicts are listed, never combined; two tasks that changed the
+ *             same file get "Rebase and retry": the later one runs again on top of the earlier one's changes
  *   log       the last decisions that changed the plan, with who and why
  *   new       a goal, an optional code folder, read-only, start now: the planner splits it when it runs
  * The board's look (one request at a time while it is open) also reads GET /api/projects/agents, and the project of
@@ -63,6 +65,18 @@ export function budgetParts(budget) {
     return { kind, ratio: limit ? Math.min(1, used / limit) : null, spent: Boolean(limit) && used >= limit,
       text: limit ? `${shortNumber(used)}/${shortNumber(limit)} ${unit}` : `${shortNumber(used)} ${unit}` };
   });
+}
+
+/** "waited 42 s for the model (not counted)", or "" @param {any} seconds */
+export function waitingText(seconds) {
+  const waited = Math.round(Number(seconds) || 0);
+  return waited ? t("waited {seconds} s for the model (not counted)", { seconds: waited }) : "";
+}
+
+/** The later tasks of the patch's clashes, once each @param {any} patch @returns {string[]} */
+export function rebaseTargets(patch) {
+  const clashes = Array.isArray(patch?.clashes) ? patch.clashes : [];
+  return [...new Set(clashes.map((/** @type {any} */ item) => String(item?.later || "")).filter(Boolean))];
 }
 
 /** @param {string} status */
@@ -143,6 +157,7 @@ export class ProjectsPanel {
       el("p.agp-progress", { text: progressLine(project) }),
       project.note ? el("p.agb-note", { text: project.note }) : null,
       el("div.agp-meters", { "aria-label": t("Budget used") }, meters),
+      waitingText(project.waiting_s) ? el("p.agb-note.agp-waiting", { text: waitingText(project.waiting_s) }) : null,
       open && detail ? this.lanes(detail) : null,
       open && detail ? this.patch(detail) : null,
       open && detail ? this.log(detail) : null,
@@ -187,8 +202,8 @@ export class ProjectsPanel {
     }
     const used = [task.spent?.seconds ? `${Math.round(task.spent.seconds)} s` : "",
       task.spent?.tokens ? `${shortNumber(task.spent.tokens)} ${t("tokens")}` : "",
-      task.spent?.attempts > 1 ? t("{count} attempts", { count: task.spent.attempts }) : ""]
-      .filter(Boolean).join(" · ");
+      task.spent?.attempts > 1 ? t("{count} attempts", { count: task.spent.attempts }) : "",
+      waitingText(task.spent?.waiting)].filter(Boolean).join(" · ");
     const reopenable = ["blocked", "failed", "stopped"].includes(task.status);
     return el(`article.agp-task.${task.status}`, { "data-task": task.id }, [
       el("header.agp-task-head", {}, [el("code.agp-id", { text: task.id }),
@@ -241,6 +256,11 @@ export class ProjectsPanel {
       el("p.agp-patch-line", { text: lines[patch.status] || patch.status }),
       files.length ? el("div.agb-chips", {}, files) : null,
       ...(patch.conflicts || []).map((line) => el("p.agp-why", { text: line })),
+      rebaseTargets(patch).length ? el("div.agb-actions", {}, rebaseTargets(patch).map((later) =>
+        el("button.agm-button.primary", { type: "button", text: t("Rebase and retry {task}", { task: later }),
+          title: t("Run {task} again on top of the other task's changes; the other tasks keep their results",
+            { task: later }),
+          onclick: () => this.act(detail.id, `tasks/${later}/rebase`) }))) : null,
       patch.status === "ready" ? el("div.agb-actions", {}, [
         el("button.agm-button.primary", { type: "button", text: t("Apply…"), onclick: () => this.apply(detail) }),
         el("button.agm-button", { type: "button", text: t("Discard"), onclick: () => this.act(detail.id, "discard") }),

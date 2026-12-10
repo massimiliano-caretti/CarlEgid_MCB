@@ -11,10 +11,16 @@ on the machinery every background sub-agent uses, with at most the project's per
   isolation    with a code folder, every task works in its own worktree of it (the Arena's), holding the changes of
                the tasks it waits for; its own changes are collected for the integrated patch (integration.py)
   generation   the model work holds the project's generation gate, a background slot and waits while a chat turn
-               holds the model; the tests the engine runs for a tester task run after it, outside the gate
-  roles        a registry agent runs by its name (run_specialist_outcome); the team fallbacks: explorer (read-only),
-               coder (implementer, tester), the team's independent reviewer (reviewer) over the earlier tasks' diff
-  tokens       counted from the sub-agents' own records (the agents map's figures), never estimated
+               holds the model (that time is the task's waiting time, usage.py, never its working seconds); the tests
+               the engine runs for a tester task run after it, outside the gate
+  roles        a PC-7.3 role (engine/agents/roles) runs through run_role: its facts, its artefact contract, its verdict
+               bound to the snapshot; another registry agent runs by its name (run_specialist_outcome); the team
+               fallbacks: explorer (read-only), coder (implementer, tester)
+  reviewer     a reviewer task runs the reviewer role (run_role "reviewer", or the PC-7.3 role of its own name, e.g.
+               release-reviewer) with the earlier tasks' combined diff as facts; its findings are then re-checked by
+               code (review_check.py, finding_check: a cited file, line or quoted code that is not there is refuted)
+  tokens       counted from the sub-agents' own records (the agents registry the coordinator installs for the attempt,
+               usage.attempt; one of its own when it runs alone), never estimated
 """
 
 from __future__ import annotations
@@ -25,12 +31,14 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, Callable
 
-from engine.agents.projects import integration
-from engine.agents.projects.handoff import RESULT_FENCE, Evidence, TaskBrief
+from engine.agents.projects import integration, usage
+from engine.agents.projects.handoff import RESULT_FENCE, Evidence, RoleResult, TaskBrief
 from engine.agents.projects.model import READ_ONLY, Project
 from engine.agents.projects.roles import REVIEWER, TESTER, Execution, TaskRun
+from engine.agents.projects.usage import TokenMeter
 
 if TYPE_CHECKING:
     from engine.core.service_views import AgentJobs, ToolTurn
@@ -38,17 +46,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 PREFIX = "project"
-
-
-class TokenMeter:
-    """The send() of the attempt's own agents registry: the tokens of every sub-agent that ended."""
-
-    def __init__(self):
-        self.tokens = 0
-
-    def __call__(self, event: Any) -> None:
-        for entry in (getattr(event, "data", None) or {}).get("done") or []:
-            self.tokens += int(entry.get("tokens") or 0)
+REVIEW_ROLE = "reviewer"
+DIFF_FACT_CHARS = 60_000
 
 
 def context_for(services: "ToolTurn", project: Project):
@@ -93,9 +92,11 @@ class AgentWorkers:
     async def __call__(self, brief: TaskBrief, run: TaskRun) -> Execution:
         from engine.agents.runs import agent_runs
 
-        meter = TokenMeter()
-        agent_runs.install(agent_runs.AgentRegistry(meter, conversation_id=self.context.conversation_id,
-                                                    user_id=self.context.user_id, background=True))
+        meter = None
+        if agent_runs.current() is None:          # run alone (not by the coordinator, which meters the attempt)
+            meter = TokenMeter()
+            agent_runs.install(agent_runs.AgentRegistry(meter, conversation_id=self.context.conversation_id,
+                                                        user_id=self.context.user_id, background=True))
         refused: list[str] = []
         own = self._own(run, refused)
         isolated = bool(run.project.folder) and run.task.seq > 0 and not own.plan_mode
@@ -103,7 +104,7 @@ class AgentWorkers:
         try:
             if isolated:
                 manager, worktree = await self._worktree(run, own)
-            if run.assignment.team_role == REVIEWER:
+            if self.reviews(run):
                 execution = await self._review(own, brief, run, worktree)
             else:
                 execution = await self._specialist(own, brief, run, worktree)
@@ -114,9 +115,10 @@ class AgentWorkers:
         finally:
             if worktree is not None:
                 await manager.remove(worktree)
-            agent_runs.install(None)
+            if meter is not None:
+                agent_runs.install(None)
         execution.seconds = round(time.monotonic() - started, 1)
-        execution.tokens = meter.tokens
+        execution.tokens = meter.tokens if meter is not None else 0
         if refused:
             execution.evidence.append(Evidence("note", "permissions refused: " + ", ".join(sorted(set(refused)))))
         return execution
@@ -137,38 +139,55 @@ class AgentWorkers:
             await asyncio.to_thread(manager.rebaseline, worktree)
         return manager, worktree
 
-    async def _specialist(self, own: Any, brief: TaskBrief, run: TaskRun, worktree: Any) -> Execution:
-        from engine.agents.delegation.background import controller, wait_for_model
-        from engine.agents.delegation.outcome import FINISHED, STATUS_TEXT
-        from engine.agents.specialists import specialist_runner
-        from engine.agents.specialists.arena_runner import ISOLATED_EXCLUDED_TOOLS, IsolatedServices, isolated_task
+    @staticmethod
+    def reviews(run: TaskRun) -> bool:
+        """A reviewer task: the team's reviewer fallback, or the reviewer role named directly."""
+        return run.assignment.team_role == REVIEWER or run.assignment.agent == REVIEW_ROLE
 
-        text, isolation = brief.render(), None
+    def _generator(self, own: Any, run: TaskRun, worktree: Any) -> Callable:
+        """generate(name, task, context): one sub-agent run holding the gate, a background slot and the model (the
+        time spent getting them is waiting, usage.py), in the task's worktree when it has one."""
+        from engine.agents.delegation.background import controller, wait_for_model
+        from engine.agents.specialists import specialist_runner
+        from engine.agents.specialists.arena_runner import ISOLATED_EXCLUDED_TOOLS, IsolatedServices
+
+        isolation = None
         if worktree is not None:
-            text = isolated_task(text, worktree, "")
             isolation = specialist_runner.IsolatedRun(
                 project_root=worktree.path, services=IsolatedServices(self.services),  # type: ignore[arg-type]
                 label=f"{run.task.id}: {run.task.role}", excluded_tools=ISOLATED_EXCLUDED_TOOLS | {"team_task"},
                 kind="project")
+
         async def generate(name: str, task: str, context: Any) -> Any:
             async with run.gate.generation():
-                async with controller(self.services).slots():
-                    await wait_for_model(self.services, own.model_name)
+                async with usage.entered(controller(self.services).slots()):
+                    with usage.waiting():
+                        await wait_for_model(self.services, own.model_name)
                     return await specialist_runner.run_specialist_outcome(name, task, context, isolation)
 
-        from engine.agents.roles import registry
+        return generate
 
+    async def _specialist(self, own: Any, brief: TaskBrief, run: TaskRun, worktree: Any) -> Execution:
+        from engine.agents.delegation.outcome import FINISHED, STATUS_TEXT
+        from engine.agents.roles import registry
+        from engine.agents.specialists.arena_runner import isolated_task
+
+        generate = self._generator(own, run, worktree)
         if registry.get(run.assignment.agent) is not None:      # a PC-7.3 role: its facts, contract and snapshot
             return await self._role(own, brief, run, worktree, generate)
+        text = brief.render()
+        if worktree is not None:
+            text = isolated_task(text, worktree, "")
         outcome = await generate(run.assignment.agent, text, own)
         ok = outcome.status == FINISHED
         return Execution(text=outcome.report or "", ok=ok, run_id=outcome.run_id, steps=outcome.steps,
                          tool_calls=outcome.tool_calls,
                          error="" if ok else STATUS_TEXT.get(outcome.status, outcome.status))
 
-    async def _role(self, own: Any, brief: TaskBrief, run: TaskRun, worktree: Any, generate: Any) -> Execution:
-        """run_role (engine/agents/roles/runner.py) in the task's tree; its checked RoleResult goes back as the
-        answer's result block, so the coordinator reads exactly what the role's contract kept."""
+    async def _role(self, own: Any, brief: TaskBrief, run: TaskRun, worktree: Any, generate: Any, name: str = "",
+                    check: Callable[[RoleResult], RoleResult] | None = None) -> Execution:
+        """run_role (engine/agents/roles/runner.py) in the task's tree; its checked RoleResult (then `check`, code's
+        own re-check) goes back as the answer's result block, so the coordinator reads exactly what was kept."""
         from engine.agents.delegation.outcome import FINISHED, STATUS_TEXT
         from engine.agents.roles.runner import run_role
         from engine.agents.specialists.arena_runner import isolated_task
@@ -184,7 +203,9 @@ class AgentWorkers:
         context = copy.copy(own)
         if worktree is not None:
             context.project_root = worktree.path
-        result = await run_role(run.assignment.agent, brief, context, run=role_run)
+        result = await run_role(name or run.assignment.agent, brief, context, run=role_run)
+        if check is not None:
+            result = check(result)
         outcome = outcomes[-1] if outcomes else None
         ok = outcome is not None and outcome.status == FINISHED
         text = f"```{RESULT_FENCE}\n{json.dumps(result.to_dict(), ensure_ascii=False)}\n```"
@@ -202,8 +223,10 @@ class AgentWorkers:
                                  f"{tests.get('errors', 0)} errors (run by CarlEgid in the task's worktree)")]
 
     async def _review(self, own: Any, brief: TaskBrief, run: TaskRun, worktree: Any) -> Execution:
-        """The team's independent reviewer over the earlier tasks' diff; its verdict as the role's result block."""
-        from engine.agents.specialists.team_mode import TeamRoles, confirmed_high
+        """The reviewer role over the earlier tasks' combined diff (given as facts, in a worktree that holds it); its
+        verdict is bound to the snapshot it reviewed (run_role) and its findings are re-checked by code."""
+        from engine.agents.projects.review_check import recheck
+        from engine.agents.roles import registry
         from engine.coding.strategies.arena import changes_diff
 
         earlier = [task for task in run.earlier if task.status == "done"]
@@ -212,16 +235,13 @@ class AgentWorkers:
         if not changes or worktree is None:
             return Execution(text=result_block("blocked", "nothing to review: the earlier tasks changed no file",
                                                [], ["no diff to review"]))
-        async with run.gate.generation():
-            findings = list(await TeamRoles().review(own, brief.goal, changes_diff(changes), None, worktree) or [])
-        high = confirmed_high(findings)
-        evidence = [{"kind": "note", "text": f"[{getattr(f, 'severity', '')}] {getattr(f, 'message', '')} "
-                                             f"({getattr(f, 'evidence', '')})"} for f in findings[:12]]
-        evidence.append({"kind": "note", "text": f"reviewed {len(changes)} changed file(s): {len(findings)} "
-                                                 f"finding(s), {len(high)} confirmed high"})
-        summary = f"{len(findings)} finding(s), {len(high)} confirmed high"
-        return Execution(text=result_block("blocked" if high else "done", summary, evidence,
-                                           [f"confirmed high finding: {getattr(f, 'message', '')}" for f in high]))
+        diff = changes_diff(changes)
+        given = replace(brief, inputs={**brief.inputs, "diff": diff[:DIFF_FACT_CHARS],
+                                       "changed_files": [change.path for change in changes]})
+        own_name = run.task.role.replace("_", "-")
+        name = own_name if registry.get(own_name) is not None else REVIEW_ROLE
+        return await self._role(own, given, run, worktree, self._generator(own, run, worktree), name=name,
+                                check=lambda result: recheck(result, worktree.path, diff))
 
 
 def executor_for(services: "ToolTurn", project: Project) -> AgentWorkers | None:

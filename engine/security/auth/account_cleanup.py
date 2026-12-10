@@ -28,6 +28,10 @@ COLLECTION_TABLES = ("knowledge_collections", "knowledge_collection_sources", "k
 async def delete_account_and_data(services: AccountData, runner: "ChatRunner", user_id: str) -> None:
     paths = services.settings.paths
     database = services.database
+    from engine.agents.projects.actions import forget_account
+    # Its projects run by agents first: a running one stops (its tasks with it) before its chat goes, then its
+    # tasks, decisions and saved patches are removed
+    await forget_account(services, user_id)
     for row in database.query("SELECT id FROM conversations WHERE user_id = ?", (user_id,)):
         conversation_id = row["id"]
         await runner.stop_and_wait(conversation_id)

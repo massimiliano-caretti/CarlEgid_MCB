@@ -6,8 +6,8 @@ the role's section of the prompt for that turn only (engine/agents/chat/turn_pha
                     their verdict must name
   Integration       the patch integrator, when the message holds a ```patches``` block: the workers' patches checked by
                     code in a temporary index (patch_integration.dry_run: ownership, order, conflicts), never in the
-                    project's files; the model then applies them with apply_patch (restore points, permissions) and
-                    runs the checks
+                    project's files; the model then calls arena action "integrate" (integrate_turn.py): the full
+                    integrate() in the project, with the checks and the rollback, asked like any edit
 
     ```patches
     {"patches": [{"name": "api", "files": ["src/api/"], "diff": "..."},
@@ -88,8 +88,10 @@ def facts(role, user_text: str, project_root: Path | None) -> str:
                 report.status = integration.ASK_USER
             lines.append(report.text())
             if report.ok:
-                lines.append("Applied in a temporary index only: the project's files are unchanged. Apply the "
-                             "patches in this order with apply_patch, then run the checks.")
+                lines.append("Applied in a temporary index only: the project's files are unchanged. To combine them "
+                             "for real, call arena with action \"integrate\" (test_command: the checks to run): "
+                             "code applies them in this order, runs the checks and rolls everything back on a "
+                             "conflict or a failing check, after a restore point; the user is asked first.")
             lines.append("Integration report (JSON): " + json.dumps(report.to_dict(), ensure_ascii=False)[:4000])
     if role.binds_snapshot or lines:
         lines.insert(0, f"Snapshot now: {snapshot_of(project_root) or 'none (not a git project)'}")

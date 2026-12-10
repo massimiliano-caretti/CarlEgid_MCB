@@ -295,6 +295,7 @@ export type AgentProjectSummary = {
   title: string;
   total: number;
   updated_at: string;
+  waiting_s?: number;
   [key: string]: any;
 };
 
@@ -316,6 +317,7 @@ export type AgentProjectView = {
   title: string;
   total: number;
   updated_at: string;
+  waiting_s?: number;
   [key: string]: any;
 };
 

@@ -5,27 +5,36 @@ What the user decides on a project (the routes, the CLI and the board call these
             runs (a planner task nobody waits for adds its plan to the project). Its own chat unless one is given
             (the workers' agents map, model and permissions), the folder's commit as its snapshot
   reopen    a blocked, failed or stopped task waits again (with the user's note added to its goal)
+  rebase    "Rebase and retry" a conflict of the integrated patch: the LATER of two tasks that changed the same file
+            without seeing each other's work waits for the earlier one and runs again, alone, in a worktree holding
+            the earlier task's changes (its old changes are dropped; the tasks that waited for it keep their results)
   replan    the user's plan replaces ONE branch: the task and the ones waiting for it
   apply     the integrated patch written into the project (restore point first), only on this decision
-  discard   the integrated patch thrown away; delete: the project and its log (never while it runs)
+  discard   the integrated patch thrown away; delete: the project, its log and its patch (never while it runs)
+  forget_account   an account deleted: its projects stopped (their running tasks first), then removed with their
+            tasks, decisions and saved patches
 
+A plan (create, replan) has its same-file tasks put in order first (ordering.py, logged by the coordinator).
 Every decision goes to the project's decisions log with "you" as who.
 """
 
 from __future__ import annotations
 
+import logging
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from engine.agents.projects import integration, plan, runtime
-from engine.agents.projects.model import (P_STOPPED, PLANNED, REOPENABLE, WAITING, Permissions, Project, Task,
+from engine.agents.projects import integration, ordering, plan, runtime
+from engine.agents.projects.model import (DONE, P_STOPPED, PLANNED, REOPENABLE, WAITING, Permissions, Project, Task,
                                           budget_of)
 from engine.agents.projects.roles import PLANNER
 from engine.agents.projects.store import ProjectStore
 
 if TYPE_CHECKING:
-    from engine.core.service_views import ChatWorkspace
+    from engine.core.service_views import AccountData, ChatWorkspace
+
+logger = logging.getLogger(__name__)
 
 YOU = "you"
 PLAN_TASK = "plan"
@@ -65,8 +74,10 @@ def create(services: "ChatWorkspace", user_id: str | None, data: dict[str, Any])
     folder = folder_of(str(data.get("folder") or ""))
     permissions = Permissions.from_dict(data.get("permissions"))
     raw_plan = data.get("plan")
+    ordered: list[ordering.Ordered] = []
     if raw_plan:
         tasks = plan.parse_plan(raw_plan, mode=permissions.mode, has_folder=bool(folder))
+        ordered = ordering.order_overlaps(tasks)
     else:
         tasks = [Task("", PLAN_TASK, 1, "Split the request into tasks", PLANNER,
                       goal=plan.fill(plan.PLANNER_GOAL, goal=goal))]
@@ -87,6 +98,7 @@ def create(services: "ChatWorkspace", user_id: str | None, data: dict[str, Any])
               "project created: a planner task will split the request",
               why=f"permissions {permissions.mode}" + (f", tools {', '.join(permissions.tools)}"
                                                        if permissions.tools else ""))
+    ordering.record(store, project.id, ordered)
     return project
 
 
@@ -129,11 +141,43 @@ def replan(store: ProjectStore, project: Project, task_id: str, raw_plan: Any) -
         raise LookupError(task_id)
     removed, changed, added = plan.replace_branch(tasks, task_id, raw_plan, project.permissions.mode,
                                                   bool(project.folder))
-    store.replace_tasks(project.id, removed, changed, added)
+    ordered = ordering.order_overlaps([*[task for task in tasks if task.id not in removed], *added])
+    store.replace_tasks(project.id, removed, ordering.merged(changed, ordering.changed_tasks(tasks, ordered)), added)
     store.log(project.id, YOU, "replan", f"branch {', '.join(removed)} replaced by "
               f"{', '.join(task.id for task in added)}", task_id=task_id)
+    ordering.record(store, project.id, ordered)
     _waiting_again(store, project)
     return added
+
+
+def rebase(services: "ChatWorkspace", store: ProjectStore, project: Project, task_id: str, note: str = "") -> Task:
+    """Rebase and retry: task_id, the later task of a conflict of the integrated patch, waits for the earlier task(s)
+    it clashed with and runs again on top of their changes; nothing else runs again."""
+    _not_running(project)
+    task = _task(store, project, task_id)
+    clashes = [item for item in project.integration.get("clashes") or [] if item.get("later") == task_id]
+    if not clashes:
+        raise ProjectError(f"task {task_id} has no conflict to rebase: only the later task of two that changed the "
+                           "same file is rebased")
+    tasks = {item.id: item for item in store.tasks(project.id)}
+    earlier = [str(item["earlier"]) for item in clashes if str(item.get("earlier")) in tasks]
+    if any(tasks[name].status != DONE for name in earlier):
+        raise ProjectError(f"the task {task_id} would run on top of is not done: run the project first")
+    paths = sorted({str(item.get("path")) for item in clashes})
+    task.depends = list(dict.fromkeys([*task.depends, *earlier]))
+    task.status, task.note, task.result, task.ended_at = WAITING, "", {}, None
+    line = (f"Rebased on {', '.join(dict.fromkeys(earlier))}: your previous changes to {', '.join(paths)} clashed "
+            "with theirs, which your copy now holds; change only your own files.")
+    note = " ".join(str(note or "").split())[:MAX_NOTE]
+    task.goal = "\n".join(part for part in (task.goal, line, f"Note from the user: {note}" if note else "") if part)
+    integration.save_changes(services, project, task, [])      # its old changes go: the new run replaces them
+    project.integration = {**project.integration, "status": integration.NONE, "conflicts": [], "clashes": []}
+    store.save_task(task)
+    store.save_project(project)
+    store.log(project.id, YOU, "rebase", f"{task_id} rebased on {', '.join(dict.fromkeys(earlier))} and run again",
+              why=f"conflict on {', '.join(paths)}" + (f"; {note}" if note else ""), task_id=task_id)
+    _waiting_again(store, project)
+    return task
 
 
 def apply(services: "ChatWorkspace", store: ProjectStore, project: Project) -> list[str]:
@@ -167,7 +211,26 @@ def discard(services: "ChatWorkspace", store: ProjectStore, project: Project) ->
 
 
 def delete(services: "ChatWorkspace", store: ProjectStore, project: Project) -> None:
+    """The project, its tasks, its log and its saved patch (the Arena record kept for it)."""
     _not_running(project)
-    if project.integration.get("status") not in ("applied", "discarded"):
-        integration.discard(services, project)
+    integration.forget(services, project)
     store.delete(project.id)
+
+
+async def forget_account(services: "AccountData", user_id: str) -> int:
+    """Every project of the account removed (the account is deleted): a running one is stopped first, its running
+    tasks with it, then its tasks, decisions and saved patch go. The number removed."""
+    store = ProjectStore(services.database)
+    removed = 0
+    for project_id in store.ids_of(user_id):
+        await runtime.stop(project_id)
+        project = store.load(project_id)
+        if project is None:
+            continue
+        try:
+            integration.forget(services, project)
+        except OSError as exc:                  # the rows go all the same: a file left behind ages out with the Arena's
+            logger.warning("Project %s: its saved patch was not removed: %s", project_id, exc)
+        store.delete(project_id)
+        removed += 1
+    return removed

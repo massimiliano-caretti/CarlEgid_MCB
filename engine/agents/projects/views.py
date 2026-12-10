@@ -1,7 +1,8 @@
 """
 What the board, the CLI and the editors show of a project (the JSON of /api/projects/agents...): the tasks grouped by
-state with their role, files, budget used, evidence and the session working on them, the shared budget, the
-integrated patch and the decisions log. Read only.
+state with their role, files, budget used, evidence and the session working on them, the shared budget (with the
+seconds the tasks waited for the model, shown apart: waiting_s), the integrated patch (its conflicts and the clashes
+"Rebase and retry" fixes) and the decisions log. Read only.
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ def task_view(task: Task) -> dict[str, Any]:
         "depends": task.depends, "files": task.files, "tools": task.tools, "status": task.status,
         "assignee": task.assignee, "note": task.note, "side_effects": task.side_effects, "replans": task.replans,
         "budget": {"seconds": task.budget.seconds, "tokens": task.budget.tokens, "attempts": task.budget.attempts},
-        "spent": {"seconds": task.spent.seconds, "tokens": task.spent.tokens, "attempts": task.spent.attempts},
+        "spent": {"seconds": task.spent.seconds, "tokens": task.spent.tokens, "attempts": task.spent.attempts,
+                  "waiting": task.spent.waiting},
         "result": None if result is None else {
             "status": result.status, "summary": _cut(result.summary, SUMMARY_CHARS), "blockers": result.blockers[:8],
             "artifacts": result.artifacts[:40], "checked_snapshot": result.checked_snapshot,
@@ -56,7 +58,7 @@ def summary_view(store: ProjectStore, project: Project) -> dict[str, Any]:
     return {"id": project.id, "title": project.title, "goal": _cut(project.goal, 400), "status": project.status,
             "note": project.note, "folder": project.folder, "conversation_id": project.conversation_id,
             "model": project.model, "running": runtime.is_running(project.id), "counts": counts_of(tasks),
-            "total": len(tasks), "budget": budget.view(project),
+            "total": len(tasks), "budget": budget.view(project), "waiting_s": project.spent.waiting,
             "integration": {"status": project.integration.get("status", "none"),
                             "file_count": project.integration.get("file_count", 0)},
             "created_at": project.created_at, "updated_at": project.updated_at}

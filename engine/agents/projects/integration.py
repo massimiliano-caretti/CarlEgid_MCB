@@ -5,22 +5,32 @@ the user decides it (POST .../apply), with a restore point; or discarded.
 The changes are kept in the Arena store (engine/coding/strategies/arena.py, data/arenas/<id>.json), one record per
 project (kind "team"): attempt <seq> holds the changes of task <seq>, measured in its worktree against what the task
 started from (its earlier tasks' changes already written there). prepare() combines the done tasks' attempts in plan
-order into attempt INTEGRATED: per file, the content the project had before and the last task's content. It refuses
-(status "conflict", nothing combined) a file changed outside the files its task owns, and a file changed by two tasks
-that did not see each other's work (neither waits for the other). apply() is the Arena's: a file the user changed in
-the meantime refuses the whole patch, a restore point is made first (undo_changes / the chat's restore points).
+order (a task always after the ones it waits for) into attempt INTEGRATED: per file, the content the project had
+before and the last task's content. It refuses (status "conflict", nothing combined) a file changed outside the files
+its task owns, and a file changed by two tasks that did not see each other's work (neither waits for the other): such
+a pair is kept in integration["clashes"] ({"path", "earlier", "later"}), which "Rebase and retry" (actions.rebase)
+reads. apply() is the Arena's: a file the user changed in the meantime refuses the whole patch, a restore point is
+made first (undo_changes / the chat's restore points).
+
+Retention: the record lives as long as its project. The Arena's two-week clean-up skips the records a project names
+(kept_records) and a deleted chat leaves them; forget() removes the record when the project goes (delete, the
+account's deletion).
 """
 
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from engine.agents.projects.model import DONE, Project, Task
 from engine.coding.workspace.worktrees import FileChange
 
 if TYPE_CHECKING:
     from engine.core.service_views import PermissionsSandbox
+
+logger = logging.getLogger(__name__)
 
 INTEGRATED = 1000                       # the attempt number of the combined patch
 NONE, READY, CONFLICT, APPLIED, DISCARDED = "none", "ready", "conflict", "applied", "discarded"
@@ -72,23 +82,42 @@ def task_changes(services: "PermissionsSandbox", project: Project, task: Task) -
     return attempt.file_changes() if attempt is not None else []
 
 
-def combine(services: "PermissionsSandbox", project: Project, tasks: list[Task], ancestors: dict[str, list[str]]
-            ) -> tuple[list[FileChange], list[str]]:
-    """(the combined changes of the given tasks in plan order, the conflicts)."""
+def in_order(tasks: list[Task], ancestors: dict[str, list[str]]) -> list[Task]:
+    """The tasks in plan order, each after every task it waits for (a dependency on a later seq is honoured)."""
+    left = sorted(tasks, key=lambda item: item.seq)
+    ids = {task.id for task in left}
+    placed: list[Task] = []
+    seen: set[str] = set()
+    while left:
+        ready = next((task for task in left
+                      if all(need in seen or need not in ids for need in ancestors.get(task.id, []))), left[0])
+        placed.append(ready)
+        seen.add(ready.id)
+        left.remove(ready)
+    return placed
+
+
+def combine(services: "PermissionsSandbox", project: Project, tasks: list[Task], ancestors: dict[str, list[str]],
+            clashes: list[dict[str, str]] | None = None) -> tuple[list[FileChange], list[str]]:
+    """(the combined changes of the given tasks in plan order, the conflicts); clashes, when given, gets each file two
+    tasks changed without seeing each other's work as {"path", "earlier", "later"}."""
     from engine.agents.specialists.team_mode import TeamPart
 
     combined: dict[str, FileChange] = {}
     touched_by: dict[str, str] = {}
     conflicts: list[str] = []
-    for task in sorted(tasks, key=lambda item: item.seq):
+    for task in in_order(tasks, ancestors):
         owner = TeamPart(task.id, "", list(task.files))
         for change in task_changes(services, project, task):
             if task.files and not owner.owns(change.path):
                 conflicts.append(f"{task.id}: {change.path} is outside its files")
             earlier = touched_by.get(change.path)
-            if earlier is not None and earlier not in ancestors.get(task.id, []):
+            if earlier is not None and earlier not in ancestors.get(task.id, []) \
+                    and task.id not in ancestors.get(earlier, []):
                 conflicts.append(f"{change.path}: changed by {earlier} and {task.id}, which did not see each "
                                  "other's work")
+                if clashes is not None:
+                    clashes.append({"path": change.path, "earlier": earlier, "later": task.id})
             first = combined.get(change.path)
             combined[change.path] = (change if first is None else
                                      FileChange(change.path, first.before, change.after, first.before_hash))
@@ -110,7 +139,8 @@ def prepare(services: "PermissionsSandbox", project: Project, tasks: list[Task],
     if record is None:
         project.integration = {**state, "status": NONE, "files": [], "conflicts": []}
         return project.integration
-    changes, conflicts = combine(services, project, done, ancestors)
+    clashes: list[dict[str, str]] = []
+    changes, conflicts = combine(services, project, done, ancestors, clashes)
     record.attempts = [attempt for attempt in record.attempts if attempt.number != INTEGRATED]
     if changes and not conflicts:
         attempt = AttemptResult(INTEGRATED, hint="integrated", status="done", report=project.title)
@@ -124,6 +154,7 @@ def prepare(services: "PermissionsSandbox", project: Project, tasks: list[Task],
     _store(services).save(record)
     status = CONFLICT if conflicts else (READY if changes else NONE)
     project.integration = {**state, "status": status, "arena_id": record.id, "conflicts": conflicts[:MAX_SHOWN],
+                           "clashes": clashes[:MAX_SHOWN],
                            "files": [{"path": change.path, "status": change.status} for change in changes][:MAX_SHOWN],
                            "file_count": len(changes), "diff_lines": diff_lines,
                            "tasks": [task.id for task in done]}
@@ -157,3 +188,29 @@ def discard(services: "PermissionsSandbox", project: Project) -> None:
         _store(services).discard(record)
     if project.integration.get("status") != APPLIED:
         project.integration = {**project.integration, "status": DISCARDED}
+
+
+def forget(services: "PermissionsSandbox", project: Project) -> None:
+    """The project's record removed (the project is deleted): its patch goes with it."""
+    arena_id = str(project.integration.get("arena_id") or "")
+    if arena_id:
+        _store(services).delete(arena_id)
+
+
+def kept_records(database: Any) -> set[str]:
+    """The Arena records the projects hold (kept as long as their project exists); empty when none can be read."""
+    try:
+        rows = database.query("SELECT integration_json FROM agent_projects WHERE integration_json LIKE ?",
+                              ('%"arena_id"%',))
+    except Exception as exc:                     # a database without the table (before migration 37): nothing held
+        logger.debug("Project records not read: %s", exc)
+        return set()
+    kept = set()
+    for row in rows:
+        try:
+            arena_id = json.loads(row["integration_json"] or "{}").get("arena_id")
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if arena_id:
+            kept.add(str(arena_id))
+    return kept

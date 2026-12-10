@@ -161,6 +161,73 @@ def test_acp_and_the_terminal_chat_answer_slash_board_with_the_same_ids():
 
     session = Session()
     commands = SessionCommands(session, ask=lambda question: "n")
-    assert commands.handles("board") and "/board [id]" in HELP
+    assert commands.handles("board") and commands.handles("agents-board") and "/agents-board [id]" in HELP
     commands.run("board", " 3f2a ")
     assert "! test" in "\n".join(session.lines) and "which fixture?" in "\n".join(session.lines)
+
+
+class SkillEngine(FakeEngine):
+    """The chat has a skill named "board" of its own."""
+
+    def get(self, path):
+        if path.endswith("/commands"):
+            self.calls.append(("GET", path, None))
+            return {"commands": [{"name": "board", "kind": "skill", "description": "Our kanban board"}]}
+        return super().get(path)
+
+
+def test_a_chat_skill_named_board_wins_and_the_projects_stay_at_agents_board():
+    from carlegid_cli import acp_sessions
+
+    class Server:
+        def __init__(self, client):
+            self.client, self.sent = client, []
+
+        def update(self, session, update):
+            self.sent.append(update["content"]["text"])
+
+        def log(self, text):
+            pass
+
+    session = type("Session", (), {"session_id": "c1"})()
+    plain, skilled = Server(FakeEngine()), Server(SkillEngine())
+    names = [item["name"] for item in acp_sessions.available_commands(skilled, "c1")]
+    assert names == ["board", "agents-board", "compact"]                 # the skill's own entry, then the projects
+    assert acp_sessions.available_commands(skilled, "c1")[0]["description"] == "Our kanban board"
+    assert not acp_sessions.builtin(skilled, session, "/board sprint 4"), "the skill was shadowed"
+    assert acp_sessions.builtin(skilled, session, "/agents-board") and skilled.sent[-1].startswith(PID[:8])
+    assert [item["name"] for item in acp_sessions.available_commands(plain, "c1")] == [
+        "agents-board", "board", "compact"]
+    assert acp_sessions.builtin(plain, session, "/board") and plain.sent[-1].startswith(PID[:8])
+
+    from carlegid_cli.session_commands import SessionCommands
+
+    class Chat:
+        def __init__(self, client):
+            self.client, self.lines, self.sent, self.conversation_id = client, [], [], "c1"
+
+        def info(self, text, colour=""):
+            self.lines.append(text)
+
+        def ensure_conversation(self):
+            return self.conversation_id
+
+        def send(self, line):
+            self.sent.append(line)
+
+    chat = Chat(SkillEngine())
+    SessionCommands(chat, ask=lambda question: "n").run("board", "sprint 4")
+    assert chat.sent == ["/board sprint 4"] and not chat.lines
+    SessionCommands(chat, ask=lambda question: "n").run("agents-board", "")
+    assert chat.lines and chat.lines[0].startswith(PID[:8])
+
+
+def test_reopen_rebase_asks_the_engine_to_rebase_and_show_names_the_action():
+    engine = FakeEngine([view("done", integration={"status": "conflict", "file_count": 0,
+                                                   "conflicts": ["a.py: changed by fix and test"],
+                                                   "clashes": [{"path": "a.py", "earlier": "fix", "later": "test"}]})])
+    code, out, _ = run(engine, "show", "3f2a")
+    assert code == 0 and f"carlegid project reopen {PID[:8]} test --rebase" in out
+    code, _, _ = run(engine, "reopen", "3f2a", "test", "--rebase", "--note", "keep fix's line")
+    assert code == 0 and engine.calls[-1] == ("POST", f"{project.ROUTE}/{PID}/tasks/test/rebase",
+                                              {"note": "keep fix's line"})

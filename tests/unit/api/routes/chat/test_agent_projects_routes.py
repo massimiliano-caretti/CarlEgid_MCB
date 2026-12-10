@@ -143,3 +143,45 @@ def test_a_project_left_running_by_a_restart_is_stopped_when_read(clients):
     assert view["status"] == "stopped" and view["tasks"][0]["status"] == "blocked"
     assert view["tasks"][0]["side_effects"] and "reopen" in view["tasks"][0]["note"]
     assert view["decisions"][-1]["kind"] == "interrupted"
+
+
+def test_rebase_and_retry_from_the_api(clients):
+    from engine.agents.projects import integration
+    from engine.agents.projects.store import ProjectStore
+
+    local, _, _, folder, _ = clients
+    services = local.app.state.services
+    project = local.post("/api/projects/agents", json={"goal": "Clash", "folder": str(folder), "plan": [
+        {"id": "a", "title": "A", "role": "implementer"}, {"id": "b", "title": "B", "role": "implementer"}]}).json()
+    base = f"/api/projects/agents/{project['id']}"
+    store = ProjectStore(services.database)
+    found = store.load(project["id"])
+    for task in store.tasks(project["id"]):
+        integration.save_changes(services, found, task, [FileChange("hello.txt", None, f"{task.id}\n", "")])
+        task.status = "done"
+        store.save_task(task)
+    store.save_project(found)
+    patch = local.post(f"{base}/patch").json()["integration"]
+    assert patch["status"] == "conflict" and patch["clashes"] == [{"path": "hello.txt", "earlier": "a", "later": "b"}]
+    assert local.post(f"{base}/tasks/a/rebase", json={}).status_code == 409
+    assert local.post(f"{base}/tasks/nope/rebase", json={}).status_code == 404
+    rebased = local.post(f"{base}/tasks/b/rebase", json={"note": "on top of a"})
+    assert rebased.status_code == 200, rebased.text
+    task = next(item for item in rebased.json()["tasks"] if item["id"] == "b")
+    assert task["status"] == "waiting" and task["depends"] == ["a"]
+    assert rebased.json()["decisions"][-1]["kind"] == "rebase" and rebased.json()["integration"]["clashes"] == []
+
+
+def test_deleting_an_account_removes_its_projects(clients):
+    from engine.agents.projects.store import ProjectStore
+
+    local, network, _, _, _ = clients
+    third = local.post("/api/auth/register", json={"username": "third", "password": "secret1234"}).json()
+    headers = {"Authorization": f"Bearer {third['token']}"}
+    project = network.post("/api/projects/agents", headers=headers, json={"goal": "Theirs", "plan": PLAN}).json()
+    mine = local.post("/api/projects/agents", json={"goal": "Mine", "plan": PLAN}).json()
+    store = ProjectStore(local.app.state.services.database)
+    assert store.load(project["id"]) is not None
+    assert local.delete(f"/api/auth/users/{third['user']['id']}").status_code == 200
+    assert store.load(project["id"]) is None and store.tasks(project["id"]) == []
+    assert store.decisions(project["id"]) == [] and store.load(mine["id"]) is not None

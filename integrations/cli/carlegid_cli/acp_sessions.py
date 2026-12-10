@@ -17,9 +17,11 @@ chats only, the engine's busy checks), like the web interface and VS Code.
                             engine has agent.file_commands / agent.portable_skills off: /compact alone.
   /compact                  answered here, not by the model: POST /api/conversations/{id}/compact, and the engine's
                             notice is the agent's message of the turn.
-  /board [id]               answered here too (PC-7.1): the projects run by several agents (GET /api/projects/agents),
+  /agents-board [id]        answered here too (PC-7.1): the projects run by several agents (GET /api/projects/agents),
                             or one of them as the CLI shows it (`carlegid project show`), with the same project and
-                            task ids as the web board and VS Code.
+                            task ids as the web board and VS Code. `/board [id]` is the same, unless the chat has a
+                            file command or skill named "board": then that command wins (it is the chat's own) and
+                            the projects stay at /agents-board. The menu offers /board for whichever answers it.
   pre-warm                  after the answer to session/new and session/load (PC-2.4): POST /api/editor/prewarm, the
                             engine may load the chat's model in advance. It decides (residency.prewarm_on_open, off by
                             default; only while idle, never evicting or unloading a model) and answers at once.
@@ -35,8 +37,9 @@ from carlegid_cli import remote_folder
 from carlegid_cli.client import EngineError
 
 COMPACT = {"name": "compact", "description": "Summarise the conversation now (the messages stay in the history)"}
-BOARD = {"name": "board", "description": "Projects run by several agents: the list, or one by its id",
+BOARD = {"name": "agents-board", "description": "Projects run by several agents: the list, or one by its id",
          "input": {"hint": "[project id]"}}
+BOARD_ALIAS = "board"                   # /board = /agents-board while the chat has no command of its own named board
 MAX_COMMANDS = 100                      # entries announced at most (the editor's "/" menu)
 REPLAYED_ROLES = {"user": "user_message_chunk", "assistant": "agent_message_chunk"}
 
@@ -117,7 +120,18 @@ def available_commands(server: Any, session_id: str) -> list[dict]:
         if entry.get("argument_hint"):
             command["input"] = {"hint": str(entry["argument_hint"])}
         commands.append(command)
-    return commands + [dict(BOARD), dict(COMPACT)]
+    alias = [] if any(item["name"].lower() == BOARD_ALIAS for item in commands) else [
+        {**BOARD, "name": BOARD_ALIAS, "description": BOARD["description"] + " (also /agents-board)"}]
+    return commands + [dict(BOARD), *alias, dict(COMPACT)]
+
+
+def has_command(server: Any, session_id: str, name: str) -> bool:
+    """The chat has a file command or skill of that name (an engine that cannot say: no)."""
+    try:
+        entries = server.client.get(f"/api/conversations/{session_id}/commands").get("commands") or []
+    except Exception:                                # noqa: BLE001 - EngineError, an older engine, an answer not JSON
+        return False
+    return any(str(entry.get("name") or "").lower() == name for entry in entries)
 
 
 def announce_commands(server: Any, session_id: str) -> None:
@@ -131,7 +145,9 @@ def builtin(server: Any, session: Any, message: str) -> bool:
     """A command answered here instead of by a turn ("/compact", "/board"); False = the message goes to the engine
     as it is."""
     words = message.strip().split(maxsplit=1)
-    if words and words[0].lower() == "/" + BOARD["name"]:
+    first = words[0].lower() if words else ""
+    if first == "/" + BOARD["name"] or (first == "/" + BOARD_ALIAS
+                                        and not has_command(server, getattr(session, "session_id", ""), BOARD_ALIAS)):
         from carlegid_cli import project
 
         text = project.board_text(server.client, words[1].strip() if len(words) > 1 else "")

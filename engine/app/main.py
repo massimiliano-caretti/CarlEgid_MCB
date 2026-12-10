@@ -340,10 +340,13 @@ def register_system_jobs(services: EngineServices) -> None:
         services.scheduler.add_system_job(mark("Close idle browser sessions"), 60, close_idle_browsers)
 
     async def clean_arena_worktrees() -> None:
-        """Isolated copies left by an engine that stopped halfway, and Arena records older than two weeks."""
+        """Isolated copies left by an engine that stopped halfway, and Arena records older than two weeks (a project's
+        integrated patch stays as long as its project: engine/agents/projects/integration.py)."""
         if services.arenas and services.worktrees:
+            from engine.agents.projects.integration import kept_records
+
             services.arenas.mark_interrupted(running=services.worktrees.active_groups)
-            services.arenas.remove_old()
+            services.arenas.remove_old(keep=kept_records(services.database))
             await services.worktrees.cleanup_stale()
 
     if on("coding"):

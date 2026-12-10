@@ -19,6 +19,7 @@ class AgentProjectSummary(Contract):
     counts: dict[str, int]                 # tasks per status: waiting, ready, running, blocked, done, failed, stopped
     total: int
     budget: dict[str, dict[str, Number | None]]   # seconds / tokens / attempts: {limit, used, left}
+    waiting_s: Number = 0                  # seconds the tasks waited for the model (never charged to the budget)
     integration: dict[str, Any]
     updated_at: str
 

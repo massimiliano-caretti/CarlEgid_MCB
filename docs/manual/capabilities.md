@@ -75,6 +75,7 @@ carlegid project show 3f2a                    # tasks, budget used, evidence, de
 carlegid project run 3f2a                     # run, or resume after a stop or a restart
 carlegid project stop 3f2a [--task t2]        # the whole project, or one worker
 carlegid project reopen 3f2a t3 --note "use the smaller fixture"
+carlegid project reopen 3f2a t4 --rebase      # rebase and retry: t4 again, on top of the task it clashed with
 carlegid project apply 3f2a                   # shows the patch and asks before writing anything
 ```
 
@@ -89,21 +90,35 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   replan, a stop, a reopen) are in the project's log, with who and why.
 - **Where the work happens.** With a code folder, each writing task works in its own git worktree that starts from
   the changes of the tasks before it; the tester's commands run there, outside the generation slot. The changes of
-  the finished tasks are combined into one patch; two tasks touching the same file without depending on each other
-  are a conflict, listed and never merged. The patch reaches your folder only with `project apply` (or Apply... on
-  the board) and your confirmation, after a restore point.
+  the finished tasks are combined into one patch, in dependency order. The patch reaches your folder only with
+  `project apply` (or Apply... on the board) and your confirmation, after a restore point. The patch is kept as long
+  as the project exists (other Arena records still go after 14 days) and is removed with it.
+- **Same files.** Two writing tasks whose declared files overlap (the rules of `file_ownership.py`: the same path, or
+  a folder and a path inside it) and that do not depend on each other are put in order when the plan is made, by
+  the planner or by you: the later one in plan order waits for the earlier one and works on top of its changes. The
+  log says so ("t3 waits for t2", who: coordinator, with the files). If two tasks still change the same file (files
+  not declared, or changed outside the declared set), the patch is not combined: the board lists the conflict with a
+  **Rebase and retry** button, `project show` prints the command (`carlegid project reopen <id> <task> --rebase`),
+  and the API has `POST /api/projects/agents/{id}/tasks/{task}/rebase`. Only the later task runs again, from the
+  earlier one's changes; its old changes are dropped and the other tasks keep their results.
 - **Concurrency and budget.** One model generation at a time by default (`agent.project_gpu_generations`); tests,
   file work and CPU work of other tasks go on beside it. How many tasks run at once follows the rule of
   `carlegid batch` (model slots, free RAM, free turn slots). The project has one budget (seconds, tokens, attempts);
-  a task whose share is spent stops cleanly, and the board and `project show` say which budget ran out.
+  a task whose share is spent stops cleanly, and the board and `project show` say which budget ran out. Seconds are
+  working seconds: the time a task waits for the generation slot or for a model to load is not counted, and is
+  shown apart ("waited 42 s for the model (not counted)"). Tokens are every model call of the task's agent and of
+  the sub-agents it starts, counted as they end, also when the task is stopped or runs out of time.
 - **Stops and restarts.** The project, its tasks and the log are in the main database. After a stop or an engine
   restart, `run` resumes: finished tasks are never redone, an interrupted task without side effects starts again, and
   one that may have changed something outside its worktree waits for you (reopen it to run it again). A blocked task
-  can be replanned: only its branch is replaced.
+  can be replanned: only its branch is replaced. Deleting an account stops its running tasks and removes its
+  projects, their tasks, their log and their saved patches.
 - **Where to see it.** The agents board (`/board`, or the Agents list) shows the projects above the live sessions:
   the tasks in four lanes (running, needs you, waiting, done) with role, files, budget used and evidence. In the
-  terminal chat and in the ACP editors, `/board [id]` shows the same project and task ids; in VS Code, `/board`
-  opens the board in the browser. API: `/api/projects/agents` (each account sees its own projects).
+  terminal chat and in the ACP editors, `/agents-board [id]` shows the same project and task ids; `/board [id]` does
+  the same unless the folder has its own command or skill named `board`, which then wins (yours is never hidden,
+  and the projects stay at `/agents-board`). In VS Code, `/board` opens the board in the browser. API:
+  `/api/projects/agents` (each account sees its own projects).
 
 Code: `engine/agents/projects/`, `engine/api/routes/chat/agent_projects.py`, `integrations/cli/carlegid_cli/project.py`.
 
@@ -288,9 +303,18 @@ uncommitted changes or an empty patch is a question for you. In a chat, put the 
 ```
 ````
 
-There the check runs in a temporary index (your files are untouched); the role then applies the patches with
-`apply_patch` (restore points, permissions) and runs the tests. Phases of two runs, from the terminal:
-`python scripts/bench/phase_compare.py BASELINE CANDIDATE` (trace files, bench `results.jsonl`, or folders).
+There the check runs first in a temporary index (your files are untouched) and its report is given to the role.
+The role then calls the `arena` tool with the action `integrate`: it writes to your folder, so it is asked like any
+edit. On your OK, CarlEgid takes a restore point of the files the patches touch and runs the same deterministic
+integration for real: the patches applied in order, the checks run (the tests of the request, or the project's),
+everything undone if a patch does not apply or a check fails. Without your OK nothing is written.
+
+In a project, the reviewer's task runs the `reviewer` role through `run_role`, with the combined changes of the tasks
+before it as its input, so its verdict is bound to the snapshot it reviewed. Its findings are then re-checked by code
+(`engine/agents/projects/review_check.py`, the same deterministic check as the coding team): each re-check is added
+to the evidence, and a high finding the code does not refute turns a "done" into "blocked".
+
+Phases of two runs, from the terminal: `python scripts/bench/phase_compare.py BASELINE CANDIDATE` (trace files, bench `results.jsonl`, or folders).
 
 ### When the team pays off
 

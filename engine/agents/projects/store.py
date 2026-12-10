@@ -105,6 +105,11 @@ class ProjectStore:
                                    (user_id, max(1, min(int(limit), MAX_LIST))))
         return [_project(row) for row in rows]
 
+    def ids_of(self, user_id: str | None) -> list[str]:
+        """Every project id of the account (unlimited: the account's deletion)."""
+        return [row["id"] for row in self.database.query("SELECT id FROM agent_projects WHERE user_id IS ?",
+                                                         (user_id,))]
+
     def save_project(self, project: Project) -> None:
         project.updated_at = utc_now_iso()
         data = project.to_dict()

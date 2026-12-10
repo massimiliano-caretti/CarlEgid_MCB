@@ -45,7 +45,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Collection
 
 from engine.coding.analysis.serious_lint import lint_problem
 from engine.core.atomic_write import atomic_write, replace_problem
@@ -386,18 +386,26 @@ class ArenaStore:
                 count += 1
         return count
 
-    def remove_old(self, max_age_s: float = RECORD_RETENTION_S) -> int:
+    def remove_old(self, max_age_s: float = RECORD_RETENTION_S, keep: Collection[str] = ()) -> int:
+        """Records older than max_age_s removed; keep: ids held by their owner (a project's integrated patch lives
+        as long as the project, engine/agents/projects/integration.py kept_records)."""
         limit = time.time() - max_age_s
         removed = 0
         for path in list(self._root.glob("*.json")) if self._root.is_dir() else []:
-            if path.stat().st_mtime < limit:
+            if path.stem not in keep and path.stat().st_mtime < limit:
                 path.unlink(missing_ok=True)
                 removed += 1
         return removed
 
-    def delete_conversation(self, conversation_id: str) -> None:
+    def delete(self, arena_id: str) -> None:
+        """One record removed (its owner is gone); an unknown id is ignored."""
+        if is_valid_id(arena_id):
+            self._file(arena_id).unlink(missing_ok=True)
+
+    def delete_conversation(self, conversation_id: str, keep: Collection[str] = ()) -> None:
         for record in self.for_conversation(conversation_id):
-            self._file(record.id).unlink(missing_ok=True)
+            if record.id not in keep:
+                self._file(record.id).unlink(missing_ok=True)
 
     # ------------------------------------------------------------------ #
     # Apply / discard

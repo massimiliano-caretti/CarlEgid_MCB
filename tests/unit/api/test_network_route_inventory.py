@@ -296,6 +296,7 @@ NETWORK_REACHABLE = {
         "POST /api/projects/agents/{project_id}/run", "POST /api/projects/agents/{project_id}/stop",
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/stop",
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/reopen",
+        "POST /api/projects/agents/{project_id}/tasks/{task_id}/rebase",
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/replan",
         "GET /api/projects/agents/{project_id}/patch", "POST /api/projects/agents/{project_id}/patch",
         "POST /api/projects/agents/{project_id}/apply", "POST /api/projects/agents/{project_id}/discard",

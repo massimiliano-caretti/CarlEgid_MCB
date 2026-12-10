@@ -9,6 +9,10 @@ arena tool: several complete attempts at a coding task, each in an isolated copy
            always asks for permission
   discard  forgets the attempts of an arena
   status   shows the ranked attempts again
+  integrate  the patch integrator's real integration in its own turn (engine/agents/roles/integrate_turn.py): the
+           workers' patches of the user's ```patches``` block combined in the open project by code (ownership, git
+           apply in order, the checks, everything rolled back on a conflict or a failing check), with a restore
+           point; always asks for permission, like any edit
 
 See agents/arena_runner.py and coding/arena.py.
 """
@@ -56,6 +60,12 @@ class ArenaTool(Tool):
             "type": "object", "properties": {"arena_id": _ARENA_ID}, "required": ["arena_id"]}),
         "status": OperationSpec("Show the ranked attempts again", {
             "type": "object", "properties": {"arena_id": _ARENA_ID}, "required": ["arena_id"]}),
+        "integrate": OperationSpec(
+            "Patch integrator: combine the workers' patches of the user's ```patches``` block in the project by code "
+            "(ownership, git apply in order, the checks, rollback on a conflict or a failing check); asks first", {
+                "type": "object", "properties": {"test_command": {
+                    "type": "string", "description": "integrate: the check to run on the combined tree (empty: the "
+                                                     "project's tests)"}}}),
     }
     input_schema = {
         "type": "object",
@@ -71,7 +81,7 @@ class ArenaTool(Tool):
     annotations = ToolAnnotations(destructive_hint=False, idempotent_hint=False, open_world_hint=True)
 
     def requires_confirmation(self, arguments: dict, context: ToolContext) -> bool:
-        return str(arguments.get("action") or "run") == "apply"          # writes into the real project
+        return str(arguments.get("action") or "run") in ("apply", "integrate")     # writes into the real project
 
     def permission_summary(self, arguments: dict) -> str:
         action = str(arguments.get("action") or "run")
@@ -81,6 +91,8 @@ class ArenaTool(Tool):
         if action == "run":
             return msg("Run an arena: several attempts of the task, each in an isolated copy of the project.\n\n{task}",
                        task=str(arguments.get("task", ""))[:1500])
+        if action == "integrate":
+            return msg("Combine the workers' patches in the project (restore point first, all undone if a check fails)")
         return msg("Arena: {action}", action=action)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
@@ -89,6 +101,8 @@ class ArenaTool(Tool):
         action = str(arguments.get("action") or "run")
         if action == "run":
             return await self._run(arguments, context)
+        if action == "integrate":
+            return await self._integrate(arguments, context)
         if action not in self.operations:                # never a silent status for a mistyped action
             return ToolResult.failure(f"unknown action {action!r}: one of {', '.join(self.operations)}")
         store = arena_store(context.services)
@@ -116,6 +130,15 @@ class ArenaTool(Tool):
         except (TypeError, ValueError) as exc:
             return ToolResult.failure(f"invalid arguments: {exc}")
         return ToolResult(f"Status: {record.status}\n" + arena_summary(record, limit), cards=[arena_card(record)])
+
+    async def _integrate(self, arguments: dict, context: ToolContext) -> ToolResult:
+        from engine.agents.roles.integrate_turn import IntegrationRefused, integrate_in_turn, report_text
+
+        try:
+            report = await integrate_in_turn(context, str(arguments.get("test_command") or ""))
+        except IntegrationRefused as exc:
+            return ToolResult.failure(str(exc))
+        return ToolResult(report_text(report), ok=report.ok)
 
     async def _run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.agents.specialists.arena_runner import arena_summary, clamp_attempts, run_arena

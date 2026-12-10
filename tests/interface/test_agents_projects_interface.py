@@ -160,6 +160,33 @@ console.log(JSON.stringify({ empty, creating: panel.creating, expanded: [...pane
     assert out["hidden"] is True
 
 
+@needs_node
+def test_waiting_time_apart_and_rebase_and_retry_on_a_clash():
+    out = run("""
+const { ProjectsPanel, waitingText, rebaseTargets } = await import("__JS__/components/agents_map_projects.js");
+const clash = { ...DETAIL, waiting_s: 42, integration: { status: "conflict", file_count: 0, files: [],
+  conflicts: ["src/a.py: t2 and t4 both changed it"],
+  clashes: [{ path: "src/a.py", earlier: "t2", later: "t4" }, { path: "src/b.py", earlier: "t2", later: "t4" }] },
+  tasks: DETAIL.tasks.map((task) => task.id === "t1" ? { ...task, spent: { ...task.spent, waiting: 7 } } : task) };
+const client = fakeClient({ "/api/projects/agents/p1": clash,
+  "/api/projects/agents": { projects: [{ ...PROJECT, waiting_s: 42 }] } });
+const panel = new ProjectsPanel(client);
+panel.expanded.add("p1");
+await panel.load();
+const section = panel.view();
+const buttons = buttonsNamed(section, "Rebase and retry t4");
+await buttons[0].click();
+console.log(JSON.stringify({ shown: text(section), buttons: buttons.length,
+  helpers: [waitingText(0), waitingText(41.6), rebaseTargets({}), rebaseTargets(clash.integration)],
+  posts: client.calls.filter((c) => c.method === "POST").map((c) => c.path) }));
+""")
+    assert "waited 42 s for the model (not counted)" in out["shown"]
+    assert "waited 7 s for the model (not counted)" in out["shown"]                       # per task too
+    assert out["buttons"] == 1                                                            # once per later task
+    assert out["helpers"] == ["", "waited 42 s for the model (not counted)", [], ["t4"]]
+    assert out["posts"] == ["/api/projects/agents/p1/tasks/t4/rebase"]
+
+
 def test_the_projects_strings_are_translated_and_typed():
     from scripts.i18n.extract_i18n import LANGUAGES, collect_keys, page_of
     keys = collect_keys()

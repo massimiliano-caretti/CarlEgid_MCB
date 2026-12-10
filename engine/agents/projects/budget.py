@@ -1,6 +1,8 @@
 """
 One shared budget per project (PC-7.4): seconds of work, tokens of the roles' model calls, attempts of the roles.
-0 = no limit of that kind. Every task's work is charged to the task and to the project as it happens.
+0 = no limit of that kind. Seconds are WORKING seconds: the time a task waits for the model (the generation gate, a
+background slot, a chat turn holding the model) is measured apart (Spent.waiting, usage.py) and never charged.
+Every task's work is charged to the task and to the project as it happens.
 
 A task starts with its SHARE: its own budget, never above what the project has left (a kind the task does not limit
 takes what is left). When the share is spent the task stops cleanly (status stopped, a note "budget: ..."), and when
@@ -55,9 +57,11 @@ def check(task: Task, limit: Budget, started_attempts: int) -> None:
         raise BudgetSpent(f"{started_attempts} of {limit.attempts} attempt(s) used")
 
 
-def charge(project: Project, task: Task, seconds: float = 0.0, tokens: int = 0, attempts: int = 0) -> None:
-    task.spent.add(seconds, tokens, attempts)
-    project.spent.add(seconds, tokens, attempts)
+def charge(project: Project, task: Task, seconds: float = 0.0, tokens: int = 0, attempts: int = 0,
+           waiting: float = 0.0) -> None:
+    """seconds: working seconds only; waiting: the seconds it waited for the model (kept apart, never a limit)."""
+    task.spent.add(seconds, tokens, attempts, waiting)
+    project.spent.add(seconds, tokens, attempts, waiting)
 
 
 def view(project: Project) -> dict:

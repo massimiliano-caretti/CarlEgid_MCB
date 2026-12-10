@@ -658,9 +658,11 @@ engine/agents/projects/ and `/api/projects/agents`): `new`, `list`, `show`, `run
 project id can be shortened to its first characters, as in `git`. The tasks of one project overlap with the rule of
 the batch queue above (model slots, free RAM, free turn slots), with one model generation at a time
 (`agent.project_gpu_generations`). `run --wait` follows it until it ends; `show --diff` prints the combined patch;
-`apply` asks before writing (`--yes` does not ask) and is refused while the patch has conflicts. Running and applying
-use this computer: only its owner can. In `carlegid chat` and the ACP editors `/board [id]` shows the same project
-and task ids; the details are in [the manual](manual/capabilities.md#projects-run-by-several-agents).
+`apply` asks before writing (`--yes` does not ask) and is refused while the patch has conflicts; `reopen <id> <task>
+--rebase` runs the later task of a conflict again on top of the other one's changes. Running and applying use this
+computer: only its owner can. In `carlegid chat` and the ACP editors `/agents-board [id]` shows the same project and
+task ids, and so does `/board [id]` unless the folder has its own command or skill named `board`, which then wins;
+the details are in [the manual](manual/capabilities.md#projects-run-by-several-agents).
 
 ### GitHub Actions
 

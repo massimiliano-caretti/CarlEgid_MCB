@@ -1198,6 +1198,18 @@
      "updated_at": {
       "title": "Updated At",
       "type": "string"
+     },
+     "waiting_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "default": 0,
+      "title": "Waiting S"
      }
     },
     "required": [
@@ -1317,6 +1329,18 @@
      "updated_at": {
       "title": "Updated At",
       "type": "string"
+     },
+     "waiting_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "default": 0,
+      "title": "Waiting S"
      }
     },
     "required": [
@@ -61263,6 +61287,67 @@
      }
     },
     "summary": "Stop Project",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/tasks/{task_id}/rebase": {
+   "post": {
+    "operationId": "rebase_task_api_projects_agents__project_id__tasks__task_id__rebase_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentNoteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Rebase Task",
     "tags": [
      "agent projects"
     ]

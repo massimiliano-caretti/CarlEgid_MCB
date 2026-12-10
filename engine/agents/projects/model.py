@@ -53,15 +53,19 @@ def budget_of(data: Any, default_attempts: int = 1) -> Budget:
 
 @dataclass
 class Spent:
-    """What a project or a task used: seconds of work, tokens of its model calls, attempts of its roles."""
+    """What a project or a task used: seconds of work, tokens of its model calls, attempts of its roles; and the
+    seconds it waited for the model (the generation gate, a slot, a chat turn), shown apart and never charged to the
+    seconds budget (usage.py). A previous version reads `waiting` as an unknown key and ignores it."""
     seconds: float = 0.0
     tokens: int = 0
     attempts: int = 0
+    waiting: float = 0.0
 
-    def add(self, seconds: float = 0.0, tokens: int = 0, attempts: int = 0) -> None:
+    def add(self, seconds: float = 0.0, tokens: int = 0, attempts: int = 0, waiting: float = 0.0) -> None:
         self.seconds = round(self.seconds + max(0.0, float(seconds or 0)), 1)
         self.tokens += max(0, int(tokens or 0))
         self.attempts += max(0, int(attempts or 0))
+        self.waiting = round(self.waiting + max(0.0, float(waiting or 0)), 1)
 
     @classmethod
     def from_dict(cls, data: Any) -> "Spent":
