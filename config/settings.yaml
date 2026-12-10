@@ -2949,6 +2949,14 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_machines: []               # PC-5.2: a run over several computers (DDP over gloo): every computer's address and port, the first one the rendezvous, e.g. [{address: 192.168.1.20, port: 29500}, {address: 192.168.1.21}]; no user names or passwords; [] = off
   training_this_machine: 0            # PC-5.2: this computer's position in training_machines (0 = the first, which starts the run; each computer sets its own in its config/settings.local.yaml)
   training_eval_bf16: auto             # INF-9: auto = a QLoRA run's last evaluation made in bf16 (the adapter on the unquantised base, what an export serves) when it fits the free VRAM and the run's budget, else NF4 with the reason; metrics/eval.json says which (eval_precision); off = NF4 only
+  # PC-5.1 own techniques (scripts/training/lora_techniques.py): each off until bench_pc51.py measures it faster or
+  # leaner at an equal loss on Qwen3-1.7B
+  training_compact_rows: false         # only the labelled rows through the head (PyTorch chunked loss)
+  training_precise_loss: false         # loss exact past the softmax cliff, whole-step normaliser, DDP rank scale
+  training_step_report: false          # a NaN / inf loss skips the step too; kernel fallbacks in the run's report
+  training_recompute_measured: false   # more layers un-checkpointed from the room measured after step 2
+  training_nonfinite_limit: 3          # skipped NaN / inf steps in a row that stop the run (3 = as before)
+  training_merge_rounding: auto        # an export's merge: auto (TRK-2 rule) | nearest | stochastic | float32
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
   training_embedding_adopt: false      # UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps
   # PC-5.3, the evaluation gate after training: base vs tuned on held-out prompts, judged pairwise, + a benchmark;

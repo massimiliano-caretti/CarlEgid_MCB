@@ -37,7 +37,7 @@ from engine.domains.science.mlresearch.training import run_files as files
 MAX_RUNS = 8
 PARAMS, PLAN = "params.", "plan."
 PLAN_KEYS = ("method", "device", "dtype", "seq_len", "batch_size", "backend", "chunked_loss", "packing", "recompute",
-             "full_layers", "offload_layers", "liger", "kernels", "base_dtype")
+             "full_layers", "offload_layers", "liger", "kernels", "base_dtype", "techniques")   # PC-5.1: own techniques
 # (field, run_metrics.json key)
 MEASURES = (("steps", "steps"), ("tokens_trained", "tokens_trained"), ("tokens_per_s", "tokens_per_s"),
             ("peak_vram_mb", "peak_vram_allocated_mb"), ("peak_device_used_mb", "peak_device_used_mb"),

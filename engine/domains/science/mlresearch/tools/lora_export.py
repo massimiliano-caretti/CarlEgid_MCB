@@ -60,11 +60,13 @@ def _plan(args: dict, run_dir: Path, settings, offload: dict | None = None) -> o
     from engine.domains.science.mlresearch import load_train_lora
 
     llamacpp = getattr(getattr(settings, "llamacpp", None), "binary", "") or ""
-    return load_train_lora().plan_export(
+    train = load_train_lora()
+    return train.plan_export(
         run_dir / files.ADAPTER, str(args.get("route") or "adapter"), str(args.get("ollama_base") or ""),
         str(args.get("name") or ""), str(args.get("quantize") or ""), _python(run_dir, settings), _base(args, run_dir),
         llamacpp_binary=llamacpp, checkpoint=str(args.get("checkpoint") or ""), imatrix=bool(args.get("imatrix")),
-        calibration=str(args.get("calibration") or ""), offload=offload)
+        calibration=str(args.get("calibration") or ""), offload=offload,
+        rounding=train.options_of(settings).merge_rounding)           # PC-5.1: mlresearch.training_merge_rounding
 
 
 def _command(plan, run_dir: Path, args: dict, settings) -> list[str]:

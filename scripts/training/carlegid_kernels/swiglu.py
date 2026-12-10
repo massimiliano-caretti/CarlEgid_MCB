@@ -11,7 +11,7 @@ from __future__ import annotations
 import torch
 import torch.nn.functional as F
 
-from carlegid_kernels.runtime import tl, triton, triton_ok
+from carlegid_kernels.runtime import fell_back, tl, triton, triton_ok
 
 if triton is not None:
     @triton.jit
@@ -97,6 +97,7 @@ class _SiluMul(torch.autograd.Function):
 def silu_mul(g: torch.Tensor, u: torch.Tensor, reuse_inputs: bool = False) -> torch.Tensor:
     """reuse_inputs: the backward writes the gradients over g and u (only when nothing else holds them: the MLP)."""
     if not triton_ok(g, u) or g.shape != u.shape:
+        fell_back("swiglu")
         return reference(g, u)
     return _SiluMul.apply(g, u, bool(reuse_inputs))
 
@@ -105,6 +106,7 @@ def halves_forward(gu: torch.Tensor) -> torch.Tensor:
     """silu(g) * u of a contiguous [rows, 2 x width] tensor holding [g | u] (no autograd: the fused MLP's own)."""
     width = gu.shape[-1] // 2
     if not triton_ok(gu):
+        fell_back("swiglu")
         g, u = gu.float().split(width, -1)
         return (F.silu(g) * u).to(gu.dtype)
     h = torch.empty(gu.shape[0], width, dtype=gu.dtype, device=gu.device)
@@ -116,6 +118,7 @@ def halves_backward(dh: torch.Tensor, gu: torch.Tensor) -> torch.Tensor:
     """[dg | du] written in place over gu = [g | u]; returns gu."""
     width = gu.shape[-1] // 2
     if not triton_ok(gu, dh):
+        fell_back("swiglu")
         g, u = gu.float().split(width, -1)
         sig, grad = torch.sigmoid(g), dh.float()
         gu[:, :width] = (grad * u * sig * (1 + g * (1 - sig))).to(gu.dtype)

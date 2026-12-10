@@ -12,16 +12,15 @@ The plan's backend options (lora_backends.py) apply here: the allocator variable
 chunked loss (lora_loss.py) when the model's head allows it, packed rows (lora_packing.py) when the installed
 transformers keeps the examples apart (else length-grouped padded batches), selective recomputation
 (lora_recompute.py), the optimizer, Liger, Unsloth's loader, or CarlEgid's own kernels (carlegid_triton: the plan's
-"kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path.
-FEAT-12: hyper "objective" cpt reads raw text (lora_cpt.py: full windows, every token learned).
-FEAT-11: grpo writes groups of answers and scores them with checks (lora_grpo.py).
-FEAT-13: orpo and simpo (the same pairs, no reference pass) and kto
-(answers marked good or bad, lora_prefs.py). FEAT-9: hyper "objective" dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is
-the same model with the adapter off, the rewards are logged beside the loss. With a search (lora_search.py) every
-epoch's validation loss goes to metrics/eval_curve.jsonl and a trial worse
-than the best one so far stops early. UNS-4: the owner's hyperparameter overrides (plan.json "hyper": dropout, target
-modules, DoRA, RS-LoRA, LoftQ, schedule, warmup, weight decay, clipping) apply only when given; an absent one keeps
-the value of before. UNS-10: plan.json "logging" adds the TensorBoard / offline W&B callback (lora_scalars.py).
+"kernels", carlegid_kernels/patch.py); a plan without them (older runs) is the plain path. PC-5.1: the plan's
+"techniques" (lora_techniques.py; none: the run of before). FEAT-12: hyper "objective" cpt reads raw text (lora_cpt.py:
+full windows, every token learned). FEAT-11: grpo writes groups of answers and scores them with checks (lora_grpo.py).
+FEAT-13: orpo and simpo (the same pairs, no reference pass) and kto (answers marked good or bad, lora_prefs.py).
+FEAT-9: dpo trains on pairs of a chosen and a rejected answer (lora_dpo.py): the reference is the same model with the
+adapter off, the rewards are logged beside the loss. With a search (lora_search.py) every epoch's validation loss goes
+to metrics/eval_curve.jsonl and a trial worse than the best one so far stops early. UNS-4: the owner's hyperparameter
+overrides (plan.json "hyper": dropout, target modules, DoRA, RS-LoRA, LoftQ, schedule, warmup, weight decay,
+clipping) apply only when given. UNS-10: plan.json "logging" adds the TensorBoard / offline W&B callback.
 """
 
 from __future__ import annotations
@@ -32,6 +31,7 @@ import signal
 from pathlib import Path
 from typing import Any, Callable
 
+from lora_search import curve_step  # noqa: F401 - the worker's own name of before (lora_search.py holds it now)
 
 # --------------------------------------------------------------------------- #
 # Loss mask (assistant tokens only), independent of the tokenizer library
@@ -111,18 +111,6 @@ def batches(train: list[dict], plan: dict, packed: bool) -> tuple[list[dict], in
         return train, plan["batch_size"]
     from lora_packing import packed_items
     return packed_items(train, plan["seq_len"] * plan["batch_size"]), 1
-
-
-def curve_step(run_dir: Path, search: dict | None, eval_loss: float) -> bool:
-    """Appends the epoch's validation loss to metrics/eval_curve.jsonl; True when the search prunes this trial."""
-    from lora_search import CURVE_FILE, read_curve, should_prune
-    path = Path(run_dir) / "metrics" / CURVE_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps({"eval_loss": float(eval_loss)}) + "\n")
-    if not search:
-        return False
-    return should_prune(read_curve(run_dir), list(search.get("best_curve") or []), float(search.get("margin") or 0.02))
 
 
 def argument_options(plan: dict, fields: set[str], packing_fallback: bool, hyper: dict | None = None) -> dict:
@@ -353,7 +341,9 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
     from lora_packing import boundary_aware, flatten
     from lora_recompute import keep_layers, offloaded_layers, out_of_memory, retreat
     from lora_search import PRUNED
+    from lora_techniques import Techniques
     chunked, why = supports_chunked_loss(model) if plan.get("chunked_loss") else (False, "")
+    techniques = Techniques(plan, torch, distributed)                 # PC-5.1: none on = the run of before
     kernels: list[str] = []
     if plan.get("backend") == "carlegid_triton":
         from carlegid_kernels.patch import apply as apply_kernels, causal_lm_loss as fused_loss
@@ -411,7 +401,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                 trained[0] += int((inputs["labels"][..., 1:] != -100).sum())
             while True:                                              # the cache given back first, then layers
                 try:
-                    return super().training_step(model, inputs, *args, **kwargs)
+                    return techniques.seen(super().training_step(model, inputs, *args, **kwargs))
                 except RuntimeError as error:                        # torch's OutOfMemoryError, Triton's launch
                     given = out_of_memory(error) and not distributed and \
                         retreat(model, [p for p in model.parameters() if p.requires_grad])
@@ -445,6 +435,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
             items = num_items_in_batch if self.model_accepts_loss_kwargs else None     # as the HF loss would
             with self.accelerator.autocast():
                 loss = causal_lm_loss(self.accelerator.unwrap_model(model), inputs, num_items_in_batch=items)
+            loss = techniques.across_ranks(self, loss, items)          # PC-5.1 precise_loss: the Trainer's rank scale
             return (loss, {"loss": loss}) if return_outputs else loss
 
         def prediction_step(self, model, inputs, prediction_loss_only, ignore_keys=None):
@@ -461,7 +452,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
             return super().log(logs, *args, **kwargs)
 
     from lora_finite import FiniteGuard, all_finite, device_skippable, drop_gradients, nonfinite_flag
-    finite = FiniteGuard() if plan["dtype"] != "fp16" else None     # fp16: the GradScaler skips its own inf steps
+    finite = FiniteGuard(techniques.limit) if plan["dtype"] != "fp16" else None     # fp16: GradScaler skips inf steps
 
     class Guard(TrainerCallback):
         decision = GO
@@ -476,10 +467,10 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
             grads = [p.grad for p in trainable if p.grad is not None]
             self.fused = device_skippable(optimizer, torch)
             if self.fused is not None:                               # no host read: the fused step skips itself
-                self.fused.found_inf = nonfinite_flag(grads, torch, norm)
+                self.fused.found_inf = techniques.flag(nonfinite_flag(grads, torch, norm))
                 self.flag = (state.global_step + 1, self.fused.found_inf)
                 return
-            action = finite.record(state.global_step + 1, all_finite(grads, torch))
+            action = finite.record(state.global_step + 1, techniques.loss_finite() and all_finite(grads, torch))
             if action:
                 drop_gradients(trainable)                            # the optimizer leaves every weight as it was
                 self.skipped(action, state.global_step + 1, control)
@@ -553,8 +544,10 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
 
     named = "processing_class" if "processing_class" in inspect.signature(Trainer.__init__).parameters else "tokenizer"
     own = {named: tokenizer} if full else {}             # FEAT-14: each checkpoint a whole, convertible model
+    logged += techniques.callbacks(TrainerCallback, run_dir, files, trained, main)    # PC-5.1 ([] when none is on)
     trainer = GuardedTrainer(model=model, args=arguments, train_dataset=train, eval_dataset=validation or None,
                              data_collator=collate, callbacks=[callback, *logged], **own)
+    techniques.attach(trainer, chunked and not dpo)
     trainer.train(resume_from_checkpoint=str(resume) if resume else None)
     finished[0] = True
     lora_ddp.report(trainer.state.global_step, meter.tokens)        # PC-5.2: every rank's own steps, in the log

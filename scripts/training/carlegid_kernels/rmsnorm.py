@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import torch
 
-from carlegid_kernels.runtime import bench, prune_wide, row_configs, tl, triton, triton_ok
+from carlegid_kernels.runtime import bench, fell_back, prune_wide, row_configs, tl, triton, triton_ok
 
 if triton is not None:
     @triton.autotune(configs=row_configs(), key=["N"], prune_configs_by=prune_wide(), do_bench=bench)
@@ -96,5 +96,6 @@ class _RMSNorm(torch.autograd.Function):
 
 def rms_norm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
     if not triton_ok(x, weight) or x.shape[-1] > 65536:
+        fell_back("rmsnorm")
         return reference(x, weight, eps)
     return _RMSNorm.apply(x, weight, eps)

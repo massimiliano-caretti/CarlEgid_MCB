@@ -2,6 +2,9 @@
 Whether a kernel runs in Triton here: Triton importable, the tensor on a CUDA / ROCm device, and the owner has not
 forced the fallback (CARLEGID_KERNELS=fallback). `triton` and `tl` are None when Triton is missing, so the kernel
 modules define their Triton functions only when they can.
+
+PC-5.1 (lora_techniques.py, setting mlresearch.training_step_report, off by default): `fell_back(name)` counts each
+call that took its PyTorch fallback, by kernel, for the run's report; off, it does nothing.
 """
 
 from __future__ import annotations
@@ -15,6 +18,14 @@ except ImportError:                             # pragma: no cover - depends on 
     triton, tl = None, None
 
 FORCE_FALLBACK = "CARLEGID_KERNELS"
+COUNTING = False                                # PC-5.1: the run's step report counts the fallbacks
+FALLBACKS: dict[str, int] = {}
+
+
+def fell_back(name: str) -> None:
+    """One call of kernel `name` ran its PyTorch fallback (counted only while COUNTING)."""
+    if COUNTING:
+        FALLBACKS[name] = FALLBACKS.get(name, 0) + 1
 
 
 def triton_ok(*tensors) -> bool:

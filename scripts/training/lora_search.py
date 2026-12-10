@@ -84,6 +84,18 @@ def read_curve(run_dir: Path) -> list[float]:
     return values
 
 
+def curve_step(run_dir: Path, search: dict | None, eval_loss: float) -> bool:
+    """The worker's epoch end: the validation loss appended to metrics/eval_curve.jsonl; True when the search prunes
+    this trial (moved here from lora_worker.py, which still exports it)."""
+    path = Path(run_dir) / "metrics" / CURVE_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"eval_loss": float(eval_loss)}) + "\n")
+    if not search:
+        return False
+    return should_prune(read_curve(run_dir), list(search.get("best_curve") or []), float(search.get("margin") or 0.02))
+
+
 def _exit_reason(run_dir: Path) -> str:
     try:
         return str(json.loads((Path(run_dir) / "progress.json").read_text(encoding="utf-8")).get("exit", {})

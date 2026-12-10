@@ -117,3 +117,88 @@ def test_heads_that_change_the_logits_keep_the_plain_path():
     model.config.final_logit_softcapping = 30.0
     usable, reason = loss.supports_chunked_loss(model)
     assert not usable and "final_logit_softcapping" in reason
+
+
+# --------------------------------------------------------------------------- #
+# PC-5.1 (lora_techniques.py): the compacted rows and the precise loss, both off by default
+# --------------------------------------------------------------------------- #
+
+def reference64(h, w, b, labels):
+    """The mean loss in float64 without cancellation: log1p of the others' sum relative to the target's term."""
+    logits = F.linear(h, w, b)
+    valid = labels != -100
+    target = labels.clamp(min=0)[:, None]
+    others = torch.exp(logits - logits.gather(1, target)).scatter(1, target, 0.0).sum(1)
+    return (torch.log1p(others) * valid).sum() / valid.sum().clamp(min=1)
+
+
+def as64(*tensors_):
+    return [None if t is None else t.detach().double().requires_grad_(True) for t in tensors_]
+
+
+def test_off_is_the_default_and_configure_sets_the_run_s_choice():
+    h, w, b, labels = tensors()
+    assert (loss.COMPACT, loss.PRECISE) == (False, False)
+    before = loss.linear_cross_entropy(h, w, labels, b, chunk=7)
+    explicit = loss.linear_cross_entropy(h, w, labels, b, chunk=7, compact=False, precise=False)
+    assert torch.equal(before, explicit)
+    try:
+        loss.configure(compact=True)
+        assert torch.equal(loss.linear_cross_entropy(h, w, labels, b, chunk=7),
+                           loss.linear_cross_entropy(h, w, labels, b, chunk=7, compact=True))
+    finally:
+        loss.configure()
+    assert (loss.COMPACT, loss.PRECISE) == (False, False)
+
+
+@pytest.mark.parametrize("chunk", [1, 7, 64])
+@pytest.mark.parametrize("tile", [0, 7])
+def test_compacted_rows_give_the_loss_and_gradients_of_before(chunk, tile):
+    """Every row's term is the same; only the order of the fp32 sums over rows changes (chunks hold other rows)."""
+    h, w, b, labels = tensors()
+    labels[::2] = -100                                                 # half the rows never reach the head
+    before = loss.linear_cross_entropy(h, w, labels, b, chunk=chunk, vocab_tile=tile)
+    compact = loss.linear_cross_entropy(h, w, labels, b, chunk=chunk, vocab_tile=tile, compact=True)
+    tolerance = 1e-6
+    assert abs(before.item() - compact.item()) <= tolerance * max(1.0, abs(before.item()))
+    for expected, got in zip(grads(before, (h, w, b)), grads(compact, (h, w, b))):
+        assert torch.allclose(expected, got, atol=tolerance, rtol=tolerance)
+    nothing = loss.linear_cross_entropy(h, w, torch.full_like(labels, -100), b, compact=True)
+    assert nothing.item() == 0.0 and all(bool((g == 0).all()) for g in grads(nothing, (h, w, b)))
+
+
+@pytest.mark.parametrize("tile", [0, 7])
+@pytest.mark.parametrize("compact", [False, True])
+def test_the_precise_loss_equals_a_float64_reference(tile, compact):
+    h, w, b, labels = tensors()
+    precise = loss.linear_cross_entropy(h, w, labels, b, chunk=5, vocab_tile=tile, precise=True, compact=compact)
+    h64, w64, b64 = as64(h, w, b)
+    exact = reference64(h64, w64, b64, labels)
+    assert abs(precise.item() - exact.item()) <= 1e-6 * abs(exact.item())
+    for expected, got in zip(grads(exact, (h64, w64, b64)), grads(precise, (h, w, b))):
+        assert torch.allclose(expected.float(), got, atol=1e-6, rtol=1e-5)
+    nothing = loss.linear_cross_entropy(h, w, torch.full_like(labels, -100), b, precise=True)
+    assert nothing.item() == 0.0 and all(bool((g == 0).all()) for g in grads(nothing, (h, w, b)))
+
+
+@pytest.mark.parametrize("lead", [12.0, 20.0, 30.0])
+@pytest.mark.parametrize("tile", [0, 16])
+def test_past_the_softmax_cliff_the_precise_loss_keeps_a_confident_token_s_loss_and_gradient(lead, tile):
+    vocab = 64
+    generator = torch.Generator().manual_seed(int(lead))
+    h = torch.randn(8, vocab, generator=generator)                     # identity head: the logits are h itself
+    labels = torch.arange(8) * 7
+    h[torch.arange(8), labels] = h.max(dim=1).values + lead            # the target leads every other logit
+    h.requires_grad_(True)
+    w = torch.eye(vocab)
+    plain = loss.linear_cross_entropy(h, w, labels, vocab_tile=tile)
+    precise = loss.linear_cross_entropy(h, w, labels, vocab_tile=tile, precise=True)
+    (h64,) = as64(h)
+    exact = reference64(h64, w.double(), None, labels)
+    (exact_grad,) = grads(exact, (h64,))
+    (precise_grad,) = grads(precise, (h,))
+    rows = torch.arange(8)
+    assert abs(precise.item() - exact.item()) <= 1e-5 * exact.item()
+    assert torch.allclose(precise_grad[rows, labels].double(), exact_grad[rows, labels], rtol=1e-5, atol=0)
+    if lead >= 20:                                                     # the path of before rounds both to 0
+        assert plain.item() == 0.0 and bool((grads(plain, (h,))[0][rows, labels] == 0).all())

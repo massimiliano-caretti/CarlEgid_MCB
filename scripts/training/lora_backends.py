@@ -32,6 +32,8 @@ Memory options (setting conventions: on only when the numerics are unchanged, ot
     decoder layer on a CUDA / ROCm GPU, the padded batches cut to a few fixed widths; never with packed rows (they
     stay eager) nor with unsloth (its own loader compiles); its GPU A/B is still to run
     (docs/research/2026-11-30-training-engine-measured.md, I213 A4);
+  - PC-5.1 own techniques (lora_techniques.py): compact_rows, precise_loss, step_report, recompute_measured, each
+    OFF until the owner's GPU measurement (bench_pc51.py) keeps it; nonfinite_limit; merge_rounding of an export;
   - allocator: expandable segments on NVIDIA CUDA only (PYTORCH_ALLOC_CONF from torch 2.9, PYTORCH_CUDA_ALLOC_CONF
     before), never on ROCm / XPU / MPS / CPU; a value the owner already set in the environment is kept.
 """
@@ -49,6 +51,7 @@ OPTIMIZERS = ("default", "8bit", "paged_8bit")
 RECOMPUTE = ("all", "auto")
 EVAL_BF16 = ("off", "auto")                    # INF-9: a QLoRA run's last evaluation in bf16 (lora_eval_bf16.py)
 DEQUANT_CACHE = ("auto", "on", "off")          # PC-1.D: carlegid_triton's dequant_cache kernel
+MERGE_ROUNDINGS = ("auto", "nearest", "stochastic", "float32")   # PC-5.1: lora_export.ROUNDINGS (torch-free here)
 SMALL_CARD_MB = 8704                           # cards up to 8 GB (+ rounding): auto = the cache off there
 HF_OPTIM = {"8bit": "adamw_bnb_8bit", "paged_8bit": "paged_adamw_8bit"}
 EXPANDABLE = "expandable_segments:True"
@@ -73,6 +76,12 @@ class TrainingOptions:
     devices: str = ""                          # PC-5.2: the run's Devices choice ("" = the settings), not a setting
     eval_bf16: str = "auto"                    # INF-9: mlresearch.training_eval_bf16 (off | auto)
     dequant_cache: str = "auto"                # PC-1.D: mlresearch.training_dequant_cache (auto | on | off)
+    compact_rows: bool = False                 # PC-5.1 (lora_techniques.py): every one off by default
+    precise_loss: bool = False
+    step_report: bool = False
+    recompute_measured: bool = False
+    nonfinite_limit: int = 3                   # PC-5.1: skipped non-finite steps in a row that stop the run
+    merge_rounding: str = "auto"               # PC-5.1: an export's merge (lora_export.ROUNDINGS; auto = TRK-2's rule)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
 
@@ -92,6 +101,7 @@ class BackendChoice:
     base_dtype: str = ""                       # "compute": QLoRA keeps norms / embeddings in bf16 (carlegid_triton)
     compile: bool = False                      # I213 A4: decoder layers compiled, batches padded to fixed widths
     eval_bf16: str = "off"                     # INF-9: a QLoRA run's last evaluation in bf16 (auto) when it fits
+    techniques: dict = field(default_factory=dict)       # PC-5.1 (lora_techniques.choose): {} = every one off
     notes: list[str] = field(default_factory=list)
 
 
@@ -123,6 +133,11 @@ def options_of(settings: Any) -> TrainingOptions:
         pick["dequant_cache"] = "on" if pick["dequant_cache"] else "off"
     if pick["dequant_cache"] not in DEQUANT_CACHE:
         pick["dequant_cache"] = defaults.dequant_cache
+    limit = pick["nonfinite_limit"]
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        pick["nonfinite_limit"] = defaults.nonfinite_limit
+    if pick["merge_rounding"] not in MERGE_ROUNDINGS:
+        pick["merge_rounding"] = defaults.merge_rounding
     return TrainingOptions(**pick)
 
 
@@ -223,6 +238,9 @@ def choose(options: TrainingOptions, env: Any, hardware: Any, method: str = "lor
         choice.eval_bf16 = options.eval_bf16
     if method == "qlora" and choice.backend == "unsloth":
         choice.notes.append("unsloth loads the 4-bit base itself (load_in_4bit)")
+    from lora_techniques import choose as techniques_of               # PC-5.1: each one off by default
+    choice.techniques = techniques_of(options, choice.backend, choice.chunked_loss, choice.recompute, accelerator,
+                                      choice.kernels, choice.notes)
     return choice
 
 

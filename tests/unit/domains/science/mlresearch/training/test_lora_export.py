@@ -182,6 +182,18 @@ def test_command_line_export_needs_run_to_run(tmp_path, monkeypatch, capsys):
     assert export.export_ollama(adapter, "", "m", False, "/py", route="adapter") == 2      # no Ollama base
 
 
+def test_the_merge_rounding_setting_reaches_the_command_line_export(tmp_path, monkeypatch, capsys):
+    """PC-5.1: mlresearch.training_merge_rounding (lora_backends.options_of) is the merge's --rounding; auto (the
+    default) without llama.cpp's converter keeps the merge of before."""
+    base = base_folder(tmp_path)
+    adapter = adapter_folder(tmp_path, base)
+    monkeypatch.setattr(export, "find_llamacpp", lambda binary="": ollama.LlamaCpp())
+    assert export.export_ollama(adapter, "", "m", False, "/py", route="merged", rounding="stochastic") == 0
+    assert "--rounding stochastic" in capsys.readouterr().out
+    assert export.export_ollama(adapter, "", "m", False, "/py", route="merged") == 0
+    assert "--rounding" not in capsys.readouterr().out
+
+
 def test_the_nvfp4_route_merges_then_quantizes_without_ollama(tmp_path, monkeypatch, capsys):
     """FEAT-16: lora_merge.py then nvfp4_export.py into export/nvfp4 (replacing an earlier one); no Modelfile, no
     ollama create, ollama not needed on the PATH; a full model is quantized as it is (no merge)."""

@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import torch
 
-from carlegid_kernels.runtime import bench, tl, triton, triton_ok
+from carlegid_kernels.runtime import bench, fell_back, tl, triton, triton_ok
 
 try:                                            # log1p / expm1 of the CUDA or ROCm math library
     from triton.language.extra import libdevice
@@ -151,6 +151,7 @@ def linear_cross_entropy(hidden: torch.Tensor, weight: torch.Tensor, labels: tor
     flat_hidden = hidden.reshape(-1, hidden.shape[-1])
     flat_labels = labels.reshape(-1).to(flat_hidden.device)
     if libdevice is None or not triton_ok(flat_hidden, weight):
+        fell_back("cross_entropy")
         from lora_loss import linear_cross_entropy as fallback
         return fallback(hidden, weight, labels, bias, chunk, 0, num_items_in_batch)
     index = (flat_labels != IGNORE).nonzero(as_tuple=True)[0]           # the call's one host sync

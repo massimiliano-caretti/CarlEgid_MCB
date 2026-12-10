@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import torch
 
-from carlegid_kernels.runtime import tl, triton, triton_ok
+from carlegid_kernels.runtime import fell_back, tl, triton, triton_ok
 
 BLOCK = 2048                                       # output values per program (1 KB of packed codes)
 WARPS = 4
@@ -112,6 +112,7 @@ def _make_plan(weight: torch.Tensor, state):
 def dequantize(weight: torch.Tensor, state, out: torch.Tensor | None = None) -> torch.Tensor:
     """bitsandbytes' dequantize_4bit(weight, state[, out]): the [out x in] weight in state.dtype."""
     if not _fits(weight, state, out):
+        fell_back("nf4")
         from bitsandbytes.functional import dequantize_4bit
         return dequantize_4bit(weight, state) if out is None else dequantize_4bit(weight, state, out=out)
     n, tensors, constants = _plan(weight, state)

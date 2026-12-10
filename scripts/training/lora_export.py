@@ -562,13 +562,13 @@ def run_export(plan: ExportPlan, runner: Callable[[list[str]], int] | None = Non
 def export_ollama(adapter_dir: Path, ollama_base: str, name: str | None, run: bool, python: str,
                   base_model: str | None = None, llamacpp_binary: str = "",
                   runner: Callable[[list[str]], int] | None = None, route: str = "adapter", quantize: str = "",
-                  checkpoint: str = "", imatrix: bool = False, calibration: str = "",
+                  checkpoint: str = "", imatrix: bool = False, calibration: str = "", rounding: str = "auto",
                   offload: dict | None = None, perplexity_text: str = "", quant_margin: float | None = None) -> int:
-    """The command line's export: plan, Modelfile, commands printed; run only with `run`."""
+    """The command line's export: plan, Modelfile, commands printed; run only with `run` (rounding: the merge's)."""
     plan = plan_export(adapter_dir, route, ollama_base or "", name or "", quantize, python, base_model,
                        llamacpp_binary=llamacpp_binary, checkpoint=checkpoint, imatrix=imatrix,
                        calibration=calibration, offload=offload, perplexity_text=perplexity_text,
-                       quant_margin=quant_margin)
+                       quant_margin=quant_margin, rounding=rounding)
     if plan.refusal:
         print(plan.refusal, file=sys.stderr)
         return 2

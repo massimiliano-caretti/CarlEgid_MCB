@@ -53,8 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))                # the si
 from lora_backends import BACKENDS, OPTIONAL_PACKAGES, TrainingOptions, choose, estimate_chunked, options_of   # noqa: E402,F401
 from lora_tuning import FILE_NAME as TUNING_FILE, read as read_tuning                                # noqa: E402
 from lora_hardware import TORCH_DEVICE, GpuFacts, HardwareFacts, bitsandbytes_4bit, detect_hardware  # noqa: E402,F401
-from lora_memory import (MB, OFFLOAD_BY_BUDGET, estimate_disk_mb, estimate_mb, layers_without_recompute,  # noqa: E402,F401
-                         recompute_plan)
+from lora_memory import MB, OFFLOAD_BY_BUDGET, estimate_disk_mb, estimate_mb, recompute_plan     # noqa: E402,F401
 from lora_export import QUANTS, ROUTES, export_ollama, plan_export, weights_mb, write_plan           # noqa: E402,F401
 from lora_checkpoints import best as best_checkpoint, format_rows, list_checkpoints                  # noqa: E402,F401
 from lora_imatrix import (IMATRIX_TYPES, default_threads, find_imatrix, installed_types, model_layers,  # noqa: E402,F401
@@ -64,8 +63,7 @@ from lora_report import format_report, measured_runs, plan_report               
 from lora_worker import assistant_mask                                                       # noqa: E402,F401
 from lora_data import CHARS_PER_TOKEN, DatasetFacts, dataset_facts                           # noqa: E402,F401
 from trajectory_dataset import confirm_sample, sample_unread                                 # noqa: E402
-import lora_ddp                                                                              # noqa: E402
-import lora_recipe_yaml                                                                      # noqa: E402
+import lora_ddp, lora_recipe_yaml                                                            # noqa: E401,E402
 
 DEFAULT_DATA = PROJECT_DIR / "data" / "training" / "trajectories"
 DEFAULT_OUT = PROJECT_DIR / "data" / "training" / "lora"
@@ -139,6 +137,7 @@ class Plan:
     base_dtype: str = ""                       # "compute": QLoRA without peft's fp32 copy of norms / embeddings
     compile: bool = False                      # I213 A4: decoder layers compiled, padded batches (lora_compile.py)
     eval_bf16: str = "off"                     # INF-9: auto = the last evaluation of a QLoRA run in bf16 when it fits
+    techniques: dict = field(default_factory=dict)     # PC-5.1 (lora_techniques.py): {} = every one off
     install: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     world_size: int = 1                        # FEAT-17: processes in data parallel, one per GPU (lora_ddp.choose)
@@ -222,7 +221,7 @@ def _backend(plan: Plan, options: TrainingOptions, env: EnvFacts, hardware: Hard
     plan.__dict__.update(backend=chosen.backend, backend_reason=chosen.reason, chunked_loss=chosen.chunked_loss, eval_bf16=chosen.eval_bf16,
                          packing=chosen.packing, optim=chosen.optim, alloc_env=dict(chosen.alloc_env), compile=chosen.compile,
                          recompute=chosen.recompute, liger=chosen.liger, kernels=chosen.kernels, base_dtype=chosen.base_dtype)
-    plan.notes, plan.install = plan.notes + chosen.notes, plan.install + chosen.install
+    plan.notes, plan.install, plan.techniques = plan.notes + chosen.notes, plan.install + chosen.install, chosen.techniques
     return f"backend {chosen.backend}: {chosen.refusal}" if chosen.refusal else ""
 
 
@@ -500,6 +499,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
                              getattr(getattr(_settings(), "llamacpp", None), "binary", "") or "",
                              route=args.route, quantize=args.quantize or "", checkpoint=args.checkpoint,
                              imatrix=args.imatrix, calibration=args.calibration,
+                             rounding=options_of(_settings()).merge_rounding,       # PC-5.1: the merge's rounding
                              offload={"ngl": args.imatrix_ngl, "threads": args.threads, "lease": args.gpu_lease},
                              **({"perplexity_text": args.perplexity_text, "quant_margin": args.quant_margin}
                                 if args.quantize == "auto" else {}))

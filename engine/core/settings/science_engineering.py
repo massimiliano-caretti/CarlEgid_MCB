@@ -336,6 +336,14 @@ class MlResearchSettings:
     # export serves) when that fits in the run's memory, else it stays NF4 with the reason; metrics/eval.json says
     # which (eval_precision). off = NF4 only
     training_eval_bf16: str = "auto"
+    # PC-5.1, CarlEgid's own training techniques (scripts/training/lora_techniques.py), each OFF until the owner's GPU
+    # measurement (scripts/training/bench_pc51.py) shows it faster or leaner at an equal loss
+    training_compact_rows: bool = False      # only the labelled rows go through the head (PyTorch chunked loss)
+    training_precise_loss: bool = False      # loss exact past the softmax cliff, whole-step normaliser, DDP rank scale
+    training_step_report: bool = False       # a NaN / inf loss skips the step too; kernel fallbacks in the run report
+    training_recompute_measured: bool = False   # more layers left un-checkpointed from the room measured at step 2
+    training_nonfinite_limit: int = 3        # skipped NaN / inf steps in a row that stop the run
+    training_merge_rounding: str = "auto"    # an export's merge: auto (TRK-2's rule) | nearest | stochastic | float32
     # UNS-28: the other kinds of run (engine/domains/science/mlresearch/training/kinds)
     training_voice_python: str = ""          # Python with piper-tts[train] for voice runs; "" = the training Python
     # A trained embedding model is NEVER made memory.embedding_model by itself (the memories, the knowledge index and

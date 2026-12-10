@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import torch
 
-from carlegid_kernels.runtime import tl, triton, triton_ok
+from carlegid_kernels.runtime import fell_back, tl, triton, triton_ok
 
 if triton is not None:
     @triton.jit
@@ -95,5 +95,6 @@ def usable(q, k, cos, sin, unsqueeze_dim: int) -> bool:
 
 def apply_rotary(q, k, cos, sin, unsqueeze_dim: int = 1):
     if not triton_ok(q, k, cos) or not usable(q, k, cos, sin, unsqueeze_dim):
+        fell_back("rope")
         return reference(q, k, cos, sin, unsqueeze_dim)
     return _Rotary.apply(q, k, cos, sin)

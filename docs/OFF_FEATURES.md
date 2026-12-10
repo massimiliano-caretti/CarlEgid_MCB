@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**191 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
+**195 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 5 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -341,6 +341,10 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `mlresearch.training_packing` | `false` | padding-free packed rows with per-example attention (opt-in: other batch composition) | not evaluated yet |  |  |
 | `mlresearch.training_compile` | `false` | I213 A4: each decoder layer through torch.compile, batches padded to fixed widths (CUDA / ROCm; not with packing, vision, DPO or unsloth); off until its GPU A/B is measured | waiting for its A/B | I213 A4 (docs/research/2026-11-30-training-engine-measured.md: the compile option's method) | the GPU A/B of scripts/training/lora_backend_bench.py --compile vs --bucket alone shows more tokens/s at an equal loss on Qwen3-1.7B |
+| `mlresearch.training_compact_rows` | `false` | only the labelled rows through the head (PyTorch chunked loss) | waiting for its GPU run | docs/PLAN_PREFERRED_CHOICE.md PC-5.1, rank 2 (scripts/training/lora_techniques.py) | scripts/training/bench_pc51.py on Qwen3-1.7B QLoRA r16 marks its row keep (faster or leaner than its baseline at an equal loss, the rule printed with the table) |
+| `mlresearch.training_precise_loss` | `false` | loss exact past the softmax cliff, whole-step normaliser, DDP rank scale | waiting for its GPU run | docs/PLAN_PREFERRED_CHOICE.md PC-5.1, ranks 11-12 (scripts/training/lora_techniques.py) | scripts/training/bench_pc51.py marks its row keep (no slower, no more memory, an equal loss) |
+| `mlresearch.training_step_report` | `false` | a NaN / inf loss skips the step too; kernel fallbacks in the run's report | waiting for its GPU run | docs/PLAN_PREFERRED_CHOICE.md PC-5.1, rank 14 (scripts/training/lora_techniques.py) | scripts/training/bench_pc51.py marks its row keep (no slower, no more memory, an equal loss) |
+| `mlresearch.training_recompute_measured` | `false` | more layers un-checkpointed from the room measured after step 2 | waiting for its GPU run | docs/PLAN_PREFERRED_CHOICE.md PC-5.1, budget-driven checkpointing (scripts/training/lora_techniques.py) | scripts/training/bench_pc51.py marks its row keep (faster than its baseline at an equal loss, the memory shown) |
 | `mlresearch.training_embedding_adopt` | `false` | UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps | not evaluated yet |  |  |
 | `mlresearch.training_gate_auto` | `false` | on = the Training page starts the gate of the newest finished run itself | opt-in by design | docs/PLAN_PREFERRED_CHOICE.md PC-5.3 (the evaluation gate of a finished run starts by itself when the Training page is open and no chat runs; it loads base, tuned and judge in turn, so it is the owner's choice) | the owner wants every finished run judged without pressing Start |
 

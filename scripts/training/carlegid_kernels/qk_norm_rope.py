@@ -26,7 +26,7 @@ import sys
 
 import torch
 
-from carlegid_kernels.runtime import tl, triton, triton_ok
+from carlegid_kernels.runtime import fell_back, tl, triton, triton_ok
 
 if triton is not None:
     @triton.jit
@@ -178,6 +178,7 @@ def usable(q, k, q_weight, k_weight, cos, sin) -> bool:
 def qk_norm_rope(q, k, q_weight, k_weight, q_eps: float, k_eps: float, cos, sin):
     """q [B, T, Hq, D] and k [B, T, Hk, D] normalised per head and rotated, in the same layout."""
     if not triton_ok(q, k, q_weight, k_weight, cos, sin) or not usable(q, k, q_weight, k_weight, cos, sin):
+        fell_back("qk_norm_rope")
         return reference(q, k, q_weight, k_weight, q_eps, k_eps, cos, sin)
     return _QKNormRope.apply(q, k, q_weight, k_weight, cos, sin, float(q_eps), float(k_eps))
 

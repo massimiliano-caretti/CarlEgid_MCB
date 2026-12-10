@@ -145,6 +145,37 @@ and the other computers only train (a joined computer keeps its own `plan.json` 
 export and the Hub read it as usual. NCCL carries the work between GPUs on Linux; gloo is used on Windows (with
 `USE_LIBUV=0`), on the processor and always between computers. All computers must have the same number of GPUs.
 
+### Own training techniques
+
+**Not measured yet: every one is off.** CarlEgid's own ways to make a LoRA / QLoRA run faster, leaner or steadier,
+written by us from an ideas document (no other project's code). Each has its own setting in `config/settings.yaml`
+(section `mlresearch`) and stays off until the measurement below shows it faster or leaner at an equal loss on
+Qwen3-1.7B. With all of them off a run is exactly the one of before (checked by a test, byte for byte).
+
+| Setting | What it does |
+|---|---|
+| `training_compact_rows` | Only the tokens that are learned (the answers) go through the model's last layer and the loss; the prompt's tokens skip it. Same loss. On the `carlegid` engine (the fast `carlegid_triton` engine already did it). |
+| `training_precise_loss` | The loss stays exact for tokens the model is already very sure of (it used to round to 0), the average is taken over all the tokens of the whole step, and a step with nothing to learn is skipped. On several GPUs it also fixes a scale that made the steps too small. |
+| `training_step_report` | A step whose loss is not a number (NaN or infinite) is skipped like one with bad gradients, and every time one of CarlEgid's kernels falls back to the slower plain path is counted. Both appear in the run's details (`progress.json` and `metrics/techniques.json`). |
+| `training_recompute_measured` | After the second step, the free video memory is measured and, if there is room, more layers keep their work instead of redoing it (faster, more memory; never less than the plan). The run says how many layers and about how much memory. |
+| `training_nonfinite_limit: 3` | How many skipped steps in a row stop the run (3, as before). |
+| `training_merge_rounding: auto` | How an export merges the adapter into the model: `auto` (as before), `nearest`, `stochastic` (keeps small changes on average) or `float32`. |
+
+**The measurement (run it yourself, when the GPU is free):** each technique alone against its own baseline, the same
+model, data, seed and steps, twice in turn:
+
+```bash
+<training python> scripts/training/bench_pc51.py --model ~/00_MODELLI_LLM/<Qwen3-1.7B folder> \
+    --out data/training/bench_pc51.json
+```
+
+`--dry-run` lists the 12 runs and the estimate without starting anything. It takes **about 20 minutes of GPU work
+plus the waits for the card to cool to 60 °C** before each run (on an 8 GB laptop card, expect 30 to 50 minutes in
+all). It prints a table (median step time, peak video memory, final loss, the largest loss difference from the
+baseline in any step) with a verdict per technique, fixed in advance: the loss must stay within 0.02 of the
+baseline at every step; then `compact_rows` and `recompute_measured` are kept only if at least 2 % faster (or 3 %
+leaner and at most 1 % slower), `precise_loss` and `step_report` only if at most 1 % slower and 1 % heavier.
+
 ## Synthetic data
 
 A recipe is a list of blocks (sampled categories and numbers, LLM text / JSON / code, an LLM judge, templates,

@@ -18,7 +18,8 @@ from tests.unit.domains.science.mlresearch.test_ml_train_lora import (  # noqa: 
     folders, lora, run, shells, start_args)
 from tests.unit.domains.science.mlresearch.test_mlresearch_agent import _context
 
-# The plan of a 0.5B model on one 8 GB GPU with 7.5 GB free, recorded on the code of before (G:001.0650 + PC-5.3)
+# The plan of a 0.5B model on one 8 GB GPU with 7.5 GB free, recorded on the code of before (G:001.0650 + PC-5.3);
+# PC-5.1 adds only "techniques": {} (every own technique off, the worker's path of before)
 ONE_GPU_PLAN = {
     "alloc_env": {"PYTORCH_ALLOC_CONF": "expandable_segments:True"}, "backend": "carlegid",
     "backend_reason": "auto: no measured comparison of the backends on this machine yet, CarlEgid's own path",
@@ -28,7 +29,7 @@ ONE_GPU_PLAN = {
     "lora_alpha": 32, "lora_rank": 16, "method": "lora",
     "notes": ["the base model's chat template has no tool support: tool calls are rendered as text"],
     "offload_layers": 0, "ok": True, "optim": "", "packing": False, "reason": "", "recompute": "auto", "seed": 42,
-    "seq_len": 768, "world_size": 1}
+    "seq_len": 768, "techniques": {}, "world_size": 1}
 OFFLINE = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1"}
 
 

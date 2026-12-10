@@ -97,6 +97,8 @@ def run_status(run_dir: Path, links: bool = True) -> dict:
     row["export"] = {key: export.get(key) for key in ("route", "name", "status", "step", "step_label")} if export else None
     if export and export.get("checkpoint"):
         row["export"]["checkpoint"] = export["checkpoint"].get("name")
+    if progress.get("techniques"):                   # PC-5.1: the own techniques on, skipped steps, kernel fallbacks
+        row["techniques"] = progress["techniques"]
     row["progress"] = _progress_line(row)
     if links:
         row["results"] = results(run_dir)

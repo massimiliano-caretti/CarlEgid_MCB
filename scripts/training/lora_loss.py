@@ -12,6 +12,14 @@ gradient accumulation); tests/unit/domains/science/mlresearch/training/test_lora
 
 Models whose head is not a plain linear layer (final logit soft-capping, logit scaling) keep the plain path:
 `supports_chunked_loss` says why.
+
+PC-5.1 (lora_techniques.py, each OFF by default; off, the path above is unchanged byte for byte):
+  compact  only the LABELLED rows go through the head and the loss (gathered by index, the gradient scattered back);
+           prompt and padding rows never touch the head's GEMMs. Same loss and gradients (their terms were 0).
+  precise  the loss past the "softmax cliff": with m the row's max, d = z_t - m and R the sum of exp(z_j - m) over
+           the OTHER columns, loss = softplus(log R - d) and the target column of the gradient p_t - 1 =
+           expm1(-loss), exact where lse - z_t and exp(z_t - lse) - 1 round to 0 in fp32 (a lead over ~16.6 nats);
+           on CUDA under autocast the head's GEMM writes fp32 logits from 16-bit inputs (no bf16 rounding first).
 """
 
 from __future__ import annotations
@@ -25,6 +33,7 @@ import torch.nn.functional as F
 from lora_memory import chunk_tokens                 # one rule for the plan and the loss
 
 IGNORE = -100
+COMPACT, PRECISE = False, False       # PC-5.1: set once per run by lora_techniques.py (configure)
 # config attributes that change the logits after the head: the chunked loss does not replicate them
 LOGIT_TRANSFORMS = ("final_logit_softcapping", "logit_scale", "logits_scaling", "output_multiplier_scale")
 
@@ -54,15 +63,58 @@ def supports_chunked_loss(model: Any) -> tuple[bool, str]:
 # The chunked linear + cross-entropy
 # --------------------------------------------------------------------------- #
 
+def configure(compact: bool = False, precise: bool = False) -> None:
+    """PC-5.1: the run's techniques for every later call (both off: the path of before)."""
+    global COMPACT, PRECISE
+    COMPACT, PRECISE = bool(compact), bool(precise)
+
+
 def _logits(hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None) -> torch.Tensor:
     return F.linear(hidden, weight, bias).float()
+
+
+def _wide_logits(hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None) -> torch.Tensor:
+    """precise: fp32 logits straight out of a 16-bit GEMM where the device has it (CUDA under autocast), else the
+    plain logits (fp32 inputs already give fp32 logits)."""
+    if not (hidden.is_cuda and torch.is_autocast_enabled("cuda")):
+        return _logits(hidden, weight, bias)
+    dtype = torch.get_autocast_dtype("cuda")
+    try:
+        with torch.autocast("cuda", enabled=False):
+            out = torch.mm(hidden.to(dtype), weight.to(dtype).t(), out_dtype=torch.float32)
+    except (TypeError, RuntimeError, NotImplementedError):          # an older torch: the plain path
+        return _logits(hidden, weight, bias)
+    return out if bias is None else out + bias.float()
+
+
+def _precise_rows(h, weight, bias, target, tile, logits_of):
+    """(lse, loss per row, the logits when one tile holds the vocabulary): the sum R of the OTHER columns kept apart
+    from the target's own term, online over the vocabulary tiles, all in fp32."""
+    vocab = weight.shape[0]
+    best = torch.full((h.shape[0],), -math.inf, dtype=torch.float32, device=h.device)
+    others, picked, logits = torch.zeros_like(best), torch.zeros_like(best), None
+    for low in range(0, vocab, tile):
+        part = logits_of(h, weight[low:low + tile], None if bias is None else bias[low:low + tile])
+        logits = part if tile >= vocab else None
+        inside = (target >= low) & (target < low + part.shape[1])
+        index = (target - low).clamp(0, part.shape[1] - 1)[:, None]
+        picked = torch.where(inside, part.gather(1, index).squeeze(1), picked)
+        new = torch.maximum(best, part.max(dim=-1).values)
+        terms = torch.exp(part - new[:, None])
+        terms = terms.scatter(1, index, torch.where(inside[:, None], 0.0, terms.gather(1, index)))
+        others = others * torch.exp(best - new) + terms.sum(dim=-1)
+        best = new
+    lead = picked - best                                            # d <= 0
+    a = torch.log(others) - lead                                    # R = 0 (a single column): loss 0
+    loss = a.clamp(min=0) + torch.log1p(torch.exp(-a.abs()))
+    return best + torch.log(torch.exp(lead) + others), loss, logits
 
 
 class _ChunkedLinearCrossEntropy(torch.autograd.Function):
     """sum over labelled tokens of -log softmax(h W^T + b)[y], times `scale`; gradients made in the forward."""
 
     @staticmethod
-    def forward(ctx, hidden, weight, bias, labels, chunk, vocab_tile, scale):    # noqa: D401 - autograd API
+    def forward(ctx, hidden, weight, bias, labels, chunk, vocab_tile, scale, precise=False):   # noqa: D401
         rows = hidden.shape[0]
         need_hidden, need_weight = hidden.requires_grad, weight.requires_grad
         need_bias = bias is not None and bias.requires_grad
@@ -79,7 +131,10 @@ class _ChunkedLinearCrossEntropy(torch.autograd.Function):
             if not bool(valid.any()):
                 continue
             target = torch.where(valid, y, torch.zeros_like(y))
-            if tile == vocab:
+            if precise:                                             # PC-5.1: exact past the softmax cliff
+                lse, row_loss, logits = _precise_rows(h, weight, bias, target, tile, _wide_logits)
+                total += (row_loss * valid).sum()
+            elif tile == vocab:
                 logits = _logits(h, weight, bias)
                 lse = torch.logsumexp(logits, dim=-1)
                 picked = logits.gather(1, target[:, None]).squeeze(1)
@@ -97,7 +152,8 @@ class _ChunkedLinearCrossEntropy(torch.autograd.Function):
                     index = (target - low).clamp(0, part.shape[1] - 1)
                     picked = torch.where(inside, part.gather(1, index[:, None]).squeeze(1), picked)
                 lse = running_max + torch.log(running_sum)
-            total += ((lse - picked) * valid).sum()
+            if not precise:
+                total += ((lse - picked) * valid).sum()
             if not grads:
                 continue
             weight_rows = valid.to(torch.float32) * scale
@@ -105,12 +161,16 @@ class _ChunkedLinearCrossEntropy(torch.autograd.Function):
                 if tile == vocab:
                     probabilities = torch.exp(logits - lse[:, None])
                 else:
-                    part = _logits(h, weight[low:low + tile], None if bias is None else bias[low:low + tile])
+                    part = (_wide_logits if precise else _logits)(h, weight[low:low + tile],
+                                                                  None if bias is None else bias[low:low + tile])
                     probabilities = torch.exp(part - lse[:, None])
                 width = probabilities.shape[1]
                 inside = valid & (target >= low) & (target < low + width)
                 rows_in = inside.nonzero(as_tuple=True)[0]
-                probabilities[rows_in, target[rows_in] - low] -= 1.0
+                if precise:                                         # p_t - 1 = expm1(-loss), never rounded to 0
+                    probabilities[rows_in, target[rows_in] - low] = torch.expm1(-row_loss[rows_in])
+                else:
+                    probabilities[rows_in, target[rows_in] - low] -= 1.0
                 probabilities *= weight_rows[:, None]
                 grad = probabilities.to(h.dtype)
                 if need_hidden:
@@ -131,17 +191,21 @@ class _ChunkedLinearCrossEntropy(torch.autograd.Function):
         return (grad_hidden * grad_output.to(grad_hidden.dtype) if need_hidden else None,
                 (grad_weight * grad_output).to(ctx.dtypes[0]) if need_weight else None,
                 (grad_bias * grad_output).to(ctx.dtypes[1]) if need_bias else None,
-                None, None, None, None)
+                None, None, None, None, None)
 
 
 def linear_cross_entropy(hidden: torch.Tensor, weight: torch.Tensor, labels: torch.Tensor,
                          bias: torch.Tensor | None = None, chunk: int = 0, vocab_tile: int = 0,
-                         num_items_in_batch: int | torch.Tensor | None = None) -> torch.Tensor:
+                         num_items_in_batch: int | torch.Tensor | None = None, compact: bool | None = None,
+                         precise: bool | None = None) -> torch.Tensor:
     """
     Cross-entropy of F.linear(hidden, weight, bias) against labels (IGNORE = not trained), never materialising more
     than `chunk` x `vocab_tile` logits. hidden [..., H], labels [...] (already aligned: no shift here). Mean over the
     labelled tokens, or sum / num_items_in_batch when given (the Trainer's gradient accumulation).
+    compact / precise (PC-5.1): None = the run's choice (configure), both off by default.
     """
+    compact = COMPACT if compact is None else compact
+    precise = PRECISE if precise is None else precise
     flat_hidden = hidden.reshape(-1, hidden.shape[-1])
     flat_labels = labels.reshape(-1).to(flat_hidden.device)
     if num_items_in_batch is not None:
@@ -150,7 +214,13 @@ def linear_cross_entropy(hidden: torch.Tensor, weight: torch.Tensor, labels: tor
         denominator = float((flat_labels != IGNORE).sum().item())
     scale = 1.0 / max(denominator, 1.0)
     chunk = int(chunk) or chunk_tokens(flat_hidden.shape[0], flat_hidden.shape[1], weight.shape[0])
-    return _ChunkedLinearCrossEntropy.apply(flat_hidden, weight, bias, flat_labels, chunk, int(vocab_tile), scale)
+    if not (compact or precise):
+        return _ChunkedLinearCrossEntropy.apply(flat_hidden, weight, bias, flat_labels, chunk, int(vocab_tile), scale)
+    if compact:                     # the labelled rows only; autograd scatters their gradient back (zeros elsewhere)
+        index = (flat_labels != IGNORE).nonzero(as_tuple=True)[0]
+        flat_hidden, flat_labels = flat_hidden.index_select(0, index), flat_labels.index_select(0, index)
+    return _ChunkedLinearCrossEntropy.apply(flat_hidden, weight, bias, flat_labels, chunk, int(vocab_tile), scale,
+                                            bool(precise))
 
 
 # --------------------------------------------------------------------------- #
