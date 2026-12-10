@@ -1,0 +1,131 @@
+"""
+The hand-off contract of a project's tasks (PC-7.2): what a role receives and what it gives back.
+
+Every task of a project (engine/agents/projects) goes to a role (planner, implementer, tester, reviewer, bug
+reproducer, ...) as a TaskBrief: the goal, the snapshot it starts from (a commit), the files it may change, the tools
+it may use, its budget and the criterion that says it succeeded. Every role answers with a RoleResult: a status,
+the diff or artefact it produced, the evidence (commands run and their output, tests, screenshots), the blockers,
+and the snapshot it actually checked. The coordinator, the board and the integrator read only these two shapes, so a
+new role plugs in without changing them.
+
+  TaskBrief.render()            the brief as the role's first message (plain text, stable order, nothing invented)
+  RoleResult.from_text(text)    the result block a role writes at the end of its answer (```handoff-result JSON```);
+                                no block = status "unclear" with the text kept as the summary, never a guessed "done"
+  RoleResult.to_dict / from_dict, TaskBrief.to_dict / from_dict   the stored form (JSON in the project's tables)
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass, field, fields
+from typing import Any
+
+# A role's status. "done" only with evidence; "blocked" = needs a decision or a missing condition; "failed" = tried
+# and could not; "unclear" = the role gave no result block (never read as done).
+STATUSES = ("done", "blocked", "failed", "unclear")
+RESULT_FENCE = "handoff-result"
+_BLOCK = re.compile(r"```" + RESULT_FENCE + r"\s*\n(.*?)\n```", re.S)
+SUMMARY_CHARS = 2000
+
+
+@dataclass
+class Budget:
+    """A task's share of the project's budget; 0 = no limit of that kind."""
+    seconds: int = 0
+    tokens: int = 0
+    attempts: int = 1
+
+
+@dataclass
+class TaskBrief:
+    task_id: str
+    project_id: str
+    role: str
+    goal: str
+    snapshot: str = ""                         # the commit the task starts from ("" = the working tree as it is)
+    files: list[str] = field(default_factory=list)          # paths, folders ("src/api/") or globs it may change
+    tools: list[str] = field(default_factory=list)          # [] = the role's own tools, within the project's rights
+    budget: Budget = field(default_factory=Budget)
+    success: list[str] = field(default_factory=list)        # acceptance criteria, each checkable
+    context: str = ""                          # what earlier tasks gave this one (their summaries), already short
+
+    def render(self) -> str:
+        lines = [f"Task {self.task_id} of project {self.project_id} — role: {self.role}", "", f"Goal: {self.goal}"]
+        if self.snapshot:
+            lines.append(f"Start from commit: {self.snapshot}")
+        if self.files:
+            lines.append("You may change only: " + ", ".join(self.files))
+        if self.tools:
+            lines.append("Tools allowed: " + ", ".join(self.tools))
+        limits = [f"{self.budget.seconds} s" if self.budget.seconds else "",
+                  f"{self.budget.tokens} tokens" if self.budget.tokens else "",
+                  f"{self.budget.attempts} attempt(s)" if self.budget.attempts else ""]
+        if any(limits):
+            lines.append("Budget: " + ", ".join(x for x in limits if x))
+        if self.success:
+            lines += ["Done when:"] + [f"- {item}" for item in self.success]
+        if self.context:
+            lines += ["", "From earlier tasks:", self.context]
+        lines += ["", f"End your answer with a ```{RESULT_FENCE}``` block holding JSON: "
+                      '{"status": "done|blocked|failed", "summary": "...", "diff": "...", "artifacts": [...], '
+                      '"evidence": [{"kind": "command|test|screenshot|note", "text": "..."}], "blockers": [...], '
+                      '"checked_snapshot": "..."}. "done" only with evidence.']
+        return "\n".join(lines)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "TaskBrief":
+        known = {f.name for f in fields(cls)}
+        values = {k: v for k, v in (data or {}).items() if k in known}
+        values["budget"] = Budget(**{k: v for k, v in (values.get("budget") or {}).items()
+                                     if k in {f.name for f in fields(Budget)}})
+        return cls(**values)
+
+
+@dataclass
+class Evidence:
+    kind: str                                   # command | test | screenshot | note
+    text: str
+
+
+@dataclass
+class RoleResult:
+    status: str
+    summary: str = ""
+    diff: str = ""
+    artifacts: list[str] = field(default_factory=list)
+    evidence: list[Evidence] = field(default_factory=list)
+    blockers: list[str] = field(default_factory=list)
+    checked_snapshot: str = ""                  # the commit / tree the verdict is about (tester, reviewer)
+
+    def __post_init__(self) -> None:
+        if self.status not in STATUSES:
+            self.status = "unclear"
+        if self.status == "done" and not self.evidence:
+            self.status = "unclear"            # never a "done" without evidence (a false "completed" is the worst)
+
+    @classmethod
+    def from_text(cls, text: str) -> "RoleResult":
+        found = _BLOCK.findall(text or "")
+        if found:
+            try:
+                return cls.from_dict(json.loads(found[-1]))
+            except (ValueError, TypeError):
+                pass
+        return cls(status="unclear", summary=(text or "").strip()[:SUMMARY_CHARS])
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "RoleResult":
+        data = data if isinstance(data, dict) else {}
+        evidence = [Evidence(kind=str(e.get("kind", "note")), text=str(e.get("text", "")))
+                    for e in data.get("evidence") or [] if isinstance(e, dict)]
+        return cls(status=str(data.get("status", "unclear")), summary=str(data.get("summary", ""))[:SUMMARY_CHARS],
+                   diff=str(data.get("diff", "")), artifacts=[str(a) for a in data.get("artifacts") or []],
+                   evidence=evidence, blockers=[str(b) for b in data.get("blockers") or []],
+                   checked_snapshot=str(data.get("checked_snapshot", "")))

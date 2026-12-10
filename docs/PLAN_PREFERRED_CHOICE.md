@@ -113,6 +113,21 @@ Already present: accounts, invites, RAG with citations, audit log, scale-out not
 | PC-6.1 | **CarlEgid tools inside LangGraph / LangChain**: through `carlegid mcp-serve` and the MCP adapters; a documented example graph that calls CarlEgid's coding and RAG tools under CarlEgid's permissions (no new engine code) |
 | PC-6.2 | ❓ Owner decision, only after points 1-5: a Python graph API over the recipes (state, checkpoints, resume after a crash, human-in-the-loop interrupts). Not started without his yes |
 
+## Point 7 — Agents and orchestration: one project, many agents, many days (owner's analysis, 2026-12-10)
+
+Today: 52 descriptors, the coding team (explorer → implementer → tester → reviewer in isolated worktrees, file
+ownership), resumable YAML workflows, `carlegid batch`, the live agents board (PC-3.5). The gap: running ONE project
+with several agents, sessions and days from the same view, knowing who does what, on which files, with which budget
+and which evidence. No synthetic persons: roles are job names, not characters.
+
+| ID | Item |
+|---|---|
+| PC-7.1 | **Project coordinator and project board**: a persistent project (goal, tasks with dependencies, assignee role, assigned files, allowed tools, budget, success criterion, status, artefacts, evidence, decisions log) stored in the database and surviving chat close and restart; the coordinator splits a request into tasks on the workflow engine, assigns workers, replans the blocked branch only and resumes from the last good step (completed tasks never redone, side effects never duplicated). `/board` and the web board show the project's tasks (done, running, blocked, waiting) next to the live sessions; the same project and task ids from web, IDE (VS Code, ACP) and CLI. Workers inherit at most the project's permissions; the user can stop a worker, reopen a blocked task and decide whether to apply the integrated patch |
+| PC-7.2 | **Structured hand-offs**: every task goes out with goal, snapshot (commit), files, tools, budget, success criterion; every role returns status, diff or artefact, evidence (commands run, test output), blockers. A decision that changes the plan enters the project's log |
+| PC-7.3 | **Callable roles** (each also usable alone, from the @ menu, `/agents`, CLI and the coordinator): Planner / architect (read-only, a structured plan the coordinator can execute: module contracts, files, acceptance criteria, order); Bug reproducer (a minimal reproduction and its first result, a regression test before the fix when possible; if it does not reproduce, the missing conditions and the evidence); Patch integrator (checks each worker stayed inside its files, combines the patches in a worktree with deterministic apply / conflict / rollback, runs the checks, explains and asks when ambiguous); Tester and Reviewer promoted from the team, callable alone, their verdict bound to the snapshot they checked; Frontend QA (over run_app_check: browser paths, console errors, accessibility, layout, before / after screenshots); Performance analyst (over telemetry and the benches: GPU wait vs inference vs tools vs tests, same load on two versions, with the uncertainty); Release reviewer (compatibility, migrations, package, notes, rollback, over check_release_notes) |
+| PC-7.4 | **Concurrency from the hardware and one shared budget**: one generation at a time on one GPU by default, tests / I/O / CPU overlapped; the batch's RAM and slot rule for every team; a shared budget of time, tokens and attempts per project; small tasks stay with one agent |
+| PC-7.5 | **When the team pays off**: a benchmark script comparing one agent, a targeted delegation and the team at the same model, machine and budget (correct patches, false "done", time to the first valid patch, tokens, successful resumes); automatic orchestration only for the kinds of work where it wins. The run is a trial the owner launches |
+
 ---
 
 ## What needs the owner (ask once, together, with sizes and licences)
