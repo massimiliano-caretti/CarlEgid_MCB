@@ -38,6 +38,18 @@ SUBPROCESS = ("sandbox/helpers/",                          # the sandbox's own P
               "llm/activation_steering/decode_loop.py", "llm/activation_steering/decode_linears.py",
               "llm/activation_steering/int4_gemv.py", "llm/activation_steering/int4_triton.py")
 BANNER = re.compile(r"^# ?[-=]{10,}")
+# L5.3b: the files over the limit that run in another process are kept whole on purpose (owner's decision), with why
+KEPT_WHOLE = {
+    "engine/sandbox/helpers/": (
+        "it runs in the agent's own Python inside the task sandbox, not in the engine: the engine starts the helper by "
+        "its file path, and the helper (or the agent's script) finds the pylib modules by their folder on sys.path / "
+        "PYTHONPATH (engine/tools/code/math.py, execution.py, domains/science/mathematics): they are read by file, "
+        "outside the engine package, often by another environment, and a split would move code that Python must find "
+        "at a fixed place"),
+    "engine/coding/runtime_trace/py_tracer.py": (
+        "a standalone script copied, alone, next to the traced program and run inside it "
+        "(engine/coding/runtime_trace/__init__.py): it imports nothing of CarlEgid and must stay one file"),
+}
 
 
 def area_of(relative: str) -> str:
@@ -140,6 +152,10 @@ def oversized() -> list[str]:
         if not name.startswith("engine/") or not path.exists() or path.suffix != ".py":
             continue
         now = len(path.read_text(encoding="utf-8", errors="replace").splitlines())
+        reason = next((why for prefix, why in KEPT_WHOLE.items() if name.startswith(prefix)), None)
+        if reason:
+            lines.append(f"- `{name}`: {now} lines (listed {limit}); kept whole: {reason}")
+            continue
         plan = split_plan(path)
         lines.append(f"- `{name}`: {now} lines (listed {limit}); {len(plan)} parts")
         lines += [f"    - {step}" for step in plan]
@@ -159,7 +175,9 @@ def report(runs: list[dict]) -> str:
                 f"## Least covered modules (under {LOW:.0f} %, at least {LOW_MIN_STATEMENTS} statements)", "",
                 *low_modules(rows), ""]
     out += [f"## Split plans for the files over the line limit (parts of at most {PART_LINES} lines)", "",
-            *oversized(), ""]
+            "Engine files still over the limit. Those that run in another process are kept whole on purpose (L5.3b, "
+            "the owner's decision): each says why; the others get a plan to review, never applied by this script.",
+            "", *oversized(), ""]
     return "\n".join(out)
 
 

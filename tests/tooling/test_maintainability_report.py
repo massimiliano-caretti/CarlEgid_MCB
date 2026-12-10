@@ -36,3 +36,12 @@ def test_split_plan_follows_the_files_own_sections(tmp_path):
     path.write_text("\n".join(body) + "\n")
     plan = report.split_plan(path)
     assert len(plan) == 3 and plan[0].startswith("lines 1-303 ") and "Parsing" in plan[0] and "Tools" in plan[2]
+
+
+def test_the_files_that_run_in_another_process_are_kept_whole_with_their_reason():
+    """L5.3b: the six files that run in the sandbox's Python or inside a traced program get a reason, not a plan."""
+    lines = report.oversized()
+    whole = [line.split("`")[1] for line in lines if "kept whole:" in line]
+    assert whole and all(name.startswith(tuple(report.KEPT_WHOLE)) for name in whole)
+    planned = [line.split("`")[1] for line in lines if line.startswith("- ") and "kept whole:" not in line]
+    assert not any(name.startswith(tuple(report.KEPT_WHOLE)) for name in planned)
