@@ -20,8 +20,9 @@
       "data-contrast": p.contrast === "more" || (p.contrast !== "standard" && has("(prefers-contrast: more)")) ? "more" : null,
       "data-accent": own("accent", "terracotta"), "data-font": own("font", "system"), "data-text-size": own("textSize", "normal"),
       "data-motion": p.motion === "reduce" || has("(prefers-reduced-motion: reduce)") ? "reduce" : null,
-      "data-wallpaper": wall, "data-wallpaper-strength": wall ? own("wallpaperStrength", "soft") : null }, extra = false;
-    for (var name in set) if (set[name]) { root.setAttribute(name, set[name]); extra = extra || (name !== "data-theme" && name !== "data-scheme"); }
+      "data-wallpaper": wall, "data-wallpaper-strength": wall ? own("wallpaperStrength", "soft") : null,
+      "data-frame": p.frame === "none" ? "none" : null }, extra = false;
+    for (var name in set) if (set[name]) { root.setAttribute(name, set[name]); extra = extra || (name !== "data-theme" && name !== "data-scheme" && name !== "data-frame"); }
     root.style.colorScheme = set["data-scheme"];
     if (extra) {
       var link = document.createElement("link");
@@ -243,6 +244,8 @@
         <button class="icon-button" id="chat-menu" type="button" hidden title="Chat options" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-i18n-title data-i18n-aria-label>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
         </button>
+        <!-- The work area seen through the space station's window (css/shell.css; Settings > Appearance turns it off) -->
+        <div class="porthole" aria-hidden="true"><i class="porthole-fill"></i><i class="porthole-glass"></i><i class="porthole-top"></i><i class="porthole-left"></i><i class="porthole-corner"></i></div>
       </header>
 
       <section class="chat-scroll" id="chat-scroll">

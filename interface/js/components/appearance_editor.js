@@ -92,6 +92,18 @@ function motionSwitch() {
   ]);
 }
 
+/** The porthole frame: the work area seen through the space station's window (on by default), or plain. */
+function frameSwitch() {
+  const box = /** @type {HTMLInputElement} */ (el("input", { type: "checkbox",
+    checked: appearanceOf(appState.get("preferences")).frame === "porthole" }));
+  box.addEventListener("change", () => appState.setPreference("frame", box.checked ? "porthole" : "none"));
+  appState.on("preferences", (preferences) => { if (box.isConnected) box.checked = appearanceOf(preferences).frame === "porthole"; });
+  return el("div.look-group.look-frame", {}, [
+    el("label.checkbox-row", {}, [box, t("Porthole: the chat framed by the space station's window")]),
+    el("small.look-note", { text: t("Off: the chat area keeps a plain edge.") }),
+  ]);
+}
+
 /** The wallpapers, their strength and the user's own picture. */
 function wallpaperPart(hasPicture) {
   const part = el("div.look-wallpaper");
@@ -123,7 +135,7 @@ export async function renderAppearanceEditor(container, { compact = false } = {}
   if (!compact) {
     parts.push(choiceGroup("font", { layout: "list", note: fontNote }).element, choiceGroup("textSize").element, motionSwitch());
   }
-  parts.push(wallpaperPart(Boolean(view?.picture)));
+  parts.push(wallpaperPart(Boolean(view?.picture)), frameSwitch());
   if (!compact) {
     parts.push(el("button.button", { type: "button", text: t("Back to the usual look"), onclick: () => {
       for (const key of APPEARANCE_KEYS) appState.setPreference(key, DEFAULTS[key]);

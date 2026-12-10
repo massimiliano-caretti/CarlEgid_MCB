@@ -26,9 +26,10 @@ export const CHOICES = {
   wallpaper: ["none", "dawn", "aurora", "dunes", "blueprint", "dots", "waves", "grain", "earth", "picture"],
   wallpaperStrength: ["faint", "soft", "vivid"],
   earthTime: ["real", "day", "night"],          // the Earth wallpaper: the ISS now, or its next day / night stretch
+  frame: ["porthole", "none"],                  // the work area framed as the space station's window, or plain
 };
 export const DEFAULTS = { theme: "system", contrast: "system", accent: "terracotta", font: "system", textSize: "normal",
-  motion: "system", wallpaper: "none", wallpaperStrength: "soft", earthTime: "real" };
+  motion: "system", wallpaper: "none", wallpaperStrength: "soft", earthTime: "real", frame: "porthole" };
 export const APPEARANCE_KEYS = /** @type {(keyof typeof DEFAULTS)[]} */ (Object.keys(DEFAULTS));
 export const STYLE_ID = "appearance-style";
 const STYLE_HREF = "css/appearance.css";
@@ -68,12 +69,16 @@ export function attributesOf(preferences, matches = media) {
     "data-theme": theme, "data-scheme": scheme, "data-contrast": contrast ? "more" : null, "data-accent": own("accent"),
     "data-font": own("font"), "data-text-size": own("textSize"), "data-motion": motion ? "reduce" : null,
     "data-wallpaper": own("wallpaper"), "data-wallpaper-strength": look.wallpaper === "none" ? null : own("wallpaperStrength"),
+    "data-frame": own("frame"),
   };
 }
 
+// Attributes whose rules are in the stylesheets always linked (tokens.css, shell.css): they never need appearance.css
+const ALWAYS_STYLED = ["data-theme", "data-scheme", "data-frame"];
+
 /** Whether these attributes need css/appearance.css (dark and light alone are in tokens.css). @param {Record<string, string|null>} attributes */
 export function needsStyle(attributes) {
-  return Object.entries(attributes).some(([name, value]) => value !== null && name !== "data-theme" && name !== "data-scheme");
+  return Object.entries(attributes).some(([name, value]) => value !== null && !ALWAYS_STYLED.includes(name));
 }
 
 /** Links css/appearance.css once; resolves when it is loaded (at once when the start of the page already linked it). */

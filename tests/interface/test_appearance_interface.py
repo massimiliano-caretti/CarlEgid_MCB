@@ -67,6 +67,7 @@ const cases = [
   [{ motion: "system" }, ["(prefers-reduced-motion: reduce)"]], [{ motion: "reduce" }, []],
   [{ wallpaper: "dunes", wallpaperStrength: "vivid" }, []], [{ wallpaper: "none", wallpaperStrength: "vivid" }, []],
   [{ wallpaper: "picture" }, []], [{ accent: "terracotta", font: "system", textSize: "normal" }, []],
+  [{ frame: "none" }, []], [{ frame: "porthole" }, []], [{ frame: "odd" }, []],
 ];
 const out = [];
 for (const [prefs, media] of cases) {
@@ -90,9 +91,31 @@ def test_the_lines_in_head_and_the_module_give_the_same_look():
     out = run_node(BOOT_AND_RULES.replace("__BOOT__", json.dumps(boot_script())))
     assert all(case["same"] for case in out), [case for case in out if not case["same"]]
     assert [case["linked"] for case in out] == [case["needs"] for case in out]
-    assert [case["needs"] for case in out] == [False, False, False, True, True, False, True, True, True, True, False, True, False]
+    assert [case["needs"] for case in out] == [False, False, False, True, True, False, True, True, True, True, False, True, False,
+                                               False, False, False]
     assert out[1]["attrs"]["data-scheme"] == "light" and out[2]["scheme"] == "light"
     assert out[9]["attrs"]["data-wallpaper-strength"] == "vivid" and "data-wallpaper" not in out[10]["attrs"]
+    # the porthole is on by default: only turning it off sets data-frame (its rules are in shell.css, always linked)
+    assert out[13]["attrs"].get("data-frame") == "none" and "data-frame" not in out[14]["attrs"] and "data-frame" not in out[15]["attrs"]
+
+
+def test_the_porthole_frame_hangs_from_the_top_bar_and_its_drawing_matches_the_css():
+    """The owner, 2026-12-10: the space station's window frames the work area on the left and top (computer widths),
+    drawn by scripts/dev/render_porthole.py; off with data-frame="none" (Settings > Appearance), nothing drawn then."""
+    topbar = INDEX[INDEX.index('<header class="topbar">'):INDEX.index("</header>", INDEX.index('<header class="topbar">'))]
+    assert 'class="porthole" aria-hidden="true"' in topbar
+    shell = (INTERFACE / "css" / "shell.css").read_text(encoding="utf-8")
+    assert "frame-wave" not in shell                                   # the wave it replaced is gone
+    assert ':root:not([data-frame="none"]) .porthole' in shell and "pointer-events: none" in shell
+    script = (INTERFACE.parent / "scripts" / "dev" / "render_porthole.py").read_text(encoding="utf-8")
+    sizes = {name: int(re.search(rf"^{name} = (\d+)", script, re.M).group(1)) for name in ("B", "RI", "TILE")}
+    assert f"--porthole-band: {sizes['B']}px" in shell and f"--porthole-radius: {sizes['RI']}px" in shell
+    assert f"--porthole-corner: {sizes['B'] + sizes['RI']}px" in shell and f"--porthole-tile: {sizes['TILE']}px" in shell
+    from PIL import Image
+    folder = INTERFACE / "assets" / "porthole"
+    assert Image.open(folder / "top.png").size == (2 * sizes["TILE"], 2 * sizes["B"])
+    assert Image.open(folder / "left.png").size == (2 * sizes["B"], 2 * sizes["TILE"])
+    assert Image.open(folder / "corner.png").size == (2 * (sizes["B"] + sizes["RI"]),) * 2
 
 
 @needs_node
@@ -163,7 +186,7 @@ console.log(JSON.stringify({ decisions, adopted, puts: puts.map((c) => c.body), 
                                 "anotherUser": "engine", "neverStamped": "engine"}
     assert out["adopted"] == {"theme": "dark", "accent": "rose", "calls": 1}           # adopted: nothing sent back
     assert len(out["puts"]) == 1 and out["puts"][0]["appearance"]["font"] == "legible"   # three changes, one save
-    assert out["puts"][0]["appearance"]["textSize"] == "large" and len(out["keys"]) == 9
+    assert out["puts"][0]["appearance"]["textSize"] == "large" and len(out["keys"]) == 10   # with the porthole frame
 
 
 @needs_node

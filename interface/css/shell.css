@@ -35,23 +35,48 @@
 /* --- Top bar: quiet, the chat's title on the left, small icons on the right ----------------------------------- */
 .topbar { background: var(--bg-app); }
 /* On a computer the sidebar and the top bar are one frame (the owner, 27/11): no dividing line, the top bar in the
-   sidebar's colour, and the sidebar's edge flows into the top bar with a long wave (the owner chose it, 27/11): a
-   curve leaving the sidebar, then a soft swell fading along the top bar over 320 px. The wave is the top bar's
-   ::after, the frame's colour cut by an SVG mask, over the work area. */
+   sidebar's colour. The work area below is seen through the space station's window (the porthole, below) */
 @media (min-width: 861px) {
   .sidebar { border-right: none; }
   .topbar { position: relative; background: var(--bg-sidebar); }
-  .topbar::after {
-    --frame-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 40' preserveAspectRatio='none'%3E%3Cpath d='M0 0H320C256 0 224 12 166.4 12C115.2 12 96 4.8 57.6 8.8C19.2 12.8 0 22 0 40Z'/%3E%3C/svg%3E");
-    content: ""; position: absolute; left: 0; top: 100%; z-index: 5; pointer-events: none;
-    width: 320px; height: 40px;
-    background: var(--bg-sidebar);
-    -webkit-mask: var(--frame-wave) no-repeat 0 0 / 100% 100%;
-    mask: var(--frame-wave) no-repeat 0 0 / 100% 100%;
-  }
   /* Over a wallpaper too: the top bar stays solid in the frame's colour (appearance.css, linked later, would give it
-     the see-through reading backing), so the wallpaper shows only inside the rounded work area */
+     the see-through reading backing), so the wallpaper shows only inside the window */
   :root[data-wallpaper] .main > .topbar { background-color: var(--bg-sidebar); }
+}
+
+/* --- The porthole (the owner, 2026-12-10): the frame of the space station's cupola window on the left and top edges
+   of the work area, its top-left corner well rounded, nothing on the right and below; the wallpaper (or the plain
+   background) is what is seen through it. Drawn by scripts/dev/render_porthole.py (assets/porthole, twice the CSS size;
+   the sizes here are its B, RI + B, RI and TILE). It hangs from the top bar, so it follows the bar's height; it never
+   takes a click. Settings > Appearance turns it off (data-frame="none"): then the edge is plain, nothing drawn. */
+.porthole { display: none; }
+@media (min-width: 861px) {
+  :root { --porthole-band: 40px; --porthole-corner: 104px; --porthole-radius: 64px; --porthole-tile: 256px; }
+  :root:not([data-frame="none"]) .porthole {
+    display: block; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; z-index: 5; pointer-events: none;
+  }
+  .porthole > i { position: absolute; display: block; }
+  /* outside the rounded corner: the frame's colour (no shadow, so no square shows) */
+  .porthole-fill { left: 0; top: 0; width: var(--porthole-corner); height: var(--porthole-corner);
+    background: radial-gradient(circle at 100% 100%, transparent calc(var(--porthole-corner) - .6px), var(--bg-sidebar) var(--porthole-corner)); }
+  .porthole-corner { left: 0; top: 0; width: var(--porthole-corner); height: var(--porthole-corner);
+    background: url("../assets/porthole/corner.png") no-repeat 0 0 / 100% 100%;
+    filter: drop-shadow(-2px -2px 3px rgba(0, 0, 0, .22)); }
+  .porthole-top { left: var(--porthole-corner); right: 0; top: 0; height: var(--porthole-band);
+    background: url("../assets/porthole/top.png") repeat-x 0 0 / var(--porthole-tile) var(--porthole-band);
+    filter: drop-shadow(0 -2px 3px rgba(0, 0, 0, .25)); }
+  .porthole-left { left: 0; top: var(--porthole-corner); bottom: 0; width: var(--porthole-band);
+    background: url("../assets/porthole/left.png") repeat-y 0 0 / var(--porthole-band) var(--porthole-tile);
+    filter: drop-shadow(-2px 0 3px rgba(0, 0, 0, .25)); }
+  /* the glass: a shadow under the seal and a faint reflection, over whatever is behind */
+  .porthole-glass { left: calc(var(--porthole-band) - 2px); top: calc(var(--porthole-band) - 2px); right: 0; bottom: 0;
+    border-top-left-radius: calc(var(--porthole-radius) + 2px);
+    box-shadow: inset 10px 10px 18px -6px rgba(0, 0, 0, .5), inset 2px 2px 0 rgba(0, 0, 0, .35);
+    background: linear-gradient(128deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 18%); }
+  /* what is inside keeps clear of the frame */
+  :root:not([data-frame="none"]) .main > .chat-scroll { padding: var(--porthole-band) 0 0 var(--porthole-band);
+    scroll-padding-top: var(--porthole-band); }
+  :root:not([data-frame="none"]) .main > .composer-area { padding-left: calc(16px + var(--porthole-band)); }
 }
 .topbar-title { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
 .chat-title {
