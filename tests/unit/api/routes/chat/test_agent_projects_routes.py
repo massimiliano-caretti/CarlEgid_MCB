@@ -1,0 +1,145 @@
+"""
+/api/projects/agents (engine/api/routes/chat/agent_projects.py, PC-7.1): a project is its account's only (another
+account gets a 404, a network account cannot run one), it runs in the background of the engine with fake roles (no
+model), its tasks and decisions survive in the database, and its integrated patch reaches the folder ONLY on the
+user's confirmed decision.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engine.agents.projects import runtime, workers
+from engine.agents.projects.handoff import RESULT_FENCE
+from engine.agents.projects.roles import Execution
+from engine.coding.workspace.worktrees import FileChange
+
+DONE_BLOCK = "```" + RESULT_FENCE + "\n" + json.dumps({"status": "done", "summary": "written",
+                                                      "evidence": [{"kind": "test", "text": "2 passed"}]}) + "\n```"
+PLAN = [{"id": "write", "title": "Write hello.txt", "role": "implementer", "files": ["hello.txt"]},
+        {"id": "check", "title": "Check it", "role": "tester", "needs": ["write"]}]
+
+
+class FakeWorkers:
+    """The executor the route's coordinator gets instead of real sub-agents."""
+
+    def __init__(self):
+        self.context = type("Context", (), {"model_name": "fake-model"})()
+        self.calls: list[str] = []
+
+    def known(self, name):
+        return False
+
+    async def __call__(self, brief, run):
+        self.calls.append(run.task.id)
+        changes = [FileChange("hello.txt", None, "hello\n", "")] if run.task.id == "write" else []
+        return Execution(text=DONE_BLOCK, tokens=42, changes=changes)
+
+
+@pytest.fixture()
+def clients(isolated_settings, monkeypatch, tmp_path):
+    from engine.main import create_app
+
+    fake = FakeWorkers()
+    monkeypatch.setattr(workers, "executor_for", lambda services, project: fake)
+    monkeypatch.setattr(runtime, "batch_room", lambda services, runner, model: None)
+    app = create_app()
+    folder = tmp_path / "code"
+    folder.mkdir()
+    with TestClient(app, client=("127.0.0.1", 50000)) as local:
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
+        guest = local.post("/api/auth/register", json={"username": "guest", "password": "secret1234"}).json()
+        yield local, TestClient(app, client=("192.168.1.50", 50000)), \
+            {"Authorization": f"Bearer {guest['token']}"}, folder, fake
+
+
+def wait_until_ended(client, project_id, seconds=10.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        view = client.get(f"/api/projects/agents/{project_id}").json()
+        if not view["running"] and view["status"] != "running":
+            return view
+        time.sleep(0.05)
+    raise AssertionError("the project did not end")
+
+
+def test_a_project_runs_in_the_background_and_its_patch_waits_for_the_decision(clients):
+    local, _, _, folder, fake = clients
+    created = local.post("/api/projects/agents", json={"goal": "Say hello", "folder": str(folder), "plan": PLAN,
+                                                       "budget": {"tokens": 1000}})
+    assert created.status_code == 200, created.text
+    project = created.json()
+    assert project["status"] == "planned" and [t["id"] for t in project["tasks"]] == ["write", "check"]
+    assert project["conversation_id"] and project["decisions"][0]["kind"] == "plan"
+    assert local.post(f"/api/projects/agents/{project['id']}/run").status_code == 200
+    view = wait_until_ended(local, project["id"])
+    assert view["status"] == "done" and fake.calls == ["write", "check"]
+    assert view["counts"]["done"] == 2 and view["budget"]["tokens"]["used"] == 84
+    write = view["tasks"][0]
+    assert write["result"]["artifacts"] == ["hello.txt"] and write["result"]["evidence"][0]["text"] == "2 passed"
+    assert view["integration"]["status"] == "ready" and not (folder / "hello.txt").exists()
+    patch = local.get(f"/api/projects/agents/{project['id']}/patch").json()
+    assert "+hello" in patch["diff"]
+    refused = local.post(f"/api/projects/agents/{project['id']}/apply", json={})
+    assert refused.status_code == 400 and not (folder / "hello.txt").exists()
+    applied = local.post(f"/api/projects/agents/{project['id']}/apply", json={"confirm": True}).json()
+    assert applied["written"] == ["hello.txt"] and (folder / "hello.txt").read_text() == "hello\n"
+    assert applied["project"]["integration"]["status"] == "applied"
+    kinds = [d["kind"] for d in applied["project"]["decisions"]]
+    assert kinds[0] == "plan" and kinds[-1] == "apply"
+
+
+def test_another_account_never_sees_nor_runs_the_project(clients):
+    local, network, guest, folder, _ = clients
+    project = local.post("/api/projects/agents", json={"goal": "Mine", "plan": PLAN}).json()
+    assert network.get(f"/api/projects/agents/{project['id']}", headers=guest).status_code == 404
+    assert network.get("/api/projects/agents", headers=guest).json() == {"projects": []}
+    assert [p["id"] for p in local.get("/api/projects/agents").json()["projects"]] == [project["id"]]
+    theirs = network.post("/api/projects/agents", headers=guest, json={"goal": "Theirs", "plan": PLAN}).json()
+    assert network.post(f"/api/projects/agents/{theirs['id']}/run", headers=guest).status_code == 403
+    assert network.post("/api/projects/agents", headers=guest,
+                        json={"goal": "x", "folder": str(folder)}).status_code == 403
+
+
+def test_bad_plans_reopen_replan_and_delete(clients):
+    local, _, _, _, _ = clients
+    cyclic = [{"id": "a", "title": "A", "role": "implementer", "needs": ["b"]},
+              {"id": "b", "title": "B", "role": "tester", "needs": ["a"]}]
+    refused = local.post("/api/projects/agents", json={"goal": "x", "plan": cyclic})
+    assert refused.status_code == 400 and "cycle" in refused.json()["detail"]
+    project = local.post("/api/projects/agents", json={"goal": "Two steps", "plan": PLAN}).json()
+    base = f"/api/projects/agents/{project['id']}"
+    assert local.post(f"{base}/tasks/write/reopen", json={}).status_code == 409        # waiting: nothing to reopen
+    assert local.post(f"{base}/tasks/nope/reopen", json={}).status_code == 404
+    assert local.post(f"{base}/tasks/write/stop").status_code == 409
+    replanned = local.post(f"{base}/tasks/write/replan", json={"tasks": [
+        {"id": "w2", "title": "Write it smaller", "role": "implementer"},
+        {"id": "c2", "title": "Check", "role": "tester", "needs": ["w2"]}]})
+    assert replanned.status_code == 200, replanned.text
+    assert [t["id"] for t in replanned.json()["tasks"]] == ["w2", "c2"]
+    assert replanned.json()["decisions"][-1]["kind"] == "replan"
+    assert local.delete(base).json() == {"deleted": True}
+    assert local.get(base).status_code == 404
+
+
+def test_a_project_left_running_by_a_restart_is_stopped_when_read(clients):
+    local, _, _, _, _ = clients
+    project = local.post("/api/projects/agents", json={"goal": "x", "plan": PLAN}).json()
+    from engine.agents.projects.store import ProjectStore
+
+    store = ProjectStore(local.app.state.services.database)
+    found = store.load(project["id"])
+    found.status = "running"
+    store.save_project(found)
+    task = store.task(project["id"], "write")
+    task.status = "running"
+    store.save_task(task)
+    view = local.get(f"/api/projects/agents/{project['id']}").json()
+    # no folder: the implementer writes where it runs, so it may have acted already and waits for the user
+    assert view["status"] == "stopped" and view["tasks"][0]["status"] == "blocked"
+    assert view["tasks"][0]["side_effects"] and "reopen" in view["tasks"][0]["note"]
+    assert view["decisions"][-1]["kind"] == "interrupted"

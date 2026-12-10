@@ -16,6 +16,8 @@
  *   actions   Open (the chat), Stop (the chat's own stop: POST /api/chat/{id}/stop, or the chat's Stop button when
  *             it is the chat on screen)
  *   batches   the owner's `carlegid batch` runs: a bar of done / failed / working / queued items
+ *   projects  the projects run by several agents (PC-7.1, agents_map_projects.js), above the sessions: their tasks
+ *             in lanes, the shared budget, the evidence, the integrated patch waiting for the owner's decision
  *   live      one cheap GET /api/agent-sessions every POLL_MS, only while the board is open and the tab visible
  *             (no engine event stream spans every chat); the elapsed times tick locally once a second; a session
  *             that ended stays KEEP_ENDED_MS as finished, so its end is seen
@@ -32,6 +34,7 @@ import {
   stepText, summaryText, tokensText,
 } from "./agents_map_board_view.js";
 import { openDialog } from "./dialog.js";
+import { ProjectsPanel } from "./agents_map_projects.js";
 import { PermissionDialog } from "./permission_dialog.js";
 import { showToast } from "./toast.js";
 
@@ -77,6 +80,8 @@ export class AgentsBoard {
       resolvePermission: (id, decision, content) => this.resolve(id, decision, content),
     });
     this.onVisibility = () => this.wake();
+    // The projects run by several agents (PC-7.1), above the live sessions, read on the same looks
+    this.projects = new ProjectsPanel(client, { onChange: () => this.render(), openChat: (id) => this.openChat(id) });
   }
 
   async open() {
@@ -118,9 +123,9 @@ export class AgentsBoard {
     if (this.loading) return this.loading;
     if (this.poll) clearTimeout(this.poll);
     this.poll = null;
-    this.loading = this.client.request(ROUTE)
+    this.loading = Promise.all([this.client.request(ROUTE)
       .then((data) => { this.failed = false; this.load(data); })
-      .catch(() => { this.failed = true; })
+      .catch(() => { this.failed = true; }), this.projects.load().catch(() => null)])
       .finally(() => {
         this.loading = null;
         this.loaded = true;
@@ -172,8 +177,8 @@ export class AgentsBoard {
       this.batches.map((batch) => this.batchCard(batch))) : null;
     const counts = countsOf(this.sessions, this.stopping);
     this.dialog?.dialog?.classList?.[counts.waiting ? "add" : "remove"]("agb-needs-you");
-    this.body.replaceChildren(...[strip, cards.length ? el("div.agb-grid", {}, cards)
-      : this.loaded ? this.emptyView() : null].filter(Boolean));
+    const sessions = cards.length ? el("div.agb-grid", {}, cards) : this.loaded ? this.emptyView() : null;
+    this.body.replaceChildren(...[this.projects.view(), strip, sessions].filter(Boolean));
   }
 
   emptyView() {

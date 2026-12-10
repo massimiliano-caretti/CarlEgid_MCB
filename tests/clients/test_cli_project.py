@@ -1,0 +1,166 @@
+"""
+`carlegid project` (integrations/cli/carlegid_cli/project.py, PC-7.1) on a fake engine client: the same project and
+task ids as the web board (the routes are tested in tests/unit/api/routes/chat/test_agent_projects_routes.py):
+new with the user's plan and the ceiling, a short id, the board as text, run --wait following the tasks, stop of one
+worker, reopen with a note, and apply that asks before writing.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "integrations" / "cli"))
+
+from carlegid_cli import project  # noqa: E402
+from carlegid_cli.app import main  # noqa: E402
+from carlegid_cli.client import EngineError  # noqa: E402
+
+PID = "3f2a9c0011223344"
+
+
+def view(status="planned", running=False, tasks=None, integration=None):
+    return {"id": PID, "title": "Strict parser", "goal": "Make the parser strict", "status": status, "note": "",
+            "running": running, "counts": {"done": 1}, "total": 2,
+            "budget": {"seconds": {"limit": 900, "used": 12.4, "left": 887}, "tokens": {"limit": 0, "used": 3100},
+                       "attempts": {"limit": 0, "used": 2}},
+            "integration": integration or {"status": "none"},
+            "tasks": tasks or [
+                {"id": "fix", "role": "implementer", "status": "done", "title": "Fix it", "files": ["src/"],
+                 "assignee": "coder · fix-1", "note": "", "result": {"evidence": [{"kind": "test", "text": "ok"}]}},
+                {"id": "test", "role": "tester", "status": "blocked", "title": "Test it", "files": [],
+                 "assignee": "", "note": "which fixture?", "result": None}],
+            "decisions": [{"at": "2026-12-10T10:15:00+00:00", "who": "tester", "kind": "blocked",
+                           "text": "test is blocked", "why": "which fixture?"}]}
+
+
+class FakeEngine:
+    def __init__(self, views=None):
+        self.calls: list[tuple[str, str, object]] = []
+        self.views = list(views or [view()])
+
+    def get(self, path):
+        self.calls.append(("GET", path, None))
+        if path == project.ROUTE:
+            return {"projects": [{**view(), "id": PID}]}
+        if path.endswith("/patch"):
+            return {"integration": {"status": "ready"}, "diff": "+strict = True"}
+        return self.views.pop(0) if len(self.views) > 1 else self.views[0]
+
+    def post(self, path, body=None):
+        self.calls.append(("POST", path, body))
+        if path.endswith("/apply"):
+            return {"written": ["src/parser.py"], "project": view("done")}
+        if path.endswith("/stop") and "/tasks/nope/" in path:
+            raise EngineError(409, "That task is not running")
+        return view()
+
+
+def run(engine, *argv, stdin=""):
+    from carlegid_cli.arguments import build_parser
+
+    out, err = io.StringIO(), io.StringIO()
+    code = project.cmd_project(engine, build_parser().parse_args(["project", *argv]), out, err, io.StringIO(stdin))
+    return code, out.getvalue(), err.getvalue()
+
+
+def test_new_sends_the_goal_plan_ceiling_and_budget(tmp_path):
+    plan = tmp_path / "plan.yaml"
+    plan.write_text("- {id: fix, title: Fix it, role: implementer, files: [src/]}\n", encoding="utf-8")
+    engine = FakeEngine()
+    code, out, _ = run(engine, "new", "Make the parser strict", "--folder", str(tmp_path), "--plan", str(plan),
+                       "--tools", "read_*, run_tests", "--budget-tokens", "50000", "--run")
+    assert code == 0 and "Strict parser" in out
+    method, path, body = engine.calls[0]
+    assert (method, path) == ("POST", project.ROUTE) and body["run"] is True
+    assert body["plan"] == [{"id": "fix", "title": "Fix it", "role": "implementer", "files": ["src/"]}]
+    assert body["permissions"] == {"mode": "isolated", "tools": ["read_*", "run_tests"]}
+    assert body["budget"]["tokens"] == 50000 and body["folder"] == str(tmp_path.resolve())
+
+
+def test_show_renders_the_board_as_text_from_a_short_id():
+    code, out, _ = run(FakeEngine(), "show", "3f2a", "--diff")
+    assert code == 0
+    assert "✓ fix" in out and "! test" in out and "which fixture?" in out and "1 evidence" in out
+    assert "12/900 s" in out and "3100 tokens" in out and "tester: test is blocked" in out
+    assert "+strict = True" in out
+
+
+def test_run_wait_follows_the_tasks_until_the_project_ends(monkeypatch):
+    monkeypatch.setattr(project, "WAIT_EVERY_S", 0)
+    running = view("running", True, [{"id": "fix", "role": "implementer", "status": "running", "title": "Fix",
+                                      "files": [], "assignee": "coder · fix-1", "note": "", "result": None}])
+    done = view("done", False, [{"id": "fix", "role": "implementer", "status": "done", "title": "Fix",
+                                 "files": [], "assignee": "", "note": "", "result": None}])
+    engine = FakeEngine([running, done])
+    code, out, _ = run(engine, "run", PID, "--wait")
+    assert code == 0 and "▶ fix running" in out and "✓ fix done" in out
+    engine = FakeEngine([view("blocked")])
+    assert run(engine, "run", PID, "--wait")[0] == 1
+
+
+def test_stop_one_worker_reopen_and_errors():
+    engine = FakeEngine()
+    assert run(engine, "stop", PID, "--task", "fix")[0] == 0
+    assert engine.calls[-1][1] == f"{project.ROUTE}/{PID}/tasks/fix/stop"
+    assert run(engine, "reopen", PID, "test", "--note", "use the tmp fixture")[0] == 0
+    assert engine.calls[-1][2] == {"note": "use the tmp fixture"}
+    code, _, err = run(engine, "stop", PID, "--task", "nope")
+    assert code == 1 and "not running" in err
+    code, _, err = run(engine, "show", "zz")
+    assert code == 1 and "no project zz" in err
+
+
+def test_apply_asks_first_and_writes_only_on_yes():
+    engine = FakeEngine([view("done", integration={"status": "ready", "files": [{"path": "src/parser.py"}]})])
+    code, _, err = run(engine, "apply", PID, stdin="n\n")
+    assert code == 1 and "src/parser.py" in err and not [c for c in engine.calls if c[1].endswith("/apply")]
+    code, out, _ = run(engine, "apply", PID, stdin="y\n")
+    assert code == 0 and "src/parser.py" in out
+    assert engine.calls[-1] == ("POST", f"{project.ROUTE}/{PID}/apply", {"confirm": True})
+    assert json.loads(run(engine, "apply", PID, "--yes", "--json")[1])["written"] == ["src/parser.py"]
+
+
+def test_the_command_line_reaches_the_project_command(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(project, "cmd_project", lambda client, args, out, err, stdin: seen.setdefault("a", args) and 0)
+    assert main(["project", "list", "--engine", "http://127.0.0.1:9"], stdout=io.StringIO(),
+                stderr=io.StringIO()) == 0
+    assert seen["a"].action == "list"
+
+
+def test_acp_and_the_terminal_chat_answer_slash_board_with_the_same_ids():
+    from carlegid_cli import acp_sessions
+
+    class Server:
+        def __init__(self):
+            self.client, self.sent = FakeEngine(), []
+
+        def update(self, session, update):
+            self.sent.append(update["content"]["text"])
+
+    server = Server()
+    assert acp_sessions.builtin(server, object(), "/board")
+    assert server.sent[-1].startswith(PID[:8]) and "Strict parser" in server.sent[-1]
+    assert acp_sessions.builtin(server, object(), "/board 3f2a")
+    assert "! test" in server.sent[-1] and "which fixture?" in server.sent[-1]
+    assert acp_sessions.builtin(server, object(), "/board nope") and server.sent[-1].startswith("No project")
+    assert not acp_sessions.builtin(server, object(), "/boards")
+
+    from carlegid_cli.session_commands import HELP, SessionCommands
+
+    class Session:
+        def __init__(self):
+            self.client, self.lines = FakeEngine(), []
+
+        def info(self, text, colour=""):
+            self.lines.append(text)
+
+    session = Session()
+    commands = SessionCommands(session, ask=lambda question: "n")
+    assert commands.handles("board") and "/board [id]" in HELP
+    commands.run("board", " 3f2a ")
+    assert "! test" in "\n".join(session.lines) and "which fixture?" in "\n".join(session.lines)

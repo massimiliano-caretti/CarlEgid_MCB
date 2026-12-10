@@ -21,6 +21,9 @@ class BackgroundWorkSettings:
     # background_agents_max: delegate_task(background=true) runs working at once (engine/agents/delegation/background.py);
     # the others wait in a queue, and every run waits while a chat turn holds its model (one GPU)
     background_agents_max: int = 2
+    # project_gpu_generations: model generations at once inside one project run by several agents
+    # (engine/agents/projects/concurrency.py); its tests, file and CPU work overlap them. 1 = one at a time
+    project_gpu_generations: int = 1
     # Finished sub-agent runs kept on disk for delegate_task(continue=<run>) in later turns (agent.delegation_resume,
     # engine/agents/delegation/run_records.py): dropped after this many hours, the newest N per chat, none over N KB
     delegation_resume_max_age_hours: float = 24

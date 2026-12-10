@@ -141,6 +141,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("browser", "engine.api.routes.integrations.browser_pane:router"),  # the browser pane beside the chat (UNS-26)
     ("core", "engine.api.routes.chat.agent_map:router"),              # the chat's agents map (AGM-1)
     ("core", "engine.api.routes.chat.agent_sessions:router"),         # the agents board (PC-3.5)
+    ("coding", "engine.api.routes.chat.agent_projects:router"),       # projects run by several agents (PC-7.1)
     ("core", "engine.api.routes.system.metrics:router"),               # GET /metrics for Prometheus (off: 404)
     ("coding", "engine.api.routes.system.cloud_step:router"),          # the cloud step's spend and budget (PC-2.1)
     ("coding", "engine.api.routes.system.session_container:router"),   # the session container's state (PC-3.1)

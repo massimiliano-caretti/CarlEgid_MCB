@@ -17,6 +17,8 @@
  *                    "list-commands" -> GET /api/conversations/{id}/commands); the webview sends the message as it is
  *   /goal [text]     the chat's goal (POST /api/loops/goal): "<objective> [budget] [until <check>]", pause, resume
  *                    [budget], stop; alone: its status (iterations, budget used, last check)
+ *   /board           the web agents board in the browser (#/board): the live sessions and the projects run
+ *                    by several agents, with the same project and task ids as `carlegid project` (PC-7.1)
  *   /stats, /hooks, /permissions   open the same dialogs of the web interface in the browser (#/c/<id>/command/<name>);
  *                    the hooks of every event (edits, tool calls, prompt submit, turn stop, chat start) are edited
  *                    there, in the project settings
@@ -120,6 +122,7 @@ class ChatCommands {
       case "worktree": return this.needChat() ? this.workspace.worktree(this.app.conversationId) : undefined;
       case "goal": return this.needChat() ? this.goal(value) : undefined;
       case "list-commands": return this.listCommands();
+      case "board": return this.openBoard();
       case "engine": return chooseEngine(this.app, this.app.options().model);      // the model's engine (src/engine_choice.js)
       default:
         if (BROWSER_COMMANDS.includes(name)) return this.openInBrowser(name);
@@ -276,6 +279,11 @@ class ChatCommands {
       { location: vscode.ProgressLocation.Notification, title: this.t("Checking..."), cancellable: false },
       () => this.app.client.request(`/api/system/doctor${root ? `?project=${encodeURIComponent(root)}` : ""}`));
     return this.showDocument(doctorMarkdown(report, this.t));
+  }
+
+  /** The web agents board (#/board): the live sessions and the projects of several agents (PC-7.1). */
+  openBoard() {
+    return vscode.env.openExternal(vscode.Uri.parse(this.app.interfaceUrl("/#/board")));
   }
 
   openInBrowser(name) {

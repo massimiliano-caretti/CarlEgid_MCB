@@ -17,6 +17,9 @@ chats only, the engine's busy checks), like the web interface and VS Code.
                             engine has agent.file_commands / agent.portable_skills off: /compact alone.
   /compact                  answered here, not by the model: POST /api/conversations/{id}/compact, and the engine's
                             notice is the agent's message of the turn.
+  /board [id]               answered here too (PC-7.1): the projects run by several agents (GET /api/projects/agents),
+                            or one of them as the CLI shows it (`carlegid project show`), with the same project and
+                            task ids as the web board and VS Code.
   pre-warm                  after the answer to session/new and session/load (PC-2.4): POST /api/editor/prewarm, the
                             engine may load the chat's model in advance. It decides (residency.prewarm_on_open, off by
                             default; only while idle, never evicting or unloading a model) and answers at once.
@@ -32,6 +35,8 @@ from carlegid_cli import remote_folder
 from carlegid_cli.client import EngineError
 
 COMPACT = {"name": "compact", "description": "Summarise the conversation now (the messages stay in the history)"}
+BOARD = {"name": "board", "description": "Projects run by several agents: the list, or one by its id",
+         "input": {"hint": "[project id]"}}
 MAX_COMMANDS = 100                      # entries announced at most (the editor's "/" menu)
 REPLAYED_ROLES = {"user": "user_message_chunk", "assistant": "agent_message_chunk"}
 
@@ -105,14 +110,14 @@ def available_commands(server: Any, session_id: str) -> list[dict]:
     commands: list[dict] = []
     for entry in entries[:MAX_COMMANDS]:
         name = str(entry.get("name") or "")
-        if not name or name == COMPACT["name"]:
+        if not name or name in (COMPACT["name"], BOARD["name"]):
             continue
         command: dict[str, Any] = {"name": name,
                                    "description": str(entry.get("description") or entry.get("kind") or name)}
         if entry.get("argument_hint"):
             command["input"] = {"hint": str(entry["argument_hint"])}
         commands.append(command)
-    return commands + [dict(COMPACT)]
+    return commands + [dict(BOARD), dict(COMPACT)]
 
 
 def announce_commands(server: Any, session_id: str) -> None:
@@ -123,7 +128,15 @@ def announce_commands(server: Any, session_id: str) -> None:
 
 
 def builtin(server: Any, session: Any, message: str) -> bool:
-    """A command answered here instead of by a turn ("/compact"); False = the message goes to the engine as it is."""
+    """A command answered here instead of by a turn ("/compact", "/board"); False = the message goes to the engine
+    as it is."""
+    words = message.strip().split(maxsplit=1)
+    if words and words[0].lower() == "/" + BOARD["name"]:
+        from carlegid_cli import project
+
+        text = project.board_text(server.client, words[1].strip() if len(words) > 1 else "")
+        server.update(session, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}})
+        return True
     if message.strip().lower() != "/" + COMPACT["name"]:
         return False
     try:

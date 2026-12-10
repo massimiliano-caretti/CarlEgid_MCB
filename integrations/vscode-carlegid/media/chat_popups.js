@@ -83,6 +83,8 @@ function builtinSlashCommands() {
     { name: "stats", description: t("Usage statistics"), run: chatCommand("stats") },
     { name: "hooks", description: t("Project hooks: commands on edits, tool calls, prompt submit, turn stop and chat start (in the browser)"), run: chatCommand("hooks") },
     { name: "permissions", description: t("Folder permissions: allow, ask or deny per folder"), run: chatCommand("permissions") },
+    { name: "board", run: chatCommand("board"),
+      description: t("Agents board: the live sessions and the projects of several agents (in the browser)") },
     { name: "compact", description: t("Summarise the conversation now (the messages stay in the history)"), run: command("command", { name: "compact" }) },
     { name: "btw", description: t("Side question: answered apart, without stopping the answer in progress"),
       run: (question) => vscode.postMessage({ type: "sideQuestion", question }) },

@@ -94,7 +94,7 @@ def test_acp_without_the_list_announces_no_file_command(tmp_path):
     server, lines = acp_server(FakeClient(conversation_id="new-1", commands_error=True))
     rpc(server, 1, "session/new", {"cwd": str(tmp_path), "mcpServers": []})
     (commands,) = _commands_update(lines())
-    assert not [command for command in commands if command["name"] != "compact"]      # an older engine: none
+    assert not [command for command in commands if command["name"] not in ("compact", "board")]   # none
     assert next(m for m in lines() if m.get("id") == 1)["result"]["sessionId"] == "new-1"
 
 

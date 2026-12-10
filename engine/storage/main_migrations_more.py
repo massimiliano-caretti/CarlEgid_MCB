@@ -26,9 +26,43 @@ def account_quotas(connection: sqlite3.Connection) -> None:
                        "PRIMARY KEY (scope, target_id))")
 
 
+def agent_projects(connection: sqlite3.Connection) -> None:
+    """Version 37 (PC-7.1): the projects run by several agents (engine/agents/projects/store.py): agent_projects (goal,
+    account, permissions ceiling, shared budget and what it spent, the integrated patch), agent_project_tasks (one
+    row per task: role, dependencies, files, tools, budget, criteria, status, assignee, the hand-off brief and result
+    as JSON) and agent_project_decisions (the log of what changed the plan, who and why). New tables only: a
+    previous version reads everything as before and never sees them."""
+    connection.execute("CREATE TABLE IF NOT EXISTS agent_projects (id TEXT PRIMARY KEY, user_id TEXT, "
+                       "title TEXT NOT NULL, goal TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '', "
+                       "conversation_id TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', "
+                       "status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', snapshot TEXT NOT NULL DEFAULT '', "
+                       "permissions_json TEXT NOT NULL DEFAULT '{}', budget_json TEXT NOT NULL DEFAULT '{}', "
+                       "spent_json TEXT NOT NULL DEFAULT '{}', integration_json TEXT NOT NULL DEFAULT '{}', "
+                       "created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_projects_user ON agent_projects (user_id, updated_at)")
+    connection.execute("CREATE TABLE IF NOT EXISTS agent_project_tasks (project_id TEXT NOT NULL, id TEXT NOT NULL, "
+                       "seq INTEGER NOT NULL, title TEXT NOT NULL, goal TEXT NOT NULL DEFAULT '', "
+                       "role TEXT NOT NULL, depends_json TEXT NOT NULL DEFAULT '[]', "
+                       "files_json TEXT NOT NULL DEFAULT '[]', tools_json TEXT NOT NULL DEFAULT '[]', "
+                       "budget_json TEXT NOT NULL DEFAULT '{}', success_json TEXT NOT NULL DEFAULT '[]', "
+                       "side_effects INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, "
+                       "assignee TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', "
+                       "replans INTEGER NOT NULL DEFAULT 0, brief_json TEXT NOT NULL DEFAULT '{}', "
+                       "result_json TEXT NOT NULL DEFAULT '{}', spent_json TEXT NOT NULL DEFAULT '{}', "
+                       "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, ended_at TEXT, "
+                       "PRIMARY KEY (project_id, id))")
+    connection.execute("CREATE TABLE IF NOT EXISTS agent_project_decisions (seq INTEGER PRIMARY KEY AUTOINCREMENT, "
+                       "project_id TEXT NOT NULL, at TEXT NOT NULL, who TEXT NOT NULL, kind TEXT NOT NULL, "
+                       "text TEXT NOT NULL, why TEXT NOT NULL DEFAULT '', task_id TEXT NOT NULL DEFAULT '')")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_project_decisions ON agent_project_decisions "
+                       "(project_id, seq)")
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
     Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
+    Step(37, "agent_projects, agent_project_tasks, agent_project_decisions: projects run by agents (PC-7.1)",
+         agent_projects),
 )
 
-__all__ = ["MORE_STEPS", "account_quotas", "project_never_leaves"]
+__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "project_never_leaves"]

@@ -638,5 +638,6 @@
  "Create or manage agents": "Agenten erstellen oder verwalten",
  "Hide the web agents": "Web-Agenten ausblenden",
  "Show the web agents": "Web-Agenten anzeigen",
- "Web agents: the MCP servers of the Internet": "Web-Agenten: die MCP-Server aus dem Internet"
+ "Web agents: the MCP servers of the Internet": "Web-Agenten: die MCP-Server aus dem Internet",
+ "Agents board: the live sessions and the projects of several agents (in the browser)": "Agenten-Board: die laufenden Sitzungen und die Projekte mehrerer Agenten (im Browser)"
 }

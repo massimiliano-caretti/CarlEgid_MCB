@@ -113,6 +113,8 @@ test("/context renders the parts; the browser dialogs open the web interface on 
     await commands.run("stats");
     await commands.run("permissions");
     assert.deepEqual(opened, ["http://127.0.0.1:8781/#/c/c1/command/stats", "http://127.0.0.1:8781/#/c/c1/command/permissions"]);
+    await commands.run("board");                                               // PC-7.1: sessions and projects
+    assert.equal(opened.at(-1), "http://127.0.0.1:8781/#/board");
     assert.equal(await commands.run("not-a-command"), undefined);
   });
 });
@@ -130,7 +132,9 @@ test("/rewind undoes the chosen turn through the confirmed undo; the webview pas
     assert.deepEqual(undone, [5]);                                             // the latest turn first in the list
   });
   const webview = require("../lib/webview_scripts").CHAT_SCRIPTS.map((name) => fs.readFileSync(path.join(__dirname, "..", "media", name), "utf8")).join("\n");
-  for (const name of ["rename", "fork", "resume", "rewind", "export", "context", "status", "doctor", "stats", "hooks", "permissions", "review"]) {
+  const names = ["rename", "fork", "resume", "rewind", "export", "context", "status", "doctor", "stats", "hooks",
+    "permissions", "review", "board"];
+  for (const name of names) {
     assert.ok(webview.includes(`name: "${name}"`), name);
   }
   assert.ok(webview.includes("found.run(text.slice(1 + name.length).trim())"));

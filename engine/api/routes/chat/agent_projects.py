@@ -1,0 +1,278 @@
+"""
+Projects run by several agents over sessions and days (PC-7.1, engine/agents/projects): the board, the CLI
+(`carlegid project`), ACP and VS Code read and act on the same project and task ids here.
+
+  GET    /api/projects/agents                               the caller's projects (newest first)
+  POST   /api/projects/agents                               {goal, title?, folder?, conversation_id?, model?,
+                                                            permissions?: {mode, tools}, budget?: {seconds, tokens,
+                                                            attempts}, plan?: [tasks], run?}: a new project
+  GET    /api/projects/agents/{id}                          the project: tasks, budget, patch, decisions log
+  POST   /api/projects/agents/{id}/run                      the coordinator starts (or resumes) the project
+  POST   /api/projects/agents/{id}/stop                     the project stops (its running tasks too)
+  POST   /api/projects/agents/{id}/tasks/{task}/stop        one worker stops
+  POST   /api/projects/agents/{id}/tasks/{task}/reopen      {note?}: a blocked, failed or stopped task waits again
+  POST   /api/projects/agents/{id}/tasks/{task}/replan      {tasks}: the user's plan replaces that task's branch
+  GET    /api/projects/agents/{id}/patch                    the integrated patch: its state and its diff
+  POST   /api/projects/agents/{id}/patch                    the patch prepared again from the done tasks
+  POST   /api/projects/agents/{id}/apply                    {confirm: true}: the patch written into the folder
+  POST   /api/projects/agents/{id}/discard                  the patch thrown away
+  DELETE /api/projects/agents/{id}                          the project and its log (not while it runs)
+
+Every route is scoped to the caller's account (another account's project is a 404). Running a project, a code folder
+and applying a patch use this computer: the owner only, as workflows. Nothing here approves a permission: the workers
+run with at most the project's permissions and the chat's policy (a request nobody can answer is refused).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from engine.api.contracts import typed
+from engine.api.contracts.agent_projects import (AgentProjectApplied, AgentProjectDeleted, AgentProjectList,
+                                                 AgentProjectPatch, AgentProjectView)
+from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation
+from engine.core.i18n import msg
+from engine.core.service_views import AgentJobs, ChatWorkspace, ConversationStorage
+from engine.security.auth.access_policy import Access
+
+if TYPE_CHECKING:
+    from engine.agents.projects.model import Project
+    from engine.agents.projects.store import ProjectStore
+
+router = APIRouter(prefix="/api/projects/agents", tags=["agent projects"])
+# engine/agents/projects (and the workflow engine it reuses) is imported by the handlers, on the first request:
+# nothing of it at the engine's start-up
+
+
+class AgentProjectBody(BaseModel):
+    goal: str = Field(..., min_length=1, max_length=8000)
+    title: str = Field("", max_length=200)
+    folder: str = Field("", max_length=1000)
+    conversation_id: str = Field("", max_length=64)
+    model: str = Field("", max_length=200)
+    permissions: dict[str, Any] = Field(default_factory=dict)
+    budget: dict[str, int] = Field(default_factory=dict)
+    plan: list[dict[str, Any]] | None = Field(None, max_length=40)
+    run: bool = False
+
+
+class AgentNoteBody(BaseModel):
+    note: str = Field("", max_length=2000)
+
+
+class AgentPlanBody(BaseModel):
+    tasks: list[dict[str, Any]] = Field(..., min_length=1, max_length=40)
+
+
+class AgentConfirmBody(BaseModel):
+    confirm: bool = False
+
+
+def _owner(access: Access) -> None:
+    if not access.owner:
+        raise HTTPException(status_code=403, detail=msg("Running a project uses this computer: only its owner can"))
+
+
+def _store(services: ConversationStorage) -> ProjectStore:
+    from engine.agents.projects.store import ProjectStore
+
+    return ProjectStore(services.database)
+
+
+def _project(store: ProjectStore, project_id: str, access: Access) -> Project:
+    from engine.agents.projects import runtime
+
+    project = store.get(project_id, access.user_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail=msg("Project not found"))
+    return runtime.reconcile(store, project)
+
+
+def _refused(exc: Exception) -> HTTPException:
+    problems = getattr(exc, "problems", None)               # a PlanError: what is wrong in the plan
+    return HTTPException(status_code=400 if problems else 409, detail="; ".join(problems or [str(exc)]))
+
+
+@router.get("", **typed(AgentProjectList))
+async def list_projects(access: Access = Depends(get_access), services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import views
+
+    store = _store(services)
+    return {"projects": [views.summary_view(store, project) for project in store.list(access.user_id)]}
+
+
+@router.post("", **typed(AgentProjectView))
+async def create_project(body: AgentProjectBody, access: Access = Depends(get_access),
+                         services: AgentJobs = Depends(get_services), runner=Depends(get_chat_runner)):
+    from engine.agents.projects import actions, plan, views
+
+    if body.folder or body.run:
+        _owner(access)
+    if body.conversation_id:
+        owned_conversation(services, body.conversation_id, access.user_id)   # type: ignore[arg-type]
+    try:
+        project = actions.create(services, access.user_id, body.model_dump())  # type: ignore[arg-type]
+    except (actions.ProjectError, plan.PlanError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    store = _store(services)
+    if body.run:
+        await _start(services, runner, store, project)
+    return views.project_view(store, project)
+
+
+@router.get("/{project_id}", **typed(AgentProjectView))
+async def get_project(project_id: str, access: Access = Depends(get_access),
+                      services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import views
+
+    store = _store(services)
+    return views.project_view(store, _project(store, project_id, access))
+
+
+async def _start(services: AgentJobs, runner: Any, store: ProjectStore, project: Project) -> None:
+    from engine.agents.projects import runtime
+
+    try:
+        await runtime.start(services, runner, store, project)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/{project_id}/run", **typed(AgentProjectView))
+async def run_project(project_id: str, access: Access = Depends(get_access),
+                      services: AgentJobs = Depends(get_services), runner=Depends(get_chat_runner)):
+    from engine.agents.projects import views
+
+    _owner(access)
+    store = _store(services)
+    project = _project(store, project_id, access)
+    await _start(services, runner, store, project)
+    return views.project_view(store, project)
+
+
+@router.post("/{project_id}/stop", **typed(AgentProjectView))
+async def stop_project(project_id: str, access: Access = Depends(get_access),
+                       services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, runtime, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    if await runtime.stop(project.id):
+        store.log(project.id, actions.YOU, "stop", "project stopped")
+    return views.project_view(store, project)
+
+
+@router.post("/{project_id}/tasks/{task_id}/stop", **typed(AgentProjectView))
+async def stop_task(project_id: str, task_id: str, access: Access = Depends(get_access),
+                    services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import runtime, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    if not runtime.stop_task(project.id, task_id):
+        raise HTTPException(status_code=409, detail=msg("That task is not running"))
+    return views.project_view(store, project)
+
+
+@router.post("/{project_id}/tasks/{task_id}/reopen", **typed(AgentProjectView))
+async def reopen_task(project_id: str, task_id: str, body: AgentNoteBody, access: Access = Depends(get_access),
+                      services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        actions.reopen(store, project, task_id, body.note)
+    except LookupError:
+        raise HTTPException(status_code=404, detail=msg("Task not found")) from None
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return views.project_view(store, project)
+
+
+@router.post("/{project_id}/tasks/{task_id}/replan", **typed(AgentProjectView))
+async def replan_task(project_id: str, task_id: str, body: AgentPlanBody, access: Access = Depends(get_access),
+                      services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, plan, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        actions.replan(store, project, task_id, body.tasks)
+    except LookupError:
+        raise HTTPException(status_code=404, detail=msg("Task not found")) from None
+    except plan.PlanError as exc:
+        raise _refused(exc) from exc
+    return views.project_view(store, project)
+
+
+@router.get("/{project_id}/patch", **typed(AgentProjectPatch))
+async def project_patch(project_id: str, access: Access = Depends(get_access),
+                        services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import integration
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    return {"integration": dict(project.integration), "diff": integration.diff(services, project)}
+
+
+@router.post("/{project_id}/patch", **typed(AgentProjectPatch))
+async def prepare_patch(project_id: str, access: Access = Depends(get_access),
+                        services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, integration
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        state = actions.prepare(services, store, project)
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return {"integration": state, "diff": integration.diff(services, project)}
+
+
+@router.post("/{project_id}/apply", **typed(AgentProjectApplied))
+async def apply_patch(project_id: str, body: AgentConfirmBody, access: Access = Depends(get_access),
+                      services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, views
+
+    _owner(access)
+    if not body.confirm:
+        raise HTTPException(status_code=400, detail=msg("Applying the patch needs your confirmation"))
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        written = actions.apply(services, store, project)
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return {"written": written, "project": views.project_view(store, project)}
+
+
+@router.post("/{project_id}/discard", **typed(AgentProjectView))
+async def discard_patch(project_id: str, access: Access = Depends(get_access),
+                        services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        actions.discard(services, store, project)
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return views.project_view(store, project)
+
+
+@router.delete("/{project_id}", **typed(AgentProjectDeleted))
+async def delete_project(project_id: str, access: Access = Depends(get_access),
+                         services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        actions.delete(services, store, project)
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return {"deleted": True}

@@ -164,6 +164,11 @@ export type AdminQuotas = {
   [key: string]: any;
 };
 
+export type AgentConfirmBody = {
+  confirm?: boolean;
+  [key: string]: any;
+};
+
 /** One agent of the map: its summary, prompt, steps (thinking, tool calls with input / output) and result. */
 export type AgentDetail = {
   agent: Record<string, any>;
@@ -224,10 +229,93 @@ export type AgentMessageSent = {
   [key: string]: any;
 };
 
+export type AgentNoteBody = {
+  note?: string;
+  [key: string]: any;
+};
+
+export type AgentPlanBody = {
+  tasks: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 export type AgentPollBody = {
   enabled?: boolean;
   tabs?: Array<Record<string, any>>;
   wait?: boolean;
+  [key: string]: any;
+};
+
+export type AgentProjectApplied = {
+  project: AgentProjectView;
+  written: Array<string>;
+  [key: string]: any;
+};
+
+export type AgentProjectBody = {
+  budget?: Record<string, any>;
+  conversation_id?: string;
+  folder?: string;
+  goal: string;
+  model?: string;
+  permissions?: Record<string, any>;
+  plan?: Array<Record<string, any>> | null;
+  run?: boolean;
+  title?: string;
+  [key: string]: any;
+};
+
+export type AgentProjectDeleted = {
+  deleted: boolean;
+  [key: string]: any;
+};
+
+export type AgentProjectList = {
+  projects: Array<AgentProjectSummary>;
+  [key: string]: any;
+};
+
+export type AgentProjectPatch = {
+  diff: string;
+  integration: Record<string, any>;
+  [key: string]: any;
+};
+
+export type AgentProjectSummary = {
+  budget: Record<string, any>;
+  conversation_id: string;
+  counts: Record<string, any>;
+  folder: string;
+  goal: string;
+  id: string;
+  integration: Record<string, any>;
+  note: string;
+  running: boolean;
+  status: string;
+  title: string;
+  total: number;
+  updated_at: string;
+  [key: string]: any;
+};
+
+export type AgentProjectView = {
+  budget: Record<string, any>;
+  conversation_id: string;
+  counts: Record<string, any>;
+  decisions: Array<Record<string, any>>;
+  folder: string;
+  goal: string;
+  id: string;
+  integration: Record<string, any>;
+  note: string;
+  permissions: Record<string, any>;
+  running: boolean;
+  snapshot: string;
+  status: string;
+  tasks: Array<Record<string, any>>;
+  title: string;
+  total: number;
+  updated_at: string;
   [key: string]: any;
 };
 

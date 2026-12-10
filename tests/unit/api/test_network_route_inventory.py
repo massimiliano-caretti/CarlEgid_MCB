@@ -288,6 +288,19 @@ NETWORK_REACHABLE = {
     # the agents board (PC-3.5): the caller's OWN running chats only, like /api/chat-active; the `carlegid batch`
     # counts only for the owner (tests/unit/api/routes/chat/test_agent_sessions_routes.py)
     "routes.chat.agent_sessions": {"GET /api/agent-sessions"},
+    # projects run by several agents (PC-7.1): every route reads the caller's OWN projects (store.get by user_id,
+    # another account's is a 404); a code folder, run and apply need the owner inside the route
+    # (tests/unit/api/routes/chat/test_agent_projects_routes.py)
+    "routes.chat.agent_projects": {
+        "GET /api/projects/agents", "POST /api/projects/agents", "GET /api/projects/agents/{project_id}",
+        "POST /api/projects/agents/{project_id}/run", "POST /api/projects/agents/{project_id}/stop",
+        "POST /api/projects/agents/{project_id}/tasks/{task_id}/stop",
+        "POST /api/projects/agents/{project_id}/tasks/{task_id}/reopen",
+        "POST /api/projects/agents/{project_id}/tasks/{task_id}/replan",
+        "GET /api/projects/agents/{project_id}/patch", "POST /api/projects/agents/{project_id}/patch",
+        "POST /api/projects/agents/{project_id}/apply", "POST /api/projects/agents/{project_id}/discard",
+        "DELETE /api/projects/agents/{project_id}",
+    },
     "routes.chat.conversations": {
         "GET /api/conversations",
         "GET /api/conversations/archive",

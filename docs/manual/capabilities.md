@@ -61,6 +61,52 @@ on the other computer.
 output, list and stop them. They stop when you stop them, when the chat is deleted or moved, or when CarlEgid
 stops; their output is kept in `~/.cache/carlegid/remote-jobs/` on the other computer only while they are listed.
 
+### Projects run by several agents
+
+A small request stays with one agent, in its chat. For a bigger goal you can ask for a project: the goal is split
+into tasks with dependencies, each task goes to a role, and the project is followed from one view over sessions and
+days.
+
+```bash
+carlegid project new "add a CSV export with tests" --folder ~/code/myapp --run   # the planner splits it
+carlegid project new "fix issue 42" --folder ~/code/myapp --plan plan.yaml       # or your own plan
+carlegid project list
+carlegid project show 3f2a                    # tasks, budget used, evidence, decisions, the combined patch
+carlegid project run 3f2a                     # run, or resume after a stop or a restart
+carlegid project stop 3f2a [--task t2]        # the whole project, or one worker
+carlegid project reopen 3f2a t3 --note "use the smaller fixture"
+carlegid project apply 3f2a                   # shows the patch and asks before writing anything
+```
+
+- **Plan.** Without a plan, the first task is the `planner` role, whose answer adds the tasks. A plan you give is a
+  list of tasks: `id`, `title`, `role`, `depends`, `files`, `tools`, `budget`, `success`, `side_effects`. A role is
+  looked up by name in the agents of the @ menu; when it is absent the task uses the closest team role (explorer,
+  implementer, tester, reviewer). The task's tools are only the ones the project allows (its permission ceiling);
+  a read-only project refuses writing roles.
+- **Hand-offs.** Each role starts from a brief (goal, snapshot, files, tools, budget, success criteria and, kept
+  short, what the earlier tasks found) and answers with a result (status, changes, evidence, blockers). A task is
+  done only with evidence; without it, it waits for you. The decisions that changed the plan (the plan itself, a
+  replan, a stop, a reopen) are in the project's log, with who and why.
+- **Where the work happens.** With a code folder, each writing task works in its own git worktree that starts from
+  the changes of the tasks before it; the tester's commands run there, outside the generation slot. The changes of
+  the finished tasks are combined into one patch; two tasks touching the same file without depending on each other
+  are a conflict, listed and never merged. The patch reaches your folder only with `project apply` (or Apply... on
+  the board) and your confirmation, after a restore point.
+- **Concurrency and budget.** One model generation at a time by default (`agent.project_gpu_generations`); tests,
+  file work and CPU work of other tasks go on beside it. How many tasks run at once follows the rule of
+  `carlegid batch` (model slots, free RAM, free turn slots). The project has one budget (seconds, tokens, attempts);
+  a task whose share is spent stops cleanly, and the board and `project show` say which budget ran out.
+- **Stops and restarts.** The project, its tasks and the log are in the main database. After a stop or an engine
+  restart, `run` resumes: finished tasks are never redone, an interrupted task without side effects starts again, and
+  one that may have changed something outside its worktree waits for you (reopen it to run it again). A blocked task
+  can be replanned: only its branch is replaced.
+- **Where to see it.** The agents board (`/board`, or the Agents list) shows the projects above the live sessions:
+  the tasks in four lanes (running, needs you, waiting, done) with role, files, budget used and evidence. In the
+  terminal chat and in the ACP editors, `/board [id]` shows the same project and task ids; in VS Code, `/board`
+  opens the board in the browser. API: `/api/projects/agents` (each account sees its own projects).
+
+Code: `engine/agents/projects/`, `engine/api/routes/chat/agent_projects.py`, `integrations/cli/carlegid_cli/project.py`.
+
 ## Documents (RAG)
 
 ```bash

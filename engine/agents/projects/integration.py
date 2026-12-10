@@ -1,0 +1,159 @@
+"""
+The integrated patch of a project: every writing task's changes, combined, applied to the user's project ONLY when
+the user decides it (POST .../apply), with a restore point; or discarded.
+
+The changes are kept in the Arena store (engine/coding/strategies/arena.py, data/arenas/<id>.json), one record per
+project (kind "team"): attempt <seq> holds the changes of task <seq>, measured in its worktree against what the task
+started from (its earlier tasks' changes already written there). prepare() combines the done tasks' attempts in plan
+order into attempt INTEGRATED: per file, the content the project had before and the last task's content. It refuses
+(status "conflict", nothing combined) a file changed outside the files its task owns, and a file changed by two tasks
+that did not see each other's work (neither waits for the other). apply() is the Arena's: a file the user changed in
+the meantime refuses the whole patch, a restore point is made first (undo_changes / the chat's restore points).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from engine.agents.projects.model import DONE, Project, Task
+from engine.coding.workspace.worktrees import FileChange
+
+if TYPE_CHECKING:
+    from engine.core.service_views import PermissionsSandbox
+
+INTEGRATED = 1000                       # the attempt number of the combined patch
+NONE, READY, CONFLICT, APPLIED, DISCARDED = "none", "ready", "conflict", "applied", "discarded"
+MAX_SHOWN = 40
+
+
+def _store(services: "PermissionsSandbox"):
+    from engine.coding.strategies.arena import arena_store
+
+    return arena_store(services)
+
+
+def record_of(services: "PermissionsSandbox", project: Project, create: bool = False):
+    """The project's Arena record (made on first use when create, its id kept in project.integration)."""
+    from engine.coding.strategies.arena import STATUS_READY
+
+    store = _store(services)
+    arena_id = str(project.integration.get("arena_id") or "")
+    record = store.get(arena_id) if arena_id else None
+    if record is None and create and project.folder:
+        record = store.create(project.conversation_id, Path(project.folder), project.title, kind="team",
+                              agent="project")
+        record.status = STATUS_READY
+        store.save(record)
+        project.integration = {**project.integration, "arena_id": record.id, "status": NONE}
+    return record
+
+
+def save_changes(services: "PermissionsSandbox", project: Project, task: Task, changes: list[FileChange],
+                 skipped: list[str] | None = None) -> list[str]:
+    """Keeps the task's changes as attempt <seq> of the project's record; the changed paths."""
+    from engine.coding.strategies.arena import AttemptResult
+
+    record = record_of(services, project, create=bool(changes))
+    if record is None:
+        return []
+    record.attempts = [attempt for attempt in record.attempts if attempt.number != task.seq]
+    if changes:
+        attempt = AttemptResult(task.seq, hint=task.id, status="done", report=task.title)
+        attempt.set_changes(changes, list(skipped or []))
+        record.attempts.append(attempt)
+    _store(services).save(record)
+    return [change.path for change in changes]
+
+
+def task_changes(services: "PermissionsSandbox", project: Project, task: Task) -> list[FileChange]:
+    record = record_of(services, project)
+    attempt = record.attempt(task.seq) if record is not None else None
+    return attempt.file_changes() if attempt is not None else []
+
+
+def combine(services: "PermissionsSandbox", project: Project, tasks: list[Task], ancestors: dict[str, list[str]]
+            ) -> tuple[list[FileChange], list[str]]:
+    """(the combined changes of the given tasks in plan order, the conflicts)."""
+    from engine.agents.specialists.team_mode import TeamPart
+
+    combined: dict[str, FileChange] = {}
+    touched_by: dict[str, str] = {}
+    conflicts: list[str] = []
+    for task in sorted(tasks, key=lambda item: item.seq):
+        owner = TeamPart(task.id, "", list(task.files))
+        for change in task_changes(services, project, task):
+            if task.files and not owner.owns(change.path):
+                conflicts.append(f"{task.id}: {change.path} is outside its files")
+            earlier = touched_by.get(change.path)
+            if earlier is not None and earlier not in ancestors.get(task.id, []):
+                conflicts.append(f"{change.path}: changed by {earlier} and {task.id}, which did not see each "
+                                 "other's work")
+            first = combined.get(change.path)
+            combined[change.path] = (change if first is None else
+                                     FileChange(change.path, first.before, change.after, first.before_hash))
+            touched_by[change.path] = task.id
+    changes = [change for change in combined.values() if change.before != change.after]
+    return sorted(changes, key=lambda change: change.path), conflicts
+
+
+def prepare(services: "PermissionsSandbox", project: Project, tasks: list[Task], ancestors: dict[str, list[str]]
+            ) -> dict:
+    """The integrated patch of the done tasks, ready for the user's decision; project.integration updated."""
+    from engine.coding.strategies.arena import STATUS_APPLIED, STATUS_READY, AttemptResult
+
+    state = dict(project.integration)
+    if state.get("status") == APPLIED:
+        return state
+    record = record_of(services, project)
+    done = [task for task in tasks if task.status == DONE]
+    if record is None:
+        project.integration = {**state, "status": NONE, "files": [], "conflicts": []}
+        return project.integration
+    changes, conflicts = combine(services, project, done, ancestors)
+    record.attempts = [attempt for attempt in record.attempts if attempt.number != INTEGRATED]
+    if changes and not conflicts:
+        attempt = AttemptResult(INTEGRATED, hint="integrated", status="done", report=project.title)
+        attempt.set_changes(changes, [])
+        record.attempts.append(attempt)
+        diff_lines = attempt.diff_lines
+    else:
+        diff_lines = 0
+    if record.status != STATUS_APPLIED:
+        record.status = STATUS_READY
+    _store(services).save(record)
+    status = CONFLICT if conflicts else (READY if changes else NONE)
+    project.integration = {**state, "status": status, "arena_id": record.id, "conflicts": conflicts[:MAX_SHOWN],
+                           "files": [{"path": change.path, "status": change.status} for change in changes][:MAX_SHOWN],
+                           "file_count": len(changes), "diff_lines": diff_lines,
+                           "tasks": [task.id for task in done]}
+    return project.integration
+
+
+def diff(services: "PermissionsSandbox", project: Project) -> str:
+    record = record_of(services, project)
+    attempt = record.attempt(INTEGRATED) if record is not None else None
+    return attempt.diff if attempt is not None else ""
+
+
+def apply(services: "PermissionsSandbox", project: Project) -> list[str]:
+    """Writes the integrated patch into the project (ArenaError: nothing written, e.g. a file changed meanwhile)."""
+    from engine.coding.strategies.arena import ArenaError
+
+    if project.integration.get("status") != READY:
+        raise ArenaError("the project has no integrated patch ready to apply")
+    record = record_of(services, project)
+    if record is None:
+        raise ArenaError("the project's changes are no longer kept")
+    written = _store(services).apply(services, record, INTEGRATED)
+    project.integration = {**project.integration, "status": APPLIED, "checkpoint": record.checkpoint_id,
+                           "written": written[:MAX_SHOWN]}
+    return written
+
+
+def discard(services: "PermissionsSandbox", project: Project) -> None:
+    record = record_of(services, project)
+    if record is not None and project.integration.get("status") != APPLIED:
+        _store(services).discard(record)
+    if project.integration.get("status") != APPLIED:
+        project.integration = {**project.integration, "status": DISCARDED}

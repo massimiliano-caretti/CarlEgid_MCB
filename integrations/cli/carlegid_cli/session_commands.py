@@ -19,6 +19,8 @@ engine's; nothing here decides a permission.
   /tasks [stop <id>]     the chat's background tasks (GET /api/chat/{id}/background-tasks) and their state
   /remote [TARGET|off]   the chat on a folder of another computer over SSH (--remote before the first turn):
                          carlegid_cli/remote_folder.py
+  /board [id]            the projects run by several agents (GET /api/projects/agents), or one of them as
+                         `carlegid project show` prints it: the same ids as the web board, VS Code and ACP
 """
 
 from __future__ import annotations
@@ -46,12 +48,13 @@ HELP = """Commands:
   /compact               summarise the conversation now (the messages stay in the history)
   /tasks [stop <id>]     the background tasks of this chat
   /remote [target|off]   work on a folder of another computer (host:/path) over SSH, or on this one again
+  /board [id]            the projects run by several agents, or one of them (carlegid project)
   /help                  this help
   /quit                  exit (also Ctrl+D)
 Input: end a line with \\ to continue it; a line starting with ``` opens a block closed by ```.
 Ctrl+C interrupts the current answer."""
 
-NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote")
+NAMES = ("fork", "commands", "worktree", "rewind", "compact", "tasks", "remote", "board")
 YES = {"y", "yes", "s", "si", "sì"}
 MAX_LISTED = 12                       # files and entries printed in one list (the rest counted)
 STATE_MARKS = {"running": ("●", "*"), "exited": ("✓", "+"), "failed": ("✗", "x"), "stopped": ("■", "-")}
@@ -130,6 +133,11 @@ class SessionCommands:
             self.compact()
         elif name == "tasks":
             self.tasks(argument)
+        elif name == "board":
+            from carlegid_cli import project
+
+            for line in project.board_text(session.client, argument.strip()).splitlines():
+                session.info(terminal_safe(line))
         elif name == "remote":
             try:
                 remote_folder.command(session, argument, self.ask)

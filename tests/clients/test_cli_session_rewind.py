@@ -96,7 +96,8 @@ def test_acp_announces_compact_last_even_without_the_list(tmp_path):
                        "session/update" and m["params"]["update"]["sessionUpdate"] == "available_commands_update"]
         assert commands[-1] == {"name": "compact",
                                 "description": "Summarise the conversation now (the messages stay in the history)"}
-        assert [c["name"] for c in commands] == (["compact"] if commands_error else ["test", "compact"])
+        assert [c["name"] for c in commands] == (["board", "compact"] if commands_error
+                                                 else ["test", "board", "compact"])
 
 
 def test_acp_compact_is_answered_without_a_turn(tmp_path):

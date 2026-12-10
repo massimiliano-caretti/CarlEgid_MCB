@@ -1031,6 +1031,8 @@ agent:
   forge_bot_review_on_open: {}         # {"/path/of/repo": true}: every new pull request gets a drafted review
   background_agents_max: 2             # delegate_task(background=true): runs working at once; the others queue, and a
                                        # run waits between its steps while a chat turn uses its model (one GPU)
+  project_gpu_generations: 1           # a project run by several agents: model generations at once (its tests,
+                                       # file and CPU work overlap them); more only with GPU room for both
   delegation_resume_max_age_hours: 24  # finished runs kept for delegate_task(continue=...) in later turns: this long,
   delegation_resume_max_runs: 8        # the newest N of a chat,
   delegation_resume_max_kb: 512        # none bigger than this

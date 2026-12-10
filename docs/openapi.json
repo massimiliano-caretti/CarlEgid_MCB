@@ -704,6 +704,17 @@
     "title": "AdminQuotas",
     "type": "object"
    },
+   "AgentConfirmBody": {
+    "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     }
+    },
+    "title": "AgentConfirmBody",
+    "type": "object"
+   },
    "AgentDetail": {
     "additionalProperties": true,
     "description": "One agent of the map: its summary, prompt, steps (thinking, tool calls with input / output) and result.",
@@ -913,6 +924,37 @@
     "title": "AgentMessageSent",
     "type": "object"
    },
+   "AgentNoteBody": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "AgentNoteBody",
+    "type": "object"
+   },
+   "AgentPlanBody": {
+    "properties": {
+     "tasks": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "maxItems": 40,
+      "minItems": 1,
+      "title": "Tasks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "tasks"
+    ],
+    "title": "AgentPlanBody",
+    "type": "object"
+   },
    "AgentPollBody": {
     "properties": {
      "enabled": {
@@ -936,6 +978,367 @@
      }
     },
     "title": "AgentPollBody",
+    "type": "object"
+   },
+   "AgentProjectApplied": {
+    "additionalProperties": true,
+    "properties": {
+     "project": {
+      "$ref": "#/components/schemas/AgentProjectView"
+     },
+     "written": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Written",
+      "type": "array"
+     }
+    },
+    "required": [
+     "written",
+     "project"
+    ],
+    "title": "AgentProjectApplied",
+    "type": "object"
+   },
+   "AgentProjectBody": {
+    "properties": {
+     "budget": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Budget",
+      "type": "object"
+     },
+     "conversation_id": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "folder": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Folder",
+      "type": "string"
+     },
+     "goal": {
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Goal",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Model",
+      "type": "string"
+     },
+     "permissions": {
+      "additionalProperties": true,
+      "title": "Permissions",
+      "type": "object"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "maxItems": 40,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan"
+     },
+     "run": {
+      "default": false,
+      "title": "Run",
+      "type": "boolean"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "goal"
+    ],
+    "title": "AgentProjectBody",
+    "type": "object"
+   },
+   "AgentProjectDeleted": {
+    "additionalProperties": true,
+    "properties": {
+     "deleted": {
+      "title": "Deleted",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "deleted"
+    ],
+    "title": "AgentProjectDeleted",
+    "type": "object"
+   },
+   "AgentProjectList": {
+    "additionalProperties": true,
+    "properties": {
+     "projects": {
+      "items": {
+       "$ref": "#/components/schemas/AgentProjectSummary"
+      },
+      "title": "Projects",
+      "type": "array"
+     }
+    },
+    "required": [
+     "projects"
+    ],
+    "title": "AgentProjectList",
+    "type": "object"
+   },
+   "AgentProjectPatch": {
+    "additionalProperties": true,
+    "properties": {
+     "diff": {
+      "title": "Diff",
+      "type": "string"
+     },
+     "integration": {
+      "additionalProperties": true,
+      "title": "Integration",
+      "type": "object"
+     }
+    },
+    "required": [
+     "integration",
+     "diff"
+    ],
+    "title": "AgentProjectPatch",
+    "type": "object"
+   },
+   "AgentProjectSummary": {
+    "additionalProperties": true,
+    "properties": {
+     "budget": {
+      "additionalProperties": {
+       "additionalProperties": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "object"
+      },
+      "title": "Budget",
+      "type": "object"
+     },
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "goal": {
+      "title": "Goal",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "integration": {
+      "additionalProperties": true,
+      "title": "Integration",
+      "type": "object"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "goal",
+     "status",
+     "note",
+     "folder",
+     "conversation_id",
+     "running",
+     "counts",
+     "total",
+     "budget",
+     "integration",
+     "updated_at"
+    ],
+    "title": "AgentProjectSummary",
+    "type": "object"
+   },
+   "AgentProjectView": {
+    "additionalProperties": true,
+    "properties": {
+     "budget": {
+      "additionalProperties": {
+       "additionalProperties": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "object"
+      },
+      "title": "Budget",
+      "type": "object"
+     },
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "decisions": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Decisions",
+      "type": "array"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "goal": {
+      "title": "Goal",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "integration": {
+      "additionalProperties": true,
+      "title": "Integration",
+      "type": "object"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "permissions": {
+      "additionalProperties": true,
+      "title": "Permissions",
+      "type": "object"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "snapshot": {
+      "title": "Snapshot",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "tasks": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Tasks",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "goal",
+     "status",
+     "note",
+     "folder",
+     "conversation_id",
+     "running",
+     "counts",
+     "total",
+     "budget",
+     "integration",
+     "updated_at",
+     "snapshot",
+     "permissions",
+     "tasks",
+     "decisions"
+    ],
+    "title": "AgentProjectView",
     "type": "object"
    },
    "AgentResultBody": {
@@ -60439,6 +60842,595 @@
     "web"
    ]
   },
+  "/api/projects/agents": {
+   "get": {
+    "operationId": "list_projects_api_projects_agents_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "List Projects",
+    "tags": [
+     "agent projects"
+    ]
+   },
+   "post": {
+    "operationId": "create_project_api_projects_agents_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentProjectBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Create Project",
+    "tags": [
+     "agent projects"
+    ]
+   },
+   "x-clients": [
+    "cli",
+    "web"
+   ]
+  },
+  "/api/projects/agents/{project_id}": {
+   "delete": {
+    "operationId": "delete_project_api_projects_agents__project_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectDeleted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Delete Project",
+    "tags": [
+     "agent projects"
+    ]
+   },
+   "get": {
+    "operationId": "get_project_api_projects_agents__project_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Get Project",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/apply": {
+   "post": {
+    "operationId": "apply_patch_api_projects_agents__project_id__apply_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentConfirmBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectApplied"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Apply Patch",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/discard": {
+   "post": {
+    "operationId": "discard_patch_api_projects_agents__project_id__discard_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Discard Patch",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/patch": {
+   "get": {
+    "operationId": "project_patch_api_projects_agents__project_id__patch_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectPatch"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Project Patch",
+    "tags": [
+     "agent projects"
+    ]
+   },
+   "post": {
+    "operationId": "prepare_patch_api_projects_agents__project_id__patch_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectPatch"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Prepare Patch",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/run": {
+   "post": {
+    "operationId": "run_project_api_projects_agents__project_id__run_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Run Project",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/stop": {
+   "post": {
+    "operationId": "stop_project_api_projects_agents__project_id__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Stop Project",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/tasks/{task_id}/reopen": {
+   "post": {
+    "operationId": "reopen_task_api_projects_agents__project_id__tasks__task_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentNoteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Reopen Task",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/tasks/{task_id}/replan": {
+   "post": {
+    "operationId": "replan_task_api_projects_agents__project_id__tasks__task_id__replan_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentPlanBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Replan Task",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/tasks/{task_id}/stop": {
+   "post": {
+    "operationId": "stop_task_api_projects_agents__project_id__tasks__task_id__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Stop Task",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
   "/api/projects/init": {
    "post": {
     "description": "\"/init\": a draft CarlEgid.md as a proposal (diff); {\"proposal\": null} when the file already has every section.",
@@ -60747,6 +61739,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "vscode",
     "web"
    ]

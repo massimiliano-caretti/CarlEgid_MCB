@@ -123,7 +123,7 @@ shown.close();
     assert [part[0].split()[-1] for part in out["bar"]] == ["done", "failed", "running", "queued"]
     assert out["bar"][2][1] == "flex-grow: 3"
     assert "4/10 done · 3 working · 2 queued · 1 failed" in out["batch"]
-    assert out["calls"] == ["/api/agent-sessions"]                                    # one look, the next one later
+    assert out["calls"] == ["/api/agent-sessions", "/api/projects/agents"]          # one look, the next one later
 
 
 @needs_node
@@ -182,18 +182,19 @@ await wait(30);
 const ended = byClass(dialog, "agb-card").find((n) => n.attrs["data-session"] === "c1");
 const endedState = { cls: ended?.className, text: text(ended || new FakeNode("x")) };
 document.hidden = true;
-const before = client.calls.length;
+const looks = () => client.calls.filter((c) => c.path === "/api/agent-sessions").length;   // one look: one of these
+const before = looks();
 await wait(30);
-const whileHidden = client.calls.length - before;
+const whileHidden = looks() - before;
 document.hidden = false; docListeners.visibilitychange.forEach((h) => h({ type: "visibilitychange" }));
 await tick();
 const dismissed = layer.children.length;
 clock += view.KEEP_ENDED_MS;
 shown.close();
-const calls = client.calls.length;
+const calls = looks();
 await wait(30);
 const merged = view.mergeSessions([{ conversation_id: "x", endedAt: clock - view.KEEP_ENDED_MS }], [], clock);
-console.log(JSON.stringify({ asked, endedState, whileHidden, dismissed, afterClose: client.calls.length - calls,
+console.log(JSON.stringify({ asked, endedState, whileHidden, dismissed, afterClose: looks() - calls,
   summary: byClass(dialog, "agb-summary")[0].textContent, merged, poll: shown.poll, timer: shown.timer,
   empty: view.summaryText([]), statuses: [view.statusOf({ state: "odd" }), view.statusOf({ endedAt: 1, state: "waiting" })],
   diff: view.diffParts({ diff: { files: 3, counted: false } }), line: view.permissionLine({ summary: "a".repeat(300) }).length }));

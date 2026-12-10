@@ -10,7 +10,8 @@ new role plugs in without changing them.
 
   TaskBrief.render()            the brief as the role's first message (plain text, stable order, nothing invented)
   RoleResult.from_text(text)    the result block a role writes at the end of its answer (```handoff-result JSON```);
-                                no block = status "unclear" with the text kept as the summary, never a guessed "done"
+                                no block = status "unclear" with the text kept as the summary, never a guessed "done";
+                                evidence= adds what the engine measured itself (the tests it ran)
   RoleResult.to_dict / from_dict, TaskBrief.to_dict / from_dict   the stored form (JSON in the project's tables)
 """
 
@@ -108,14 +109,21 @@ class RoleResult:
             self.status = "unclear"            # never a "done" without evidence (a false "completed" is the worst)
 
     @classmethod
-    def from_text(cls, text: str) -> "RoleResult":
+    def from_text(cls, text: str, evidence: list[Evidence] | None = None) -> "RoleResult":
+        """evidence: what the engine itself measured for the task (tests it ran), added to the role's own before
+        the "done only with evidence" rule is applied."""
+        measured = [{"kind": item.kind, "text": item.text} for item in evidence or []]
         found = _BLOCK.findall(text or "")
         if found:
             try:
-                return cls.from_dict(json.loads(found[-1]))
+                data = json.loads(found[-1])
+                if isinstance(data, dict):
+                    data = {**data, "evidence": [*(data.get("evidence") or []), *measured]}
+                return cls.from_dict(data)
             except (ValueError, TypeError):
                 pass
-        return cls(status="unclear", summary=(text or "").strip()[:SUMMARY_CHARS])
+        return cls(status="unclear", summary=(text or "").strip()[:SUMMARY_CHARS],
+                   evidence=[Evidence(**item) for item in measured])
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

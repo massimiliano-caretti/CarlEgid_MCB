@@ -638,5 +638,6 @@
  "Create or manage agents": "エージェントを作成・管理",
  "Hide the web agents": "Web エージェントを隠す",
  "Show the web agents": "Web エージェントを表示",
- "Web agents: the MCP servers of the Internet": "Web エージェント: インターネットの MCP サーバー"
+ "Web agents: the MCP servers of the Internet": "Web エージェント: インターネットの MCP サーバー",
+ "Agents board: the live sessions and the projects of several agents (in the browser)": "エージェントボード: 実行中のセッションと複数エージェントのプロジェクト（ブラウザーで）"
 }

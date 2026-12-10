@@ -84,7 +84,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "browser_pane": ("interface/js/components/browser_pane", "engine/integrations/browser/pane_",
                                   "engine/api/routes/integrations/browser_pane.py"),   # the browser pane (UNS-26)
                  "agents_map": ("interface/js/components/agents_map", "engine/agents/runs/agent_board.py",
-                                "engine/api/routes/chat/agent_map.py"),             # the agents map (AGM-1)
+                                "engine/api/routes/chat/agent_map.py",              # the agents map (AGM-1)
+                                "engine/api/routes/chat/agent_projects.py"),        # its projects (PC-7.1)
                  "mcp_approval": ("interface/js/components/mcp_approval",),   # OAuth of mcp-serve --http (MCPP-C4)
                  "sso": ("interface/js/components/sso_settings_",),             # the company sign-in (PC-4.2)
                  "admin": ("interface/js/components/admin_", "engine/api/routes/system/admin.py",

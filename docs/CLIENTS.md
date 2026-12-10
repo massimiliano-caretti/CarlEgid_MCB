@@ -651,6 +651,17 @@ carlegid batch tasks.yaml --jobs 1 --permission-mode accept_edits --allowed-tool
   `deletions`, `tests` ({status, runs}), `pr_url`, `error` and the final answer; plus the measured `capacity`.
   Exit codes: `0` every item done, `2` a permission was denied (or a usage error), `1` an item failed or was stopped.
 
+### One goal, several agents (`carlegid project`)
+
+`carlegid project` drives a project run by several agents (carlegid_cli/project.py; the engine side is
+engine/agents/projects/ and `/api/projects/agents`): `new`, `list`, `show`, `run`, `stop`, `reopen`, `apply`. A
+project id can be shortened to its first characters, as in `git`. The tasks of one project overlap with the rule of
+the batch queue above (model slots, free RAM, free turn slots), with one model generation at a time
+(`agent.project_gpu_generations`). `run --wait` follows it until it ends; `show --diff` prints the combined patch;
+`apply` asks before writing (`--yes` does not ask) and is refused while the patch has conflicts. Running and applying
+use this computer: only its owner can. In `carlegid chat` and the ACP editors `/board [id]` shows the same project
+and task ids; the details are in [the manual](manual/capabilities.md#projects-run-by-several-agents).
+
 ### GitHub Actions
 
 integrations/github-action is a composite action running `carlegid ask` / `run` headless with these flags as inputs

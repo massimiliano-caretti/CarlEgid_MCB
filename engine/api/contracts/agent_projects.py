@@ -1,0 +1,48 @@
+"""Response contracts of the projects run by several agents (engine/api/routes/chat/agent_projects.py, PC-7.1)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.api.contracts import Contract, Number
+
+
+class AgentProjectSummary(Contract):
+    id: str
+    title: str
+    goal: str
+    status: str                            # planned | running | stopped | blocked | done | failed
+    note: str
+    folder: str
+    conversation_id: str
+    running: bool
+    counts: dict[str, int]                 # tasks per status: waiting, ready, running, blocked, done, failed, stopped
+    total: int
+    budget: dict[str, dict[str, Number | None]]   # seconds / tokens / attempts: {limit, used, left}
+    integration: dict[str, Any]
+    updated_at: str
+
+
+class AgentProjectList(Contract):
+    projects: list[AgentProjectSummary]
+
+
+class AgentProjectView(AgentProjectSummary):
+    snapshot: str
+    permissions: dict[str, Any]
+    tasks: list[dict[str, Any]]            # plan order: id, title, role, depends, files, status, assignee, result...
+    decisions: list[dict[str, Any]]        # the log: who, kind, text, why, task_id, at
+
+
+class AgentProjectPatch(Contract):
+    integration: dict[str, Any]
+    diff: str
+
+
+class AgentProjectApplied(Contract):
+    written: list[str]
+    project: AgentProjectView
+
+
+class AgentProjectDeleted(Contract):
+    deleted: bool

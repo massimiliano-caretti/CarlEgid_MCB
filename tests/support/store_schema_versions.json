@@ -1,9 +1,11 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 36,
-  "sha256": "e78c081a0e5a134d7b52799e4fde2991b4d9dfeccb09ec3b9b9f7050eae423fc",
+  "version": 37,
+  "sha256": "03f9ad0704543925de8f7bbfd606ad725f603d8b62f55f93470a0444cfb85c70",
   "schema": [
+   "index idx_agent_project_decisions: CREATE INDEX idx_agent_project_decisions ON agent_project_decisions (project_id, seq)",
+   "index idx_agent_projects_user: CREATE INDEX idx_agent_projects_user ON agent_projects (user_id, updated_at)",
    "index idx_agent_run_stats_started: CREATE INDEX idx_agent_run_stats_started ON agent_run_stats(started_at, user_id)",
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
    "index idx_artifact_chats_conversation: CREATE INDEX idx_artifact_chats_conversation ON artifact_chats(conversation_id)",
@@ -58,6 +60,9 @@
    "index idx_turn_stats_user: CREATE INDEX idx_turn_stats_user ON turn_stats(user_id, started_at)",
    "index idx_user_group_members_user: CREATE INDEX idx_user_group_members_user ON user_group_members(user_id)",
    "table account_quotas: messages_per_day:INTEGER:0:None:0, scope:TEXT:1:None:1, target_id:TEXT:1:None:2, tokens_per_day:INTEGER:0:None:0, updated_at:TEXT:1:None:0 | pk:1:scope+target_id",
+   "table agent_project_decisions: at:TEXT:1:None:0, kind:TEXT:1:None:0, project_id:TEXT:1:None:0, seq:INTEGER:0:None:1, task_id:TEXT:1:'':0, text:TEXT:1:None:0, who:TEXT:1:None:0, why:TEXT:1:'':0",
+   "table agent_project_tasks: assignee:TEXT:1:'':0, brief_json:TEXT:1:'{}':0, budget_json:TEXT:1:'{}':0, created_at:TEXT:1:None:0, depends_json:TEXT:1:'[]':0, ended_at:TEXT:0:None:0, files_json:TEXT:1:'[]':0, goal:TEXT:1:'':0, id:TEXT:1:None:2, note:TEXT:1:'':0, project_id:TEXT:1:None:1, replans:INTEGER:1:0:0, result_json:TEXT:1:'{}':0, role:TEXT:1:None:0, seq:INTEGER:1:None:0, side_effects:INTEGER:1:0:0, spent_json:TEXT:1:'{}':0, started_at:TEXT:0:None:0, status:TEXT:1:None:0, success_json:TEXT:1:'[]':0, title:TEXT:1:None:0, tools_json:TEXT:1:'[]':0, updated_at:TEXT:1:None:0 | pk:1:project_id+id",
+   "table agent_projects: budget_json:TEXT:1:'{}':0, conversation_id:TEXT:1:'':0, created_at:TEXT:1:None:0, folder:TEXT:1:'':0, goal:TEXT:1:None:0, id:TEXT:0:None:1, integration_json:TEXT:1:'{}':0, model:TEXT:1:'':0, note:TEXT:1:'':0, permissions_json:TEXT:1:'{}':0, snapshot:TEXT:1:'':0, spent_json:TEXT:1:'{}':0, status:TEXT:1:None:0, title:TEXT:1:None:0, updated_at:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table agent_run_stats: accepted:INTEGER:0:None:0, agent:TEXT:1:None:0, complete:INTEGER:1:None:0, failed_calls:INTEGER:1:None:0, files:INTEGER:1:None:0, id:INTEGER:0:None:1, kind:TEXT:1:None:0, model:TEXT:0:None:0, output_tokens:INTEGER:1:None:0, prompt_tokens:INTEGER:1:None:0, seconds:REAL:1:None:0, started_at:TEXT:1:None:0, status:TEXT:1:None:0, steps:INTEGER:1:None:0, tool_calls:INTEGER:1:None:0, user_id:TEXT:0:None:0",
    "table api_keys: created_at:TEXT:1:None:0, expires_at:TEXT:0:None:0, id:TEXT:0:None:1, key_hash:TEXT:1:None:0, last_used:TEXT:0:None:0, name:TEXT:1:None:0, prefix:TEXT:1:None:0, scope:TEXT:1:None:0, target:TEXT:0:None:0, user_id:TEXT:0:None:0 | pk:1:id, u:1:key_hash",
    "table artifact_assets: artifact_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, name:TEXT:1:None:0, sha256:TEXT:1:None:0, size:INTEGER:1:None:0, type:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
