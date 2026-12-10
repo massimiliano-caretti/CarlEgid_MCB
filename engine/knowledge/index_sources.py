@@ -235,14 +235,18 @@ class SourcesMixin:
             return None
         if any(path == folder or path.is_relative_to(folder) for folder in folders):
             return path
-        if user_id is not None and self._db.query(
-                """SELECT 1 FROM knowledge_files f JOIN knowledge_collection_sources cs ON cs.source_id = f.source_id
-                   JOIN knowledge_collection_members m ON m.collection_id = cs.collection_id
-                   WHERE m.user_id = ? AND f.path = ? AND NOT EXISTS (
-                       SELECT 1 FROM knowledge_collection_exclusions x WHERE x.collection_id = cs.collection_id
-                       AND x.path = f.path) LIMIT 1""", (user_id, str(path))):
-            # Another user's shared folder: only its indexed documents (never the files the indexer skipped,
-            # e.g. .env, keys, technical folders)
+        shared = [] if user_id is None else self._db.query(
+            """SELECT c.id, c.user_id FROM knowledge_files f
+               JOIN knowledge_collection_sources cs ON cs.source_id = f.source_id
+               JOIN knowledge_collection_members m ON m.collection_id = cs.collection_id
+               JOIN knowledge_collections c ON c.id = cs.collection_id
+               WHERE m.user_id = ? AND f.path = ? AND NOT EXISTS (
+                   SELECT 1 FROM knowledge_collection_exclusions x WHERE x.collection_id = cs.collection_id
+                   AND x.path = f.path)""", (user_id, str(path)))
+        # Another user's shared folder: only its indexed documents (never the files the indexer skipped, e.g. .env,
+        # keys, technical folders), and only through a collection this account's groups let it use (FEAT-19), the
+        # same check as the search: a citation never opens what the search would not have shown
+        if any(self._usable(user_id, dict(row)) for row in shared):
             return path
         return None
 

@@ -106,3 +106,24 @@ def test_dialog_text_says_members_only():
     source = (Path(__file__).resolve().parents[4] / "interface" / "js" / "components" / "documents_panel.js").read_text()
     assert "also for your own chats" not in source
     assert "Checked files are hidden from the members of the collection" in source
+
+
+def test_a_member_whose_groups_leave_the_collection_out_cannot_open_its_files(services, shared):
+    """The citation link (/api/knowledge/open) applies the same group limit as the search (FEAT-19): a shared
+    collection the member's groups do not list opens nothing, and opens again when a group lists it."""
+    from engine.security.auth import user_groups
+
+    chats, personal, collection = shared
+    knowledge = services.knowledge
+    clean = str(personal.with_name("clean.md"))
+    marco = chats["marco"][0]
+    if knowledge.collection_gate is None:                                  # wired by the engine's services
+        knowledge.collection_gate = user_groups.collection_gate(services)
+    assert knowledge.document_path_for(clean, marco) is not None          # no group: every share opens
+    other = knowledge.create_collection("Other", chats["anna"][0])
+    group = user_groups.create(services, "Readers")
+    user_groups.update(services, group["id"], members=[marco], grants={"collection": [other["id"]]})
+    assert knowledge.document_path_for(clean, marco) is None              # the group lists another collection only
+    assert knowledge.document_path_for(clean, chats["anna"][0]) is not None   # the owner: never limited
+    user_groups.update(services, group["id"], grants={"collection": [other["id"], collection["id"]]})
+    assert knowledge.document_path_for(clean, marco) is not None
