@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0649 - 2026-12-10
+- Cloud documents in your document search: Documents > "Add cloud documents" copies a OneDrive folder, a SharePoint
+  document library, a Google Drive folder or a Confluence space into CarlEgid and indexes it like a folder on this
+  computer. The copy is updated every hour (or as often as you choose): new and changed files come in, removed ones
+  go away. Google Docs, Sheets and Slides arrive as Office files, Confluence pages as web pages. A file larger than
+  `knowledge.connector_max_file_mb` (15 MB) is left out with a note; a service that refuses the sign-in shows a note
+  and keeps the copy. Only the owner adds these sources, and only for a connector already turned on in Settings >
+  Connectors (SharePoint and Confluence are new there, off by default). Tested only against simulated services.
+
 ## G:001.0648 - 2026-12-10
 - The chat bar, in the browser and in VS Code: when the window or the panel is too narrow for all its icons, the
   last ones go to the next line whole. Before, in the browser some icons could overlap (the model's name over the
