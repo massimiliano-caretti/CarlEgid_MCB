@@ -7,6 +7,19 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0661 - 2026-12-10
+- Image LoRA for Flux and SD3, and video LoRA for Wan 2.1, on the Training page. Both are off until their first run
+  on the GPU (`mlresearch.training_image_transformer`, `mlresearch.training_video`). Flux needs a card with at least
+  12 GB; SD3 and Wan 2.1 1.3B fit 8 GB.
+- GRPO can have its answers written by vLLM or llama-server instead of the model being trained
+  (`mlresearch.training_grpo_rollout`, off until tried on the GPU); if the server is missing the run goes on as
+  before. Also fixed: a GRPO run lost part of its plan and would have stopped at the start.
+- Every training run now ends with its loss chart (metrics/loss.png), and an evaluation gate writes a comparison
+  report (comparison.md) beside the run.
+- Models downloaded with ModelScope or LM Studio are read where they are, like the Hugging Face cache: they appear
+  in Model Hub > On this computer and among the training base models.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0660 - 2026-12-10
 - Projects run by several agents, completed:
   - deleting an account also removes its projects (running tasks are stopped first);
