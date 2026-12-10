@@ -1,0 +1,4 @@
+# The example's own virtual environment (not CarlEgid's): python -m venv .venv && .venv/bin/pip install -r requirements.txt
+langgraph>=0.4
+langchain-mcp-adapters>=0.1
+langchain-ollama>=0.3
