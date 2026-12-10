@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0665 - 2026-12-10
+- The user manual now says what each feature does; a figure about speed or quality appears only with a link to
+  docs/CLAIMS.md, and a test checks it as it already did for the README.
+- New page docs/COMPARISONS.md: how fine-tuning was compared with Unsloth and documents with Open WebUI, with the
+  raw recorded results; the coding comparison is marked as not recorded yet.
+
 ## G:001.0664 - 2026-12-10
 - Own decode loop for the PyTorch worker (steering.decode_loop) and a 4-bit matrix-vector kernel in Triton
   (steering.decode_int4): both are off until their GPU run. The trials runner can measure them with
