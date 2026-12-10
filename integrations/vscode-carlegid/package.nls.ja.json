@@ -17,6 +17,7 @@
   "command.reviewBranch": "複数のレビュアーでブランチまたはプルリクエストをレビュー",
   "command.securityReview": "自分の変更のセキュリティレビュー",
   "command.openRunPage": "実行ページを開く",
+  "command.openProject": "複数エージェントのプロジェクトを表示 (差分、ハンク、チェック、元に戻す)",
   "command.clearProblems": "問題をクリア",
   "command.refresh": "更新",
   "command.reviewRefresh": "変更を更新",

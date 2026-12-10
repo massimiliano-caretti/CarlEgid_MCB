@@ -297,6 +297,45 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
 
 Code: `engine/agents/projects/`, `engine/api/routes/chat/agent_projects.py`, `integrations/cli/carlegid_cli/project.py`.
 
+### The same delivery view in the browser, VS Code and the terminal
+
+What a coding turn or a project's patch delivered is one state, served by the engine as `delivery` (in the Run view
+`GET /api/runs/<chat>/run/<run>` and in a project's JSON), and every client draws the same lines from it: whether the
+checks still hold for the files as they are now, why not, the files changed since, the **checks to run again** (the
+test commands and the red -> green tests of a turn, the runs of a project's checks), a patch applied only in part,
+and the restore point that undoes it. A session started in one client and resumed in another shows the same state
+and the same evidence.
+
+| | Browser | VS Code | Terminal |
+|---|---|---|---|
+| Open the files, see the diff | delivery report, Changes panel; the board's **Choose hunks…** | Run page (file → diff); **CarlEgid: Show a project run by several agents** (file, Diff) | `carlegid project show <id> --diff` / `--hunks` |
+| Apply only some hunks | Changes panel (a turn); **Choose hunks…** (a project) | review view (a turn); the project tab's boxes and **Apply the chosen hunks…** | `carlegid project apply <id> --hunks ID,ID --unverified` |
+| Run the checks again | **Run again in the same environment** (Run page); **Run the checks again** (board) | **Run the checks again** (Run page, project tab) | `carlegid delivery recheck`; `carlegid project check <id>` |
+| Undo the whole delivery | **Undo the turn** (delivery report, Run page); **Undo…** (board) | **Undo this turn** (cards, Run page); **Undo…** (project tab) | `carlegid delivery undo`; `carlegid project undo <id>` |
+
+```bash
+carlegid delivery                  # the last turn of the terminal's last chat: files, checks to run again, undo
+carlegid delivery --chat <id> --run <run> --json
+carlegid delivery recheck --chat <id>   # the recorded tests again, same sandbox (asks first)
+carlegid delivery undo --chat <id>      # the whole turn back from its restore point (asks first)
+carlegid project show 3f2a --hunks      # each file's hunks with their ids
+carlegid project apply 3f2a --hunks 1a2b3c4d,5e6f7a8b --unverified
+carlegid project undo 3f2a              # the applied patch back from its restore point; the patch is ready again
+```
+
+- **Hunks of a project's patch.** They are the hunks of the review of a turn (the same ids). Every hunk of a
+  verified patch is the verified apply; anything less is not what the checks ran on, so it is applied only as an
+  unverified patch, with your explicit word (the dialog and the terminal say so), and its proof then names the files
+  that differ and the checks to run again. A new or a deleted file is all or nothing.
+- **Undo.** A turn goes back from its restore point as the chat's Undo does (later turns too). A project's applied
+  patch goes back from the restore point made before it was written, and the patch is ready again: apply it again,
+  whole or in part. Nothing is undone without a confirmation.
+
+API: `GET /api/projects/agents/{id}/patch` (`files`: each file's hunks), `POST /api/projects/agents/{id}/apply`
+(`hunks: {path: [ids]}`), `POST /api/projects/agents/{id}/undo` (`{confirm: true}`, the owner only). Code:
+`engine/coding/verification/delivery_state.py`, `interface/js/utils/delivery_lines.js` (and its copy in the VS Code
+extension), `integrations/cli/carlegid_cli/delivery.py`.
+
 ## Documents (RAG)
 
 ```bash

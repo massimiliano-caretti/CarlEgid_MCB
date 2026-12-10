@@ -17,6 +17,7 @@
   "command.reviewBranch": "Проверить ветку или pull request несколькими рецензентами",
   "command.securityReview": "Ревью безопасности моих изменений",
   "command.openRunPage": "Открыть страницу запуска",
+  "command.openProject": "Показать проект нескольких агентов (diff, фрагменты, проверки, отмена)",
   "command.clearProblems": "Очистить проблемы",
   "command.refresh": "Обновить",
   "command.reviewRefresh": "Обновить изменения",

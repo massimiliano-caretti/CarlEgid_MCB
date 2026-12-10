@@ -36,15 +36,22 @@ class AgentProjectView(AgentProjectSummary):
     decisions: list[dict[str, Any]]        # the log: who, kind, text, why, task_id, at
     base: str = ""                         # the snapshot every worker starts from, in words (base.py)
     proof: dict[str, Any] = {}             # do the checks still hold (checks.recheck): state, why, changed, rerun
+    delivery: dict[str, Any] = {}          # the state every client shows (coding/verification/delivery_state.py)
 
 
 class AgentProjectPatch(Contract):
     integration: dict[str, Any]
     diff: str
+    files: list[dict[str, Any]] = []       # each file's hunks: {path, status, hunks: [{id, old_start, ..., added}]}
 
 
 class AgentProjectApplied(Contract):
     written: list[str]
+    project: AgentProjectView
+
+
+class AgentProjectUndone(Contract):
+    restored: list[str]
     project: AgentProjectView
 
 

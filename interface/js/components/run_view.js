@@ -9,6 +9,7 @@
  *       Old turns (before the run records) show what the conversation and the trace files still tell.
  *       Above the timeline, where the turn's time went (turn_phases_bar.js): waiting, prefill, decode, tools, overhead.
  *       A turn that did not finish: what is missing and how to resume (resume_section.js), Continue in the same chat.
+ *       Its Proof section adds the delivery state (delivery_rows.js, PC-8.13): the checks to run again, the undo.
  *   renderDeliveryReport(card, context)   collapsible "Delivery report" under the final answer; its repositories
  *       (renderRepositories, also the review dialog) each with branch, status and a diff one can comment line by line
  *   openTraceDialog(client, conversation) per-chat trace mode (chat menu): default / off / errors / always
@@ -26,6 +27,7 @@ import { showToast } from "./toast.js";
 import { renderTurnPhases } from "./turn_phases_bar.js";
 import { environmentRows } from "./environment_record.js";
 import { proofEvidenceRows } from "./proof_evidence.js";
+import { deliveryRows, undoButton } from "./delivery_rows.js";
 
 const FILTERS = [
   ["model_call", mark("Model calls")], ["tool", mark("Tools")], ["decision", mark("Decisions")],
@@ -157,7 +159,9 @@ export async function openRunView(context, { conversationId, messageId, runId })
     return el("label.run-filter", {}, [box, ` ${t(label)} (${count})`]);
   }));
   draw();
-  const proof = data.proof ? cardSection(t("Proof"), proofRows(data.proof, { client, conversationId })) : null;    // checked again by this read
+  const proof = data.proof || data.delivery ? cardSection(t("Proof"), [...proofRows(data.proof, { client, conversationId }),
+    ...deliveryRows(data.delivery, { state: false }),       // PC-8.13: what to run again, the same lines in VS Code and the CLI
+    undoButton({ client, conversationId, checkpoint: data.delivery?.undo?.checkpoint })]) : null;    // checked again by this read
   const resume = renderResumeSection(data.resume, { send: context.onSend ? (text) => { close(); context.onSend(text); } : null,
     download: run.source === "store" ? taskStateDownload(client, conversationId, run.id) : null });
   body.replaceChildren(...[header, resume, renderTurnPhases(data.phases), proof, stateSection(data.state || {}), filters, list].filter(Boolean));
@@ -314,6 +318,7 @@ export function renderDeliveryReport(card, context = {}) {
       el("span", { text: t(LIMIT_LABELS[item.kind] || item.kind) }), item.text ? el("div.muted.verification-quote", { text: item.text }) : null]))),
     cardSection(t("How to undo"), [
       undo.checkpoint ? el("div.verification-row", { text: t("Restore point #{id}: use Undo on the chat, or ask CarlEgid to undo the changes", { id: undo.checkpoint }) }) : null,
+      undoButton({ client: context.client, conversationId: appState.get("currentConversationId"), checkpoint: undo.checkpoint }),
       ...(undo.commands || []).map((command) => el("pre.run-command", { text: command })),
     ]),
     cardSection(t("How to try it"), (card.try || []).map((item) => el("pre.run-command", { text: item.command }))),

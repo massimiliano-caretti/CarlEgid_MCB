@@ -60,6 +60,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_batch_parser(commands)                     # many coding tasks in parallel (carlegid_cli/batch.py)
     from carlegid_cli.project import add_parser as add_project_parser
     add_project_parser(commands)                   # one project, several agents (carlegid_cli/project.py)
+    from carlegid_cli.delivery import add_parser as add_delivery_parser
+    add_delivery_parser(commands)                  # what a coding turn delivered (carlegid_cli/delivery.py)
     from carlegid_cli.review import add_parser as add_review_parser
     add_review_parser(commands)
     add_launch_parsers(commands)

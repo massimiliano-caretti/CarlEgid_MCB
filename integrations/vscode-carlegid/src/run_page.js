@@ -4,6 +4,9 @@
  * tools, patches and tests, and the delivery report. The full Run page is in the web interface (button).
  * The buttons of the delivery and verification cards act as in the chat panel (open the diff of a file, open the
  * review, undo the turn, open a file at a line): `hooks` are the same callbacks the chat panel receives.
+ * PC-8.13: the turn's "delivery" (lib/delivery_view.js, the lines of the web and the terminal): whether the checks hold
+ * for the files now, the checks to run again, and "Run the checks again" in the recorded environment (POST
+ * /api/chat/{chat}/environment-records/{record}/rerun after a modal confirmation).
  */
 
 "use strict";
@@ -11,6 +14,7 @@
 const crypto = require("crypto");
 const vscode = require("vscode");
 const render = require("../lib/render");
+const { deliveryHtml } = require("../lib/delivery_view");
 
 const MAX_TIMELINE = 400;
 
@@ -54,6 +58,7 @@ function handleRunPageMessage(message, hooks = {}) {
       return Number.isInteger(checkpoint) && checkpoint > 0 ? call("undoTurn", checkpoint) : undefined;
     }
     case "open-file": return message.path ? call("openFile", String(message.path), Number(message.line) || 1) : undefined;
+    case "recheck": return message.record ? call("recheck", String(message.record)) : undefined;
     default: return undefined;
   }
 }
@@ -66,6 +71,22 @@ document.body.addEventListener("click", (event) => {
   event.preventDefault();
   vscode.postMessage({ ...target.dataset, type: target.dataset.action });
 });`;
+
+/** The recorded checks of a turn again, same environment, after a modal confirmation; the result as a message. */
+async function recheckEnvironment(app, conversationId, record) {
+  const t = app.t;
+  const run = t("Run again");
+  const asked = await vscode.window.showWarningMessage(
+    t("Run the recorded tests again, same sandbox? Nothing else runs."), { modal: true }, run);
+  if (asked !== run) return null;
+  const path = `/api/chat/${conversationId}/environment-records/${encodeURIComponent(record)}/rerun`;
+  const done = await app.client.request(path, { method: "POST", body: { confirm: true } });
+  if (done && done.ok) {
+    const seconds = done.seconds;
+    vscode.window.showInformationMessage(t("Passed again in the same environment ({seconds} s)", { seconds }));
+  } else vscode.window.showWarningMessage(t("Did not pass again in the same environment"));
+  return done;
+}
 
 async function openRunPage(app, hooks = {}) {
   const t = app.t;
@@ -105,18 +126,19 @@ async function openRunPage(app, hooks = {}) {
 <p class="muted">${e(run.status || "")} · ${e(run.model || "")} · ${e(run.started_at || "")}${run.ended_at ? ` → ${e(run.ended_at)}` : ""}</p>
 <p>${e(t("Model calls"))}: ${e(summary.model_calls ?? 0)} · ${e(t("Tool calls"))}: ${e(summary.tool_calls ?? 0)} · ${e(t("Patches"))}: ${e(summary.patches ?? 0)} · ${e(t("Tests"))}: ${e(summary.tests ?? 0)} · ${e(t("Errors"))}: ${e(summary.errors ?? 0)}</p>
 <p><button type="button" class="btn" data-action="browser">${e(t("Open the chat in the browser"))}</button></p>
-${cards}${report}
+${cards}${report}${deliveryHtml(view.delivery, t)}
 <h3>${e(t("Timeline"))}</h3><table class="timeline">${rows}</table>
 ${(view.notes || []).map((note) => `<p class="muted">${e(note)}</p>`).join("")}
 <script nonce="${code}">${PAGE_SCRIPT}</script>
 </body></html>`;
   panel.webview.onDidReceiveMessage(async (message) => {
     try {
-      await handleRunPageMessage(message, hooks);
+      const recheck = (record) => recheckEnvironment(app, conversationId, record);
+      await handleRunPageMessage(message, { ...hooks, recheck });
     } catch (error) {
       vscode.window.showErrorMessage(t("CarlEgid: {error}", { error: error.message }));
     }
   });
 }
 
-module.exports = { openRunPage, timelineRow, handleRunPageMessage, PAGE_SCRIPT };
+module.exports = { openRunPage, timelineRow, handleRunPageMessage, recheckEnvironment, PAGE_SCRIPT };

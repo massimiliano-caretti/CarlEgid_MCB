@@ -711,6 +711,24 @@
       "title": "Confirm",
       "type": "boolean"
      },
+     "hunks": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "maxProperties": 200,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hunks"
+     },
      "unverified": {
       "default": false,
       "title": "Unverified",
@@ -1116,6 +1134,15 @@
       "title": "Diff",
       "type": "string"
      },
+     "files": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Files",
+      "type": "array"
+     },
      "integration": {
       "additionalProperties": true,
       "title": "Integration",
@@ -1241,6 +1268,27 @@
     "title": "AgentProjectSummary",
     "type": "object"
    },
+   "AgentProjectUndone": {
+    "additionalProperties": true,
+    "properties": {
+     "project": {
+      "$ref": "#/components/schemas/AgentProjectView"
+     },
+     "restored": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Restored",
+      "type": "array"
+     }
+    },
+    "required": [
+     "restored",
+     "project"
+    ],
+    "title": "AgentProjectUndone",
+    "type": "object"
+   },
    "AgentProjectView": {
     "additionalProperties": true,
     "properties": {
@@ -1287,6 +1335,12 @@
       },
       "title": "Decisions",
       "type": "array"
+     },
+     "delivery": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Delivery",
+      "type": "object"
      },
      "folder": {
       "title": "Folder",
@@ -43645,6 +43699,8 @@
     ]
    },
    "x-clients": [
+    "cli",
+    "vscode",
     "web"
    ]
   },
@@ -49180,6 +49236,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "vscode",
     "jetbrains",
     "web"
@@ -61824,6 +61881,7 @@
    },
    "x-clients": [
     "cli",
+    "vscode",
     "web"
    ]
   },
@@ -62440,6 +62498,58 @@
      }
     },
     "summary": "Stop Task",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/undo": {
+   "post": {
+    "operationId": "undo_patch_api_projects_agents__project_id__undo_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentConfirmBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectUndone"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Undo Patch",
     "tags": [
      "agent projects"
     ]
@@ -64993,6 +65103,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "python-client",
     "vscode",
     "jetbrains",
@@ -65104,6 +65215,7 @@
     ]
    },
    "x-clients": [
+    "cli",
     "python-client",
     "vscode",
     "jetbrains",

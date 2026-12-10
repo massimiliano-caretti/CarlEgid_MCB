@@ -14,13 +14,17 @@ Projects run by several agents over sessions and days (PC-7.1, engine/agents/pro
   POST   /api/projects/agents/{id}/tasks/{task}/rebase      {note?}: "Rebase and retry" a conflict of the patch: the
                                                             later task waits for the earlier one and runs again
   POST   /api/projects/agents/{id}/tasks/{task}/replan      {tasks}: the user's plan replaces that task's branch
-  GET    /api/projects/agents/{id}/patch                    the integrated patch: its state and its diff
+  GET    /api/projects/agents/{id}/patch                    the integrated patch: its state, its diff and each
+                                                            file's hunks (the ids apply takes)
   POST   /api/projects/agents/{id}/patch                    the patch prepared again from the done tasks
   POST   /api/projects/agents/{id}/checks                   the integration checks of the ready patch run again (on
                                                             exactly the combined change, in a scratch worktree)
-  POST   /api/projects/agents/{id}/apply                    {confirm: true, unverified?}: the patch written into the
-                                                            folder; a patch its checks did not verify only with
-                                                            unverified: true (409 otherwise)
+  POST   /api/projects/agents/{id}/apply                    {confirm: true, unverified?, hunks?}: the patch written
+                                                            into the folder; a patch its checks did not verify only
+                                                            with unverified: true (409 otherwise); hunks ({path: [hunk
+                                                            ids]}): only those, a part being always unverified
+  POST   /api/projects/agents/{id}/undo                     {confirm: true}: the applied patch undone from its
+                                                            restore point; the patch is ready again
   POST   /api/projects/agents/{id}/discard                  the patch thrown away
   DELETE /api/projects/agents/{id}                          the project, its log and its saved patch (not while it runs)
 
@@ -38,7 +42,7 @@ from pydantic import BaseModel, Field
 
 from engine.api.contracts import typed
 from engine.api.contracts.agent_projects import (AgentProjectApplied, AgentProjectDeleted, AgentProjectList,
-                                                 AgentProjectPatch, AgentProjectView)
+                                                 AgentProjectPatch, AgentProjectUndone, AgentProjectView)
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation
 from engine.core.i18n import msg
 from engine.core.service_views import AgentJobs, ChatWorkspace, ConversationStorage
@@ -76,6 +80,7 @@ class AgentPlanBody(BaseModel):
 class AgentConfirmBody(BaseModel):
     confirm: bool = False
     unverified: bool = False                # the user applies a patch its checks did not verify, knowingly
+    hunks: dict[str, list[str]] | None = Field(None, max_length=200)    # {path: [hunk ids]}: only these (PC-8.13)
 
 
 def _owner(access: Access) -> None:
@@ -239,7 +244,8 @@ async def project_patch(project_id: str, access: Access = Depends(get_access),
 
     store = _store(services)
     project = _project(store, project_id, access)
-    return {"integration": dict(project.integration), "diff": integration.diff(services, project)}
+    return {"integration": dict(project.integration), "diff": integration.diff(services, project),
+            "files": integration.hunks(services, project)}
 
 
 @router.post("/{project_id}/patch", **typed(AgentProjectPatch))
@@ -267,10 +273,27 @@ async def apply_patch(project_id: str, body: AgentConfirmBody, access: Access = 
     store = _store(services)
     project = _project(store, project_id, access)
     try:
-        written = actions.apply(services, store, project, unverified=body.unverified)
+        written = actions.apply(services, store, project, unverified=body.unverified, hunk_ids=body.hunks)
     except actions.ProjectError as exc:
         raise _refused(exc) from exc
     return {"written": written, "project": views.project_view(store, project)}
+
+
+@router.post("/{project_id}/undo", **typed(AgentProjectUndone))
+async def undo_patch(project_id: str, body: AgentConfirmBody, access: Access = Depends(get_access),
+                     services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import actions, views
+
+    _owner(access)
+    if not body.confirm:
+        raise HTTPException(status_code=400, detail=msg("Undoing the applied patch needs your confirmation"))
+    store = _store(services)
+    project = _project(store, project_id, access)
+    try:
+        restored = actions.undo(services, store, project)
+    except actions.ProjectError as exc:
+        raise _refused(exc) from exc
+    return {"restored": restored, "project": views.project_view(store, project)}
 
 
 @router.post("/{project_id}/checks", **typed(AgentProjectView))

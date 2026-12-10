@@ -42,6 +42,23 @@ def compute_hunks(original: str | None, current: str | None) -> list[dict]:
     return hunks
 
 
+def keep_hunks(original: str | None, current: str | None, chosen: set[str] | frozenset[str]) -> str | None:
+    """The original with only the chosen hunks (ids of compute_hunks) of the change applied: PC-8.13, a project's
+    patch applied hunk by hunk. A new file is all or nothing (None = it stays absent), so is a deleted one (the
+    original back when not chosen)."""
+    if original is None or current is None:
+        whole = compute_hunks(original, current)
+        return current if whole and whole[0]["id"] in chosen else original
+    old, new = split_lines(original), split_lines(current)
+    kept: list[str] = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == "equal":
+            kept += old[i1:i2]
+        else:
+            kept += new[j1:j2] if hunk_id(i1 + 1, old[i1:i2], new[j1:j2]) in chosen else old[i1:i2]
+    return "".join(kept)
+
+
 def revert_hunk(original: str | None, current: str | None, hunk: dict) -> str:
     """The current text with this hunk back to the original lines. ReviewError when the hunk does not match."""
     old, new = split_lines(original), split_lines(current)

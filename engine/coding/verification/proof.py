@@ -20,7 +20,8 @@ tree, so a reader (the delivery report, the run API, the CLI, the SDK) can tell 
                          at delivery stays in "delivered_state", "state" is the tree now, "rechecked" marks it. A file
                          edited after the turn (by hand, by a partial accept, by a later turn) no longer inherits the
                          green of the delivered tree. The root comes from the run part "proof_root", never served.
-  served_view(view)      the Run view with its proofs (view, report, state) rechecked and "proof_root" dropped
+  served_view(view)      the Run view with its proofs (view, report, state) rechecked and "proof_root" dropped, and
+                         its "delivery" (delivery_state.of_turn: the state every client shows, PC-8.13)
   rerun_of(proof)        the checks to run again once the proof is stale ("rerun" of recheck): its test and check
                          commands and the red -> green tests (after a rebase, an edit by hand, a diff accepted in part)
 
@@ -177,8 +178,11 @@ def recheck(proof: dict | None, root: Path | str | None) -> dict | None:
     return checked
 
 
-def served_view(view: dict) -> dict:
-    """The Run view with every copy of the proof rechecked once against the tree now (git: call it off the loop)."""
+def served_view(view: dict, conversation_id: str = "") -> dict:
+    """The Run view with every copy of the proof rechecked once against the tree now (git: call it off the loop), and
+    its "delivery" (delivery_state.py: the one state the web, VS Code and the terminal show)."""
+    from engine.coding.verification import delivery_state
+
     state = dict(view.get("state") or {})
     root = state.pop("proof_root", None)
     proof = recheck(view.get("proof"), root)
@@ -189,7 +193,8 @@ def served_view(view: dict) -> dict:
         report = {**report, "proof": proof}
         if isinstance(state.get("report"), dict):
             state["report"] = report
-    return {**view, "state": state, "proof": proof, "report": report}
+    served = {**view, "state": state, "proof": proof, "report": report}
+    return {**served, "delivery": delivery_state.of_turn({**served, "conversation_id": conversation_id})}
 
 
 def rerun_of(proof: dict | None) -> list[str]:

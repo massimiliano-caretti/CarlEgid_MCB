@@ -47,10 +47,10 @@ The same engine answers every client; what differs is who can approve an action 
 
 | Client | An action that needs permission | Changing files | The proof of a patch | Inline completion |
 |---|---|---|---|---|
-| Web interface | a dialog in the page | yes; per-hunk Accept / Reject from the delivery report or `/changes` | delivery report; the Run page checks it again against the files now | no |
-| VS Code extension | a dialog in VS Code | yes; live diffs, per-hunk review | Testing view; the Run page | fill-in-the-middle with a small installed model that supports it; without one the status bar says so (owner's computer only) |
+| Web interface | a dialog in the page | yes; per-hunk Accept / Reject from the delivery report or `/changes`; a project's patch hunk by hunk (**Choose hunks…** on the board); **Undo the turn** / **Undo…** | delivery report; the Run page checks it again against the files now and lists the checks to run again | no |
+| VS Code extension | a dialog in VS Code | yes; live diffs, per-hunk review; a project's patch hunk by hunk and its undo (**Show a project run by several agents**) | Testing view; the Run page (the same delivery lines, **Run the checks again**); the project tab | fill-in-the-middle with a small installed model that supports it; without one the status bar says so (owner's computer only) |
 | Zed, JetBrains, Neovim, Emacs (`carlegid acp`) | the editor's dialog; no answer is a refusal | yes | the Run page | no |
-| `carlegid ask` / `run` | the terminal's dialog; a non-interactive run refuses every dialog unless `--yes` (exit code 2) | yes, within `--permission-mode` | `--output-format json`; the Run page | no |
+| `carlegid ask` / `run` | the terminal's dialog; a non-interactive run refuses every dialog unless `--yes` (exit code 2) | yes, within `--permission-mode`; `carlegid project apply --hunks`, `project undo`, `delivery undo` | `--output-format json`; `carlegid delivery` (the same delivery lines, `recheck`); the Run page | no |
 | `/v1` clients (Continue, Cline, OpenCode, Codex CLI, Claude Code) | no window to ask: refused unless `integrations.openai_api.auto_approve: true` | only what needs no dialog, or everything with `auto_approve` | the Run page in the browser | the client's own (CarlEgid's FIM is the VS Code extension's) |
 | MCP clients (`carlegid mcp-serve`) | the client's elicitation; a client without it, or no answer, is a refusal | read-only by default; a tool that changes something only when named in `allow_modifying` | no | no |
 
@@ -58,6 +58,14 @@ A permission refused once is not asked again in the same turn for the same file 
 (`agent.denial_memory`). The Run page (`GET /api/runs/<chat>/run/<run>`) compares the proof's files with the files
 as they are when it is read: an edit made after the delivery (by hand, by a partial accept, by a later turn) turns
 "current" into "stale"; `delivered_state` keeps the state at delivery.
+
+**One delivery state (PC-8.13).** The Run view and a project's JSON carry `delivery`
+(`engine/coding/verification/delivery_state.py`): `state`, `why`, `changed`, `rerun` (the checks to run again),
+`files`, `partial`, `recheck` and `undo` (the restore point). The browser, VS Code and `carlegid delivery` /
+`carlegid project show` draw the same lines from it (`interface/js/utils/delivery_lines.js`, a byte-identical copy in
+the extension, the same words in `integrations/cli/carlegid_cli/delivery.py`; `tests/clients/test_delivery_parity.py`
+checks it), so a session resumed in another client shows the same state and evidence
+([the manual](manual/capabilities.md#the-same-delivery-view-in-the-browser-vs-code-and-the-terminal)).
 
 ## Two kinds of model
 

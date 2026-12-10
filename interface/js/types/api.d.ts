@@ -166,6 +166,7 @@ export type AdminQuotas = {
 
 export type AgentConfirmBody = {
   confirm?: boolean;
+  hunks?: Record<string, any> | null;
   unverified?: boolean;
   [key: string]: any;
 };
@@ -278,6 +279,7 @@ export type AgentProjectList = {
 
 export type AgentProjectPatch = {
   diff: string;
+  files?: Array<Record<string, any>>;
   integration: Record<string, any>;
   [key: string]: any;
 };
@@ -301,12 +303,19 @@ export type AgentProjectSummary = {
   [key: string]: any;
 };
 
+export type AgentProjectUndone = {
+  project: AgentProjectView;
+  restored: Array<string>;
+  [key: string]: any;
+};
+
 export type AgentProjectView = {
   base?: string;
   budget: Record<string, any>;
   conversation_id: string;
   counts: Record<string, any>;
   decisions: Array<Record<string, any>>;
+  delivery?: Record<string, any>;
   folder: string;
   goal: string;
   id: string;

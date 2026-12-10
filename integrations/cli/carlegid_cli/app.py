@@ -34,7 +34,7 @@ from typing import Any, Callable, TextIO
 
 from carlegid_cli.arguments import EFFORTS, build_parser  # noqa: F401  (build_parser: importable from app, as before)
 from carlegid_cli.client import EngineClient, EngineError, default_engine_url, default_token, load_cli_config, save_cli_config
-from carlegid_cli import batch, connect, connectors, headless, monitor, project, session_commands, training
+from carlegid_cli import batch, connect, connectors, delivery, headless, monitor, project, session_commands, training
 from carlegid_cli.inputs import check_run, compose_prompt, load_output_schema, recipe_params, stdin_context  # noqa: F401
 from carlegid_cli.launch import COMMANDS as LAUNCH_COMMANDS, cmd_launch
 from carlegid_cli.render import BOLD, DIM, RESET, YELLOW
@@ -553,7 +553,7 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
     if args.command == "run":                        # a coding task, a recipe or a model: which one, checked
         check_run(parser, args)
     if prompter is _UNSET and args.command not in ("acp", "mcp-serve", "mcp", "doctor", "review", "monitor", "connect",
-                                                   "batch", "project"):   # batch: nobody answers (batch.py)
+                                                   "batch", "project", "delivery"):   # batch: nobody answers
         interactive = _is_tty(stdin) or _is_tty(stderr)
         machine = args.json or getattr(args, "output_format", "text") != "text"
         prompter = tty_prompter() if interactive and not machine else None
@@ -578,8 +578,8 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
         except KeyboardInterrupt:
             stderr.write("\n")
             return EXIT_ERROR
-    if args.command in (monitor.COMMAND, connect.COMMAND, batch.COMMAND, project.COMMAND):   # + `project` (PC-7.1)
-        module = {monitor.COMMAND: monitor, connect.COMMAND: connect, project.COMMAND: project}.get(args.command, batch)
+    if args.command in (monitor.COMMAND, connect.COMMAND, batch.COMMAND, project.COMMAND, delivery.COMMAND):
+        module = {m.COMMAND: m for m in (monitor, connect, project, delivery)}.get(args.command, batch)   # PC-8.13
         return getattr(module, f"cmd_{args.command}")(client, args, stdout, stderr, stdin)
     if args.command == "doctor":
         from carlegid_cli.doctor import cmd_doctor

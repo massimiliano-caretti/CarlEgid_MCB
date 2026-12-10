@@ -17,6 +17,7 @@
   "command.reviewBranch": "Rivedi un branch o una pull request con più revisori",
   "command.securityReview": "Revisione di sicurezza delle mie modifiche",
   "command.openRunPage": "Apri la pagina dell'esecuzione",
+  "command.openProject": "Mostra un progetto di più agenti (diff, hunk, controlli, annulla)",
   "command.clearProblems": "Cancella i problemi",
   "command.refresh": "Aggiorna",
   "command.reviewRefresh": "Aggiorna le modifiche",

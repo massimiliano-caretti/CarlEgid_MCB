@@ -31,6 +31,7 @@
       { "command": "carlegid.securityReview", "title": "%command.securityReview%", "category": "CarlEgid" },
       { "command": "carlegid.initProject", "title": "%command.initProject%", "category": "CarlEgid" },
       { "command": "carlegid.openRunPage", "title": "%command.openRunPage%", "category": "CarlEgid" },
+      { "command": "carlegid.openProject", "title": "%command.openProject%", "category": "CarlEgid" },
       { "command": "carlegid.clearProblems", "title": "%command.clearProblems%", "category": "CarlEgid" },
       { "command": "carlegid.refresh", "title": "%command.refresh%", "category": "CarlEgid" },
       { "command": "carlegid.review.refresh", "title": "%command.reviewRefresh%", "category": "CarlEgid", "icon": "$(refresh)" },

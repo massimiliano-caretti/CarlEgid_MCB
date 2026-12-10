@@ -3,7 +3,8 @@ What the board, the CLI and the editors show of a project (the JSON of /api/proj
 state with their role, files, budget used, evidence and the session working on them, the shared budget (with the
 seconds the tasks waited for the model, shown apart: waiting_s), the integrated patch (its conflicts and the clashes
 "Rebase and retry" fixes, its integration checks: integration.checks, checks.py), its outcome as the evidence
-supports it (outcome.py), the base its workers start from (base.py) and the decisions log. Read only.
+supports it (outcome.py), the base its workers start from (base.py), the decisions log and the "delivery" (coding/
+verification/delivery_state.py: the same shape as a coding turn's, for the web, VS Code and the terminal). Read only.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from engine.agents.projects import base, budget, checks, outcome, runtime
 from engine.agents.projects.handoff import RoleResult
 from engine.agents.projects.model import TASK_STATUSES, Project, Task
 from engine.agents.projects.store import ProjectStore
+from engine.coding.verification import delivery_state
 
 SUMMARY_CHARS = 600
 MAX_EVIDENCE = 12
@@ -82,4 +84,5 @@ def project_view(store: ProjectStore, project: Project) -> dict[str, Any]:
         "decisions": [decision.to_dict() for decision in store.decisions(project.id, DECISIONS_SHOWN)],
         "proof": checks.recheck(project),
     })
+    view["delivery"] = delivery_state.of_project(view)        # PC-8.13: the state every client shows
     return view

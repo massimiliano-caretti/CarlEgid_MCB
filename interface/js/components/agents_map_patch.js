@@ -17,11 +17,15 @@
  *              the evidence behind it in its tooltip
  *   base       the one snapshot every worker starts from (engine/agents/projects/base.py): its commit, the local
  *              changes it includes and how often it changed (each change is in the log); or that it is not pinned
+ *   hunks      "Choose hunks…": only part of the patch, from the review's hunks (agents_map_hunks.js, PC-8.13); a
+ *              part is always applied as unverified, and the line under the applied patch says how much of it
+ *   undo       "Undo…" on an applied patch: back to its restore point, the patch ready again (agents_map_hunks.js)
  */
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { confirmDialog } from "./dialog.js";
+import { openHunks, undoPatch } from "./agents_map_hunks.js";
 
 /** The later tasks of the patch's clashes, once each @param {any} patch @returns {string[]} */
 export function rebaseTargets(patch) {
@@ -133,6 +137,9 @@ export function patchView(detail, panel) {
     stale && (held.rerun || []).length ? el("ul.agp-runs.agp-rerun", { "aria-label": t("Checks to run again") },
       held.rerun.map((/** @type {string} */ item) => el("li", { text: t("Run again: {check}", { check: item }) })))
       : null,
+    patch.partial?.hunks ? el("p.agp-checks.unverified.agp-partial", {
+      text: t("Applied in part: {hunks} of {total} hunks (unverified)",
+        { hunks: patch.partial.hunks, total: patch.partial.of }) }) : null,
     files.length ? el("div.agb-chips", {}, files) : null,
     ...(patch.conflicts || []).map((/** @type {string} */ line) => el("p.agp-why", { text: line })),
     rebaseTargets(patch).length ? el("div.agb-actions", {}, rebaseTargets(patch).map((later) =>
@@ -149,8 +156,14 @@ export function patchView(detail, panel) {
           onclick: () => applyPatch(detail, panel, true) }),
       state !== "running" && !detail.running ? el("button.agm-button", { type: "button",
         text: t("Run the checks again"), onclick: () => panel.act(detail.id, "checks") }) : null,
+      el("button.agm-button", { type: "button", text: t("Choose hunks…"),
+        title: t("See the diff and apply only the hunks you choose"), onclick: () => openHunks(detail, panel) }),
       el("button.agm-button", { type: "button", text: t("Discard"), onclick: () => panel.act(detail.id, "discard") }),
     ]) : null,
+    patch.status === "applied" && patch.checkpoint ? el("div.agb-actions", {}, [
+      el("button.agm-button.danger", { type: "button", text: t("Undo…"),
+        title: t("Put the files back as they were before the patch; the patch stays ready"),
+        onclick: () => undoPatch(detail, panel) })]) : null,
   ]);
 }
 

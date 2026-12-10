@@ -44,6 +44,7 @@ const { ProblemsController } = require("./src/problems");
 const { TestingController } = require("./src/testing");
 const { PlanView } = require("./src/plan_view");
 const { openRunPage } = require("./src/run_page");
+const { openProjectView } = require("./src/project_view");
 const { watchContext } = require("./src/editor_context");
 const { InlineCompletion } = require("./src/inline_completion");
 const { MentionResolver } = require("./src/mentions");
@@ -165,6 +166,8 @@ function activate(context) {
     vscode.commands.registerCommand("carlegid.securityReview", () => securityReview(app, problems, sendRequest)),
     vscode.commands.registerCommand("carlegid.initProject", () => initProject(app)),
     vscode.commands.registerCommand("carlegid.openRunPage", runPage),
+    vscode.commands.registerCommand("carlegid.openProject",
+      (id) => openProjectView(app, typeof id === "string" ? id : "")),
     vscode.commands.registerCommand("carlegid.toggleCompletion", () => inline.toggle()),
     vscode.commands.registerCommand("carlegid.liveDiff.open", (target) => liveDiff.openLiveDiff(target)),
     vscode.commands.registerCommand("carlegid.togglePlanMode", async () => {

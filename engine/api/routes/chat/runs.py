@@ -421,7 +421,8 @@ def _view_or_404(services: ChatAgenda, conversation_id: str, run_id: str) -> dic
 
 async def _served(services: ChatAgenda, conversation_id: str, run_id: str) -> dict:
     """The Run view with its proof checked against the files NOW (CA-3: a later edit never keeps the old green)."""
-    return await asyncio.to_thread(proof_block.served_view, _view_or_404(services, conversation_id, run_id))
+    view = _view_or_404(services, conversation_id, run_id)
+    return await asyncio.to_thread(proof_block.served_view, view, conversation_id)
 
 
 def _download(data: Any, filename: str) -> JSONResponse:

@@ -11,7 +11,9 @@ What the user decides on a project (the routes, the CLI and the board call these
             the earlier task's changes (its old changes are dropped; the tasks that waited for it keep their results)
   replan    the user's plan replaces ONE branch: the task and the ones waiting for it
   apply     the integrated patch written into the project (restore point first), only on this decision; a patch
-            its integration checks did not verify (checks.py) only with the user's explicit "unverified"
+            its integration checks did not verify (checks.py) only with the user's explicit "unverified"; with
+            hunks, only the hunks the user chose (always unverified unless every hunk is chosen)
+  undo      the applied patch taken back from its restore point: the folder as before, the patch ready again
   discard   the integrated patch thrown away; delete: the project, its log and its patch (never while it runs)
   forget_account   an account deleted: its projects stopped (their running tasks first), then removed with their
             tasks, decisions and saved patches
@@ -198,23 +200,43 @@ def rebase(services: "ChatWorkspace", store: ProjectStore, project: Project, tas
     return task
 
 
-def apply(services: "ChatWorkspace", store: ProjectStore, project: Project, unverified: bool = False) -> list[str]:
-    """The patch written (restore point first). A patch its checks did not verify only with unverified=True: the
-    user's explicit word, logged as such."""
+def apply(services: "ChatWorkspace", store: ProjectStore, project: Project, unverified: bool = False,
+          hunk_ids: dict[str, list[str]] | None = None) -> list[str]:
+    """The patch written (restore point first), or only the chosen hunks ({path: [hunk ids]}). A patch its checks
+    did not verify, or a part of one, only with unverified=True: the user's explicit word, logged as such."""
     from engine.agents.projects import checks
     from engine.coding.strategies.arena import ArenaError
 
     _not_running(project)
     state = checks.state_of(project)
     try:
-        written = integration.apply(services, project, unverified=unverified)
+        written = integration.apply(services, project, unverified=unverified, hunk_ids=hunk_ids)
     except ArenaError as exc:
         raise ProjectError(str(exc)) from exc
     store.save_project(project)
+    partial = project.integration.get("partial") or {}
+    unchecked = "part of the patch" if partial else state
     store.log(project.id, YOU, "apply", f"integrated patch applied: {len(written)} file(s)"
-              + ("" if state == checks.VERIFIED else f", UNVERIFIED ({state})"),
+              + (f", {partial['hunks']} of {partial['of']} hunks" if partial else "")
+              + ("" if state == checks.VERIFIED and not partial else f", UNVERIFIED ({unchecked})"),
               why=f"restore point {project.integration.get('checkpoint')}")
     return written
+
+
+def undo(services: "ChatWorkspace", store: ProjectStore, project: Project) -> list[str]:
+    """The applied patch undone from its restore point; the files restored (the patch is ready again)."""
+    from engine.coding.strategies.arena import ArenaError
+
+    _not_running(project)
+    checkpoint = project.integration.get("checkpoint")
+    try:
+        restored = integration.undo(services, project)
+    except ArenaError as exc:
+        raise ProjectError(str(exc)) from exc
+    store.save_project(project)
+    store.log(project.id, YOU, "undo", f"applied patch undone: {len(restored)} file(s) restored",
+              why=f"restore point {checkpoint}")
+    return restored
 
 
 def prepare(services: "ChatWorkspace", store: ProjectStore, project: Project) -> dict:

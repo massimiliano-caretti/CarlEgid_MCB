@@ -17,6 +17,7 @@
   "command.reviewBranch": "Einen Branch oder Pull Request mit mehreren Prüfern prüfen",
   "command.securityReview": "Sicherheitsreview meiner Änderungen",
   "command.openRunPage": "Laufseite öffnen",
+  "command.openProject": "Ein Projekt mehrerer Agenten zeigen (Diff, Hunks, Prüfungen, Rückgängig)",
   "command.clearProblems": "Probleme löschen",
   "command.refresh": "Aktualisieren",
   "command.reviewRefresh": "Änderungen aktualisieren",

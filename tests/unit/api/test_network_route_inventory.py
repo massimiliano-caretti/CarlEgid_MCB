@@ -300,7 +300,7 @@ NETWORK_REACHABLE = {
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/replan",
         "GET /api/projects/agents/{project_id}/patch", "POST /api/projects/agents/{project_id}/patch",
         "POST /api/projects/agents/{project_id}/apply", "POST /api/projects/agents/{project_id}/checks",
-        "POST /api/projects/agents/{project_id}/discard",
+        "POST /api/projects/agents/{project_id}/discard", "POST /api/projects/agents/{project_id}/undo",
         "DELETE /api/projects/agents/{project_id}",
     },
     "routes.chat.conversations": {

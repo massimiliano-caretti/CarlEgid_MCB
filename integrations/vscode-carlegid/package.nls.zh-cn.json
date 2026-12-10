@@ -17,6 +17,7 @@
   "command.reviewBranch": "由多位审查员审查分支或拉取请求",
   "command.securityReview": "对我的更改进行安全审查",
   "command.openRunPage": "打开运行页面",
+  "command.openProject": "显示多个代理的项目（差异、代码块、检查、撤销）",
   "command.clearProblems": "清除问题",
   "command.refresh": "刷新",
   "command.reviewRefresh": "刷新更改",

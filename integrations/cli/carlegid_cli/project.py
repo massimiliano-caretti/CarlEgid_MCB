@@ -5,7 +5,8 @@ as the web board, VS Code and ACP (the engine's /api/projects/agents routes).
     carlegid project new "Make the parser strict" --folder ~/code/app        a planner task splits the request
     carlegid project new "..." --folder . --plan plan.json --run             your plan (JSON or YAML), started at once
     carlegid project list                                                    your projects
-    carlegid project show <id> [--diff] [--json]                             tasks, budget, patch, decisions
+    carlegid project show <id> [--diff] [--hunks] [--json]                   tasks, budget, patch, decisions; --hunks:
+                                                                             each file's hunks with their ids
     carlegid project run <id> [--wait]                                       start or resume (done tasks never again)
     carlegid project stop <id> [--task <task>]                               the project, or one worker
     carlegid project reopen <id> <task> [--note "..."]                       a blocked / failed / stopped task again
@@ -15,6 +16,10 @@ as the web board, VS Code and ACP (the engine's /api/projects/agents routes).
     carlegid project apply <id> [--yes] [--unverified]                       the integrated patch into the folder
                                                                              (one its checks did not verify: only
                                                                              after your answer, or --unverified)
+    carlegid project apply <id> --hunks ID,ID [--unverified]                 only those hunks (a part of the patch:
+                                                                             always unverified)
+    carlegid project undo <id> [--yes]                                       the applied patch undone from its
+                                                                             restore point (the patch ready again)
 
 Small requests do not need a project: `carlegid run` keeps them with one agent. Nothing reaches the folder until
 `apply` (it asks first, unless --yes): the workers change only their own worktrees.
@@ -67,12 +72,16 @@ def add_parser(commands) -> None:
                        ("run", "start or resume a project"), ("stop", "stop a project, or one of its workers"),
                        ("reopen", "a blocked, failed or stopped task waits again"),
                        ("check", "run the integration checks of the patch again (on exactly the combined change)"),
-                       ("apply", "write the integrated patch into the project's folder")):
+                       ("apply", "write the integrated patch into the project's folder"),
+                       ("undo", "undo the applied patch from its restore point")):
         sub = actions.add_parser(name, help=text)
         if name != "list":
             sub.add_argument("id", help="the project id (the first characters are enough)")
         if name == "show":
             sub.add_argument("--diff", action="store_true", help="also print the integrated patch")
+            sub.add_argument("--hunks", action="store_true", help="also print each file's hunks with their ids")
+        if name == "undo":
+            sub.add_argument("--yes", action="store_true", help="do not ask before undoing")
         if name == "run":
             sub.add_argument("--wait", action="store_true", help="follow it until it ends")
         if name == "stop":
@@ -88,6 +97,8 @@ def add_parser(commands) -> None:
             sub.add_argument("--unverified", action="store_true",
                              help="apply a patch its integration checks did not verify (said explicitly; --yes "
                                   "alone never applies one)")
+            sub.add_argument("--hunks", default="", metavar="ID,ID",
+                             help="only these hunks (ids from `show --hunks`); a part of the patch is unverified")
     for sub in actions.choices.values():
         sub.add_argument("--json", action="store_true", help="print the engine's JSON")
         sub.add_argument("--engine", metavar="URL", help="engine address (default: from config/settings.yaml)")
@@ -169,6 +180,13 @@ def render(view: dict, diff: str = "") -> str:
             lines += [f"      run again: {item}" for item in held.get("rerun") or []]
         lines += [f"    rebase and retry: carlegid project reopen {view['id'][:8]} {later} --rebase"
                   for later in dict.fromkeys(item["later"] for item in patch.get("clashes") or [])]
+        partial = patch.get("partial") or {}
+        if partial.get("hunks"):
+            lines.append(f"    applied in part: {partial['hunks']} of {partial.get('of', '?')} hunks (unverified)")
+        if patch["status"] == "applied" and patch.get("checkpoint"):
+            lines.append(f"    undo: carlegid project undo {view['id'][:8]} (restore point #{patch['checkpoint']})")
+        if ready:
+            lines.append(f"    only some hunks: carlegid project show {view['id'][:8]} --hunks, then apply --hunks ID")
     decisions = (view.get("decisions") or [])[-DECISIONS_SHOWN:]
     if decisions:
         lines.append("  decisions:")
@@ -177,6 +195,32 @@ def render(view: dict, diff: str = "") -> str:
     if diff:
         lines += ["", diff]
     return "\n".join(lines)
+
+
+def hunks_text(files: list[dict]) -> str:
+    """Each file's hunks with their ids (the ids `apply --hunks` takes)."""
+    lines = []
+    for row in files:
+        lines.append(f"{row['path']} ({row.get('status', '')})")
+        for hunk in row.get("hunks") or []:
+            lines.append(f"  [{hunk['id']}] @@ -{hunk['old_start']},{hunk['old_lines']} "
+                         f"+{hunk['new_start']},{hunk['new_lines']} @@")
+            lines += [f"    -{line.rstrip(chr(10))}" for line in hunk.get("removed") or []]
+            lines += [f"    +{line.rstrip(chr(10))}" for line in hunk.get("added") or []]
+    return "\n".join(lines)
+
+
+def chosen_hunks(files: list[dict], wanted: str) -> tuple[dict[str, list[str]], int, int]:
+    """({path: [ids]}, chosen, total) of the ids in `wanted` (ValueError for an id the patch does not have)."""
+    ids = [item.strip() for item in wanted.split(",") if item.strip()]
+    where = {hunk["id"]: row["path"] for row in files for hunk in row.get("hunks") or []}
+    unknown = [item for item in ids if item not in where]
+    if unknown:
+        raise ValueError(f"no hunk {', '.join(unknown)} in the patch (see: carlegid project show ID --hunks)")
+    chosen: dict[str, list[str]] = {}
+    for item in dict.fromkeys(ids):
+        chosen.setdefault(where[item], []).append(item)
+    return chosen, len(set(ids)), len(where)
 
 
 def list_line(project: dict) -> str:
@@ -268,6 +312,12 @@ def _confirm(view: dict, stdin: Any, err: TextIO) -> bool:
     return answer.strip().lower() in ("y", "yes", "s", "si", "sì")
 
 
+def _ask(question: str, stdin: Any, err: TextIO) -> bool:
+    err.write(f"{question} [y/N] ")
+    err.flush()
+    return (stdin.readline() if stdin is not None else "").strip().lower() in ("y", "yes", "s", "si", "sì")
+
+
 def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err: TextIO, stdin: Any = None) -> int:
     def show(view: dict, diff: str = "") -> None:
         out.write((json.dumps(view, ensure_ascii=False, indent=1) if args.json else render(view, diff)) + "\n")
@@ -284,8 +334,20 @@ def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err
         project_id = full_id(client, args.id)
         base = f"{ROUTE}/{project_id}"
         if args.action == "show":
-            diff = client.get(f"{base}/patch").get("diff", "") if args.diff else ""
+            patch = client.get(f"{base}/patch") if args.diff or args.hunks else {}
+            diff = "\n\n".join(part for part in (patch.get("diff", "") if args.diff else "",
+                                                   hunks_text(patch.get("files") or []) if args.hunks else "") if part)
             show(client.get(base), diff)
+        elif args.action == "undo":
+            view = client.get(base)
+            patch = view.get("integration") or {}
+            if not args.yes and not _ask(f"Undo the applied patch from restore point #{patch.get('checkpoint')}? "
+                                         + ", ".join(patch.get("written") or []), stdin, err):
+                err.write("Nothing undone.\n")
+                return EXIT_ERROR
+            undone = client.post(f"{base}/undo", {"confirm": True})
+            out.write(json.dumps(undone, indent=1) + "\n" if args.json else
+                      f"Restored: {', '.join(undone.get('restored') or []) or 'nothing'}\n")
         elif args.action == "run":
             view = client.post(f"{base}/run", {})
             if not args.wait:
@@ -304,6 +366,13 @@ def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err
         elif args.action == "apply":
             view = client.get(base)
             verified = checks_state(view.get("integration") or {}) == "verified"
+            body: dict[str, Any] = {"confirm": True}
+            if args.hunks:
+                body["hunks"], chosen, total = chosen_hunks(client.get(f"{base}/patch").get("files") or [], args.hunks)
+                if chosen < total:
+                    verified = False
+                    err.write(f"Only {chosen} of the {total} hunks: the checks ran on the whole patch, so this part "
+                              "is NOT verified.\n")
             if not verified and args.yes and not args.unverified:
                 err.write(f"Not applied: the patch is not verified ({checks_line(view.get('integration') or {})}); "
                           "add --unverified to apply it anyway.\n")
@@ -311,7 +380,7 @@ def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err
             if not args.yes and not _confirm(view, stdin, err):
                 err.write("Nothing written.\n")
                 return EXIT_ERROR
-            applied = client.post(f"{base}/apply", {"confirm": True, "unverified": not verified})
+            applied = client.post(f"{base}/apply", {**body, "unverified": not verified})
             out.write(json.dumps(applied, indent=1) + "\n" if args.json else
                       f"Written: {', '.join(applied.get('written') or []) or 'nothing'}\n")
         return EXIT_OK
@@ -323,4 +392,4 @@ def cmd_project(client: EngineClient, args: argparse.Namespace, out: TextIO, err
         return EXIT_ERROR
 
 
-__all__ = ["COMMAND", "add_parser", "cmd_project", "list_line", "render"]
+__all__ = ["COMMAND", "add_parser", "chosen_hunks", "cmd_project", "hunks_text", "list_line", "render"]

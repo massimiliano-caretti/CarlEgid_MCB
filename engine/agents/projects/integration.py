@@ -12,6 +12,13 @@ a pair is kept in integration["clashes"] ({"path", "earlier", "later"}), which "
 reads. apply() is the Arena's: a file the user changed in the meantime refuses the whole patch, a restore point is
 made first (undo_changes / the chat's restore points).
 
+Hunk by hunk (PC-8.13): hunks() lists each file's hunks (editor_review/hunks.py, the ids the review of a turn uses);
+apply(hunks={path: [ids]}) writes only those, through attempt PARTIAL and the same Arena apply (same conflict check,
+same restore point). Only part of the patch is not what its checks ran on: it is applied only as an unverified patch
+(the user's explicit word) and its proof turns stale (checks.recheck: the files differ), with the checks to run
+again. undo() puts the folder back from the restore point, and the patch is ready again (all the attempts' changes
+are kept for that).
+
 "ready" means a diff is available. Whether it is verified is integration["checks"] (checks.py: the project's tests run
 on exactly this combination): only a "verified" patch is applied on the user's plain confirmation; any other one only
 with unverified=True, the user's explicit word that they apply a patch nothing proved. integration["patch"] is the
@@ -39,6 +46,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 INTEGRATED = 1000                       # the attempt number of the combined patch
+PARTIAL = 1001                          # the hunks the user chose of it (apply(hunks=...))
 NONE, READY, CONFLICT, APPLIED, DISCARDED = "none", "ready", "conflict", "applied", "discarded"
 MAX_SHOWN = 40
 
@@ -189,25 +197,101 @@ def diff(services: "PermissionsSandbox", project: Project) -> str:
     return attempt.diff if attempt is not None else ""
 
 
-def apply(services: "PermissionsSandbox", project: Project, unverified: bool = False) -> list[str]:
-    """Writes the integrated patch into the project (ArenaError: nothing written, e.g. a file changed meanwhile, or a
-    patch the checks did not verify without unverified=True)."""
+def hunks(services: "PermissionsSandbox", project: Project) -> list[dict]:
+    """[{path, status, hunks: [{id, old_start, old_lines, new_start, new_lines, removed, added}]}] of the patch."""
+    from engine.integrations.editor_review.hunks import compute_hunks
+
+    record = record_of(services, project)
+    attempt = record.attempt(INTEGRATED) if record is not None else None
+    return [{"path": change.path, "status": change.status, "hunks": compute_hunks(change.before, change.after)}
+            for change in (attempt.file_changes() if attempt is not None else [])]
+
+
+def _chosen(changes: list[FileChange], hunk_ids: dict[str, list[str]]) -> tuple[list[FileChange], int, int]:
+    """(the changes holding only the chosen hunks, hunks chosen, hunks in all); ArenaError for an unknown hunk."""
     from engine.coding.strategies.arena import ArenaError
+    from engine.integrations.editor_review.hunks import compute_hunks, keep_hunks
+
+    known = {change.path: change for change in changes}
+    unknown = [path for path in hunk_ids if path not in known]
+    if unknown:
+        raise ArenaError(f"not in the patch: {', '.join(unknown[:8])}")
+    picked, chosen_count, total = [], 0, 0
+    for change in changes:
+        ids = {hunk["id"] for hunk in compute_hunks(change.before, change.after)}
+        chosen = set(hunk_ids.get(change.path) or []) & ids
+        stray = set(hunk_ids.get(change.path) or []) - ids
+        if stray:
+            raise ArenaError(f"{change.path}: no hunk {', '.join(sorted(stray)[:4])} (the patch changed: reload it)")
+        total, chosen_count = total + len(ids), chosen_count + len(chosen)
+        after = keep_hunks(change.before, change.after, chosen) if chosen else change.before
+        if chosen and after != change.before:
+            picked.append(FileChange(change.path, change.before, after, change.before_hash))
+    return picked, chosen_count, total
+
+
+def apply(services: "PermissionsSandbox", project: Project, unverified: bool = False,
+          hunk_ids: dict[str, list[str]] | None = None) -> list[str]:
+    """Writes the integrated patch into the project, or only the chosen hunks (ArenaError: nothing written, e.g. a
+    file changed meanwhile, a patch the checks did not verify, or part of one, without unverified=True)."""
+    from engine.coding.strategies.arena import ArenaError, AttemptResult
 
     if project.integration.get("status") != READY:
         raise ArenaError("the project has no integrated patch ready to apply")
     verified = checks.state_of(project) == checks.VERIFIED
+    record = record_of(services, project)
+    integrated = record.attempt(INTEGRATED) if record is not None else None
+    if record is None or integrated is None:
+        raise ArenaError("the project's changes are no longer kept")
+    number, partial = INTEGRATED, {}
+    if hunk_ids is not None:
+        changes, chosen, total = _chosen(integrated.file_changes(), hunk_ids)
+        if not changes:
+            raise ArenaError("no hunk chosen: nothing to apply")
+        if chosen < total:
+            verified, partial = False, {"hunks": chosen, "of": total, "files": [change.path for change in changes]}
+            if not unverified:
+                raise ArenaError(f"only {chosen} of the {total} hunks: the checks ran on the whole patch, so apply "
+                                 "this part only as an unverified patch, with your explicit word")
+            record.attempts = [attempt for attempt in record.attempts if attempt.number != PARTIAL]
+            attempt = AttemptResult(PARTIAL, hint="chosen hunks", status="done", report=project.title)
+            attempt.set_changes(changes, [])
+            record.attempts.append(attempt)
+            number = PARTIAL
     if not verified and not unverified:
         why = (project.integration.get("checks") or {}).get("why") or "its checks did not run"
         raise ArenaError(f"the integrated patch is not verified ({why}): apply it only as an unverified patch, "
                          "with your explicit word")
-    record = record_of(services, project)
-    if record is None:
-        raise ArenaError("the project's changes are no longer kept")
-    written = _store(services).apply(services, record, INTEGRATED)
+    kept = {attempt.number: attempt.changes for attempt in record.attempts}
+    written = _store(services).apply(services, record, number)
+    for attempt in record.attempts:                 # kept: an undo makes the patch ready again (and prepare reads them)
+        attempt.changes = kept.get(attempt.number, attempt.changes)
+    _store(services).save(record)
     project.integration = {**project.integration, "status": APPLIED, "checkpoint": record.checkpoint_id,
-                           "written": written[:MAX_SHOWN], "applied_unverified": not verified}
+                           "written": written[:MAX_SHOWN], "applied_unverified": not verified, "partial": partial}
     return written
+
+
+def undo(services: "PermissionsSandbox", project: Project) -> list[str]:
+    """The applied patch taken back from its restore point (the files restored); the patch is ready again."""
+    from engine.coding.strategies.arena import STATUS_READY, ArenaError
+
+    checkpoint = project.integration.get("checkpoint")
+    if project.integration.get("status") != APPLIED or not checkpoint:
+        raise ArenaError("the project has no applied patch with a restore point to undo")
+    points = services.checkpoints.list(project.conversation_id) if services.checkpoints is not None else []
+    if checkpoint not in {point["id"] for point in points}:
+        raise ArenaError(f"the restore point {checkpoint} of the applied patch no longer exists")
+    restored = services.checkpoints.restore(project.conversation_id, int(checkpoint))
+    services.file_reads.forget(project.conversation_id, restored)
+    record = record_of(services, project)
+    if record is not None:
+        record.status, record.applied_attempt, record.checkpoint_id = STATUS_READY, None, None
+        _store(services).save(record)
+    state = {key: value for key, value in project.integration.items()
+             if key not in ("checkpoint", "written", "applied_unverified", "partial")}
+    project.integration = {**state, "status": READY if record is not None else NONE, "undone": restored[:MAX_SHOWN]}
+    return restored
 
 
 def discard(services: "PermissionsSandbox", project: Project) -> None:
