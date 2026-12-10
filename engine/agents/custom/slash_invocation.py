@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 # The "/" commands of the web interface (slash_commands.js), of VS Code (media/chat_popups.js) and of the engine
 # (/investigate): a file command or a skill never takes one of these names
 BUILTIN_COMMANDS = frozenset({
-    "academic", "add-dir", "aero", "agriculture", "architecture", "archive", "artifacts", "browser", "btw",
+    "academic", "add-dir", "aero", "agriculture", "architecture", "archive", "artifacts", "board", "browser", "btw",
     "business", "cameras", "changes", "chats", "collection", "compact", "context", "continue", "cooking", "copy",
     "diary", "doctor", "documents", "edit", "effort", "electrical", "engine", "export", "fast", "film", "finance",
     "fork", "goal", "graphics", "group", "health", "help", "hints", "history", "hooks", "init", "init-chat",
