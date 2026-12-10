@@ -124,6 +124,9 @@ def flag_of_context(context: Any, settings: Any = None) -> LocalOnly:
     the global setting of `settings` only."""
     if context is None:
         return LocalOnly(GLOBAL, SETTING) if global_flag(settings) else LocalOnly()
+    rule = getattr(context, "local_only_rule", "")      # a project worker's perimeter (agents/projects/perimeter.py)
+    if isinstance(rule, str) and rule:
+        return LocalOnly(PROJECT, rule)
     folder = getattr(context, "project_root", None) or getattr(context, "code_root", None)
     return flag_of(getattr(context, "services", None), getattr(context, "conversation_id", None), folder)
 

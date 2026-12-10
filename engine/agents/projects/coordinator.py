@@ -35,7 +35,7 @@ import logging
 from dataclasses import replace
 from typing import Awaitable, Callable
 
-from engine.agents.projects import base, budget, ordering, plan, usage
+from engine.agents.projects import base, budget, ordering, perimeter, plan, usage
 from engine.agents.projects.briefs import brief_of
 from engine.agents.projects.concurrency import Gate
 from engine.agents.projects.handoff import RoleResult, TaskBrief
@@ -315,8 +315,8 @@ class Coordinator:
             self._end(task, BLOCKED, blockers or "blocked")
             self.store.log(project.id, assignment.role, "blocked", f"{task.id} is blocked", why=blockers,
                            task_id=task.id)
-            if self.auto_replan and task.replans < MAX_REPLANS:
-                await self._replan(task, result)
+            if self.auto_replan and task.replans < MAX_REPLANS and not blockers.startswith(perimeter.BLOCKER):
+                await self._replan(task, result)                # a rule's refusal is not fixed by another plan
             return
         self._end(task, BLOCKED, "no hand-off result with evidence: read its answer, then reopen or replan it")
         self.store.log(project.id, "coordinator", "blocked", f"{task.id} gave no result with evidence",

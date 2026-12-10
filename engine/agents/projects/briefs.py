@@ -10,7 +10,7 @@ hold anything a user typed, so "${" is written "$ {" before it reaches the workf
 
 from __future__ import annotations
 
-from engine.agents.projects import base
+from engine.agents.projects import base, perimeter
 from engine.agents.projects.handoff import Budget, RoleResult, TaskBrief
 from engine.agents.projects.model import Project, Task
 
@@ -60,5 +60,6 @@ def brief_of(project: Project, task: Task, tasks: list[Task], earlier: list[str]
     return TaskBrief(task_id=task.id, project_id=project.id, role=task.role,
                      goal=safe(f"{goal}\n(Project goal: {project.goal})"),
                      snapshot=base.commit_of(project) or project.snapshot, local_changes=base.local_of(project),
-                     files=list(task.files), tools=project.permissions.narrow(task.tools), budget=share,
+                     files=list(task.files), tools=project.permissions.narrow(task.tools) or [],
+                     perimeter=perimeter.brief_lines(project, task), budget=share,
                      success=[safe(item) for item in task.success], context=safe(context_of(tasks, earlier)))

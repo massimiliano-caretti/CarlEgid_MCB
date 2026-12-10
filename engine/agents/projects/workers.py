@@ -34,9 +34,9 @@ from pathlib import Path
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Callable
 
-from engine.agents.projects import base, integration, usage
+from engine.agents.projects import base, integration, perimeter, usage
 from engine.agents.projects.handoff import RESULT_FENCE, Evidence, RoleResult, TaskBrief
-from engine.agents.projects.model import READ_ONLY, Project
+from engine.agents.projects.model import Project
 from engine.agents.projects.roles import REVIEWER, TESTER, Execution, TaskRun
 from engine.agents.projects.usage import TokenMeter
 
@@ -84,9 +84,12 @@ class AgentWorkers:
         from engine.agents.delegation.background import detached
 
         own = detached(self.context, run.run_id or run.task.id, refused)
-        tools = run.project.permissions.narrow(run.task.tools)
-        own.allowed_tools = tuple(tools) if tools else None
-        own.plan_mode = run.project.permissions.mode == READ_ONLY
+        layers = perimeter.rules(getattr(self.context, "allowed_tools", None), run.project, run.task)
+        own.allowed_tools = perimeter.listing(layers)          # () = no tool at all, never "every tool"
+        own.tool_rules = layers                                # each call checked, the refusing rule named
+        own.plan_mode = bool(perimeter.plan_mode(bool(getattr(self.context, "plan_mode", False)), run.project))
+        if run.project.permissions.remote_model == perimeter.OFF:     # the remote gate refuses any remote request
+            own.local_only_rule = "the project's rule permissions.remote_model: off"
         return own
 
     async def __call__(self, brief: TaskBrief, run: TaskRun) -> Execution:
@@ -99,6 +102,11 @@ class AgentWorkers:
                                                         user_id=self.context.user_id, background=True))
         refused: list[str] = []
         own = self._own(run, refused)
+        far = perimeter.remote_refusal(self.services, run.project, getattr(own, "model_name", "") or run.project.model)
+        if far:                                  # nothing sent: blocked before it starts, the rule named
+            if meter is not None:
+                agent_runs.install(None)
+            return Execution(text=result_block("blocked", f"Not run: {far}", [], [perimeter.BLOCKER + far]), ok=True)
         isolated = bool(run.project.folder) and run.task.seq > 0 and not own.plan_mode
         manager, worktree, started = None, None, time.monotonic()
         try:
@@ -110,6 +118,10 @@ class AgentWorkers:
                 execution = await self._specialist(own, brief, run, worktree)
             if worktree is not None:
                 execution.changes, _ = await asyncio.to_thread(manager.collect_changes, worktree)
+                dropped = perimeter.dropped_writes(run.task, [change.path for change in execution.changes])
+                if dropped:                      # a role that only reads keeps no change
+                    execution.changes = []
+                    execution.evidence.append(Evidence("note", dropped))
                 if run.assignment.team_role == TESTER and execution.ok:      # outside the gate
                     execution.evidence += await self._tests(own, worktree)
         finally:

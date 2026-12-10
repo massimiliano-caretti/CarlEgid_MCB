@@ -56,6 +56,9 @@ def add_parser(commands) -> None:
     new.add_argument("--model", default="", help="the model of the project's chat (default: the engine's)")
     new.add_argument("--read-only", action="store_true", help="the roles only read: no worktree, no patch")
     new.add_argument("--tools", default="", help="the tools any worker may use, comma separated globs (ceiling)")
+    new.add_argument("--no-network", action="store_true", help="no worker may use the web tools")
+    new.add_argument("--local-only", action="store_true",
+                     help="nothing of the project is sent to a remote model (a remote project model blocks its tasks)")
     new.add_argument("--budget-seconds", type=int, default=0, metavar="N", help="shared budget: seconds of work")
     new.add_argument("--budget-tokens", type=int, default=0, metavar="N", help="shared budget: tokens")
     new.add_argument("--budget-attempts", type=int, default=0, metavar="N", help="shared budget: attempts")
@@ -230,6 +233,10 @@ def _new_body(args: argparse.Namespace) -> dict[str, Any]:
                                             "tools": [t.strip() for t in args.tools.split(",") if t.strip()]},
                             "budget": {"seconds": args.budget_seconds, "tokens": args.budget_tokens,
                                        "attempts": args.budget_attempts}}
+    if args.no_network:
+        body["permissions"]["network"] = "off"
+    if args.local_only:
+        body["permissions"]["remote_model"] = "off"
     if args.plan:
         body["plan"] = _read_plan(args.plan)
     return body

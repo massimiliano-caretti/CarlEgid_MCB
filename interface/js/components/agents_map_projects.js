@@ -262,15 +262,21 @@ export class ProjectsPanel {
     const folder = el("input.agp-input", { type: "text", placeholder: t("Code folder (optional, absolute path)"),
       "aria-label": t("Code folder") });
     const readOnly = el("input", { type: "checkbox" });
+    const offline = el("input", { type: "checkbox" });
+    const local = el("input", { type: "checkbox" });
+    const checked = (node) => Boolean(/** @type {any} */ (node).checked);
     const start = el("input", { type: "checkbox", checked: true });
     const value = (node) => String(/** @type {any} */ (node).value || "").trim();
     return el("form.agp-form", { onsubmit: (/** @type {any} */ event) => {
       event.preventDefault();
       if (!value(goal)) return;
       this.create({ goal: value(goal), folder: value(folder), run: Boolean(/** @type {any} */ (start).checked),
-        permissions: { mode: /** @type {any} */ (readOnly).checked ? "read_only" : "isolated" } });
+        permissions: { mode: checked(readOnly) ? "read_only" : "isolated",
+          ...(checked(offline) ? { network: "off" } : {}), ...(checked(local) ? { remote_model: "off" } : {}) } });
     } }, [goal, folder,
       el("label.agp-check", {}, [readOnly, el("span", { text: t("Read only: the roles only read") })]),
+      el("label.agp-check", {}, [offline, el("span", { text: t("No web tools for the workers") })]),
+      el("label.agp-check", {}, [local, el("span", { text: t("Nothing leaves this computer (no remote model)") })]),
       el("label.agp-check", {}, [start, el("span", { text: t("Start now") })]),
       el("button.agm-button.primary", { type: "submit", text: t("Create the project") })]);
   }

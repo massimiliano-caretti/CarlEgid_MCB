@@ -150,6 +150,10 @@ class ToolHooksMixin:
         (engine/agents/custom/slash_invocation.py): any other tool is refused ("" = allowed). It only narrows the
         toolbox: the permission of an allowed tool is asked as always.
         """
+        rules = getattr(self._ctx, "tool_rules", None)           # a project worker's layers (projects/perimeter.py)
+        for rule in rules if isinstance(rules, (list, tuple)) else ():
+            if rule.refuses(name):
+                return rule.refusal(name)
         allowed = getattr(self._ctx, "allowed_tools", None)
         if allowed is None or any(fnmatch.fnmatchcase(name, pattern) for pattern in allowed):
             return ""

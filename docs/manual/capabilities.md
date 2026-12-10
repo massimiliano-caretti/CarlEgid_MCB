@@ -129,6 +129,16 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   looked up by name in the agents of the @ menu; when it is absent the task uses the closest team role (explorer,
   implementer, tester, reviewer). The task's tools are only the ones the project allows (its permission ceiling);
   a read-only project refuses writing roles.
+- **Each worker inside its perimeter.** A worker's tools are the ones your chat allows (a /skill or command with
+  allowed-tools), the project's ceiling and its task's list allow AT ONCE; when they share none the worker has no
+  tool at all (its brief says "Tools allowed: none" and why), never every tool. A call outside them is refused
+  naming the rule that refused it. Writes: your chat's plan mode and a read-only project hold for every worker, and
+  a task whose role only reads (planner, explorer, reviewer...) keeps no change it made (dropped and named in its
+  evidence). Two more rules per project (`permissions.network` and `permissions.remote_model`, `--no-network` and
+  `--local-only` on `carlegid project new`, two boxes in the board's form): no web tools for the workers (shell
+  commands follow the sandbox's network rule, as always), and nothing of the project sent to a remote model: a task
+  whose model is remote is blocked before it starts (never replanned), and any later remote request of its run (a
+  cloud step) is refused by the remote gate, which names the rule.
 - **Hand-offs.** Each role starts from a brief (goal, snapshot, files, tools, budget, success criteria and, kept
   short, what the earlier tasks found) and answers with a result (status, changes, evidence, blockers). A task is
   done only with evidence; without it, it waits for you. The decisions that changed the plan (the plan itself, a

@@ -79,6 +79,9 @@ def test_new_sends_the_goal_plan_ceiling_and_budget(tmp_path):
     assert body["plan"] == [{"id": "fix", "title": "Fix it", "role": "implementer", "files": ["src/"]}]
     assert body["permissions"] == {"mode": "isolated", "tools": ["read_*", "run_tests"]}
     assert body["budget"]["tokens"] == 50000 and body["folder"] == str(tmp_path.resolve())
+    run(engine, "new", "Keep it here", "--no-network", "--local-only")
+    assert engine.calls[-1][2]["permissions"] == {"mode": "isolated", "tools": [], "network": "off",
+                                                  "remote_model": "off"}          # PC-8 A5: the two rules
 
 
 def test_show_renders_the_board_as_text_from_a_short_id():

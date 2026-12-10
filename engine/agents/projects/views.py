@@ -75,7 +75,9 @@ def project_view(store: ProjectStore, project: Project) -> dict[str, Any]:
     view.update({
         "snapshot": project.snapshot, "base": base.describe(project.integration["base"])
         if project.integration.get("base") else "", "permissions": {"mode": project.permissions.mode,
-                                                      "tools": project.permissions.tools},
+                                                      "tools": project.permissions.tools,
+                                                      "network": project.permissions.network,
+                                                      "remote_model": project.permissions.remote_model},
         "tasks": [task_view(task) for task in tasks], "integration": dict(project.integration),
         "decisions": [decision.to_dict() for decision in store.decisions(project.id, DECISIONS_SHOWN)],
         "proof": checks.recheck(project),

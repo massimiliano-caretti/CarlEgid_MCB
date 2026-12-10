@@ -51,6 +51,7 @@ class TaskBrief:
     local_changes: list[str] = field(default_factory=list)  # the folder's uncommitted files that commit includes
     files: list[str] = field(default_factory=list)          # paths, folders ("src/api/") or globs it may change
     tools: list[str] = field(default_factory=list)          # [] = the role's own tools, within the project's rights
+    perimeter: list[str] = field(default_factory=list)      # what else limits it: no tool at all, no web (perimeter.py)
     budget: Budget = field(default_factory=Budget)
     success: list[str] = field(default_factory=list)        # acceptance criteria, each checkable
     context: str = ""                          # what earlier tasks gave this one (their summaries), already short
@@ -66,6 +67,7 @@ class TaskBrief:
             lines.append("You may change only: " + ", ".join(self.files))
         if self.tools:
             lines.append("Tools allowed: " + ", ".join(self.tools))
+        lines += self.perimeter
         limits = [f"{self.budget.seconds} s" if self.budget.seconds else "",
                   f"{self.budget.tokens} tokens" if self.budget.tokens else "",
                   f"{self.budget.attempts} attempt(s)" if self.budget.attempts else ""]

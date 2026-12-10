@@ -77,11 +77,14 @@ class Permissions:
     """The ceiling every worker of the project inherits (never more: a task may only narrow it)."""
     mode: str = ISOLATED
     tools: list[str] = field(default_factory=list)          # globs; [] = the roles' own tools
+    network: str = "inherit"            # inherit | off (the web tools refused: perimeter.py)
+    remote_model: str = "inherit"       # inherit | off (nothing of the project sent to a remote model)
 
-    def narrow(self, wanted: list[str]) -> list[str]:
-        """A task's tools within the ceiling: its own ones the ceiling allows; none asked = the ceiling's."""
+    def narrow(self, wanted: list[str]) -> list[str] | None:
+        """A task's tools within the ceiling: its own ones the ceiling allows; none asked = the ceiling's; None = no
+        limit at all (the roles' own tools). [] = NO tool: the task's list and the ceiling share none."""
         if not self.tools:
-            return list(wanted)
+            return list(wanted) if wanted else None
         if not wanted:
             return list(self.tools)
         return [name for name in wanted if any(fnmatch.fnmatchcase(name, glob) for glob in self.tools)]
@@ -91,7 +94,9 @@ class Permissions:
         data = data if isinstance(data, dict) else {}
         mode = str(data.get("mode") or ISOLATED)
         tools = [str(tool).strip() for tool in data.get("tools") or [] if str(tool).strip()]
-        return cls(mode=mode if mode in MODES else ISOLATED, tools=tools[:60])
+        network, remote = (str(data.get(key) or "inherit") for key in ("network", "remote_model"))
+        return cls(mode=mode if mode in MODES else ISOLATED, tools=tools[:60],
+                   network="off" if network == "off" else "inherit", remote_model="off" if remote == "off" else "inherit")
 
 
 @dataclass
