@@ -21,9 +21,11 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.user_groups import UserGroup, UserGroupRemoved, UserGroups
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_access, get_services, require_owner
 from engine.core.service_views import ConversationStorage, ToolTurn
 from engine.security.auth import user_groups
+from engine.security.auth.access_policy import Access
+from engine.security.auth.admin_people import audit
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/groups", tags=["groups"], dependencies=[Depends(require_owner)])
@@ -68,23 +70,36 @@ def _shared_collections(services: ConversationStorage, names: dict) -> list[dict
 
 
 @router.post("", **typed(UserGroup))
-async def create_group(body: GroupBody, services: ConversationStorage = Depends(get_services)):
+async def create_group(body: GroupBody, access: Access = Depends(get_access),
+                       services: ConversationStorage = Depends(get_services)):
     try:
-        return await asyncio.to_thread(user_groups.create, services, body.name)
+        group = await asyncio.to_thread(user_groups.create, services, body.name)
     except user_groups.GroupProblem as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    await asyncio.to_thread(audit, services, access.user_id, "group_create", {"group": group["id"]}, group["name"])
+    return group
 
 
 @router.put("/{group_id}", **typed(UserGroup))
-async def change_group(group_id: str, body: GroupChange, services: ConversationStorage = Depends(get_services)):
+async def change_group(group_id: str, body: GroupChange, access: Access = Depends(get_access),
+                       services: ConversationStorage = Depends(get_services)):
     try:
-        return await asyncio.to_thread(user_groups.update, services, group_id, body.members, body.grants, body.name)
+        group = await asyncio.to_thread(user_groups.update, services, group_id, body.members, body.grants, body.name)
     except LookupError:
         raise HTTPException(status_code=404, detail="no such group") from None
     except user_groups.GroupProblem as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    changed = [name for name, value in (("name", body.name), ("members", body.members), ("grants", body.grants))
+               if value is not None]
+    await asyncio.to_thread(audit, services, access.user_id, "group_change", {"group": group_id, "changed": changed},
+                            f"{group['name']}: {', '.join(changed) or '-'}")      # PC-4.4: the admin's actions
+    return group
 
 
 @router.delete("/{group_id}", **typed(UserGroupRemoved))
-async def delete_group(group_id: str, services: ConversationStorage = Depends(get_services)):
-    return {"removed": await asyncio.to_thread(user_groups.delete, services, group_id)}
+async def delete_group(group_id: str, access: Access = Depends(get_access),
+                       services: ConversationStorage = Depends(get_services)):
+    removed = await asyncio.to_thread(user_groups.delete, services, group_id)
+    if removed:
+        await asyncio.to_thread(audit, services, access.user_id, "group_delete", {"group": group_id}, group_id)
+    return {"removed": removed}

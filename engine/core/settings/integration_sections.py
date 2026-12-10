@@ -176,6 +176,14 @@ class UsagePricesSection:
 
 
 @dataclass
+class QuotasSection:
+    """integrations.quotas (PC-4.4, engine/security/auth/quotas.py): the accounts' daily limits, off by default."""
+    enabled: bool = False                  # false = nobody is limited, whatever the admin panel lists
+    messages_per_day: int = 0              # every account without a limit of its own or of its groups (0 = none)
+    tokens_per_day: int = 0                # input + output tokens of its turns and agent runs (0 = none)
+
+
+@dataclass
 class LdapSection:
     """integrations.ldap (FEAT-20): sign-in with the company directory's password; the bind password never here."""
     enabled: bool = False
@@ -331,7 +339,8 @@ INTEGRATION_SECTIONS: dict[str, type] = {
     "discord": DiscordSection, "matrix": MatrixSection, "signal": SignalSection, "email": EmailChannelSection,
     "slack": SlackSection, "teams": TeamsSection, "linear": LinearSection,
     "forge": ForgeSection, "forge_watch": ForgeWatchSection, "webhooks": WebhooksSection, "triggers": TriggersSection,
-    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "oidc": OidcSection, "scim": ScimSection, "ldap": LdapSection,
+    "automation_git": AutomationGitSection, "usage_prices": UsagePricesSection, "quotas": QuotasSection,
+    "oidc": OidcSection, "scim": ScimSection, "ldap": LdapSection,
     "mcp_serve": McpServeSection, "mcp_bridge": McpBridgeSection, "mcp_web": McpWebSection,
     "package_catalog": PackageCatalogSection, "connectors": ConnectorsSection, "avatar_photo": AvatarPhotoSection,
     "huggingface": HuggingFaceSection,

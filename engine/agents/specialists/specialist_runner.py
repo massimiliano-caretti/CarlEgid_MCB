@@ -160,7 +160,10 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
     spent = budget_refusal(context, agent)       # a helper whose caller's step budget is spent: not one step more
     if spent:
         return SpecialistOutcome(agent, f"ERROR: {spent}", status=ERROR)
-    if agent == EXPLORER_LABEL:                  # read-only, isolated read tracker, capped conclusion
+    from engine.security.auth.quotas import turn_refusal
+    if over := turn_refusal(context.services, context.user_id, entry="agent"):      # PC-4.4: the daily quota
+        return SpecialistOutcome(agent, f"ERROR: {over}", status=ERROR)
+    if agent == EXPLORER_LABEL:                 # read-only, isolated read tracker, capped conclusion
         if isolation is not None:
             context = _context_with_root(context, isolation.project_root)
         result = await run_explorer(task, context)

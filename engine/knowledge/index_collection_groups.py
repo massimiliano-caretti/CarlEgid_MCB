@@ -123,6 +123,23 @@ class CollectionGroupsMixin:
                 JOIN user_groups ug ON ug.id = g.group_id WHERE g.collection_id IN ({marks})
                 GROUP BY g.collection_id""", tuple(collection_ids))}
 
+    def collections_overview(self, limit: int = 2000) -> list[dict[str, Any]]:
+        """Every collection, whoever owns it (the admin panel, PC-4.4): its owner account, its folders, its
+        per-account members and the groups it is shared with, with their access."""
+        groups: dict[str, list[dict[str, str]]] = {}
+        for row in self._db.query("""SELECT g.collection_id, g.group_id, g.access, ug.name
+                                     FROM knowledge_collection_groups g JOIN user_groups ug ON ug.id = g.group_id
+                                     ORDER BY ug.name COLLATE NOCASE"""):
+            groups.setdefault(row["collection_id"], []).append(
+                {"id": row["group_id"], "name": row["name"], "access": row["access"]})
+        rows = self._db.query(
+            """SELECT c.id, c.name, c.user_id, c.created_at,
+                      (SELECT COUNT(*) FROM knowledge_collection_members m WHERE m.collection_id = c.id)
+                          AS member_accounts,
+                      (SELECT COUNT(*) FROM knowledge_collection_sources s WHERE s.collection_id = c.id) AS folders
+               FROM knowledge_collections c ORDER BY c.name COLLATE NOCASE, c.id LIMIT ?""", (limit,))
+        return [{**dict(row), "groups": groups.get(row["id"], [])} for row in rows]
+
     # ------------------------------------------------------------------ #
     # The groups a collection is shared with (its owner and the administrator change them, through the routes)
     # ------------------------------------------------------------------ #

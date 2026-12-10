@@ -549,7 +549,7 @@ async def reproduce_route(conversation_id: str, run_id: str, body: ReproduceBody
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=msg("Run not found")) from exc
     except ChatAccessError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=exc.headers) from exc
     return result
 
 

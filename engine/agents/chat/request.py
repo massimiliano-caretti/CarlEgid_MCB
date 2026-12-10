@@ -163,7 +163,8 @@ def frozen_index(index: str, frozen: bool) -> str:
 class ChatAccessError(PermissionError):
     """The chat does not exist for this user, is already busy or the user has too many answers in progress."""
 
-    def __init__(self, message: str, status_code: int = 404):
+    def __init__(self, message: str, status_code: int = 404, headers: dict[str, str] | None = None):
         super().__init__(message)
         self.message = message         # msg() text: the API routes pass it on unchanged (detail=exc.message)
         self.status_code = status_code
+        self.headers = headers         # e.g. Retry-After of a quota's 429 (PC-4.4)

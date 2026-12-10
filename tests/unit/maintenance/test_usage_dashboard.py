@@ -40,7 +40,8 @@ def test_tokens_per_model_and_user_with_prices(tmp_path):
     assert models["qwen3.5:9b"]["prompt_tokens"] == 8000 and summary["totals"]["cost"] == 4.5
     users = {row["user_id"]: row for row in summary["per_user"]}
     assert users["u1"] == {"user_id": "u1", "name": "Anna B.", "turns": 2, "chats": 1, "prompt_tokens": 1_005_000,
-                           "output_tokens": 100_700, "cost": 4.5, "groups": []}
+                           "output_tokens": 100_700, "seconds": 4.0, "cost": 4.5, "top_model": "claude-sonnet",
+                           "groups": []}
     assert users[None]["cost"] is None and users[None]["turns"] == 1
     mine = stats.summary("u1", 30)
     assert mine["per_user"] == [] and mine["totals"]["cost"] is None              # no price set: no cost
@@ -154,7 +155,8 @@ def test_usage_per_group_and_the_group_filter(tmp_path):
     assert [group["name"] for group in summary["groups"]] == ["empty", "lab", "office"]
     groups = {row["name"]: row for row in summary["per_group"]}
     assert groups["lab"] == {"group_id": "g1", "name": "lab", "members": 2, "shared_members": 1, "active_accounts": 2,
-                             "chats": 2, "turns": 3, "prompt_tokens": 1_000_100, "output_tokens": 100_010, "cost": 4.5}
+                             "chats": 2, "turns": 3, "prompt_tokens": 1_000_100, "output_tokens": 100_010,
+                             "seconds": 6.0, "cost": 4.5}
     assert groups["office"]["turns"] == 3 and groups["office"]["chats"] == 2 and groups["office"]["cost"] == 1.5
     assert groups["office"]["shared_members"] == 1 and groups["office"]["prompt_tokens"] == 150
     assert groups["empty"]["members"] == 0 and groups["empty"]["turns"] == 0 and groups["empty"]["cost"] is None

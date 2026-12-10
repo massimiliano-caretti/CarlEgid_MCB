@@ -42,12 +42,14 @@ TOPBAR_IDS = ["sidebar-open", "chat-title", "model-selector", "agents-badge", "c
 MORE_IDS = ["open-user-actions", "open-documents", "open-gallery", "open-memory", "open-training",
             "open-model-arena", "open-metrics", "open-api-monitor", "open-data-builder", "open-media-studio",
             "open-media-audio",
-            "open-media-translate", "open-media-video", "open-model-hub", "open-cache-cleanup", "show-archived", "open-palette",
+            "open-media-translate", "open-media-video", "open-model-hub", "open-cache-cleanup", "open-admin", "show-archived",
+            "open-palette",
             "open-settings", "open-team-channels"]
 MORE_GROUPS = {"general": ["open-user-actions", "open-documents", "open-memory", "open-team-channels", "show-archived"],
                "media": ["open-gallery", "open-media-studio", "open-media-audio", "open-media-translate", "open-media-video"],
                "models": ["open-training", "open-data-builder", "open-model-arena", "open-model-hub"],
-               "system": ["open-metrics", "open-api-monitor", "open-cache-cleanup", "open-palette", "open-settings"]}
+               "system": ["open-metrics", "open-api-monitor", "open-cache-cleanup", "open-admin", "open-palette",
+                          "open-settings"]}
 
 
 class _Quiet(SimpleHTTPRequestHandler):

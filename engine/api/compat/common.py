@@ -334,7 +334,7 @@ def validate_turn(runner: "ChatRunner", turn: "ChatTurnRequest") -> None:
     try:
         runner.validate(turn)
     except ChatAccessError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=exc.headers) from exc
 
 
 async def agent_text_events(services: PermissionsSandbox, runner: "ChatRunner", turn: "ChatTurnRequest") -> AsyncIterator[str]:

@@ -1,4 +1,5 @@
 {
+  "GET /api/admin/audit.csv": "a file (the audit log of every account as a CSV download)",
   "GET /api/agents/{name}/export": "a file (the agent definition as a Markdown download)",
   "GET /api/api-monitor/stream": "Server-Sent Events (the API monitor's live log)",
   "GET /api/appearance/picture": "a file (the user's own wallpaper picture)",

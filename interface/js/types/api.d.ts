@@ -88,6 +88,82 @@ export type AddedFile = {
   [key: string]: any;
 };
 
+export type AdminAction = {
+  action: string;
+  actor?: string | null;
+  created_at: string;
+  summary?: string | null;
+  [key: string]: any;
+};
+
+export type AdminCollection = {
+  created_at?: string | null;
+  folders: number;
+  groups: Array<Record<string, any>>;
+  id: string;
+  member_accounts: number;
+  name: string;
+  owner: string;
+  user_id?: string | null;
+  [key: string]: any;
+};
+
+export type AdminCollections = {
+  available: boolean;
+  collections: Array<AdminCollection>;
+  [key: string]: any;
+};
+
+export type AdminGroupRef = {
+  id: string;
+  name: string;
+  [key: string]: any;
+};
+
+export type AdminOverview = {
+  active_today: number;
+  admins: number;
+  disabled: number;
+  groups: number;
+  people: number;
+  quota_hits_today: number;
+  quotas_enabled: boolean;
+  recent_actions: Array<AdminAction>;
+  [key: string]: any;
+};
+
+export type AdminPeople = {
+  people: Array<AdminPerson>;
+  you?: string | null;
+  [key: string]: any;
+};
+
+export type AdminPerson = {
+  created_at: string;
+  disabled: boolean;
+  groups: Array<AdminGroupRef>;
+  id: string;
+  last_active?: string | null;
+  last_sign_in?: string | null;
+  name: string;
+  owner: boolean;
+  role: string;
+  source: string;
+  sources: Array<string>;
+  two_step: boolean;
+  username: string;
+  [key: string]: any;
+};
+
+export type AdminQuotas = {
+  accounts: Array<QuotaAccount>;
+  groups: Array<QuotaGroup>;
+  resets_in_s: number;
+  rows: Array<QuotaRow>;
+  settings: QuotaSettings;
+  [key: string]: any;
+};
+
 /** One agent of the map: its summary, prompt, steps (thinking, tool calls with input / output) and result. */
 export type AgentDetail = {
   agent: Record<string, any>;
@@ -670,12 +746,39 @@ export type AudioRequest = {
   [key: string]: any;
 };
 
+export type AuditChoices = {
+  actions: Array<Record<string, any>>;
+  people: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 /** A row of the action log (engine/storage/schema.py audit_log; outcome ok | error | denied). */
 export type AuditEntry = {
   created_at: string;
   id: string;
   outcome: string;
   tool: string;
+  [key: string]: any;
+};
+
+export type AuditPage = {
+  rows: Array<AuditRow>;
+  total: number;
+  [key: string]: any;
+};
+
+export type AuditRow = {
+  action: string;
+  agent?: string | null;
+  arguments?: string | null;
+  conversation_id?: string | null;
+  created_at: string;
+  decided_by?: string | null;
+  id: string;
+  outcome: string;
+  person: string;
+  summary?: string | null;
+  user_id?: string | null;
   [key: string]: any;
 };
 
@@ -4278,6 +4381,12 @@ export type PermissionState = {
   [key: string]: any;
 };
 
+export type PersonChange = {
+  disabled?: boolean | null;
+  role?: string | null;
+  [key: string]: any;
+};
+
 /** A voice persona (engine/assistant/style/personas.py Persona.to_dict): a voice and style preset. */
 export type Persona = {
   avatar: Record<string, any>;
@@ -4723,6 +4832,69 @@ export type QuietState = {
   on: boolean;
   since?: number | null;
   until?: number | null;
+  [key: string]: any;
+};
+
+export type QuotaAccount = {
+  admin: boolean;
+  disabled: boolean;
+  groups: Array<string>;
+  id: string;
+  limits: Record<string, any>;
+  name: string;
+  used: Record<string, any>;
+  [key: string]: any;
+};
+
+export type QuotaBody = {
+  messages_per_day?: number | null;
+  tokens_per_day?: number | null;
+  [key: string]: any;
+};
+
+export type QuotaGroup = {
+  id: string;
+  members: number;
+  name: string;
+  [key: string]: any;
+};
+
+export type QuotaRemoved = {
+  removed: boolean;
+  [key: string]: any;
+};
+
+export type QuotaRow = {
+  messages_per_day?: number | null;
+  removed?: boolean;
+  scope: string;
+  target_id: string;
+  tokens_per_day?: number | null;
+  updated_at?: string | null;
+  [key: string]: any;
+};
+
+export type QuotaSettings = {
+  enabled: boolean;
+  messages_per_day: number;
+  tokens_per_day: number;
+  [key: string]: any;
+};
+
+export type QuotaSettingsBody = {
+  enabled: boolean;
+  messages_per_day?: number;
+  tokens_per_day?: number;
+  [key: string]: any;
+};
+
+/** GET /api/quotas/mine: the asking account's own quota today. */
+export type QuotaStatus = {
+  enabled: boolean;
+  limited: boolean;
+  limits: Record<string, any>;
+  resets_in_s: number;
+  used: Record<string, any>;
   [key: string]: any;
 };
 

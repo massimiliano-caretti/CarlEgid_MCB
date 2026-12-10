@@ -157,7 +157,7 @@ async def ask(body: AskBody, paired: ExtensionAccess = Depends(extension_access)
         try:
             runner.validate(turn)                     # limits of the network users, before creating the chat
         except ChatAccessError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+            raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=exc.headers) from exc
         conversation = services.conversations.create_conversation(model=model, user_id=access.user_id)
     turn.conversation_id = conversation["id"]
 
@@ -179,7 +179,7 @@ async def ask(body: AskBody, paired: ExtensionAccess = Depends(extension_access)
     try:
         runner.validate(turn)
     except ChatAccessError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=exc.headers) from exc
     if request.page_text:
         remember_page(services, access.user_id, request)
     return StreamingResponse(runner.stream_turn(turn), media_type="text/event-stream",

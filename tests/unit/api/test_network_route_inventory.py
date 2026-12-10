@@ -364,6 +364,8 @@ NETWORK_REACHABLE = {
         "POST /api/knowledge/query-test",
         "GET /api/knowledge/status",
     },
+    # PC-4.4: the asking account's OWN quota today (limits and use of nobody else): tests/unit/api/test_admin_routes.py
+    "routes.system.quotas": {"GET /api/quotas/mine"},
     # PC-4.3: the groups a collection is shared with (its owner or the administrator, else 404) and a writer's folders
     # and update (its owner or a group that may write it, else 404): tests/unit/api/test_collection_groups_routes.py
     "routes.knowledge.collection_groups": {

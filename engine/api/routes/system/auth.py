@@ -361,12 +361,18 @@ async def list_users(_: Access = Depends(require_owner), services: ConversationS
 
 
 @router.post("/users", **typed(Account))
-async def create_user(body: NewUserBody, _: Access = Depends(require_owner), services: ConversationStorage = Depends(get_services)):
+async def create_user(body: NewUserBody, access: Access = Depends(require_owner),
+                      services: ConversationStorage = Depends(get_services)):
     """The owner creates an account (useful when registration from the network is disabled)."""
+    from engine.security.auth.admin_people import audit
+
     try:
-        return services.users.register(body.username, body.password, body.display_name, role=body.role)
+        user = services.users.register(body.username, body.password, body.display_name, role=body.role)
     except AuthError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+    audit(services, access.user_id, "account_create", {"user": user["id"], "role": user["role"]},
+          f"{user['username']} ({user['role']})")                     # PC-4.4: the admin's actions
+    return user
 
 
 def _existing_user(services: ConversationStorage, user_id: str) -> dict:
@@ -384,7 +390,13 @@ async def update_user(user_id: str, body: UserUpdateBody, access: Access = Depen
         if body.role and body.role != user["role"]:
             if user["id"] == access.user_id and not access.local:
                 raise AuthError(msg("You cannot remove your own administrator role from the network"))
+            if user["role"] == ROLE_ADMIN and services.users.admin_count() <= 1:     # PC-4.4: one stays
+                raise AuthError(msg("At least one administrator must remain"))
+            before = user["role"]
             user = services.users.set_role(user_id, body.role)
+            from engine.security.auth.admin_people import audit
+            audit(services, access.user_id, "role", {"user": user_id, "from": before, "to": body.role},
+                  f"{user['username']}: {before} -> {body.role}")
         if body.new_password:
             services.users.reset_password(user_id, body.new_password)
     except AuthError as exc:
@@ -398,5 +410,9 @@ async def delete_user(user_id: str, access: Access = Depends(require_owner), ser
     user = _existing_user(services, user_id)
     if user["id"] == access.user_id:
         raise HTTPException(status_code=400, detail=msg("You cannot delete your own account from here"))
+    if user["role"] == ROLE_ADMIN and services.users.admin_count() <= 1:            # PC-4.4: one always stays
+        raise HTTPException(status_code=400, detail=msg("At least one administrator must remain"))
     await delete_account_and_data(services, runner, user_id)
+    from engine.security.auth.admin_people import audit
+    audit(services, access.user_id, "account_delete", {"user": user_id}, user["username"])   # PC-4.4
     return {"deleted": True}

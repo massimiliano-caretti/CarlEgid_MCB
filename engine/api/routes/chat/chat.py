@@ -168,7 +168,7 @@ async def chat(body: ChatBody, access: Access = Depends(get_access), runner: Cha
     try:
         runner.validate(request)
     except ChatAccessError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=exc.headers) from exc
     return StreamingResponse(runner.stream_turn(request), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 

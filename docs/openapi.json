@@ -343,6 +343,367 @@
     "title": "AddedFile",
     "type": "object"
    },
+   "AdminAction": {
+    "additionalProperties": true,
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "actor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actor"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     }
+    },
+    "required": [
+     "created_at",
+     "action"
+    ],
+    "title": "AdminAction",
+    "type": "object"
+   },
+   "AdminCollection": {
+    "additionalProperties": true,
+    "properties": {
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     },
+     "folders": {
+      "title": "Folders",
+      "type": "integer"
+     },
+     "groups": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "member_accounts": {
+      "title": "Member Accounts",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "owner": {
+      "title": "Owner",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "owner",
+     "member_accounts",
+     "folders",
+     "groups"
+    ],
+    "title": "AdminCollection",
+    "type": "object"
+   },
+   "AdminCollections": {
+    "additionalProperties": true,
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "collections": {
+      "items": {
+       "$ref": "#/components/schemas/AdminCollection"
+      },
+      "title": "Collections",
+      "type": "array"
+     }
+    },
+    "required": [
+     "collections",
+     "available"
+    ],
+    "title": "AdminCollections",
+    "type": "object"
+   },
+   "AdminGroupRef": {
+    "additionalProperties": true,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "AdminGroupRef",
+    "type": "object"
+   },
+   "AdminOverview": {
+    "additionalProperties": true,
+    "properties": {
+     "active_today": {
+      "title": "Active Today",
+      "type": "integer"
+     },
+     "admins": {
+      "title": "Admins",
+      "type": "integer"
+     },
+     "disabled": {
+      "title": "Disabled",
+      "type": "integer"
+     },
+     "groups": {
+      "title": "Groups",
+      "type": "integer"
+     },
+     "people": {
+      "title": "People",
+      "type": "integer"
+     },
+     "quota_hits_today": {
+      "title": "Quota Hits Today",
+      "type": "integer"
+     },
+     "quotas_enabled": {
+      "title": "Quotas Enabled",
+      "type": "boolean"
+     },
+     "recent_actions": {
+      "items": {
+       "$ref": "#/components/schemas/AdminAction"
+      },
+      "title": "Recent Actions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "people",
+     "disabled",
+     "admins",
+     "active_today",
+     "groups",
+     "quota_hits_today",
+     "quotas_enabled",
+     "recent_actions"
+    ],
+    "title": "AdminOverview",
+    "type": "object"
+   },
+   "AdminPeople": {
+    "additionalProperties": true,
+    "properties": {
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/AdminPerson"
+      },
+      "title": "People",
+      "type": "array"
+     },
+     "you": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "You"
+     }
+    },
+    "required": [
+     "people"
+    ],
+    "title": "AdminPeople",
+    "type": "object"
+   },
+   "AdminPerson": {
+    "additionalProperties": true,
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/AdminGroupRef"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_active": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Active"
+     },
+     "last_sign_in": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sign In"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "owner": {
+      "title": "Owner",
+      "type": "boolean"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "sources": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "two_step": {
+      "title": "Two Step",
+      "type": "boolean"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "name",
+     "role",
+     "disabled",
+     "created_at",
+     "two_step",
+     "groups",
+     "sources",
+     "source",
+     "owner"
+    ],
+    "title": "AdminPerson",
+    "type": "object"
+   },
+   "AdminQuotas": {
+    "additionalProperties": true,
+    "properties": {
+     "accounts": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaAccount"
+      },
+      "title": "Accounts",
+      "type": "array"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "resets_in_s": {
+      "title": "Resets In S",
+      "type": "integer"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "settings": {
+      "$ref": "#/components/schemas/QuotaSettings"
+     }
+    },
+    "required": [
+     "settings",
+     "rows",
+     "accounts",
+     "groups",
+     "resets_in_s"
+    ],
+    "title": "AdminQuotas",
+    "type": "object"
+   },
    "AgentDetail": {
     "additionalProperties": true,
     "description": "One agent of the map: its summary, prompt, steps (thinking, tool calls with input / output) and result.",
@@ -2678,6 +3039,33 @@
     "title": "AudioRequest",
     "type": "object"
    },
+   "AuditChoices": {
+    "additionalProperties": true,
+    "properties": {
+     "actions": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
+     "people": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "People",
+      "type": "array"
+     }
+    },
+    "required": [
+     "actions",
+     "people"
+    ],
+    "title": "AuditChoices",
+    "type": "object"
+   },
    "AuditEntry": {
     "additionalProperties": true,
     "description": "A row of the action log (engine/storage/schema.py audit_log; outcome ok | error | denied).",
@@ -2706,6 +3094,128 @@
      "outcome"
     ],
     "title": "AuditEntry",
+    "type": "object"
+   },
+   "AuditPage": {
+    "additionalProperties": true,
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/AuditRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rows",
+     "total"
+    ],
+    "title": "AuditPage",
+    "type": "object"
+   },
+   "AuditRow": {
+    "additionalProperties": true,
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "agent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Agent"
+     },
+     "arguments": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Arguments"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "decided_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided By"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "outcome": {
+      "title": "Outcome",
+      "type": "string"
+     },
+     "person": {
+      "title": "Person",
+      "type": "string"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "person",
+     "action",
+     "outcome"
+    ],
+    "title": "AuditRow",
     "type": "object"
    },
    "Automation": {
@@ -18308,6 +18818,34 @@
     "title": "PermissionState",
     "type": "object"
    },
+   "PersonChange": {
+    "properties": {
+     "disabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     }
+    },
+    "title": "PersonChange",
+    "type": "object"
+   },
    "Persona": {
     "additionalProperties": true,
     "description": "A voice persona (engine/assistant/style/personas.py Persona.to_dict): a voice and style preset.",
@@ -20250,6 +20788,266 @@
      "deferred"
     ],
     "title": "QuietState",
+    "type": "object"
+   },
+   "QuotaAccount": {
+    "additionalProperties": true,
+    "properties": {
+     "admin": {
+      "title": "Admin",
+      "type": "boolean"
+     },
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     },
+     "groups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "limits": {
+      "additionalProperties": true,
+      "title": "Limits",
+      "type": "object"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "used": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Used",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "admin",
+     "disabled",
+     "groups",
+     "limits",
+     "used"
+    ],
+    "title": "QuotaAccount",
+    "type": "object"
+   },
+   "QuotaBody": {
+    "properties": {
+     "messages_per_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Messages Per Day"
+     },
+     "tokens_per_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tokens Per Day"
+     }
+    },
+    "title": "QuotaBody",
+    "type": "object"
+   },
+   "QuotaGroup": {
+    "additionalProperties": true,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "members": {
+      "title": "Members",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "members"
+    ],
+    "title": "QuotaGroup",
+    "type": "object"
+   },
+   "QuotaRemoved": {
+    "additionalProperties": true,
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "QuotaRemoved",
+    "type": "object"
+   },
+   "QuotaRow": {
+    "additionalProperties": true,
+    "properties": {
+     "messages_per_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Messages Per Day"
+     },
+     "removed": {
+      "default": false,
+      "title": "Removed",
+      "type": "boolean"
+     },
+     "scope": {
+      "title": "Scope",
+      "type": "string"
+     },
+     "target_id": {
+      "title": "Target Id",
+      "type": "string"
+     },
+     "tokens_per_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tokens Per Day"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "required": [
+     "scope",
+     "target_id"
+    ],
+    "title": "QuotaRow",
+    "type": "object"
+   },
+   "QuotaSettings": {
+    "additionalProperties": true,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "messages_per_day": {
+      "title": "Messages Per Day",
+      "type": "integer"
+     },
+     "tokens_per_day": {
+      "title": "Tokens Per Day",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled",
+     "messages_per_day",
+     "tokens_per_day"
+    ],
+    "title": "QuotaSettings",
+    "type": "object"
+   },
+   "QuotaSettingsBody": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "messages_per_day": {
+      "default": 0,
+      "title": "Messages Per Day",
+      "type": "integer"
+     },
+     "tokens_per_day": {
+      "default": 0,
+      "title": "Tokens Per Day",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "QuotaSettingsBody",
+    "type": "object"
+   },
+   "QuotaStatus": {
+    "additionalProperties": true,
+    "description": "GET /api/quotas/mine: the asking account's own quota today.",
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "limited": {
+      "title": "Limited",
+      "type": "boolean"
+     },
+     "limits": {
+      "additionalProperties": true,
+      "title": "Limits",
+      "type": "object"
+     },
+     "resets_in_s": {
+      "title": "Resets In S",
+      "type": "integer"
+     },
+     "used": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Used",
+      "type": "object"
+     }
+    },
+    "required": [
+     "enabled",
+     "limited",
+     "limits",
+     "used",
+     "resets_in_s"
+    ],
+    "title": "QuotaStatus",
     "type": "object"
    },
    "ReadBody": {
@@ -31144,6 +31942,599 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/admin/audit": {
+   "get": {
+    "operationId": "audit_api_admin_audit_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "person",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Person",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "action",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Action",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "outcome",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Outcome",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "text",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Text",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Since",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Until",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Audit",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/audit.csv": {
+   "get": {
+    "operationId": "audit_csv_api_admin_audit_csv_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "person",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Person",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "action",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Action",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "outcome",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Outcome",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "text",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Text",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Since",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Until",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Audit Csv",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/audit/choices": {
+   "get": {
+    "operationId": "audit_choices_api_admin_audit_choices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditChoices"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Audit Choices",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/collections": {
+   "get": {
+    "operationId": "collections_api_admin_collections_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminCollections"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Collections",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/overview": {
+   "get": {
+    "operationId": "overview_api_admin_overview_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminOverview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Overview",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/people": {
+   "get": {
+    "operationId": "people_api_admin_people_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminPeople"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "People",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/people/{user_id}": {
+   "patch": {
+    "operationId": "change_person_api_admin_people__user_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PersonChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminPerson"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Change Person",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/quotas": {
+   "get": {
+    "operationId": "quota_view_api_admin_quotas_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdminQuotas"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Quota View",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/quotas/settings": {
+   "put": {
+    "description": "The switch and the defaults into config/settings.local.yaml (the old file kept in data/settings_backups);\nthey apply at once.",
+    "operationId": "quota_settings_api_admin_quotas_settings_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuotaSettingsBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuotaSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Quota Settings",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/admin/quotas/{scope}/{target_id}": {
+   "delete": {
+    "operationId": "remove_quota_api_admin_quotas__scope___target_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scope",
+      "required": true,
+      "schema": {
+       "title": "Scope",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "target_id",
+      "required": true,
+      "schema": {
+       "title": "Target Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuotaRemoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Remove Quota",
+    "tags": [
+     "admin"
+    ]
+   },
+   "put": {
+    "operationId": "set_quota_api_admin_quotas__scope___target_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scope",
+      "required": true,
+      "schema": {
+       "title": "Scope",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "target_id",
+      "required": true,
+      "schema": {
+       "title": "Target Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuotaBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuotaRow"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Quota",
+    "tags": [
+     "admin"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/agent-sessions": {
    "get": {
     "operationId": "agent_sessions_api_agent_sessions_get",
@@ -60326,6 +61717,38 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/quotas/mine": {
+   "get": {
+    "description": "The asking account's own limits and today's use (the owner, and everyone with the switch off: no limit).",
+    "operationId": "my_quota_api_quotas_mine_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuotaStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "My Quota",
+    "tags": [
+     "admin"
+    ]
+   }
   },
   "/api/ready": {
    "get": {

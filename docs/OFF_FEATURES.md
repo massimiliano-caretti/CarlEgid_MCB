@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**190 settings are off by default**: 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
+**191 settings are off by default**: 109 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -370,6 +370,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.forge_watch.review_drafts` | `false` | also review draft PRs the result is a DRAFT in CarlEgid: it is posted as PR comments only when you click Post | not evaluated yet |  |  |
 | `integrations.webhooks.enabled` | `false` | false = nothing is ever sent; endpoints are added in Settings > Integrations | not evaluated yet |  |  |
 | `integrations.automation_git.enabled` | `false` | false = nothing written; the switch is in an automation's History | not evaluated yet |  |  |
+| `integrations.quotas.enabled` | `false` | false = nobody is limited, whatever the admin panel lists | not evaluated yet |  |  |
 | `integrations.oidc.enabled` | `false` | false = only CarlEgid's own accounts; true + issuer + client_id = the SSO button | not evaluated yet |  |  |
 | `integrations.oidc.create_accounts` | `false` | true: a verified e-mail of allowed_domains gets an ordinary account | not evaluated yet |  |  |
 | `integrations.oidc.group_map_all` | `false` | true: an unmapped value means the CarlEgid group of that name (created) | not evaluated yet |  |  |

@@ -128,6 +128,7 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     "automation_git": {"enabled": False, "folder": "", "remote": ""},
     # FEAT-21: the owner's prices for the usage dashboard's estimated costs ({pattern: [USD/M input, USD/M output]})
     "usage_prices": {"models": {}},
+    "quotas": {"enabled": False, "messages_per_day": 0, "tokens_per_day": 0},   # PC-4.4 (security/auth/quotas.py)
     # FEAT-20: sign-in with an OpenID Connect provider (engine/security/auth/oidc.py): off
     # FEAT-20: SCIM 2.0 provisioning by the identity provider (engine/security/auth/scim.py): off
     "scim": {"enabled": False, "token_env_var": "CARLEGID_SCIM_TOKEN"},

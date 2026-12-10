@@ -278,6 +278,52 @@ integrations:
 
 Code: `engine/security/auth/` (`oidc.py`, `ldap_auth.py`, `scim.py`, `sso_groups.py`, `sso_settings.py`).
 
+## The admin panel
+
+Everything about the people who use this CarlEgid, in one place: More > System > **Admin panel**, the button at the
+top of Settings > Users and network, or the address `#/admin` (`#/admin/quotas`, `#/admin/audit`...). Only the owner
+and the administrators open it.
+
+- **The cards on top**: how many people (and how many disabled or administrators), who was active today, the groups,
+  the quota refusals of today and the last changes made by an administrator. A click opens the tab behind each.
+- **People**: every account with its role, its groups, how it signs in (its own password, the company sign-in, the
+  directory, provisioned by SCIM), its last sign-in and activity. Change a role or disable an account (it is signed
+  out at once; nothing of it is deleted). The owner's own account keeps its role and is never disabled, nobody
+  changes their own role or disables themselves here, and the last administrator always stays. A company sign-in
+  never makes anyone an administrator.
+- **Groups**: the same editor as Settings > Users and network > Groups (members, and the models, tools and shared
+  collections each group may use).
+- **Quotas**: daily limits of messages and tokens, per person and per group, and a default for everyone. See below.
+- **Collections**: every document collection on this computer, whoever owns it, with its folders, the people and
+  groups it is shared with and their access; "Shared with groups..." opens the collection's own sharing editor.
+- **Usage**: over today, 7, 30, 90 days or a year, and for one group if you choose: messages, chats, tokens, the time
+  the answers took and the model each person used most, per person, per group and per model (the same figures as
+  More > Statistics). The GPU's own time is not recorded apart.
+- **Audit log**: what every account did (the tools, the sign-ins with an invite code, the quota refusals, every
+  administrator change), filtered by person, action, outcome, words and dates; each row opens to its details;
+  "Export CSV" downloads the same filter (at most 50,000 rows). Each person still sees their own actions in Activity.
+
+**Quotas.** Off by default: with the switch off nobody is limited, whatever the panel lists, so a CarlEgid used by its
+owner alone changes nothing. Turn them on in the Quotas tab (it writes `config/settings.local.yaml`):
+
+```yaml
+integrations:
+  quotas:
+    enabled: false          # true = the limits apply from the next message
+    messages_per_day: 0     # everyone without a limit of their own or of a group (0 = none)
+    tokens_per_day: 0       # tokens read and written by the chats and by the agents they start (0 = none)
+```
+
+For each kind the person's own limit wins; else the most generous limit among their groups; else the default. The
+owner and every administrator are never limited. The day starts at midnight on this computer. A chat turn over the
+limit is refused before it starts with a message that says when the quota starts again (the API answers `429` with
+`Retry-After`), and so is an agent the chat would start; every refusal is a `quota:refused` line of the audit log (at
+most one a minute per person). A turn counts when it ends, so a person may start one or two more just under the limit.
+Each person reads their own quota at `GET /api/quotas/mine`.
+
+Code: `engine/api/routes/system/admin.py`, `engine/security/auth/admin_people.py`, `engine/security/auth/quotas.py`,
+`engine/maintenance/audit_query.py`; the page `interface/js/components/admin_panel.js`.
+
 ## Updates
 
 Settings > Updates (or `carlegid update [--check] [--yes]`) brings the installed copy to the latest version of the

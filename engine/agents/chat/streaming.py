@@ -50,6 +50,10 @@ class TurnStreamingMixin:
             if running >= limit:
                 raise ChatAccessError(msg("You already have {count} answers in progress: wait for them to finish",
                                           count=running), status_code=429)
+        from engine.security.auth.quotas import seconds_to_reset, turn_refusal
+        refused = turn_refusal(self._services, request.user_id)      # PC-4.4: the account's daily quota (off: free)
+        if refused:
+            raise ChatAccessError(refused, status_code=429, headers={"Retry-After": str(seconds_to_reset())})
 
     async def stream_turn(self, request: ChatTurnRequest, detach_on_disconnect: bool = True) -> AsyncIterator[str]:
         """

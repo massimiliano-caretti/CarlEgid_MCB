@@ -17,8 +17,18 @@ def project_never_leaves(connection: sqlite3.Connection) -> None:
     add_columns(connection, {"projects": [("never_leaves", "INTEGER NOT NULL DEFAULT 0")]})
 
 
+def account_quotas(connection: sqlite3.Connection) -> None:
+    """Version 36 (PC-4.4): account_quotas, the administrator's daily limits of an account or a group (scope "user" |
+    "group", NULL = no limit of that kind; engine/security/auth/quotas.py). A new table only: a previous version reads
+    everything as before and limits nobody."""
+    connection.execute("CREATE TABLE IF NOT EXISTS account_quotas (scope TEXT NOT NULL, target_id TEXT NOT NULL, "
+                       "messages_per_day INTEGER, tokens_per_day INTEGER, updated_at TEXT NOT NULL, "
+                       "PRIMARY KEY (scope, target_id))")
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
+    Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
 )
 
-__all__ = ["MORE_STEPS", "project_never_leaves"]
+__all__ = ["MORE_STEPS", "account_quotas", "project_never_leaves"]

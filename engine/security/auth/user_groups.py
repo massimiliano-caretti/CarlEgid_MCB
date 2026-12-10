@@ -85,6 +85,12 @@ def allowed(services: ConversationStorage, user_id: str | None, kind: str) -> fr
     return limits.get(kind)
 
 
+def version() -> int:
+    """The groups' change counter: a cache built on the memberships (quotas.py) is read again when it moves."""
+    with _lock:
+        return _version[0]
+
+
 def account_changed() -> None:
     """A role or an account changed (the cache keeps who is the owner): read again at the next check."""
     _changed()
@@ -195,6 +201,8 @@ def delete(services: ConversationStorage, group_id: str) -> bool:
         if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_collection_groups'"
                         ).fetchone():                    # PC-4.3: the collections shared with it
             conn.execute("DELETE FROM knowledge_collection_groups WHERE group_id = ?", (group_id,))
+        from engine.security.auth.quotas import forget
+        forget(conn, "group", group_id)                  # PC-4.4: its daily quota
         gone = conn.execute("DELETE FROM user_groups WHERE id = ?", (group_id,)).rowcount
     _changed()
     return bool(gone)
@@ -219,9 +227,11 @@ def forget_user(services: ConversationStorage, user_id: str) -> None:
     """An account deleted: out of every group (account_cleanup)."""
     with services.database.transaction() as conn:
         conn.execute("DELETE FROM user_group_members WHERE user_id = ?", (user_id,))
+        from engine.security.auth.quotas import forget
+        forget(conn, "user", user_id)                    # PC-4.4: its daily quota
     _changed()
 
 
 __all__ = ["ALWAYS_TOOLS", "ALWAYS_TOOL_GROUPS", "GroupProblem", "KINDS", "account_changed", "allowed",
            "change_membership", "collection_allowed", "collection_gate", "create", "delete", "forget_user", "listing",
-           "model_gate", "tool_refusal", "update"]
+           "model_gate", "tool_refusal", "update", "version"]

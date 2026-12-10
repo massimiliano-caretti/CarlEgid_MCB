@@ -440,6 +440,12 @@ export function startCacheCleanupEntry(sidebar) {
     load: (client, options) => import("./cache_cleanup_page.js").then((m) => m.openCacheCleanupPage(client, options)) });
 }
 
+/** More > System > Admin panel (PC-4.4): admin_panel.js at the first click (or #/admin, #/admin/<tab>); owner only. */
+export function startAdminEntry(sidebar) {
+  startPageEntry(sidebar, { id: "open-admin", hash: "#/admin", owns: /^#\/admin(\/[a-z]+)?\/?$/,
+    load: (client, options) => import("./admin_panel.js").then((m) => m.openAdminPanel(client, options)) });
+}
+
 /** Everything above, once (sidebar.js). */
 export function startAppShell(sidebar) {
   startSidebarToggle();
@@ -458,4 +464,5 @@ export function startAppShell(sidebar) {
   startMediaStudioEntry(sidebar);
   startModelHubEntry(sidebar);
   startCacheCleanupEntry(sidebar);
+  startAdminEntry(sidebar);
 }

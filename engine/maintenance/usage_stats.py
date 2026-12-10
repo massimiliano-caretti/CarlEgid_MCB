@@ -117,7 +117,7 @@ def group_rows(groups: list[dict[str, Any]], members: list[tuple[str, Any]],
         memberships[user] = memberships.get(user, 0) + 1
     rows = {group["id"]: {"group_id": group["id"], "name": group["name"], "members": 0, "shared_members": 0,
                           "active_accounts": 0, "chats": 0, "turns": 0, "prompt_tokens": 0, "output_tokens": 0,
-                          "cost": None} for group in groups}
+                          "seconds": 0, "cost": None} for group in groups}
     for group_id, user in members:
         row = rows.get(group_id)
         if row is None:
@@ -130,6 +130,7 @@ def group_rows(groups: list[dict[str, Any]], members: list[tuple[str, Any]],
         row["active_accounts"] += 1
         for key in ("chats", "turns", "prompt_tokens", "output_tokens"):
             row[key] += used[key] or 0
+        row["seconds"] = round(row["seconds"] + (used.get("seconds") or 0), 1)
         if used["cost"] is not None:
             row["cost"] = round((row["cost"] or 0) + used["cost"], 4)
     return list(rows.values())[:MAX_GROUPS]
@@ -215,7 +216,8 @@ class UsageStats:
         if all_users:                                   # one row per account and model, folded into one per account
             rows = self._db.query(
                 f"""SELECT t.user_id, COALESCE(u.display_name, u.username, '') AS name, t.model, COUNT(*) AS turns,
-                          SUM(t.prompt_tokens) AS prompt_tokens, SUM(t.output_tokens) AS output_tokens
+                          SUM(t.prompt_tokens) AS prompt_tokens, SUM(t.output_tokens) AS output_tokens,
+                          ROUND(SUM(t.seconds), 1) AS seconds
                    FROM turn_stats t LEFT JOIN users u ON u.id = t.user_id
                    WHERE t.started_at >= ?{who.replace(" user_id ", " t.user_id ", 1)} GROUP BY t.user_id, t.model""",
                 params)
@@ -236,14 +238,20 @@ class UsageStats:
                 priced([row], prices)
                 user = folded.setdefault(row["user_id"], {"user_id": row["user_id"], "name": row["name"], "turns": 0,
                                                           "chats": chats.get(row["user_id"], 0),
-                                                          "prompt_tokens": 0, "output_tokens": 0,
-                                                          "cost": None,
+                                                          "prompt_tokens": 0, "output_tokens": 0, "seconds": 0,
+                                                          "cost": None, "top_model": None,
                                                           "groups": sorted(member_of.get(row["user_id"], []),
                                                                            key=str.lower)})
-                for key in ("turns", "prompt_tokens", "output_tokens"):
+                top = (row["turns"] or 0, row["output_tokens"] or 0)           # PC-4.4: the model it used most
+                if user.get("_top") is None or top > user["_top"]:
+                    user["top_model"], user["_top"] = row["model"], top
+                for key in ("turns", "prompt_tokens", "output_tokens", "seconds"):
                     user[key] += row[key] or 0
                 if row["cost"] is not None:
                     user["cost"] = round((user["cost"] or 0) + row["cost"], 4)
+            for user in folded.values():
+                user.pop("_top", None)
+                user["seconds"] = round(user["seconds"], 1)
             users = sorted(folded.values(), key=lambda item: -item["turns"])[:MAX_USERS]
             per_group = group_rows([group for group in groups if group_id is None or group["id"] == group_id],
                                    members, folded)
