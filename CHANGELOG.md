@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0666 - 2026-12-10
+- More tests: ten little-tested modules now have their own tests; the whole code measured is 89.7 % covered
+  (88.9 % before) and docs/MAINTAINABILITY.md is updated. Six long files that run in a separate process are kept
+  whole, each with the reason written down.
+
 ## G:001.0665 - 2026-12-10
 - The user manual now says what each feature does; a figure about speed or quality appears only with a link to
   docs/CLAIMS.md, and a test checks it as it already did for the README.
