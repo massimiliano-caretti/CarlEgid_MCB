@@ -37,9 +37,9 @@ and which wait, and why; click any step (or use the arrow keys) to look at it ag
    the problems in plain words, each with its fix: not a training folder yet, rows that cannot be used (with the
    reason), exact duplicates, validation rows also found in training, no validation split, too few examples, plain
    text instead of conversations, examples longer than 2,048 tokens. **Prepare it for training** imports it into a
-   new folder of `data/training/datasets/` (duplicates dropped, a 10 % validation split when there is none,
-   `sample.md` and `manifest.json` written); your files are never changed, and the same data prepared twice gives
-   back the first folder. Then the step shows a few examples: **I have read these examples** records it
+   new folder of `data/training/datasets/` (duplicates dropped, one row in ten held out for validation when there
+   is no split, `sample.md` and `manifest.json` written); your files are never changed, and the same data prepared
+   twice gives back the first folder. Then the step shows a few examples: **I have read these examples** records it
    (`sample_read.json`, what `train_lora.py --sample-read` writes), because a run never trains on rows nobody looked
    at.
 2. **Plan.** The base model suggested for this computer is marked (on a GPU, the largest local chat model whose
@@ -52,7 +52,7 @@ and which wait, and why; click any step (or use the arrow keys) to look at it ag
    charts and the logs. A stopped run offers **Resume**.
 4. **Evaluation gate.** **Run the gate** opens the gate of the run (it asks first, with its size and time); the
    verdict card comes back into the step.
-5. **Export.** With a "better" verdict: **Export into Ollama** (the export dialog of the full page) and **Publish it
+5. **Export.** With a `better` verdict: **Export into Ollama** (the export dialog of the full page) and **Publish it
    to Hugging Face**. Otherwise the step says why the export waits and what usually helps (more or cleaner examples,
    another epoch, more prompts in the gate); "Export anyway…" stays, behind its confirmation.
 
@@ -65,7 +65,7 @@ latest run** picks up the newest one. The path trains with the SFT objective (Lo
 data routes are `GET /api/training/guided/dataset`, `POST /api/training/guided/dataset/check`, `.../prepare`,
 `.../upload` and `.../sample-read` (owner only); the other steps use the routes of the full page.
 
-### Evaluation gate: export only a better model
+### Evaluation gate: export only after a `better` verdict
 
 A finished chat-model run (kind LoRA, vision and full fine-tuning included) has an **Evaluation gate** button. The
 base model and the tuned one answer the same held-out prompts (the frozen evaluation set
@@ -77,14 +77,15 @@ served without exporting it: "Serve the run through PyTorch" in the gate dialog 
 
 The rule is fixed before the run and stored with it:
 
-- **better**: at least 8 decisive pairs, the tuned model wins more and the sign test gives p < 0.05, and the
-  benchmark is not worse (McNemar over its cases, as `scripts/training/keep_gate.py` reads it);
-- **not better**: worse in the arena or on the benchmark, or no more wins than losses;
-- **inconclusive**: fewer than 8 decisive pairs, the benchmark could not run, or ahead without significance.
+- `better`: at least 8 decisive pairs, the tuned model wins more and the sign test gives p < 0.05, and the
+  benchmark leg is not `worse` (McNemar over its cases, as `scripts/training/keep_gate.py` reads it);
+- `not better`: a leg is `worse` (the arena: more losses than wins at p < 0.05; the benchmark: a significant drop,
+  or two more cases lost than won), or no more wins than losses;
+- `inconclusive`: fewer than 8 decisive pairs, the benchmark could not run, or ahead without significance.
 
 The verdict, the win rate with its Wilson interval and sign-test p, the benchmark pass rates and their delta, and
 every judged sample (the two answers, both votes, the judge's reason) are written to `<run>/eval_gate.json` and shown
-in a result card. GGUF / Ollama export and Hub publishing of a gated run are offered only with a "better" verdict;
+in a result card. GGUF / Ollama export and Hub publishing of a gated run are offered only with a `better` verdict;
 otherwise the reason is shown and "Export anyway" (or "Publish anyway") goes on after a confirmation. Embedding,
 voice and image runs are not gated.
 
@@ -104,7 +105,7 @@ validation set, the validation loss. matplotlib draws it, in the app or else in 
 neither has it, the same chart is written by hand as `<run>/metrics/loss.svg`. When a gate finishes with a verdict,
 `<run>/comparison.json` and `<run>/comparison.md` sum it up beside the run: the verdict and its reason, the models,
 the arena counts with the win rate, its interval and p, the benchmark rates, the run's first and last loss and its
-best validation loss, and a few judged samples (answers cut to 400 characters). A stopped gate writes neither. The
+lowest validation loss, and a few judged samples (answers cut to 400 characters). A stopped gate writes neither. The
 chart and the comparison are among the run's results (`finetune_read` and `carlegid mcp-serve`).
 
 ### Several GPUs or computers
@@ -161,9 +162,9 @@ export and the Hub read it as usual. NCCL carries the work between GPUs on Linux
 GRPO writes four answers per prompt at every step, and writing them is most of its time. By default the model being
 trained writes them (transformers). `mlresearch.training_grpo_rollout` can hand that to a server instead:
 
-- `vllm`: CarlEgid starts its own vLLM server for the run (the `carlegid_vllm` environment, on a free local port, about
-  30 % of the card) on the base model, and before each group it loads the adapter of that very step into it, under
-  a new name each time, so no answer comes from older weights;
+- `vllm`: CarlEgid starts its own vLLM server for the run (the `carlegid_vllm` environment, on a free local port, with
+  `--gpu-memory-utilization 0.30`) on the base model, and before each group it loads the adapter of that very step
+  into it, under a new name each time, so no answer comes from older weights;
 - `llama_server`: the base is converted once to a 16-bit GGUF in the run folder, and llama-server restarts with the
   step's adapter (converted to GGUF) after every step, because it cannot swap an adapter file while it runs. It needs
   llama.cpp's converters (`LLAMA_CPP_DIR`).
@@ -172,7 +173,7 @@ The prompts go to the server as tokens and the answers come back as tokens, with
 and greedy answers for the validation. The loss is still computed by the trained model on those tokens. If the
 server is missing or fails, the run goes on with transformers and says so in its log; a full fine-tuning or a run on
 several GPUs always uses transformers. **Off until its GPU run:** the same short run with each choice must show the
-same reward curve and quicker steps ([docs/OFF_FEATURES.md](../OFF_FEATURES.md)).
+same reward curve and a shorter median step time ([docs/OFF_FEATURES.md](../OFF_FEATURES.md)).
 
 ### Image and video runs
 
@@ -198,17 +199,18 @@ than GIF need `imageio` with ffmpeg (or PyAV) in the training Python. To turn on
 
 ### Own training techniques
 
-**Not measured yet: every one is off.** CarlEgid's own ways to make a LoRA / QLoRA run faster, leaner or steadier,
-written by us from an ideas document (no other project's code). Each has its own setting in `config/settings.yaml`
-(section `mlresearch`) and stays off until the measurement below shows it faster or leaner at an equal loss on
-Qwen3-1.7B. With all of them off a run is exactly the one of before (checked by a test, byte for byte).
+**Not measured yet: every one is off.** CarlEgid's own changes to a LoRA / QLoRA run, each aimed at the step time,
+the video memory or the steadiness of the loss, written by us from an ideas document (no other project's code). Each
+has its own setting in `config/settings.yaml` (section `mlresearch`) and stays off until the measurement below passes
+its rule at an equal loss on Qwen3-1.7B. With all of them off a run is exactly the one of before (checked by a
+test, byte for byte).
 
 | Setting | What it does |
 |---|---|
-| `training_compact_rows` | Only the tokens that are learned (the answers) go through the model's last layer and the loss; the prompt's tokens skip it. Same loss. On the `carlegid` engine (the fast `carlegid_triton` engine already did it). |
+| `training_compact_rows` | Only the tokens that are learned (the answers) go through the model's last layer and the loss; the prompt's tokens skip it. Same loss. On the `carlegid` engine (the `carlegid_triton` engine already did it). |
 | `training_precise_loss` | The loss stays exact for tokens the model is already very sure of (it used to round to 0), the average is taken over all the tokens of the whole step, and a step with nothing to learn is skipped. On several GPUs it also fixes a scale that made the steps too small. |
 | `training_step_report` | A step whose loss is not a number (NaN or infinite) is skipped like one with bad gradients, and every time one of CarlEgid's kernels falls back to the slower plain path is counted. Both appear in the run's details (`progress.json` and `metrics/techniques.json`). |
-| `training_recompute_measured` | After the second step, the free video memory is measured and, if there is room, more layers keep their work instead of redoing it (faster, more memory; never less than the plan). The run says how many layers and about how much memory. |
+| `training_recompute_measured` | After the second step, the free video memory is measured and, if there is room, more layers keep their work instead of redoing it (less work redone, more video memory used; never fewer layers than the plan). The run says how many layers and about how much memory. |
 | `training_nonfinite_limit: 3` | How many skipped steps in a row stop the run (3, as before). |
 | `training_merge_rounding: auto` | How an export merges the adapter into the model: `auto` (as before), `nearest`, `stochastic` (keeps small changes on average) or `float32`. |
 
@@ -224,8 +226,9 @@ model, data, seed and steps, twice in turn:
 plus the waits for the card to cool to 60 °C** before each run (on an 8 GB laptop card, expect 30 to 50 minutes in
 all). It prints a table (median step time, peak video memory, final loss, the largest loss difference from the
 baseline in any step) with a verdict per technique, fixed in advance: the loss must stay within 0.02 of the
-baseline at every step; then `compact_rows` and `recompute_measured` are kept only if at least 2 % faster (or 3 %
-leaner and at most 1 % slower), `precise_loss` and `step_report` only if at most 1 % slower and 1 % heavier.
+baseline at every step; then `compact_rows` and `recompute_measured` are kept only if at least 2 % faster (or at
+least 3 % leaner and at most 1 % slower), `precise_loss` and `step_report` only if at most 1 % slower and at most
+1 % heavier.
 
 ### Own decode loop of the PyTorch answers
 

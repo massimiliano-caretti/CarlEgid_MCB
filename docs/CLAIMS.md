@@ -4,7 +4,9 @@ Every public sentence about CarlEgid's quality or speed is a bullet of this file
 result of a pre-registered experiment (eval/plans/, eval/results/; TODO.md LAUNCH PLAN rules R1, R4, R6). A claim
 without a link, with a broken link, or with a result recorded under an older version of its plan fails CI
 (engine/maintenance/evaluation/claims.py). Anything not listed here is not claimed: the manual and the README say
-what CarlEgid does, never how well, unless they quote a line of this file.
+what CarlEgid does, never how well, unless they quote a line of this file (checked on both by
+tests/tooling/test_readme_wording.py: a quality or speed word or a percentage stands only on a line that points here;
+the threshold of a rule, such as "kept only if at least 2 % faster", says when CarlEgid does something and is allowed).
 
 Results are reported with their interval; a result that did not meet its plan's thresholds is listed too, as it is.
 

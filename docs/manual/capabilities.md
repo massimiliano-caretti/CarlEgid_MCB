@@ -181,7 +181,7 @@ downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
 
 | Backend | What it needs | Where it runs |
 |---|---|---|
-| `llamacpp` (preferred) | a reranker GGUF in `paths.models_dir` or the Hugging Face cache (a file or folder name with "rerank", or `knowledge.reranker_model` pointing at a `.gguf`) and llama.cpp's `llama-server` | its own `llama-server --reranking` (`POST /v1/rerank`), on the CPU by default: it never takes the chat model's VRAM; started at the first rerank, stopped after `knowledge.reranker_idle_s`. On the CPU it takes about 1.5 s a passage (measured on an idle CPU), so `auto` uses it only with `knowledge.reranker_gpu_layers` other than 0; `knowledge.reranker: llamacpp` uses it on the CPU too |
+| `llamacpp` (preferred) | a reranker GGUF in `paths.models_dir` or the Hugging Face cache (a file or folder name with "rerank", or `knowledge.reranker_model` pointing at a `.gguf`) and llama.cpp's `llama-server` | its own `llama-server --reranking` (`POST /v1/rerank`), on the CPU by default: it never takes the chat model's VRAM; started at the first rerank, stopped after `knowledge.reranker_idle_s`. On the CPU it took about 1.5 s a passage (measured 2026-12-08 with Qwen3-Reranker-0.6B Q8_0 on the idle CPU of the development laptop, an Intel Core i7-12700H), so `auto` uses it only with `knowledge.reranker_gpu_layers` other than 0; `knowledge.reranker: llamacpp` uses it on the CPU too |
 | `local` | `sentence-transformers` or `FlagEmbedding` in the engine's Python and a model on disk | GPU when it fits, else CPU |
 | `ollama` | an Ollama model with "rerank" in its name | asked yes / no per excerpt, only when it fits beside the loaded models |
 
@@ -214,7 +214,7 @@ Read this paragraph aloud.            Transcribe meeting.m4a with timestamps.
 | `generate_image`, `edit_image`, `upscale_image` | text to image, guided or area edits, 4x upscaling | ComfyUI (default Z-Image Turbo; Real-ESRGAN) |
 | `generate_video`, `extend_video`, `add_audio_to_video` | text / image to video | ComfyUI (default Wan 2.2 TI2V 5B) |
 | `generate_music` | music with or without lyrics | ComfyUI (ACE-Step) |
-| `text_to_audio`, `transcribe_audio` | speech synthesis, speech to text | Piper / Kokoro; faster-whisper (optional: Parakeet) |
+| `text_to_audio`, `transcribe_audio` | speech synthesis, speech to text | Piper / Kokoro; `faster-whisper` (optional: Parakeet) |
 | `separate_audio` | a song split into vocals + instrumental, or vocals / drums / bass / other (weights' licence unclear: personal use) | audio-separator (BS-RoFormer, htdemucs) |
 | `save_voice`, `speak_with_voice` | a custom voice from a sample | Chatterbox (optional environment); asks you to declare consent |
 | `ocr_document` | text from scans | a vision model or RapidOCR |
@@ -222,16 +222,16 @@ Read this paragraph aloud.            Transcribe meeting.m4a with timestamps.
 ComfyUI is started when needed and the language models are unloaded from the GPU first. Code: `engine/tools/media/`,
 `engine/integrations/comfyui/`.
 
-Speech to text has two qualities: fast (`speech.stt_model_fast`, default `small`; voice input always uses it) and
-accurate (`speech.stt_model_accurate`, default `large-v3`, local files only), both faster-whisper. NVIDIA
+Speech to text has two modes: `fast` (`speech.stt_model_fast`, default `small`; voice input always uses it) and
+`accurate` (`speech.stt_model_accurate`, default `large-v3`, local files only), both `faster-whisper`. NVIDIA
 Parakeet-TDT-0.6B-v3 (25 European languages, Italian included; punctuation, capitals and word times) can replace
-faster-whisper for either quality: `speech.stt_parakeet: off | fast | accurate | both` (off by default). It runs in its
+`faster-whisper` for either mode: `speech.stt_parakeet: off | fast | accurate | both` (off by default). It runs in its
 own worker with the `carlegid_vllm` environment (`speech.parakeet_python`: torch and transformers 5.22 or later)
 from the local folder `speech.parakeet_model` (default `<paths.models_dir>/parakeet-tdt-0.6b-v3`: `model.safetensors`,
 `config.json`, the tokenizer and processor files; never downloaded), on the GPU when it has 2.5 GB free at the start
 (`speech.parakeet_device: auto | cpu | cuda`; never while a ComfyUI generation or a fine-tuning run holds the GPU, and
 a generation stops it first), and stops after `speech.stt_fast_idle_s` unused. A language outside its
-25, a missing environment or folder, or any failure sends that request to faster-whisper (logged once; after three
+25, a missing environment or folder, or any failure sends that request to `faster-whisper` (logged once; after three
 failures in a row it is left aside until the engine restarts). Compare the engines on your own recordings with
 `scripts/bench/stt_compare.py`. Code: `engine/assistant/speech/speech_to_text.py`, `parakeet_worker.py`, helper
 `engine/sandbox/helpers/parakeet_stt.py`.
@@ -369,8 +369,8 @@ Phases of two runs, from the terminal: `python scripts/bench/phase_compare.py BA
 ### When the team pays off
 
 `python scripts/bench/team_vs_single.py --dry-run` prints the trial: one agent, a targeted delegation and the coding
-team on the same tasks of `bench/suite_v2`, at the same model, machine and budget, with a resume probe (stopped at
-40% of the budget, then "continue"). It measures correct patches, false "done", time to the first valid patch,
+team on the same tasks of `bench/suite_v2`, at the same model, machine and budget, with a resume probe (stopped after
+two fifths of the budget, then "continue"). It measures correct patches, false "done", time to the first valid patch,
 tokens and successful resumes per kind of work. The default set runs in about 3.3 hours (at most 5.4);
 `--extended` doubles it. It is a trial the owner launches; nothing runs without it.
 
