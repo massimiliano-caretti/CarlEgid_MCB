@@ -198,6 +198,10 @@ class Coordinator:
             from engine.agents.projects import checks
 
             await checks.run_and_log(self.store, project, tasks, self._verify)
+        elif project.integration.get("status") in ("ready", "conflict"):
+            from engine.agents.projects import outcome
+
+            outcome.log(self.store, project, tasks)
         return project
 
     # ------------------------------------------------------------------ one task

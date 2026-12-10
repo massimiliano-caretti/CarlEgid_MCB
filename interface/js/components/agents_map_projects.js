@@ -24,10 +24,10 @@
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
-import { applyPatch, baseView, patchView } from "./agents_map_patch.js";
+import { applyPatch, baseView, outcomeView, patchView } from "./agents_map_patch.js";
 import { showToast } from "./toast.js";
 
-export { rebaseTargets } from "./agents_map_patch.js";
+export { outcomeLine, rebaseTargets } from "./agents_map_patch.js";
 
 export const PROJECTS_ROUTE = "/api/projects/agents";
 /** @type {[string, string[]][]} */
@@ -153,6 +153,7 @@ export class ProjectsPanel {
           { text: statusText(project.status) }),
       ]),
       el("p.agp-progress", { text: progressLine(project) }),
+      outcomeView(project),
       project.note ? el("p.agb-note", { text: project.note }) : null,
       el("div.agp-meters", { "aria-label": t("Budget used") }, meters),
       waitingText(project.waiting_s) ? el("p.agb-note.agp-waiting", { text: waitingText(project.waiting_s) }) : null,

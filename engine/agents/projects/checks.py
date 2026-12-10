@@ -249,6 +249,9 @@ async def run_and_log(store: "ProjectStore", project: Project, tasks: list[Task]
     found = dict(project.integration.get("checks") or {})
     store.save_project(project)
     store.log(project.id, "coordinator", "checks", summary(found), why=_runs_line(found))
+    from engine.agents.projects import outcome
+
+    outcome.log(store, project, tasks)
     return found
 
 

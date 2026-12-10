@@ -10,6 +10,9 @@
  *   apply      "Apply…" only on a verified patch; any other one is "Apply unverified…", whose dialog says so before
  *              anything is written ({confirm, unverified: true}); "Run the checks again" when they are not running
  *   conflicts  listed, never combined; two tasks that changed the same file get "Rebase and retry"
+ *   outcome    on the card: what the recorded evidence supports (engine/agents/projects/outcome.py), from
+ *              "reproduced and fixed" (a measured red -> green) down to "checks missing", "partial" and "failed";
+ *              the evidence behind it in its tooltip
  *   base       the one snapshot every worker starts from (engine/agents/projects/base.py): its commit, the local
  *              changes it includes and how often it changed (each change is in the log); or that it is not pinned
  */
@@ -55,6 +58,27 @@ export function runLines(patch) {
     t("{passed} passed, {failing} failing", { passed: row.passed || 0,
       failing: (row.failed || 0) + (row.errors || 0) }),
     row.timed_out ? t("timed out") : ""].filter(Boolean).join(" "));
+}
+
+/** The outcome's words: "Plausible fix: why" ("" = nothing to judge yet) @param {any} project */
+export function outcomeLine(project) {
+  const found = project?.outcome || {};
+  const labels = {
+    reproduced_fixed: t("Reproduced and fixed"), plausible_fix: t("Plausible fix (not reproduced first)"),
+    pre_existing_failures: t("Pre-existing test failures"), checks_missing: t("Checks missing (nothing proven)"),
+    partial: t("Partial (not every task finished)"), failed: t("Failed"),
+  };
+  const label = labels[found.level];
+  return label ? (found.why ? `${label}: ${found.why}` : label) : "";
+}
+
+/** @param {any} project */
+export function outcomeView(project) {
+  const line = outcomeLine(project);
+  if (!line) return null;
+  const evidence = Array.isArray(project.outcome.evidence) ? project.outcome.evidence : [];
+  return el(`p.agp-outcome.${project.outcome.level}`, { role: "status", text: line,
+    title: evidence.length ? `${t("Evidence")}: ${evidence.join("; ")}` : t("What the recorded evidence supports") });
 }
 
 /** The base line: what every worker starts from @param {any} detail @returns {string} */

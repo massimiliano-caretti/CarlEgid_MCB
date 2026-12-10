@@ -133,6 +133,10 @@ def render(view: dict, diff: str = "") -> str:
         lines.append(f"  note: {view['note']}")
     if view.get("base"):
         lines.append(f"  base: {view['base']}")
+    found = view.get("outcome") or {}
+    if found.get("level"):
+        lines.append(f"  outcome: {str(found.get('label') or found['level']).upper()} — {found.get('why', '')}")
+        lines += [f"    {item}" for item in (found.get("evidence") or [])[:8]]
     for task in view.get("tasks") or []:
         result = task.get("result") or {}
         evidence = len(result.get("evidence") or [])
@@ -171,7 +175,9 @@ def list_line(project: dict) -> str:
     counts = project.get("counts") or {}
     done, total = counts.get("done", 0), project.get("total", 0)
     return (f"{project['id'][:8]}  {project['status']:<8} {done}/{total} done  {project['title'][:60]}"
-            + ("  (running now)" if project.get("running") else ""))
+            + ("  (running now)" if project.get("running") else "")
+            + (f"  [{(project.get('outcome') or {}).get('label')}]" if (project.get("outcome") or {}).get("level")
+               else ""))
 
 
 # --------------------------------------------------------------------------- #

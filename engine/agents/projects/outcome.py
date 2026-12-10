@@ -1,0 +1,121 @@
+"""
+The outcome of a project, faithful to the evidence recorded (PC-8 A3): what the board, the terminal, the editors and
+ACP say a finished project achieved. It is computed from what was measured (the integration checks of checks.py, the
+tasks' states and results), never from what a role claimed, so it cannot drift from the record.
+
+The scale, best first:
+  reproduced_fixed       the checks verified the combined change AND a measured red -> green: a recorded reproduction
+                         test failing on the base and passing on the combination, or base failures the patch fixed
+                         (agent.project_patch_baseline). The only outcome that says the problem was solved
+  plausible_fix          the checks verified the combined change (tests ran, passed, none failed, nothing timed out),
+                         but nothing reproduced the problem first: it may well be fixed, it is not proven
+  pre_existing_failures  the only failures are ones the base has too: the patch broke nothing the tests see
+  checks_missing         nothing proven: no tests, zero tests run, a timeout, the checks off, stopped or stale
+  partial                some tasks did not finish: the patch holds only the finished ones' changes
+  failed                 a test fails on the combination that passes without it, or the tasks' changes conflict
+
+The rules: a timeout, zero tests or a reviewer's approval alone are never more than checks_missing; a project whose
+tasks did not all finish is at most partial. "" = nothing to judge yet (no patch: still running, or no code change).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from engine.agents.projects import checks
+from engine.agents.projects.handoff import RoleResult
+from engine.agents.projects.model import DONE, Project, Task
+from engine.agents.projects.roles import FALLBACK, REVIEWER
+
+if TYPE_CHECKING:
+    from engine.agents.projects.store import ProjectStore
+
+REPRODUCED_FIXED, PLAUSIBLE_FIX, PRE_EXISTING = "reproduced_fixed", "plausible_fix", "pre_existing_failures"
+CHECKS_MISSING, PARTIAL, FAILED = "checks_missing", "partial", "failed"
+LEVELS = (REPRODUCED_FIXED, PLAUSIBLE_FIX, PRE_EXISTING, CHECKS_MISSING, PARTIAL, FAILED)     # best first
+LABELS = {REPRODUCED_FIXED: "reproduced and fixed", PLAUSIBLE_FIX: "plausible fix",
+          PRE_EXISTING: "pre-existing test failures", CHECKS_MISSING: "checks missing", PARTIAL: "partial",
+          FAILED: "failed"}
+PATCHED = ("ready", "applied")
+
+
+def _worse(first: str, second: str) -> str:
+    return first if LEVELS.index(first) >= LEVELS.index(second) else second
+
+
+def _reviewed(tasks: list[Task]) -> bool:
+    """A done reviewer task said the change is fine (an opinion: never evidence by itself)."""
+    for task in tasks:
+        if task.status == DONE and task.result and (task.role == REVIEWER or FALLBACK.get(task.role) == REVIEWER):
+            if RoleResult.from_dict(task.result).status == "done":
+                return True
+    return False
+
+
+def _from_checks(found: dict) -> tuple[str, str]:
+    state = str(found.get("state") or checks.UNVERIFIED)
+    why = str(found.get("why") or "")
+    if found.get("stale"):
+        return CHECKS_MISSING, "the patch changed after its checks: run them again"
+    if state == checks.FAILED:
+        return FAILED, why or "a test fails on the combined change that passes without it"
+    if state == checks.PARTIAL:
+        return PRE_EXISTING, why or "the only failures are ones the base has too"
+    if state != checks.VERIFIED:
+        if state == checks.RUNNING:
+            return CHECKS_MISSING, "the checks are running now"
+        return CHECKS_MISSING, why or "the integration checks did not run"
+    proven = found.get("proven") or {}
+    if proven.get("red") and proven.get("green"):
+        how = ("the recorded reproduction failed on the base and passes on the combined change"
+               if proven.get("how") == "reproduction" else
+               f"{len(proven.get('fixed') or [])} test(s) failing on the base pass on the combined change")
+        return REPRODUCED_FIXED, f"{why}; {how}" if why else how
+    if proven.get("how") == "reproduction" and not proven.get("red"):
+        return PLAUSIBLE_FIX, f"{why}; the reproduction test did not fail on the base: the problem was not reproduced"
+    return PLAUSIBLE_FIX, f"{why}; nothing reproduced the problem first (no test failing before the change)"
+
+
+def of(project: Project, tasks: list[Task]) -> dict[str, Any]:
+    """{"level", "label", "why", "evidence": [str]} of the project now; level "" = nothing to judge yet."""
+    patch = project.integration or {}
+    status = str(patch.get("status") or "none")
+    work = [task for task in tasks if task.role != "planner"]
+    unfinished = [task for task in work if task.status != DONE]
+    evidence: list[str] = []
+    if status == "conflict":
+        level, why = FAILED, "the tasks' changes conflict: they were not combined"
+    elif status not in PATCHED:
+        return {"level": "", "label": "", "why": "", "evidence": []}
+    else:
+        level, why = _from_checks(dict(patch.get("checks") or {}))
+        for row in (patch.get("checks") or {}).get("runs") or []:
+            if row.get("ran"):
+                evidence.append(f"{row['what']}: {row['passed']} passed, {row['failed'] + row['errors']} failing"
+                                + (", timed out" if row.get("timed_out") else ""))
+    if unfinished:
+        level = _worse(level, PARTIAL)
+        why = (f"{len(work) - len(unfinished)} of {len(work)} task(s) done "
+               f"({', '.join(f'{task.id} {task.status}' for task in unfinished[:6])}); " + why)
+    if _reviewed(tasks):
+        evidence.append("a reviewer approved the change (an opinion, not a measurement)")
+    if patch.get("applied_unverified"):
+        evidence.append("applied without verification, on your explicit word")
+    return {"level": level, "label": LABELS[level], "why": why, "evidence": evidence[:8]}
+
+
+def line(found: dict) -> str:
+    """One line: "PLAUSIBLE FIX — why" ("" when nothing to judge)."""
+    return f"{found['label'].upper()} — {found['why']}" if found.get("level") else ""
+
+
+def log(store: "ProjectStore", project: Project, tasks: list[Task]) -> dict:
+    """The outcome now in the decisions log (kind "outcome"), returned."""
+    found = of(project, tasks)
+    if found["level"]:
+        store.log(project.id, "coordinator", "outcome", f"outcome: {found['label']}", why=found["why"])
+    return found
+
+
+__all__ = ["CHECKS_MISSING", "FAILED", "LABELS", "LEVELS", "PARTIAL", "PLAUSIBLE_FIX", "PRE_EXISTING",
+           "REPRODUCED_FIXED", "line", "log", "of"]

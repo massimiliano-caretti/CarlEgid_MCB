@@ -2,14 +2,15 @@
 What the board, the CLI and the editors show of a project (the JSON of /api/projects/agents...): the tasks grouped by
 state with their role, files, budget used, evidence and the session working on them, the shared budget (with the
 seconds the tasks waited for the model, shown apart: waiting_s), the integrated patch (its conflicts and the clashes
-"Rebase and retry" fixes, its integration checks: integration.checks, checks.py) and the decisions log. Read only.
+"Rebase and retry" fixes, its integration checks: integration.checks, checks.py), its outcome as the evidence
+supports it (outcome.py), the base its workers start from (base.py) and the decisions log. Read only.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from engine.agents.projects import base, budget, runtime
+from engine.agents.projects import base, budget, outcome, runtime
 from engine.agents.projects.handoff import RoleResult
 from engine.agents.projects.model import TASK_STATUSES, Project, Task
 from engine.agents.projects.store import ProjectStore
@@ -62,6 +63,7 @@ def summary_view(store: ProjectStore, project: Project) -> dict[str, Any]:
             "integration": {"status": project.integration.get("status", "none"),
                             "file_count": project.integration.get("file_count", 0),
                             "checks": (project.integration.get("checks") or {}).get("state", "")},
+            "outcome": outcome.of(project, tasks),
             "created_at": project.created_at, "updated_at": project.updated_at}
 
 

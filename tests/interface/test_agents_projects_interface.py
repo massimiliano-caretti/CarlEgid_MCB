@@ -227,6 +227,25 @@ console.log(JSON.stringify({ shown: text(section), buttons: buttons.length,
     assert out["posts"] == ["/api/projects/agents/p1/tasks/t4/rebase"]
 
 
+@needs_node
+def test_the_card_says_what_the_evidence_supports():
+    out = run("""
+const { ProjectsPanel, outcomeLine } = await import("__JS__/components/agents_map_projects.js");
+const plausible = { ...PROJECT, status: "done", outcome: { level: "plausible_fix", label: "plausible fix",
+  why: "3 passed; nothing reproduced the problem first", evidence: ["combined change: 3 passed, 0 failing"] } };
+const client = fakeClient({ "/api/projects/agents": { projects: [plausible] } });
+const panel = new ProjectsPanel(client);
+await panel.load();
+const shown = byClass(panel.view(), "agp-outcome")[0];
+console.log(JSON.stringify({ text: shown._text, cls: shown.className, title: shown.attrs.title,
+  lines: [outcomeLine({}), outcomeLine({ outcome: { level: "reproduced_fixed", why: "" } }),
+    outcomeLine({ outcome: { level: "checks_missing", why: "no test ran" } })] }));
+""")
+    assert out["text"] == "Plausible fix (not reproduced first): 3 passed; nothing reproduced the problem first"
+    assert out["cls"].endswith("plausible_fix") and "combined change: 3 passed, 0 failing" in out["title"]
+    assert out["lines"] == ["", "Reproduced and fixed", "Checks missing (nothing proven): no test ran"]
+
+
 def test_the_projects_strings_are_translated_and_typed():
     from scripts.i18n.extract_i18n import LANGUAGES, collect_keys, page_of
     keys = collect_keys()

@@ -151,6 +151,14 @@ carlegid project apply 3f2a                   # shows the patch and asks before 
   `agent.project_patch_checks` (on; off = the diff only, always unverified) and `agent.project_patch_baseline` (off;
   on = the whole suite also on the base when the patch passes, so a test failing before and passing after counts as
   a reproduction; it doubles the time of the checks).
+- **An honest outcome.** A finished project says what its recorded evidence supports, never more, on the board's
+  card, in `carlegid project show` / `list`, in the terminal chat's and ACP's `/board`, in the project's log and in
+  its JSON (`outcome`): *reproduced and fixed* only for a measured red -> green (a recorded reproduction failing on
+  the base and passing on the combined change, or base failures the patch fixed); *plausible fix* when the checks
+  passed but nothing reproduced the problem first; *pre-existing test failures* when the only failures are ones the
+  base has too; *checks missing* for a timeout, zero tests, checks off or stale; *partial* when some tasks did not
+  finish; *failed* for a new failure or a conflict. A timeout, zero tests or a reviewer's approval alone are never
+  more than *checks missing* (the approval is listed as an opinion, not a measurement).
 - **One fixed base.** When a project with a code folder is created, CarlEgid records the snapshot every worker and
   the checks start from: the folder's commit plus its local changes (modified, new and deleted files; ignored files
   are left out, and so are caches, links and files over the copy limit, named in the log), kept as a commit under
