@@ -9,6 +9,9 @@ The ON / OFF switch of the chat bar (web interface and VS Code): Ollama and the 
   ON    the server is started when it is not answering (a system service through the same rule, else `ollama serve`
         started by CarlEgid in the background), then the selected model — or the default one — is loaded with the
         context the memory planner chooses (the same load as the start-up warm-up).
+  CarlEgid's own llama-server (the owner, 2026-12-10: the switch did not see it, so a chat on a llama.cpp model showed
+  "off" while its model filled the GPU): its model counts as loaded; OFF stops it too (never under a running request);
+  ON with a model it serves starts it instead of loading the model on Ollama (Ollama is then not needed).
 
 Nothing is installed; every command is a fixed argument list (no shell). Owner only (engine/api/routes/system/ollama_power.py).
 """
@@ -120,6 +123,12 @@ def management() -> str:
     return "none"
 
 
+def own_server(services: Any) -> Any:
+    """CarlEgid's llama-server backend (services.ollama.dispatch) when this engine has one, else None."""
+    backend = getattr(getattr(services, "ollama", None), "dispatch", None)
+    return backend if backend is not None and hasattr(backend, "stop_for_switch") else None
+
+
 class OllamaPower:
     """State of the switch and the two actions; one per engine (services.ollama_power)."""
 
@@ -139,8 +148,15 @@ class OllamaPower:
                 loaded = [m.get("name") or m.get("model") for m in await ollama.loaded_models(max_age=0)]
             except Exception:
                 loaded = []
+        backend = own_server(self.services)
+        served_model = getattr(backend, "served_model", None) if backend is not None else None
+        entry = served_model() if callable(served_model) else None
+        served = (entry or {}).get("name")                    # the server running now (an /api/ps-like entry)
+        on = (running and bool(loaded)) or bool(served)
+        if served and served not in loaded:
+            loaded = [*loaded, served]
         # management() lists the processes and may run `snap` / `systemctl` (seconds): never on the event loop
-        return {"running": running, "loaded": loaded, "on": running and bool(loaded),
+        return {"running": running, "loaded": loaded, "on": on,
                 "management": await asyncio.to_thread(management), "system": platform.system()}
 
     # ------------------------------------------------------------------ #
@@ -150,6 +166,15 @@ class OllamaPower:
         async with self._lock:
             ollama = self.services.ollama
             unloaded: list[str] = []
+            backend = own_server(self.services)
+            if backend is not None:
+                try:
+                    stopped_model = await backend.stop_for_switch()
+                except Exception as exc:                      # never raises: the answer still says the rest
+                    logger.warning("Model switch OFF: llama-server not stopped: %r", exc)
+                    stopped_model = None
+                if stopped_model:
+                    unloaded.append(stopped_model)
             if await ollama.is_available():
                 for running in await ollama.loaded_models(max_age=0):
                     name = running.get("name") or running.get("model")
@@ -228,6 +253,19 @@ class OllamaPower:
         async with self._lock:
             ollama = self.services.ollama
             note = ""
+            backend = own_server(self.services)
+            if backend is not None and WARM_UP is not None:
+                name = model or WARM_UP[0](self.services)
+                if backend.handles(name):                     # served by CarlEgid's llama-server: Ollama not needed
+                    try:
+                        loaded = await backend.load_for_switch(name)
+                    except Exception as exc:
+                        logger.warning("Model switch ON: %s not started on llama-server: %s", name, exc)
+                        loaded, note = False, f"model {name} not loaded: {exc}"
+                    residency = getattr(self.services, "residency", None)
+                    if residency is not None:
+                        residency.invalidate()
+                    return {"loaded_model": name if loaded else "", "note": note, **(await self.status())}
             if not await ollama.is_available():
                 started, note = await asyncio.to_thread(self._start_server)
                 if started:

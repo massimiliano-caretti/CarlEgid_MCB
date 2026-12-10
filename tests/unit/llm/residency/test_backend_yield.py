@@ -258,3 +258,25 @@ def test_slow_mode_names_carlegids_llama_server_and_stops_it_while_split(monkeyp
     services.llamacpp = busy
     note, data = run(slow_mode.handle(services, slow_mode.SlowCall(CHAT.name, 10.0, 57.7, 0.4)))
     assert f"llama-server ({CODER}) holds {SERVER_MB} MB" in note and data["llama_server"]["stopped"] is False
+
+
+def test_the_model_switch_stops_the_idle_server_never_a_busy_one_and_starts_only_a_model_it_serves(monkeypatch):
+    """The chat bar's Model switch (engine/llm/residency/ollama_power.py, the owner 2026-12-10)."""
+    busy = backend_holding(active=1)
+    assert run(busy.stop_for_switch()) is None and not busy._server.stopped        # a request runs: left alone
+    idle = backend_holding()
+    server = idle._server
+    assert run(idle.stop_for_switch()) == CODER and server.stopped and idle._server is None
+    assert run(idle.stop_for_switch()) is None                                    # nothing running: nothing to stop
+
+    calls = []
+
+    async def fake_acquire(model, options, need=0):
+        calls.append(model)
+        idle._active += 1
+        return "http://127.0.0.1:1"
+
+    monkeypatch.setattr(idle, "_acquire", fake_acquire)
+    monkeypatch.setattr(idle, "handles", lambda model, messages=None: model == CODER)
+    assert run(idle.load_for_switch("qwen3.5:4b")) is False and calls == []      # not served here: Ollama loads it
+    assert run(idle.load_for_switch(CODER)) is True and calls == [CODER] and idle._active == 0   # released at once

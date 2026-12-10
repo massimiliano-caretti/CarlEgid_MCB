@@ -97,3 +97,67 @@ def test_off_waits_until_ollama_has_freed_the_memory(monkeypatch):
     monkeypatch.setattr(ollama_power.asyncio, "sleep", no_sleep)
     answer = asyncio.run(OllamaPower(services).off())
     assert answer["unloaded"] == ["qwen3-coder:30b"] and answer["loaded"] == [] and answer["on"] is False
+
+
+class FakeLlamaServer:
+    """What the switch uses of CarlEgid's llama-server backend (engine/llm/backends/llamacpp/backend.py)."""
+
+    def __init__(self, served=None, handled=("inkling-2-mini-base",), busy=False, fail=None):
+        self.serving, self.handled, self.busy, self.fail = served, set(handled), busy, fail
+        self.started = []
+
+    def served_model(self):
+        return {"name": self.serving, "model": self.serving} if self.serving else None
+
+    def handles(self, model, messages=None):
+        return model in self.handled
+
+    async def load_for_switch(self, model):
+        if self.fail:
+            raise RuntimeError(self.fail)
+        self.started.append(model)
+        self.serving = "inkling-2-mini"
+        return True
+
+    async def stop_for_switch(self):
+        if self.busy or not self.serving:
+            return None
+        stopped, self.serving = self.serving, None
+        return stopped
+
+
+def test_a_model_on_carlegids_llama_server_is_seen_stopped_and_started(monkeypatch):
+    """The owner, 2026-12-10: the switch knew only Ollama, so Inkling on llama-server read "off" while it filled the GPU."""
+    monkeypatch.setattr(ollama_power, "management", lambda: "user")
+    monkeypatch.setattr(ollama_power, "_run", lambda args, timeout=20.0: (True, ""))
+    import engine.app.warm_up  # noqa: F401                    the switch's loader (WARM_UP)
+    services = _services()
+    services.ollama.loaded = []
+    services.ollama.dispatch = FakeLlamaServer(served="inkling-2-mini")
+    power = OllamaPower(services)
+    state = asyncio.run(power.status())
+    assert state["on"] and state["loaded"] == ["inkling-2-mini"]          # Ollama empty, the GPU taken by llama-server
+
+    monkeypatch.setattr(power, "_stop_server", lambda: (True, ""))
+    answer = asyncio.run(power.off())
+    assert answer["unloaded"] == ["inkling-2-mini"] and answer["on"] is False and services.ollama.dispatch.serving is None
+
+    services.ollama.up = False                                            # Ollama stopped: not needed for this model
+    answer = asyncio.run(power.on("inkling-2-mini-base"))
+    assert services.ollama.dispatch.started == ["inkling-2-mini-base"] and answer["loaded_model"] == "inkling-2-mini-base"
+    assert answer["on"] and answer["loaded"] == ["inkling-2-mini"]
+
+
+def test_off_never_stops_llama_server_under_a_request_and_on_reports_a_failed_start(monkeypatch):
+    monkeypatch.setattr(ollama_power, "management", lambda: "user")
+    import engine.app.warm_up  # noqa: F401
+    services = _services()
+    services.ollama.dispatch = FakeLlamaServer(served="inkling-2-mini", busy=True)
+    power = OllamaPower(services)
+    monkeypatch.setattr(power, "_stop_server", lambda: (True, ""))
+    answer = asyncio.run(power.off())
+    assert "inkling-2-mini" not in answer["unloaded"] and services.ollama.dispatch.serving == "inkling-2-mini"
+
+    services.ollama.dispatch = FakeLlamaServer(fail="out of memory")
+    answer = asyncio.run(power.on("inkling-2-mini-base"))
+    assert answer["loaded_model"] == "" and "out of memory" in answer["note"]

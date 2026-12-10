@@ -140,6 +140,29 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
             async with self._lock:
                 await self._stop_server()
 
+    # ------------------------------------------------------------------ #
+    # The chat bar's Model switch (engine/llm/residency/ollama_power.py, the owner 2026-12-10)
+    # ------------------------------------------------------------------ #
+
+    async def load_for_switch(self, model: str) -> bool:
+        """ON: starts the server of `model` (a local model or one opted in) as its first request would, without sending
+        one; its idle timer starts. False when this backend does not serve it; a failure raises (the switch says it)."""
+        if not self.handles(model):
+            return False
+        await self._acquire(model, None)
+        self._release()
+        return True
+
+    async def stop_for_switch(self) -> str | None:
+        """OFF: the server is stopped and its memory freed, never under a running request of its own. The stopped
+        model, or None (nothing running, or a request in progress)."""
+        async with self._lock:
+            server = self._server
+            if server is None or self._active:
+                return None
+            await self._stop_server()
+        return server.model
+
     async def shutdown(self) -> None:
         if self._watchdog:
             self._watchdog.cancel()
