@@ -835,26 +835,28 @@ code.file-link:hover { text-decoration: underline; }
 .input-left { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px;
   overflow: visible; }
 .input-left > * { flex-shrink: 0; }
-.input-left > .chip.file-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+/* The open file's chip gives way first (the owner, 2026-12-10: "va a capo anche quando non serve"): it is measured
+   at a short width when the row is laid out, so it never pushes an icon to the next line while its name can still
+   be cut, then grows back to its whole name as far as the row has room. Icon and name side by side, not stacked as
+   the chips of a message's files */
+.input-left > .chip.file-chip { flex: 1 1 5.5em; min-width: 5.5em; max-width: max-content; flex-direction: row;
+  align-items: center; margin: 0; gap: 4px; }
+.input-left > .chip.file-chip > span { min-width: 0; max-width: 14em; }
 .input-right { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 6px; margin-left: auto; }
 .input-footer .input-right .chip.mode { margin-left: 0; }
 .input-footer .chip { white-space: nowrap; }
 
-/* A narrow panel: the mode and the effort show only their icon (their names stay in the tooltip and the menu) */
-#composer { container-type: inline-size; container-name: composer; }
-@container composer (max-width: 620px) {
-  .input-footer .input-right .chip.mode { padding: 0; width: 32px; min-width: 32px; justify-content: center; }
-  .input-footer .input-right .chip.mode > span { display: none; }
-  .input-footer .chip.effort-button { padding: 0; width: 32px; min-width: 32px; justify-content: center; }
-  .input-footer .chip.effort-button > .effort-name { display: none; }
-  .input-footer, .input-left, .input-right { gap: 3px; }
-  .input-footer .chip, .input-footer .memory-clock { padding: 0 6px; }
-}
-/* A side bar (460 px or less): the clock keeps only its minutes, the model's name is cut shorter (whole in its tooltip) */
-@container composer (max-width: 460px) {
-  .input-footer .memory-clock .memory-dot { display: none; }
-  .input-footer .chip.model-button { max-width: 7em; }
-}
+/* Too little room for one line (fitFooter, chat_composer.js, measures the icons themselves, not the panel's width):
+   first the mode and the effort show only their icon (their names stay in the tooltip and the menu) */
+#composer.fit-compact .input-footer .input-right .chip.mode { padding: 0; width: 32px; min-width: 32px; justify-content: center; }
+#composer.fit-compact .input-footer .input-right .chip.mode > span { display: none; }
+#composer.fit-compact .input-footer .chip.effort-button { padding: 0; width: 32px; min-width: 32px; justify-content: center; }
+#composer.fit-compact .input-footer .chip.effort-button > .effort-name { display: none; }
+#composer.fit-compact :is(.input-footer, .input-left, .input-right) { gap: 3px; }
+#composer.fit-compact .input-footer :is(.chip, .memory-clock) { padding: 0 6px; }
+/* then the clock keeps only its minutes and the model's name is cut shorter (whole in its tooltip) */
+#composer.fit-tight .input-footer .memory-clock .memory-dot { display: none; }
+#composer.fit-tight .input-footer .chip.model-button { max-width: 7em; }
 
 /* WEB and Agents-W (media/chat_web.js, the owner 2026-12-09): grey, green in use, red blocked / off, as the browser's */
 .input-footer .web-switch { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font: inherit; font-size: 12px;

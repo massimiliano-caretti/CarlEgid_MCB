@@ -35,6 +35,7 @@ import { showToast } from "./toast.js";
 import { handleModeShortcut, modeChip } from "./permission_mode.js";
 import { captureWindowFile, windowCaptureSupported } from "./window_capture.js";
 import { mountArtifactChip } from "./artifact_chat_chip.js";
+import { watchRowFit } from "./composer_fit.js";
 import { faceImage } from "./persona_face.js";
 
 /** The box's invitation. */
@@ -174,13 +175,14 @@ export class Composer {
       this.artifactChip.element,
       // The text and the microphone on one line, as in Claude (the owner, 2026-11-16); the icons below a divider
       this.inputLine = el("div.composer-input-line", {}, [this.textarea]),
-      el("div.composer-row", {}, [
+      this.row = el("div.composer-row", {}, [
         this.powerSlot, this.attachButton, this.commandsButton, this.fileInput, this.templatesButton, this.arenaControl.element, this.cameraButton, this.cameraInput,
         this.windowCaptureButton,
         this.locationButton, this.contextMeter, this.memoryClock, this.vim.indicator, modeChip(),
         el("span.spacer"), this.recordButton, this.voiceNoteButton, this.micButton, this.voiceModeButton, this.stopButton, this.sendButton,
       ]),
     );
+    watchRowFit(this.root, this.row);              // one line of icons whenever it fits (composer_fit.js)
 
     // "/" command menu above the box; its keys (arrows, Enter, Tab, Escape) come before the box's own
     this.slashMenu = new SlashMenu({ textarea: this.textarea, container: this.root,

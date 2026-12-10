@@ -295,6 +295,15 @@ body.model-loaded .composer .voice-mode-button .voice-face { filter: none; opaci
 .composer .composer-row > .spacer { flex: 1 1 0; }
 .composer.compact-row .composer-input-line textarea { width: 100%; }
 .composer .composer-model-slot .model-selector-button .model-name { max-width: 200px; }   /* "Auto · qwen3.5:9b" whole */
+/* Too little room for one line (composer_fit.js measures the icons, not the window): first compact, the effort's
+   level and the clock's dial hidden (both in their tooltip), tighter gaps; then tight, a shorter model name and the
+   tool pills' labels hidden. Only then the icons go to the next line */
+.composer.fit-compact .composer-row { gap: 2px; }
+.composer.fit-compact .composer-row .effort-menu-button { padding: 0; width: 32px; justify-content: center; }
+.composer.fit-compact .composer-row .effort-menu-button .effort-name { display: none; }
+.composer.fit-compact .composer-row .memory-clock .memory-dot { display: none; }
+.composer.fit-tight .composer-model-slot .model-selector-button .model-name { max-width: 84px; }
+.composer.fit-tight .composer-pill .composer-pill-label { display: none; }
 
 /* --- The effort beside the model (components/composer_menus.js, the owner, 2026-11-28): a pill with its level
    (Auto, Low, Medium, High, Max), the brain icon green from High up ------------------------------------------- */

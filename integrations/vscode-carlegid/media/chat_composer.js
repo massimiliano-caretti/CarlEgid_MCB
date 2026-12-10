@@ -254,6 +254,7 @@ function buildComposer() {
   right.append(...[mode, voiceFace(), send, stop].filter(Boolean));   // his face just before Send, as the browser's
   clearAgents();                                  // the grey Agents pill until a sub-agent starts
   footer.append(left, right);
+  watchFooterFit(footer);
   const chips = el("div", "attachment-chips");
   chips.id = "attachmentChips";
   chips.hidden = true;
@@ -379,6 +380,57 @@ function labelled(text, control) {
   const row = el("label", "settings-row");
   row.append(el("span", "settings-label", text), control);
   return row;
+}
+
+// ------------------------------------------------------------------ the row of icons on one line whenever it can be
+const FOOTER_FITS = [[], ["fit-compact"], ["fit-compact", "fit-tight"]];
+
+/** True when the visible icons of the row's left group all stand on one line (Send's group never wraps). */
+function footerOneLine(left) {
+  let first = null;
+  for (const item of left.children) {
+    const box = item.getBoundingClientRect();
+    if (!box.width) continue;                                // hidden or empty
+    const top = box.top;
+    if (first === null) first = top;
+    else if (Math.abs(top - first) > 12) return false;      // the icons differ in height by a few pixels, a line by ~30
+  }
+  return true;
+}
+
+/**
+ * The owner, 2026-12-10 ("va a capo anche quando non serve"): the icons go to a second line only when nothing else
+ * makes them fit. The row is tried as it is, then with the mode and the effort as icons only, then with the clock's
+ * minutes alone and a shorter model name; the first that fits on one line stays, else the most compact one wraps
+ * (whole icons, never scaled down or overlapping). The open file's chip gives way by itself (chat.css). Measured on
+ * the icons each time, so a longer model name, a new icon or another language refits.
+ */
+function fitFooter(footer) {
+  const composer = document.getElementById("composer");
+  const left = footer && footer.querySelector(".input-left");
+  if (!composer || !left || !footer.isConnected) return;
+  const every = FOOTER_FITS[FOOTER_FITS.length - 1];
+  for (const fit of FOOTER_FITS) {
+    composer.classList.remove(...every);
+    if (fit.length) composer.classList.add(...fit);
+    if (footerOneLine(left)) return;
+  }
+}
+
+/** Refits the row when the panel is resized or its icons change (a model name, the file, an icon shown or hidden). */
+function watchFooterFit(footer) {
+  let pending = 0;
+  const refit = () => {
+    if (pending) return;
+    pending = (window.requestAnimationFrame || setTimeout)(() => { pending = 0; fitFooter(footer); });
+  };
+  // the classes go on #composer, outside what the MutationObserver watches: a refit never triggers another
+  if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(document.getElementById("composer") || footer);
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(refit).observe(footer, { childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ["hidden", "class"] });
+  }
+  refit();
 }
 
 /** The "+" menu: the row's own actions in one list (files, @ context, the checks), as the browser's "+". */
