@@ -7,7 +7,7 @@ and engine client of test_artifacts_interface.py, fed with an answer the engine'
   closed; the interval can be changed; nothing of the page loads at start-up and its catalog is its own;
 - every number explains itself (data-tip, on hover and on keyboard focus, one role="tooltip"); the states are an
   icon and a word; a call opens into its details (aria-expanded / aria-controls); "Problems only" and the engine
-  filter; the Strata card; a value the engine does not know reads "unknown";
+  filter; the Strata card; a value the engine does not know reads "—" (never "unknown", never a guess);
 - an answer that fails says "Not updating" and keeps the last numbers; the other pages close when the page opens.
 """
 
@@ -185,13 +185,13 @@ console.log(JSON.stringify({ focusable: focusable.length, unexplained, tooltip, 
     text = out["all"]
     for words in ("Live speed", "Time to first token", "Drafting acceptance", "Speed and latency", "Cache and drafting",
                   "Machine", "Engines", "Inkling-2-Mini-SQ-10.strata", "5,768 of 131.1k (4%)", "DFlash 2 not loaded",
-                  "Experts: GPU or RAM", "KV cache per llama-server slot", "unknown", "Good", "Watch"):
+                  "Experts: GPU or RAM", "KV cache per llama-server slot", "—", "Good", "Watch"):
         assert words in text, words
     assert out["warnings"] == []
 
 
 @needs_node
-def test_an_engine_that_knows_nothing_reads_unknown_and_a_failed_read_keeps_the_numbers():
+def test_an_engine_that_knows_nothing_reads_a_dash_and_a_failed_read_keeps_the_numbers():
     empty = {"version": None, "time": 1796790000.0, "monitor": None, "servers": {"llama_server": None, "vllm": None,
              "strata": None}, "moe": None, "saved": None, "cost_ms": 0.4,
              "api_monitor": {"enabled": False, "total": 0, "keeps_bodies": False},
@@ -216,7 +216,8 @@ const kept = JSON.stringify(tiles()) === JSON.stringify(shown) && shown.length >
 page.close();
 console.log(JSON.stringify({ before, state, kept, warnings }));
 """, empty)
-    assert "unknown" in out["before"] and "No model call since the engine started" in out["before"]
+    assert "—" in out["before"] and "No model call since the engine started" in out["before"]
+    assert "unknown" not in out["before"]                              # owner 2026-12-10: a dash, not a word
     assert "The API monitor is off" in out["before"]
     assert out["state"] == "Not updating: engine stopped" and out["kept"] and out["warnings"] == []
 

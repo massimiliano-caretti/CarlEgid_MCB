@@ -192,3 +192,24 @@ def test_llama_server_is_started_with_metrics_when_its_build_lists_it():
     older = build_server_args("bin", profile, host="h", port=1, context=2048, cpu_moe_layers=0,
                               features=ServerFeatures())
     assert "--metrics" in listed and "--metrics" not in older
+
+
+def test_a_call_that_is_not_streamed_names_the_engine_that_served_it(store):
+    """2026-12-10: background calls (OllamaClient.chat) read engine "unknown": only chat_stream set served_by."""
+    from engine.llm.backends.ollama_client import OllamaClient
+
+    class Backend:
+        __module__ = "engine.llm.backends.llamacpp.backend"
+        Unavailable = RuntimeError
+
+        def handles(self, model, messages=None):
+            return model == "local:4b"
+
+        async def chat(self, model, messages, tools=None, think=None, options=None):
+            return {"content": "ok"}
+
+    client = OllamaClient("http://127.0.0.1:9")
+    client.dispatch = Backend()
+    assert asyncio.run(client.chat("local:4b", [{"role": "user", "content": "hi"}])) == {"content": "ok"}
+    assert client.served_by["local:4b"] == "llamacpp"
+    assert [row["engine"] for row in store.snapshot(5)["records"]] == ["llama-server"]

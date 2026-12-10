@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * The live metrics page's "Engines" group (metrics_page.js): one card per inference engine, with what CarlEgid
- * measured of its calls and what the engine says about itself. A number an engine does not report is "unknown".
+ * measured of its calls and what the engine says about itself. A number an engine does not report is a dash.
  *
  *   Ollama          reachable or not, its calls (speed, prompt reading of the new tokens only, cache hits)
  *   llama-server    the running model, its context and drafter, its own counters (/metrics), its Mixture-of-Experts
@@ -18,12 +18,12 @@ import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { layerStrip, meter } from "./metrics_charts.js";
 import {
-  bytes, clock, count, duration, explain, judge, known, megabytes, number, rate, share,
+  NO_VALUE, bytes, clock, count, duration, explain, judge, known, megabytes, number, rate, share,
 } from "./metrics_format.js";
 import { group, table } from "./metrics_view.js";
 
 const STATES = { on: ["ok", mark("answering")], idle: ["ok", mark("idle")], off: ["none", mark("not configured")],
-  down: ["bad", mark("not answering")], slow: ["watch", mark("slow to answer")], unknown: ["none", mark("unknown")] };
+  down: ["bad", mark("not answering")], slow: ["watch", mark("slow to answer")], unknown: ["none", NO_VALUE] };
 
 /** A list of facts (label, value, explanation), updated in place while the labels stay the same. */
 function facts() {
@@ -77,7 +77,7 @@ function measured(row) {
 
 /** "5,768 of 131,072 (4%)" or unknown. @param {any} part @param {any} whole */
 const ofTotal = (part, whole) => (known(part) && known(whole) && whole > 0
-  ? `${t("{part} of {whole}", { part: count(part), whole: count(whole) })} (${share(part / whole)})` : t("unknown"));
+  ? `${t("{part} of {whole}", { part: count(part), whole: count(whole) })} (${share(part / whole)})` : NO_VALUE);
 
 export function buildEngines() {
   const ollama = card("Ollama", t("CarlEgid's default engine: the numbers come from its answers."));
@@ -123,7 +123,7 @@ export function buildEngines() {
     const counters = server?.metrics || {};
     const busy = (server?.slots || []).some((row) => row.processing);
     llama.update(server ? (busy ? "on" : "idle") : "off", server ? [
-      [t("Model"), server.model || t("unknown")], [t("Context"), count(server.context)],
+      [t("Model"), server.model || NO_VALUE], [t("Context"), count(server.context)],
       [t("Drafter"), server.speculation || t("none"), explain("drafted")],
       [t("Prefix cache hits"), share(counters.prefix_hit_rate), explain("cacheHit")],
       [t("Drafting acceptance"), share(counters.acceptance), explain("acceptance")],
@@ -141,14 +141,14 @@ export function buildEngines() {
 
     const own = resident.filter((row) => row.engine === "colibri");
     colibri.update(own.length ? "on" : engines.colibri ? "idle" : "off", own.length || engines.colibri ? [
-      [t("Model"), own.map((row) => row.model).join(", ") || t("unknown")], ...measured(engines.colibri)]
+      [t("Model"), own.map((row) => row.model).join(", ") || NO_VALUE], ...measured(engines.colibri)]
       : [[t("Model"), t("none running")]]);
 
     const v = snap.servers?.vllm;
     const vm = v?.metrics;
     const kv = judge("kv", vm?.kv_cache_usage);
     vllm.update(!v ? "off" : vm ? "on" : "down", !v ? [[t("Address"), t("not configured")]] : [
-      [t("Address"), v.url || t("unknown")], [t("Model"), v.model || t("unknown")],
+      [t("Address"), v.url || NO_VALUE], [t("Model"), v.model || NO_VALUE],
       [t("Running"), count(vm?.running), explain("running")], [t("Waiting"), count(vm?.waiting), explain("waiting")],
       [t("KV cache in use"), share(vm?.kv_cache_usage) + (kv.state === "bad" ? ` ${t("(full)")}` : ""),
         explain("kv")],
@@ -158,9 +158,9 @@ export function buildEngines() {
 
     const s = snap.servers?.strata;
     const strataItems = !s ? [[t("Address"), t("not configured")]] : !s.reachable
-      ? [[t("Address"), s.url || t("unknown")]] : [
-        [t("Model"), s.model || t("unknown")], [t("Version"), s.version || t("unknown")],
-        [t("Now"), s.state || t("unknown")], [t("Live speed"), rate(s.live_tokens_per_s), explain("live")],
+      ? [[t("Address"), s.url || NO_VALUE]] : [
+        [t("Model"), s.model || NO_VALUE], [t("Version"), s.version || NO_VALUE],
+        [t("Now"), s.state || NO_VALUE], [t("Live speed"), rate(s.live_tokens_per_s), explain("live")],
         [t("Mean writing speed"), rate(s.mean_tokens_per_s), explain("turnSpeed")],
         [t("Prompt reading"), rate(s.totals?.prompt_tokens_per_s), explain("promptSpeed")],
         [t("Running · queued"), `${count(s.running)} · ${count(s.queued)}`, explain("running")],
@@ -168,8 +168,8 @@ export function buildEngines() {
         [t("Experts in VRAM"), share(s.hit_rate), explain("expertHit")],
         [t("Read over PCIe"), share(s.pcie_share), explain("pcie")],
         [t("Blocks from RAM · file"), `${count(s.ram_blobs)} · ${count(s.file_blobs)}`, explain("blobs")],
-        [t("Read from the file"), known(s.file_mb) ? megabytes(s.file_mb) : t("unknown"), explain("blobs")],
-        [t("Drafter"), s.drafter ? `${s.drafter} (${s.drafting || t("unknown")})` : t("none"), explain("drafted")],
+        [t("Read from the file"), known(s.file_mb) ? megabytes(s.file_mb) : NO_VALUE, explain("blobs")],
+        [t("Drafter"), s.drafter ? `${s.drafter} (${s.drafting || NO_VALUE})` : t("none"), explain("drafted")],
         [t("Drafting acceptance"), s.drafts_offered ? `${share(s.acceptance)} (${count(s.drafts_accepted)} / ` +
           `${count(s.drafts_offered)})` : t("nothing drafted"), explain("acceptance")],
         [t("Prompt cache hits"), share(s.totals?.cache_hit_rate), explain("cacheHit")],
@@ -179,12 +179,12 @@ export function buildEngines() {
         [t("GPU"), [known(s.gpu_util) ? `${number(s.gpu_util, 0)}%` : "", known(s.gpu_temp_c)
           ? `${number(s.gpu_temp_c, 0)} °C` : "", known(s.gpu_power_w) ? `${number(s.gpu_power_w, 0)} W` : "",
         known(s.gpu_mem_used_bytes) ? `${bytes(s.gpu_mem_used_bytes)} / ${bytes(s.gpu_mem_total_bytes)}` : ""]
-          .filter(Boolean).join(" · ") || t("unknown"), explain("gpuUtil")],
+          .filter(Boolean).join(" · ") || NO_VALUE, explain("gpuUtil")],
         [t("PCIe in · out"), known(s.pcie_rx_mb_s)
           ? `${number(s.pcie_rx_mb_s, 0)} · ${number(s.pcie_tx_mb_s, 0)} MB/s`
-          : t("unknown")],
+          : NO_VALUE],
         [t("Memory"), known(s.ram_used_bytes) ? `${bytes(s.ram_used_bytes)} / ${bytes(s.ram_total_bytes)}`
-          : t("unknown"), explain("ram")]];
+          : NO_VALUE, explain("ram")]];
     strata.update(!s ? "off" : !s.reachable ? "down" : s.state === "idle" ? "idle" : "on",
       strataItems);
     const reachable = Boolean(s?.reachable);

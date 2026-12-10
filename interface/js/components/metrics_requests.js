@@ -10,7 +10,7 @@ import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { phaseText } from "./activity_line.js";
 import { meter, waterfall } from "./metrics_charts.js";
-import { clock, count, duration, explain, judge, known, rate, share } from "./metrics_format.js";
+import { NO_VALUE, clock, count, duration, explain, judge, known, rate, share } from "./metrics_format.js";
 import { clientName, engineName, group, nextId, table } from "./metrics_view.js";
 
 const STATUS = { ok: ["✓", "ok"], error: ["✕", "bad"], stopped: ["■", "watch"] };
@@ -20,7 +20,7 @@ const STATUS_WORDS = { ok: () => t("Done"), error: () => t("Failed"), stopped: (
 function statusCell(status) {
   const [icon, state] = STATUS[status] || ["·", "none"];
   return el(`span.metrics-status.state-${state}`, {}, [el("span", { "aria-hidden": "true", text: icon }),
-    STATUS_WORDS[status]?.() || String(status || t("unknown"))]);
+    STATUS_WORDS[status]?.() || String(status || NO_VALUE)]);
 }
 
 /** @param {any} value */
@@ -79,13 +79,13 @@ function runningLine(row, turn) {
   const bar = meter(t("Context used"));
   const judged = judge("kv", fill);
   bar.update(fill, judged.state, known(fill) ? t("{used} of {total} tokens", { used: count(row.context_used),
-    total: count(row.num_ctx) }) : t("unknown"));
+    total: count(row.num_ctx) }) : NO_VALUE);
   const phase = turn ? (row.waiting_slot ? t("waiting for a turn slot") : turnPhase(row))
     : row.phase === "waiting" ? t("waiting for the first token") : t("writing");
   const speed = turn ? row.step_tokens_per_s ?? row.tokens_per_s : row.tokens_per_s;
   return el("li.metrics-running-row", {}, [
     el("span.metrics-running-dot", { "aria-hidden": "true" }),
-    el("span.metrics-running-model", { text: row.model || t("unknown") }),
+    el("span.metrics-running-model", { text: row.model || NO_VALUE }),
     el("span.metrics-running-meta", { text: [turn ? t("chat turn") : clientName(row.client), phase,
       rate(speed), duration((row.elapsed_s || 0) * 1000)].join(" · ") }),
     turn && row.num_ctx ? el("span.metrics-running-context", { "data-tip": explain("contextFill") }, [bar.node,

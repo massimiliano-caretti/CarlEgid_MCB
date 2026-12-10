@@ -2,7 +2,7 @@
 /**
  * The words and states of the live metrics page (metrics_page.js): how a number is written, what it means in plain
  * words (EXPLAIN, shown on hover and focus and read by screen readers) and whether it is ok, worth watching or bad
- * (judge: the state, with a sentence saying why). A value the engine did not report is "unknown", never a guess.
+ * (judge: the state, with a sentence saying why). A value the engine did not report is a dash (NO_VALUE), never a guess.
  *
  *   number(v, digits) / rate(v) / duration(ms) / seconds(s) / share(r) / megabytes(mb) / count(n)
  *   judge(rule, value)        {state: "ok" | "watch" | "bad" | "none", why}
@@ -12,7 +12,9 @@
 
 import { currentLocale, mark, t } from "../i18n/index.js";
 
-export const UNKNOWN = mark("unknown");
+/** A value the engine did not report (nothing measured yet, or a part that is off): a dash, never a guess (owner
+ * 2026-12-10: "unknown" everywhere read as a fault; the tile's note and tooltip say why it is empty). */
+export const NO_VALUE = "—";
 export const STATE_ICONS = { ok: "✓", watch: "▲", bad: "✕", none: "·" };
 export const STATE_NAMES = { ok: mark("Good"), watch: mark("Watch"), bad: mark("Bad"), none: mark("No state") };
 
@@ -31,12 +33,12 @@ export const known = (value) => typeof value === "number" && Number.isFinite(val
 
 /** @param {any} value @param {number} [digits] */
 export function number(value, digits = 1) {
-  return known(value) ? formatter(digits).format(value) : t(UNKNOWN);
+  return known(value) ? formatter(digits).format(value) : NO_VALUE;
 }
 
 /** Whole counts, compact above 100,000 (128.4K). @param {any} value */
 export function count(value) {
-  if (!known(value)) return t(UNKNOWN);
+  if (!known(value)) return NO_VALUE;
   if (Math.abs(value) >= 100000) {
     return new Intl.NumberFormat(currentLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
@@ -44,11 +46,11 @@ export function count(value) {
 }
 
 /** @param {any} value */
-export const rate = (value) => (known(value) ? `${number(value, value < 10 ? 1 : 0)} tok/s` : t(UNKNOWN));
+export const rate = (value) => (known(value) ? `${number(value, value < 10 ? 1 : 0)} tok/s` : NO_VALUE);
 
 /** "840 ms", "2.4 s", "3 min 05 s". @param {any} ms */
 export function duration(ms) {
-  if (!known(ms) || ms < 0) return t(UNKNOWN);
+  if (!known(ms) || ms < 0) return NO_VALUE;
   if (ms < 10) return `${number(ms, 1)} ms`;
   if (ms < 1000) return `${number(ms, 0)} ms`;
   if (ms < 60000) return `${number(ms / 1000, 1)} s`;
@@ -57,23 +59,23 @@ export function duration(ms) {
 }
 
 /** @param {any} value */
-export const seconds = (value) => (known(value) ? duration(value * 1000) : t(UNKNOWN));
+export const seconds = (value) => (known(value) ? duration(value * 1000) : NO_VALUE);
 
 /** A share 0..1 as "61%". @param {any} value @param {number} [digits] */
-export const share = (value, digits = 0) => (known(value) ? `${number(value * 100, digits)}%` : t(UNKNOWN));
+export const share = (value, digits = 0) => (known(value) ? `${number(value * 100, digits)}%` : NO_VALUE);
 
 /** @param {any} mb */
 export function megabytes(mb) {
-  if (!known(mb)) return t(UNKNOWN);
+  if (!known(mb)) return NO_VALUE;
   return mb >= 1024 ? `${number(mb / 1024, 1)} GB` : `${number(mb, 0)} MB`;
 }
 
 /** @param {any} bytes */
-export const bytes = (bytes) => (known(bytes) ? megabytes(bytes / 1048576) : t(UNKNOWN));
+export const bytes = (bytes) => (known(bytes) ? megabytes(bytes / 1048576) : NO_VALUE);
 
 /** "12:04:31" of an epoch in seconds. @param {any} epoch */
 export function clock(epoch) {
-  if (!known(epoch)) return t(UNKNOWN);
+  if (!known(epoch)) return NO_VALUE;
   return new Date(epoch * 1000).toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit",
     second: "2-digit" });
 }

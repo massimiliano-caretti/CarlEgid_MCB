@@ -574,8 +574,10 @@ class OllamaClient:
         limit = None                                   # largest num_ctx Ollama can serve, when a backend says so
         for dispatch in self._backends_for(model, messages):
             try:
-                return await dispatch.chat(model, messages, tools, think, options,
-                                           **_format_argument(dispatch.chat, format))
+                reply = await dispatch.chat(model, messages, tools, think, options,
+                                            **_format_argument(dispatch.chat, format))
+                self.served_by[model] = type(dispatch).__module__.rsplit(".", 2)[-2]   # the metrics' engine (I219-8)
+                return reply
             except dispatch.Unavailable as exc:        # the backend logged why: the call goes to Ollama
                 limit = getattr(exc, "max_context", None) or limit
         estimated = self._estimate(messages, tools)
@@ -596,5 +598,6 @@ class OllamaClient:
                 raise OllamaError(f"Ollama {response.status_code}: {response.text}")
             body = response.json()
             observe_final(self, model, messages, tools, body, estimated, record, signature)
+            self.served_by[model] = ""            # Ollama served it: a call that is not streamed named no engine
             learn(model, think, (body.get("message") or {}).get("content", ""))
             return split_message(body.get("message", {}))

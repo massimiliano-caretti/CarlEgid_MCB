@@ -16,7 +16,7 @@ import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { meter, ring, sparkline } from "./metrics_charts.js";
 import { containersLine } from "./metrics_containers.js";
-import { count, duration, explain, judge, known, megabytes, number, rate, share } from "./metrics_format.js";
+import { NO_VALUE, count, duration, explain, judge, known, megabytes, number, rate, share } from "./metrics_format.js";
 import { badge, engineName, group, table, tile, tokensLine } from "./metrics_view.js";
 
 /** The acceptance with its state, as a cell. @param {any} value */
@@ -26,7 +26,7 @@ function acceptanceCell(value) {
 }
 
 /** "1.29×" or unknown. @param {any} value */
-const times = (value) => (known(value) ? `${number(value, 2)}×` : t("unknown"));
+const times = (value) => (known(value) ? `${number(value, 2)}×` : NO_VALUE);
 
 // ---------------------------------------------------------------- Cache and drafting
 
@@ -147,18 +147,18 @@ function gpuCard(device) {
     clocks.set({ value: row.clock_sm_mhz, format: (v) => `${number(v, 0)} MHz`,
       sub: known(row.clock_mem_mhz) ? t("memory {memory} · highest {highest}", {
         memory: `${number(row.clock_mem_mhz, 0)} MHz`,
-        highest: known(row.clock_sm_max_mhz) ? `${number(row.clock_sm_max_mhz, 0)} MHz` : t("unknown") }) : "" });
+        highest: known(row.clock_sm_max_mhz) ? `${number(row.clock_sm_max_mhz, 0)} MHz` : NO_VALUE }) : "" });
   }
   return { node, update };
 }
 
 const OWNERS = { carlegid: () => t("CarlEgid"), other: () => t("another program"), leaving: () => t("leaving") };
 const OLLAMA_UNREAD = { unreachable: () => t("Ollama does not answer"), slow: () => t("Ollama answered too slowly"),
-  unknown: () => t("unknown") };
+  unknown: () => NO_VALUE };
 
 /** What holds the GPU now, in a sentence. @param {any} holders */
 export function holdersText(holders) {
-  if (!holders) return t("unknown");
+  if (!holders) return NO_VALUE;
   const parts = [];
   if (holders.requests) parts.push(t("model requests: {count}", { count: holders.requests }));
   if (holders.generation_running) parts.push(t("a generation"));
@@ -183,7 +183,7 @@ export function buildMachine() {
     { label: t("Engine"), cell: (row) => engineName(row.engine) },
     { label: t("Model"), cell: (row) => el("span.metrics-model", { text: row.model, title: row.model }) },
     { label: t("Whose"), cell: (row) => el(`span.metrics-owner.${row.owner || "unknown"}`, {
-      text: OWNERS[row.owner]?.() || t("unknown") }) },
+      text: OWNERS[row.owner]?.() || NO_VALUE }) },
     { label: t("VRAM"), cell: (row) => megabytes(row.vram_mb), number: true },
     { label: t("Context"), cell: (row) => count(row.context), number: true },
   ], { caption: t("Models loaded now"), empty: t("No model loaded now.") });
@@ -196,9 +196,9 @@ export function buildMachine() {
     { label: t("Process"), cell: (row) => row.name },
     { label: t("PID"), cell: (row) => String(row.pid), number: true },
     { label: t("Memory"), cell: (row) => megabytes(row.rss_mb), number: true },
-    { label: t("Processor"), cell: (row) => (known(row.cpu_pct) ? `${number(row.cpu_pct, 0)}%` : t("unknown")),
+    { label: t("Processor"), cell: (row) => (known(row.cpu_pct) ? `${number(row.cpu_pct, 0)}%` : NO_VALUE),
       number: true },
-  ], { caption: t("CarlEgid's largest processes"), empty: t("unknown") });
+  ], { caption: t("CarlEgid's largest processes"), empty: NO_VALUE });
   const jobs = el("ul.metrics-jobs", { "aria-label": t("Jobs running") });
   const containers = containersLine();               // the coding sessions' containers (PC-3.1)
   const node = group("metrics-machine", t("Machine"), t("This computer now: GPU, processor, memory and who uses them."),
@@ -241,7 +241,7 @@ export function buildMachine() {
     const processes = monitor.processes || {};
     own.set({ value: processes.rss_mb ?? null, format: megabytes,
       sub: processes.count ? t("processes: {count} · processor {cpu}", { count: processes.count,
-        cpu: known(processes.cpu_pct) ? `${number(processes.cpu_pct, 0)}%` : t("unknown") }) : "" });
+        cpu: known(processes.cpu_pct) ? `${number(processes.cpu_pct, 0)}%` : NO_VALUE }) : "" });
     top.update(processes.top || []);
     const running = monitor.jobs || [];
     const calibration = monitor.calibration?.running ? monitor.calibration : null;

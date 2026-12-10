@@ -18,7 +18,7 @@ import { el } from "../utils/dom.js";
 import { motionReduced } from "../utils/motion.js";
 import { histogram, meter, ring, sparkline } from "./metrics_charts.js";
 import {
-  STATE_ICONS, STATE_NAMES, count, duration, explain, judge, known, megabytes, number, rate, seconds, share,
+  NO_VALUE, STATE_ICONS, STATE_NAMES, count, duration, explain, judge, known, megabytes, number, rate, seconds, share,
 } from "./metrics_format.js";
 
 let ids = 0;
@@ -68,7 +68,7 @@ export function setBadge(node, state) {
  */
 export function tile({ key, label, size = "md", chart = null, extra = [] }) {
   const id = nextId("metrics-tile");
-  const value = el("span.metrics-tile-value", { id: `${id}-value`, text: t("unknown") });
+  const value = el("span.metrics-tile-value", { id: `${id}-value`, text: NO_VALUE });
   const sub = el("span.metrics-tile-sub");
   const state = badge("none");
   const described = el("span.visually-hidden", { id: `${id}-why` });
@@ -141,15 +141,15 @@ export function group(id, title, intro, body) {
 /** The engine's name as people know it. @param {any} name */
 export function engineName(name) {
   const names = { ollama: "Ollama", "llama-server": "llama-server", colibri: "colibrì", vllm: "vLLM",
-    strata: "Strata", endpoint: t("endpoint"), unknown: t("unknown") };
-  return names[String(name)] || String(name || t("unknown"));
+    strata: "Strata", endpoint: t("endpoint"), unknown: NO_VALUE };
+  return names[String(name)] || String(name || NO_VALUE);
 }
 
 /** Who asked: the chat, a background job or an API client. @param {any} client */
 export function clientName(client) {
   if (client === "chat") return t("Chat");
   if (client === "background") return t("Background");
-  return String(client || t("unknown"));
+  return String(client || NO_VALUE);
 }
 
 const tokensLine = (/** @type {any} */ part, /** @type {any} */ whole) =>
