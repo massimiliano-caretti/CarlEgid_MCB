@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0651 - 2026-12-10
+- Evaluation gate after training: Training > a finished run > Evaluation gate. The base model and the tuned one answer
+  the same held-out prompts and one benchmark, and a third model judges each pair in both orders. The verdict
+  (better, not better, inconclusive) comes with the win rate, its interval, the benchmark change and every judged
+  sample, kept with the run. It shares the GPU with your chats and starts only when you press Start.
+- Exporting or publishing a tuned chat model is offered only with a "better" verdict; "Export anyway" and "Publish
+  anyway" stay, after a confirmation.
+- Tested with fake models only: read the first real gate by hand.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0650 - 2026-12-10
 - Company sign-in, set up from a page: Settings > Users and network > "Company sign-in (SSO and LDAP)" configures the
   "Sign in with ..." button (OpenID Connect: Entra, Google, Keycloak, Okta...) and the company directory (LDAP),
