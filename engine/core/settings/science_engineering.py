@@ -322,6 +322,9 @@ class MlResearchSettings:
     training_optimizer: str = "default"      # default | 8bit | paged_8bit (bitsandbytes on NVIDIA; opt-in)
     training_allocator: bool = True          # expandable allocator segments on NVIDIA CUDA only
     training_recompute: str = "auto"         # auto | all (selective recomputation; measured 2026-11-30, same gradients)
+    # PC-1.D (owner 2026-12-10): auto = carlegid_triton's dequantisation cache off on cards up to 8 GB (same speed,
+    # ~2.9 GB less video memory, measured 2026-12-09), on above | on | off
+    training_dequant_cache: str = "auto"
     training_compile: bool = False           # I213 A4: torch.compile per decoder layer, padded batches (off until A/B)
     training_gpus: int = 1                  # FEAT-17: GPUs of a run in data parallel (1 = one; 0 = every usable one)
     # INF-9: auto = a QLoRA run's last evaluation is made again in bf16 (the adapter on the unquantised base, what an

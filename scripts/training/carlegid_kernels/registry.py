@@ -46,7 +46,10 @@ KERNELS: dict[str, dict] = {
     "dequant_cache": {"on": True, "measured": "2026-11-30, dropout 0.05, exact: 28 layers kept the worker's way "
                                               "2141-2151 -> 2225-2234 tokens/s (+3.9%), 0 kept 1692-1709 -> "
                                               "1800 (+5-6%); holds the 2688 MB of 16-bit weights in the VRAM the "
-                                              "step leaves idle (peak 4671 -> 6967 MB), given back on OOM"},
+                                              "step leaves idle (peak 4671 -> 6967 MB), given back on OOM; "
+                                              "2026-12-09 PC-1.1: "
+                                              "no speed on 8 GB (1863 vs 1861) for 5182 vs 2322 MB: off on cards "
+                                              "up to 8 GB (lora_backends, training_dequant_cache auto)"},
 }
 
 # Kernels that do not exist here, and why they cannot be measured on this machine (docs/MODEL_COMPATIBILITY.md).

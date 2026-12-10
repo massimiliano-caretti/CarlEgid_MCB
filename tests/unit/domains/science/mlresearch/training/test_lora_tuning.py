@@ -91,7 +91,9 @@ def test_carlegid_triton_takes_the_kept_kernels_and_falls_back_without_triton():
     kept = importlib.import_module("carlegid_kernels.registry").kept()
     with_triton = backends.choose(backends.TrainingOptions(backend="carlegid_triton"),
                                   trainer.EnvFacts(PYTHON, PACKAGES), hardware())
-    assert not with_triton.refusal and with_triton.kernels == kept and with_triton.chunked_loss
+    # an 8 GB card: the dequantisation cache is off by default there (PC-1.D, owner 2026-12-10)
+    assert with_triton.kernels == [k for k in kept if k != "dequant_cache"]
+    assert not with_triton.refusal and with_triton.chunked_loss
     assert not any("fallback" in note for note in with_triton.notes)
     without = backends.choose(backends.TrainingOptions(backend="carlegid_triton"),
                               trainer.EnvFacts(PYTHON, {**PACKAGES, "triton": None}), hardware())

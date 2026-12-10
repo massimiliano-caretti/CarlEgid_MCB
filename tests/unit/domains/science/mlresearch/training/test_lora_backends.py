@@ -197,3 +197,28 @@ def test_a_virtual_environment_s_own_packages_even_with_a_linked_python(tmp_path
     linked_conda = tmp_path / "carlegid_env"                      # a conda environment linked as a whole
     linked_conda.symlink_to(base, target_is_directory=True)
     assert trainer.package_versions(str(linked_conda / "bin" / "python"))["transformers"] == "5.18.0"
+
+
+def _triton(mode="auto", total_mb=8192):
+    triton_env = env(triton="3.5.0")
+    gpus = [trainer.GpuFacts("GPU", total_mb, total_mb - 600, 8.6, True)] if total_mb else []
+    facts = trainer.HardwareFacts(vendor="nvidia", gpus=gpus, ram_mb=32000, backend="cuda")
+    options = backends.TrainingOptions(backend="carlegid_triton", dequant_cache=mode)
+    return backends.choose(options, triton_env, facts)
+
+
+def test_the_dequantisation_cache_is_off_by_default_on_an_8_gb_card_and_on_above():
+    small = _triton(total_mb=7_960)                       # an RTX 3070 Laptop as torch reports it
+    assert "dequant_cache" not in small.kernels and "qlora_linear" in small.kernels
+    assert any("dequantisation cache off: a card of 8 GB" in note for note in small.notes)
+    assert "dequant_cache" in _triton(total_mb=12_288).kernels
+    assert "dequant_cache" in _triton(total_mb=0).kernels     # card size unknown: the registry's choice
+
+
+def test_the_dequantisation_cache_can_be_forced_either_way():
+    assert "dequant_cache" in _triton("on", 8192).kernels
+    forced = _triton("off", 24_576)
+    assert "dequant_cache" not in forced.kernels and any("training_dequant_cache off" in n for n in forced.notes)
+    for raw, mode in ((True, "on"), (False, "off"), ("bad", "auto")):
+        settings = SimpleNamespace(mlresearch=SimpleNamespace(training_dequant_cache=raw))
+        assert backends.options_of(settings).dequant_cache == mode

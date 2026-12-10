@@ -48,6 +48,8 @@ LICENCES = {"liger_kernel": "BSD-2-Clause", "unsloth": "Apache-2.0", "unsloth_zo
 OPTIMIZERS = ("default", "8bit", "paged_8bit")
 RECOMPUTE = ("all", "auto")
 EVAL_BF16 = ("off", "auto")                    # INF-9: a QLoRA run's last evaluation in bf16 (lora_eval_bf16.py)
+DEQUANT_CACHE = ("auto", "on", "off")          # PC-1.D: carlegid_triton's dequant_cache kernel
+SMALL_CARD_MB = 8704                           # cards up to 8 GB (+ rounding): auto = the cache off there
 HF_OPTIM = {"8bit": "adamw_bnb_8bit", "paged_8bit": "paged_adamw_8bit"}
 EXPANDABLE = "expandable_segments:True"
 UNSLOTH_ENV = ("conda create -n carlegid_unsloth python=3.11 -y",
@@ -66,6 +68,7 @@ class TrainingOptions:
     compile: bool = False                      # I213 A4: torch.compile per decoder layer (off until its A/B)
     gpus: int = 1                              # FEAT-17: mlresearch.training_gpus (lora_ddp.choose)
     eval_bf16: str = "auto"                    # INF-9: mlresearch.training_eval_bf16 (off | auto)
+    dequant_cache: str = "auto"                # PC-1.D: mlresearch.training_dequant_cache (auto | on | off)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
 
@@ -112,7 +115,28 @@ def options_of(settings: Any) -> TrainingOptions:
         pick["eval_bf16"] = "off"
     if pick["eval_bf16"] not in EVAL_BF16:
         pick["eval_bf16"] = defaults.eval_bf16
+    if isinstance(pick["dequant_cache"], bool):    # YAML reads a bare on / off as true / false
+        pick["dequant_cache"] = "on" if pick["dequant_cache"] else "off"
+    if pick["dequant_cache"] not in DEQUANT_CACHE:
+        pick["dequant_cache"] = defaults.dequant_cache
     return TrainingOptions(**pick)
+
+
+def _dequant_cache(kernels: list[str], mode: str, hardware: Any, notes: list[str]) -> list[str]:
+    """PC-1.D (owner 2026-12-10): the dequantisation cache brought no measurable speed on an 8 GB card (1,863 against
+    1,861 tokens/s) and held 5,182 MB against 2,322 MB, so `auto` leaves it off on cards up to 8 GB and on above;
+    `on` / `off` force it. An unknown card size keeps the registry's choice."""
+    if "dequant_cache" not in kernels or mode == "on":
+        return kernels
+    gpu = getattr(hardware, "best_gpu", None)
+    total = int(getattr(gpu, "total_mb", 0) or 0)
+    if mode == "off" or (mode == "auto" and 0 < total <= SMALL_CARD_MB):
+        why = "training_dequant_cache off" if mode == "off" else \
+            f"a card of {round(total / 1024)} GB: same speed without it, about 2.9 GB less video memory " \
+            "(training_dequant_cache: on brings it back)"
+        notes.append(f"dequantisation cache off: {why}")
+        return [name for name in kernels if name != "dequant_cache"]
+    return kernels
 
 
 def allocator_env(accelerator: str, torch_version: str | None) -> dict[str, str]:
@@ -159,7 +183,7 @@ def choose(options: TrainingOptions, env: Any, hardware: Any, method: str = "lor
     own = choice.backend in OWN
     if choice.backend == "carlegid_triton":
         from carlegid_kernels.registry import kept
-        choice.kernels = kept()
+        choice.kernels = _dequant_cache(kept(), options.dequant_cache, hardware, choice.notes)
         choice.base_dtype = "compute"            # measured: the fp32 copy of peft's preparation costs ~30% (TRK-0)
         if accelerator not in ("cuda", "hip") or not env.has("triton"):
             choice.notes.append("carlegid_triton without Triton on a CUDA / ROCm GPU: the PyTorch fallback of each kernel")
