@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from engine.api.contracts import Contract
+from engine.api.contracts import Contract, Number
 from engine.api.contracts.conversations import WorktreeState
 
 
@@ -18,6 +18,28 @@ class ActiveChats(Contract):
 
 class StoppedChats(Contract):
     conversation_ids: list[str]            # the chats whose running turn was stopped now (every user's)
+
+
+class AgentSession(Contract):
+    """One running session of the agents board (engine/agents/chat/agent_sessions.py)."""
+
+    conversation_id: str
+    title: str
+    state: str                             # running | queued | waiting (a permission waits for the person)
+    model: str
+    activity: dict[str, Any]               # phase, tool, label, detail, step, elapsed_s, output_tokens, context...
+    agents: int                            # sub-agents running in it
+    diff: dict[str, Any] | None            # {files, insertions, deletions, counted}; None before its first edit
+    permissions: list[dict[str, Any]]      # the undecided permission_request events, without the arguments
+    batch: dict[str, Any] | None           # the `carlegid batch` item it is: {id, title, n, branch, state}
+
+
+class AgentSessions(Contract):
+    """GET /api/agent-sessions: the caller's running sessions (the agents board, PC-3.5)."""
+
+    now: Number                            # the engine's clock (seconds)
+    sessions: list[AgentSession]
+    batches: list[dict[str, Any]] | None   # the owner's `carlegid batch` runs with their counts; None otherwise
 
 
 class Busy(Contract):

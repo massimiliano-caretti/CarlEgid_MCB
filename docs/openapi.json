@@ -596,6 +596,128 @@
     "title": "AgentResultBody",
     "type": "object"
    },
+   "AgentSession": {
+    "additionalProperties": true,
+    "description": "One running session of the agents board (engine/agents/chat/agent_sessions.py).",
+    "properties": {
+     "activity": {
+      "additionalProperties": true,
+      "title": "Activity",
+      "type": "object"
+     },
+     "agents": {
+      "title": "Agents",
+      "type": "integer"
+     },
+     "batch": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch"
+     },
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "diff": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Diff"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "permissions": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Permissions",
+      "type": "array"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "title",
+     "state",
+     "model",
+     "activity",
+     "agents",
+     "diff",
+     "permissions",
+     "batch"
+    ],
+    "title": "AgentSession",
+    "type": "object"
+   },
+   "AgentSessions": {
+    "additionalProperties": true,
+    "description": "GET /api/agent-sessions: the caller's running sessions (the agents board, PC-3.5).",
+    "properties": {
+     "batches": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batches"
+     },
+     "now": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Now"
+     },
+     "sessions": {
+      "items": {
+       "$ref": "#/components/schemas/AgentSession"
+      },
+      "title": "Sessions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "now",
+     "sessions",
+     "batches"
+    ],
+    "title": "AgentSessions",
+    "type": "object"
+   },
    "Agents": {
     "additionalProperties": true,
     "properties": {
@@ -29990,6 +30112,40 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/agent-sessions": {
+   "get": {
+    "operationId": "agent_sessions_api_agent_sessions_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentSessions"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Agent Sessions",
+    "tags": [
+     "agents board"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/agents": {
    "get": {
     "operationId": "list_agents_api_agents_get",

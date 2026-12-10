@@ -1,0 +1,114 @@
+/* The agents board (PC-3.5, js/components/agents_map_board.js): loaded with the board on its first opening, after the
+   agents map's stylesheet (its dots and buttons are reused, so the colours mean the same everywhere): amber needs
+   your OK, green working, a green ring waiting for its turn, orange stopping, grey finished. Cards in a grid that
+   becomes one column on a phone; the cards that need the person come first and glow softly. */
+
+.agents-board-dialog.dialog.wide { width: min(1180px, 100%); }
+.agents-board-dialog .dialog-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  padding-bottom: 14px; }
+.agb-summary { margin: 0 0 12px; color: var(--text-muted); font-size: 13px; }
+.agb-body { flex: 1; min-height: 0; overflow: auto; max-height: calc(88vh - 120px); display: grid; gap: 14px;
+  align-content: start; padding: 2px; }
+
+/* --- live indicator in the header ------------------------------------------------------------------------------ */
+.agb-live { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; margin-right: 8px; padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--carlegid-ring, var(--success)) 45%, var(--border)); border-radius: 999px;
+  color: var(--text-soft); font: 600 11px/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; }
+.agb-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--carlegid-ring, var(--success));
+  animation: agm-pulse 1.4s ease-in-out infinite; }
+.agb-live.offline { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.agb-live.offline .agb-live-dot { background: var(--danger); animation: none; }
+
+/* --- the cards ------------------------------------------------------------------------------------------------- */
+.agb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.agb-card {
+  position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px 12px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-input); overflow: hidden;
+  transition: border-color .2s, box-shadow .2s, opacity .4s; animation: agb-arrive .25s ease-out;
+}
+.agb-card::before {                               /* the status stripe on the left edge */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--text-muted);
+}
+.agb-card.running::before { background: var(--carlegid-ring, var(--success)); }
+.agb-card.queued::before { background: color-mix(in srgb, var(--carlegid-ring, var(--success)) 35%, transparent); }
+.agb-card.stopping::before { background: color-mix(in srgb, var(--warning) 55%, var(--danger)); }
+.agb-card.waiting::before { background: var(--warning); }
+.agb-card.waiting {
+  border-color: color-mix(in srgb, var(--warning) 60%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning) 25%, transparent), 0 6px 22px -10px var(--warning);
+}
+.agb-card.finished { opacity: .62; }
+.agb-card:hover { border-color: var(--accent); }
+.agb-card.waiting:hover { border-color: var(--warning); }
+@keyframes agb-arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.agb-card-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.agb-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer;
+  text-align: left;
+  font: 600 14px/1.3 var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agb-title:hover { color: var(--accent); text-decoration: underline; }
+.agb-title:focus-visible, .agb-chip:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px;
+}
+.agb-state { padding: 2px 8px; border-radius: 999px; background: var(--bg-hover); color: var(--text-soft);
+  font: 600 11px/1.4 var(--font-sans); white-space: nowrap; }
+.agb-state.running { color: var(--carlegid-ring, var(--success));
+  background: color-mix(in srgb, var(--carlegid-ring, var(--success)) 12%, transparent); }
+.agb-state.waiting { color: var(--text); background: color-mix(in srgb, var(--warning) 28%, transparent); }
+.agb-state.stopping { color: color-mix(in srgb, var(--warning) 55%, var(--danger)); }
+
+.agb-step { margin: 0; font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.agb-facts { margin: 0; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.agb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.agb-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--bg-elevated); color: var(--text-soft); font: 12px/1.5 var(--font-sans);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agb-diff { font-family: var(--font-mono); font-size: 11.5px; }
+.agb-added { color: var(--success); font-weight: 600; }
+.agb-removed { color: var(--danger); font-weight: 600; }
+button.agb-agents { cursor: pointer; }
+button.agb-agents:hover { border-color: var(--accent); color: var(--text); }
+
+.agb-needs { display: grid; gap: 4px; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg-input));
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border)); }
+.agb-needs-title { margin: 0; font-weight: 600; font-size: 13px; }
+.agb-needs-line { margin: 0; font: 12px/1.4 var(--font-mono); color: var(--text-soft); overflow-wrap: anywhere; }
+.agb-needs .agm-button { justify-self: start; }
+.agb-note { margin: 0; color: var(--text-muted); font-size: 12px; }
+.agb-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 2px; }
+
+/* --- the batches ------------------------------------------------------------------------------------------------ */
+.agb-batches { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.agb-batch-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated); }
+.agb-batch-title { margin: 0; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.agb-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--bg-hover); gap: 2px; }
+.agb-bar-part { flex-basis: 0; min-width: 4px; }
+.agb-bar-part.done { background: var(--success); }
+.agb-bar-part.failed { background: var(--danger); }
+.agb-bar-part.running { background: var(--carlegid-ring, var(--success));
+  animation: agm-pulse 1.4s ease-in-out infinite; }
+.agb-bar-part.queued { background: var(--text-muted); opacity: .45; }
+
+/* --- nothing running --------------------------------------------------------------------------------------------- */
+.agb-empty { display: grid; justify-items: center; gap: 12px; padding: 36px 12px; color: var(--text-muted);
+  text-align: center; }
+.agb-empty p { margin: 0; max-width: 46ch; font-size: 13px; }
+.agb-empty-ring { width: 46px; height: 46px; border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--carlegid-ring, var(--success)) 55%, var(--border));
+  animation: agb-turn 12s linear infinite; }
+@keyframes agb-turn { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .agb-card, .agb-live-dot, .agb-bar-part, .agb-empty-ring { animation: none !important; }
+}
+@media (max-width: 640px) {
+  .agents-board-dialog .dialog-body { padding-left: 12px; padding-right: 12px; }
+  .agb-grid, .agb-batches { grid-template-columns: 1fr; }
+  .agb-body { max-height: calc(88vh - 150px); }
+  .agb-live { margin-right: 4px; }
+}

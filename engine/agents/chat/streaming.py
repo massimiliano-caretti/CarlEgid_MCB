@@ -188,6 +188,12 @@ class TurnStreamingMixin:
             rows.append(row)
         return rows
 
+    def turn_broadcast(self, conversation_id: str) -> TurnBroadcast | None:
+        """The broadcast of the chat's running turn (its activity, sub-agents and open permission requests: the
+        agents board, engine/agents/chat/agent_sessions.py), None when no turn runs."""
+        broadcast = self._broadcasts.get(conversation_id)
+        return broadcast if broadcast is not None and self.is_busy(conversation_id) else None
+
     def active_conversations(self, user_id: str | None = None, all_users: bool = True) -> list[str]:
         """Chats with a turn in progress (of everybody, or only of the given user)."""
         return [cid for cid, task in self._active.items()

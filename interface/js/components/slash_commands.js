@@ -271,6 +271,10 @@ export function slashCommands(context) {
       run: (path) => openAddedFolders(controller.client, appState.get("currentConversationId"), path || "") },
     { id: "worktree", label: mark("Isolated worktree"), description: mark("Run this chat in an isolated git worktree: merge or discard at the end"),
       available: hasConversation, run: () => openWorktreeDialog(controller.client, appState.get("currentConversationId")) },
+    // The agents board (PC-3.5, agents_map_board.js, loaded now the first time): every running session, one card each
+    { id: "board", label: mark("Agents board"),
+      description: mark("Every agent session running now, one card each: open, stop or approve"),
+      run: () => import("./agents_map_board.js").then((m) => m.openAgentsBoard(context.client, { controller })) },
     { id: "chats", label: mark("Open chats"), description: mark("The chats open in other tabs: open one, or send it a message"),
       run: () => openChatsDialog({ client: controller.client, controller }) },
     { id: "btw", label: mark("Side question"), description: mark("A quick question answered apart, without stopping or changing the answer in progress"),

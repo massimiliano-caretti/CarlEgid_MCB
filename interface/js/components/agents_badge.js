@@ -12,7 +12,9 @@
  * caret ▾, always shown as Agents-W's (the owner, 2026-12-10), toggles the list (aria-expanded): the agents running,
  * or with none at work the agents ready to use (the built-in specialists CarlEgid starts by itself, the custom agents
  * of the Library, the domain agents: GET /api/agents, read by main.js into appState) and a button to the Library.
- * Three separate buttons, never ambiguous; a click elsewhere or Escape closes the list. With no agent running, the
+ * Three separate buttons, never ambiguous; a click elsewhere or Escape closes the list. The list ends with "Agents
+ * board" (agents_map_board.js, PC-3.5, loaded on its first opening: every running session of the person's chats as a
+ * card, open / stop / approve), which the #/board address opens too. With no agent running, the
  * count stays (grey) while the chat's map keeps finished agents ("kept" of the events, or GET /api/chat/{id}/agents
  * when another chat opens).
  *
@@ -30,6 +32,7 @@ import { formatDuration } from "./activity_line.js";
 
 const TICK_MS = 1000;
 const BLOCK_ROUTE = "/api/system/agents-block";
+const BOARD_HASH = "#/board";
 
 export const STATE_TEXTS = {
   queued: mark("queued"),
@@ -79,7 +82,8 @@ export class AgentsBadge {
    * root: the empty container next to the model selector; client: the engine (the block, the map); now: clock in ms
    * (tests); controller: the chat (the map sends a message through it, reads its context); openMap: (tests).
    */
-  constructor(root, { client = null, now = () => Date.now(), controller = null, openMap = null } = {}) {
+  constructor(root, { client = null, now = () => Date.now(), controller = null, openMap = null,
+    openBoard = null } = {}) {
     this.root = root;
     // In the chat box's row, as in Claude (the owner, 2026-11-16), before the spacer; the top bar when there is no box
     const row = typeof document !== "undefined" ? document.querySelector?.(".composer .composer-row") : null;
@@ -93,6 +97,8 @@ export class AgentsBadge {
     this.timer = null;
     this.controller = controller;
     this.openMap = openMap || ((options) => import("./agents_map.js").then((m) => m.openAgentsMap(this.client, options)));
+    this.openBoard = openBoard
+      || ((options) => import("./agents_map_board.js").then((m) => m.openAgentsBoard(this.client, options)));
     this.chat = "";
     this.kept = 0;                // the chat's agents on its map, finished ones included
     this.dot = el("span.agents-badge-dot", { "aria-hidden": "true" });
@@ -115,6 +121,26 @@ export class AgentsBadge {
     this.clear();                 // grey, no count, until a sub-agent starts
     this.ready = this.loadBlock();
     appState.on?.("currentConversationId", (id) => this.setChat(id));
+    if (typeof window !== "undefined") {             // the #/board address opens the agents board
+      const fromAddress = () => {
+        if (typeof location !== "undefined" && location.hash === BOARD_HASH) this.showBoard();
+      };
+      window.addEventListener?.("hashchange", fromAddress);
+      this.ready.then(fromAddress);
+    }
+  }
+
+  /** The agents board: every running session of this person, one card each (its module loads now, the first time). */
+  showBoard() {
+    this.setExpanded(false);
+    return this.openBoard({ controller: this.controller });
+  }
+
+  /** The list's last row: the way to the agents board. */
+  boardRow() {
+    const what = t("Every agent session running now, one card each: open, stop or approve");
+    return el("li.agents-badge-actions", {}, [el("button.agents-badge-library.agents-badge-board", { type: "button",
+      text: t("Agents board"), title: what, onclick: () => this.showBoard() })]);
   }
 
   /** Another chat on screen: its map's count (a chat whose map is empty costs the engine nothing). */
@@ -266,7 +292,7 @@ export class AgentsBadge {
         document.dispatchEvent(new CustomEvent("carlegid:open-library", { detail: { tab: "agents" } }));
       } });
     this.list.replaceChildren(el("li.web-agents-head", { text: head }), ...rows,
-      el("li.agents-badge-actions", {}, [library]));
+      el("li.agents-badge-actions", {}, [library]), this.boardRow());
   }
 
   readyRow(name, kind, what) {
@@ -284,7 +310,7 @@ export class AgentsBadge {
     this.root.hidden = false;
     this.showCount();
     this.setExpanded(this.expanded);
-    this.list.replaceChildren(...this.agents.map((agent) => this.row(agent)));
+    this.list.replaceChildren(...this.agents.map((agent) => this.row(agent)), this.boardRow());
     this.paint();
   }
 

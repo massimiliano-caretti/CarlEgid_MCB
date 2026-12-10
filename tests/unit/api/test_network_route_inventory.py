@@ -285,6 +285,9 @@ NETWORK_REACHABLE = {
         "DELETE /api/chat/{conversation_id}/agents/{agent_id}",
         "DELETE /api/chat/{conversation_id}/agents",
     },
+    # the agents board (PC-3.5): the caller's OWN running chats only, like /api/chat-active; the `carlegid batch`
+    # counts only for the owner (tests/unit/api/routes/chat/test_agent_sessions_routes.py)
+    "routes.chat.agent_sessions": {"GET /api/agent-sessions"},
     "routes.chat.conversations": {
         "GET /api/conversations",
         "GET /api/conversations/archive",

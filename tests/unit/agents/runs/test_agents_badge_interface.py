@@ -43,7 +43,9 @@ const snap = (label) => ({
   aria: badge.toggle.getAttribute("aria-expanded"), countShown: !badge.mapButton.hidden, caret: !badge.toggle.hidden,
   ticking: Boolean(badge.timer),
   countName: badge.toggle.getAttribute("aria-label"), cls: root.className, pill: badge.switch.textContent,
-  rows: walk(badge.list).filter((n) => n.tagName === "LI").map((li) => li.children.map((c) => c.textContent)),
+  rows: walk(badge.list).filter((n) => n.tagName === "LI" && n.className.includes("agents-badge-item"))
+    .map((li) => li.children.map((c) => c.textContent)),
+  buttons: walk(badge.list).filter((n) => n.tagName === "BUTTON").map((b) => b.textContent),
 });
 const out = [snap("initial")];
 const engineNow = clock / 1000 - 30;
@@ -96,6 +98,7 @@ console.log(JSON.stringify({ out, calls, one: agentsCountText(1), three: agentsC
     assert expanded["expanded"] and not expanded["listHidden"] and expanded["aria"] == "true"
     assert expanded["rows"] == [["coder #2 · Arena attempt", "Fix the parser", "12 s", "running"],
                                 ["explorer", "Where is greet defined?", "3 s", "queued"]]
+    assert expanded["buttons"] == ["Agents board"]                            # the list ends with the agents board
     assert [row[2] for row in by["later"]["rows"]] == ["1 min 17 s", "1 min 08 s"]
     assert by["one left"]["text"] == "1" and by["one left"]["expanded"]
     assert by["one left"]["rows"] == [["explorer", "Where is greet defined?", "1 min 08 s", "queued"]]
@@ -190,9 +193,9 @@ console.log(JSON.stringify(out));
                                    "email · built-in agentreads and writes emails",
                                    "newcomer · built-in agent",                      # an unknown name: shown as it is
                                    "reviewer-x · custom agentReviews my code"]
-    assert opened["rows"][-1] == "Create or manage agents"
+    assert opened["rows"][-2:] == ["Create or manage agents", "Agents board"]
     assert out["blockedHead"] == "Agents blocked: CarlEgid starts none until you unblock them."
-    assert out["running"] == ["coder · specialistFixrunning"] or out["running"][0].startswith("coder · specialist")
+    assert out["running"][0].startswith("coder · specialist") and out["running"][-1] == "Agents board"
     assert out["afterTurn"]["hidden"]                                       # the end of the turn closes it
     assert out["library"]["hidden"] and out["library"]["events"] == [["carlegid:open-library", {"tab": "agents"}]]
 

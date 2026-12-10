@@ -236,6 +236,12 @@ class TurnBroadcast:
         self._subscribers.discard(queue)
         self._observers.discard(queue)
 
+    def open_requests(self) -> list[StreamEvent]:
+        """The turn's permission requests not decided yet, oldest first (the agents board offers them to decide in
+        the chat's own dialog)."""
+        found = (self._stored[index] for index in sorted(self._open_requests.values()) if index < len(self._stored))
+        return [item for item in found if isinstance(item, StreamEvent)]
+
     def replay_events(self) -> list[StreamEvent]:
         """Events of the turn in compact form for whoever reconnects."""
         events = self.events

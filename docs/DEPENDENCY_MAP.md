@@ -12,8 +12,8 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 349 | core 336, coding 180, llm 115, tools 98, assistant 52, security 40, storage 38, memory 37, domains 27, integrations 10, sandbox 9, knowledge 7, formats 4, maintenance 3 | 11 |
-| api | 0 | 238 | core 329, security 110, integrations 85, assistant 82, agents 75, llm 62, formats 51, tools 36, coding 29, domains 28, storage 27, memory 23, app 17, maintenance 14, sandbox 12, knowledge 8 | 3 |
+| agents | 0 | 350 | core 337, coding 181, llm 115, tools 98, assistant 52, security 40, storage 38, memory 37, domains 27, integrations 10, sandbox 9, knowledge 7, formats 4, maintenance 3 | 11 |
+| api | 0 | 239 | core 330, security 111, integrations 85, assistant 82, agents 77, llm 62, formats 51, tools 36, coding 29, domains 28, storage 27, memory 23, app 17, maintenance 14, sandbox 12, knowledge 8 | 3 |
 | app | 0 | 18 | core 47, integrations 30, llm 20, assistant 18, agents 17, storage 14, memory 12, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, tools 3, formats 2, knowledge 2 | 5 |
 | assistant | 0 | 235 | core 162, tools 30, agents 25, memory 21, storage 19, domains 13, llm 13, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 328 | core 142, agents 47, tools 31, sandbox 23, llm 16, domains 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
@@ -46,7 +46,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| chat | core 68, coding 40, llm 32, assistant 23, memory 17, tools 16, storage 15, security 8, integrations 6, knowledge 6, domains 4, sandbox 1 |
+| chat | core 69, coding 41, llm 32, assistant 23, memory 17, tools 16, storage 15, security 8, integrations 6, knowledge 6, domains 4, sandbox 1 |
 | custom | core 9, coding 3, domains 3, memory 3, storage 2, integrations 1, llm 1, sandbox 1, tools 1 |
 | delegation | core 18, domains 5, tools 5, llm 4, sandbox 4, storage 2, coding 1, integrations 1 |
 | intent | core 3, storage 3, coding 2, llm 2, memory 1 |
@@ -77,7 +77,7 @@ imports.
 | models_engines | llm 4, assistant 3, core 3, integrations 2, tools 2, knowledge 1 |
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
-| routes | core 269, security 100, integrations 76, assistant 75, agents 63, formats 50, llm 41, coding 27, memory 23, tools 21, domains 17, app 16, storage 16, maintenance 14, sandbox 11, knowledge 7 |
+| routes | core 270, security 101, integrations 76, assistant 75, agents 65, formats 50, llm 41, coding 27, memory 23, tools 21, domains 17, app 16, storage 16, maintenance 14, sandbox 11, knowledge 7 |
 
 ## app
 

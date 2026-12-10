@@ -161,6 +161,28 @@ export type AgentResultBody = {
   [key: string]: any;
 };
 
+/** One running session of the agents board (engine/agents/chat/agent_sessions.py). */
+export type AgentSession = {
+  activity: Record<string, any>;
+  agents: number;
+  batch: Record<string, any> | null;
+  conversation_id: string;
+  diff: Record<string, any> | null;
+  model: string;
+  permissions: Array<Record<string, any>>;
+  state: string;
+  title: string;
+  [key: string]: any;
+};
+
+/** GET /api/agent-sessions: the caller's running sessions (the agents board, PC-3.5). */
+export type AgentSessions = {
+  batches: Array<Record<string, any>> | null;
+  now: number;
+  sessions: Array<AgentSession>;
+  [key: string]: any;
+};
+
 export type Agents = {
   agents: Array<Record<string, any>>;
   built_in?: Array<string>;
