@@ -113,6 +113,8 @@ export class LibraryPanel {
     this.composer = composer;
     this.onOpenConversation = onOpenConversation;
     this.onChanged = onChanged || (() => {});
+    // The agents pill ("Agents-L" caret) asks for the library this way
+    document.addEventListener("carlegid:open-library", (event) => this.open(event.detail?.tab || "agents"));
   }
 
   get owner() {

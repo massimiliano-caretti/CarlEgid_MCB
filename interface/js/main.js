@@ -73,7 +73,7 @@ const CONVERSATION_HASH_PATTERN = /^#\/c\/([A-Za-z0-9_-]+)/;
 // "#/c/<id>/command/<name>" (or "#/command/<name>"): the VS Code extension opens one of these "/" commands in the
 // browser for the dialogs it does not have. Only commands that open a dialog: nothing runs or changes by itself.
 const COMMAND_HASH_PATTERN = /\/command\/([a-z-]+)$/;
-const HASH_COMMANDS = ["context", "status", "doctor", "permissions", "hooks", "stats", "export", "rewind", "remote"];
+const HASH_COMMANDS = ["context", "status", "doctor", "permissions", "hooks", "stats", "export", "rewind", "remote", "library"];
 
 // ---------------------------------------------------------------------------
 // Interface utilities
@@ -517,7 +517,6 @@ async function main() {
   const userActionsPanel = new UserActionsPanel(client);     // "To do for you (N)": the user's own to-do list
   const changesPanel = new ChangesPanel(client, () => appState.get("currentConversationId"));
   const trashPanel = new TrashPanel(client);              // approved deletes, recoverable ("/trash", deletion guard card)
-  document.addEventListener("carlegid:open-trash", () => trashPanel.open());
   // Library page (custom agents, saved prompts, recipes): "/library"; a recipe run opens its chat
   const libraryPanel = new LibraryPanel({ client, composer, onOpenConversation: (id) => controller.openConversation(id),
     onChanged: async () => appState.set({ profiles: await client.profiles() }) });
@@ -528,7 +527,8 @@ async function main() {
   const refreshLibrary = () => {
     if (!featureOn(appState.get("config"), "agents")) return;   // not in this profile (I217): no library to read
     client.agents(appState.get("currentConversationId"))
-      .then((data) => appState.set({ agents: data.agents, domainAgents: data.domain_agents || [] })).catch(() => {});
+      .then((data) => appState.set({ agents: data.agents, domainAgents: data.domain_agents || [],
+        builtInAgents: data.built_in || [] })).catch(() => {});
     client.savedPrompts().then((items) => appState.set({ savedPrompts: items })).catch(() => {});
   };
   appState.on("currentConversationId", refreshLibrary);

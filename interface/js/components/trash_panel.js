@@ -23,6 +23,7 @@ export class TrashPanel {
   constructor(client) {
     this.client = client;
     this.dialog = null;
+    document.addEventListener("carlegid:open-trash", () => this.open());   // the deletion guard card's link
   }
 
   async open() {

@@ -419,6 +419,9 @@ window.addEventListener("message", ({ data }) => {
       setModelPower(data.state);                                  // null: network user / engine unreachable
       if (data.text) notice(data.text, data.level || "");
       break;
+    case "agentsAvailable":
+      setAgentsAvailable(data);                                   // Agents-L's list with none at work
+      break;
     case "agentsBlockState":
       setAgentsBlocked(data.state);                               // null: an older engine, agents allowed
       if (data.text) notice(data.text, data.level || "");

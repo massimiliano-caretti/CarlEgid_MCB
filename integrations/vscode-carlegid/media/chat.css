@@ -869,5 +869,19 @@ code.file-link:hover { text-decoration: underline; }
 /* Agents-W's number: the web agents in use now, after a thin line as Agents-L's count; none while none works */
 .web-switch .web-count { padding-left: 6px; border-left: 1px solid currentColor; font-weight: 600; font-variant-numeric: tabular-nums; }
 .web-switch .web-count[hidden] { display: none; }
+/* Agents-W as a pill like Agents-L (span.agents.web-agents): its number after a thin line, its caret ▾ and its list */
+.agents .web-count { padding-left: 6px; border-left: 1px solid currentColor; font-weight: 600; font-variant-numeric: tabular-nums; }
+.agents .web-count[hidden], .agents-list[hidden] { display: none; }
+.web-agents .web-agents-list { min-width: 460px; }
+.web-agents-item { row-gap: 0; }
+.web-agents-doing { grid-column: 1 / -1; color: var(--carlegid-accent); }
+/* The lists' heading; Agents-L with none at work: the agents ready to use and the button to the Library */
+.agents-head { padding: 2px 0 4px; font-weight: 600; color: var(--vscode-foreground); white-space: normal; }
+.agents-item.agents-ready { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+.agents-actions { padding: 6px 0 2px; }
+.agents-list .agents-library { height: auto; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: none;
+  color: var(--vscode-foreground); font: inherit; font-weight: 600; cursor: pointer; }
+.agents-list .agents-library:hover, .agents-list .agents-library:focus-visible { color: var(--carlegid-accent);
+  border-color: var(--carlegid-accent); outline: none; }
 /* Agents-L excluded with a click: red and struck through, like WEB and Agents-W (the owner, 2026-12-09) */
 .input-footer .agents.blocked .agents-switch-text { text-decoration: line-through; }

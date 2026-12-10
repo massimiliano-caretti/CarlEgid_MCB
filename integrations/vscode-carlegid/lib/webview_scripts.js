@@ -9,7 +9,8 @@
 "use strict";
 
 const WEBVIEW_SCRIPTS = [
-  ["lib", "markdown_lite.js"], ["lib", "question_cards.js"], ["lib", "render.js"], ["lib", "mentions.js"], ["lib", "tool_rows.js"],
+  ["lib", "markdown_lite.js"], ["lib", "question_cards.js"], ["lib", "agent_lists.js"], ["lib", "render.js"],
+  ["lib", "mentions.js"], ["lib", "tool_rows.js"],
   ["lib", "code_render.js"], ["lib", "day_divider.js"], ["lib", "speaker_label.js"],
   ["media", "highlight.min.js"], ["media", "icons.js"],
   ["media", "chat_base.js"], ["media", "chat_composer.js"], ["media", "chat_popups.js"], ["media", "chat_status.js"],

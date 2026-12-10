@@ -48,6 +48,23 @@ async function askSideQuestion(panel, question) {
  * The Agents pill of the box (as the browser's agents_badge.js): its state (no "blocked" field) or a block / unblock of
  * the sub-agents for this user's turns (GET / PUT /api/system/agents-block). An engine without the route: allowed.
  */
+/**
+ * Agents-L's list with no agent at work (the owner, 2026-12-10, as the browser's): the agents ready to use, from
+ * GET /api/agents (the open project's agents too); a refused read: an empty list.
+ */
+async function agentsAvailable(panel) {
+  const id = panel.app.conversationId;
+  const named = (agent) => ({ name: String(agent.label || agent.name || ""), description: String(agent.description || "") });
+  try {
+    const data = await panel.app.client.request(`/api/agents${id ? `?conversation_id=${encodeURIComponent(id)}` : ""}`);
+    panel.post({ type: "agentsAvailable", builtIn: (data.built_in || []).map(String),
+      custom: (data.agents || []).map((agent) => ({ name: String(agent.name || ""), description: String(agent.description || "") })),
+      domain: (data.domain_agents || []).map(named) });
+  } catch (_) {
+    panel.post({ type: "agentsAvailable", builtIn: [], custom: [], domain: [], failed: true });
+  }
+}
+
 async function agentsBlock(panel, message) {
   const client = panel.app.client, route = "/api/system/agents-block";
   try {
@@ -130,4 +147,4 @@ async function queuedMessage(panel, message) {
   return app.send(entry.text);
 }
 
-module.exports = { agentsBlock, askSideQuestion, deleteConversation, deleteMessage, exitPlanMode, queuedMessage };
+module.exports = { agentsAvailable, agentsBlock, askSideQuestion, deleteConversation, deleteMessage, exitPlanMode, queuedMessage };

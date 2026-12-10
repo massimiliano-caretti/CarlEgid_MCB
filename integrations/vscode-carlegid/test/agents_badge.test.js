@@ -149,6 +149,52 @@ test("webview: grey Agents pill at 0, count, expand, elapsed ticks, collapse, gr
   assert.deepEqual([chat.snap().hidden, chat.snap().text, chat.snap().ticking, chat.snap().rows], [false, "", false, []]);
 });
 
+test("webview: the caret is always there: with no agent at work it lists the agents ready to use and opens the Library", () => {
+  const chat = loadChat();
+  chat.agents([]);
+  const toggle = chat.box.querySelector("agents-toggle");
+  assert.ok(toggle, "the caret is shown with no agent at work");
+  assert.deepEqual([chat.snap().text, toggle.title], ["", "Show the available agents"]);
+  chat.toggle();
+  assert.deepEqual({ ...chat.sent.at(-1) }, { type: "agentsAvailable" });
+  assert.equal(chat.snap().expanded, "true");
+  chat.post({ type: "agentsAvailable", builtIn: ["coder", "newcomer"], custom: [{ name: "helper", description: "Helps me" }], domain: [] });
+  const list = chat.box.querySelector("agents-ready-list");
+  assert.equal(list.children[0].textContent, "No agent at work now. Ready to use:");
+  assert.deepEqual(chat.snap().rows, [["coder · built-in agent", "writes, runs, tests and fixes code"],
+    ["newcomer · built-in agent", ""], ["helper · custom agent", "Helps me"]]);
+  chat.box.querySelector("agents-library").click();
+  assert.deepEqual({ ...chat.sent.at(-1) }, { type: "chatCommand", name: "library" });
+  assert.equal(chat.snap().expanded, "false");
+  chat.toggle();
+  chat.post({ type: "agentsBlockState", state: { blocked: true } });
+  assert.equal(chat.box.querySelector("agents-head").textContent, "Agents blocked: CarlEgid starts none until you unblock them.");
+  chat.agents([coder]);                                  // agents start: the running list replaces the ready one
+  assert.deepEqual([chat.snap().text, chat.snap().rows.length, chat.box.querySelector("agents-ready-list")], ["1 agent", 1, null]);
+});
+
+test("extension: the agents ready to use come from GET /api/agents (the chat's project too); a refused read: empty", async () => {
+  const fake = createFakeVscode({ settings: { shareContext: false } });
+  await withFakeVscode(fake.vscode, async () => {
+    const { agentsAvailable } = require("../src/chat_message_requests");
+    const asked = [], posted = [];
+    let refuse = false;
+    const panel = { post: (m) => posted.push(m), app: { conversationId: "c 1", client: { request: async (route) => {
+      asked.push(route);
+      if (refuse) throw new Error("403");
+      return { enabled: true, built_in: ["coder"], agents: [{ name: "helper", description: "Helps", tools: [] }],
+        domain_agents: [{ name: "law", label: "Law", description: "Laws" }] };
+    } } } };
+    await agentsAvailable(panel);
+    assert.deepEqual(asked, ["/api/agents?conversation_id=c%201"]);
+    assert.deepEqual(posted[0], { type: "agentsAvailable", builtIn: ["coder"], custom: [{ name: "helper", description: "Helps" }],
+      domain: [{ name: "Law", description: "Laws" }] });
+    refuse = true;
+    await agentsAvailable(panel);
+    assert.deepEqual(posted[1], { type: "agentsAvailable", builtIn: [], custom: [], domain: [], failed: true });
+  });
+});
+
 test("webview: a click on Agents blocks / unblocks them (red), one request at a time; an older engine: allowed", () => {
   const chat = loadChat();
   chat.agents([]);

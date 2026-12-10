@@ -4,8 +4,9 @@ The Agenti pill next to the model selector of the web chat (interface/js/compone
 
   - always shown: grey (allowed, idle), green while agents run, red when blocked (the pill body toggles the block
     through PUT /api/system/agents-block, aria-pressed); the state the engine keeps is loaded at start
-  - the count (singular and plural in its accessible name) shows only while agents run and opens / closes their list
-    (aria-expanded), also while blocked; elapsed times against the engine clock, updated by the tick
+  - the count (singular and plural in its accessible name) shows only while agents run; the caret is always shown
+    (the owner, 2026-12-10) and opens / closes the list (aria-expanded), also while blocked: the agents running, or
+    with none at work the agents ready to use and a button to the Library; elapsed times against the engine clock
   - the chat controller routes the event to the pill and empties it at the end of the turn
 """
 
@@ -39,7 +40,8 @@ let clock = 1000000;                                   // browser ms: 30 s ahead
 const badge = new AgentsBadge(root, { now: () => clock });
 const snap = (label) => ({
   label, hidden: root.hidden, text: badge.label.textContent, expanded: badge.expanded, listHidden: badge.list.hidden,
-  aria: badge.toggle.getAttribute("aria-expanded"), countShown: !badge.toggle.hidden, ticking: Boolean(badge.timer),
+  aria: badge.toggle.getAttribute("aria-expanded"), countShown: !badge.mapButton.hidden, caret: !badge.toggle.hidden,
+  ticking: Boolean(badge.timer),
   countName: badge.toggle.getAttribute("aria-label"), cls: root.className, pill: badge.switch.textContent,
   rows: walk(badge.list).filter((n) => n.tagName === "LI").map((li) => li.children.map((c) => c.textContent)),
 });
@@ -82,6 +84,7 @@ console.log(JSON.stringify({ out, calls, one: agentsCountText(1), three: agentsC
     for label in ("initial", "empty"):                     # always shown, grey: no count, nothing ticking
         snap = by[label]
         assert not snap["hidden"] and not snap["countShown"] and not snap["ticking"] and snap["pill"] == "Agents-L"
+        assert snap["caret"]                                                # the caret ▾ is always there
         assert "idle" in snap["cls"] and "enabled" in snap["cls"] and "lit" not in snap["cls"]
         assert "blocked" not in snap["cls"].split()
     one = by["one"]
@@ -102,7 +105,7 @@ console.log(JSON.stringify({ out, calls, one: agentsCountText(1), three: agentsC
     assert not none["expanded"] and "lit" not in none["cls"]
     assert by["controller"]["text"] == "2" and by["controller"]["countShown"]
     end = by["turn end"]
-    assert not end["hidden"] and not end["countShown"] and not end["ticking"] and end["rows"] == []
+    assert not end["hidden"] and not end["countShown"] and not end["ticking"] and end["rows"] == [] and end["caret"]
     assert out["calls"][:1] == ["dismiss"]
     assert out["one"] == "1 agent" and out["three"] == "3 agents"
 
@@ -122,7 +125,7 @@ const client = { request: async (path, options = {}) => {
 const badge = new AgentsBadge(root, { client });
 await badge.ready;
 const snap = (label) => ({ label, cls: root.className.split(" "), pressed: badge.switch.getAttribute("aria-pressed"),
-  title: badge.switch.title, countShown: !badge.toggle.hidden, listHidden: badge.list.hidden });
+  title: badge.switch.title, countShown: !badge.mapButton.hidden, listHidden: badge.list.hidden });
 const out = [snap("loaded")];
 badge.switch.click(); await tick();
 out.push(snap("unblocked"));
@@ -151,6 +154,47 @@ console.log(JSON.stringify({ out, requests }));
                                ["/api/system/agents-block", "PUT", {"blocked": False}],
                                ["/api/system/agents-block", "PUT", {"blocked": True}]]
     assert "blocked" not in by["old engine"]["cls"] and by["old engine"]["pressed"] == "false"
+
+
+@needs_node
+def test_with_no_agent_at_work_the_caret_lists_the_agents_ready_to_use():
+    out = run_node("""
+const { AgentsBadge } = await import("__JS__/components/agents_badge.js");
+const { appState } = await import("__JS__/state/app_state.js");
+const events = [];
+document.dispatchEvent = (event) => { events.push([event.type, event.detail]); return true; };
+appState.set({ builtInAgents: ["coder", "email", "newcomer"], agents: [{ name: "reviewer-x", description: "Reviews my code" }],
+  domainAgents: [] });
+const badge = new AgentsBadge(mount("agents-badge"));
+const rows = () => walk(badge.list).filter((n) => n.tagName === "LI").map((li) => li.textContent);
+const out = { closed: { hidden: badge.list.hidden, title: badge.toggle.title } };
+badge.toggle.click();
+out.open = { hidden: badge.list.hidden, aria: badge.toggle.getAttribute("aria-expanded"), title: badge.toggle.title, rows: rows() };
+badge.setBlocked(true);
+out.blockedHead = rows()[0];
+badge.update({ type: "agents", agents: [{ id: "a1", name: "coder", kind: "specialist", task: "Fix", started_at: 0, state: "running" }], now: 0 });
+out.running = rows();
+badge.update({ type: "agents", agents: [], now: 0 });
+out.afterTurn = { hidden: badge.list.hidden };
+badge.setBlocked(false);
+badge.toggle.click();
+walk(badge.list).find((n) => n.tagName === "BUTTON").click();
+out.library = { hidden: badge.list.hidden, events };
+console.log(JSON.stringify(out));
+""")
+    assert out["closed"]["hidden"] and out["closed"]["title"] == "Show the available agents"
+    opened = out["open"]
+    assert not opened["hidden"] and opened["aria"] == "true" and opened["title"] == "Hide the available agents"
+    assert opened["rows"][0] == "No agent at work now. Ready to use:"
+    assert opened["rows"][1:5] == ["coder · built-in agentwrites, runs, tests and fixes code",
+                                   "email · built-in agentreads and writes emails",
+                                   "newcomer · built-in agent",                      # an unknown name: shown as it is
+                                   "reviewer-x · custom agentReviews my code"]
+    assert opened["rows"][-1] == "Create or manage agents"
+    assert out["blockedHead"] == "Agents blocked: CarlEgid starts none until you unblock them."
+    assert out["running"] == ["coder · specialistFixrunning"] or out["running"][0].startswith("coder · specialist")
+    assert out["afterTurn"]["hidden"]                                       # the end of the turn closes it
+    assert out["library"]["hidden"] and out["library"]["events"] == [["carlegid:open-library", {"tab": "agents"}]]
 
 
 def test_markup_and_style_next_to_the_model_selector():

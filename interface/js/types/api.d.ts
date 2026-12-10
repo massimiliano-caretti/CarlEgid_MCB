@@ -163,6 +163,7 @@ export type AgentResultBody = {
 
 export type Agents = {
   agents: Array<Record<string, any>>;
+  built_in?: Array<string>;
   domain_agents: Array<Record<string, any>>;
   enabled: boolean;
   errors: Array<any>;

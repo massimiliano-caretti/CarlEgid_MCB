@@ -19,11 +19,11 @@
 
 (function (root, factory) {
   const node = typeof module === "object" && module.exports;
-  const api = node ? factory(require("./markdown_lite.js"), require("./question_cards.js"))
-    : factory(root.CarlEgidMarkdown, root.CarlEgidQuestionCards);
+  const api = node ? factory(require("./markdown_lite.js"), require("./question_cards.js"), require("./agent_lists.js"))
+    : factory(root.CarlEgidMarkdown, root.CarlEgidQuestionCards, root.CarlEgidAgentLists);
   if (node) module.exports = api;
   else root.CarlEgidRender = api;
-}(typeof self !== "undefined" ? self : this, (Markdown, Cards) => {
+}(typeof self !== "undefined" ? self : this, (Markdown, Cards, AgentLists) => {
   "use strict";
 
   const CONTEXT_WARNING = 0.8;
@@ -574,6 +574,7 @@
     activityParts, activityLine, statusText, turnFooter, markdownLite, planSteps, renderPlanCard,
     renderVerificationCard, renderDeliveryCard, renderChecklist, renderPermission, renderAttachment, renderFileChip,
     ...Cards,                                   // lib/question_cards.js: the questions and learning cards
+    ...AgentLists.create({ identity, formatDuration }),   // lib/agent_lists.js: Agents-L's idle menu, Agents-W's list
     AGENT_STATE_TEXTS, AGENT_KIND_TEXTS, agentsCountText, agentRows, formatLeft, shortLeft, memoryClockParts, modelPillParts,
     chatMessageOrigin,
   };

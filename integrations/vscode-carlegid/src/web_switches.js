@@ -10,7 +10,8 @@
  *             green, so an idle box costs no request
  * The webview asks for the state ({type: "webSwitches"}) while it is visible, or switches one ({action: "block" |
  * "mcp", value}); the answer is {type: "webState", web: {shown, on, blocked, what},
- * mcp: {shown, enabled, lit, what, inUse}}.
+ * mcp: {shown, enabled, lit, what, inUse}}. With {list: true} (Agents-W's caret ▾ open, the owner 2026-12-10, as the
+ * browser's) the answer also carries mcp.agents and mcp.now: every web agent of GET /api/system/mcp-web.
  */
 
 "use strict";
@@ -51,7 +52,14 @@ async function webSwitches(panel, message) {
   let block = null;
   if (!view || typeof view.blocked !== "boolean") block = await client.request(BLOCK).catch(() => null);
   const state = webState(view, block);
-  if (state.mcp.lit) state.mcp.inUse = agentsInUse(await client.request(MCP).catch(() => null));
+  if (state.mcp.shown && (state.mcp.lit || message.list)) {
+    const list = await client.request(MCP).catch(() => null);
+    if (state.mcp.lit) state.mcp.inUse = agentsInUse(list);
+    if (message.list) {
+      state.mcp.agents = list && Array.isArray(list.agents) ? list.agents : [];
+      state.mcp.now = list && typeof list.now === "number" ? list.now : Date.now() / 1000;
+    }
+  }
   panel.post({ type: "webState", ...state, ...(warning ? { text: warning, level: "warning" } : {}) });
 }
 

@@ -199,9 +199,13 @@ function fillRing(gauge, fraction) {
 /**
  * The Agents pill of the box, as the browser's (the owner, 2026-11-16): bordered, grey while none runs, green while
  * sub-agents work, red while they are blocked for this user (a click on "Agents" blocks / unblocks them through
- * /api/system/agents-block, src/chat_message_requests.js). While some run, their count beside it expands the list
- * (name and kind, task, elapsed time, state) and collapses it again. Every "agents" event carries the whole list.
+ * /api/system/agents-block, src/chat_message_requests.js). The caret ▾ is always there (the owner, 2026-12-10, as the
+ * browser's): while some run, their count beside it expands the list (name and kind, task, elapsed time, state); with
+ * none at work it lists the agents ready to use (asked to the extension: {type: "agentsAvailable"}) and a button that
+ * opens the Library in the browser. A click elsewhere or Escape closes it. Every "agents" event carries the whole list.
  */
+let agentsReady = null;          // the agents ready to use ({builtIn, custom, domain}), null until asked
+let agentsCloser = false;        // the document listeners that close the list, added once
 function setAgents(event) {
   agents = Array.isArray(event.agents) ? event.agents.filter((agent) => agent && agent.id) : [];
   if (typeof event.now === "number") agentsOffset = Date.now() / 1000 - event.now;
@@ -246,25 +250,51 @@ function agentsSwitch() {
   return button;
 }
 
+/** The extension's answer: the agents ready to use. */
+function setAgentsAvailable(data) {
+  agentsReady = { builtIn: data.builtIn || [], custom: data.custom || [], domain: data.domain || [] };
+  if (agentsExpanded && !agents.length) renderAgents();
+}
+
+function closeAgentsList() {
+  if (!agentsExpanded) return;
+  agentsExpanded = false;
+  renderAgents();
+}
+
 function renderAgents() {
   if (!agentsBox) return;
   const running = agents.length > 0;
   agentsBox.className = `agents ${agentsBlocked ? "blocked" : running ? "lit" : "idle"}`;
   agentsBox.replaceChildren(agentsSwitch());
   agentsBox.hidden = false;
-  if (!running) return;
+  if (!agentsCloser && typeof document.addEventListener === "function") {
+    agentsCloser = true;
+    document.addEventListener("click", closeAgentsList);
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeAgentsList(); });
+  }
   const toggle = el("button", "agents-toggle");
   toggle.type = "button";
   toggle.setAttribute("aria-expanded", String(agentsExpanded));
-  toggle.title = `${R.agentsCountText(agents.length, t)}: ${agentsExpanded ? t("Hide the running agents") : t("Show the running agents")}`;
-  toggle.append(el("span", "agents-text", R.agentsCountText(agents.length, t)), el("span", "agents-caret", "▾"));
-  toggle.addEventListener("click", () => {
+  const what = running ? (agentsExpanded ? t("Hide the running agents") : t("Show the running agents"))
+    : (agentsExpanded ? t("Hide the available agents") : t("Show the available agents"));
+  toggle.title = running ? `${R.agentsCountText(agents.length, t)}: ${what}` : what;
+  toggle.setAttribute("aria-label", toggle.title);
+  if (running) toggle.append(el("span", "agents-text", R.agentsCountText(agents.length, t)));
+  toggle.append(el("span", "agents-caret", "▾"));
+  toggle.addEventListener("click", (event) => {
+    if (event && event.stopPropagation) event.stopPropagation();
     agentsExpanded = !agentsExpanded;
+    if (agentsExpanded && !agents.length) vscode.postMessage({ type: "agentsAvailable" });   // read again at each opening
     renderAgents();
     const again = agentsBox.querySelector(".agents-toggle");
     if (again) again.focus();
   });
   agentsBox.append(toggle);
+  if (agentsExpanded && !running) {
+    agentsBox.append(readyAgentsList());
+    return;
+  }
   if (agentsExpanded) {
     const list = el("ul", "agents-list");
     for (const row of R.agentRows(agents, t, Date.now() / 1000, agentsOffset)) {
@@ -278,6 +308,32 @@ function renderAgents() {
     }
     agentsBox.append(list);
   }
+}
+
+/** With no agent at work: the agents ready to use, then the button to the Library (opened in the browser). */
+function readyAgentsList() {
+  const list = el("ul", "agents-list agents-ready-list");
+  list.addEventListener("click", (event) => { if (event && event.stopPropagation) event.stopPropagation(); });
+  list.append(el("li", "agents-head", agentsBlocked ? t("Agents blocked: CarlEgid starts none until you unblock them.")
+    : t("No agent at work now. Ready to use:")));
+  for (const row of R.availableAgentRows(agentsReady, t)) {
+    const item = el("li", "agents-item agents-ready");
+    const task = el("span", "agents-task", row.task);
+    task.title = row.task;
+    item.append(el("span", "agents-name", row.name), task);
+    list.append(item);
+  }
+  const library = el("button", "agents-library", t("Create or manage agents"));
+  library.type = "button";
+  library.addEventListener("click", () => {
+    agentsExpanded = false;
+    renderAgents();
+    vscode.postMessage({ type: "chatCommand", name: "library" });
+  });
+  const actions = el("li", "agents-actions");
+  actions.append(library);
+  list.append(actions);
+  return list;
 }
 
 /** Once a second: only the elapsed times change between two events. */

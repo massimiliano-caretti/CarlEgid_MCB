@@ -357,6 +357,16 @@
 .agents-badge-name { color: var(--text-soft); white-space: nowrap; }
 .agents-badge-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agents-badge-item[data-state="queued"] .agents-badge-state { font-style: italic; }
+/* Agents-L idle (the owner, 2026-12-10): the agents ready to use, and the way to the Library */
+.agents-badge-item.agents-badge-ready { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+.agents-badge-list:has(.agents-badge-ready) { min-width: 520px; }
+/* The caret right after the switch (no count): the same thin line as Agents-W's */
+.agents-switch + .agents-badge-count[hidden] + .agents-badge-toggle { padding-left: 6px; border-left: 1px solid currentColor; }
+.agents-badge-actions { padding: 6px 0 2px 13px; }
+.agents-badge-library { padding: 3px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none;
+  color: var(--text-soft); font: 600 11px/1.4 var(--font-sans); cursor: pointer; transition: color .2s, border-color .2s; }
+.agents-badge-library:hover, .agents-badge-library:focus-visible { color: var(--carlegid-ring); border-color: var(--carlegid-ring);
+  outline: none; }
 @keyframes agents-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .agents-badge .agents-badge-dot { animation: none; } }
 @media (max-width: 560px) {

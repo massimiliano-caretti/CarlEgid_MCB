@@ -30,7 +30,7 @@ const vscode = require("vscode");
 const { ChatWorkspace } = require("./chat_workspace");
 const { chooseEngine } = require("./engine_choice");
 
-const BROWSER_COMMANDS = ["stats", "hooks", "permissions"];
+const BROWSER_COMMANDS = ["stats", "hooks", "permissions", "library"];   // library: Agents-L's "Create or manage agents"
 const PART_LABELS = {
   system: "System prompt", tools: "Tool definitions", memories: "Memories", documents: "Documents",
   turn_context: "Context of the turn (time, place, project map...)", conversation: "Conversation",

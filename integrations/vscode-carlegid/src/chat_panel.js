@@ -635,14 +635,14 @@ ${scripts}
         if (uris.length) this.post({ type: "insertText", text: `${this.dropText(uris)} ` });
         return undefined;
       }
-      case "chatCommand":
-        // A "/" command of the webview (src/chat_commands.js knows a fixed list; anything else is ignored)
+      case "chatCommand":   // a "/" command of the webview (src/chat_commands.js: a fixed list, others ignored)
         return this.commands.run(String(message.name || ""), String(message.argument || ""));
       case "queuedMessage": return queuedMessage(this, message);     // "send now" / the bin of a queued message
       case "deleteMessage": return deleteMessage(this, String(message.messageId || ""), message.role === "user");
       case "sideQuestion": return askSideQuestion(this, String(message.question || "").trim());
       case "ollamaPower": return this.ollamaPower(message);
       case "agentsBlock": return agentsBlock(this, message);
+      case "agentsAvailable": return require("./chat_message_requests").agentsAvailable(this);   // Agents-L, none at work
       case "webSwitches": return webSwitches(this, message);   // WEB and Agents-W of the box (src/web_switches.js)
       case "remoteControl": return this.remoteControl(message);
       case "remoteControlSetup":

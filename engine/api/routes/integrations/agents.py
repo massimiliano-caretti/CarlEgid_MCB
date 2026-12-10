@@ -70,14 +70,20 @@ async def list_agents(conversation_id: str | None = None, access: Access = Depen
                       services: ChatAgents = Depends(get_services)):
     from engine.domains.framework import registry as domain_registry
 
+    from engine.agents.specialists.specialists import SPECIALISTS, usable
+
     library = library_of(services)
     root = _project_root(services, access, conversation_id)
     include_files = not access.restricted
-    return {"enabled": agents_enabled(services.settings),
+    enabled = agents_enabled(services.settings)
+    registry = getattr(services, "tools", None)          # one the profile left without its tools: not listed
+    return {"enabled": enabled,
             "agents": [d.to_dict() for d in library.available(root, include_files)],
             "errors": library.file_agents(root)[1] if include_files else [],
             # the built-in domain agents this caller may use (the "@" menu lists them after the custom agents)
-            "domain_agents": domain_registry.menu_entries(services.settings, access.restricted, access.user_id)}
+            "domain_agents": domain_registry.menu_entries(services.settings, access.restricted, access.user_id),
+            # the built-in specialists CarlEgid may start by itself (delegate_task): the idle menu of Agents-L lists them
+            "built_in": [spec.name for spec in SPECIALISTS.values() if usable(spec, registry)] if enabled else []}
 
 
 @router.get("/agents/{name}/export")

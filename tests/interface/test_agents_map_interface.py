@@ -108,11 +108,11 @@ appState.set({ currentConversationId: "" });
 console.log(JSON.stringify({ kept, running, chat: opened[0].chat, sent, context, listOpen, afterTurn,
   empty: badge.mapButton.hidden, calls: client.calls.map((c) => c.path) }));
 """)
-    assert out["kept"] == {"text": "2", "count": True, "caret": False, "settled": True,
+    assert out["kept"] == {"text": "2", "count": True, "caret": True, "settled": True,
                            "name": "2 agents: Open the agents map"}
     assert out["running"] == {"text": "1", "caret": True, "settled": False}
     assert out["chat"] == "c9" and out["sent"] == [{"text": "hello"}] and out["context"]["used"] == 550600
-    assert out["listOpen"] and out["afterTurn"] == {"text": "5", "count": True, "caret": False}
+    assert out["listOpen"] and out["afterTurn"] == {"text": "5", "count": True, "caret": True}
     assert out["empty"] and out["calls"] == ["/api/system/agents-block", "/api/chat/c9/agents"]   # one per chat, no polling
 
 

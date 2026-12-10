@@ -154,6 +154,7 @@ class Agents(Contract):
     agents: list[dict[str, Any]]
     errors: list[Any]
     domain_agents: list[dict[str, Any]]
+    built_in: list[str] = []          # the built-in specialists usable here (Agents-L's idle menu)
 
 
 class McpTools(Contract):

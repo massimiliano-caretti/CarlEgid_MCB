@@ -327,7 +327,7 @@ test("webview: the text and the mic on one line, then the row in the browser's o
   const name = (node) => node.id || [...node.classes].find((c) => !["icon-button", "chip", "off"].includes(c));
   // WEB and Agents-W beside Agents-L, inside the box (the owner, 2026-12-09)
   assert.deepEqual(left.children.map(name).slice(0, 10), ["modelPill", "remoteSwitch",
-    "plus-button", "slash-button", "gauge", "memoryClock", "webSwitch", "mcpSwitch", "agents", "modelButton"]);
+    "plus-button", "slash-button", "gauge", "memoryClock", "webSwitch", "webAgents", "agents", "modelButton"]);
   // Files and images: one button (a small paperclip then a small camera), no separate paperclip
   assert.ok(!left.children.some((node) => node.classes.has("attach")));
   assert.deepEqual(right.children.map(name), ["mode", "send", "stop"]);
@@ -343,20 +343,49 @@ test("webview: the text and the mic on one line, then the row in the browser's o
 
 test("webview: WEB and Agents-W in the box: hidden until the engine answers, green, red, a click asks the extension", () => {
   const chat = loadChat();
-  const web = chat.byId("webSwitch"), mcp = chat.byId("mcpSwitch");
-  assert.deepEqual([web.hidden, mcp.hidden], [true, true]);
+  const web = chat.byId("webSwitch"), mcp = chat.byId("mcpSwitch"), pill = chat.byId("webAgents");
+  assert.deepEqual([web.hidden, pill.hidden], [true, true]);
   assert.deepEqual({ ...chat.sent.find((m) => m.type === "webSwitches") }, { type: "webSwitches" });   // asked at once
   chat.post({ type: "webState", web: { shown: true, on: true, blocked: false, what: ["web_search"] },
     mcp: { shown: true, enabled: true, lit: false, what: [] } });
-  assert.deepEqual([web.hidden, mcp.hidden, web.classes.has("on"), mcp.classes.has("blocked")], [false, false, true, false]);
+  assert.deepEqual([web.hidden, pill.hidden, web.classes.has("on"), mcp.classes.has("blocked")], [false, false, true, false]);
+  assert.ok(pill.classes.has("idle"));
   assert.match(web.title, /web_search/);
   click(web);
   assert.deepEqual({ ...chat.sent.at(-1) }, { type: "webSwitches", action: "block", value: true });
   chat.post({ type: "webState", web: { shown: true, on: false, blocked: true, what: [] },
     mcp: { shown: true, enabled: false, lit: false, what: [] } });
   assert.deepEqual([web.classes.has("blocked"), web.classes.has("on"), mcp.classes.has("blocked")], [true, false, true]);
+  assert.ok(pill.classes.has("blocked"));                         // the whole pill red, as Agents-L's
   click(mcp);
   assert.deepEqual({ ...chat.sent.at(-1) }, { type: "webSwitches", action: "mcp", value: true });
   chat.post({ type: "webState", web: { shown: true, blocked: false }, mcp: { shown: false } });   // not the owner
-  assert.deepEqual([web.hidden, mcp.hidden], [false, true]);
+  assert.deepEqual([web.hidden, pill.hidden], [false, true]);
+});
+
+test("webview: Agents-W's caret opens the list of every web agent, asked with the state; the caret closes it again", () => {
+  const chat = loadChat();
+  const pill = chat.byId("webAgents");
+  chat.post({ type: "webState", web: { shown: true }, mcp: { shown: true, enabled: true, lit: true, what: [], inUse: 1 } });
+  const caret = pill.querySelector("web-caret");
+  const list = pill.querySelector("web-agents-list");
+  assert.deepEqual([list.hidden, caret.getAttribute("aria-expanded"), pill.classes.has("lit")], [true, "false", true]);
+  assert.equal(pill.querySelector("web-count").textContent, "1");
+  click(caret);
+  assert.deepEqual({ ...chat.sent.at(-1) }, { type: "webSwitches", list: true });
+  assert.deepEqual([list.hidden, caret.getAttribute("aria-expanded"), caret.title], [false, "true", "Hide the web agents"]);
+  chat.post({ type: "webState", web: { shown: true }, mcp: { shown: true, enabled: true, lit: true, what: [], inUse: 1, now: 1000,
+    agents: [{ id: "parallel", name: "Parallel Search", role: "search", reach: "https://search.example/mcp", state: "in_use",
+      last_at: 990, doing: ["web_search"] },
+    { id: "registry", name: "MCP registry", role: "registry", reach: "registry.example", state: "idle", last_at: null }] } });
+  const rows = list.querySelectorAll("agents-item").map((li) => li.children.map((c) => c.textContent));
+  assert.equal(list.children[0].textContent, "Web agents: the MCP servers of the Internet");
+  assert.deepEqual(rows, [
+    ["Parallel Search · web search", "https://search.example/mcp", "used 10s ago", "in use now", "Now: web_search"],
+    ["MCP registry · finds MCP servers", "registry.example", "never used", "idle"],
+  ]);
+  chat.post({ type: "webState", web: { shown: true }, mcp: { shown: true, enabled: true, lit: false, what: [] } });
+  assert.equal(list.querySelectorAll("agents-item").length, 2);  // a poll without the rows keeps the last ones
+  click(caret);
+  assert.deepEqual([list.hidden, caret.getAttribute("aria-expanded")], [true, "false"]);
 });

@@ -607,6 +607,14 @@
       "title": "Agents",
       "type": "array"
      },
+     "built_in": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Built In",
+      "type": "array"
+     },
      "domain_agents": {
       "items": {
        "additionalProperties": true,
@@ -62114,6 +62122,7 @@
     ]
    },
    "x-clients": [
+    "vscode",
     "web"
    ]
   },

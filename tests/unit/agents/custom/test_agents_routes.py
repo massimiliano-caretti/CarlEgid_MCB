@@ -43,6 +43,10 @@ def test_owner_sees_agent_files_network_user_only_assistants(apps):
     network_view = network.get("/api/agents", headers=mario)
     assert network_view.status_code == 200
     assert [a["name"] for a in network_view.json()["agents"]] == ["tutor"]
+    # the built-in specialists Agents-L's idle menu lists: only real ones, only while the agents are on
+    from engine.agents.specialists.specialists import SPECIALISTS
+    built_in = owner_view["built_in"]
+    assert set(built_in) <= set(SPECIALISTS) and (bool(built_in) == owner_view["enabled"])
     assert "Secret home instructions" not in network_view.text
     assert network.get("/api/agents/home-helper/export", headers=mario).status_code == 404
     exported = local.get("/api/agents/home-helper/export")

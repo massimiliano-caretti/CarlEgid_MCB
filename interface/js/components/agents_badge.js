@@ -9,9 +9,12 @@
  *           restart too, like the WEB button; pressed again it unblocks.
  * The pill body (light + "Agents-L") toggles the block (aria-pressed); the count opens the agents map of the chat
  * (agents_map.js, AGM-1, loaded on its first opening: every agent of the chat, finished ones too until dismissed); the
- * caret (shown only while agents run) toggles the list (aria-expanded): three separate buttons, never ambiguous. With
- * no agent running, the count stays (grey) while the chat's map keeps finished agents ("kept" of the events, or
- * GET /api/chat/{id}/agents when another chat opens).
+ * caret ▾, always shown as Agents-W's (the owner, 2026-12-10), toggles the list (aria-expanded): the agents running,
+ * or with none at work the agents ready to use (the built-in specialists CarlEgid starts by itself, the custom agents
+ * of the Library, the domain agents: GET /api/agents, read by main.js into appState) and a button to the Library.
+ * Three separate buttons, never ambiguous; a click elsewhere or Escape closes the list. With no agent running, the
+ * count stays (grey) while the chat's map keeps finished agents ("kept" of the events, or GET /api/chat/{id}/agents
+ * when another chat opens).
  *
  * Fed by the "agents" events of the engine (engine/agents/runs/agent_runs.py): each one carries the whole current
  * list {id, name, kind, task, started_at, state} and the engine time "now" (the elapsed times are computed
@@ -33,6 +36,16 @@ export const STATE_TEXTS = {
   starting: mark("starting"),
   running: mark("running"),
   scoring: mark("scoring"),
+};
+
+// What the built-in specialists do (engine/agents/specialists/*.md; another name is shown as it is)
+export const BUILT_IN_TEXTS = {
+  coder: mark("writes, runs, tests and fixes code"),
+  researcher: mark("Internet research with its sources"),
+  documents: mark("documents: PDF, Word, presentations, spreadsheets"),
+  media: mark("images, video and audio"),
+  computer: mark("operates the desktop, programs and files"),
+  email: mark("reads and writes emails"),
 };
 
 export const KIND_TEXTS = {
@@ -88,10 +101,15 @@ export class AgentsBadge {
     this.label = el("span.agents-badge-text");
     this.mapButton = el("button.agents-badge-count", { type: "button", onclick: () => this.showMap() }, [this.label]);
     this.toggle = el("button.agents-badge-toggle", { type: "button", "aria-expanded": "false",
-      onclick: () => this.setExpanded(!this.expanded) },
+      onclick: (event) => { event?.stopPropagation?.(); this.setExpanded(!this.expanded); } },
     [el("span.agents-badge-caret", { "aria-hidden": "true", text: "▾" })]);
     this.list = el("ul.agents-badge-list");
     this.list.hidden = true;
+    this.list.addEventListener?.("click", (event) => event.stopPropagation?.());
+    if (typeof document !== "undefined") {          // a click elsewhere or Escape closes the list
+      document.addEventListener?.("click", () => { if (this.expanded) this.setExpanded(false); });
+      document.addEventListener?.("keydown", (event) => { if (event.key === "Escape" && this.expanded) this.setExpanded(false); });
+    }
     root.classList.add("agents-pill");
     root.replaceChildren(this.switch, this.mapButton, this.toggle, this.list);
     this.clear();                 // grey, no count, until a sub-agent starts
@@ -126,7 +144,6 @@ export class AgentsBadge {
     const name = `${agentsCountText(total)}: ${t("Open the agents map")}`;
     this.mapButton.title = name;
     this.mapButton.setAttribute("aria-label", name);
-    this.toggle.hidden = running === 0;
   }
 
   /** The agents map of the chat on screen (its module, style and texts load now, the first time). */
@@ -167,6 +184,7 @@ export class AgentsBadge {
   setBlocked(blocked) {
     this.blocked = Boolean(blocked);
     this.paint();
+    if (this.expanded && !this.agents.length) this.renderAvailable();
   }
 
   /** The pill's colour and texts: red blocked, green running, grey idle. */
@@ -208,13 +226,54 @@ export class AgentsBadge {
   }
 
   setExpanded(expanded) {
-    this.expanded = Boolean(expanded) && this.agents.length > 0;
+    this.expanded = Boolean(expanded);
     this.list.hidden = !this.expanded;
     this.toggle.setAttribute("aria-expanded", String(this.expanded));
-    const what = this.expanded ? t("Hide the running agents") : t("Show the running agents");
+    const running = this.agents.length;
+    const what = running ? (this.expanded ? t("Hide the running agents") : t("Show the running agents"))
+      : (this.expanded ? t("Hide the available agents") : t("Show the available agents"));
     this.toggle.title = what;
-    this.toggle.setAttribute("aria-label", `${agentsCountText(this.agents.length)}: ${what}`);
+    this.toggle.setAttribute("aria-label", running ? `${agentsCountText(running)}: ${what}` : what);
     this.root.classList.toggle("expanded", this.expanded);
+    if (this.expanded && !running) this.renderAvailable();
+  }
+
+  /**
+   * No agent at work: the agents ready to use and the way to the Library. Drawn at once from what main.js last read
+   * (appState), then read again from GET /api/agents (a page with no chat open has not read them yet).
+   */
+  renderAvailable(fresh = false) {
+    if (!fresh && this.client?.agents) {
+      const chat = this.chat || appState.get?.("currentConversationId") || "";
+      this.client.agents(chat || undefined).then((data) => {
+        appState.set?.({ agents: data.agents || [], domainAgents: data.domain_agents || [], builtInAgents: data.built_in || [] });
+        if (this.expanded && !this.agents.length) this.renderAvailable(true);
+      }).catch(() => { /* an older engine or a refused read: what is known stays */ });
+    }
+    const builtIn = appState.get?.("builtInAgents") || [];
+    const custom = appState.get?.("agents") || [];
+    const domain = appState.get?.("domainAgents") || [];
+    const rows = [
+      ...builtIn.map((name) => this.readyRow(name, t("built-in agent"), BUILT_IN_TEXTS[name] ? t(BUILT_IN_TEXTS[name]) : "")),
+      ...custom.map((agent) => this.readyRow(agent.name, t("custom agent"), agent.description || "")),
+      ...domain.map((agent) => this.readyRow(agent.label || agent.name, t("built-in agent"), agent.description || "")),
+    ];
+    const head = this.blocked ? t("Agents blocked: CarlEgid starts none until you unblock them.")
+      : t("No agent at work now. Ready to use:");
+    const library = el("button.agents-badge-library", { type: "button", text: t("Create or manage agents"),
+      onclick: () => {
+        this.setExpanded(false);
+        document.dispatchEvent(new CustomEvent("carlegid:open-library", { detail: { tab: "agents" } }));
+      } });
+    this.list.replaceChildren(el("li.web-agents-head", { text: head }), ...rows,
+      el("li.agents-badge-actions", {}, [library]));
+  }
+
+  readyRow(name, kind, what) {
+    return el("li.agents-badge-item.agents-badge-ready", { "data-agent": name, "data-state": "ready" }, [
+      el("span.agents-badge-name", { text: kind ? `${name} · ${kind}` : name }),
+      el("span.agents-badge-task", { text: what, title: what }),
+    ]);
   }
 
   elapsedSeconds(agent) {

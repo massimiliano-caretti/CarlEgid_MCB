@@ -72,3 +72,17 @@ test("not the owner: the network view is refused, the block is read instead", as
   assert.deepEqual(calls.map((c) => c[1]), ["/api/system/network", "/api/system/network-block"]);
   assert.deepEqual([posted[0].web.shown, posted[0].mcp.shown], [true, false]);
 });
+
+test("Agents-W's open list ({list: true}): every web agent with the engine clock, read even while idle", async () => {
+  const agents = [{ id: "parallel", name: "Parallel Search", state: "idle" }];
+  const { panel, calls, posted } = fakePanel({
+    "GET /api/system/network": { blocked: false, mcp_enabled: true, mcp: { recent: false } },
+    "GET /api/system/mcp-web": { now: 1234, agents } });
+  await webSwitches(panel, { list: true });
+  assert.deepEqual(calls.map((c) => c[1]), ["/api/system/network", "/api/system/mcp-web"]);
+  assert.deepEqual([posted[0].mcp.agents, posted[0].mcp.now, posted[0].mcp.inUse], [agents, 1234, 0]);
+  const closed = fakePanel({ "GET /api/system/network": { blocked: false, mcp_enabled: true, mcp: { recent: false } } });
+  await webSwitches(closed.panel, {});
+  assert.deepEqual(closed.calls.map((c) => c[1]), ["/api/system/network"]);        // closed and idle: no list request
+  assert.equal(closed.posted[0].mcp.agents, undefined);
+});
