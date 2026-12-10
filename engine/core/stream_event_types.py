@@ -101,6 +101,9 @@ class PermissionRequestEvent(TypedDict):
     guardian: NotRequired[dict]
     # an MCP server asks the user (engine/integrations/mcp_client_features.py): mode form | url, message, fields / url
     elicitation: NotRequired[dict]
+    # deleting or overwriting the owner's files (permission_manager.confirm_destructive): the preview of what would
+    # be lost; only an explicit "confirm_destructive" answer counts, never a script's (carlegid_sdk/permissions.py)
+    destructive: NotRequired[dict]
 
 
 class PermissionResolvedEvent(TypedDict):

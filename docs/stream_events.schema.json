@@ -292,6 +292,9 @@
     },
     "elicitation": {
      "type": "object"
+    },
+    "destructive": {
+     "type": "object"
     }
    },
    "required": [
