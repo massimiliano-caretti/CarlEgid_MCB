@@ -121,3 +121,22 @@ def test_conflicting_changes_are_never_combined(services, project_of):
     assert state["status"] == "conflict" and len(state["conflicts"]) == 2
     with pytest.raises(Exception):
         integration.apply(services, project)
+
+
+def test_a_callable_role_runs_through_its_own_contract(services, project_of):
+    """PC-7.3 role in a project: run_role builds its message (brief + facts), and its checked result is what the
+    coordinator stores (the planner's DONE_BLOCK has no plan artefact, so the contract does not keep a bare done)."""
+    project, folder, seen = project_of([{"id": "p", "title": "Plan the change", "role": "planner"}])
+    executor = workers.executor_for(services, project)
+    store = ProjectStore(services.database)
+
+    async def go():
+        coordinator = Coordinator(store, project.id, executor, known=lambda name: name == "planner",
+                                  changes=lambda p, t, c: integration.save_changes(services, p, t, c),
+                                  integrate=lambda p, ts: integration.prepare(services, p, ts, {"p": []}))
+        return await coordinator.run()
+    asyncio.run(go())
+    assert seen and seen[0]["agent"] == "planner" and "role: planner" in seen[0]["task"]
+    task = store.tasks(project.id)[0]
+    assert task.status == "blocked" and task.result["status"] == "unclear"
+    assert any("no plan artefact" in b for b in task.result["blockers"])

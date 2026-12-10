@@ -20,6 +20,7 @@ on the machinery every background sub-agent uses, with at most the project's per
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import time
@@ -149,14 +150,47 @@ class AgentWorkers:
                 project_root=worktree.path, services=IsolatedServices(self.services),  # type: ignore[arg-type]
                 label=f"{run.task.id}: {run.task.role}", excluded_tools=ISOLATED_EXCLUDED_TOOLS | {"team_task"},
                 kind="project")
-        async with run.gate.generation():
-            async with controller(self.services).slots():
-                await wait_for_model(self.services, own.model_name)
-                outcome = await specialist_runner.run_specialist_outcome(run.assignment.agent, text, own, isolation)
+        async def generate(name: str, task: str, context: Any) -> Any:
+            async with run.gate.generation():
+                async with controller(self.services).slots():
+                    await wait_for_model(self.services, own.model_name)
+                    return await specialist_runner.run_specialist_outcome(name, task, context, isolation)
+
+        from engine.agents.roles import registry
+
+        if registry.get(run.assignment.agent) is not None:      # a PC-7.3 role: its facts, contract and snapshot
+            return await self._role(own, brief, run, worktree, generate)
+        outcome = await generate(run.assignment.agent, text, own)
         ok = outcome.status == FINISHED
         return Execution(text=outcome.report or "", ok=ok, run_id=outcome.run_id, steps=outcome.steps,
                          tool_calls=outcome.tool_calls,
                          error="" if ok else STATUS_TEXT.get(outcome.status, outcome.status))
+
+    async def _role(self, own: Any, brief: TaskBrief, run: TaskRun, worktree: Any, generate: Any) -> Execution:
+        """run_role (engine/agents/roles/runner.py) in the task's tree; its checked RoleResult goes back as the
+        answer's result block, so the coordinator reads exactly what the role's contract kept."""
+        from engine.agents.delegation.outcome import FINISHED, STATUS_TEXT
+        from engine.agents.roles.runner import run_role
+        from engine.agents.specialists.arena_runner import isolated_task
+
+        outcomes: list[Any] = []
+
+        async def role_run(name: str, task: str, context: Any) -> str:
+            outcome = await generate(name, isolated_task(task, worktree, "") if worktree is not None else task,
+                                     context)
+            outcomes.append(outcome)
+            return outcome.report or ""
+
+        context = copy.copy(own)
+        if worktree is not None:
+            context.project_root = worktree.path
+        result = await run_role(run.assignment.agent, brief, context, run=role_run)
+        outcome = outcomes[-1] if outcomes else None
+        ok = outcome is not None and outcome.status == FINISHED
+        text = f"```{RESULT_FENCE}\n{json.dumps(result.to_dict(), ensure_ascii=False)}\n```"
+        return Execution(text=text, ok=ok, run_id=getattr(outcome, "run_id", ""), steps=getattr(outcome, "steps", 0),
+                         tool_calls=getattr(outcome, "tool_calls", 0),
+                         error="" if ok else STATUS_TEXT.get(getattr(outcome, "status", ""), "the role did not run"))
 
     async def _tests(self, own: Any, worktree: Any) -> list[Evidence]:
         from engine.agents.specialists.team_mode import TeamRoles
