@@ -82,6 +82,7 @@ class TrainingOptions:
     recompute_measured: bool = False
     nonfinite_limit: int = 3                   # PC-5.1: skipped non-finite steps in a row that stop the run
     merge_rounding: str = "auto"               # PC-5.1: an export's merge (lora_export.ROUNDINGS; auto = TRK-2's rule)
+    grpo_rollout: str = "off"                  # FEAT-11: GRPO's answers: off | vllm | llama_server (grpo_rollout.py)
     measured: dict | None = None               # tuning.json (lora_tuning.read), not a setting
 
 
@@ -138,6 +139,8 @@ def options_of(settings: Any) -> TrainingOptions:
         pick["nonfinite_limit"] = defaults.nonfinite_limit
     if pick["merge_rounding"] not in MERGE_ROUNDINGS:
         pick["merge_rounding"] = defaults.merge_rounding
+    from grpo_rollout import normalise                  # FEAT-11: a bare off (YAML false) or a name
+    pick["grpo_rollout"] = normalise(pick["grpo_rollout"])
     return TrainingOptions(**pick)
 
 

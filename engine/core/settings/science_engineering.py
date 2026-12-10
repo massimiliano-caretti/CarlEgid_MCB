@@ -344,6 +344,10 @@ class MlResearchSettings:
     training_recompute_measured: bool = False   # more layers left un-checkpointed from the room measured at step 2
     training_nonfinite_limit: int = 3        # skipped NaN / inf steps in a row that stop the run
     training_merge_rounding: str = "auto"    # an export's merge: auto (TRK-2's rule) | nearest | stochastic | float32
+    # FEAT-11: where GRPO writes its groups of answers (scripts/training/grpo_rollout.py): off = transformers'
+    # generate in the training process (as before) | vllm (a vLLM server, the adapter loaded at every step) |
+    # llama_server (llama-server restarted with the step's GGUF adapter); off until its GPU run
+    training_grpo_rollout: str = "off"
     # UNS-28: the other kinds of run (engine/domains/science/mlresearch/training/kinds)
     training_voice_python: str = ""          # Python with piper-tts[train] for voice runs; "" = the training Python
     # FEAT-15: image runs of a transformer denoiser (Flux, SD3) and video runs (Wan 2.1), off until their GPU run

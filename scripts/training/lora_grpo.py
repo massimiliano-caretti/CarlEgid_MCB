@@ -23,7 +23,9 @@ the reference is the model with the adapter off; a full fine-tuning has none and
 loss is 1 - the mean reward of one greedy answer per prompt (lower is better, as for every other objective).
 
 Pure (the engine and the tests read them): task_of, check_data, score, final_answer, code_of, advantages,
-adjust_plan. In the training Python: encode_prompts, collate_prompts, grpo_loss.
+adjust_plan, max_new. In the training Python: encode_prompts, collate_prompts, grpo_loss. The answers are written by
+transformers' generate (as before), or by a vLLM / llama-server on the adapter of the step (grpo_rollout.py,
+mlresearch.training_grpo_rollout, off until its GPU run).
 """
 
 from __future__ import annotations
@@ -107,15 +109,24 @@ def advantages(rewards: list[float], group: int) -> list[float]:
     return out
 
 
-def adjust_plan(plan: dict, full: bool = False) -> dict:
-    """The planner chose batch x seq_len for one forward pass: GRPO fills it with groups of answers."""
+def max_new(plan: dict) -> int:
+    """The answer length the plan chose (half the sequence, at most MAX_NEW_TOKENS), also for an older plan.json."""
+    return int(plan.get("grpo_max_new") or min(MAX_NEW_TOKENS, max(16, int(plan.get("seq_len") or 1024) // 2)))
+
+
+def adjust_plan(plan: dict, full: bool = False, rollout: str = "off") -> dict:
+    """The planner chose batch x seq_len for one forward pass: GRPO fills it with groups of answers; the answers come
+    from `rollout` (grpo_rollout.py: off = transformers, vllm, llama_server; a full fine-tuning keeps off)."""
+    from grpo_rollout import plan_choice
+
     sequences = max(1, int(plan.get("batch_size") or 1))
     prompts = max(1, sequences // GENERATIONS)
+    backend, note = plan_choice(rollout, full)
     adjusted = dict(plan)
     adjusted.update(batch_size=prompts, grad_accum=max(1, math.ceil(PROMPTS_PER_STEP / prompts)),
                     learning_rate=LEARNING_RATE, packing=False, chunked_loss=False, grpo_generations=GENERATIONS,
-                    grpo_max_new=min(MAX_NEW_TOKENS, max(16, int(plan.get("seq_len") or 1024) // 2)),
-                    grpo_beta=0.0 if full else KL_BETA)
+                    grpo_max_new=max_new({"seq_len": plan.get("seq_len")}), grpo_beta=0.0 if full else KL_BETA,
+                    grpo_rollout=backend, grpo_rollout_note=note)
     return adjusted
 
 
@@ -166,6 +177,8 @@ def _token_logps(model: Any, ids: Any, mask: Any, start: int, torch: Any) -> Any
 def grpo_loss(model: Any, inputs: dict, tokenizer: Any, plan: dict, torch: Any,
               runner: Callable[[str, list[str]], float] = run_python_tests) -> tuple[Any, dict[str, float]]:
     """The GRPO loss of one batch of prompts (training), or 1 - the mean reward of greedy answers (evaluation)."""
+    from grpo_rollout import rollout_of
+
     training = model.training
     group = int(plan.get("grpo_generations") or GENERATIONS) if training else 1
     beta = float(plan.get("grpo_beta", KL_BETA))
@@ -173,12 +186,11 @@ def grpo_loss(model: Any, inputs: dict, tokenizer: Any, plan: dict, torch: Any,
     eos = {tokenizer.eos_token_id, *(configured if isinstance(configured, list) else [configured])} - {None}
     prompt_ids = inputs["input_ids"].repeat_interleave(group, dim=0)
     prompt_mask = inputs["attention_mask"].repeat_interleave(group, dim=0)
+    rollout = rollout_of(plan)                       # transformers (off), or a server on this step's adapter
     model.eval()
     with torch.no_grad():
-        sampling = {"do_sample": True, "temperature": 1.0, "top_p": 1.0} if training else {"do_sample": False}
-        generated = model.generate(input_ids=prompt_ids, attention_mask=prompt_mask, use_cache=True,
-                                   max_new_tokens=int(plan.get("grpo_max_new") or MAX_NEW_TOKENS),
-                                   pad_token_id=tokenizer.pad_token_id, **sampling)
+        generated = rollout.generate(model, prompt_ids, prompt_mask, plan, training, tokenizer, eos, torch,
+                                     max_new(plan))
     model.train(training)
     start = prompt_ids.shape[1]
     completions = generated[:, start:]
@@ -190,6 +202,8 @@ def grpo_loss(model: Any, inputs: dict, tokenizer: Any, plan: dict, torch: Any,
     reward_mean = sum(rewards) / len(rewards)
     lengths = answer_mask.sum(-1).float()
     metrics = {"grpo/reward": reward_mean, "grpo/answer_tokens": float(lengths.mean()), "tokens": int(lengths.sum())}
+    if getattr(rollout, "server", False):
+        metrics["grpo/server_answers"] = 0.0 if rollout.failed else 1.0
     if not training:
         return torch.tensor(1.0 - reward_mean, device=generated.device), metrics
     advantage = torch.tensor(advantages(rewards, group), device=generated.device, dtype=torch.float32)
@@ -212,4 +226,4 @@ def grpo_loss(model: Any, inputs: dict, tokenizer: Any, plan: dict, torch: Any,
 
 
 __all__ = ["GENERATIONS", "adjust_plan", "advantages", "check_data", "code_of", "collate_prompts", "encode_prompts",
-           "final_answer", "grpo_loss", "run_python_tests", "sandbox_command", "score", "scores", "task_of"]
+           "final_answer", "grpo_loss", "max_new", "run_python_tests", "sandbox_command", "score", "scores", "task_of"]

@@ -36,7 +36,8 @@ def _has_safetensors(model: Any) -> bool:
     return folder.is_dir() and any(folder.glob("*.safetensors"))
 
 
-def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: int = 0) -> None:
+def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: int = 0,
+          options: Any = None) -> None:
     """Sets the overridden plan values; a usable plan that cannot take them is refused with the reason (wanted: the
     tokens per example the plan tries to keep, for FEAT-14's full fine-tuning plan)."""
     plan.lora_alpha = int(hyper.get("lora_alpha", plan.lora_alpha))
@@ -62,11 +63,13 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: i
     elif hyper.get("objective") == "grpo":               # FEAT-11: groups of answers scored by checks (lora_grpo.py)
         from lora_grpo import adjust_plan as grpo_plan
 
-        adjusted = grpo_plan(plan.__dict__, bool(hyper.get("full_finetune")))
+        adjusted = grpo_plan(plan.__dict__, bool(hyper.get("full_finetune")), getattr(options, "grpo_rollout", "off"))
         kept = {"learning_rate"} & set(hyper) | ({"grad_accum"} if "gradient_accumulation" in hyper else set())
+        note = adjusted.pop("grpo_rollout_note", "")
         plan.__dict__.update({key: value for key, value in adjusted.items() if key not in kept})
         plan.notes = [*getattr(plan, "notes", []), f"GRPO: {adjusted['grpo_generations']} answers per prompt written "
-                      f"and scored at every step (up to {adjusted['grpo_max_new']} new tokens each): slower steps"]
+                      f"and scored at every step (up to {adjusted['grpo_max_new']} new tokens each): slower steps",
+                      *([note] if note else [])]
     elif hyper.get("objective") == "kto":                # FEAT-13: single answers, a reference pass (lora_prefs.py)
         plan.packing, plan.chunked_loss = False, False
         if "learning_rate" not in hyper:
@@ -90,6 +93,14 @@ def apply(plan: Any, hyper: dict, env: Any, hardware: Any, model: Any, wanted: i
 # --------------------------------------------------------------------------- #
 # Suggestions that fit
 # --------------------------------------------------------------------------- #
+
+def plan_record(plan: Any) -> dict:
+    """The plan as the job keeps it: its fields, and the values the objectives add beside them (FEAT-11 GRPO's
+    grpo_* keys: the group, the answer length, the KL weight, the rollout backend), which asdict() would drop."""
+    from dataclasses import asdict
+
+    return {**asdict(plan), **{key: value for key, value in vars(plan).items() if key.startswith("grpo_")}}
+
 
 def _variants(rank: int, hyper: dict) -> list[tuple[str, int, dict]]:
     """(label, rank, overrides) to try, lightest change first."""

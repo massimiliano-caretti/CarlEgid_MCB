@@ -145,6 +145,24 @@ and the other computers only train (a joined computer keeps its own `plan.json` 
 export and the Hub read it as usual. NCCL carries the work between GPUs on Linux; gloo is used on Windows (with
 `USE_LIBUV=0`), on the processor and always between computers. All computers must have the same number of GPUs.
 
+### GRPO answers from a server
+
+GRPO writes four answers per prompt at every step, and writing them is most of its time. By default the model being
+trained writes them (transformers). `mlresearch.training_grpo_rollout` can hand that to a server instead:
+
+- `vllm`: CarlEgid starts its own vLLM server for the run (the `carlegid_vllm` environment, on a free local port, about
+  30 % of the card) on the base model, and before each group it loads the adapter of that very step into it, under
+  a new name each time, so no answer comes from older weights;
+- `llama_server`: the base is converted once to a 16-bit GGUF in the run folder, and llama-server restarts with the
+  step's adapter (converted to GGUF) after every step, because it cannot swap an adapter file while it runs. It needs
+  llama.cpp's converters (`LLAMA_CPP_DIR`).
+
+The prompts go to the server as tokens and the answers come back as tokens, with sampling left plain (temperature 1)
+and greedy answers for the validation. The loss is still computed by the trained model on those tokens. If the
+server is missing or fails, the run goes on with transformers and says so in its log; a full fine-tuning or a run on
+several GPUs always uses transformers. **Off until its GPU run:** the same short run with each choice must show the
+same reward curve and quicker steps ([docs/OFF_FEATURES.md](../OFF_FEATURES.md)).
+
 ### Image and video runs
 
 Type **Image or video** trains a LoRA for a style or a recurring subject from a folder of captioned images (or short

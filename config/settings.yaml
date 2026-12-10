@@ -2959,6 +2959,11 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   training_recompute_measured: false   # more layers un-checkpointed from the room measured after step 2
   training_nonfinite_limit: 3          # skipped NaN / inf steps in a row that stop the run (3 = as before)
   training_merge_rounding: auto        # an export's merge: auto (TRK-2 rule) | nearest | stochastic | float32
+  training_grpo_rollout: "off"         # FEAT-11: who writes GRPO's answers: off (transformers' generate in the run, as
+                                       # before) | vllm (a vLLM server of the carlegid_vllm environment, the step's
+                                       # adapter loaded before each group) | llama_server (llama-server restarted with
+                                       # the step's GGUF adapter); a missing one falls back to off with a note. Off
+                                       # until its GPU run
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
   training_image_transformer: false    # FEAT-15: image runs of a transformer denoiser, FLUX.1 and SD3 / 3.5 (flow
                                        # matching, NF4 when 16 bits do not fit); off until its GPU run

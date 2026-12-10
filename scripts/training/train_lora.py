@@ -247,7 +247,7 @@ def plan_training(hardware: HardwareFacts, env: EnvFacts, model: ModelFacts, dat
 
         import lora_fit
         plan = replan(rank, hyper)
-        lora_fit.apply(plan, hyper, env, hardware, model, wanted_length(model, data, max_seq))
+        lora_fit.apply(plan, hyper, env, hardware, model, wanted_length(model, data, max_seq), options)
         plan.notes += lora_fit.suggestions(replan, plan, hyper, rank, wanted_length(model, data, max_seq), EFFECTIVE_BATCH)
     if vision:
         lora_vision.adjust(plan, hyper or {})
@@ -574,7 +574,7 @@ def main(argv: list[str] | None = None, hardware: HardwareFacts | None = None, e
     out_dir = Path(args.out) if args.out else run_record.runs_root(settings) / f"{base.name}-{stamp}"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_dir = out_dir.resolve()
-    job = {"plan": asdict(plan), "model": asdict(model), "base_model": str(base.resolve()),
+    job = {"plan": lora_fit.plan_record(plan), "model": asdict(model), "base_model": str(base.resolve()),
            "data_dir": str(Path(args.data).resolve()), "out_dir": str(out_dir), "python": env.python,
            "seed": plan.seed, "limits": limits, "project": str(PROJECT_DIR)}
     if hyper:

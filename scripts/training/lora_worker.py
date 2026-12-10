@@ -298,6 +298,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
         import lora_dpo
         import lora_grpo
         import lora_prefs
+        plan.update(grpo_rollout_dir=str(run_dir / "rollout"), grpo_base=job["base_model"])   # FEAT-11 (grpo_rollout)
         beta = float(hyper.get("dpo_beta", lora_dpo.DEFAULT_BETA))
         encode_pairs, collate_pairs, preference_loss = {
             "dpo": (lora_dpo.encode_pairs, lora_dpo.collate_pairs,
@@ -309,7 +310,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
                                                              lora_prefs.DEFAULT_SIMPO_GAMMA, torch)),
             "kto": (lora_prefs.encode_kto, lora_prefs.collate_kto,
                     lambda m, batch: lora_prefs.kto_loss(m, batch, beta, torch)),
-            "grpo": (lambda rows, tok, seq: lora_grpo.encode_prompts(rows, tok, seq, int(plan["grpo_max_new"])),
+            "grpo": (lambda rows, tok, seq: lora_grpo.encode_prompts(rows, tok, seq, lora_grpo.max_new(plan)),
                      lora_grpo.collate_prompts, lambda m, batch: lora_grpo.grpo_loss(m, batch, tokenizer, plan, torch)),
         }[objective]
     if vision:
