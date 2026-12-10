@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0669 - 2026-12-10
+- Projects run by several agents now deliver patches you can trust:
+  - the combined patch is tested as a whole before it is called verified (verified, partial, failed or not
+    verified); a patch that is not verified is applied only if you say so explicitly;
+  - every worker starts from the same fixed base: the folder's commit plus its local changes when the project was
+    created, without touching your branch or files; every change of base is logged;
+  - the outcome says only what the evidence supports (reproduced and fixed, plausible fix, test failures that were
+    already there, checks missing, partial, failed): a timeout, zero tests or a reviewer's approval alone never
+    count as solved;
+  - after a rebase or a manual edit the board says which checks no longer hold and must be run again;
+  - each worker gets only the tools that the chat, the project and the task all allow (none means none, not all), and
+    a refused action names the rule; new options keep a project off the network or on local models only.
+- The trials run measures all this on a scratch repository (the project trial, cap 25 minutes) and the team through
+  the project coordinator, with a restart and the time to the first valid patch (cap 65 minutes); everything still
+  fits in 5 hours.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0668 - 2026-12-10
 - The environment of a green check is recorded with its proof: where the tests ran (sandbox, container, remote),
   the interpreter, the key packages, the lock files and the setup commands. "Run again in the same environment"
