@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0655 - 2026-12-10
+- A guided path "from my data to a model" in the Training Studio (Training > Guided path): five steps on one page
+  (Data, Plan, Training, Evaluation gate, Export), each shown as done, current or locked with the reason. Any step
+  can be revisited, and the page picks up where it was after a reload. Nothing starts by itself: the training run,
+  the evaluation gate and the export each need a click and the usual confirmation.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0654 - 2026-12-10
 - The admin panel: More > System > Admin panel (or Settings > Users and network). People with their role, groups,
   sign-in source and last sign-in (disable or enable an account); the groups with their models, tools and
