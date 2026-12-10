@@ -1,0 +1,78 @@
+# PC-8.17, the two-task pilot (owner 2026-12-10: every trial, the earlier ones and PC-8's, inside one 5-hour run;
+# scripts/trials/run_all.py runs it last in the GPU lane). The same harness and frozen facts as ca0-1h, cut to its
+# first two tasks: CarlEgid against OpenHands Agent Canvas 1.46.0 (the image already on this computer: no download),
+# the same model through the same Ollama on the same 8 GB GPU, 420 s per task. WRITTEN 2026-12-10, BEFORE any task of
+# it was run. A PILOT: two pairs detect nothing, so it is described, never reported as "more" or "less"; ca0-1h (four
+# tasks) and ca0-reduced stay the comparisons for later. Wall time: 2 tasks x 2 arms x 420 s = 28 min, plus about
+# 5 min to start the staging copy, the proxy and the container.
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-pilot2.
+id: ca0-pilot2
+item: PC-8.17, the OpenHands pilot inside the 5-hour trials run (the owner, 2026-12-10)
+fixed_at: "2026-12-10T22:00:00+01:00"
+hypothesis: >-
+  A pilot, described only: on the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same 2 tasks and
+  420 s per task, how many coding tasks of suite v2 CarlEgid and OpenHands Agent Canvas 1.46.0 (at its defaults)
+  resolve, in how long, and with how many edits outside the task's files.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # CarlEgid only: says done, hidden checks fail
+conditions: [carlegid, openhands]
+baseline: openhands
+sample:
+  n: 2
+  rationale: >-
+    what fits beside the other trials inside the owner's 5 hours (about 33 min) at ca0-1h's 420 s per task and arm.
+    Two pairs detect nothing: the numbers are reported as they are and never as a win or a loss.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [2]                         # one look, at the end: nothing stops early
+  confidence_per_look: 0.95
+  task_order: [19_js_double_discount, 07_rename_customer_client]
+  applies_to: >-
+    none in practice: with a single look the run always ends after the 2 tasks. The interval of carlegid - openhands
+    (McNemar's bootstrap, 10,000 resamples, seed 42) is recorded for the record only: a bootstrap over 2 pairs is
+    meaningless, which is why the analysis is descriptive. CarlEgid runs first (one block).
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # recorded as the runner computes it; a pilot's thresholds decide nothing
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 (2 of its 1,200 s tasks; prompts in English and Italian; hidden tests outside the working copy)"
+  tuning: "bench/suite_v2 (the whole set: CarlEgid's development set, see ca0-reduced's caveat)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 420                      # the same cap for both arms on every task (the tasks' own budgets: 1,200 s)
+  budget: "420 s per task for both (frozen.budget_s, read by the runner), one attempt, no retries; at the budget
+    CarlEgid's turn is stopped by the bench and OpenHands' conversation is paused; what the working copy holds then
+    is graded"
+  carlegid_setup: >-
+    a staging copy of this commit (scripts/dev/staging.py: ports 8783-8785, an empty data folder, outward services
+    off, the live settings.local.yaml read as its local configuration) with agent.escalation off and qwen3.5:9b as
+    router agent / conversation model, coder specialist and title model (one model, no hand-over to a bigger one);
+    run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full, effort normal, memory frozen, the
+    engine's other settings at their defaults
+  openhands_setup: >-
+    ghcr.io/openhands/agent-canvas:1.46.0 (agent server 1.64.1), published on 127.0.0.1 only, critic off (its
+    default), confirmation never, its default agent (tools terminal, file_editor, task_tracker), condenser (LLM
+    summarizing) and max_iterations (500); LLM openai/qwen3.5:9b with every LLM setting at its default
+    (reasoning_effort high, which LiteLLM does not send for this model name, temperature unset), through
+    scripts/bench/ollama_openai_proxy.py on Docker's bridge gateway (Ollama here listens on 127.0.0.1 only and its
+    OpenAI endpoint cannot set the context): a request without reasoning_effort leaves think to Ollama's default for
+    the model, as Ollama's own OpenAI endpoint would; num_ctx 32,768 doubled when a prompt needs more (at most
+    131,072), never shrinking inside a task; one conversation per task on a fresh working
+    copy made by the bench's prepare_workdir, mounted at /projects/<id>; the container's own toolchains (python3,
+    node, gcc, make; no cmake, cargo or java: it cannot build or test 5 of the 28 tasks itself)
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints (protected files, allowed globs) and regression tests, the same
+    for both; OpenHands' answers through --compare-tool (its working copy, its .openhands folders removed as the
+    bench ignores CarlEgid's .carlegid folder); in both the graded copy is the bench's own, so the stray files of
+    bench_hygiene (*.bak, *_backup.py, test_current.js...) are listed and removed before the hidden tests
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET; the bench pauses between tasks while one is); an idle resident of another application (about
+    0.6 GB) is accepted (--allow-busy-gpu) and recorded

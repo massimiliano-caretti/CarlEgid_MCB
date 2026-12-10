@@ -23,8 +23,11 @@ Targets of the A4 row: recall >= 0.7 and fp_per_10_clean <= 1. Running the real 
 --check-hidden also runs each Python task's hidden tests on every case (the proof that the seeds are real defects:
 clean and out_of_scope cases pass, missing_requirement and regression ones fail).
 
-    python scripts/bench/review_seeded.py [--reviewer oracle|empty|scope] [--tasks 01_invoice_rounding ...]
-        [--per-task 1] [--tolerance 3] [--check-hidden] [--json out.json]
+    python scripts/bench/review_seeded.py [--reviewer oracle|empty|scope|model] [--tasks 01_invoice_rounding ...]
+        [--per-task 1] [--tolerance 3] [--check-hidden] [--json out.json] [--model qwen3.5:9b] [--ollama URL]
+
+--reviewer model asks a real local model through Ollama (review_seeded_model.py: the turn's review task, no tools, so
+a lower bound of a turn's review; PC-8.8, the reduced live step of CA-4).
 """
 
 from __future__ import annotations
@@ -87,6 +90,7 @@ def scope_reviewer(case: Case) -> list[dict]:
 
 
 REVIEWERS: dict[str, Reviewer] = {"oracle": oracle_reviewer, "empty": empty_reviewer, "scope": scope_reviewer}
+MODEL_REVIEWER = "model"                     # a real model (review_seeded_model.OllamaSession), not a scripted answer
 
 
 class ScriptedSession:
@@ -117,14 +121,15 @@ def relative_file(file: str, root: Path) -> str:
     return path.as_posix().removeprefix("./")
 
 
-async def review_case(case: Case, reviewer: Reviewer, name: str, work_dir: Path) -> dict:
+async def review_case(case: Case, reviewer: Reviewer | None, name: str, work_dir: Path, session_maker=None) -> dict:
     """One case through the reviewer and the deterministic re-check; the row the scorer reads."""
     from engine.agents.review.finding_check import verify_findings
     from engine.agents.review.findings import UNVERIFIED
     from engine.agents.review.reviewer import MAX_DIFF_CHARS, IndependentReviewer, ReviewInputs
 
     root = materialize(case, Path(work_dir) / case.name.replace("/", "__"))
-    session = ScriptedSession(json.dumps({"summary": f"{name} review", "findings": reviewer(case)}), name)
+    session = (session_maker() if session_maker is not None else
+               ScriptedSession(json.dumps({"summary": f"{name} review", "findings": reviewer(case)}), name))
 
     async def factory(steps: int) -> ScriptedSession:
         return session
@@ -141,12 +146,13 @@ async def review_case(case: Case, reviewer: Reviewer, name: str, work_dir: Path)
         shutil.rmtree(root, ignore_errors=True)
     return {"case": case.name, "task": case.task, "kind": case.kind, "seeds": [s.to_dict() for s in case.seeds],
             "findings": findings, "seconds": seconds, "error": result.error,
-            "diff_cut": len(case.diff.strip()) > MAX_DIFF_CHARS, "reviewed": bool(session.tasks)}
+            "diff_cut": len(case.diff.strip()) > MAX_DIFF_CHARS, "reviewed": bool(session.tasks),
+            "model_seconds": round(getattr(session, "seconds", 0.0), 3), "tokens": getattr(session, "tokens", 0)}
 
 
-async def run_cases(cases: list[Case], reviewer: Reviewer, name: str) -> list[dict]:
+async def run_cases(cases: list[Case], reviewer: Reviewer | None, name: str, session_maker=None) -> list[dict]:
     with tempfile.TemporaryDirectory(prefix="carlegid-review-seeded-") as work:
-        return [await review_case(case, reviewer, name, Path(work)) for case in cases]
+        return [await review_case(case, reviewer, name, Path(work), session_maker) for case in cases]
 
 
 def matches(finding: dict, seed: dict, tolerance: int = DEFAULT_TOLERANCE) -> bool:
@@ -225,7 +231,9 @@ def report(summary: dict, reviewer: str, build_seconds: float) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--reviewer", choices=sorted(REVIEWERS), default="oracle")
+    parser.add_argument("--reviewer", choices=sorted([*REVIEWERS, MODEL_REVIEWER]), default="oracle")
+    parser.add_argument("--model", default="qwen3.5:9b", help="--reviewer model: the Ollama model")
+    parser.add_argument("--ollama", default="http://127.0.0.1:11434", help="--reviewer model: Ollama's address")
     parser.add_argument("--tasks", nargs="*", help="v2 task id prefixes (default: all)")
     parser.add_argument("--kinds", nargs="*", choices=KINDS, default=list(KINDS))
     parser.add_argument("--per-task", type=int, default=1, help="regression mutants per task")
@@ -237,7 +245,11 @@ def main(argv: list[str] | None = None) -> int:
     started = time.perf_counter()
     cases = build_cases(args.tasks, tuple(args.kinds), args.per_task)
     build_seconds = time.perf_counter() - started
-    rows = asyncio.run(run_cases(cases, REVIEWERS[args.reviewer], args.reviewer))
+    maker = None
+    if args.reviewer == MODEL_REVIEWER:
+        from review_seeded_model import OllamaSession
+        maker = lambda: OllamaSession(args.model, args.ollama)  # noqa: E731
+    rows = asyncio.run(run_cases(cases, REVIEWERS.get(args.reviewer), args.reviewer, maker))
     summary = score(rows, args.tolerance)
     print(report(summary, args.reviewer, build_seconds))
     if args.check_hidden:
@@ -245,7 +257,8 @@ def main(argv: list[str] | None = None) -> int:
         print("hidden tests failing per kind: " + ", ".join(f"{kind} {c['failing']}/{c['checked']}"
                                                              for kind, c in summary["hidden_tests"].items()))
     if args.json:
-        Path(args.json).write_text(json.dumps({"reviewer": args.reviewer, "summary": summary, "rows": rows}, indent=1),
+        label = f"{args.reviewer}:{args.model}" if args.reviewer == MODEL_REVIEWER else args.reviewer
+        Path(args.json).write_text(json.dumps({"reviewer": label, "summary": summary, "rows": rows}, indent=1),
                                    encoding="utf-8")
     return 0
 

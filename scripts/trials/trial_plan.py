@@ -4,8 +4,11 @@ shortened, how it pauses for a chat, its command (an existing script, or a thin 
 existing code) and how its key numbers are read back. scripts/trials/run_all.py runs it; nothing here runs anything.
 
 GPU lane, one at a time: PC-5.1, PC-5.4 + PC-5.3, PC-7.5, PC-7, then the editor and batch block (PC-2.4 clients,
-PC-2.4 live, PC-3.2, SDK scenario 9), then PC-2.3 (its two steps are model turns: on the GPU lane, not beside it).
-CPU lane, beside the GPU lane from PC-7.5 on (never beside a trial that measures times): PC-3.1, the Docker smoke.
+PC-2.4 live, PC-3.2, SDK scenario 9), then PC-2.3 (its two steps are model turns: on the GPU lane, not beside it),
+then PC-8's: the reviewer on seeded defects and, last, the two-task OpenHands pilot (it starts its own staging copy).
+CPU lane, beside the GPU lane from PC-7.5 on (never beside a trial that measures times): PC-3.1, the Docker smoke,
+PC-8's localization (no model).
+Owner 2026-12-10: every trial, these and the optional ones, fits in 5 hours of trial time (TOTAL_CAP_MIN).
 """
 
 from __future__ import annotations
@@ -29,12 +32,15 @@ GPU, CPU = "gpu", "cpu"
 MIN_FREE_GB = 20
 TRAINING_MODULES = ("torch", "transformers", "peft", "bitsandbytes")
 DOCKER_INSTALL = "sudo apt install docker-compose-v2"
+OPENHANDS_IMAGE = "ghcr.io/openhands/agent-canvas:1.46.0"      # eval/plans/ca0-pilot2.yaml frozen.openhands_image
+TOTAL_CAP_MIN = 300                                           # the owner's 5 hours: the GPU lane's caps + optional
+REVIEW_TASKS = ("01_invoice_rounding", "19_js_double_discount", "27_rust_roman")
 SKIPPED_BY_OWNER = (
     ("PC-2.1.D cloud step A/B", "the owner skipped it (2026-12-10): not in this plan"),
     ("PC-3.1 A/B container vs bubblewrap (about 1 h)", "not in this plan: only the live container check runs here"),
     ("PC-5.3 gate as a separate trial", "not needed: the gate runs inside trial 2, on that run's output"))
 PENDING_LATER = (
-    ("PC-1.3 OpenHands pilot", "pending, later (owner 2026-12-10)"),
+    ("PC-1.3 full OpenHands comparison (ca0-1h, 4 tasks)", "later: only its 2-task pilot is in this plan"),
     ("PC-3.3 SSH on the second PC", "pending, later (owner 2026-12-10)"),
     ("PC-2.1.D cloud step", "pending, later: skipped in this plan (owner 2026-12-10)"))
 
@@ -82,6 +88,7 @@ class Trial:
     quiet: bool = False                         # measures times: the CPU lane must be over first
     opens_cpu_lane: bool = False                # the CPU lane starts beside this trial
     collect: str = "facts"                      # how the key numbers are read (COLLECTORS)
+    own_staging: bool = False                   # starts its own staging copy: the runner's is stopped before it
 
 
 def _script(*parts: str) -> str:
@@ -143,6 +150,20 @@ PLAN: tuple[Trial, ...] = (
           lambda c: _wrapper("trial_action.py", c, "pc23-action", "--engine", c.engine, "--model", c.model,
                              "--work", str(c.work / "action")),
           pause="yield", staging=True, needs=("model", "staging")),
+    Trial("pc8-review-seeded", "PC-8.8", "the reviewer's model on seeded defects (CA-4 reduced)", GPU, 12, 9,
+          "recall of seeded defects (forgotten requirement, regression, out of scope), false positives per 10 clean "
+          "diffs, seconds per review; targets recall >= 0.7 and <= 1 false positive per 10 clean",
+          lambda c: [c.python, _script("scripts", "bench", "review_seeded.py"), "--reviewer", "model", "--model",
+                     c.model, "--tasks", *REVIEW_TASKS, "--json", str(c.out / "pc8-review-seeded.bench.json")],
+          reduced=f"{len(REVIEW_TASKS)} tasks (12 diffs), the model without the reviewer's tools: a lower bound",
+          needs=("model",), collect="review"),
+    Trial("pc8-openhands-pilot", "PC-8.17", "CarlEgid against OpenHands on 2 tasks (eval/plans/ca0-pilot2.yaml)",
+          GPU, 35, 33, "tasks resolved per arm by the same hidden checks, seconds, out-of-scope edits, CarlEgid's "
+          "false 'done'; described only",
+          lambda c: _wrapper("trial_openhands.py", c, "pc8-openhands-pilot", "--model", c.model,
+                             "--work", str(c.work / "openhands")),
+          reduced="2 of ca0-1h's 4 tasks, 420 s each; a pilot, never a claim", pause="self",
+          needs=("model", "openhands_image"), own_staging=True),
     Trial("pc31-container", "PC-3.1", "the session container, live", CPU, 15, 8,
           "python:3.12-slim pulled, pytest added, a real container writes only its workspace, none left running",
           lambda c: _wrapper("trial_container.py", c, "pc31-container"), needs=("podman",)),
@@ -150,6 +171,11 @@ PLAN: tuple[Trial, ...] = (
           "image built, engine + interface healthy and unprivileged, data survives a restart, loopback only",
           lambda c: ["bash", _script("scripts", "ci", "docker_smoke.sh")], needs=("docker_compose",),
           collect="docker"),
+    Trial("pc8-localization", "PC-8.5", "where the agent looks first: the files a task must change", CPU, 10, 4,
+          "hit@1, hit@3, MRR and seconds on suite v2 (tuned) and the micro suite (held out), blind and named prompts",
+          lambda c: [c.python, _script("scripts", "bench", "localization_bench.py"), "--suite", "micro",
+                     "--json", str(c.out / "pc8-localization.bench.json")],
+          reduced="the deterministic part only (no model picks), on the held-out micro suite", collect="localization"),
 )
 # Run only when named with --only (never in the default run); each fits beside the plan's maximum within 5 hours
 OPTIONAL: tuple[Trial, ...] = (
@@ -243,6 +269,8 @@ def preconditions(ctx: Ctx, staging_root: Path, probes: dict | None = None) -> d
         "docker_compose": (_runs(["docker", "compose", "version"]),
                            f"Docker with the compose plugin (if missing: {DOCKER_INSTALL})"),
         "podman": (bool(shutil.which("podman")), "podman (the session container)"),
+        "openhands_image": (_runs(["docker", "image", "inspect", OPENHANDS_IMAGE]),
+                            f"the OpenHands image {OPENHANDS_IMAGE} already here (never pulled by the runner)"),
         "staging_ports": (all(_port_free(port) for port in (8783, 8784, 8785)),
                           "ports 8783-8785 free for the trials' staging engine"),
         "disk": (all(gb >= MIN_FREE_GB for gb in free.values()),
@@ -262,6 +290,7 @@ SKIP_TEXT = {
     "training_python": "no training Python with torch, transformers, peft, bitsandbytes: pass --training-python",
     "docker_compose": f"docker-compose-v2 is missing: install it with `{DOCKER_INSTALL}`, then run again with --resume",
     "podman": "podman is not installed",
+    "openhands_image": f"the OpenHands image is not here (`docker pull {OPENHANDS_IMAGE}` needs the owner's OK)",
 }
 
 
@@ -347,5 +376,23 @@ def collect_inf7(trial: Trial, ctx: Ctx, exit_code: int | None, log: str) -> dic
             "text": text}
 
 
+def collect_review(trial: Trial, ctx: Ctx, exit_code: int | None, log: str) -> dict:
+    summary = (_read_json(ctx.out / "pc8-review-seeded.bench.json") or {}).get("summary") or {}
+    recall, fp = summary.get("recall"), summary.get("fp_per_10_clean")
+    text = (f"recall {recall} ({summary.get('found')}/{summary.get('seeds')}), {fp} false positives per 10 clean, "
+            f"p50 {(summary.get('review_seconds') or {}).get('p50')} s a review") if summary else "no result written"
+    return {"status": "passed" if exit_code == 0 and summary else "failed",
+            "numbers": {"recall": recall, "fp_per_10_clean": fp, "by_kind": summary.get("by_kind"),
+                        "targets_met": (summary.get("targets") or {}).get("met")}, "text": text}
+
+
+def collect_localization(trial: Trial, ctx: Ctx, exit_code: int | None, log: str) -> dict:
+    found = _read_json(ctx.out / "pc8-localization.bench.json") or {}
+    summary = found.get("summary") or {}
+    return {"status": "passed" if exit_code == 0 and summary else "failed", "numbers": {"summary": summary},
+            "text": ("summary: " + json.dumps(summary)[:300]) if summary else "no result written"}
+
+
 COLLECTORS = {"facts": collect_facts, "pc51": collect_pc51, "editor_live": collect_editor_live, "inf7": collect_inf7,
-              "smoke": collect_smoke, "docker": collect_docker}
+              "smoke": collect_smoke, "docker": collect_docker, "review": collect_review,
+              "localization": collect_localization}

@@ -172,6 +172,7 @@ class Staging:
                 self._tool("stop", timeout=120)
             except (OSError, subprocess.SubprocessError):
                 pass
+            self.started = False
 
 
 # --------------------------------------------------------------------------- #
@@ -215,6 +216,9 @@ class Runner:
         if self.budget.left() <= 0:
             self.budget_spent = True
             return self._skip(trial, "the 5-hour cap of trial time was reached before it")
+        if trial.own_staging and self.staging is not None and self.staging.started:
+            self.staging.stop()                                   # it starts its own copy on the same ports
+            self.log(f"{trial.id}: the trials' staging engine stopped (the trial starts its own)")
         if trial.staging and self.staging is not None and not self.staging.started and not self.ctx.staging_error:
             self.ctx.staging_error = self.staging.start() or ""   # once, before the first trial that needs it
         reason = plan.skip_reason(trial, self.checks, self.ctx)

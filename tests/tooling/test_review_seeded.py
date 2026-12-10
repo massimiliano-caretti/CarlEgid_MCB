@@ -207,3 +207,38 @@ def test_the_command_line_writes_its_json(tmp_path, capsys):
     assert bench.main(["--reviewer", "oracle", "--tasks", "01_invoice_rounding", "--json", str(out)]) == 0
     assert "targets (recall >= 0.7" in capsys.readouterr().out
     assert Path(out).read_text(encoding="utf-8").count('"case"') == 4
+
+
+# --------------------------------------------------------------------------- #
+# A real model as the reviewer (review_seeded_model.py, PC-8.8), with Ollama faked
+# --------------------------------------------------------------------------- #
+
+def test_a_model_reviewer_goes_through_ollama_chat_and_the_same_scoring(cases):
+    import httpx
+
+    model_module = importlib.import_module("review_seeded_model")
+    case = next(c for c in cases if c.name == "01_invoice_rounding/regression")
+    seed = case.seeds[0]
+    asked = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json as _json
+        body = _json.loads(request.content)
+        asked.append(body)
+        answer = {"summary": "one regression", "findings": [
+            {"severity": "high", "category": "regression", "evidence": f"{seed.file}:{seed.start}",
+             "message": "this line changed the rounding"}]}
+        return httpx.Response(200, json={"message": {"content": _json.dumps(answer)}, "eval_count": 30,
+                                         "prompt_eval_count": 900})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    def maker():
+        return model_module.OllamaSession("qwen3.5:9b", client=client)
+
+    rows = asyncio.run(bench.run_cases([case], None, "model", maker))
+    assert asked and asked[0]["model"] == "qwen3.5:9b" and asked[0]["stream"] is False
+    assert case.diff.strip() in asked[0]["messages"][0]["content"]
+    assert rows[0]["reviewed"] and rows[0]["tokens"] >= 930
+    assert bench.score(rows)["found"] == 1
+

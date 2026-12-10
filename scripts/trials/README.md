@@ -32,19 +32,26 @@ with `--resume`, `--only TRIAL`, `--date` (the results folder).
 | 7 | PC-3.2 batch | 15 min | `trial_batch.py`: `carlegid batch`, two prompts, a scratch repository |
 | 8 | PC-3.4 SDK scenario 9 | 5 min | `smoke_live.py --scenario 9` |
 | 9 | PC-2.3 GitHub Action | 8 min | `trial_action.py`: both example steps, no hidden folder; v1 tag checked |
-| 10 | PC-3.1 container (CPU) | 15 min | `trial_container.py`: image + pytest when missing, the real-container test |
-| 11 | Docker smoke (CPU) | 25 min | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing |
+| 10 | PC-8.8 reviewer on seeded defects | 12 min | `review_seeded.py --reviewer model`: 3 tasks, 12 diffs, no tools (reduced) |
+| 11 | PC-8.17 OpenHands pilot | 35 min | `trial_openhands.py`: `coding_vs_openhands.py --plan ca0-pilot2`, 2 tasks (reduced) |
+| 12 | PC-3.1 container (CPU) | 15 min | `trial_container.py`: image + pytest when missing, the real-container test |
+| 13 | Docker smoke (CPU) | 25 min | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing |
+| 14 | PC-8.5 localization (CPU) | 10 min | `localization_bench.py --suite micro`: no model, held-out tasks (reduced) |
 
 Trial 4 is the owner's command as written: `carlegid project new "add slugify(text) with a test" --folder <scratch
 repo> --budget-seconds 900 --run`. Trial 9 never tags or pushes: when v1 is missing it prints the tag command.
 
 Optional, only with `--only inf7-decode` (never in the default run): INF-7 + INF-8, the PyTorch worker's own decode
 loop and its INT4 GEMV on Qwen3-1.7B (`scripts/bench/inf7_decode_bench.py`, cap 15 min, about 6 min; needs
-`--base-model` and the training Python). With it the plan's maximum stays under the 5 hours.
+`--base-model` and the training Python). With it the plan's maximum stays within the 5 hours: every trial, the
+optional one included, fits in them (owner 2026-12-10; `TOTAL_CAP_MIN` in `trial_plan.py`, checked by a test).
 
-The GPU trials (1-9) run one at a time; the CPU trials (10-11) run beside them from trial 3 on, never beside a trial
-that measures times. PC-2.3 runs model turns, so it is on the GPU lane. Not in the plan: the cloud step A/B (skipped)
-and, pending for later, the OpenHands pilot, SSH on the second PC and the cloud step.
+The GPU trials (1-11) run one at a time; the CPU trials (12-14) run beside them from trial 3 on, never beside a trial
+that measures times. PC-2.3 runs model turns, so it is on the GPU lane. Trial 11 is last: its harness starts its own
+staging copy with the plan's settings, so the runner stops its own copy first. It needs the OpenHands image already
+here (`ghcr.io/openhands/agent-canvas:1.46.0`): the runner never pulls it. Not in the plan: the cloud step A/B
+(skipped) and, pending for later, the full OpenHands comparison (ca0-1h, ca0-reduced), SSH on the second PC and the
+cloud step.
 
 ## Rules it keeps
 

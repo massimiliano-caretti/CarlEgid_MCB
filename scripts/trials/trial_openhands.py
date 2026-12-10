@@ -1,0 +1,75 @@
+"""
+Trial PC-8.17, the two-task pilot against OpenHands (scripts/trials/run_all.py, last in the GPU lane): runs
+scripts/bench/coding_vs_openhands.py --plan ca0-pilot2 (eval/plans/ca0-pilot2.yaml: 2 tasks of suite v2, 420 s each,
+the same qwen3.5:9b for both). That harness starts its own staging copy on 8783-8785 with the plan's settings, so the
+runner stops its own copy first (Trial.own_staging). The OpenHands image must already be here: nothing is pulled.
+Its session key is a random one written in the work folder; the container listens on 127.0.0.1 only and is removed
+at the end. A pilot: the numbers are described, never a claim (two pairs detect nothing).
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import trial_common as common  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+PLAN = "ca0-pilot2"
+
+
+def summary_text(described: dict, per_task: dict) -> str:
+    parts = []
+    for arm in ("carlegid", "openhands"):
+        item = described.get(arm)
+        if item:
+            parts.append(f"{arm} {item['resolved']}/{item['tasks']} resolved, median {item['seconds_median']} s")
+    extra = described.get("carlegid", {}).get("false_done")
+    if extra is not None:
+        parts.append(f"CarlEgid false done {extra}")
+    return "; ".join(parts) + (f" ({', '.join(per_task)})" if per_task else "") if parts else "no graded task"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = common.parser(__doc__.split("\n\n")[0], engine=False)
+    parser.add_argument("--model", default="qwen3.5:9b")
+    parser.add_argument("--work", type=Path, required=True)
+    args = parser.parse_args(argv)
+    common.finish_on_sigterm()
+    numbers: dict = {}
+    status, text = "failed", ""
+    try:
+        args.work.mkdir(parents=True, exist_ok=True)
+        key = args.work / "openhands.key"
+        if not key.exists():
+            key.write_text(secrets.token_hex(24), encoding="utf-8")
+            key.chmod(0o600)
+        run = f"trials-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        done = subprocess.run([sys.executable, str(ROOT / "scripts" / "bench" / "coding_vs_openhands.py"), "--plan",
+                               PLAN, "--run", run, "--root", str(args.work), "--key-file", str(key)], cwd=str(ROOT))
+        state = json.loads((args.work / "state.json").read_text(encoding="utf-8")) \
+            if (args.work / "state.json").exists() else {}
+        result = Path(state.get("result") or "")
+        found = json.loads(result.read_text(encoding="utf-8")) if state.get("result") and result.is_file() else {}
+        described, per_task = found.get("descriptive") or {}, found.get("per_task") or {}
+        numbers = {"exit_code": done.returncode, "run": run, "phase": state.get("phase"), "descriptive": described,
+                   "per_task": per_task, "result": str(result) if state.get("result") else ""}
+        graded = all(arm in described for arm in ("carlegid", "openhands"))
+        status = "passed" if done.returncode == 0 and graded else "failed"
+        text = summary_text(described, per_task) if graded else \
+            f"ended at '{state.get('phase', 'not started')}', exit {done.returncode} (see {args.work}/campaign.log)"
+    except Exception as exc:                                # noqa: BLE001 - the trial records any failure
+        text = f"{type(exc).__name__}: {exc}"
+    finally:
+        common.write_facts(args.facts, status, numbers, text)
+    print(text, flush=True)
+    return 0 if status == "passed" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

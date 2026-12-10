@@ -113,11 +113,20 @@ def test_the_plan_keeps_the_owners_order_and_caps():
     assert gpu == [("PC-5.1", "pc51-techniques", 25), ("PC-5.4 + PC-5.3", "pc54-guided-gate", 45),
                    ("PC-7.5", "pc75-team", 60), ("PC-7", "pc7-project", 12),
                    ("PC-2.4", "pc24-editor-clients", 5), ("PC-2.4", "pc24-editor-live", 20),
-                   ("PC-3.2", "pc32-batch", 15), ("PC-3.4", "sdk-scenario9", 5), ("PC-2.3", "pc23-action", 8)]
+                   ("PC-3.2", "pc32-batch", 15), ("PC-3.4", "sdk-scenario9", 5), ("PC-2.3", "pc23-action", 8),
+                   ("PC-8.8", "pc8-review-seeded", 12), ("PC-8.17", "pc8-openhands-pilot", 35)]
     assert sum(cap for item, _, cap in gpu if item in ("PC-2.4", "PC-3.2", "PC-3.4")) == 45   # the editor + batch block
-    assert [t.id for t in plan.cpu_trials()] == ["pc31-container", "docker-smoke"]
+    assert [t.id for t in plan.cpu_trials()] == ["pc31-container", "docker-smoke", "pc8-localization"]
+    assert plan.gpu_trials()[-1].own_staging and not any(t.own_staging for t in plan.gpu_trials()[:-1])
     times = plan.estimate()
     assert times["max_min"] <= 5 * 60 and times["expected_min"] <= 4 * 60
+
+
+def test_every_trial_with_the_optional_ones_fits_in_the_owners_five_hours():
+    """Owner 2026-12-10: the earlier trials and PC-8's together, the optional ones included, in 5 hours."""
+    assert plan.TOTAL_CAP_MIN == 5 * 60
+    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= plan.TOTAL_CAP_MIN
+    assert plan.estimate(plan.PLAN)["cpu_max_min"] <= plan.estimate(plan.PLAN)["max_min"]   # the CPU lane runs beside
     reduced = {t.id for t in plan.PLAN if t.reduced}
     assert {"pc51-techniques", "pc54-guided-gate", "pc75-team"} <= reduced
     assert next(t for t in plan.PLAN if t.id == "pc75-team").opens_cpu_lane
@@ -242,6 +251,28 @@ def test_paused_time_does_not_eat_the_five_hours(tmp_path):
     assert [row["status"] for row in rows] == ["passed", "passed"]
     assert rows[0]["paused_s"] >= 2.5 * HOUR - 10 and clock.now > 6.9 * HOUR     # 7 h of wall time, 4.5 h of trials
     assert runner.budget.used() <= 5 * HOUR
+
+
+def test_a_trial_with_its_own_staging_copy_gets_the_ports_free(tmp_path):
+    class FakeStaging:
+        started, starts, stops = False, 0, 0
+
+        def start(self):
+            self.starts += 1
+            self.started = True
+            return ""
+
+        def stop(self):
+            self.stops += 1
+            self.started = False
+
+    staging = FakeStaging()
+    trials = [trial("a", 60, staging=True, needs=("staging",)), trial("oh", 60, own_staging=True),
+              trial("b", 60, staging=True, needs=("staging",))]
+    runner, _, _ = runner_for(tmp_path, trials, staging=staging)
+    rows = runner.run()
+    assert [row["status"] for row in rows] == ["passed"] * 3
+    assert staging.starts == 2 and staging.stops >= 2        # stopped before "oh", started again for "b", stopped
 
 
 def test_a_trial_needing_the_engine_starts_the_staging_copy_once(tmp_path):
@@ -387,6 +418,28 @@ def test_the_collectors_read_the_key_numbers(tmp_path):
     trial_common.write_facts(ctx.facts("x"), "failed", {"done": 1}, "one of two")
     x = plan.Trial("x", "X", "x", plan.GPU, 1, 1, "", lambda c: [])
     assert plan.collect_facts(x, ctx, 0, "") == {"status": "failed", "numbers": {"done": 1}, "text": "one of two"}
+    review = {"summary": {"recall": 0.5, "found": 3, "seeds": 6, "fp_per_10_clean": 3.33,
+                          "review_seconds": {"p50": 21.0}, "targets": {"met": False}, "by_kind": {}}}
+    (tmp_path / "pc8-review-seeded.bench.json").write_text(json.dumps(review), encoding="utf-8")
+    found = plan.collect_review(x, ctx, 0, "")
+    assert found["status"] == "passed" and found["numbers"]["recall"] == 0.5 and "3/6" in found["text"]
+    assert plan.collect_localization(x, ctx, 0, "")["status"] == "failed"          # nothing written
+    (tmp_path / "pc8-localization.bench.json").write_text(json.dumps({"summary": {"hit@1": 0.8}}), encoding="utf-8")
+    assert plan.collect_localization(x, ctx, 0, "")["numbers"]["summary"] == {"hit@1": 0.8}
+
+
+def test_the_openhands_pilot_describes_both_arms_and_never_pulls():
+    import importlib
+    pilot = importlib.import_module("trial_openhands")
+    described = {"carlegid": {"tasks": 2, "resolved": 1, "seconds_median": 300.0, "false_done": 0},
+                 "openhands": {"tasks": 2, "resolved": 0, "seconds_median": 420.0}}
+    text = pilot.summary_text(described, {"19_js_double_discount": {}, "07_rename_customer_client": {}})
+    assert "carlegid 1/2 resolved" in text and "openhands 0/2 resolved" in text and "false done 0" in text
+    assert pilot.summary_text({}, {}) == "no graded task"
+    item = next(t for t in plan.PLAN if t.id == "pc8-openhands-pilot")
+    assert "openhands_image" in item.needs and "pull" not in " ".join(item.command(plan.Ctx(out=Path("o"),
+                                                                                          work=Path("w"))))
+    assert "owner's OK" in plan.SKIP_TEXT["openhands_image"]
 
 
 # --------------------------------------------------------------------------- #
