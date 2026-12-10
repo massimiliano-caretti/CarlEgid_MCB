@@ -38,7 +38,7 @@ from engine.llm.residency import quiet
 from engine.assistant.scheduler.scheduler_service import SchedulerService
 from engine.assistant.scheduler.task_store import TaskStore
 from engine.app.container import EngineServices, build_services
-from engine.core.service_views import ModelAccess
+from engine.core.service_views import EngineShutdown, ModelAccess
 
 logger = logging.getLogger("carlegid")
 # The database's write-ahead log is folded back and truncated at start and then once a day
@@ -124,7 +124,7 @@ async def lifespan(app: FastAPI):
             await app.state.loop_lag.stop()
 
 
-async def shutdown_services(services: EngineServices, chat_runner: ChatRunner | None,
+async def shutdown_services(services: EngineShutdown, chat_runner: ChatRunner | None,
                             startup: asyncio.Task | None = None) -> None:
     """
     Stops everything in order. Every step runs even when an earlier one fails or hangs (the failure is logged; an

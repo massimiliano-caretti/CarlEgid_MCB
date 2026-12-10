@@ -52,10 +52,13 @@ building it; follow them literally.
   it. The container is passed unchanged. A tool reads `context.services` through a view bound once per function
   (`services: SettingsView = context.services`): no `context.services.` is left in engine/ and the count stays at
   zero (tests/unit/core/test_service_views.py); an unannotated `services = context.services` is the whole container
-  under another name, kept only where it is handed on whole (a ToolContext, AgentLoop or IsolatedServices of its own),
-  and that count only shrinks too. A function taking the `services` parameter declares a view as well: the
-  composition root (container, main, warm_up's start-up) and the classes holding the container for every tool
-  (ChatRunner, AgentLoop, SchedulerService) are the only ones left (tests/support/whole_container.py).
+  under another name: none is left (that count stays at zero). `ToolContext.services` is TurnServices (turns.py: what
+  a turn reaches, every group but the backups, the forges, the readiness, the engine selector, the model folders and
+  the title generator), and a view bound from it stays inside it (tested); AgentLoop and the proxies of an attempt or a
+  container task (IsolatedServices, EnvironmentServices, the explorer's) hold TurnServices too, ChatRunner ChatTurns,
+  SchedulerService ScheduledWork, the start-up EngineStartup, the shutdown EngineShutdown. A function taking the
+  `services` parameter declares a view as well: the only one left is the composition root's job table
+  (main.register_system_jobs, which hands the container to every job's owner; tests/support/whole_container.py).
 - Interface types (AR-34, no build step): a JS file starting with `// @ts-check` is type-checked (strict false) and
   listed in `interface/jsconfig.json`; the list only grows (tests/interface/test_js_types.py). Stream events and API
   payloads are typed by `interface/js/types/*.d.ts`, generated from docs/stream_events.schema.json and

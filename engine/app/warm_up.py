@@ -20,14 +20,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from typing import TYPE_CHECKING, Awaitable, Callable
+from typing import Awaitable, Callable
 
 from engine.agents.loop.agent_loop import required_context
 from engine.llm.catalogue.model_router import AUTO_MODEL
-from engine.core.service_views import ModelAccess, ModelTools, Scheduling, SettingsView
-
-if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+from engine.core.service_views import EngineStartup, ModelAccess, ModelTools, Scheduling, SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +134,7 @@ def warm_routes(app) -> int:
     return walked
 
 
-async def background_startup(services: "EngineServices", app=None) -> None:
+async def background_startup(services: EngineStartup, app=None) -> None:
     """Everything the engine prepares after it is already accepting requests."""
     async def start_mcp() -> None:
         await services.mcp.start(services.tools, services.permissions)

@@ -11,7 +11,8 @@ the code moves over one area per round (tools/framework first).
 Each member is declared with EXACTLY the container's annotation (tests/unit/core/test_service_views.py checks it and
 that a built container is an instance of every view). The types are imported for the type checker only, so this
 package imports nothing of the engine at run time (engine.core stays at the bottom, .importlinter): groups.py holds
-the groups of components, unions.py the unions of groups, and every view is imported from here.
+the groups of components, unions.py the unions of groups, turns.py the views of the turn, the chat runner, the
+scheduler and the start-up, and every view is imported from here.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from engine.core.service_views.unions import (ModelTools, ChatMemory, ChatModels
     AgentJobs, ChatWake, MemoryTools, BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence,
     ForgeWork, ChatSettings, ModelJobs, ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews,
     TaskEngines)
+from engine.core.service_views.turns import (TurnServices, ChatTurns, ScheduledWork, EngineStartup,  # noqa: F401
+    ResidencyWiring, EngineShutdown)
 
 VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, PermissionsSandbox, MediaBackends,
          ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, ChatMemory, ChatModels, ChatContext,
@@ -37,4 +40,5 @@ VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, Permis
          SandboxJobs, ChatProcesses, SandboxMedia, ProjectSetup, ForgeAccess, BackgroundWork, ChatWake, MemoryTools,
          BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence, ForgeWork,
          ChatSettings, ModelJobs, CompatMedia, AgentTools, PresenceMedia,
-         ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews, TaskEngines)
+         ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews, TaskEngines,
+         TurnServices, ChatTurns, ScheduledWork, EngineStartup, ResidencyWiring, EngineShutdown)

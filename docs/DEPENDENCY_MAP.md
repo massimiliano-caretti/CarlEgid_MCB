@@ -28,7 +28,7 @@ imports.
 | llm | 1 | 178 | core 115 | 12 |
 | sandbox | 1 | 60 | core 22, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 48 | core 39 | 14 |
-| core | 3 | 97 | coding 1 ↑ | 16 |
+| core | 3 | 98 | coding 1 ↑ | 16 |
 
 ## launch
 

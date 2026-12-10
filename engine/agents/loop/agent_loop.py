@@ -52,7 +52,7 @@ from engine.llm.context.context_builder import estimate_tokens
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 
 if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+    from engine.core.service_views import TurnServices
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
 
     def __init__(
         self,
-        services: "EngineServices",
+        services: "TurnServices",
         config: AgentConfig,
         transcript: Transcript,
         tool_context: ToolContext,

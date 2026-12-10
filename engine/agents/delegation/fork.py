@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.agents.runs.transcripts import EphemeralTranscript
-from engine.core.service_views import SettingsView
+from engine.core.service_views import SettingsView, TurnServices
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ def fork_loop(state: ForkState, task: str, context: Any, max_steps: int = FORK_S
     from engine.agents.prompts.prompts import PromptParts
     from engine.tools.framework.base import ToolContext
 
-    services = context.services
+    services: TurnServices = context.services
     own = [state.call, {"role": "tool", "content": FORK_NOTE.format(task=task), "tool_name": "delegate_task"}]
     transcript = ForkTranscript(state.prefix, task, own, services.context_builder.context_window(state.model))
     sub_context = ToolContext(

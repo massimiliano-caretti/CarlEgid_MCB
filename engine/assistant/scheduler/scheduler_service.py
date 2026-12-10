@@ -42,7 +42,7 @@ from engine.assistant.scheduler.task_store import TaskStore
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner
-    from engine.app.container import EngineServices
+    from engine.core.service_views import ScheduledWork
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +91,7 @@ class RunningJob:
 
 
 class SchedulerService:
-    def __init__(self, services: "EngineServices", tasks: TaskStore):
+    def __init__(self, services: "ScheduledWork", tasks: TaskStore):
         self._services = services
         self.tasks = tasks
         # What ran while the person was away (inbox.py); none over a stand-in store (tests)

@@ -70,7 +70,7 @@ from engine.storage.file_store import FileStore
 from engine.storage.project_store import ProjectStore
 from engine.tools.code.python_session import KernelManager
 from engine.tools.framework.registry import ToolRegistry
-from engine.core.service_views import ConversationStorage, ModelAccess
+from engine.core.service_views import ConversationStorage, ModelAccess, ResidencyWiring
 
 if TYPE_CHECKING:                 # the components created after the container (at start-up, by their owner, lazily)
     from engine.knowledge.knowledge_index import KnowledgeIndex
@@ -446,7 +446,7 @@ def _attach_model_folders(services: ModelAccess) -> None:
         services.mlx = attach_mlx(services)
 
 
-def _attach_residency(services: EngineServices) -> None:
+def _attach_residency(services: ResidencyWiring) -> None:
     """One residency policy shared by every component that runs auxiliary models."""
     from engine.llm.residency.residency import ResidencyPolicy
     config = services.settings.residency

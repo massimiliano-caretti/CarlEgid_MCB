@@ -37,7 +37,7 @@ from engine.tools.framework.definition import (
 )
 
 if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+    from engine.core.service_views import TurnServices
 
 
 # ToolResult.error_kind of a failed call: the three kinds an MCP client tells apart. Protocol: the call itself is wrong
@@ -123,7 +123,7 @@ class CheckFailed(Exception):
 class ToolContext:
     conversation_id: str
     model_name: str
-    services: "EngineServices"
+    services: "TurnServices"              # what a turn reaches (engine/core/service_views/turns.py, AR-11)
     emit: Callable[[stream_events.StreamEvent], Awaitable[None]]
     computer_access: bool = True          # if False no code/shell/desktop/email
     agent_label: str | None = None        # name of the specialist at work (None = main agent)

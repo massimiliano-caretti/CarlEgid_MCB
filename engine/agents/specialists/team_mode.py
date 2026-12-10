@@ -40,7 +40,7 @@ from engine.coding.workspace.worktrees import FileChange, Worktree
 from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.tools.framework.base import ToolContext
-from engine.core.service_views import SettingsView
+from engine.core.service_views import SettingsView, TurnServices
 
 if TYPE_CHECKING:
     from engine.agents.review.findings import Finding
@@ -292,7 +292,7 @@ class TeamRun:
     def __init__(self, context: ToolContext, goal: str, parts: list[TeamPart], roles: TeamRoles | None = None,
                  test_command: str = "", test_target: str = ""):
         self.context = context
-        self.services = context.services
+        self.services: TurnServices = context.services
         self.goal = goal.strip()
         self.parts = parts
         self.roles = roles or TeamRoles()

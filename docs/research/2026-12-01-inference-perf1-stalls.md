@@ -69,6 +69,15 @@ client, the Julia / Python sessions, llama-server, mlx, the model import, Ollama
 OCR, the media tools (ffmpeg per edit, midi), the desktop tools, the forge bot, the channels, the remote transport,
 the coding harness runner and app checks. Each is the same one-line change when a measure shows it.
 
+2026-12-10 (WP-2): all of them moved, the same one-line change each (29 calls in 27 files; the shell start through
+the new `spawn.start_shell`). tests/unit/core/platform/test_no_loop_fork.py now fails on any
+`asyncio.create_subprocess_*` / `loop.subprocess_*` call, or a `subprocess.run` / `Popen` / `os.system` written in an
+async function, outside spawn.py (its allow-list is empty and only shrinks). The start-up's own stalls were spread the
+same day: the system jobs due at the first tick start 0.5 s apart (scheduler STARTUP_SPREAD_S), and the CPU-bound
+warm-ups (routes first, then the turn path, the agent triggers and the Italian dictionary) run one after another with
+their imports in their thread. Offline, full profile, uvloop, a 1 ms ticker over the first 8 s, 5 alternating runs:
+the worst stall 257 -> 125 ms (medians), the stalls over 20 ms 955 -> 470 ms in all.
+
 ## 3. Start-up: the route walk, measured and left as it was
 
 `warm_routes` builds FastAPI's per-router route tables in a thread at start-up. A request that arrives meanwhile

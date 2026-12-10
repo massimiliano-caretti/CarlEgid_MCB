@@ -32,7 +32,7 @@ from typing import Any
 
 from engine.agents.delegation.background import runs_folder
 from engine.agents.delegation.turn import KeptRun
-from engine.core.service_views import SettingsView
+from engine.core.service_views import SettingsView, TurnServices
 
 logger = logging.getLogger(__name__)
 
@@ -204,7 +204,7 @@ async def restore(record: RunRecord, context: Any) -> KeptRun | None:
     from engine.agents.runs.transcripts import EphemeralTranscript
     from engine.tools.framework.base import ToolContext
 
-    services = context.services
+    services: TurnServices = context.services
     model = await services.models.get(record.model)
     if model is None or not model.has_tools:
         return None

@@ -6,14 +6,11 @@ import os
 import shutil
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from engine.coding.workspace.worktrees import FileChange, Worktree, WorktreeManager, text_hash
 from engine.tools.framework.base import ToolContext
-from engine.core.service_views import PermissionsSandbox
-
-if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+from engine.core.service_views import PermissionsSandbox, TurnServices
 
 from engine.agents.specialists.arena_runner.common import ISOLATION_NOTE
 
@@ -26,7 +23,7 @@ class IsolatedServices:
 
     checkpoints = None
 
-    def __init__(self, base: "EngineServices"):
+    def __init__(self, base: TurnServices):
         self._base = base
 
     def __getattr__(self, name: str) -> Any:

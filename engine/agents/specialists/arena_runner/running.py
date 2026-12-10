@@ -16,7 +16,7 @@ from engine.coding.strategies.arena import (
 from engine.coding.workspace.worktrees import FileChange
 from engine.core.i18n import msg
 from engine.tools.framework.base import ToolContext
-from engine.core.service_views import ModelAccess, PermissionsSandbox
+from engine.core.service_views import ModelAccess, PermissionsSandbox, TurnServices
 
 if TYPE_CHECKING:
     pass
@@ -76,7 +76,7 @@ async def run_attempt(context: ToolContext, record: ArenaRecord, attempt: Attemp
     """
     from engine.agents.specialists.specialist_runner import IsolatedRun, run_specialist
 
-    services = context.services
+    services: TurnServices = context.services
     settings = services.settings.agent
     manager = worktree_manager(services)
     isolated_services = IsolatedServices(services)

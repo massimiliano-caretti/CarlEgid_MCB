@@ -43,7 +43,7 @@ from engine.agents.specialists.specialists import EXPLORER, EXPLORER_TOOLS, SPEC
 from engine.agents.runs.transcripts import EphemeralTranscript
 from engine.core.i18n import msg
 from engine.llm.catalogue.model_registry import runs_locally
-from engine.core.service_views import ChatActivity, ModelAccess, SettingsView
+from engine.core.service_views import ChatActivity, ModelAccess, SettingsView, TurnServices
 from engine.tools.framework.base import ToolContext
 
 logger = logging.getLogger(__name__)
@@ -440,7 +440,7 @@ class ExplorerServices:
 
     checkpoints = None
 
-    def __init__(self, base: Any):
+    def __init__(self, base: TurnServices):
         from engine.coding.workspace.read_tracker import FileReadTracker
 
         self._base = base

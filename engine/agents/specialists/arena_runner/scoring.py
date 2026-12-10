@@ -33,7 +33,7 @@ from engine.agents.specialists.arena_runner.worktrees import (
     worktree_manager,
     write_changes,
 )
-from engine.core.service_views import ModelAccess
+from engine.core.service_views import ModelAccess, TurnServices
 
 
 # --------------------------------------------------------------------------- #
@@ -222,7 +222,7 @@ async def cross_validate(context: ToolContext, record: ArenaRecord, base_changes
     Runs the tests written by the OTHER attempts on every attempt, each in a fresh copy of the project. Returns the
     number of attempts checked. The copies are removed; a failure leaves the attempt without this signal.
     """
-    services = context.services
+    services: TurnServices = context.services
     usable = [a for a in record.attempts if a.changes]
     written = {a.number: generated_tests(a) for a in usable}
     if len(usable) < 2 or not any(written.values()):

@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.agents.specialists.arena_runner.worktrees import IsolatedServices
-from engine.core.service_views import SettingsView
+from engine.core.service_views import SettingsView, TurnServices
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ class EnvironmentServices(IsolatedServices):
     """The services of a copy: everything shared except the restore points, the environment of its runs and the
     queued model client."""
 
-    def __init__(self, base: Any, environment: Any, models: QueuedModels):
+    def __init__(self, base: TurnServices, environment: Any, models: QueuedModels):
         super().__init__(base)
         self.sandbox_environment = environment
         self.ollama = models
@@ -229,7 +229,7 @@ async def run_container_task(context: Any, spec: Any, secrets: dict[str, str], t
     from engine.sandbox.environments.runtime import RunEnvironment
     from engine.sandbox.environments.setup import ensure_setup, read_log
 
-    services = context.services
+    services: TurnServices = context.services
     settings = services.settings
     store, manager = arena_store(services), worktree_manager(services)       # on the engine's services, shared
     setup = await ensure_setup(spec, context.project_root, agent=settings.agent,

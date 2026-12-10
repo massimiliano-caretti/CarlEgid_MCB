@@ -20,11 +20,12 @@ from engine.core.service_views import VIEWS
 
 ROOT = Path(__file__).resolve().parents[3]
 CONTEXT_SERVICES_USES = 0
-# `services = context.services` without a view: the whole container under another name. The ones left hand it on whole:
-# a ToolContext or AgentLoop of their own (delegation/fork.py, run_records.py), the IsolatedServices of an attempt
-# (arena_runner/running.py, scoring.py, team_mode.py) and the EnvironmentServices of a container task
-# (container_tasks.py).
-BARE_CONTEXT_SERVICES = 6
+# `services = context.services` without a view: the whole container under another name. None left (WP-2): the six
+# that hand it on whole (a ToolContext or AgentLoop of their own, the IsolatedServices of an attempt, the
+# EnvironmentServices of a container task) name the turn's view, TurnServices, which ToolContext.services now is.
+BARE_CONTEXT_SERVICES = 0
+# `name: View = context.services`: a tool binds a view of what a turn reaches (service_views/turns.py TurnServices)
+BOUND_VIEW = re.compile(r"\w+\s*:\s*[\"']?([A-Z]\w+)[\"']?\s*=\s*(?:self\._?)?(?:context|ctx|tool_context)\.services\b")
 BARE_BINDING = re.compile(r"^\s*(self\.)?services\s*=\s*context\.services\s*(#.*)?$", re.MULTILINE)
 
 
@@ -59,7 +60,8 @@ def test_every_type_resolves_and_none_is_any():
     hints = typing.get_type_hints(EngineServices, globalns=_namespace(container))
     assert len(hints) >= 70
     assert [name for name, hint in hints.items() if hint is typing.Any] == []
-    namespace = {**_namespace(service_views.groups), **_namespace(service_views.unions)}
+    namespace = {**_namespace(service_views.groups), **_namespace(service_views.unions),
+                 **_namespace(service_views.turns)}
     for view in VIEWS:
         typing.get_type_hints(view, globalns=namespace)
 
@@ -85,6 +87,21 @@ def test_bare_context_services_bindings_only_shrink():
     assert total <= BARE_CONTEXT_SERVICES, \
         f"{total} bare `services = context.services` (> {BARE_CONTEXT_SERVICES}): bind a view instead ({found})"
     assert total == BARE_CONTEXT_SERVICES, f"{total} now: lower BARE_CONTEXT_SERVICES to {total}"
+
+
+def test_a_tool_binds_only_views_inside_what_a_turn_reaches():
+    """ToolContext.services is TurnServices (AR-11): a view bound from it never asks for more (the backups, the forges,
+    the readiness, the engine selector... stay with the composition root)."""
+    turn = set(_members(service_views.TurnServices))
+    outside = {}
+    for path in (ROOT / "engine").rglob("*.py"):
+        for name in BOUND_VIEW.findall(path.read_text(encoding="utf-8")):
+            view = getattr(service_views, name, None)
+            extra = sorted(set(_members(view)) - turn) if view is not None else []
+            if extra:
+                outside[f"{path.relative_to(ROOT)}: {name}"] = extra
+    assert outside == {}
+    assert len(turn) < len(EngineServices.__annotations__)
 
 
 def test_modules_receiving_the_whole_container_only_fall():

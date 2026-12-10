@@ -1,6 +1,3 @@
 {
- "agents/chat": 1,
- "agents/loop": 1,
- "app": 3,
- "assistant/scheduler": 1
+ "app": 1
 }

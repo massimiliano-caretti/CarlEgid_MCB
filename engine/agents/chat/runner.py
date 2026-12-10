@@ -57,7 +57,7 @@ from engine.agents.chat.request import ChatAccessError, ChatTurnRequest, frozen_
 from engine.agents.chat.turn_context import DOCUMENT_RELEVANCE_THRESHOLD  # noqa: F401
 
 if TYPE_CHECKING:
-    from engine.app.container import EngineServices
+    from engine.core.service_views import ChatTurns
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +65,7 @@ RECENT_TURNS = 20                                       # finished turns whose s
 
 
 class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, TurnVerificationMixin, PostTurnMixin):
-    def __init__(self, services: "EngineServices"):
+    def __init__(self, services: "ChatTurns"):
         self._services = services
         self._reply_tokens: OrderedDict[str, int] = OrderedDict()   # chat -> expected output of its last turn
         self._active: dict[str, asyncio.Task] = {}
