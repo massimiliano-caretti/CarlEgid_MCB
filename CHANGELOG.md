@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0656 - 2026-12-10
+- Coding on another computer over SSH is complete. Commands there now run in the sandbox that computer has
+  (bubblewrap, firejail, or Podman / Docker when the image is already there), chosen the same way as here; when it
+  has none, the tool card and Settings > Programming > Remote workspaces (SSH) say so plainly, with a Check now
+  button. Nothing is ever installed on the other computer.
+- The terminal chat, `carlegid ask`, `carlegid run` and editors through ACP can work on a remote folder:
+  `--remote host:/path` (or `/remote` inside the chat). An unknown host key is always asked, never accepted by `--yes`.
+- Development servers and watchers can run in the background on the other computer, and they stop when the chat is
+  deleted, moved or unbound, and when CarlEgid stops.
+- Tested with a stand-in for the other computer; the first run on a real one is still to do.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0655 - 2026-12-10
 - A guided path "from my data to a model" in the Training Studio (Training > Guided path): five steps on one page
   (Data, Plan, Training, Evaluation gate, Export), each shown as done, current or locked with the reason. Any step
