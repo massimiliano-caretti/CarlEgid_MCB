@@ -236,15 +236,17 @@ default. Two switches in `config/settings.yaml` (section `steering`) hand that t
 | Setting | What it does |
 |---|---|
 | `decode_loop: own` | INF-7. A KV cache allocated once and kept between answers (it grows in steps of 256, then doubling, keeping what it holds), the whole step of one token (every layer, the steering, the last norm and the output layer) captured in one CUDA graph and replayed, and the 4-bit layers calling bitsandbytes' GEMV directly with their scales decoded once. Llama, Mistral, Qwen2 and Qwen3 models, plain, 4-bit or with a LoRA adapter. |
+| `decode_int4: true` | INF-8, only with `decode_loop: own` and a 4-bit model. Each layer of the decoder is also kept in an affine INT4 format (made from the model folder's 16-bit files, about the 4-bit size again in video memory) and multiplied by a Triton kernel of our own with 8-bit activations, integer sums per group of 128 columns. If the copies do not fit, the 4-bit GEMV is used. |
 
 The steering stays exact: the scales of every token (fixed, scheduled or moved live) are read by the graph at each
 replay; a hook of another kind makes that token run without the graph. Any other model, an error, or a sliding
 window shorter than the answer: the usual path writes the answer, from the tokens already written, and the worker's
-log says why once. With the switch off nothing changes and the loop is never loaded. On the processor the same
+log says why once. With both switches off nothing changes and the loop is never loaded. On the processor the same
 loop runs without graphs; the tests check on tiny models built from a configuration that it writes the same greedy
-tokens as the usual path.
+tokens as the usual path, that the INT4 maths matches a 32-bit matrix product within its rounding, and run the
+Triton kernel in Triton's processor interpreter against its PyTorch twin.
 
-**The measurement (run it yourself, when the GPU is free):** the usual path and the own loop on
+**The measurement (run it yourself, when the GPU is free):** the usual path, the own loop and the INT4 loop on
 Qwen3-1.7B in 4 bits, 3 prompts x 128 greedy tokens, two rounds in turn:
 
 ```bash
@@ -252,11 +254,13 @@ Qwen3-1.7B in 4 bits, 3 prompts x 128 greedy tokens, two rounds in turn:
     --out data/bench/inf7_decode.json
 ```
 
-`--dry-run` prints the plan and the estimate, about 2 minutes of GPU plus the waits for a free card (15 minutes at
+`--dry-run` prints the plan and the estimate, about 4 minutes of GPU plus the waits for a free card (15 minutes at
 most; it waits while a chat runs on CarlEgid or ComfyUI works). It is also the optional trial `inf7-decode` of
 `scripts/trials/run_all.py --only inf7-decode`. The verdicts are fixed in advance: `decode_loop` is kept when it
 writes at least 1.5 times the usual tokens per second and picks the usual path's greedy token on at least 99 % of
-the positions (teacher-forced).
+the positions (teacher-forced); `decode_int4` when it writes at least 1.2 times the own loop's tokens per second, its
+agreement with the 16-bit model is at most 2 points below the 4-bit one's, and the kernel is within 1 % of its
+reference.
 
 ## Synthetic data
 

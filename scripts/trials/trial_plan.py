@@ -153,9 +153,9 @@ PLAN: tuple[Trial, ...] = (
 )
 # Run only when named with --only (never in the default run); each fits beside the plan's maximum within 5 hours
 OPTIONAL: tuple[Trial, ...] = (
-    Trial("inf7-decode", "INF-7", "own decode loop of the PyTorch worker, Qwen3-1.7B NF4", GPU,
-          15, 5, "decode tokens/s of the current path and of the own loop (3 prompts x 128 greedy tokens), "
-          "greedy agreement with the current path; keep / drop",
+    Trial("inf7-decode", "INF-7 + INF-8", "own decode loop and INT4 GEMV of the PyTorch worker, Qwen3-1.7B NF4", GPU,
+          15, 6, "decode tokens/s of the current path, the own loop and its INT4 GEMV (3 prompts x 128 greedy tokens), "
+          "greedy agreement with the current path and with bf16, the INT4 kernel against its reference; keep / drop",
           lambda c: [c.training_python, _script("scripts", "bench", "inf7_decode_bench.py"), "--model", c.base_model,
                      "--out", str(c.out / "inf7-decode.bench.json")],
           needs=("base_model", "training_python"), quiet=True, collect="inf7"),

@@ -1,12 +1,15 @@
 """
-Torch-side checks of the own decode loop (INF-7, engine/llm/activation_steering/decode_loop.py), on the CPU only: tiny
-randomly initialised Qwen3 / Llama / Qwen2 models built from a config, nothing downloaded, the GPU never touched
-(CUDA_VISIBLE_DEVICES is emptied first).
+Torch-side checks of the own decode loop (INF-7, engine/llm/activation_steering/decode_loop.py) and of the INT4 GEMV
+(INF-8, int4_gemv.py / int4_triton.py), on the CPU only: tiny randomly initialised Qwen3 / Llama / Qwen2 models built
+from a config, nothing downloaded, the GPU never touched (CUDA_VISIBLE_DEVICES is emptied first).
 
   - the own loop gives the SAME greedy tokens as the current path (steer_core.generate_tokens), also across a cache
     growth, with steering hooks and a per-token schedule, with seeded sampling, with a LoRA adapter, and through the
     worker's /generate; the graph form of the steering equals the hooks; any error falls back to the current path
-    from the tokens already given, logged once; a bitsandbytes NF4 model gives the same tokens too.
+    from the tokens already given, logged once;
+  - INT4: packing, quantisation, the PyTorch reference against a dense matmul, the launch parameters, the lazy import
+    of the kernel, and the Triton kernel itself run by Triton's CPU interpreter (TRITON_INTERPRET=1, in a child
+    process) against the reference.
 
 Run by tests/unit/llm/activation_steering/test_decode_loop.py, in process when torch is importable, otherwise in a
 subprocess with the worker's Python (`python tests/support/fakes/decode_torch_checks.py`, prints ALL OK).
@@ -15,7 +18,9 @@ subprocess with the worker's Python (`python tests/support/fakes/decode_torch_ch
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -25,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 
 import torch  # noqa: E402
 
-from engine.llm.activation_steering import decode_linears, decode_loop  # noqa: E402
+from engine.llm.activation_steering import decode_linears, decode_loop, int4_gemv  # noqa: E402
 from engine.llm.activation_steering import steer_core as core  # noqa: E402
 
 torch.set_num_threads(1)                                    # tiny models: threads only add contention
@@ -252,7 +257,141 @@ def check_the_worker_answers_alike_with_the_switch_on_and_off():
     assert health[1]["decode_loop"]["answers"] == {"own": 1, "fallback": 0}
 
 
-def check_a_bitsandbytes_nf4_model_gives_the_same_tokens():
+# ---------------------------------------------------------------------------------------------------------------
+# INF-8: the INT4 format and its GEMV
+
+def check_packing_puts_code_k_at_bits_4k_of_word_k_over_8():
+    codes = torch.tensor([[1, 2, 3, 4, 5, 6, 7, 15, 0, 0, 0, 0, 0, 0, 0, 9]], dtype=torch.uint8)
+    words = int4_gemv.pack(codes)
+    assert words.dtype == torch.int32 and words.shape == (1, 2)
+    assert words[0, 0].item() & 0xFFFFFFFF == 0xF7654321 and words[0, 1].item() == 0x90000000 - 2 ** 32
+    random = torch.randint(0, 16, (24, 256), dtype=torch.uint8, generator=torch.Generator().manual_seed(1))
+    assert torch.equal(int4_gemv.unpack(int4_gemv.pack(random)), random)
+
+
+def check_quantisation_stays_within_half_a_step():
+    weight = torch.randn(48, 512, generator=torch.Generator().manual_seed(2)) * 0.05
+    weight[3, :128] = 0.25                                                  # a constant group
+    packed = int4_gemv.quantize(weight)
+    assert packed.packed.shape == (48, 64) and packed.scales.shape == (48, 4) and packed.zeros.dtype == torch.uint8
+    error = (int4_gemv.dequantize(packed) - weight).abs().reshape(48, 4, 128).amax(-1)
+    assert bool((error <= packed.scales.float() * 0.5 + 1e-6).all())
+    assert error[3, 0] <= 1e-3                                              # the range holds 0: c = 15 steps
+    zeros = int4_gemv.quantize(torch.zeros(2, 128))
+    assert torch.equal(int4_gemv.dequantize(zeros), torch.zeros(2, 128))
+
+
+def check_the_reference_gemv_matches_a_dense_matmul():
+    generator = torch.Generator().manual_seed(3)
+    weight, bias = torch.randn(96, 1024, generator=generator), torch.randn(96, generator=generator)
+    packed = int4_gemv.quantize(weight, bias=bias)
+    for rows in (1, 5):
+        x = torch.randn(rows, 1024, generator=generator)
+        dense = x @ weight.T + bias
+        got = int4_gemv.reference(x, packed)
+        assert float((got - dense).norm() / dense.norm()) < 0.12             # INT4 + int8 against the 32-bit layer
+        exact = int4_gemv.dense_reference(x, packed)                        # against the weights it stands for
+        assert float((got - exact).norm() / exact.norm()) < 0.01
+    x16 = torch.randn(1, 1, 1024, generator=generator).to(torch.bfloat16)
+    out = int4_gemv.gemv(x16, packed)                                       # the CPU: the reference, x's dtype
+    assert out.dtype == torch.bfloat16 and out.shape == (1, 1, 96)
+
+
+def check_the_reference_is_the_formula_term_by_term():
+    generator = torch.Generator().manual_seed(4)
+    packed = int4_gemv.quantize(torch.randn(3, 256, generator=generator))
+    x = torch.randn(1, 256, generator=generator)
+    qx, sx = int4_gemv.quantize_activation(x)
+    codes = int4_gemv.unpack(packed.packed)
+    expected = []
+    for n in range(3):
+        total = 0.0
+        for g in range(2):
+            span = range(g * 128, (g + 1) * 128)
+            dot = sum(int(codes[n, k]) * int(qx[0, k]) for k in span)
+            sum_x = sum(int(qx[0, k]) for k in span)
+            total += float(packed.scales[n, g]) * float(sx[0, g]) * (dot - int(packed.zeros[n, g]) * sum_x)
+        expected.append(total)
+    assert torch.allclose(int4_gemv.reference(x, packed)[0].double(), torch.tensor(expected, dtype=torch.float64),
+                          rtol=1e-5, atol=1e-4)
+
+
+def check_the_launch_parameters_cover_every_row_and_group():
+    shapes = {(2048, 2048), (1024, 2048), (6144, 2048), (2048, 6144), (151936, 2048), (16, 896), (40, 128)}
+    for n, k in shapes:
+        config = int4_gemv.launch_config(n, k, sm_count=40)
+        tiles, split = config["grid"]
+        groups = k // 128
+        assert tiles * config["BLOCK_N"] >= n > (tiles - 1) * config["BLOCK_N"]
+        assert split == config["SPLIT_K"] and split * config["GROUPS_PER_SPLIT"] == groups   # even: no tail
+        assert config["BLOCK_N"] in (16, 32, 64) and config["num_warps"] in (4, 8)
+    assert int4_gemv.launch_config(2048, 6144)["SPLIT_K"] > 1               # the down projection is split
+    assert int4_gemv.launch_config(151936, 2048)["SPLIT_K"] == 1
+    for bad in ((10, 100), (0, 128)):
+        try:
+            int4_gemv.launch_config(*bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"{bad} accepted")
+
+
+def check_the_kernel_is_imported_only_for_a_cuda_tensor():
+    x = torch.randn(1, 256)
+    assert int4_gemv.kernel_ready(x) is False
+    int4_gemv.gemv(x, int4_gemv.quantize(torch.randn(8, 256)))
+    assert "engine.llm.activation_steering.int4_triton" not in sys.modules
+    os.environ[int4_gemv.FORCE_FALLBACK] = "fallback"                       # forced off: never, even on a GPU
+    try:
+        assert int4_gemv.kernel_ready(type("Cuda", (), {"is_cuda": True, "shape": (256,), "numel": lambda s: 256})())\
+            is False
+    finally:
+        os.environ.pop(int4_gemv.FORCE_FALLBACK)
+
+
+def check_the_triton_kernel_in_the_cpu_interpreter_equals_the_reference():
+    try:
+        import importlib.util
+        if importlib.util.find_spec("triton") is None:
+            print("  (triton missing: kernel check skipped)")
+            return
+    except ImportError:
+        return
+    env = {**os.environ, "TRITON_INTERPRET": "1", "CUDA_VISIBLE_DEVICES": "", "PYTHONPATH": str(ROOT)}
+    done = subprocess.run([sys.executable, __file__, "--kernel-in-interpreter"], cwd=str(ROOT), env=env,
+                          capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0 and "KERNEL OK" in done.stdout, done.stdout[-2000:] + done.stderr[-3000:]
+
+
+def kernel_in_interpreter() -> None:
+    """Child process (TRITON_INTERPRET=1): int4_triton.gemv against int4_gemv.reference on uneven shapes."""
+    from engine.llm.activation_steering import int4_triton
+    generator = torch.Generator().manual_seed(5)
+    for n, k, dtype in ((48, 256, torch.float32), (40, 1024, torch.float32), (16, 896, torch.bfloat16),
+                        (33, 128, torch.float32)):
+        packed = int4_gemv.quantize(torch.randn(n, k, generator=generator), bias=torch.randn(n, generator=generator))
+        packed.__dict__["_launch"] = int4_gemv.launch_config(n, k, sm_count=4)
+        x = torch.randn(1, 1, k, generator=generator).to(dtype)
+        got, expected = int4_triton.gemv(x, packed), int4_gemv.reference(x, packed)
+        assert got.dtype == dtype and got.shape == (1, 1, n)
+        assert torch.allclose(got.float(), expected.float(), rtol=1e-5, atol=1e-4 if dtype == torch.float32 else 0.1), \
+            (n, k, (got.float() - expected.float()).abs().max())
+    print("KERNEL OK")
+
+
+def check_int4_layers_in_the_loop_stay_close_to_the_dense_ones():
+    model = tiny("qwen3", seed=13, hidden_size=128, intermediate_size=256, head_dim=32)    # K: groups of 128
+    runner = decode_loop.DecodeRunner(model, source=decode_linears.WeightSource(None, dense_too=True))
+    assert runner.source.used["dense"] == 3 * 7 and hasattr(runner.layers[0].q, "int4")
+    dense = decode_loop.DecodeRunner(model)
+    with torch.inference_mode():
+        first = runner.prefill(PROMPTS[0])
+        assert torch.equal(first, dense.prefill(PROMPTS[0]))                # the prompt: the original layers
+        a, b = runner.step(42, len(PROMPTS[0])), dense.step(42, len(PROMPTS[0]))
+    assert float(torch.nn.functional.cosine_similarity(a.float(), b.float())) > 0.98
+    assert len(own_tokens(runner, PROMPTS[0], greedy(12))) == 12
+
+
+def check_a_bitsandbytes_nf4_model_gives_the_same_tokens_and_int4_copies():
     try:
         import bitsandbytes as bnb
     except ImportError:
@@ -266,16 +405,39 @@ def check_a_bitsandbytes_nf4_model_gives_the_same_tokens():
                                           compute_dtype=torch.float32, quant_type="nf4")
             quantised.weight = bnb.nn.Params4bit(dense.weight.data.clone(), requires_grad=False, quant_type="nf4")
             setattr(parent, name, quantised.to("cpu"))
+    int4 = decode_loop.DecodeRunner(model, int4=True)                       # INT4 from the dequantised NF4
+    assert int4.source.used["nf4"] == 3 * 4 and int4.source.used["dense"] == 0    # 16-bit layers stay 16-bit
     assert decode_linears.is_nf4(model.model.layers[0].self_attn.q_proj)
     options = greedy(30)
     assert own_tokens(decode_loop.DecodeRunner(model), PROMPTS[0], options) == \
         plain_tokens(model, PROMPTS[0], options)
+    assert len(own_tokens(int4, PROMPTS[0], greedy(10))) == 10
+
+
+def check_the_weight_source_reads_the_checkpoint_names():
+    from safetensors.torch import save_file
+
+    class Linear4bit(torch.nn.Module):                                      # the name decode_linears looks for
+        def __init__(self):
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.zeros(4), requires_grad=False)
+            self.weight.quant_state = type("State", (), {"shape": torch.Size([2, 8])})()
+    with tempfile.TemporaryDirectory() as folder:
+        tensor = torch.arange(16, dtype=torch.float32).reshape(2, 8)
+        save_file({"model.layers.0.mlp.up_proj.weight": tensor}, str(Path(folder) / "model.safetensors"))
+        source = decode_linears.WeightSource(folder)
+        name = "base_model.model.model.layers.0.mlp.up_proj.base_layer"
+        assert source.key(name) == "model.layers.0.mlp.up_proj.weight"
+        assert torch.equal(source.weight(name, Linear4bit()), tensor) and source.used["safetensors"] == 1
 
 
 CHECKS = [value for name, value in sorted(globals().items()) if name.startswith("check_") and callable(value)]
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--kernel-in-interpreter"]:
+        kernel_in_interpreter()
+        return 0
     failures = 0
     for check in CHECKS:
         try:

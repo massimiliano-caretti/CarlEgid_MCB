@@ -347,7 +347,7 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
 
 
 def test_the_optional_decode_trial_runs_only_by_name_within_the_five_hours(monkeypatch, capsys, tmp_path):
-    """INF-7: scripts/bench/inf7_decode_bench.py, an optional trial: never in the default run, chosen with
+    """INF-7 + INF-8: scripts/bench/inf7_decode_bench.py, an optional trial: never in the default run, chosen with
     --only, about 15 minutes of cap beside the plan's maximum (well under the 5 hours)."""
     (decode,) = plan.OPTIONAL
     assert decode.id == "inf7-decode" and decode.lane == plan.GPU and decode.cap_min <= 15 and decode not in plan.PLAN
@@ -364,7 +364,7 @@ def test_the_optional_decode_trial_runs_only_by_name_within_the_five_hours(monke
     assert "inf7-decode" in text and "pc51-techniques" not in text
     (ctx.out).mkdir(parents=True)
     result = {"arms": {"current": {"median_tok_s": 55.0}, "own": {"median_tok_s": 101.0}},
-              "verdicts": {"INF-7": "KEEP"}, "agreement": {"own_vs_current": 0.995}}
+              "verdicts": {"INF-7": "KEEP", "INF-8": "DROP"}, "agreement": {"own_vs_current": 0.995}}
     (ctx.out / "inf7-decode.bench.json").write_text(json.dumps(result), encoding="utf-8")
     found = plan.collect_inf7(decode, ctx, 0, "")
     assert found["status"] == "passed" and found["numbers"]["tok_s"]["own"] == 101.0 and "INF-7 KEEP" in found["text"]

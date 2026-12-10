@@ -344,6 +344,9 @@ class SteeringSettings:
     # one CUDA graph, the 4-bit GEMV called directly; any error goes back to the current path (logged once).
     # off = transformers' step, as before. Off until scripts/bench/inf7_decode_bench.py is run on the GPU
     decode_loop: str = "off"
+    # INF-8 (engine/llm/activation_steering/int4_gemv.py), with decode_loop own: a 4-bit model's decoder linears
+    # also in INT4 (from the model's 16-bit files) for an INT4 x int8 Triton GEMV. Off until its GPU run
+    decode_int4: bool = False
 
 
 @dataclass

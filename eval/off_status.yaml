@@ -87,7 +87,15 @@ steering.decode_loop:
     greedy tokens as the current path on tiny Qwen3 / Llama / Qwen2 models)"
   on_when: "scripts/bench/inf7_decode_bench.py on Qwen3-1.7B NF4 (3 prompts x 128 greedy tokens) shows the own loop
     at 1.5x the current path's decode tokens/s or more, with its greedy choice equal to the current path's on 99% of
-    the teacher-forced positions or more; about 10 min of GPU"
+    the teacher-forced positions or more; about 15 min of GPU with INF-8"
+steering.decode_int4:
+  status: waiting for its GPU run
+  item: "TODO_LIST.md INF-8 (affine INT4 weights x int8 activations, a Triton GEMV written from the format,
+    engine/llm/activation_steering/int4_gemv.py and int4_triton.py; checked on CPU only: the reference against a
+    dense matmul, the kernel in Triton's CPU interpreter against the reference)"
+  on_when: "the same bench run shows own_int4 at 1.2x the own loop's NF4 decode tokens/s or more, its greedy
+    agreement with the bf16 model no more than 2 points below NF4's, and its kernel within 1% of the PyTorch
+    reference"
 mlresearch.training_compile: {status: waiting for its A/B, item: "I213 A4 (docs/research/2026-11-30-training-engine-measured.md: the compile option's method)", on_when: "the GPU A/B of scripts/training/lora_backend_bench.py --compile vs --bucket alone shows more tokens/s at an equal loss on Qwen3-1.7B"}
 mlresearch.training_compact_rows: {status: waiting for its GPU run, item: "docs/PLAN_PREFERRED_CHOICE.md PC-5.1, rank 2 (scripts/training/lora_techniques.py)", on_when: "scripts/training/bench_pc51.py on Qwen3-1.7B QLoRA r16 marks its row keep (faster or leaner than its baseline at an equal loss, the rule printed with the table)"}
 mlresearch.training_precise_loss: {status: waiting for its GPU run, item: "docs/PLAN_PREFERRED_CHOICE.md PC-5.1, ranks 11-12 (scripts/training/lora_techniques.py)", on_when: "scripts/training/bench_pc51.py marks its row keep (no slower, no more memory, an equal loss)"}

@@ -417,6 +417,10 @@ steering:                              # OPTIONAL directional steering of Huggin
                                        # whole decode step in one CUDA graph, the 4-bit GEMV called directly; llama /
                                        # mistral / qwen2 / qwen3 only, anything else or any error goes back to the
                                        # current path (logged once); off = transformers' step, as before
+  decode_int4: false                   # INF-8 (off until its GPU run), with decode_loop own: a 4-bit model's decoder
+                                       # linears are also kept in INT4 (made from the model's 16-bit files, about the
+                                       # NF4 size again in VRAM) and decoded by an INT4 x int8 Triton GEMV; false = the
+                                       # NF4 GEMV
 
 router:                               # "auto" model: CarlEgid picks the right brain for each request
   enabled: true

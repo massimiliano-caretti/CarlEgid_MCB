@@ -151,12 +151,15 @@ class WorkerState:
         return self.health()
 
     def _own_decode(self, spec: dict) -> None:
-        """INF-7: the own decode loop when the load names it (steering.decode_loop; absent when off, and then this
-        module is never imported); rebuilt at every load, its runner at the next answer."""
+        """INF-7 / INF-8: the own decode loop when the load names it (steering.decode_loop; absent when off, and
+        then this module is never imported); rebuilt at every load, its runner at the next answer."""
         self.own_decode = None
         if spec.get("decode_loop"):
             from engine.llm.activation_steering import decode_loop
-            self.own_decode = decode_loop.OwnDecode()
+            from engine.llm.activation_steering.model_files import adapter_base
+            path = Path(str(spec.get("path") or "")).expanduser()
+            folder = adapter_base(path) or path                 # INF-8 reads the base's 16-bit weights
+            self.own_decode = decode_loop.OwnDecode(int4=bool(spec.get("decode_int4")), source_dir=str(folder))
 
     def _tokens(self, ids: list[int], options, eos: list[int]):
         if self.own_decode is not None:

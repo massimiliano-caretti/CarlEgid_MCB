@@ -13,7 +13,7 @@ transformers' generate step costs about twice the GPU work of a 4-bit decode tok
     per window and replayed per token: attention reads only the window, so an early token does not read the whole
     allocation;
   - the linear layers called directly (decode_linears.py): for one token the 4-bit GEMV of bitsandbytes without
-    its Python wrapper.
+    its Python wrapper, or INF-8's INT4 GEMV (int4_gemv.py, steering.decode_int4).
 
 The maths is the model's own: the layers' norm modules, the model's rotary table and the same attention
 (scores in the model dtype, softmax in fp32). Steering: the forward hooks of the attention / MLP modules are honoured
@@ -88,7 +88,8 @@ def _bucket(length: int) -> int:
 class DecodeRunner:
     """The static cache, the layers as callables, the forward pass and the captured decode graphs of ONE model."""
 
-    def __init__(self, model, graphs: bool | None = None):
+    def __init__(self, model, int4: bool = False, source_dir: str | None = None, graphs: bool | None = None,
+                 source: decode_linears.WeightSource | None = None):
         lm = _causal_lm(model)
         config = getattr(lm, "config", None)
         family = getattr(config, "model_type", "")
@@ -105,7 +106,9 @@ class DecodeRunner:
         self.device, self.dtype = self.embed.weight.device, self.embed.weight.dtype
         self.heads = int(config.num_attention_heads)
         self.kv_heads = int(getattr(config, "num_key_value_heads", None) or self.heads)
-        self.layers = [self._layer(layer) for layer in decoder.layers]
+        self.source = source or (decode_linears.WeightSource(source_dir) if int4 else None)
+        names = {id(module): name for name, module in model.named_modules()}
+        self.layers = [self._layer(layer, names) for layer in decoder.layers]
         first = decoder.layers[0].self_attn
         self.head_dim = int(getattr(first, "head_dim", None) or config.hidden_size // self.heads)
         self.scaling = float(getattr(first, "scaling", None) or self.head_dim ** -0.5)
@@ -116,7 +119,7 @@ class DecodeRunner:
         self.captured: dict[tuple, tuple] = {}
         self.eager_steps = self.graph_steps = 0
 
-    def _layer(self, layer) -> Layer:
+    def _layer(self, layer, names: dict) -> Layer:
         attn, mlp = layer.self_attn, layer.mlp
         missing = [n for n in ("q_proj", "k_proj", "v_proj", "o_proj") if not hasattr(attn, n)] + \
                   [n for n in ("gate_proj", "up_proj", "down_proj", "act_fn") if not hasattr(mlp, n)]
@@ -125,7 +128,8 @@ class DecodeRunner:
         if attn._forward_pre_hooks or mlp._forward_pre_hooks:
             raise Unsupported("forward pre-hooks on a decoder layer")
 
-        linear = decode_linears.build
+        def linear(module):
+            return decode_linears.build(module, names.get(id(module), ""), self.source)
         return Layer(attn, mlp, layer.input_layernorm, layer.post_attention_layernorm,
                      linear(attn.q_proj), linear(attn.k_proj), linear(attn.v_proj), linear(attn.o_proj),
                      linear(mlp.gate_proj), linear(mlp.up_proj), linear(mlp.down_proj), mlp.act_fn,
@@ -333,22 +337,36 @@ class OwnDecode:
     """The worker's side of the switch: the runner built at the first answer and kept, the fallback to the current
     path on any error (each reason logged once), and what it did (status, for /health)."""
 
-    def __init__(self, log: Callable[[str], None] = _stderr):
-        self.log = log
+    def __init__(self, int4: bool = False, source_dir: str | None = None, log: Callable[[str], None] = _stderr):
+        self.int4, self.source_dir, self.log = bool(int4), source_dir, log
         self.runner: DecodeRunner | None = None
         self.disabled = ""                                   # why the own loop is off for this model
         self.logged: set[str] = set()
         self.answers = {"own": 0, "fallback": 0}
 
-    def _note(self, reason: str) -> None:
+    def _note(self, reason: str, then: str = "the current path answers instead") -> None:
         if reason not in self.logged:
             self.logged.add(reason)
-            self.log(f"own decode loop: {reason}; the current path answers instead")
+            self.log(f"own decode loop: {reason}; {then}")
+
+    def _build(self, model) -> DecodeRunner:
+        """The runner; INF-8's INT4 copies that do not fit the VRAM: the runner on the 4-bit GEMV instead."""
+        with torch.inference_mode():
+            try:
+                return DecodeRunner(model, int4=self.int4, source_dir=self.source_dir)
+            except torch.cuda.OutOfMemoryError as exc:
+                if not self.int4:
+                    raise
+                self._note(f"the INT4 copies do not fit the VRAM ({exc})", "the 4-bit GEMV instead")
+                self.int4 = False
+                torch.cuda.empty_cache()
+                return DecodeRunner(model, source_dir=self.source_dir)
 
     def status(self) -> dict:
         runner = self.runner
-        return {"disabled": self.disabled, "answers": dict(self.answers),
-                "graph_steps": runner.graph_steps if runner else 0, "eager_steps": runner.eager_steps if runner else 0}
+        return {"int4": self.int4, "disabled": self.disabled, "answers": dict(self.answers),
+                "graph_steps": runner.graph_steps if runner else 0, "eager_steps": runner.eager_steps if runner else 0,
+                "int4_from": dict(runner.source.used) if runner and runner.source else {}}
 
     def tokens(self, model, input_ids: list[int], controller, options: steer_core.SamplingOptions,
                eos_ids: Iterable[int] = (), should_stop: Callable[[], bool] | None = None
@@ -357,8 +375,7 @@ class OwnDecode:
         if not self.disabled:
             try:
                 if self.runner is None:
-                    with torch.inference_mode():
-                        self.runner = DecodeRunner(model)
+                    self.runner = self._build(model)
                 for item in generate_tokens(self.runner, input_ids, controller, options, eos_ids, should_stop):
                     given.append(item[0])
                     yield item
