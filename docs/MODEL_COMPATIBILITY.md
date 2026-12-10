@@ -155,7 +155,7 @@ From scripts/training/lora_backends.py (the fallback texts are the notes it writ
 | `varlen` | on | 937 -> 1072 tokens/s: padding-free steps, FlashAttention varlen in place of the masked memory-efficient kernel (200 -> 34 ms of attention a step) |
 | `fp32_residual` | off | fixes the bf16 drift of the plain path (0.032 -> 0.005), but with the fused steps the bf16 residual is closer to fp32 truth (0.0038 vs 0.0053) and 8-12% faster: OFF |
 | `offload` | on | peak 2127 -> 1819 MB (fp32 residual), 1759 MB (bf16), -2.6% speed |
-| `dequant_cache` | on | 2026-11-30, dropout 0.05, exact: 28 layers kept the worker's way 2141-2151 -> 2225-2234 tokens/s (+3.9%), 0 kept 1692-1709 -> 1800 (+5-6%); holds the 2688 MB of 16-bit weights in the VRAM the step leaves idle (peak 4671 -> 6967 MB), given back on OOM |
+| `dequant_cache` | on | 2026-11-30, dropout 0.05, exact: 28 layers kept the worker's way 2141-2151 -> 2225-2234 tokens/s (+3.9%), 0 kept 1692-1709 -> 1800 (+5-6%); holds the 2688 MB of 16-bit weights in the VRAM the step leaves idle (peak 4671 -> 6967 MB), given back on OOM; 2026-12-09 PC-1.1: no speed on 8 GB (1863 vs 1861) for 5182 vs 2322 MB: off on cards up to 8 GB (lora_backends, training_dequant_cache auto) |
 
 Not built: `geglu` not measurable here: training is limited to Qwen3-1.7B, which uses SwiGLU (GeGLU is Gemma's activation, a family outside that rule); the gemma model type gets no kernel patched.
 
