@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0657 - 2026-12-10
+- Own training techniques for LoRA / QLoRA, each behind its own switch in `config/settings.yaml` under
+  `mlresearch.` and all off: compact labelled rows (`training_compact_rows`), an exact loss in full precision
+  normalised over the whole step (`training_precise_loss`), a report of skipped steps and slower fallbacks
+  (`training_step_report`, with `training_nonfinite_limit`), the merge rounding at export
+  (`training_merge_rounding`) and checkpointing sized from the memory measured during the run
+  (`training_recompute_measured`). With every switch off a run is exactly as before. They are proven on the
+  processor only; `scripts/training/bench_pc51.py` measures them on the GPU (about 20 minutes, when you decide).
+- Metrics: a value not measured yet shows a dash instead of "unknown" (its note says why); calls made in the
+  background now name the engine that answered them.
+- Action: restart CarlEgid and reload the page.
+
 ## G:001.0656 - 2026-12-10
 - Coding on another computer over SSH is complete. Commands there now run in the sandbox that computer has
   (bubblewrap, firejail, or Podman / Docker when the image is already there), chosen the same way as here; when it
