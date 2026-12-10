@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**191 settings are off by default**: 108 not evaluated yet, 4 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
+**190 settings are off by default**: 108 not evaluated yet, 3 off by the owner's decision, 3 off until a dependency is installed, 30 opt-in by design, 34 waiting for its A/B, 1 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -103,7 +103,6 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `agent.fix_rounds_adaptive` | `false` | coding: more fix rounds after the checks while the failures keep decreasing | not evaluated yet |  |  |
 | `agent.helper_tools` | `false` | coding: the agent may write helper scripts (run_helper) run in the sandbox with the project READ-ONLY and no network (never tests / logs / verification); off = prompts unchanged | not evaluated yet |  |  |
 | `agent.code_mode` | `false` | experiment: one short script batching read / search / test calls (code_mode), every inner call through the normal permission path; off until the A/B on the bench | waiting for its A/B | an experiment of the coding loop | L3's paired coding benchmark shows a gain |
-| `agent.domain_agents` | `false` | CarlEgid's built-in expert agents (engine/domains/framework), offered to delegate_task only in the turns that need them; unrelated turns byte-identical. OFF since 2026-11-28 (owner: kept, switched off, to be improved later; not deleted) | off by the owner's decision | scripts/dev/start_load.py --repeat 3: engine.domains modules at start 196 -> 34, tools 250 -> 206, RSS 163.8 -> 158.1 MB, two turns 3.11 -> 2.86 s | the owner decides how to treat them (reminder in the agents' memory) |
 | `agent.run_model_by_reliability` | `false` | a delegated run (agent without a fixed model) runs on the candidate model with the best MEASURED tool-call reliability (chat's model, loaded models, today's choice: loaded first, never evicting the chat's model unless run_model_may_evict); off until the owner's A/B = today's choice unchanged | not evaluated yet |  |  |
 | `agent.run_model_may_evict` | `false` | the chosen model may replace the chat's loaded model (one GPU: a model swap) | not evaluated yet |  |  |
 | `agent.delegation_step_thinking` | `false` | the first step of a turn that asks for an agent (explicit request, Agent Gate tier A) thinks, on models with thinking: a request option, the messages are identical; off until its A/B | not evaluated yet |  |  |

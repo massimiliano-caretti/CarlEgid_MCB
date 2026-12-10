@@ -381,7 +381,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # turns that need them (unrelated turns byte-identical); domain_agents_disabled lists names turned off. Online
     # services that need consent are used only after the user's OK (once / this chat / a time window of
     # online_consent_window_hours / always), revocable in Settings > Folder permissions
-    domain_agents: bool = False           # off since 2026-11-28 (owner: kept, to be improved later)
+    domain_agents: bool = True            # on demand; on again since 2026-12-10 (owner), off 2026-11-28..12-09
     domain_agents_disabled: list[str] = field(default_factory=list)
     # Domain agents CarlEgid may use in its own unattended work (scheduled tasks, goals, loops) even when the text
     # does not match them; turns with a user never change

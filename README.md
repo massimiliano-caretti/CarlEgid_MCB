@@ -544,7 +544,9 @@ words:
 - **Training.** FP8 training and more QLoRA variants are not built; the NVFP4 export and the project's own Triton
   training kernels exist but are not measured; training across GPUs of different vendors is a plan.
 - **Scale.** More than one engine process (several replicas, remote agent sessions) is a design, not code.
-- **Domain agents.** The built-in domain agents are switched off and kept for a later rework.
+- **Domain agents.** The built-in domain agents (Argus, the analyst of persuasion and manipulation, among them) are
+  used on demand: CarlEgid offers one only when a request needs it and loads its code only then. Their rework is
+  still planned.
 - **Translations.** The interface languages besides English have not all been reviewed by native readers; more
   languages are planned.
 

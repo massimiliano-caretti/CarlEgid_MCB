@@ -112,11 +112,6 @@ integrations.huggingface.token_enabled:
   status: off by the owner's decision
   item: TODO_LIST UNS-D1 ("lo prevedi ma per ora non lo attivi", 2026-11-25); built (setting, secret, gated downloads only)
   on_when: the owner switches it on to download a gated model from the Model Hub
-agent.domain_agents:
-  status: off by the owner's decision
-  item: "owner, 2026-11-28: kept (to be improved later), switched off, not deleted; the tests still switch them on (tests/conftest.py)"
-  result: "scripts/dev/start_load.py --repeat 3: engine.domains modules at start 196 -> 34, tools 250 -> 206, RSS 163.8 -> 158.1 MB, two turns 3.11 -> 2.86 s"
-  on_when: the owner decides how to treat them (reminder in the agents' memory)
 safety.seal_secrets:
   status: opt-in by design
   item: "owner, 2026-11-28: a switch, off by default (Settings > Backups; security review gap #8)"

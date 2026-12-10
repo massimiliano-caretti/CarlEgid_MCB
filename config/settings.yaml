@@ -842,9 +842,10 @@ agent:
                                        # every turn (one prompt line per custom agent that exists, none = prompt and
                                        # delegate_task schema unchanged); on_demand = only in the turns whose request
                                        # matches the agent (its triggers / files keys, or similarity to its description)
-  domain_agents: false                 # CarlEgid's built-in expert agents (engine/domains/framework), offered to delegate_task
-                                       # only in the turns that need them; unrelated turns byte-identical. OFF since
-                                       # 2026-11-28 (owner: kept, switched off, to be improved later; not deleted)
+  domain_agents: true                  # CarlEgid's built-in expert agents (engine/domains/framework), offered to delegate_task
+                                       # only in the turns that need them; unrelated turns byte-identical, no agent.py
+                                       # imported until one is used. On again since 2026-12-10 (owner: "deve essere
+                                       # CarlEgid a decidere quando attivarli"; start_load: RSS +6-8 MB, 0 agent.py)
   domain_agents_disabled: []           # names of domain agents turned off
   domain_agents_autonomous: [teacher]  # domain agents CarlEgid may use in its own unattended work (scheduled tasks,
                                        # goals, loops) even when the text does not name them; chats with you unchanged
