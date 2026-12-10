@@ -50,7 +50,8 @@ ROOT_FILES = {".gitignore", ".importlinter", "pytest.ini", "ruff.toml", "README.
               "install.sh", "Install CarlEgid.command", "Install CarlEgid.cmd",
               "CHANGELOG.md",                                       # Settings > Updates' notes (owner, 2026-11-30)
               "LICENSE"}                                            # MIT for the project's own code (owner, 2026-12-07)
-SCRIPT_KINDS = {"bench", "eval", "evolve", "release", "install", "launch", "training", "i18n", "dev", "ci"}
+SCRIPT_KINDS = {"bench", "eval", "evolve", "release", "install", "launch", "training", "i18n", "dev", "ci",
+                "trials"}                                   # the owner's trials runner (2026-12-10)
 # The scripts that sat loose under scripts/ (and in scripts/windows, scripts/macos) before the layout move (I215)
 MOVED_SCRIPTS = (
     "agent_eval_metrics.py", "bench_external.py", "bench_gate.py", "bench_hygiene.py", "bench_identity.py",

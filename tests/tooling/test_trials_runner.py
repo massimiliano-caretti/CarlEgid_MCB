@@ -1,0 +1,451 @@
+"""
+scripts/trials/run_all.py, the one command for the trials left (owner, 2026-12-10), with fakes only: no GPU, no
+process, no engine, no model, no waiting. The plan's order and caps, the 5-hour stop, the pause and resume on a busy
+GPU (a fake detector and a fake clock), --resume, a skip with its reason (docker-compose missing), the summary, the
+dry run, the collectors and the pure parts of the thin wrappers.
+"""
+
+from __future__ import annotations
+
+import json
+import signal
+from pathlib import Path
+
+import pytest
+
+from tests.support.script_folders import add_script_folders
+
+SCRIPTS = add_script_folders("trials", "bench")
+import run_all  # noqa: E402
+import supervise  # noqa: E402
+import trial_common  # noqa: E402
+import trial_plan as plan  # noqa: E402
+import trial_summary as summary  # noqa: E402
+
+HOUR = 3600.0
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class FakeChild:
+    """Needs `need_s` seconds of running (not frozen) time; records the signals it got."""
+
+    def __init__(self, clock: Clock, need_s: float, code: int = 0):
+        self.clock, self.need_s, self.code = clock, need_s, code
+        self.done_s, self.last, self.frozen, self.signals, self.ended = 0.0, clock.now, False, [], None
+
+    def poll(self):
+        if self.ended is None:
+            if not self.frozen:
+                self.done_s += self.clock.now - self.last
+            self.last = self.clock.now
+            if self.done_s >= self.need_s:
+                self.ended = self.code
+        return self.ended
+
+    def signal(self, sig):
+        self.poll()
+        self.signals.append(sig)
+        if sig == signal.SIGSTOP:
+            self.frozen = True
+        elif sig == signal.SIGCONT:
+            self.frozen = False
+        elif sig in (signal.SIGTERM, signal.SIGKILL) and self.ended is None:
+            self.ended = -sig
+
+    def wait(self, timeout):
+        return self.ended
+
+
+class Spawner:
+    """spawn(command, env, cwd, log): the command's last word is the child's running time in seconds."""
+
+    def __init__(self, clock: Clock):
+        self.clock, self.children, self.commands = clock, [], []
+
+    def __call__(self, command, env, cwd, log):
+        self.commands.append(command)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(f"$ {' '.join(command)}\n", encoding="utf-8")
+        child = FakeChild(self.clock, float(command[-1]))
+        self.children.append(child)
+        return child
+
+
+def busy_between(clock: Clock, *windows: tuple[float, float]):
+    return lambda: next(("a chat on the live CarlEgid" for start, end in windows if start <= clock.now < end), "")
+
+
+def make_supervisor(clock: Clock, budget: supervise.Budget, detector=None, **extra) -> supervise.Supervisor:
+    return supervise.Supervisor(budget, detector=detector or (lambda: ""), clock=clock, sleep=clock.sleep,
+                                spawn=Spawner(clock), poll_s=5.0, grace_s=1.0, log=lambda text: None, **extra)
+
+
+def trial(trial_id: str, seconds: float, lane: str = plan.GPU, cap_min: float = 60, **extra) -> plan.Trial:
+    return plan.Trial(trial_id, trial_id.upper(), f"trial {trial_id}", lane, cap_min, cap_min / 2, "checks",
+                      lambda ctx, s=seconds: ["fake", str(s)], **extra)
+
+
+def runner_for(tmp_path, trials, clock=None, detector=None, checks=None, results=None, cap_h=5.0, **extra):
+    clock = clock or Clock()
+    ctx = plan.Ctx(out=tmp_path / "out", work=tmp_path / "work", engine="http://127.0.0.1:8783")
+    budget = supervise.Budget(cap_h * HOUR, clock=clock, spent_s=summary.spent_s(results or {}))
+    sup = make_supervisor(clock, budget, detector)
+    return run_all.Runner(ctx, trials, checks or {}, budget, sup, results=results, parallel=False,
+                          log=lambda text: None, **extra), sup, clock
+
+
+# --------------------------------------------------------------------------- #
+# The plan
+# --------------------------------------------------------------------------- #
+
+def test_the_plan_keeps_the_owners_order_and_caps():
+    gpu = [(t.item, t.id, t.cap_min) for t in plan.gpu_trials()]
+    assert gpu == [("PC-5.1", "pc51-techniques", 25), ("PC-5.4 + PC-5.3", "pc54-guided-gate", 45),
+                   ("PC-7.5", "pc75-team", 60), ("PC-7", "pc7-project", 12),
+                   ("PC-2.4", "pc24-editor-clients", 5), ("PC-2.4", "pc24-editor-live", 20),
+                   ("PC-3.2", "pc32-batch", 15), ("PC-3.4", "sdk-scenario9", 5), ("PC-2.3", "pc23-action", 8)]
+    assert sum(cap for item, _, cap in gpu if item in ("PC-2.4", "PC-3.2", "PC-3.4")) == 45   # the editor + batch block
+    assert [t.id for t in plan.cpu_trials()] == ["pc31-container", "docker-smoke"]
+    times = plan.estimate()
+    assert times["max_min"] <= 5 * 60 and times["expected_min"] <= 4 * 60
+    reduced = {t.id for t in plan.PLAN if t.reduced}
+    assert {"pc51-techniques", "pc54-guided-gate", "pc75-team"} <= reduced
+    assert next(t for t in plan.PLAN if t.id == "pc75-team").opens_cpu_lane
+    assert all(t.quiet for t in plan.PLAN if t.id in ("pc51-techniques", "pc24-editor-clients", "pc24-editor-live"))
+    assert {name.split()[0] for name, _ in plan.PENDING_LATER} == {"PC-1.3", "PC-3.3", "PC-2.1.D"}
+
+
+def test_the_commands_name_existing_scripts_and_only_the_staging_engine(tmp_path):
+    ctx = plan.Ctx(out=tmp_path / "out", work=tmp_path / "work", training_python="/py", base_model="/m",
+                   engine="http://127.0.0.1:8783")
+    for item in plan.PLAN:
+        command = item.command(ctx)
+        scripts = [Path(part) for part in command if part.endswith((".py", ".sh")) and "/" in part]
+        assert scripts and all(path.is_file() for path in scripts), item.id
+        assert not any(f":{port}" in part for part in command for port in range(8770, 8782)), item.id
+    pc51 = next(t for t in plan.PLAN if t.id == "pc51-techniques").command(ctx)
+    assert pc51[pc51.index("--rounds") + 1] == "1"
+    assert "--extended" not in " ".join(next(t for t in plan.PLAN if t.id == "pc75-team").command(ctx))
+
+
+def test_a_trial_without_its_precondition_is_skipped_with_the_fix(tmp_path):
+    ctx = plan.Ctx(out=tmp_path, work=tmp_path)
+    docker = next(t for t in plan.PLAN if t.id == "docker-smoke")
+    reason = plan.skip_reason(docker, {"docker_compose": {"ok": False, "detail": ""}}, ctx)
+    assert "sudo apt install docker-compose-v2" in reason
+    assert plan.skip_reason(docker, {"docker_compose": {"ok": True, "detail": ""}}, ctx) == ""
+    guided = next(t for t in plan.PLAN if t.id == "pc54-guided-gate")
+    ok = {name: {"ok": True} for name in ("base_model", "model")}
+    ctx.staging_error = "port 8783 taken"
+    assert "staging engine did not start" in plan.skip_reason(guided, ok, ctx)
+
+
+# --------------------------------------------------------------------------- #
+# The supervisor: caps, the 5 hours, pauses
+# --------------------------------------------------------------------------- #
+
+def test_a_trial_is_stopped_cleanly_at_its_cap(tmp_path):
+    clock = Clock()
+    sup = make_supervisor(clock, supervise.Budget(5 * HOUR, clock=clock))
+    out = sup.run(["fake", "9999"], {}, tmp_path, tmp_path / "x.log", cap_s=600)
+    child = sup.spawn.children[0]
+    assert out.stopped == "cap" and 600 <= out.active_s < 610
+    assert child.signals[-2:] == [signal.SIGCONT, signal.SIGTERM] and out.exit_code == -signal.SIGTERM
+
+
+def test_a_busy_gpu_freezes_the_trial_and_its_pause_is_not_trial_time(tmp_path):
+    clock = Clock()
+    budget = supervise.Budget(5 * HOUR, clock=clock)
+    sup = make_supervisor(clock, budget, busy_between(clock, (100, 1300)))
+    out = sup.run(["fake", "500"], {}, tmp_path, tmp_path / "x.log", cap_s=600)     # 20 min paused, cap 10 min
+    child = sup.spawn.children[0]
+    assert out.exit_code == 0 and not out.stopped
+    assert signal.SIGSTOP in child.signals and signal.SIGCONT in child.signals
+    assert child.signals.index(signal.SIGSTOP) < child.signals.index(signal.SIGCONT)
+    assert 1195 <= out.paused_s <= 1205 and 495 <= out.active_s <= 510 and len(out.pauses) == 1
+    assert budget.paused_s == pytest.approx(out.paused_s) and budget.used() == pytest.approx(out.active_s, abs=6)
+
+
+def test_a_yield_pause_stops_the_staging_turns_and_self_only_stops_the_clock(tmp_path):
+    clock = Clock()
+    asked = []
+    sup = make_supervisor(clock, supervise.Budget(5 * HOUR, clock=clock), busy_between(clock, (50, 200)),
+                          yielder=lambda engine: asked.append(engine) or 2)
+    out = sup.run(["fake", "300"], {}, tmp_path, tmp_path / "y.log", 900, pause="yield", engine="http://s:8783")
+    assert asked == ["http://s:8783"] and out.yielded == 2 and signal.SIGSTOP in sup.spawn.children[0].signals
+    clock2 = Clock()
+    sup2 = make_supervisor(clock2, supervise.Budget(5 * HOUR, clock=clock2), busy_between(clock2, (50, 200)))
+    out2 = sup2.run(["fake", "300"], {}, tmp_path, tmp_path / "z.log", 900, pause="self")
+    assert sup2.spawn.children[0].signals == [] and out2.paused_s > 0 and out2.active_s < 300
+
+
+def test_a_cpu_trial_never_pauses(tmp_path):
+    clock = Clock()
+    sup = make_supervisor(clock, supervise.Budget(5 * HOUR, clock=clock), lambda: "always busy")
+    out = sup.run(["fake", "100"], {}, tmp_path, tmp_path / "c.log", 900, gpu=False)
+    assert out.exit_code == 0 and out.paused_s == 0 and sup.spawn.children[0].signals == []
+
+
+def test_a_pause_longer_than_the_limit_stops_the_trial(tmp_path):
+    clock = Clock()
+    sup = make_supervisor(clock, supervise.Budget(5 * HOUR, clock=clock), lambda: "busy", max_pause_s=900)
+    out = sup.run(["fake", "300"], {}, tmp_path, tmp_path / "p.log", 900)
+    assert out.stopped == "pause" and signal.SIGCONT in sup.spawn.children[0].signals
+
+
+def test_an_interrupted_run_stops_the_child(tmp_path):
+    clock = Clock()
+    sup = make_supervisor(clock, supervise.Budget(5 * HOUR, clock=clock))
+    sup.abort.set()
+    out = sup.run(["fake", "300"], {}, tmp_path, tmp_path / "i.log", 900)
+    assert out.stopped == "interrupted" and signal.SIGTERM in sup.spawn.children[0].signals
+
+
+def test_the_wait_before_a_trial_is_a_pause_and_gives_up_when_endless(tmp_path):
+    clock = Clock()
+    budget = supervise.Budget(5 * HOUR, clock=clock)
+    sup = make_supervisor(clock, budget, busy_between(clock, (0, 120)))
+    assert sup.wait_free() == pytest.approx(120) and budget.paused_s == pytest.approx(120) and budget.used() == 0
+    endless = make_supervisor(clock, budget, lambda: "busy", max_pause_s=600)
+    assert endless.wait_free() == -1.0
+
+
+def test_the_whole_run_stops_at_five_hours_of_trial_time(tmp_path):
+    trials = [trial("a", 2 * HOUR, cap_min=180), trial("b", 2 * HOUR, cap_min=180), trial("c", 2 * HOUR, cap_min=180),
+              trial("d", 600)]
+    runner, sup, clock = runner_for(tmp_path, trials, detector=None)
+    rows = runner.run()
+    status = [row["status"] for row in rows]
+    assert status == ["passed", "passed", "stopped", "skipped"]
+    assert rows[2]["stopped"] == "budget" and "5-hour" in rows[2]["reason"]
+    assert "5-hour cap" in rows[3]["reason"]
+    assert 5 * HOUR - 10 <= runner.budget.used() <= 5 * HOUR + 10
+    assert "5 hours of trial time" in (tmp_path / "out" / "SUMMARY.md").read_text(encoding="utf-8")
+
+
+def test_paused_time_does_not_eat_the_five_hours(tmp_path):
+    clock = Clock()
+    trials = [trial("a", 4 * HOUR, cap_min=290), trial("b", 1800)]
+    runner, sup, clock = runner_for(tmp_path, trials, clock=clock,
+                                    detector=busy_between(clock, (600, 600 + 2.5 * HOUR)))
+    rows = runner.run()
+    assert [row["status"] for row in rows] == ["passed", "passed"]
+    assert rows[0]["paused_s"] >= 2.5 * HOUR - 10 and clock.now > 6.9 * HOUR     # 7 h of wall time, 4.5 h of trials
+    assert runner.budget.used() <= 5 * HOUR
+
+
+def test_a_trial_needing_the_engine_starts_the_staging_copy_once(tmp_path):
+    class FakeStaging:
+        started, calls = False, 0
+
+        def start(self):
+            self.calls += 1
+            self.started = True
+            return ""
+
+        def stop(self):
+            self.stopped = True
+
+    staging = FakeStaging()
+    trials = [trial("a", 60), trial("b", 60, staging=True, needs=("staging",)),
+              trial("c", 60, staging=True, needs=("staging",))]
+    runner, _, _ = runner_for(tmp_path, trials, staging=staging)
+    rows = runner.run()
+    assert [row["status"] for row in rows] == ["passed"] * 3 and staging.calls == 1 and staging.stopped
+
+
+# --------------------------------------------------------------------------- #
+# Results, --resume, the summary
+# --------------------------------------------------------------------------- #
+
+def test_each_trial_writes_its_json_and_text_with_reduced(tmp_path):
+    trials = [trial("a", 60, reduced="one round instead of two"), trial("b", 60, lane=plan.CPU)]
+    runner, _, _ = runner_for(tmp_path, trials)
+    runner.run()
+    row = json.loads((tmp_path / "out" / "a.json").read_text(encoding="utf-8"))
+    assert row["status"] == "passed" and row["reduced"] == "one round instead of two" and row["cap_min"] == 60
+    assert "(reduced)" in (tmp_path / "out" / "a.txt").read_text(encoding="utf-8")
+    assert json.loads((tmp_path / "out" / "b.json").read_text(encoding="utf-8"))["lane"] == plan.CPU
+
+
+def test_resume_skips_the_trials_done_and_runs_the_others_again(tmp_path):
+    out = tmp_path / "out"
+    first, _, _ = runner_for(tmp_path, [trial("a", 60)])
+    first.run()
+    summary.write_result(out, {"trial": "b", "item": "B", "title": "b", "lane": plan.GPU, "status": "skipped",
+                               "reason": "docker-compose missing", "active_s": 0})
+    results = summary.load_results(out)
+    assert summary.done(results, "a") and not summary.done(results, "b")
+    runner, sup, _ = runner_for(tmp_path, [trial("a", 60), trial("b", 60)], results=results)
+    rows = runner.run()
+    assert [command[-1] for command in sup.spawn.commands] == ["60"] and len(sup.spawn.commands) == 1
+    assert [row["status"] for row in rows] == ["passed", "passed"]
+    assert runner.budget.spent_before == pytest.approx(results["a"]["active_s"])
+    again, sup2, _ = runner_for(tmp_path, [trial("a", 60)], results=summary.load_results(out), rerun=("a",))
+    again.run()
+    assert len(sup2.spawn.commands) == 1                                  # --rerun a: run again on purpose
+
+
+def test_the_docker_smoke_is_skipped_with_the_install_command_and_the_run_goes_on(tmp_path):
+    docker = next(t for t in plan.PLAN if t.id == "docker-smoke")
+    fake_docker = plan.Trial(docker.id, docker.item, docker.title, plan.CPU, 25, 18, docker.checks,
+                             lambda ctx: ["fake", "60"], needs=docker.needs)
+    checks = {"docker_compose": {"ok": False, "detail": "compose"}}
+    runner, _, _ = runner_for(tmp_path, [trial("a", 60, opens_cpu_lane=True), fake_docker, trial("z", 60)],
+                              checks=checks)
+    rows = runner.run()
+    assert [row["status"] for row in rows] == ["passed", "skipped", "passed"]
+    assert "sudo apt install docker-compose-v2" in rows[1]["reason"]
+    assert "sudo apt install docker-compose-v2" in (tmp_path / "out" / "docker-smoke.txt").read_text(encoding="utf-8")
+
+
+def test_the_summary_has_the_table_plain_words_and_the_claims_line(tmp_path):
+    rows = [{"trial": "a", "item": "PC-5.1", "title": "techniques", "status": "passed", "reduced": "one round",
+             "active_s": 600, "numbers": {"verdicts": {"carlegid/compact_rows": "keep"}}},
+            {"trial": "b", "item": "PC-4.1", "title": "docker", "status": "skipped",
+             "reason": "docker-compose-v2 is missing: install it with `sudo apt install docker-compose-v2`"},
+            {"trial": "c", "item": "PC-7", "title": "project", "status": "failed", "text": "1/2 tasks done"}]
+    path = summary.write_summary(tmp_path, rows, plan.SKIPPED_BY_OWNER, plan.PENDING_LATER, 900, 120, False)
+    text = path.read_text(encoding="utf-8")
+    assert ("| 1 | PC-5.1 | techniques | passed, reduced | one round | 10.0 min | "
+            "verdicts: carlegid/compact_rows keep |") in text
+    assert "| 2 | PC-4.1 | docker | skipped |" in text and "| 3 | PC-7 | project | failed |" in text
+    assert "1 trial(s) passed, 1 failed, 1 skipped" in text and "PC-4.1 did not run: docker-compose-v2" in text
+    assert "reduced runs are indications, not claims for docs/claims.md" in text.lower()
+    assert "OpenHands" in text and "second PC" in text and "cloud step" in text
+
+
+# --------------------------------------------------------------------------- #
+# The dry run and the collectors
+# --------------------------------------------------------------------------- #
+
+def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkeypatch, capsys, tmp_path):
+    probes = {"model": {"ok": True, "detail": "qwen3.5:9b in Ollama"},
+              "docker_compose": {"ok": False, "detail": "Docker with the compose plugin"},
+              "base_model": {"ok": False, "detail": "Qwen3-1.7B folder"}}
+    monkeypatch.setattr(plan, "preconditions", lambda ctx, root: probes)
+    assert run_all.main(["--dry-run", "--date", "test-dry"]) == 0
+    text = capsys.readouterr().out
+    order = [text.index(t.id) for t in plan.gpu_trials()]
+    assert order == sorted(order) and "Estimated: about" in text and "Hard stop: 5 h" in text
+    assert "sudo apt install docker-compose-v2" in text and "pass --base-model DIR" in text
+    assert "Pending, later:" in text and "OpenHands" in text and "[MISSING] Docker" in text
+    assert "REDUCED: one round instead of two" in text
+    assert not (run_all.ROOT / "data" / "trials" / "test-dry").exists()             # a dry run writes nothing
+    with pytest.raises(SystemExit):
+        run_all.main(["--dry-run", "--total-cap-h", "6"])
+
+
+def test_the_collectors_read_the_key_numbers(tmp_path):
+    ctx = plan.Ctx(out=tmp_path, work=tmp_path)
+    pc51 = next(t for t in plan.PLAN if t.id == "pc51-techniques")
+    lines = [{"backend": "carlegid", "technique": "baseline", "runs": 1, "step_s": 1.9, "verdict": ""},
+             {"backend": "carlegid", "technique": "compact_rows", "runs": 1, "step_s": 1.7, "verdict": "keep"}]
+    (tmp_path / "pc51-techniques.bench.json").write_text(json.dumps({"lines": lines}), encoding="utf-8")
+    found = plan.collect_pc51(pc51, ctx, 0, "")
+    assert found["status"] == "passed" and found["numbers"]["verdicts"]["carlegid/compact_rows"] == "keep"
+    log = "$ smoke\nprogress\n" + json.dumps({"engine": "x", "ok": True, "results": [
+        {"scenario": 9, "status": "PASS"}]}, indent=2)
+    assert plan.collect_smoke(pc51, ctx, 0, log)["status"] == "passed"
+    assert plan.collect_smoke(pc51, ctx, 0, log.replace("PASS", "SKIP"))["status"] == "failed"
+    docker = plan.collect_docker(pc51, ctx, 0, "== teardown\n== PASSED in 734 s\n")
+    assert docker["status"] == "passed" and docker["numbers"]["seconds"] == 734
+    trial_common.write_facts(ctx.facts("x"), "failed", {"done": 1}, "one of two")
+    x = plan.Trial("x", "X", "x", plan.GPU, 1, 1, "", lambda c: [])
+    assert plan.collect_facts(x, ctx, 0, "") == {"status": "failed", "numbers": {"done": 1}, "text": "one of two"}
+
+
+# --------------------------------------------------------------------------- #
+# The thin wrappers' own parts
+# --------------------------------------------------------------------------- #
+
+def test_the_team_trial_is_two_tasks_three_arms_and_one_resume_probe():
+    import team_vs_single as tvs
+    import trial_team
+
+    runs = trial_team.reduced_plan(tvs, budget_of={task: 1000.0 for task, _ in tvs.TASKS + tvs.EXTENDED})
+    main = [run for run in runs if not run.resume]
+    assert {run.task for run in main} == set(trial_team.TASKS) and len(main) == 6
+    assert [(run.arm, run.resume) for run in runs if run.resume] == [("team", True)]
+    assert {run.budget_s for run in runs} == {500.0}
+
+
+def test_the_team_trial_reruns_a_run_yielded_to_a_live_chat():
+    import trial_team
+
+    class Guard:
+        def __init__(self, yields):
+            self.yields = list(yields)
+
+        def task_started(self):
+            return 0.0
+
+        def row_fields(self, pause):
+            return {"live_yielded": True} if self.yields.pop(0) else {}
+
+    calls = []
+    guarded = trial_team.Guarded(lambda run: calls.append(run) or {"passed": True}, Guard([True, False]))
+    assert guarded("run") == {"passed": True} and len(calls) == 2 and guarded.yielded == 1
+
+
+def test_the_wrappers_shared_helpers(tmp_path):
+    assert trial_common.find_key({"started": {"structured": {"handle": "h1"}}}, "handle") == "h1"
+    assert trial_common.find_key([{"a": 1}, {"b": {"handle": "h2"}}], "handle") == "h2"
+    clock = Clock()
+    states = iter(["chat", "chat", "chat", ""])
+    events = []
+    waited = trial_common.wait_while_busy(lambda: next(states), lambda: events.append("stop"),
+                                          lambda: events.append("resume"), sleep=clock.sleep, poll_s=10)
+    assert events == ["stop", "resume"] and clock.now == 20 and waited >= 0
+    assert trial_common.wait_while_busy(lambda: "", None, None) == 0.0
+    repo = trial_common.scratch_repo(tmp_path / "repo", {"a.py": "x = 1\n"})
+    assert trial_common.git(repo, "log", "--oneline").count("\n") == 1
+    with pytest.raises(SystemExit):
+        trial_common.scratch_repo(repo, {"b.py": ""})                    # never over existing files
+    with pytest.raises(SystemExit):
+        trial_common.check_engine("http://127.0.0.1:8775")
+    with pytest.raises(SystemExit):
+        trial_common.check_engine("http://127.0.0.1:8780")
+
+
+def test_the_guided_dataset_is_small_fixed_and_conversational(tmp_path):
+    import trial_guided
+
+    rows = trial_guided.dataset_rows()
+    assert len(rows) == trial_guided.DATASET_ROWS and rows == trial_guided.dataset_rows()
+    assert all([m["role"] for m in row["messages"]] == ["user", "assistant"] for row in rows)
+    path = trial_guided.write_dataset(tmp_path / "data")
+    assert len(path.read_text(encoding="utf-8").splitlines()) == trial_guided.DATASET_ROWS
+
+
+def test_the_guided_run_is_stopped_and_resumed_while_the_gpu_is_busy():
+    import trial_guided
+
+    class Engine:
+        def __init__(self):
+            self.calls, self.views = [], iter([{"status": "running", "step": 40}, {"status": "finished", "step": 100,
+                                                                                    "loss": 0.4}])
+
+        def post(self, path, body=None):
+            self.calls.append(("POST", path))
+            return {}
+
+        def get(self, path):
+            return next(self.views)
+
+    engine, clock = Engine(), Clock()
+    busy = iter(["a chat", ""] + [""] * 10)
+    guided = trial_guided.Guided(engine, "/base", busy=lambda: next(busy), sleep=clock.sleep)
+    assert guided.follow_run("h") == "finished" and guided.numbers["step"] == 100
+    assert ("POST", "/api/training/runs/h/stop") in engine.calls
+    assert ("POST", "/api/training/runs/h/resume") in engine.calls
