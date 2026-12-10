@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0646 - 2026-12-10
+- The agents board: every agent session at work in your chats as a live card, with what it is doing now, the time,
+  the tokens, how many lines it changed, its sub-agents and its `carlegid batch` item. From a card you open the
+  chat, stop it, or answer a waiting permission in the chat's own dialog, with the same rules. Open it with
+  "Agents board" at the end of the Agents-L list, the `/board` command or the `#/board` address. It asks the engine
+  only while it is open and the page is visible.
+- Action: restart CarlEgid after updating, then reload the browser page.
+
 ## G:001.0645 - 2026-12-10
 - Server install in one command: `scripts/install/server_install.sh` builds and starts CarlEgid with Docker. It uses
   an NVIDIA GPU when the NVIDIA Container Toolkit is there (otherwise the CPU), and the Ollama already running on
