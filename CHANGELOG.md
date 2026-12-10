@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0648 - 2026-12-10
+- The chat bar, in the browser and in VS Code: when the window or the panel is too narrow for all its icons, the
+  last ones go to the next line whole. Before, in the browser some icons could overlap (the model's name over the
+  effort button, with the side panels open), and in VS Code the whole row was shrunk until the icons became tiny.
+  On one line whenever it fits, as before; Send stays at the bottom right.
+- Action: update the VS Code extension (Settings > Integrations, or `bash scripts/install/install_vscode_extension.sh`),
+  then reload the VS Code window; reload the browser page.
+
 ## G:001.0647 - 2026-12-10
 - Security fix for shared document collections: when your groups limit which shared collections an account may use,
   that account can no longer open the files of a collection left out through a citation link. Before, the search
