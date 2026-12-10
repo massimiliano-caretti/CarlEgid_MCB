@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0653 - 2026-12-10
+- Training on several GPUs or computers: the Training page's run setup has a Devices choice (this GPU, all GPUs on
+  this computer with DDP or FSDP, several computers). On a computer with one GPU nothing changes. Several computers
+  are listed in settings.local.yaml (mlresearch.training_machines). Tested here only with two processes on the
+  processor; the first run on real GPUs is still to do.
+- The built-in domain agents are reachable again, among them Argus, which finds persuasion, propaganda and
+  indoctrination in texts and recordings: CarlEgid uses one only when a request needs it and loads its code only then
+  (about 6-8 MB more memory, no slower start).
+- Chat bar (browser and VS Code): the icons stay on one line whenever they can; first the open file's name, the
+  mode's and effort's labels and the model's name get shorter, and only when that is not enough do whole icons go to
+  the next line.
+- Three training tests no longer fail on computers where process 4242 exists.
+- Action: restart CarlEgid, reload the page, and update the VS Code extension
+  (scripts/install/install_vscode_extension.sh, or Settings > Integrations), then reload the VS Code window.
+
 ## G:001.0652 - 2026-12-10
 - Live token speed in the top bar, just before the results inbox: the eye is how fast the models read the prompt
   (the newest call, glowing while a prompt is being read), the pen how fast they write (live, green while writing),
