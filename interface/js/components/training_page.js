@@ -15,6 +15,10 @@
  *                                  "Compare runs" (training_compare.js, CA-7, loaded on demand): the recorded fields
  *                                  side by side, then "repeat with one change" loads a new configuration in the form
  *
+ * PC-5.4 "Guided path" (training_guided.js, loaded at the first switch, #/training/guided?…): from my data to a model
+ * in five steps on the same calls; the header's switch goes between it and "All settings" (this form), and "Open all
+ * settings" there fills this form with the choices made.
+ *
  * Following a run: GET /api/training/state every POLL_MS (at most about once a second), only while a run is active or
  * a queued one waits, and only while the page is visible (paused on document.hidden); no poll at all otherwise.
  */
@@ -34,7 +38,8 @@ import { openDetails, planView, queueRows, runRows } from "./training_runs.js";
 
 export const PAGE_ID = "training-page";
 export const OPEN_CLASS = "training-page-open";
-export const PAGE_HASH = /^#\/training\/?$/;
+export const PAGE_HASH = /^#\/training(?:\/?|\/guided(?:\?[^#]*)?)$/;
+const GUIDED_HASH = /^#\/training\/guided(?:\?[^#]*)?$/;
 const STYLE_ID = "training-page-style";
 const POLL_MS = 2000;
 const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics";
@@ -87,12 +92,15 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
   let state = null;
   let gates = null;          // PC-5.3: the evaluation gate's verdicts and the gate running (training_gate.js)
   let timer = null;
+  let mode = GUIDED_HASH.test(location.hash) ? "guided" : "full";       // PC-5.4
+  let guided = null;         // the guided view once loaded (training_guided.js)
 
   // ---------------------------------------------------------------- following the runs
   const schedule = () => {
     clearTimeout(timer);
     timer = null;
-    if (active !== page || document.hidden || !(needsPolling(state) || gates?.job?.running)) return;
+    if (active !== page || mode !== "full" || document.hidden) return;
+    if (!(needsPolling(state) || gates?.job?.running)) return;
     timer = setTimeout(refresh, Math.max(pollMs, 1));
   };
   const refresh = async () => {
@@ -104,7 +112,10 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
     queueBox.hidden = !(state.queue || []).length;
     schedule();
   };
-  const onVisibility = () => { if (!document.hidden) refresh(); else { clearTimeout(timer); timer = null; } };
+  const onVisibility = () => {
+    if (!document.hidden && mode === "full") refresh();
+    else { clearTimeout(timer); timer = null; }
+  };
 
   // ---------------------------------------------------------------- actions
   const failed = (error) => showToast(error.message, { error: true });
@@ -157,23 +168,60 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
 
   // ---------------------------------------------------------------- the page
   const section = (title, ...children) => el("section.training-section", {}, [el("h2.training-section-title", { text: title }), ...children]);
-  root.replaceChildren(el("div.training-page-inner", {}, [
-    el("header.training-page-header", {}, [
-      el("button.training-sidebar-button", { type: "button", title: t("Open sidebar"), "aria-label": t("Open sidebar"),
-        onclick: () => document.getElementById("sidebar-open")?.click(), text: "≡" }),
-      el("h1.training-page-title", { text: t("Training") })]),
+  const fullBox = el("div.training-full", {}, [
     form.element,
     section(t("Plan"), el("div.training-buttons", {}, [el("button.button", { type: "button", text: t("Check the plan"), onclick: checkPlan })]), planBox),
     section(t("Runs"), el("div.training-buttons", {}, [el("button.button.primary", { type: "button", text: t("Start"), onclick: start }),
       el("button.button", { type: "button", text: t("Compare runs"), onclick: compareRuns })]),
-      queueBox, runsBox),
+      queueBox, runsBox)]);
+  const guidedBox = el("div.training-guided-box", { hidden: true });
+  const switches = [["guided", t("Guided path")], ["full", t("All settings")]].map(([id, label]) =>
+    el("button.training-mode-button", { type: "button", "data-mode": id, text: label,
+      onclick: () => setMode(id, true) }));
+  const address = (next) => history.replaceState(null, "", `${location.pathname}${location.search}${next}`);
+  const setMode = async (wanted, byClick = false) => {                     // PC-5.4: the guided path or the form
+    mode = wanted;
+    for (const button of switches) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-mode") === mode));
+    }
+    fullBox.hidden = mode !== "full";
+    guidedBox.hidden = mode !== "guided";
+    if (mode === "full") {
+      guided?.hide();
+      if (byClick && GUIDED_HASH.test(location.hash)) address("#/training");
+      refresh();
+      return;
+    }
+    clearTimeout(timer);
+    timer = null;
+    if (byClick && !GUIDED_HASH.test(location.hash)) address("#/training/guided");
+    if (!guided) {
+      const { guidedView } = await import("./training_guided.js");
+      if (active !== page) return;
+      guided = guided || guidedView(client, catalog, { pollMs,
+        onFull: (args) => { form.fill(args); setMode("full", true); } });
+      if (!guided.element.parentNode) guidedBox.append(guided.element);
+    }
+    if (mode === "guided") guided.show();
+  };
+  root.replaceChildren(el("div.training-page-inner", {}, [
+    el("header.training-page-header", {}, [
+      el("button.training-sidebar-button", { type: "button", title: t("Open sidebar"), "aria-label": t("Open sidebar"),
+        onclick: () => document.getElementById("sidebar-open")?.click(), text: "≡" }),
+      el("h1.training-page-title", { text: t("Training") }),
+      el("div.training-mode", { role: "group", "aria-label": t("How to train") }, switches)]),
+    fullBox, guidedBox,
   ]));
   const onClick = (event) => { if (event.target?.closest?.(LEAVING)) page.close(); };
-  const onHash = () => { if (!PAGE_HASH.test(location.hash)) page.close(); };
+  const onHash = () => {
+    if (!PAGE_HASH.test(location.hash)) page.close();
+    else setMode(GUIDED_HASH.test(location.hash) ? "guided" : "full");
+  };
   page.close = () => {
     if (active !== page) return;
     active = null;
     clearTimeout(timer);
+    guided?.dispose();
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("click", onClick, true);
     window.removeEventListener("hashchange", onHash);
@@ -192,6 +240,6 @@ export async function openTrainingPage(client, { onClose, pollMs = POLL_MS } = {
   root.hidden = false;
   document.body.classList.add(OPEN_CLASS);
   root.scrollTop = 0;
-  refresh();
+  await setMode(mode);
   return page;
 }

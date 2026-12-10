@@ -315,15 +315,19 @@ export function startTopbarChat(sidebar) {
  * click or when the address is the page's own. The owner's only (hidden for everyone else) unless `everyone`: a page
  * where each user sees their own things. Several entries may open one page (the Media studio and its tabs): `owns`
  * matches every address of that page (the address goes back to the chat whichever of them it holds when the page
- * closes) and `again(page)` runs when the entry is clicked while the page it opened is still open.
+ * closes) and `again(page)` runs when the entry is clicked while the page it opened is still open. `matches`: the
+ * addresses that open the page and that the entry keeps as they are, when the page has more than its own (the
+ * Training page's guided path, #/training/guided?…).
  * @param {any} sidebar
  * @param {{id: string, hash: string, load: (client: any, options: any) => Promise<any>, everyone?: boolean,
- *   owns?: RegExp, again?: (page: any) => void}} page
+ *   owns?: RegExp, again?: (page: any) => void, matches?: RegExp}} page
  */
-function startPageEntry(sidebar, { id, hash, load, everyone = false, owns = undefined, again = undefined }) {
+function startPageEntry(sidebar, { id, hash, load, everyone = false, owns = undefined, again = undefined,
+  matches = undefined }) {
   const entry = byId(id);
   if (!entry) return;
   const address = (next) => history.replaceState(null, "", `${location.pathname}${location.search}${next}`);
+  const here = () => (matches ? matches.test(location.hash) : location.hash === hash);
   let page = null;                                       // the opening (a promise) while the page is open
   let shown = null;                                      // the open page
   const leave = () => {
@@ -331,7 +335,7 @@ function startPageEntry(sidebar, { id, hash, load, everyone = false, owns = unde
     if (owns ? owns.test(location.hash) : location.hash === hash) address(chat ? `#/c/${chat}` : "");
   };
   const open = () => {
-    if (location.hash !== hash) address(hash);
+    if (!here()) address(hash);
     if (page) { if (shown) again?.(shown); return; }
     page = load(sidebar.client, { onClose: () => { page = shown = null; leave(); } })
       .then((value) => { shown = value || null; if (!value) page = null; }, () => { page = null; });
@@ -339,16 +343,19 @@ function startPageEntry(sidebar, { id, hash, load, everyone = false, owns = unde
   const show = () => {
     const config = appState.get("config");
     entry.hidden = !config || (!everyone && config.access?.owner === false);
-    if (!entry.hidden && location.hash === hash) open();
+    if (!entry.hidden && here()) open();
   };
   entry.addEventListener("click", () => { sidebar.collapseOnMobile?.(); open(); });
   appState.on("config", show);
   show();
 }
 
-/** More > Training (UNS-1): training_page.js at the first click (or #/training). */
+const TRAINING_ADDRESSES = /^#\/training(?:\/?|\/guided(?:\?[^#]*)?)$/;
+
+/** More > Training (UNS-1): training_page.js at the first click (or #/training, PC-5.4 #/training/guided?…). */
 export function startTrainingEntry(sidebar) {
-  startPageEntry(sidebar, { id: "open-training", hash: "#/training",
+  startPageEntry(sidebar, { id: "open-training", hash: "#/training", owns: TRAINING_ADDRESSES,
+    matches: TRAINING_ADDRESSES,
     load: (client, options) => import("./training_page.js").then((m) => m.openTrainingPage(client, options)) });
 }
 

@@ -1165,6 +1165,12 @@ export type BodyUploadChunkApiRecordRecordingIdChunkPost = {
   [key: string]: any;
 };
 
+export type BodyUploadDatasetApiTrainingGuidedDatasetUploadPost = {
+  file: string;
+  name?: string;
+  [key: string]: any;
+};
+
 export type BodyUploadFrameApiCameraFramePost = {
   conversation_id: string;
   file: string;
@@ -2732,6 +2738,19 @@ export type GroupChange = {
 export type GroupGrant = {
   access: string;
   group_id: string;
+  [key: string]: any;
+};
+
+export type GuidedPathBody = {
+  path: string;
+  tokenizer?: string;
+  [key: string]: any;
+};
+
+export type GuidedPrepareBody = {
+  name?: string;
+  source: string;
+  tokenizer?: string;
   [key: string]: any;
 };
 
@@ -6599,6 +6618,41 @@ export type TrainingGates = {
   job?: Record<string, any> | null;
   settings: Record<string, any>;
   started?: string;
+  [key: string]: any;
+};
+
+/** PC-5.4: the dataset importer's dry run of a dataset: format, rows, splits, tokens and the problems in codes. */
+export type TrainingGuidedCheck = {
+  facts: Record<string, any>;
+  path: string;
+  problems: Array<Record<string, any>>;
+  ready: boolean;
+  rows?: Record<string, any>;
+  splits?: Record<string, any>;
+  [key: string]: any;
+};
+
+/** PC-5.4: a dataset as the guided path's Data step sees it at once (ready, rows, the sample and its reading). */
+export type TrainingGuidedDataset = {
+  exists: boolean;
+  path: string;
+  ready?: boolean;
+  [key: string]: any;
+};
+
+/** PC-5.4: the NEW training-ready folder the importer made (or its earlier identical import), with its facts. */
+export type TrainingGuidedPrepared = {
+  cached: boolean;
+  facts: Record<string, any>;
+  folder: string;
+  summary: Record<string, any>;
+  [key: string]: any;
+};
+
+/** PC-5.4: the sample confirmed as read (sample_read.json) and the dataset's facts after. */
+export type TrainingGuidedSampleRead = {
+  facts: Record<string, any>;
+  sha256: string;
   [key: string]: any;
 };
 

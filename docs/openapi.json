@@ -4780,6 +4780,25 @@
     "title": "Body_upload_chunk_api_record__recording_id__chunk_post",
     "type": "object"
    },
+   "Body_upload_dataset_api_training_guided_dataset_upload_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_dataset_api_training_guided_dataset_upload_post",
+    "type": "object"
+   },
    "Body_upload_frame_api_camera_frame_post": {
     "properties": {
      "conversation_id": {
@@ -11940,6 +11959,47 @@
      "access"
     ],
     "title": "GroupGrant",
+    "type": "object"
+   },
+   "GuidedPathBody": {
+    "properties": {
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "tokenizer": {
+      "default": "",
+      "title": "Tokenizer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "GuidedPathBody",
+    "type": "object"
+   },
+   "GuidedPrepareBody": {
+    "properties": {
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "tokenizer": {
+      "default": "",
+      "title": "Tokenizer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source"
+    ],
+    "title": "GuidedPrepareBody",
     "type": "object"
    },
    "HTTPValidationError": {
@@ -28553,6 +28613,131 @@
      "settings"
     ],
     "title": "TrainingGates",
+    "type": "object"
+   },
+   "TrainingGuidedCheck": {
+    "additionalProperties": true,
+    "description": "PC-5.4: the dataset importer's dry run of a dataset: format, rows, splits, tokens and the problems in codes.",
+    "properties": {
+     "facts": {
+      "additionalProperties": true,
+      "title": "Facts",
+      "type": "object"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "problems": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Problems",
+      "type": "array"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "rows": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Rows",
+      "type": "object"
+     },
+     "splits": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Splits",
+      "type": "object"
+     }
+    },
+    "required": [
+     "path",
+     "ready",
+     "facts",
+     "problems"
+    ],
+    "title": "TrainingGuidedCheck",
+    "type": "object"
+   },
+   "TrainingGuidedDataset": {
+    "additionalProperties": true,
+    "description": "PC-5.4: a dataset as the guided path's Data step sees it at once (ready, rows, the sample and its reading).",
+    "properties": {
+     "exists": {
+      "title": "Exists",
+      "type": "boolean"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "ready": {
+      "default": false,
+      "title": "Ready",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "path",
+     "exists"
+    ],
+    "title": "TrainingGuidedDataset",
+    "type": "object"
+   },
+   "TrainingGuidedPrepared": {
+    "additionalProperties": true,
+    "description": "PC-5.4: the NEW training-ready folder the importer made (or its earlier identical import), with its facts.",
+    "properties": {
+     "cached": {
+      "title": "Cached",
+      "type": "boolean"
+     },
+     "facts": {
+      "additionalProperties": true,
+      "title": "Facts",
+      "type": "object"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "summary": {
+      "additionalProperties": true,
+      "title": "Summary",
+      "type": "object"
+     }
+    },
+    "required": [
+     "folder",
+     "cached",
+     "summary",
+     "facts"
+    ],
+    "title": "TrainingGuidedPrepared",
+    "type": "object"
+   },
+   "TrainingGuidedSampleRead": {
+    "additionalProperties": true,
+    "description": "PC-5.4: the sample confirmed as read (sample_read.json) and the dataset's facts after.",
+    "properties": {
+     "facts": {
+      "additionalProperties": true,
+      "title": "Facts",
+      "type": "object"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sha256",
+     "facts"
+    ],
+    "title": "TrainingGuidedSampleRead",
     "type": "object"
    },
    "TrainingHistory": {
@@ -67791,6 +67976,228 @@
      }
     },
     "summary": "Gates",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/guided/dataset": {
+   "get": {
+    "operationId": "dataset_api_training_guided_dataset_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGuidedDataset"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Dataset",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/guided/dataset/check": {
+   "post": {
+    "operationId": "check_dataset_api_training_guided_dataset_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuidedPathBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGuidedCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Check Dataset",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/guided/dataset/prepare": {
+   "post": {
+    "operationId": "prepare_dataset_api_training_guided_dataset_prepare_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuidedPrepareBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGuidedPrepared"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Prepare Dataset",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/guided/dataset/sample-read": {
+   "post": {
+    "operationId": "sample_read_api_training_guided_dataset_sample_read_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuidedPathBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGuidedSampleRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Sample Read",
+    "tags": [
+     "training"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/training/guided/dataset/upload": {
+   "post": {
+    "operationId": "upload_dataset_api_training_guided_dataset_upload_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_dataset_api_training_guided_dataset_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingGuidedPrepared"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Upload Dataset",
     "tags": [
      "training"
     ]

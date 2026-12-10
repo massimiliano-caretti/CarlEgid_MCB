@@ -26,6 +26,45 @@ Runs live in `data/training/`. The same jobs are reachable as the OpenAI fine-tu
 Measured: nothing about training speed or quality is claimed ([docs/CLAIMS.md](../CLAIMS.md)); the compatibility of
 model families with each path is [docs/MODEL_COMPATIBILITY.md](../MODEL_COMPATIBILITY.md).
 
+### Guided path: from my data to a model
+
+Training > **Guided path** (the switch at the top of the page, or the address `#/training/guided`) walks from a
+dataset to a model on one page, in five steps. A bar of steps at the top says which are done, which one is current
+and which wait, and why; click any step (or use the arrow keys) to look at it again. Each step has one main button.
+
+1. **Data.** Type a folder or file, pick one of the training folders found, or drop a file (JSONL, JSON, CSV, TSV,
+   Parquet, text or documents). **Check the data** runs the dataset importer without writing anything and lists
+   the problems in plain words, each with its fix: not a training folder yet, rows that cannot be used (with the
+   reason), exact duplicates, validation rows also found in training, no validation split, too few examples, plain
+   text instead of conversations, examples longer than 2,048 tokens. **Prepare it for training** imports it into a
+   new folder of `data/training/datasets/` (duplicates dropped, a 10 % validation split when there is none,
+   `sample.md` and `manifest.json` written); your files are never changed, and the same data prepared twice gives
+   back the first folder. Then the step shows a few examples: **I have read these examples** records it
+   (`sample_read.json`, what `train_lora.py --sample-read` writes), because a run never trains on rows nobody looked
+   at.
+2. **Plan.** The base model suggested for this computer is marked (on a GPU, the largest local chat model whose
+   QLoRA run leaves room on the card; without one, the smallest), with the reason; any other folder can be typed.
+   The Devices choice is the one of the full form. **Check the plan** shows the plan as the full form does: method,
+   memory against what is free, disk, time, and why it cannot run if it cannot. **Open all settings** carries the
+   choices into the full form for anything more (hyperparameters, other objectives, other kinds of run).
+3. **Training.** **Start the training** asks first (it joins the queue when the GPU is busy); then the step follows
+   the run live: a progress bar, step, loss, time left, speed, energy, with **Stop** (a checkpoint first), the live
+   charts and the logs. A stopped run offers **Resume**.
+4. **Evaluation gate.** **Run the gate** opens the gate of the run (it asks first, with its size and time); the
+   verdict card comes back into the step.
+5. **Export.** With a "better" verdict: **Export into Ollama** (the export dialog of the full page) and **Publish it
+   to Hugging Face**. Otherwise the step says why the export waits and what usually helps (more or cleaner examples,
+   another epoch, more prompts in the gate); "Export anyway…" stays, behind its confirmation.
+
+Nothing starts by itself: the check reads only, and the run, the gate and the export each wait for your click and
+their confirmation (the guided page never asks for the gate list, so `mlresearch.training_gate_auto` cannot start a
+gate from it). Nothing new is stored either: the choices made before a run (data, base model) and then the run
+followed are in the address, and the rest is read back from the dataset's and the run's own files, so a reload, or
+the address opened later, resumes at the step where the path is. With no run in the address, **Continue with your
+latest run** picks up the newest one. The path trains with the SFT objective (LoRA / QLoRA as the plan chooses); the
+data routes are `GET /api/training/guided/dataset`, `POST /api/training/guided/dataset/check`, `.../prepare`,
+`.../upload` and `.../sample-read` (owner only); the other steps use the routes of the full page.
+
 ### Evaluation gate: export only a better model
 
 A finished chat-model run (kind LoRA, vision and full fine-tuning included) has an **Evaluation gate** button. The

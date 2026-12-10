@@ -131,3 +131,38 @@ class TrainingGateJob(Contract):
 
     job: dict[str, Any] | None = None
     stopped: bool | None = None
+
+
+class TrainingGuidedDataset(Contract):
+    """PC-5.4: a dataset as the guided path's Data step sees it at once (ready, rows, the sample and its reading)."""
+
+    path: str
+    exists: bool
+    ready: bool = False
+
+
+class TrainingGuidedCheck(Contract):
+    """PC-5.4: the dataset importer's dry run of a dataset: format, rows, splits, tokens and the problems in codes."""
+
+    path: str
+    ready: bool
+    facts: dict[str, Any]
+    problems: list[dict[str, Any]]
+    rows: dict[str, Any] = {}
+    splits: dict[str, Any] = {}
+
+
+class TrainingGuidedPrepared(Contract):
+    """PC-5.4: the NEW training-ready folder the importer made (or its earlier identical import), with its facts."""
+
+    folder: str
+    cached: bool
+    summary: dict[str, Any]
+    facts: dict[str, Any]
+
+
+class TrainingGuidedSampleRead(Contract):
+    """PC-5.4: the sample confirmed as read (sample_read.json) and the dataset's facts after."""
+
+    sha256: str
+    facts: dict[str, Any]
