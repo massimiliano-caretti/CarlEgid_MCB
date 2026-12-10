@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from engine.core.service_views import SettingsView
 
 STALE_AFTER_S = 120.0
 KEEP_FINISHED_S = 3600.0
@@ -88,7 +91,7 @@ def clean_item(item: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
-def registry_of(services: Any) -> BatchRegistry:
+def registry_of(services: SettingsView) -> BatchRegistry:
     """One registry per engine, kept on the services (made on first use)."""
     found = getattr(services, "_coding_batches", None)
     if found is None:
@@ -97,7 +100,7 @@ def registry_of(services: Any) -> BatchRegistry:
     return found
 
 
-def monitor_part(services: Any) -> list[dict[str, Any]] | None:
+def monitor_part(services: SettingsView) -> list[dict[str, Any]] | None:
     """The batches for the monitor snapshot, without the per-item list beyond the busy ones (None: none known)."""
     found = getattr(services, "_coding_batches", None)
     if found is None:

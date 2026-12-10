@@ -27,7 +27,7 @@ import subprocess
 import time
 from typing import Any, Awaitable, Callable
 
-from engine.core.service_views import ModelTools
+from engine.core.service_views import ModelAccess, ModelTools
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ def management() -> str:
     return "none"
 
 
-def own_server(services: Any) -> Any:
+def own_server(services: ModelAccess) -> Any:
     """CarlEgid's llama-server backend (services.ollama.dispatch) when this engine has one, else None."""
     backend = getattr(getattr(services, "ollama", None), "dispatch", None)
     return backend if backend is not None and hasattr(backend, "stop_for_switch") else None

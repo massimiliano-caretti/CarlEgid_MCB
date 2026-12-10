@@ -20,10 +20,13 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.coding.workspace.chat_worktree import BATCH_BRANCH, ChatWorktreeError
 from engine.coding.workspace.worktrees import LINKED_ENV_DIRS, Worktree, _git
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ConversationStorage, PermissionsSandbox
 
 MAX_TITLE = 120
 MAX_SUMMARY = 4000
@@ -43,7 +46,7 @@ def batch_worktree(worktree: Worktree | None) -> Worktree:
 # An issue as the item's task
 # --------------------------------------------------------------------------- #
 
-async def issue_task(services: Any, conversation: dict, folder: Path, number: int) -> dict[str, Any]:
+async def issue_task(services: PermissionsSandbox, conversation: dict, folder: Path, number: int) -> dict[str, Any]:
     """{number, title, url, message} of the issue; ChatWorktreeError when the forge cannot be read."""
     from engine.integrations.forge import ForgeError, client_for, forge_settings
     from engine.memory.memory_extractor import mark_automation_conversation
@@ -69,7 +72,7 @@ async def issue_task(services: Any, conversation: dict, folder: Path, number: in
 # The item's commit and its summary
 # --------------------------------------------------------------------------- #
 
-async def commit(services: Any, conversation_id: str, worktree: Worktree, message: str) -> dict[str, Any]:
+async def commit(services: ConversationStorage, conversation_id: str, worktree: Worktree, message: str) -> dict[str, Any]:
     """Commits what the item changed (nothing changed: no commit) and returns its summary."""
     worktree = batch_worktree(worktree)
     tree = worktree.path
@@ -108,7 +111,7 @@ async def diff_summary(worktree: Worktree) -> dict[str, Any]:
             "files": files[:MAX_FILES], "file_count": len(files), "insertions": insertions, "deletions": deletions}
 
 
-def recorded_tests(services: Any, conversation_id: str) -> dict[str, Any]:
+def recorded_tests(services: ConversationStorage, conversation_id: str) -> dict[str, Any]:
     """The tests CarlEgid recorded in the chat (its delivery report): {status, runs}; not_run when none."""
     from engine.integrations.forge.workflow import tests_evidence
 
@@ -123,7 +126,7 @@ def recorded_tests(services: Any, conversation_id: str) -> dict[str, Any]:
 # The pull request (only with --open-prs)
 # --------------------------------------------------------------------------- #
 
-async def pull_request(services: Any, conversation_id: str, worktree: Worktree, title: str, summary: str,
+async def pull_request(services: ConversationStorage, conversation_id: str, worktree: Worktree, title: str, summary: str,
                        issue: int | None = None) -> dict[str, Any]:
     """Pushes the item's branch and opens a DRAFT pull request; ChatWorktreeError (nothing pushed) when refused."""
     import asyncio

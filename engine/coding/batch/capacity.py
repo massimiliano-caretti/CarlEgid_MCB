@@ -22,14 +22,17 @@ then already out of MemAvailable): no room, the item waits.
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess, SettingsView
 
 DEFAULT_SESSION_RAM_MB = 1536        # one session's tests / language server / sandbox: an allowance, not a measure
 RESERVE_RAM_MB = 4096                # left free for the engine, the desktop and the model server
 MAX_JOBS = 8
 
 
-async def measure(services: Any, runner: Any, model: str = "", session_ram_mb: int = 0) -> dict[str, Any]:
+async def measure(services: ModelAccess, runner: Any, model: str = "", session_ram_mb: int = 0) -> dict[str, Any]:
     """The capacity answer (see the module docstring); every figure that cannot be read is None, never invented."""
     from engine.llm.residency.gpu_memory import query_gpu_memory, query_ram_memory
     from engine.llm.residency.parallel_slot import server_slots
@@ -60,7 +63,7 @@ async def measure(services: Any, runner: Any, model: str = "", session_ram_mb: i
     }
 
 
-def turn_slots(services: Any, runner: Any) -> dict[str, Any]:
+def turn_slots(services: SettingsView, runner: Any) -> dict[str, Any]:
     """{max, running, free} of the engine's turn slots (running / free None when the runner cannot say)."""
     most = max(1, int(getattr(getattr(services.settings, "server", None), "max_parallel_turns", 1) or 1))
     live = getattr(runner, "live_turns", None)

@@ -26,7 +26,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess, ModelTools, SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +41,7 @@ def enabled(settings: Any) -> bool:
     return bool(getattr(getattr(settings, "residency", None), "prewarm_on_open", False))
 
 
-def next_model(services: Any, requested: str | None, conversation: dict | None, messages: list[dict]) -> str:
+def next_model(services: SettingsView, requested: str | None, conversation: dict | None, messages: list[dict]) -> str:
     """The model the next turn will most likely use."""
     if requested and requested != AUTO:
         return requested
@@ -54,7 +57,7 @@ def next_model(services: Any, requested: str | None, conversation: dict | None, 
     return warm_up_model_name(services)
 
 
-def _busy(services: Any, residency: Any) -> str:
+def _busy(services: ModelAccess, residency: Any) -> str:
     """Why CarlEgid or the GPU is busy now ("" = idle)."""
     if not residency.is_idle():
         return "a chat turn is running or ended a moment ago"
@@ -69,7 +72,7 @@ def _busy(services: Any, residency: Any) -> str:
     return ""
 
 
-async def _other_program(services: Any, residency: Any, model: str) -> str:
+async def _other_program(services: ModelAccess, residency: Any, model: str) -> str:
     """Another program using the same Ollama right now ("" = nobody)."""
     from engine.llm.residency.external_turns import keep_alive_seconds, others_in_use
     from engine.llm.residency.ollama_clients import foreign_requests
@@ -83,7 +86,7 @@ async def _other_program(services: Any, residency: Any, model: str) -> str:
     return f"another program is using Ollama ({clients[0].name})" if clients else ""
 
 
-async def _load(services: Any, model: str) -> None:
+async def _load(services: ModelTools, model: str) -> None:
     from engine.app.warm_up import load_model
 
     started = time.monotonic()
@@ -99,7 +102,7 @@ async def _load(services: Any, model: str) -> None:
         _loading.pop(model, None)
 
 
-async def prewarm(services: Any, requested: str | None = None, conversation: dict | None = None,
+async def prewarm(services: ModelTools, requested: str | None = None, conversation: dict | None = None,
                   messages: list[dict] | None = None) -> dict[str, str]:
     """The decision (module docstring); a load, when decided, runs in the background. Never raises: Ollama down or
     unreadable is a skip (the turn loads its model as before)."""
@@ -114,7 +117,7 @@ async def prewarm(services: Any, requested: str | None = None, conversation: dic
         return {"state": "skipped", "model": model, "reason": f"the state of Ollama could not be read ({exc})"}
 
 
-async def _decide(services: Any, model: str) -> dict[str, str]:
+async def _decide(services: ModelTools, model: str) -> dict[str, str]:
     def skipped(reason: str) -> dict[str, str]:
         logger.debug("Pre-warm on panel open: %s skipped (%s)", model, reason)
         return {"state": "skipped", "model": model, "reason": reason}
