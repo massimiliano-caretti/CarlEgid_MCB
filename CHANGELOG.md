@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0647 - 2026-12-10
+- Security fix for shared document collections: when your groups limit which shared collections an account may use,
+  that account can no longer open the files of a collection left out through a citation link. Before, the search
+  hid them but the link still opened them.
+
 ## G:001.0646 - 2026-12-10
 - The agents board: every agent session at work in your chats as a live card, with what it is doing now, the time,
   the tokens, how many lines it changed, its sub-agents and its `carlegid batch` item. From a card you open the
