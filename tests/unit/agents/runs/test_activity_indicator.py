@@ -219,6 +219,31 @@ def test_reports_without_a_turn_are_ignored():
     assert contextvars.copy_context().run(other_context) is None
 
 
+SLOW = ("{model} has not answered for {seconds} s. GPU memory used by other programs: {programs}. "
+        "Free GPU memory: {gpu_free}; free RAM: {ram_free}. Still waiting (nothing is stopped).")
+
+
+def test_a_slow_first_token_waits_for_the_gpu_only_when_something_else_holds_it():
+    """2026-12-10: a long prompt read with nothing else on the GPU showed "waiting_gpu" in the metrics."""
+    async def scenario(contended):
+        broadcast = TurnBroadcast("c1", None, coalesce_seconds=0)
+        queue = broadcast.subscribe()
+        activity.begin()
+        await broadcast.emit(ev.status(activity_msg(SLOW, model="m", seconds=20, programs="none", gpu_free="?",
+                                                    ram_free="?", contended=contended)))
+        await asyncio.sleep(0.2)
+        broadcast.finish()
+        return [a["phase"] for a in activities(drain(queue))]
+
+    assert asyncio.run(scenario(False))[-1] == "reading_prompt"
+    assert asyncio.run(scenario(True))[-1] == "waiting_gpu"
+    assert activity.contention_phase(True, False) == "loading_model"
+    from engine.llm.residency.contention import Diagnosis, describe
+    quiet, busy = Diagnosis(model="m", seconds=20), Diagnosis(model="m", seconds=20, other_models=["bge-m3"])
+    assert (quiet.contended, busy.contended) == (False, True)
+    assert describe(quiet).params["contended"] is False and "contended" not in str(describe(quiet))
+
+
 def test_contention_status_and_model_loaded():
     async def scenario():
         broadcast = TurnBroadcast("c1", None, coalesce_seconds=0)

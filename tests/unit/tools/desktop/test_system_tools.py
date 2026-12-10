@@ -155,6 +155,16 @@ def test_nvidia_lines(monkeypatch):
                      "power 50 W"]
 
 
+def test_a_laptop_gpu_gives_its_power_limit_in_force(monkeypatch):
+    """power.limit is [N/A] on laptop GPUs; enforced.power.limit carries the limit (the metrics said "unknown")."""
+    async def fake(args, timeout=10.0):
+        return 0, "0, NVIDIA GeForce RTX 3070 Laptop GPU, 56, 1, 81, 8192, 28.6, [N/A], 1290, 6001, 2100, [N/A], 86.02\n"
+    monkeypatch.setattr(sensors.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(platform_sensors, "run_quick", fake)
+    reading = asyncio.run(platform_sensors.nvidia_readings())[0]
+    assert reading["power_limit"] == 86.02 and reading["clock_sm_max"] == 2100
+
+
 def test_nvidia_without_driver(monkeypatch):
     async def fake(args, timeout=10.0):
         return 9, ""

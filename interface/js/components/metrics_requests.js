@@ -8,6 +8,7 @@
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
+import { phaseText } from "./activity_line.js";
 import { meter, waterfall } from "./metrics_charts.js";
 import { clock, count, duration, explain, judge, known, rate, share } from "./metrics_format.js";
 import { clientName, engineName, group, nextId, table } from "./metrics_view.js";
@@ -65,6 +66,13 @@ function details(row) {
     ...notes.map((note) => el("p.metrics-detail-note", { text: note }))]);
 }
 
+/** The phase of a running chat turn in words, as the chat's activity line says it ("waiting_gpu" was shown raw). */
+function turnPhase(row) {
+  if (!row.phase) return t("starting");
+  const { template, params } = phaseText({ phase: row.phase, tool: row.tool });
+  return t(template, params || {}).replace(/…$/, "");
+}
+
 /** One running call or chat turn, as a line. @param {any} row @param {boolean} turn */
 function runningLine(row, turn) {
   const fill = turn && row.num_ctx ? (row.context_used || 0) / row.num_ctx : null;
@@ -72,7 +80,7 @@ function runningLine(row, turn) {
   const judged = judge("kv", fill);
   bar.update(fill, judged.state, known(fill) ? t("{used} of {total} tokens", { used: count(row.context_used),
     total: count(row.num_ctx) }) : t("unknown"));
-  const phase = turn ? (row.waiting_slot ? t("waiting for a turn slot") : String(row.phase || t("starting")))
+  const phase = turn ? (row.waiting_slot ? t("waiting for a turn slot") : turnPhase(row))
     : row.phase === "waiting" ? t("waiting for the first token") : t("writing");
   const speed = turn ? row.step_tokens_per_s ?? row.tokens_per_s : row.tokens_per_s;
   return el("li.metrics-running-row", {}, [

@@ -55,6 +55,11 @@ class Diagnosis:
     # Other processes connected to Ollama (ollama_clients; 17:40 the same day: a judge script's queued requests)
     clients: list[str] = field(default_factory=list)
 
+    @property
+    def contended(self) -> bool:
+        """Something else really holds the GPU or the same Ollama (a slow prompt alone is not "waiting for the GPU")."""
+        return bool(self.programs or self.other_models or self.clients)
+
 
 async def run_command(args: list[str]) -> str:
     from engine.core.platform.probes import run_quick
@@ -214,6 +219,7 @@ def describe(diagnosis: Diagnosis) -> str:
         model=diagnosis.model, seconds=int(diagnosis.seconds), programs=describe_programs(diagnosis),
         gpu_free=f"{diagnosis.gpu_free_mb} MB / {diagnosis.gpu_total_mb} MB" if diagnosis.gpu_total_mb else "unknown",
         ram_free=f"{diagnosis.ram_free_mb} MB / {diagnosis.ram_total_mb} MB" if diagnosis.ram_total_mb else "unknown",
+        contended=diagnosis.contended,       # not in the text: tells the activity line which phase this is
     )
     if diagnosis.handled_by_ollama and diagnosis.loaded is False:
         return msg("{model} has not answered for {seconds} s: the model is still loading or is not loaded. "

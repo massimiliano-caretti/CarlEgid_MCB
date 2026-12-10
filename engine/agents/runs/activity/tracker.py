@@ -12,7 +12,7 @@ from engine.core import stream_events
 from engine.core.stream_events import StreamEvent
 
 from engine.agents.runs.activity.phases import (
-    CONTENTION_LOADING_MARK, CONTENTION_MARK, DONE, EVENT_TYPE, HEARTBEAT_S, LOADING_MODEL, MIN_GAP_S, QUEUED,
+    CONTENTION_LOADING_MARK, CONTENTION_MARK, DONE, EVENT_TYPE, contention_phase, HEARTBEAT_S, LOADING_MODEL, MIN_GAP_S, QUEUED,
     READING_PROMPT, STATUS_PHASES, THINKING, TOOL_PREFIX, WAITING_GPU, WAITING_PERMISSION, WORKING, WRITING, logger,
     normalize_progress, short_label,
 )
@@ -331,7 +331,9 @@ class ActivityTracker:
         template = str(event.data.get("key") or event.data.get("text") or "")
         if CONTENTION_MARK in template:
             if self.active:
-                self.set_phase(LOADING_MODEL if CONTENTION_LOADING_MARK in template else WAITING_GPU, self.model)
+                params = event.data.get("params") or {}
+                self.set_phase(contention_phase(CONTENTION_LOADING_MARK in template, params.get("contended", True)),
+                               self.model)
             return
         for prefix, phase in STATUS_PHASES:
             if template.startswith(prefix):

@@ -270,7 +270,7 @@ class RobustnessMixin:
             return
         if first_chunk.is_set():
             return
-        activity.report(activity.LOADING_MODEL if diagnosis.loaded is False else activity.WAITING_GPU, str(text))
+        activity.report(activity.contention_phase(diagnosis.loaded is False, diagnosis.contended), str(text))
         logger.warning("Slow first token: %s", text)
         self._trace.event("slow_first_token", text)
         await self._ctx.status(text)

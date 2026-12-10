@@ -146,6 +146,19 @@ def test_the_turns_name_their_engine_and_the_last_turns_come_newest_first():
     assert [row["model"] for row in turns["recent"]] == [f"m{index}" for index in range(11, 3, -1)]
 
 
+def test_a_turn_on_an_alias_of_a_local_model_names_the_llama_server():
+    """The owner, 2026-12-10 ("sconosciuto" in the metrics): a chat on "inkling-2-mini-base" runs on CarlEgid's
+    llama-server as its local model "inkling-2-mini"; the monitor named its engine unknown."""
+    aliases = {"inkling-2-mini-base": "inkling-2-mini"}
+    llamacpp = SimpleNamespace(_server=SimpleNamespace(alive=True, model="inkling-2-mini", vram_mb=5200, pid=4243,
+                                                       context=40960),
+                               served_name=lambda model: aliases.get(model, model))
+    running = [{"conversation": "abcd1234", "model": "inkling-2-mini-base", "waiting_slot": False},
+               {"conversation": "efgh5678", "model": "unknown-model", "waiting_slot": False}]
+    turns = take(services(llamacpp=llamacpp), runner(running, []))["turns"]
+    assert [row["engine"] for row in turns["running"]] == ["llama-server", None]
+
+
 def test_engine_of_reads_the_suffix_then_the_resident_models():
     resident = [{"engine": "llama-server", "model": "a.gguf"}, {"engine": "ollama", "model": "qwen3:latest"}]
     assert engine_of("qwen3", resident) == "ollama"                 # "m" and "m:latest" are one model

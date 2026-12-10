@@ -23,7 +23,7 @@ from engine.core.platform.probes import run_quick
 HWMON_DIR = Path("/sys/class/hwmon")
 THERMAL_DIR = Path("/sys/class/thermal")
 NVIDIA_FIELDS = "index,name,temperature.gpu,utilization.gpu,memory.used,memory.total,power.draw,fan.speed"
-NVIDIA_CLOCKS = "clocks.sm,clocks.mem,clocks.max.sm,power.limit"   # asked too; a driver refusing them: without
+NVIDIA_CLOCKS = "clocks.sm,clocks.mem,clocks.max.sm,power.limit,enforced.power.limit"   # asked too; a driver refusing them: without
 MAX_PLAUSIBLE_C = 150.0               # some drivers report placeholder limits (e.g. 65261 °C): ignored
 CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "cpu-thermal", "soc_thermal")
 GPU_CHIPS = ("amdgpu", "radeon", "nouveau", "i915", "xe")
@@ -131,11 +131,12 @@ async def nvidia_readings() -> list[dict] | None:
         if len(cells) < 8:
             continue
         index, name, temp, load, used, total, power, fan = cells[:8]
-        extra = [_number(cell) for cell in cells[8:12]] + [None] * max(0, 12 - len(cells))
+        extra = [_number(cell) for cell in cells[8:13]] + [None] * max(0, 13 - len(cells))
         readings.append({"index": index, "name": name, "temp": _number(temp), "load": _number(load),
                          "memory_used": _number(used), "memory_total": _number(total), "power": _number(power),
                          "fan": _number(fan), "clock_sm": extra[0], "clock_mem": extra[1], "clock_sm_max": extra[2],
-                         "power_limit": extra[3]})
+                         # laptops answer [N/A] for power.limit and give the limit in force as enforced.power.limit
+                         "power_limit": extra[3] if extra[3] is not None else extra[4]})
     return readings
 
 

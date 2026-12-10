@@ -50,7 +50,7 @@ from engine.core.stream_events import StreamEvent
 
 from engine.agents.runs.activity.phases import (
     COMPACTING, CONTENTION_LOADING_MARK, CONTENTION_MARK, DONE, EVENT_TYPE, HEARTBEAT_S, LABEL_CHARS, LOADING_MODEL,
-    MIN_GAP_S, QUEUED, READING_PROMPT, REVIEWING, STATUS_PHASES, THINKING, TOOL_PREFIX, VERIFYING, WAITING_GPU,
+    MIN_GAP_S, QUEUED, READING_PROMPT, REVIEWING, STATUS_PHASES, contention_phase, THINKING, TOOL_PREFIX, VERIFYING, WAITING_GPU,
     WAITING_PERMISSION, WORKING, WRITING, logger, normalize_progress, report_event, short_label, _current,
 )
 from engine.agents.runs.activity.tracker import ActivityTracker, _Segment

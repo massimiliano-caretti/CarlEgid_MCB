@@ -40,6 +40,14 @@ STATUS_PHASES = (
 CONTENTION_MARK = "has not answered for"
 CONTENTION_LOADING_MARK = "still loading"
 
+
+
+def contention_phase(loading: bool, contended: bool) -> str:
+    """Phase of a slow first token: loading the model, waiting for a GPU that something else holds, or (nothing
+    else on the GPU) still reading a long prompt (2026-12-10: a 6k-token prompt read on the CPU showed "waiting_gpu")."""
+    return LOADING_MODEL if loading else WAITING_GPU if contended else READING_PROMPT
+
+
 _current: contextvars.ContextVar["ActivityTracker | None"] = contextvars.ContextVar("carlegid_activity", default=None)
 
 

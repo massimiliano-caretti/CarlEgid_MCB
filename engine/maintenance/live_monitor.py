@@ -186,13 +186,24 @@ def engine_of(model: str, resident: list[dict]) -> str | None:
     return None
 
 
+def _served_name(services: "EngineReadiness", model: str) -> str:
+    """The name CarlEgid's llama-server serves a chat's model as (a local model's alias: its model), else the name."""
+    backend = getattr(services, "llamacpp", None)
+    try:
+        return str(backend.served_name(model)) if backend is not None and model else model
+    except Exception:                                 # a backend without aliases: the name as it is
+        return model
+
+
 def _turns(services: "EngineReadiness", runner: Any, resident: list[dict]) -> dict[str, Any] | None:
     live = getattr(runner, "live_turns", None)
     if live is None:
         return None
     running = live()
     for row in running:
-        row["engine"] = engine_of(str(row.get("model") or ""), resident)
+        model = str(row.get("model") or "")
+        # an alias ("inkling-2-mini-base") runs on the server as its model ("inkling-2-mini"): named by either
+        row["engine"] = engine_of(model, resident) or engine_of(_served_name(services, model), resident)
     recent = list(getattr(runner, "recent_turns", None) or ())[-RECENT_TURNS:]
     return {"running": running, "waiting": sum(1 for row in running if row.get("waiting_slot")),
             "max_parallel": int(getattr(services.settings.server, "max_parallel_turns", 0) or 0) or None,
