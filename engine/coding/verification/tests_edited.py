@@ -21,6 +21,8 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from engine.core.service_views import ConversationStorage
+
 MAX_FILES = 12
 MAX_TESTS = 8
 REASON_CHARS = 300
@@ -86,7 +88,8 @@ def turn_texts(context: Any, extra: str = "") -> list[str]:
     """The agent's messages of the current turn (after the last user message), the given text last."""
     texts: list[str] = []
     try:
-        messages = context.services.conversations.list_messages(context.conversation_id)
+        storage: ConversationStorage = context.services
+        messages = storage.conversations.list_messages(context.conversation_id)
     except Exception:
         messages = []
     for message in reversed(messages or []):
