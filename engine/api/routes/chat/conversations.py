@@ -179,7 +179,8 @@ async def update_conversation(conversation_id: str, body: ConversationUpdate, ac
         from engine.coding.repo_index import start_background_build
         start_background_build(fields["code_folder"])            # repository index built in the background
     if body.knowledge_collection and (services.knowledge is None
-                                      or not services.knowledge.get_collection(body.knowledge_collection, access.user_id)):
+                                      or not services.knowledge.collection_for_user(body.knowledge_collection,
+                                                                                    access.user_id)):
         raise HTTPException(status_code=404, detail=msg("Collection not found"))
     if body.toolbox is not None:
         from engine.agents.tool_choice.toolbox import known_groups, validate_toolbox

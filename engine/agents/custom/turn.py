@@ -229,7 +229,7 @@ def collection_for(services: MemoryKnowledge, definition, user_id) -> str:
     if not wanted or knowledge is None:
         return ""
     try:
-        return wanted if knowledge.get_collection(wanted, user_id) else ""
+        return wanted if knowledge.collection_for_user(wanted, user_id) else ""
     except Exception:
         return ""
 

@@ -499,7 +499,8 @@ def test_knowledge_sources_tools(tmp_path):
         if not path.startswith(str(tmp_path)):
             raise ValueError("not a folder")
         return {"id": "s1", "path": path}
-    knowledge = SimpleNamespace(add_source=add_source, list_sources=lambda user_id: [])
+    knowledge = SimpleNamespace(add_source=add_source, list_sources=lambda user_id: [],
+                                list_collections=lambda user_id: [])
     scheduler = SimpleNamespace(start_background_job=lambda *args: started.append(args[0]))
     context = fake_context(knowledge=knowledge, scheduler=scheduler)
     assert run(AddKnowledgeSourceTool(), {"path": str(tmp_path)}, context).ok and len(started) == 1

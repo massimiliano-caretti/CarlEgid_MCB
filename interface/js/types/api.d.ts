@@ -1669,12 +1669,55 @@ export type CollectionBody = {
   [key: string]: any;
 };
 
+/** An indexed folder of the collection's owner a writer chooses from (GET .../folders). */
+export type CollectionFolder = {
+  file_count: number;
+  id: string;
+  in_collection: boolean;
+  kind: string;
+  name: string;
+  status: string;
+  [key: string]: any;
+};
+
+/** One group of the accounts as the sharing section shows it (PC-4.3, index_collection_groups.py). */
+export type CollectionGroup = {
+  access: string;
+  id: string;
+  limited: number;
+  members: number;
+  name: string;
+  reach: number;
+  [key: string]: any;
+};
+
+/** GET / PUT /api/knowledge/collections/{id}/groups: every group with its access for the collection. */
+export type CollectionGroups = {
+  collection_id: string;
+  groups: Array<CollectionGroup>;
+  member_accounts: number;
+  owner_group: string | null;
+  people: number;
+  [key: string]: any;
+};
+
+export type CollectionGroupsBody = {
+  grants?: Array<GroupGrant>;
+  owner_group?: string | null;
+  [key: string]: any;
+};
+
+/** Own: members, access "owner", shared_groups; shared with the account: shared_by, access read | write and via_groups (the account's groups it is shared with, PC-4.3). */
 export type CollectionListItem = {
+  access?: string | null;
   created_at: string;
   id: string;
   name: string;
+  shared_by?: string | null;
+  shared_groups?: number | null;
   source_ids: Array<string>;
   user_id: string | null;
+  via_groups?: Array<string> | null;
   whole_document_limit?: number | null;
   whole_small_documents?: number;
   [key: string]: any;
@@ -1684,6 +1727,11 @@ export type CollectionMember = {
   display_name: string;
   id: string;
   username: string;
+  [key: string]: any;
+};
+
+export type CollectionReindex = {
+  started: number;
   [key: string]: any;
 };
 
@@ -2575,6 +2623,12 @@ export type GroupChange = {
   grants?: Record<string, any> | null;
   members?: Array<string> | null;
   name?: string | null;
+  [key: string]: any;
+};
+
+export type GroupGrant = {
+  access: string;
+  group_id: string;
   [key: string]: any;
 };
 

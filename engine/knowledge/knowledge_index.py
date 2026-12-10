@@ -98,10 +98,23 @@ def _whole_small_documents(conn) -> None:
                                                  ("whole_document_limit", "INTEGER")]})
 
 
+def _collection_groups(conn) -> None:
+    """Version 3 (PC-4.3): the groups a collection is shared with (index_collection_groups.py): its owning group
+    (access "owner", its members may write) and per-group grants ("read" | "write"). A new table only: no row = no
+    group sharing, as before; an older engine never reads it and starts on this database unchanged."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS knowledge_collection_groups (
+        collection_id TEXT NOT NULL, group_id TEXT NOT NULL, access TEXT NOT NULL, added_at TEXT NOT NULL,
+        PRIMARY KEY (collection_id, group_id))""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_knowledge_collection_groups_group "
+                 "ON knowledge_collection_groups(group_id)")
+
+
 # The index's numbered migration steps (engine/storage/migrations.py): a schema change is a NEW step appended here
 KNOWLEDGE_STEPS = (
     Step(1, "baseline: added columns, collections, import reports, exclusions", _baseline),
     Step(2, "knowledge_collections.whole_small_documents + whole_document_limit (FEAT-6)", _whole_small_documents),
+    Step(3, "knowledge_collection_groups: a collection's owning group and read / write grants (PC-4.3)",
+         _collection_groups),
 )
 
 

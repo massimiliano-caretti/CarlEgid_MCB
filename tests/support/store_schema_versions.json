@@ -145,11 +145,12 @@
   ]
  },
  "knowledge_index": {
-  "version": 2,
-  "sha256": "94aed831c9ba50c980b89ed45c40ff6f9e8e73c1ed6f92c4a58a00252877f027",
+  "version": 3,
+  "sha256": "ba2d979cdb05953b76b721f5224f5ed542cce16542959bb7c0c2d6fc7a0f53fd",
   "schema": [
    "index idx_knowledge_chunks_file: CREATE INDEX idx_knowledge_chunks_file ON knowledge_chunks(file_id)",
    "index idx_knowledge_chunks_source: CREATE INDEX idx_knowledge_chunks_source ON knowledge_chunks(source_id)",
+   "index idx_knowledge_collection_groups_group: CREATE INDEX idx_knowledge_collection_groups_group ON knowledge_collection_groups(group_id)",
    "index idx_knowledge_collections_user: CREATE INDEX idx_knowledge_collections_user ON knowledge_collections(user_id)",
    "index idx_knowledge_files_hash: CREATE INDEX idx_knowledge_files_hash ON knowledge_files(content_hash)",
    "index idx_knowledge_files_source: CREATE INDEX idx_knowledge_files_source ON knowledge_files(source_id)",
@@ -157,6 +158,7 @@
    "table knowledge_chunks: chunk_index:INTEGER:1:None:0, embedding:BLOB:0:None:0, file_id:TEXT:1:None:0, header:TEXT:0:None:0, id:TEXT:0:None:1, location:TEXT:0:None:0, source_id:TEXT:1:None:0, text:TEXT:1:None:0 | pk:1:id",
    "table knowledge_chunks_fts: CREATE VIRTUAL TABLE knowledge_chunks_fts USING fts5(header, text, content='knowledge_chunks', content_rowid='rowid')",
    "table knowledge_collection_exclusions: collection_id:TEXT:1:None:1, path:TEXT:1:None:2 | pk:1:collection_id+path",
+   "table knowledge_collection_groups: access:TEXT:1:None:0, added_at:TEXT:1:None:0, collection_id:TEXT:1:None:1, group_id:TEXT:1:None:2 | pk:1:collection_id+group_id",
    "table knowledge_collection_members: added_at:TEXT:1:None:0, collection_id:TEXT:1:None:1, user_id:TEXT:1:None:2 | pk:1:collection_id+user_id",
    "table knowledge_collection_sources: collection_id:TEXT:1:None:1, source_id:TEXT:1:None:2 | pk:1:collection_id+source_id",
    "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, user_id:TEXT:0:None:0, whole_document_limit:INTEGER:0:None:0, whole_small_documents:INTEGER:1:0:0 | pk:1:id",

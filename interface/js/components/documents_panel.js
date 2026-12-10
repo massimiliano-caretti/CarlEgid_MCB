@@ -43,7 +43,8 @@ export class DocumentsPanel {
     this.collections = [];
   }
 
-  /** Description, standing instructions, preferred model and sharing (members) of one of the user's collections. */
+  /** Description, standing instructions, preferred model and sharing (members, groups) of a collection: the user's
+   * own, or one a group of theirs may write (its sharing stays with its owner). */
   async openCollectionEditor(collection, onChanged) {
     const { body, footer } = openDialog({ title: collection.name });
     const description = el("input", { value: collection.description || "", placeholder: t("Description, e.g. the papers of the lab") });
@@ -93,11 +94,24 @@ export class DocumentsPanel {
       el("label.checkbox-row", {}, [whole, t("Send small documents whole")]),
       el("p.muted", { text: t("In the chats on this collection, every document up to this size is given to the model in full, instead of its most relevant passages. It uses more of the context: keep it for a few short documents.") }),
       el("label.form-field", {}, [el("span", { text: t("Up to (characters)") }), wholeLimit]),
-      el("h3", { text: t("Shared with") }),
-      el("p.muted", { text: t("A member can search this collection in their chats (read-only); the files stay yours.") }),
-      membersBox,
-      el("div.form-row", {}, [el("label.form-field", {}, [username]), share]),
     );
+    // Sharing (people, groups: PC-4.3) stays with the collection's owner; the administrator manages the groups too
+    const own = !("shared_by" in collection);
+    if (own) {
+      body.append(el("h3", { text: t("Shared with") }),
+        el("p.muted", {
+          text: t("A member can search this collection in their chats (read-only); the files stay yours.") }),
+        membersBox,
+        el("div.form-row", {}, [el("label.form-field", {}, [username]), share]));
+    }
+    if (own || appState.get("config")?.access?.owner === true) {
+      const groupsBox = el("section.dg-section");
+      body.append(groupsBox);
+      const beforeShare = own ? () => this.reviewSensitiveFiles(collection) : null;     // the owner's check
+      import("./documents_groups.js")
+        .then(({ renderGroupSharing }) => renderGroupSharing(this.client, collection, groupsBox, { beforeShare }))
+        .catch(() => groupsBox.remove());
+    }
     footer.append(el("button.button.primary", { text: t("Save"), onclick: async () => {
       try {
         await this.client.updateKnowledgeCollection(collection.id, {
@@ -109,7 +123,7 @@ export class DocumentsPanel {
         showToast(error.message, { error: true });
       }
     } }));
-    renderMembers();
+    if (own) renderMembers();
   }
 
   /**
@@ -307,24 +321,35 @@ export class DocumentsPanel {
           name.replaceWith(field);
           field.focus();
         };
-        // A collection shared by another user is read-only here: no editing, no renaming, no deletion
-        const shared = Boolean(collection.shared_by);
+        // A collection shared by another user: read-only, or (a group that may write it, PC-4.3) editable, renamed
+        // and given folders among its owner's; never deleted here
+        const shared = "shared_by" in collection;
+        const writes = shared && collection.access === "write";
+        const reload = async () => { await this.loadCollections(); renderCollections(); refresh(); };
+        const via = (collection.via_groups || []).join(", ");
+        const actions = shared && !writes ? null : el("div.memory-item-actions", {}, [
+          el("button.button.small", { text: t("Edit"), onclick: () => this.openCollectionEditor(collection, reload) }),
+          el("button.button.small", { text: t("Rename"), onclick: rename }),
+          writes ? el("button.button.small", { text: t("Folders"), onclick: () => import("./documents_groups.js")
+            .then(({ openCollectionFolders }) => openCollectionFolders(this.client, collection, reload)) }) : null,
+          writes ? null : el("button.icon-button", { title: t("Delete the collection (the folders stay indexed)"),
+            onclick: withToast(async () => {
+              await this.client.deleteKnowledgeCollection(collection.id);
+              await reload();
+            }),
+          }, [icon(ICONS.trash)]),
+        ]);
         collectionsBox.append(el("div.memory-item", {}, [
           el("div.memory-item-header", {}, [
             name,
             el("span.muted", { text: t("{count} folders", { count: collection.source_ids.length }) }),
-            shared ? el("span.memory-type", { text: t("shared with you") }) : null,
+            shared ? el("span.memory-type", {
+              text: writes ? t("shared with you: you can edit") : t("shared with you") }) : null,
+            via ? el("span.muted", { text: t("through {groups}", { groups: via }) }) : null,
+            collection.shared_groups ? el("span.memory-type", {
+              text: t("shared with {count} groups", { count: collection.shared_groups }) }) : null,
             collection.description ? el("span.muted", { text: collection.description }) : null,
-            shared ? null : el("div.memory-item-actions", {}, [
-              el("button.button.small", { text: t("Edit"), onclick: () => this.openCollectionEditor(collection, async () => { await this.loadCollections(); renderCollections(); }) }),
-              el("button.button.small", { text: t("Rename"), onclick: rename }),
-              el("button.icon-button", { title: t("Delete the collection (the folders stay indexed)"), onclick: withToast(async () => {
-                await this.client.deleteKnowledgeCollection(collection.id);
-                await this.loadCollections();
-                renderCollections();
-                refresh();
-              }) }, [icon(ICONS.trash)]),
-            ]),
+            actions,
           ]),
         ]));
       }
@@ -385,7 +410,8 @@ export class DocumentsPanel {
       for (const source of sources) {
         const status = STATUS_LABELS[source.status] || source.status;
         const counts = { files: source.file_count, chunks: source.chunk_count };
-        const chips = this.collections.map((collection) => {
+        // only the user's own collections hold their folders (a shared one takes its owner's: its Folders button)
+        const chips = this.collections.filter((collection) => !("shared_by" in collection)).map((collection) => {
           const member = collection.source_ids.includes(source.id);
           return el(`button.toggle-chip${member ? ".on" : ""}`, {
             title: t("Folder in the collection {name}", { name: collection.name }), "aria-pressed": String(member),

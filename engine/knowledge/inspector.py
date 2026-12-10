@@ -30,33 +30,28 @@ RANK_KINDS = ("dense", "bm25", "exact", "fused", "reranked")
 
 
 def readable_source(index: "KnowledgeIndex", source_id: str | None, user_id: str | None) -> dict[str, Any] | None:
-    """The source when the user owns it or is a member of a collection that holds it; None otherwise."""
+    """The source when the user owns it or reaches a collection that holds it (a member, or through one of their
+    groups, PC-4.3) that their groups let them use (FEAT-19); None otherwise."""
     source = index.get_source(source_id) if source_id else None
     if not source:
         return None
     if source["user_id"] == user_id:
         return source
-    if user_id is not None and index._db.query(
-            """SELECT 1 FROM knowledge_collection_sources cs JOIN knowledge_collection_members m
-               ON m.collection_id = cs.collection_id WHERE cs.source_id = ? AND m.user_id = ? LIMIT 1""",
-            (source_id, user_id)):
+    if index.reached_collections(user_id, source_id=source["id"]):
         return source
     return None
 
 
 def hidden_paths(index: "KnowledgeIndex", source: dict[str, Any], user_id: str | None) -> set[str]:
     """
-    Files of a source this user may not see: none for its owner; for a member, the files left out of EVERY shared
-    collection that gives them the source (a file visible through one of them is visible).
+    Files of a source this user may not see: none for its owner; for anyone else, the files left out of EVERY
+    shared collection that gives them the source (a file visible through one of them is visible).
     """
     if source["user_id"] == user_id:
         return set()
     hidden: set[str] | None = None
-    for row in index._db.query(
-            """SELECT cs.collection_id FROM knowledge_collection_sources cs JOIN knowledge_collection_members m
-               ON m.collection_id = cs.collection_id WHERE cs.source_id = ? AND m.user_id = ?""",
-            (source["id"], user_id)):
-        excluded = index.collection_exclusions(row["collection_id"])
+    for row in index.reached_collections(user_id, source_id=source["id"]):
+        excluded = index.collection_exclusions(row["id"])
         hidden = excluded if hidden is None else hidden & excluded
     return hidden or set()
 

@@ -1,7 +1,8 @@
 """
 Collections of the knowledge index ("Home", "Work", "Papers"...): named groups of sources a chat selects, their
-members and excluded files (a mixin of KnowledgeIndex); the files found by name and their chunks in order for the
-whole-document reading, and the small files of a collection that sends them whole (FEAT-6, whole_document.py).
+members, groups (PC-4.3, index_collection_groups.py) and excluded files (a mixin of KnowledgeIndex); the files found
+by name and their chunks in order for the whole-document reading, and the small files of a collection that sends them
+whole (FEAT-6, whole_document.py).
 """
 
 from __future__ import annotations
@@ -11,22 +12,15 @@ from typing import Any
 
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
+from engine.knowledge.index_collection_groups import ACCESS_OWNER_GROUP, GRANTS, CollectionGroupsMixin
 from engine.knowledge.text_chunker import OVERLAP_CHARS
 
 # A collection's own limit for its whole small documents (FEAT-6), in characters
 MIN_WHOLE_LIMIT, MAX_WHOLE_LIMIT = 500, 100_000
 
 
-class CollectionsMixin:
-    """Collections: named groups of sources, shared with members, with excluded files."""
-
-    # (user id, collection row) -> may this account use this collection another account shared with it: the limit of
-    # its groups (FEAT-19, engine/security/auth/user_groups.collection_gate, wired by services). None: no limit.
-    collection_gate = None
-
-    def _usable(self, user_id: str | None, row: dict) -> bool:
-        gate = self.collection_gate
-        return gate is None or row.get("user_id") == user_id or bool(gate(user_id, row))
+class CollectionsMixin(CollectionGroupsMixin):
+    """Collections: named groups of sources, shared with members and groups, with excluded files."""
 
     # ------------------------------------------------------------------ #
     # Collections ("Home", "Work", "Papers"...): named groups of sources a chat can select
@@ -44,23 +38,34 @@ class CollectionsMixin:
         return sources
 
     def list_collections(self, user_id: str | None) -> list[dict[str, Any]]:
-        """The user's own collections (with their members) and the ones other users shared with them (shared_by)."""
+        """
+        The user's own collections (with their members and the number of groups they are shared with) and the ones
+        other users shared with them, as a member or through a group (shared_by, access read | write, via_groups),
+        within the account's groups' limit (FEAT-19).
+        """
         own = [dict(row) for row in self._db.query(
             "SELECT * FROM knowledge_collections WHERE user_id IS ? ORDER BY name COLLATE NOCASE", (user_id,))]
-        shared = [dict(row) for row in self._db.query(
-            """SELECT c.* FROM knowledge_collections c JOIN knowledge_collection_members m ON m.collection_id = c.id
-               WHERE m.user_id = ? ORDER BY c.name COLLATE NOCASE""", (user_id,))] if user_id else []
-        shared = [row for row in shared if self._usable(user_id, row)]          # the account's groups' limit
+        shared = self.reached_collections(user_id)
         sources = self._collection_rows([c["id"] for c in own + shared])
-        result = [{**row, "source_ids": sources.get(row["id"], []), "members": self.collection_members(row["id"])} for row in own]
-        result += [{**row, "source_ids": sources.get(row["id"], []), "shared_by": row["user_id"]} for row in shared]
+        groups = self.shared_group_counts([c["id"] for c in own])
+        result = [{**row, "source_ids": sources.get(row["id"], []), "members": self.collection_members(row["id"]),
+                   "access": ACCESS_OWNER_GROUP, "shared_groups": groups.get(row["id"], 0)} for row in own]
+        for row in shared:
+            access = self.collection_access(row["id"], user_id, row)
+            if access in GRANTS:
+                via = [name for name, _ in self._group_levels(row["id"], user_id)]
+                result.append({**row, "source_ids": sources.get(row["id"], []), "shared_by": row["user_id"],
+                               "access": access, "via_groups": via})
         return result
 
     def shared_collections(self) -> list[dict[str, Any]]:
-        """Every collection shared with at least one other account (id, name, user_id): what a group can limit."""
+        """Every collection shared with at least one other account or group (id, name, user_id): what a group can
+        limit."""
         return [dict(row) for row in self._db.query(
-            """SELECT DISTINCT c.id, c.name, c.user_id FROM knowledge_collections c
-               JOIN knowledge_collection_members m ON m.collection_id = c.id ORDER BY c.name COLLATE NOCASE""")]
+            """SELECT c.id, c.name, c.user_id FROM knowledge_collections c
+               WHERE EXISTS (SELECT 1 FROM knowledge_collection_members m WHERE m.collection_id = c.id)
+                  OR EXISTS (SELECT 1 FROM knowledge_collection_groups g WHERE g.collection_id = c.id)
+               ORDER BY c.name COLLATE NOCASE""")]
 
     def get_collection(self, collection_id: str | None, user_id: str | None) -> dict[str, Any] | None:
         if not collection_id:
@@ -69,20 +74,19 @@ class CollectionsMixin:
         return dict(rows[0]) if rows else None
 
     def collection_for_user(self, collection_id: str | None, user_id: str | None) -> dict[str, Any] | None:
-        """A collection the user may search: their own, or one shared with them (its user_id is the owner) that the
-        groups of the user do not leave out (collection_gate)."""
+        """A collection the user may search: their own, or one shared with them as a member or through one of their
+        groups (its user_id is the owner) that the groups of the user do not leave out (collection_gate)."""
         own = self.get_collection(collection_id, user_id)
         if own or not collection_id or user_id is None:
             return own
-        rows = self._db.query(
-            """SELECT c.* FROM knowledge_collections c JOIN knowledge_collection_members m ON m.collection_id = c.id
-               WHERE c.id = ? AND m.user_id = ?""", (collection_id, user_id))
-        return dict(rows[0]) if rows and self._usable(user_id, dict(rows[0])) else None
+        row = self.collection_row(collection_id)
+        return row if row and self.collection_access(collection_id, user_id, row) in GRANTS else None
 
     def update_collection(self, collection_id: str, user_id: str | None, **fields: Any) -> dict[str, Any] | None:
         """Description, standing instructions (added to the turns of the chats that select it), preferred model and
-        the whole-small-documents switch with its limit in characters (FEAT-6; 0 / None = the global setting)."""
-        if not self.get_collection(collection_id, user_id):
+        the whole-small-documents switch with its limit in characters (FEAT-6; 0 / None = the global setting). Its
+        owner, or an account whose group may write it (PC-4.3)."""
+        if not self.writable_collection(collection_id, user_id):
             return None
         allowed: dict[str, Any] = {
             key: (str(value or "").strip()[:4000] if key == "instructions" else str(value or "").strip()[:300])
@@ -137,20 +141,23 @@ class CollectionsMixin:
         with self._db.transaction() as conn:
             conn.execute("INSERT INTO knowledge_collections (id, user_id, name, created_at) VALUES (?, ?, ?, ?)",
                          (collection_id, user_id, name, utc_now_iso()))
-        return {**self.get_collection(collection_id, user_id), "source_ids": [], "members": []}
+        return {**self.get_collection(collection_id, user_id), "source_ids": [], "members": [],
+                "access": ACCESS_OWNER_GROUP, "shared_groups": 0}
 
     def rename_collection(self, collection_id: str, name: str, user_id: str | None) -> dict[str, Any] | None:
+        """Its owner, or an account whose group may write it (the name stays unique among its owner's collections)."""
         name = " ".join((name or "").split())[:60]
-        if not self.get_collection(collection_id, user_id):
+        row = self.writable_collection(collection_id, user_id)
+        if not row:
             return None
         if not name:
             raise ValueError(msg("The collection needs a name"))
-        other = self.find_collection(name, user_id)
+        other = self.find_collection(name, row["user_id"])
         if other and other["id"] != collection_id:
             raise ValueError(msg("A collection with this name already exists: {name}", name=name))
         with self._db.transaction() as conn:
             conn.execute("UPDATE knowledge_collections SET name = ? WHERE id = ?", (name, collection_id))
-        return self.get_collection(collection_id, user_id)
+        return self.collection_row(collection_id)
 
     def delete_collection(self, collection_id: str, user_id: str | None) -> bool:
         """Deletes the group only: its folders stay indexed (chats that selected it search all documents again)."""
@@ -160,14 +167,18 @@ class CollectionsMixin:
             conn.execute("DELETE FROM knowledge_collection_sources WHERE collection_id = ?", (collection_id,))
             conn.execute("DELETE FROM knowledge_collection_members WHERE collection_id = ?", (collection_id,))
             conn.execute("DELETE FROM knowledge_collection_exclusions WHERE collection_id = ?", (collection_id,))
+            conn.execute("DELETE FROM knowledge_collection_groups WHERE collection_id = ?", (collection_id,))
             conn.execute("DELETE FROM knowledge_collections WHERE id = ?", (collection_id,))
         return True
 
     def set_collection_sources(self, collection_id: str, source_ids: list[str], user_id: str | None) -> dict | None:
-        """The folders of a collection (only the user's own folders are accepted)."""
-        if not self.get_collection(collection_id, user_id):
+        """The folders of a collection (only its owner's folders are accepted), set by its owner or by an account
+        whose group may write it (PC-4.3)."""
+        row = self.writable_collection(collection_id, user_id)
+        if not row:
             return None
-        own = {s["id"] for s in self._db.query("SELECT id FROM knowledge_sources WHERE user_id IS ?", (user_id,))}
+        owner = row["user_id"]
+        own = {s["id"] for s in self._db.query("SELECT id FROM knowledge_sources WHERE user_id IS ?", (owner,))}
         wanted = [sid for sid in dict.fromkeys(source_ids or []) if sid in own]
         with self._db.transaction() as conn:
             conn.execute("DELETE FROM knowledge_collection_sources WHERE collection_id = ?", (collection_id,))

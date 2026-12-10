@@ -192,6 +192,9 @@ def delete(services: ConversationStorage, group_id: str) -> bool:
     with services.database.transaction() as conn:
         conn.execute("DELETE FROM user_group_grants WHERE group_id = ?", (group_id,))
         conn.execute("DELETE FROM user_group_members WHERE group_id = ?", (group_id,))
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_collection_groups'"
+                        ).fetchone():                    # PC-4.3: the collections shared with it
+            conn.execute("DELETE FROM knowledge_collection_groups WHERE group_id = ?", (group_id,))
         gone = conn.execute("DELETE FROM user_groups WHERE id = ?", (group_id,)).rowcount
     _changed()
     return bool(gone)

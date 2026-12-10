@@ -1,0 +1,80 @@
+/* A document collection shared with groups (PC-4.3, js/components/documents_groups.js): loaded with the section on
+   its first opening. On top, how many people the collection reaches in all (the number pops when it changes) and
+   the save state; then the owning group; then one row per group: a coloured edge that says its access at a glance
+   (grey none, blue read, green write), a three-way switch of real radio buttons and a badge of the people it
+   reaches (amber when some are kept out by their groups' limits). Nothing moves under prefers-reduced-motion. */
+
+.dg-section { margin-top: 14px; }
+.dg-sharing { display: flex; flex-direction: column; gap: 10px; }
+.dg-sharing h3 { margin-bottom: 0; }
+
+.dg-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 10px 14px; border-radius: var(--radius-lg); border: 1px solid var(--border-soft);
+  background: linear-gradient(120deg, var(--accent-soft), transparent 70%); }
+.dg-total { display: inline-flex; align-items: baseline; gap: 2px; color: var(--text-soft); }
+.dg-total-number { font-size: 26px; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
+.dg-total-number.dg-bump { animation: dg-bump .35s ease-out; }
+
+.dg-status { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; font-size: 12px;
+  color: var(--text-muted); }
+.dg-status.busy::before, .dg-status.done::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.dg-status.busy::before { background: var(--accent); animation: dg-pulse 1s ease-in-out infinite; }
+.dg-status.done { color: var(--success); }
+.dg-status.done::before { background: var(--success); }
+
+.dg-owner { max-width: 420px; }
+
+.dg-rows { display: flex; flex-direction: column; gap: 6px; }
+.dg-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 8px 14px; padding: 8px 12px 8px 16px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft); background: var(--bg-input);
+  transition: border-color .2s ease, background .2s ease; }
+.dg-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  border-radius: var(--radius-md) 0 0 var(--radius-md); background: var(--border); transition: background .2s ease; }
+.dg-row.level-read::before { background: var(--accent); }
+.dg-row.level-write::before, .dg-row.level-owner::before { background: var(--success); }
+.dg-row.level-read, .dg-row.level-write, .dg-row.level-owner { border-color: var(--border); }
+.dg-row.level-owner { background: color-mix(in srgb, var(--success) 7%, var(--bg-input)); }
+.dg-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; min-width: 0;
+  overflow-wrap: anywhere; }
+.dg-owning { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--success);
+  border: 1px solid color-mix(in srgb, var(--success) 55%, var(--border)); }
+
+/* the three-way switch: real radio buttons (arrows move between them, Space picks), drawn as one segmented bar */
+.dg-choices { display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-elevated); }
+.dg-choice { position: relative; cursor: pointer; }
+.dg-choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dg-choice span { display: block; padding: 3px 12px; border-radius: 999px; font-size: 12px; color: var(--text-soft);
+  transition: background .18s ease, color .18s ease; }
+.dg-choice input:checked + span { background: var(--bg-hover); color: var(--text); font-weight: 600; }
+.dg-choice.choice-read input:checked + span { background: var(--accent); color: var(--on-accent); }
+.dg-choice.choice-write input:checked + span { background: var(--success); color: var(--bg-app); }
+.dg-choice input:focus-visible + span { box-shadow: var(--focus-ring); }
+.dg-choice input:disabled, .dg-choice input:disabled + span { cursor: default; }
+.dg-choice input:disabled:not(:checked) + span { opacity: .45; }
+
+.dg-badge { justify-self: end; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; white-space: nowrap;
+  border: 1px solid var(--border); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dg-badge.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.dg-badge.limited { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 60%, var(--border)); }
+.dg-empty { margin: 0; color: var(--text-muted); font-size: 12.5px; }
+
+.dg-folders { display: flex; flex-direction: column; gap: 6px; }
+.dg-folder { display: flex; align-items: center; gap: 8px; }
+.dg-folder .muted { margin-left: auto; font-size: 12px; }
+
+@keyframes dg-bump { 0% { transform: scale(1); } 45% { transform: scale(1.25); color: var(--accent); }
+  100% { transform: scale(1); } }
+@keyframes dg-pulse { 50% { opacity: .3; } }
+
+@media (max-width: 640px) {
+  .dg-row { grid-template-columns: 1fr; }
+  .dg-badge { justify-self: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-row, .dg-row::before, .dg-choice span, .dg-total-number, .dg-status::before { animation: none; transition: none; }
+}
+:root[data-motion="reduce"] :is(.dg-row, .dg-choice span, .dg-total-number) { animation: none; transition: none; }
+:root[data-motion="reduce"] :is(.dg-row, .dg-status)::before { animation: none; transition: none; }

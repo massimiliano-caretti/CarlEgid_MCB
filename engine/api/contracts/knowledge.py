@@ -71,7 +71,50 @@ class Collection(Contract):
 
 
 class CollectionListItem(Collection):
+    """Own: members, access "owner", shared_groups; shared with the account: shared_by, access read | write and
+    via_groups (the account's groups it is shared with, PC-4.3)."""
+
     source_ids: list[str]
+    access: str | None = None                 # owner | write | read
+    shared_by: str | None = None              # the owner's account id (a collection shared with this account)
+    via_groups: list[str] | None = None       # names of the account's groups that give it the collection
+    shared_groups: int | None = None          # own: how many groups it is shared with
+
+
+class CollectionGroup(Contract):
+    """One group of the accounts as the sharing section shows it (PC-4.3, index_collection_groups.py)."""
+
+    id: str
+    name: str
+    access: str                               # "" (none) | read | write | owner (the owning group: write)
+    members: int                              # people in the group
+    reach: int                                # of them, the ones who get the collection
+    limited: int                              # the ones their groups' limit on shared collections keeps out
+
+
+class CollectionGroups(Contract):
+    """GET / PUT /api/knowledge/collections/{id}/groups: every group with its access for the collection."""
+
+    collection_id: str
+    owner_group: str | None
+    groups: list[CollectionGroup]
+    people: int                               # distinct people the collection reaches (groups and members)
+    member_accounts: int                      # the accounts it is shared with one by one
+
+
+class CollectionFolder(Contract):
+    """An indexed folder of the collection's owner a writer chooses from (GET .../folders)."""
+
+    id: str
+    kind: str
+    name: str
+    status: str
+    file_count: int
+    in_collection: bool
+
+
+class CollectionReindex(Contract):
+    started: int                              # folders put to update
 
 
 class CollectionMember(Contract):

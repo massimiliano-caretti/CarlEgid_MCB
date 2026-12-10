@@ -68,8 +68,8 @@ class TurnPreparationMixin:
         if request.knowledge_collection is not None:            # document collection chosen in the composer
             knowledge = self._services.knowledge
             wanted = request.knowledge_collection
-            if wanted and (knowledge is None or not knowledge.get_collection(wanted, request.user_id)):
-                wanted = ""                                     # deleted meanwhile, or not the user's: all documents
+            if wanted and (knowledge is None or not knowledge.collection_for_user(wanted, request.user_id)):
+                wanted = ""                     # deleted meanwhile, or neither the user's nor shared: all documents
             conversation = store.update_conversation(conversation["id"], knowledge_collection=wanted)
         self._services.permissions.set_full_access(conversation["id"], mode.full_access)
         self._services.permissions.set_accept_edits(conversation["id"], mode.accept_edits)

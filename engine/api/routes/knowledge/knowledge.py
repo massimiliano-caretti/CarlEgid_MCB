@@ -284,7 +284,8 @@ async def list_members(collection_id: str, user_id: str | None = Depends(current
 @router.post("/collections/{collection_id}/members", **typed(list[CollectionMember]))
 async def add_member(collection_id: str, body: MemberBody, user_id: str | None = Depends(current_user_id),
                      services: ChatMemory = Depends(get_services)):
-    """Shares the collection (read-only) with another user of this computer, by user name."""
+    """Shares the collection (read-only) with another user of this computer, by user name (groups: PC-4.3,
+    collection_groups.py)."""
     user = services.users.find_by_username(body.username.strip())
     if user is None:
         raise HTTPException(status_code=404, detail=msg("User not found"))
@@ -340,9 +341,13 @@ async def set_collection_sources(collection_id: str, body: CollectionSourcesBody
 
 
 @router.delete("/collections/{collection_id}", **typed(Deleted))
-async def delete_collection(collection_id: str, user_id: str | None = Depends(current_user_id),
-                            services: MemoryKnowledge = Depends(get_services)):
-    return {"deleted": services.knowledge.delete_collection(collection_id, user_id)}
+async def delete_collection(collection_id: str, services: MemoryKnowledge = Depends(get_services),
+                            access: Access = Depends(get_access)):
+    """Its owner, or the administrator (PC-4.3: a group that may write it never deletes it)."""
+    knowledge = services.knowledge
+    row = knowledge.collection_row(collection_id)
+    owner = row["user_id"] if row is not None and access.owner else access.user_id
+    return {"deleted": knowledge.delete_collection(collection_id, owner)}
 
 
 # --------------------------------------------------------------------------- #
@@ -352,8 +357,12 @@ async def delete_collection(collection_id: str, user_id: str | None = Depends(cu
 @router.get("/search", **typed(list[SearchHit]))
 async def search(q: str, collection_id: str | None = None, user_id: str | None = Depends(current_user_id),
                  services: MemoryKnowledge = Depends(get_services)):
-    # The user's own documents (owner_view: a collection's exclusions hide files from its members only)
-    hits = await services.knowledge.search(q, user_id, top_k=10, collection_id=collection_id or None, owner_view=True)
+    # The user's own documents (owner_view: a collection's exclusions hide files from its members only), or the ones
+    # of a collection shared with them, as a member or through a group (PC-4.3): its left-out files stay hidden
+    shared = services.knowledge.collection_for_user(collection_id, user_id) if collection_id else None
+    owner = shared["user_id"] if shared else user_id
+    hits = await services.knowledge.search(q, owner, top_k=10, collection_id=collection_id or None,
+                                           owner_view=owner == user_id)
     return [{"path": h.path, "location": h.location, "score": h.score, "text": h.text, "header": h.header} for h in hits]
 
 

@@ -172,18 +172,24 @@ class SearchDocumentsTool(Tool):
         knowledge = services.knowledge
         conversation = services.conversations.get_conversation(context.conversation_id) if context.conversation_id else None
         owner, only_source, collection_id = chat_search_scope(services, conversation, context.user_id)
-        if not knowledge.has_sources(owner):
-            return ToolResult.failure("no indexed folder: the user can add some from the Documents panel "
-                                      "or ask you to use add_knowledge_source")
         requested = str(arguments.get("collection") or "").strip()
         if requested and not only_source:
             found = knowledge.find_collection(requested, owner)
             if found and owner != context.user_id and not knowledge.collection_for_user(found["id"], context.user_id):
                 found = None                                 # another account's collection not shared with this one
+            reachable = knowledge.list_collections(context.user_id)
+            if not found:                                    # one shared with this account (a member, or a group)
+                wanted = requested.casefold()
+                found = next((c for c in reachable if "shared_by" in c
+                              and wanted in (c["id"], c["name"].casefold())), None)
+                owner = found["user_id"] if found else owner
             if not found:
-                names = ", ".join(c["name"] for c in knowledge.list_collections(context.user_id)) or "none"
+                names = ", ".join(c["name"] for c in reachable) or "none"
                 return ToolResult.failure(f"no collection named '{requested}' (collections: {names})")
             collection_id = found["id"]
+        if not knowledge.has_sources(owner):
+            return ToolResult.failure("no indexed folder: the user can add some from the Documents panel "
+                                      "or ask you to use add_knowledge_source")
         query = str(arguments.get("query", "")).strip()
         subqueries = [q.strip() for q in path_list(arguments.get("queries"))][:MAX_SUBQUESTIONS]   # one string: one query
         options = services.settings.knowledge
@@ -260,9 +266,10 @@ class ListKnowledgeSourcesTool(Tool):
         services: MemoryKnowledge = context.services
         knowledge = services.knowledge
         sources = knowledge.list_sources(context.user_id)
-        if not sources:
+        collections = knowledge.list_collections(context.user_id)      # own, and shared with the account (PC-4.3)
+        if not sources and not collections:
             return ToolResult("No indexed folders.")
-        lines = []
+        lines = [] if sources else ["No indexed folders of your own."]
         for source in sources:
             line = (f"- {source['path']}: {source['file_count']} files, {source['chunk_count']} chunks, "
                     f"status {source['status']}, updated {describe_age(source['last_indexed_at'])}")
@@ -273,9 +280,13 @@ class ListKnowledgeSourcesTool(Tool):
                 line += f" — {source['notice']['text']}"
             lines.append(line)
         paths = {s["id"]: s["path"] for s in sources}
-        collections = knowledge.list_collections(context.user_id)
         if collections:
             lines.append("Collections:")
-            lines += [f"- {c['name']}: " + (", ".join(paths.get(sid, "?") for sid in c["source_ids"]) or "empty")
-                      for c in collections]
+            for c in collections:
+                if "shared_by" in c:          # another account's: its folders' paths stay its owner's
+                    lines.append(f"- {c['name']}: shared with you ({c.get('access') or 'read'}), "
+                                 f"{len(c['source_ids'])} folders")
+                else:
+                    lines.append(f"- {c['name']}: " + (", ".join(paths.get(sid, "?") for sid in c["source_ids"])
+                                                      or "empty"))
         return ToolResult("\n".join(lines))

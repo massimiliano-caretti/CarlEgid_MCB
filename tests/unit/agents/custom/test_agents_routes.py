@@ -130,7 +130,7 @@ def test_assistant_collection_only_when_the_user_may_search_it():
     from engine.agents.custom.turn import apply_collection
 
     updates = []
-    knowledge = SimpleNamespace(get_collection=lambda cid, uid: {"id": cid} if uid == "owner" else None)
+    knowledge = SimpleNamespace(collection_for_user=lambda cid, uid: {"id": cid} if uid == "owner" else None)
     services = SimpleNamespace(knowledge=knowledge, conversations=SimpleNamespace(
         update_conversation=lambda cid, **fields: updates.append(fields) or {"id": cid, **fields}))
     agent = AgentDefinition("a", collection="owner-notes")

@@ -71,6 +71,8 @@ async def delete_account_and_data(services: AccountData, runner: "ChatRunner", u
             conn.execute(f"DELETE FROM knowledge_collection_sources WHERE collection_id IN ({owned})", (user_id,))
             conn.execute(f"DELETE FROM knowledge_collection_members WHERE collection_id IN ({owned}) OR user_id = ?",
                          (user_id, user_id))
+            if "knowledge_collection_groups" in existing:     # PC-4.3: the groups its collections were shared with
+                conn.execute(f"DELETE FROM knowledge_collection_groups WHERE collection_id IN ({owned})", (user_id,))
             conn.execute("DELETE FROM knowledge_collections WHERE user_id = ?", (user_id,))
     for folder in ("users", "utenti"):         # "utenti": legacy folder name, in case it was not renamed yet
         shutil.rmtree(safe_child(paths.memory_dir / folder, user_id), ignore_errors=True)

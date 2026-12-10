@@ -231,7 +231,9 @@ Programming has the state, the runtime found and the projects' images; the Machi
 Several people can use one CarlEgid (`server.lan_access`). The owner (an administrator account, or this computer with
 nobody signed in) creates the accounts, or lets people sign up with an invite code; **groups** decide what an
 ordinary account may use (Settings > Users and network > Groups: chat models, tool groups, shared document
-collections). A group that lists nothing of a kind limits nothing of that kind; the owner is never limited.
+collections). A group that lists nothing of a kind limits nothing of that kind; the owner is never limited. A
+document collection can also be shared with whole groups, to read or to write
+([Collections shared with people and groups](capabilities.md#collections-shared-with-people-and-groups)).
 
 A company can bring its own accounts, all off by default and set in Settings > Users and network > **Company sign-in**
 (or in `config/settings.local.yaml`):

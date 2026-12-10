@@ -7137,9 +7137,170 @@
     "title": "CollectionBody",
     "type": "object"
    },
+   "CollectionFolder": {
+    "additionalProperties": true,
+    "description": "An indexed folder of the collection's owner a writer chooses from (GET .../folders).",
+    "properties": {
+     "file_count": {
+      "title": "File Count",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "in_collection": {
+      "title": "In Collection",
+      "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "name",
+     "status",
+     "file_count",
+     "in_collection"
+    ],
+    "title": "CollectionFolder",
+    "type": "object"
+   },
+   "CollectionGroup": {
+    "additionalProperties": true,
+    "description": "One group of the accounts as the sharing section shows it (PC-4.3, index_collection_groups.py).",
+    "properties": {
+     "access": {
+      "title": "Access",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "limited": {
+      "title": "Limited",
+      "type": "integer"
+     },
+     "members": {
+      "title": "Members",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reach": {
+      "title": "Reach",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "access",
+     "members",
+     "reach",
+     "limited"
+    ],
+    "title": "CollectionGroup",
+    "type": "object"
+   },
+   "CollectionGroups": {
+    "additionalProperties": true,
+    "description": "GET / PUT /api/knowledge/collections/{id}/groups: every group with its access for the collection.",
+    "properties": {
+     "collection_id": {
+      "title": "Collection Id",
+      "type": "string"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/CollectionGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "member_accounts": {
+      "title": "Member Accounts",
+      "type": "integer"
+     },
+     "owner_group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Group"
+     },
+     "people": {
+      "title": "People",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "collection_id",
+     "owner_group",
+     "groups",
+     "people",
+     "member_accounts"
+    ],
+    "title": "CollectionGroups",
+    "type": "object"
+   },
+   "CollectionGroupsBody": {
+    "properties": {
+     "grants": {
+      "items": {
+       "$ref": "#/components/schemas/GroupGrant"
+      },
+      "title": "Grants",
+      "type": "array"
+     },
+     "owner_group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Group"
+     }
+    },
+    "title": "CollectionGroupsBody",
+    "type": "object"
+   },
    "CollectionListItem": {
     "additionalProperties": true,
+    "description": "Own: members, access \"owner\", shared_groups; shared with the account: shared_by, access read | write and\nvia_groups (the account's groups it is shared with, PC-4.3).",
     "properties": {
+     "access": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Access"
+     },
      "created_at": {
       "title": "Created At",
       "type": "string"
@@ -7151,6 +7312,28 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "shared_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shared By"
+     },
+     "shared_groups": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shared Groups"
      },
      "source_ids": {
       "items": {
@@ -7169,6 +7352,20 @@
        }
       ],
       "title": "User Id"
+     },
+     "via_groups": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Via Groups"
      },
      "whole_document_limit": {
       "anyOf": [
@@ -7219,6 +7416,20 @@
      "display_name"
     ],
     "title": "CollectionMember",
+    "type": "object"
+   },
+   "CollectionReindex": {
+    "additionalProperties": true,
+    "properties": {
+     "started": {
+      "title": "Started",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "started"
+    ],
+    "title": "CollectionReindex",
     "type": "object"
    },
    "CollectionSourcesBody": {
@@ -11201,6 +11412,24 @@
      }
     },
     "title": "GroupChange",
+    "type": "object"
+   },
+   "GroupGrant": {
+    "properties": {
+     "access": {
+      "title": "Access",
+      "type": "string"
+     },
+     "group_id": {
+      "title": "Group Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group_id",
+     "access"
+    ],
+    "title": "GroupGrant",
     "type": "object"
    },
    "HTTPValidationError": {
@@ -49107,6 +49336,7 @@
   },
   "/api/knowledge/collections/{collection_id}": {
    "delete": {
+    "description": "Its owner, or the administrator (PC-4.3: a group that may write it never deletes it).",
     "operationId": "delete_collection_api_knowledge_collections__collection_id__delete",
     "parameters": [
      {
@@ -49257,6 +49487,144 @@
     "web"
    ]
   },
+  "/api/knowledge/collections/{collection_id}/folders": {
+   "get": {
+    "operationId": "collection_folders_api_knowledge_collections__collection_id__folders_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "collection_id",
+      "required": true,
+      "schema": {
+       "title": "Collection Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CollectionFolder"
+         },
+         "title": "Response Collection Folders Api Knowledge Collections  Collection Id  Folders Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Collection Folders",
+    "tags": [
+     "documents"
+    ]
+   }
+  },
+  "/api/knowledge/collections/{collection_id}/groups": {
+   "get": {
+    "operationId": "collection_groups_api_knowledge_collections__collection_id__groups_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "collection_id",
+      "required": true,
+      "schema": {
+       "title": "Collection Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CollectionGroups"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Collection Groups",
+    "tags": [
+     "documents"
+    ]
+   },
+   "put": {
+    "operationId": "set_collection_groups_api_knowledge_collections__collection_id__groups_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "collection_id",
+      "required": true,
+      "schema": {
+       "title": "Collection Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CollectionGroupsBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CollectionGroups"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Collection Groups",
+    "tags": [
+     "documents"
+    ]
+   }
+  },
   "/api/knowledge/collections/{collection_id}/members": {
    "get": {
     "operationId": "list_members_api_knowledge_collections__collection_id__members_get",
@@ -49303,7 +49671,7 @@
     ]
    },
    "post": {
-    "description": "Shares the collection (read-only) with another user of this computer, by user name.",
+    "description": "Shares the collection (read-only) with another user of this computer, by user name (groups: PC-4.3,\ncollection_groups.py).",
     "operationId": "add_member_api_knowledge_collections__collection_id__members_post",
     "parameters": [
      {
@@ -49414,6 +49782,48 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/knowledge/collections/{collection_id}/reindex": {
+   "post": {
+    "operationId": "reindex_collection_api_knowledge_collections__collection_id__reindex_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "collection_id",
+      "required": true,
+      "schema": {
+       "title": "Collection Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CollectionReindex"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Reindex Collection",
+    "tags": [
+     "documents"
+    ]
+   }
   },
   "/api/knowledge/collections/{collection_id}/share-check": {
    "get": {

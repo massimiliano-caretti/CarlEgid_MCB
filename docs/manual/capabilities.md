@@ -63,6 +63,31 @@ with its sign-in or token (Settings > Connectors, [CONNECTORS](../CONNECTORS.md#
 the limits are `knowledge.connector_max_file_mb` (15), `connector_max_sync_mb` (500) and `connector_max_items` (5000).
 When a sync fails (a revoked sign-in, the service offline) the source keeps its index and says why.
 
+### Collections shared with people and groups
+
+Folders are grouped in **collections** (Home, Work, Papers...); a chat searches one of them, chosen at the top of the
+chat. A collection can be shared, in Documents > a collection > Edit:
+
+- with **people**, one by one: they search it and open its documents (read-only);
+- with **groups** (the ones of Settings > Users and network > Groups, also those kept in step by the company sign-in):
+  each group gets *No access*, *Can read* or *Can write*, and a badge says how many people that reaches. **Can
+  read**: search it and open its documents. **Can write**: also rename it, edit its description and instructions,
+  choose its folders among its owner's and update them (Documents > the collection > Folders). An **owning group**
+  can be named too: its members may write, and it says who looks after the collection.
+
+Deleting a collection, its left-out files and who it is shared with stay with its owner and the administrator.
+Before a share opens the collection to more people, the sensitive-data check offers to leave out the files with
+secrets, e-mail addresses, phone numbers, IBANs or tax codes; a left-out file stays hidden from everyone but its owner.
+A change of someone's groups applies at once. A group's own limit on shared collections (the groups' "collections"
+list) still applies: the badge counts the people it keeps out.
+
+Citations follow the same rules as the search: an answer cites only files the asker may open, and the link of a
+citation (`GET /api/knowledge/open`) never opens a file of a collection the asker does not reach, nor a left-out one.
+The same holds for `search_documents`, `read_document`, `list_knowledge_sources` (also through `carlegid mcp-serve`),
+the document inspector and the automatic document context. Routes: `GET`/`PUT
+/api/knowledge/collections/{id}/groups` (its owner or the administrator), `GET .../folders` and `POST .../reindex`
+(its owner or a group that may write it). Code: `engine/knowledge/index_collection_groups.py`.
+
 The top candidates of a search are reordered by a cross-encoder reranker when one is on this computer (never
 downloaded by CarlEgid; `knowledge.reranker: auto` takes the first available):
 
