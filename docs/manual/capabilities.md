@@ -77,6 +77,34 @@ default) two steps are added:
 Code: `engine/coding/verification/bug_reproduction.py`, `copy_runs.py`; the role is
 `engine/agents/roles/builtin/bug-reproducer.md`.
 
+### Targeted checks on complex changes
+
+The final check runs the tests linked to the changed files. With `agent.targeted_checks` (off by default) CarlEgid
+also checks what the patch can break elsewhere, chosen from the change itself:
+
+- **Callers and contracts** (every change): the project files that import the changed code or call it (the import
+  graphs, and the repository index when one exists). A public function, class or method removed, or no longer
+  accepting the old calls (a parameter removed, renamed or moved, a new required one), is named; each caller is
+  checked against the code as it was and as it is, so only the problems this change brought count (an unknown name,
+  wrong arguments; for JavaScript and TypeScript an import of something no longer exported, and the errors of a
+  language server already running). The callers' own tests run when the check did not run them already.
+- **An API** (route, view, handler or controller files, route decorators): compatibility as above, and permissions:
+  an endpoint that lost the permission check it had, or a new endpoint without the check its neighbours use.
+- **A migration** (`migrations/`, `alembic/versions/`, `.sql`...): recovery, its way back (a `downgrade()` that does
+  something, `reverse_code`, a down section or file); old data, the tests that go through the migration, and "not
+  tried on old data" when there is none.
+- **A refactor** (a request that asks for one, not a bug or a feature): preserved behaviour, the tests of the
+  changed code and of its callers run on the old code and on the new one; a test that passed before and does not now
+  is a changed behaviour.
+
+Problems go back to the agent once, before it finishes; everything is shown under "Proof" in the delivery report.
+
+**Existing tests edited** (`agent.tests_edited_notice`, on: it only reports): the delivery lists each test that
+existed before the turn and was changed, with the changed test names and the reason in the agent's own words (the
+sentence of its messages that names the file or the test), or "no reason given". With the targeted checks on, an
+agent that did not say why is asked once, at the end of the turn. Weakened tests are still caught by the test-integrity
+guard. Code: `engine/coding/verification/targeted_checks.py`, `contract_diff.py`, `tests_edited.py`.
+
 ### From an issue to a pull request and back from CI
 
 With `gh` or `glab` logged in, a coding chat goes from an issue to a draft pull request and back from its CI:

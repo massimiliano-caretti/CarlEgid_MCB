@@ -6,7 +6,8 @@ Glue between the agent loop and the verification session (kept here so agent_loo
                                   stopped editing (and is not running the tests itself); static checks of the
                                   files of the edit batch (new problems only, static_checks.py)
   observe(loop, call, result)     edits, run_tests results and test/build/lint shell commands -> evidence
-  turn_end_gate(loop)             final verification; True = blocking findings given back to the model
+  turn_end_gate(loop)             final verification; True = blocking findings given back to the model (then, when
+                                  nothing blocks, the targeted checks of delivery_evidence.end_gate, once)
                                   (at most MAX_FIX_ROUNDS times per turn; weakened pre-existing tests, once:
                                   integrity_guard.py); at "thorough" the surviving mutants
                                   of the changed lines are given back ONCE to strengthen the tests
@@ -538,6 +539,9 @@ async def turn_end_gate(loop) -> bool:
         if note:
             turn_cost.mark(loop, "mutation_note")
             loop.add_note(note)
+            return True
+        from engine.coding.verification import delivery_evidence
+        if await delivery_evidence.end_gate(loop, session):     # PC-8.7: targeted checks, edited tests' reason (once)
             return True
         return await _blueprint_end(loop)
     return False

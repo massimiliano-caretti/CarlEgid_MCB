@@ -290,6 +290,14 @@ class CodingReviewSettings:
     # its words) and the delivery shows the same reproduction run on the old and on the new code, or the blocker
     # (engine/coding/verification/bug_reproduction.py). False = the ordinary reproduction-test-first note only
     bug_reproducer_first: bool = False
+    # PC-8.7: targeted checks beyond the module's tests (engine/coding/verification/targeted_checks.py): the callers of
+    # the changed code and the contracts the patch can break (API: compatibility and permissions; migration: old data
+    # and recovery; refactor: preserved behaviour), given back to the agent once, then shown in the proof; with it the
+    # agent is asked once why it edited existing tests when it did not say. False = not run
+    targeted_checks: bool = False
+    # PC-8.7: the delivery lists the existing tests the agent edited, with the reason in its own words (tests_edited.py;
+    # it only reports). False = not listed
+    tests_edited_notice: bool = True
 
 
 # The switches a single turn may set for itself: the chat request's fields of the same names (the coding bench's

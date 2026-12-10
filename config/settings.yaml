@@ -600,6 +600,13 @@ agent:
                                        # edit (its test counts only when CarlEgid's own run fails for the reported
                                        # reason), and the delivery shows that test on the old and on the new code, or
                                        # what blocked the reproduction (data, platform, timing, a service)
+  targeted_checks: false               # coding: beyond the module's tests, checks of what the patch can break: the
+                                       # callers (new unknown names / wrong arguments, their tests), an API's
+                                       # compatibility and permission checks, a migration's way back and old data, a
+                                       # refactor's behaviour on the old and new code; problems go back to the agent
+                                       # once, and it is asked once why it edited existing tests if it did not say
+  tests_edited_notice: true            # the delivery lists the existing tests the agent edited and why, in its own
+                                       # words ("no reason given" otherwise); it only reports
   review_max_seconds: 300              # independent reviewer of coding turns: skipped (with the reason) when its time
                                        # estimated from the measured tokens/s exceeds this
   review_min_budget_share: 0.25        # ... and when less than this share of the turn's time budget is left (the request's
