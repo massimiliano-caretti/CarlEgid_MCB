@@ -48,7 +48,11 @@ ROOT = plan.ROOT
 TOTAL_CAP_H = 5.0
 STAGING_TOOL = ROOT / "scripts" / "dev" / "staging.py"
 STAGING_ROOT = Path.home() / "CarlEgid_staging"           # staging.DEFAULT_ROOT: a folder with no hidden part
-STAGING_SETS = ("residency.prewarm_on_open=true",)          # PC-2.4 live needs the pre-warm on
+# PC-2.4 live needs the pre-warm on; PC-8 A's scenario D a model name the engine calls remote and never calls: an
+# endpoint on a loopback port where nothing listens, the staging copy's only remote endpoint (no list is read)
+STAGING_SETS = ("residency.prewarm_on_open=true", "remote_models.enabled=true",
+                "remote_models.endpoints={trial-remote: {base_url: 'http://127.0.0.1:9/v1', models: [never-called], "
+                "list_models: false}}")
 
 
 def default_training_python() -> str:

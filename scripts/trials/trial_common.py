@@ -1,13 +1,16 @@
 """
 What the thin trial wrappers of scripts/trials/ share: the facts file the runner reads back, the engine client (the
 terminal client's own EngineClient, on the staging engine of the run), a scratch git repository in a folder with no
-hidden part, and the GPU-busy wait of supervise.py for the wrappers that pause their own work ("self").
+hidden part, the GPU-busy wait of supervise.py for the wrappers that pause their own work ("self"), and where the
+staging copy of the run keeps its configuration and its data (read only, and only a staging copy's: never the live
+data).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -20,6 +23,7 @@ for folder in (HERE, ROOT / "integrations" / "cli", ROOT / "scripts" / "bench"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 FORBIDDEN_PORTS = range(8770, 8780)
+STAGING_ENV = "CARLEGID_STAGING"                 # scripts/dev/staging.py environment(): "1" in a staging copy's
 GIT_IDENTITY = ("-c", "user.name=CarlEgid trial", "-c", "user.email=trial@localhost")
 
 
@@ -75,6 +79,28 @@ def find_key(data: Any, key: str) -> Any:
         if found is not None:
             return found
     return None
+
+
+def staging_config(env: dict | None = None) -> Path | None:
+    """The staging copy's configuration file (CARLEGID_CONFIG) when the environment is a staging copy's
+    (CARLEGID_STAGING=1, set by run_all.py for the trials that need the engine); None otherwise, never the live one."""
+    env = os.environ if env is None else env
+    config = str(env.get("CARLEGID_CONFIG") or "")
+    return Path(config) if config and env.get(STAGING_ENV) == "1" else None
+
+
+def staging_data_dir(env: dict | None = None) -> Path | None:
+    """paths.data_dir of the staging copy's configuration (None: not a staging copy, or unreadable)."""
+    import yaml
+
+    config = staging_config(env)
+    if config is None:
+        return None
+    try:
+        data = ((yaml.safe_load(config.read_text(encoding="utf-8")) or {}).get("paths") or {}).get("data_dir")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return Path(str(data)).expanduser() if data else None
 
 
 def git(folder: Path, *args: str) -> str:

@@ -25,8 +25,8 @@ with `--resume`, `--only TRIAL`, `--date` (the results folder).
 |---|---|---|---|
 | 1 | PC-5.1 own techniques | 25 min | `bench_pc51.py --rounds 1` (reduced: one round of two) |
 | 2 | PC-5.4 + PC-5.3 | 45 min | `trial_guided.py`: guided path, ~100-step QLoRA run, then its gate (reduced) |
-| 3 | PC-7.5 team vs single | 60 min | `trial_team.py`: 2 tasks x 3 arms + 1 resume probe, half budgets (reduced) |
-| 4 | PC-7 real project | 12 min | `trial_project.py`: `carlegid project new ... --run`, apply refused then accepted |
+| 3 | PC-7.5 team vs single | 65 min | `trial_team.py`: 2 tasks x 3 arms + 1 resume probe, half budgets (reduced) |
+| 4 | PC-7 + PC-8 A project | 25 min | `trial_project.py`: the owner's `project new ... --run`, then D, A + B, C |
 | 5 | PC-2.4 editor clients | 5 min | `trial_editor.py`: `editor_first_token.py`, JetBrains render before / after |
 | 6 | PC-2.4 editor live | 20 min | `editor_first_token_live.py`: cold vs pre-warm on the staging engine |
 | 7 | PC-3.2 batch | 15 min | `trial_batch.py`: `carlegid batch`, two prompts, a scratch repository |
@@ -38,13 +38,30 @@ with `--resume`, `--only TRIAL`, `--date` (the results folder).
 | 13 | Docker smoke (CPU) | 25 min | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing |
 | 14 | PC-8.5 localization (CPU) | 10 min | `localization_bench.py --suite micro`: no model, held-out tasks (reduced) |
 
-Trial 4 is the owner's command as written: `carlegid project new "add slugify(text) with a test" --folder <scratch
-repo> --budget-seconds 900 --run`. Trial 9 never tags or pushes: when v1 is missing it prints the tag command.
+Trial 3's team arm is the persistent project coordinator (a project with an explore, fix, test plan and the run's
+budget); its resume probe restarts the trials' staging engine, then resumes the same project. Every run's time to the
+first valid patch comes from checkpoints registered during the run (the working copy as it changes, the team's done
+tasks) and verified after it by the same hidden checks; the end-of-run time stays the upper bound.
+
+Trial 4 starts with the owner's command as written: `carlegid project new "add slugify(text) with a test" --folder
+<scratch repo> --budget-seconds 900 --run` (apply refused, then accepted). Then PC-8 part A on scratch `calc`
+repositories (add returns a - b, three tests that do not cover add, an uncommitted README.md and an untracked
+notes.txt): D, the perimeter with no model (`--tools "read_*"` gives "Tools allowed: none"; `--local-only` with a
+remote model name blocks the task, never replanned: the staging copy has a `trial-remote` endpoint on a loopback port
+where nothing listens); A, bug reproducer -> implementer -> tester with a commit and a branch switch in the folder
+meanwhile (every brief on the base commit, the checks verified red -> green, outcome reproduced and fixed, the patch
+applied, then stale after a hand edit); B inside A (the tester stopped mid-run runs again from the same base, the
+checks interrupted say checks missing); C, two tasks that clash on calc.py, then a rebase whose rerun has no token
+budget left (blocked, partial or failed, never verified). Each part has a slot of working time; one facts JSON with
+every assertion (pass / fail / not measured) and the seconds of each part. Trial 9 never tags or pushes: when v1 is
+missing it prints the tag command.
 
 Optional, only with `--only inf7-decode` (never in the default run): INF-7 + INF-8, the PyTorch worker's own decode
 loop and its INT4 GEMV on Qwen3-1.7B (`scripts/bench/inf7_decode_bench.py`, cap 15 min, about 6 min; needs
 `--base-model` and the training Python). With it the plan's maximum stays within the 5 hours: every trial, the
-optional one included, fits in them (owner 2026-12-10; `TOTAL_CAP_MIN` in `trial_plan.py`, checked by a test).
+optional one included, fits in them (owner 2026-12-10; `TOTAL_CAP_MIN` in `trial_plan.py`, checked by a test). Of
+those 5 hours, 15 minutes stay free for PC-8 part C's trial, added later: the caps, the optional one included, are at
+most 285 minutes (a test checks it too).
 
 The GPU trials (1-11) run one at a time; the CPU trials (12-14) run beside them from trial 3 on, never beside a trial
 that measures times. PC-2.3 runs model turns, so it is on the GPU lane. Trial 11 is last: its harness starts its own
@@ -68,4 +85,5 @@ cloud step.
   folder stays in `~/CarlEgid_staging/`, the scratch repositories in `~/CarlEgid_staging/trials_work/<date>/`.
 - **Never:** the source repositories, ports 8770-8779, a model download, a push.
 
-Tests (fakes only): `python -m pytest tests/tooling/test_trials_runner.py`.
+Tests (fakes only): `python -m pytest tests/tooling/test_trials_runner.py tests/tooling/test_trials_project.py
+tests/tooling/test_team_vs_single.py`.

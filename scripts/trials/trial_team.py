@@ -2,7 +2,13 @@
 Trial PC-7.5, reduced (scripts/trials/run_all.py): scripts/bench/team_vs_single.py on TASKS x its three arms plus ONE
 resume probe (RESUME_ARM), every task budget times BUDGET_SCALE, on the trials' staging engine. A thin wrapper: the
 plan, the runs, the summary and the rule are team_vs_single's own (plan, BenchRunner, execute, summarize, decide);
-only the selection and the live-chat guard around each run are added here.
+only the selection, the live-chat guard around each run and the staging copy's part are added here.
+
+The team arm is the persistent project coordinator (team_project_arm.py). Its resume probe is a restart of the
+trials' staging engine (StagingRestart: scripts/dev/staging.py stop, then start, on the same copy and data) followed
+by `run` on the same project; its candidate patches are read from the staging copy's data folder (read only). Every
+run's time to the first valid patch comes from checkpoints verified after it (team_checkpoints.py); the end-of-run
+time stays the upper bound.
 
 The guard is the coding bench's (live_chat_guard.py): before each run it waits while a chat runs on the live CarlEgid;
 a run a live chat overlapped had its staging turn stopped (yielded) and is run again, at most MAX_RERUNS times.
@@ -11,6 +17,8 @@ a run a live chat overlapped had its staging turn stopped (yielded) and is run a
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,6 +29,7 @@ TASKS = ("01_invoice_rounding", "03_inventory_reservations")
 RESUME_ARM = "team"
 BUDGET_SCALE = 0.5
 MAX_RERUNS = 2
+STAGING_TOOL = common.ROOT / "scripts" / "dev" / "staging.py"
 
 
 def reduced_plan(tvs, budget_of: dict | None = None) -> list:
@@ -47,16 +56,49 @@ class Guarded:
         return {**result, "passed": None, "skipped": "yielded to a live chat every time"}
 
 
+class StagingRestart:
+    """The trials' staging engine stopped and started again (the same copy, data and ports: scripts/dev/staging.py);
+    available only in a staging copy's environment (trial_common.staging_config)."""
+
+    def __init__(self, env: dict | None = None, run=subprocess.run, python: str = sys.executable):
+        config = common.staging_config(env)
+        self.stage = config.parents[1] if config is not None else None
+        self.run, self.python = run, python
+        self.restarts = 0
+
+    @property
+    def available(self) -> bool:
+        return self.stage is not None
+
+    def command(self, action: str) -> list[str]:
+        extra = ["--no-interface"] if action == "start" else []
+        return [self.python, str(STAGING_TOOL), action, *extra, "--root", str(self.stage.parent),
+                "--name", self.stage.name]
+
+    def __call__(self) -> None:
+        if self.stage is None:
+            raise RuntimeError("not a staging copy: no engine restart")
+        for action in ("stop", "start"):
+            done = self.run(self.command(action), capture_output=True, text=True, timeout=600, cwd=str(common.ROOT))
+            if done.returncode != 0:
+                raise RuntimeError(f"staging.py {action} exited {done.returncode}: {done.stdout[-300:]}")
+        self.restarts += 1
+
+
 def numbers_of(tvs, rows: list[dict]) -> dict:
     table = tvs.summarize(rows)
     decision = tvs.decide(table)
+    times = tvs.valid_times(rows)
     per_arm = {}
     for arm in tvs.ARMS:
         mine = [row for row in rows if row["arm"] == arm and not row["resume"]]
         resumed = [row for row in rows if row["arm"] == arm and row["resume"]]
         per_arm[arm] = {"passed": sum(1 for row in mine if row.get("passed")), "runs": len(mine),
                         "false_done": sum(1 for row in mine if row.get("false_done")),
-                        **({"resume_passed": bool(resumed[0].get("passed"))} if resumed else {})}
+                        "first_valid_s": (times.get(arm) or {}).get("first_valid_s"),
+                        "end_s": (times.get(arm) or {}).get("end_s"),
+                        **({"resume_passed": bool(resumed[0].get("passed")),
+                            "resume_restarted": bool(resumed[0].get("resumed"))} if resumed else {})}
     return {"arms": per_arm, "decision": decision}
 
 
@@ -76,7 +118,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     common.finish_on_sigterm()
     guard = bench_guard(args.engine)
-    runner = Guarded(tvs.BenchRunner(args.engine, args.model, args.work / "work", args.work / "runs"), guard)
+    restart = StagingRestart(dict(os.environ))
+    runner = Guarded(tvs.BenchRunner(args.engine, args.model, args.work / "work", args.work / "runs",
+                                     data_dir=common.staging_data_dir(), restart=restart if restart.available
+                                     else None), guard)
     rows: list[dict] = []
     try:
         rows = tvs.execute(runs, runner, args.out)
@@ -85,13 +130,16 @@ def main(argv: list[str] | None = None) -> int:
         if not rows and args.out.exists():                 # stopped at its cap: the rows written so far
             rows = [json.loads(line) for line in args.out.read_text(encoding="utf-8").splitlines() if line.strip()]
         numbers = {**numbers_of(tvs, rows), "runs_done": len(rows), "runs_planned": len(runs),
-                   "yielded_reruns": runner.yielded}
+                   "yielded_reruns": runner.yielded, "engine_restarts": restart.restarts}
         text = f"{len(rows)} of {len(runs)} runs; " + ", ".join(
-            f"{arm} {v['passed']}/{v['runs']} passed" for arm, v in numbers["arms"].items())
+            f"{arm} {v['passed']}/{v['runs']} passed, first valid {v['first_valid_s']} s (end {v['end_s']} s)"
+            for arm, v in numbers["arms"].items())
         table = tvs.summarize(rows)
         args.out.with_suffix(".md").write_text(
             f"# PC-7.5 reduced ({args.model})\n\n{tvs.render_summary(table, tvs.decide(table))}\n\n"
-            "Reduced: 2 tasks, one resume probe, half budgets. An indication, not a claim.\n", encoding="utf-8")
+            f"{tvs.render_valid_times(tvs.valid_times(rows))}\n\n"
+            "Reduced: 2 tasks, one resume probe (the team's project across a staging engine restart), half budgets. "
+            "An indication, not a claim.\n", encoding="utf-8")
         common.write_facts(args.facts, "passed" if len(rows) == len(runs) else "failed", numbers, text)
     print(text, flush=True)
     return 0

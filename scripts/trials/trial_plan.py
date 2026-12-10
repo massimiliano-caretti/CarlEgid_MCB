@@ -113,16 +113,27 @@ PLAN: tuple[Trial, ...] = (
                              c.base_model, "--work", str(c.work / "guided"), "--gate-prompts", "16"),
           reduced="a small generated dataset (200 rows), about 100 steps, the gate on 16 prompts instead of 24",
           pause="self", staging=True, needs=("base_model", "model", "staging")),
-    Trial("pc75-team", "PC-7.5", "team vs single agent", GPU, 60, 41,
-          "correct patches, false 'done', time to a valid patch, tokens per arm; one resume probe",
+    Trial("pc75-team", "PC-7.5", "team vs single agent (the team as a project)", GPU, 65, 44,
+          "correct patches, false 'done', time to the first valid patch (checkpoints verified after each run by the "
+          "same hidden checks; end of run = the upper bound), tokens per arm; one resume probe across an engine "
+          "restart",
           lambda c: _wrapper("trial_team.py", c, "pc75-team", "--engine", c.engine, "--model", c.model,
                              "--work", str(c.work / "team"), "--out", str(c.out / "pc75-team.rows.jsonl")),
-          reduced="2 tasks x 3 arms + 1 resume probe (team arm), every task budget halved",
+          reduced="2 tasks x 3 arms + 1 resume probe (the team arm: a staging engine restart, then resume), every "
+                  "task budget halved, at most 6 checkpoints a run",
           pause="self", staging=True, needs=("model", "staging"), opens_cpu_lane=True),
-    Trial("pc7-project", "PC-7", "a real project run by several agents", GPU, 12, 10,
-          "tasks done, evidence present, apply asked and refused, then accepted on the scratch repository only",
+    Trial("pc7-project", "PC-7 + PC-8 A", "a real project run by several agents, then PC-8 part A's scenarios",
+          GPU, 25, 20,
+          "PC-7: tasks done, evidence present, apply asked and refused, then accepted on the scratch repository only; "
+          "PC-8 A: one fixed base for every brief, checks verified with red -> green, an honest outcome, proofs "
+          "stale after a hand edit, an interrupted worker and interrupted checks, a failed rebase, the perimeter",
           lambda c: _wrapper("trial_project.py", c, "pc7-project", "--engine", c.engine, "--model", c.model,
                              "--work", str(c.work / "project"), "--budget-seconds", "900"),
+          reduced="each part within a slot of working time (D 1, PC-7 7, A with B 9 + 1.5 for its checks, C 5 min: "
+                  "the PC-7 part may be stopped before its 900 s budget); B inside A's project; "
+                  "C asserts the plain apply refusal on the conflict (after the failed rerun the checks may verify "
+                  "the earlier task's change alone); agent.project_patch_baseline stays off (the staging settings are "
+                  "set once, not per trial)",
           pause="self", staging=True, needs=("model", "staging")),
     Trial("pc24-editor-clients", "PC-2.4", "first-token latency added by the editor clients (fake engine)", GPU,
           5, 4, "overhead of VS Code, JetBrains (render debounce = before, throttle = after) and ACP per send",

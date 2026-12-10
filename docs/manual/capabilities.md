@@ -461,11 +461,13 @@ Phases of two runs, from the terminal: `python scripts/bench/phase_compare.py BA
 
 ### When the team pays off
 
-`python scripts/bench/team_vs_single.py --dry-run` prints the trial: one agent, a targeted delegation and the coding
-team on the same tasks of `bench/suite_v2`, at the same model, machine and budget, with a resume probe (stopped after
-two fifths of the budget, then "continue"). It measures correct patches, false "done", time to the first valid patch,
-tokens and successful resumes per kind of work. The default set runs in about 3.3 hours (at most 5.4);
-`--extended` doubles it. It is a trial the owner launches; nothing runs without it.
+`python scripts/bench/team_vs_single.py --dry-run` prints the trial: one agent, a targeted delegation and the team on
+the same tasks of `bench/suite_v2`, at the same model, machine and budget, with a resume probe (stopped after two
+fifths of the budget, then "continue"). The team is a project of the persistent coordinator (explore, fix, test, one
+shared budget); its resume probe restarts the engine (in the trials, the staging copy), then resumes the project. It
+measures correct patches, false "done", time to the first valid patch (candidates seen during the run, verified after
+it by the same hidden checks; the end of the run is the upper bound), tokens and successful resumes per kind of work.
+The default set runs in about 3.3 hours (at most 5.4); `--extended` doubles it. It is a trial the owner launches; nothing runs without it.
 
 The rule: automatic orchestration is enabled for a kind of work only where the team (or the delegation) solved at
 least 15% more of the runs than one agent, with no more false "done" and a first valid patch at most 1.5 times

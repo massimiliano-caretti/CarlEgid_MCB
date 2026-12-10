@@ -111,7 +111,7 @@ def runner_for(tmp_path, trials, clock=None, detector=None, checks=None, results
 def test_the_plan_keeps_the_owners_order_and_caps():
     gpu = [(t.item, t.id, t.cap_min) for t in plan.gpu_trials()]
     assert gpu == [("PC-5.1", "pc51-techniques", 25), ("PC-5.4 + PC-5.3", "pc54-guided-gate", 45),
-                   ("PC-7.5", "pc75-team", 60), ("PC-7", "pc7-project", 12),
+                   ("PC-7.5", "pc75-team", 65), ("PC-7 + PC-8 A", "pc7-project", 25),
                    ("PC-2.4", "pc24-editor-clients", 5), ("PC-2.4", "pc24-editor-live", 20),
                    ("PC-3.2", "pc32-batch", 15), ("PC-3.4", "sdk-scenario9", 5), ("PC-2.3", "pc23-action", 8),
                    ("PC-8.8", "pc8-review-seeded", 12), ("PC-8.17", "pc8-openhands-pilot", 35)]
@@ -132,6 +132,15 @@ def test_every_trial_with_the_optional_ones_fits_in_the_owners_five_hours():
     assert next(t for t in plan.PLAN if t.id == "pc75-team").opens_cpu_lane
     assert all(t.quiet for t in plan.PLAN if t.id in ("pc51-techniques", "pc24-editor-clients", "pc24-editor-live"))
     assert {name.split()[0] for name, _ in plan.PENDING_LATER} == {"PC-1.3", "PC-3.3", "PC-2.1.D"}
+
+
+def test_the_plan_keeps_fifteen_minutes_free_for_another_trial():
+    # 15 min of the 5 hours are reserved for PC-8 part C (a trial added later): every trial, the optional one
+    # included, stays at most 285 min of caps (300 - 15)
+    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= plan.TOTAL_CAP_MIN - 15 == 285
+    project = next(t for t in plan.PLAN if t.id == "pc7-project")
+    assert project.cap_min <= 25 and project.estimate_min <= 20 and project.reduced and project.pause == "self"
+    assert next(t for t in plan.PLAN if t.id == "pc75-team").cap_min <= 65
 
 
 def test_the_commands_name_existing_scripts_and_only_the_staging_engine(tmp_path):

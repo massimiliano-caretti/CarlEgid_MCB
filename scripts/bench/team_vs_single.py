@@ -10,7 +10,9 @@ Arms (the same prompt of each task, one note added by coding_bench_scenarios.py;
 docs/BENCH_OPENHANDS.md: same model, same GPU kept free, one attempt per run, the task's own time budget):
   single      "do the work yourself": no sub-agent, no team
   delegated   "hand it to a sub-agent and check its result" (delegate_task, the existing delegation scenario)
-  team        "run it as a team" (team_task: explorer, implementers in worktrees, tester, reviewer)
+  team        the persistent project coordinator (engine/agents/projects/, team_project_arm.py): the prompt is a
+              project's goal with a fixed team plan (explore, fix, test, each in its own worktree) and one shared
+              budget; its integrated patch is applied, then graded like the other arms
 Tasks: TASKS below, from bench/suite_v2 (one or two per kind of work), graded by the suite's hidden checks
 (scripts/bench/run_coding_bench.py run_suite_task: the same grading as every coding bench run). The arm order
 rotates task by task, so no arm always runs on a warm cache.
@@ -18,12 +20,17 @@ rotates task by task, so no arm always runs on a warm cache.
 Measures, per arm and per kind of work (category):
   correct patches       runs whose hidden checks passed
   false "done"          runs that claimed success and failed the checks (row false_done)
-  first valid patch     seconds to a patch that passes the checks: the run's wall time when it passed (an upper
-                        bound: the bench grades once, at the end), the median over the passed runs
+  first valid patch     seconds to the first patch that passes the checks: candidate checkpoints are registered during
+                        the run (the working copy each time it changes; the team's done tasks) and verified in order
+                        after it by the same hidden checks (team_checkpoints.py, row first_valid_s); none passing, the
+                        run's wall time when it passed, the upper bound it always is (row seconds; valid_times()
+                        shows both); the median over the runs with a valid patch
   tokens                prompt + output tokens of the run as the engine counts them (sub-agents included where the
-                        run record has them)
+                        run record has them; the team: every token of the project's roles)
   successful resumes    a resume probe per arm on RESUME_TASKS: the turn is stopped at RESUME_AT of its budget, then
-                        "continue" is sent in the same chat for the rest; a resume succeeds when the task then passes
+                        "continue" is sent in the same chat for the rest; the team's project instead goes through an
+                        engine restart at RESUME_AT (`restart`, the trials' staging copy; else a stop), then resumes.
+                        A resume succeeds when the task then passes
 
 The rule (decide(), written into docs/manual/capabilities.md "When the team pays off"): automatic orchestration is
 enabled for a kind of work only where the team (or the delegation) beats the single agent on THIS machine: at least
@@ -117,6 +124,14 @@ def estimate(runs: list[PlannedRun]) -> dict[str, float]:
     return {"runs": len(runs), "expected_s": round(expected), "max_s": round(longest)}
 
 
+def _resume_text(run: PlannedRun) -> str:
+    if not run.resume:
+        return ""
+    if run.arm == "team":
+        return f" (an engine restart at {RESUME_AT:.0%}, then resume)"
+    return f" (stopped at {RESUME_AT:.0%}, then continue)"
+
+
 def render_plan(runs: list[PlannedRun], model: str) -> str:
     times = estimate(runs)
     lines = [f"PC-7.5 team vs single: {times['runs']} runs, model {model}, arms {', '.join(ARMS)}",
@@ -124,8 +139,7 @@ def render_plan(runs: list[PlannedRun], model: str) -> str:
              f"(every run to its budget)"]
     for run in runs:
         lines.append(f"  {'resume ' if run.resume else ''}{run.arm:<9} {run.task:<26} {run.category:<14} "
-                     f"budget {run.budget_s:.0f} s" + (f" (stopped at {RESUME_AT:.0%}, then continue)"
-                                                       if run.resume else ""))
+                     f"budget {run.budget_s:.0f} s" + _resume_text(run))
     return "\n".join(lines)
 
 
@@ -135,6 +149,40 @@ def render_plan(runs: list[PlannedRun], model: str) -> str:
 
 def _median(values: list[float]) -> float | None:
     return round(statistics.median(values), 1) if values else None
+
+
+def first_valid_of(row: dict) -> float | None:
+    """The run's time to its first valid patch: its first checkpoint the hidden checks passed (first_valid_s), else
+    (a row without checkpoints) the end of a passed run; None without a valid patch."""
+    value = row["first_valid_s"] if "first_valid_s" in row else (row.get("seconds") if row.get("passed") else None)
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def valid_times(rows: list[dict]) -> dict[str, dict]:
+    """{arm: {"first_valid_s": median time to the first valid patch, "end_s": median end-of-run time of the passed
+    runs (the upper bound), "earlier": runs whose valid patch came before their end}} (resume probes left out)."""
+    found: dict[str, dict] = {}
+    for arm in ARMS:
+        mine = [row for row in rows if row.get("arm") == arm and not row.get("resume")]
+        if not mine:
+            continue
+        first = [value for value in map(first_valid_of, mine) if value is not None]
+        ends = [float(row["seconds"]) for row in mine if row.get("passed") and isinstance(row.get("seconds"),
+                                                                                          (int, float))]
+        earlier = 0
+        for row in mine:
+            first_s, end = first_valid_of(row), row.get("seconds")
+            earlier += int(first_s is not None and isinstance(end, (int, float)) and first_s < float(end))
+        found[arm] = {"first_valid_s": _median(first), "end_s": _median(ends), "earlier": earlier}
+    return found
+
+
+def render_valid_times(times: dict[str, dict]) -> str:
+    lines = ["| Arm | First valid patch (s, checkpoints) | End of run (s, upper bound) | Valid before the end |",
+             "|---|---|---|---|"]
+    lines += [f"| {arm} | {cell['first_valid_s'] or '-'} | {cell['end_s'] or '-'} | {cell['earlier']} |"
+              for arm, cell in times.items()]
+    return "\n".join(lines)
 
 
 def summarize(rows: list[dict]) -> dict[str, dict[str, dict]]:
@@ -151,8 +199,9 @@ def summarize(rows: list[dict]) -> dict[str, dict[str, dict]]:
             cell["runs"] += 1
             cell["correct"] += int(bool(row.get("passed")))
             cell["false_done"] += int(bool(row.get("false_done")))
-            if row.get("passed") and isinstance(row.get("seconds"), (int, float)):
-                cell["passed_s"].append(float(row["seconds"]))
+            found = first_valid_of(row)
+            if found is not None:
+                cell["passed_s"].append(found)
             tokens = (row.get("prompt_tokens") or 0) + (row.get("output_tokens") or 0)
             if tokens:
                 cell["tokens"].append(float(tokens))
@@ -204,16 +253,24 @@ def render_summary(table: dict[str, dict[str, dict]], decision: dict[str, str]) 
 # --------------------------------------------------------------------------- #
 
 Runner = Callable[[PlannedRun], dict]
+# Kept in a row when the runner gives them: the first valid patch (team_checkpoints) and the team's project
+EXTRA_FIELDS = ("first_valid_s", "first_valid_from", "checkpoints", "checkpoints_tried", "project", "outcome",
+                "resumed")
 
 
 class BenchRunner:
-    """Each run through the coding bench's own functions against a running engine (staging or live, GPU free)."""
+    """Each run through the coding bench's own functions against a running engine (staging or live, GPU free); the
+    team arm through the project coordinator (team_project_arm.py). data_dir: the engine's data folder (the team's
+    candidates are read from its Arena records; None = only the end of its runs is graded); restart: the engine
+    stopped and started again for the team's resume probe (None = the project is stopped instead)."""
 
-    def __init__(self, base: str, model: str, work_root: Path, artifacts: Path):
+    def __init__(self, base: str, model: str, work_root: Path, artifacts: Path, data_dir: Path | None = None,
+                 restart: Callable[[], None] | None = None):
         import httpx
 
         self.base, self.model, self.work_root, self.artifacts = base, model, work_root, artifacts
         self.client = httpx.Client(timeout=httpx.Timeout(30.0, read=None))
+        self.data_dir, self.restart = data_dir, restart
 
     def _task(self, task_id: str):
         from coding_bench_tasks import load_tasks
@@ -226,10 +283,34 @@ class BenchRunner:
         name = f"{run.arm}-{run.task}-{run.repeat}{'-resume' if run.resume else ''}"
         work_dir, artifacts = self.work_root / name, self.artifacts / name
         options = RunOptions(model=self.model, timeout_s=run.budget_s, scenario=SCENARIO[run.arm])
+        if run.arm == "team":
+            from team_project_arm import Http, ProjectArm
+            arm = ProjectArm(Http(self.client, self.base), self.model, self.data_dir, self.restart,
+                             resume_at=RESUME_AT)
+            return arm(task, work_dir, artifacts, options, run.budget_s, resume=run.resume)
         if run.resume:
             return self._resume(task, work_dir, artifacts, options, run)
+        return self._watched(task, work_dir, artifacts, options)
+
+    def _watched(self, task, work_dir: Path, artifacts: Path, options) -> dict:
+        """run_suite_task with the working copy watched for candidates, verified after the run (team_checkpoints)."""
+        import shutil
+
+        from coding_bench_grading import prepare_task
         from run_coding_bench import run_suite_task
-        return run_suite_task(self.client, self.base, task, work_dir, artifacts, options)
+        from team_checkpoints import Checkpoints, Watcher, first_valid, grade_files
+
+        pristine_dir = artifacts / "pristine"                  # a fresh copy: what the working copy starts as
+        shutil.rmtree(pristine_dir, ignore_errors=True)
+        pristine = prepare_task(task, pristine_dir, options)
+        shutil.rmtree(pristine_dir, ignore_errors=True)
+        checkpoints = Checkpoints()
+        with Watcher(work_dir, pristine, checkpoints):
+            row = run_suite_task(self.client, self.base, task, work_dir, artifacts, options)
+        found = first_valid(checkpoints, lambda candidate: grade_files(task, artifacts / "checkpoint",
+                                                                       candidate.files, options),
+                            row.get("seconds"), bool(row.get("passed")))
+        return {**row, **found}
 
     def _resume(self, task, work_dir: Path, artifacts: Path, options, run: PlannedRun) -> dict:
         """Stopped at RESUME_AT of the budget, then "continue" in the same chat for the rest; graded at the end."""
@@ -262,7 +343,8 @@ def execute(runs: list[PlannedRun], runner: Runner, output: Path) -> list[dict]:
         result = runner(run) or {}
         row = {"arm": run.arm, "task": run.task, "category": run.category, "repeat": run.repeat, "resume": run.resume,
                "budget_s": run.budget_s, **{key: result.get(key) for key in (
-                   "passed", "claimed_done", "false_done", "seconds", "prompt_tokens", "output_tokens")}}
+                   "passed", "claimed_done", "false_done", "seconds", "prompt_tokens", "output_tokens")},
+               **{key: result[key] for key in EXTRA_FIELDS if key in result}}
         rows.append(row)
         with output.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row) + "\n")
@@ -282,11 +364,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--budget-scale", type=float, default=1.0, help="multiplies every task's budget")
     parser.add_argument("--report", type=Path, help="summarise an existing results .jsonl; nothing runs")
     parser.add_argument("--allow-busy-gpu", action="store_true", help="run even if other GPU processes exist")
+    parser.add_argument("--data-dir", type=Path, help="the engine's data folder, read only: the team's candidate "
+                                                      "patches (default: only the end of its runs is graded)")
     args = parser.parse_args(argv)
     if args.report:
         rows = [json.loads(line) for line in args.report.read_text(encoding="utf-8").splitlines() if line.strip()]
         table = summarize(rows)
-        print(render_summary(table, decide(table)))
+        print(render_summary(table, decide(table)) + "\n\n" + render_valid_times(valid_times(rows)))
         return 0
     runs = plan(args.repeat, args.task, args.resume, scale=args.budget_scale, extended=args.extended)
     print(render_plan(runs, args.model))
@@ -299,10 +383,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     base = args.engine or engine_url()
     output = OUTPUT / f"{args.label}.jsonl"
-    rows = execute(runs, BenchRunner(base, args.model, OUTPUT / args.label / "work", OUTPUT / args.label / "runs"),
-                   output)
+    rows = execute(runs, BenchRunner(base, args.model, OUTPUT / args.label / "work", OUTPUT / args.label / "runs",
+                                     data_dir=args.data_dir), output)
     table = summarize(rows)
-    summary = render_summary(table, decide(table))
+    summary = render_summary(table, decide(table)) + "\n\n" + render_valid_times(valid_times(rows))
     output.with_suffix(".md").write_text(f"# PC-7.5 {args.label} ({args.model})\n\n{summary}\n", encoding="utf-8")
     print(summary)
     return 0
