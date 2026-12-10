@@ -28,6 +28,7 @@ from typing import Any
 
 from engine.coding.verification import environment_record as records
 from engine.core.i18n import msg
+from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,8 @@ async def rerun(record: dict, context: Any) -> dict[str, Any]:
     from engine.coding.verification.proof import tree_id
     from engine.coding.verification.run_counts import run_counts
 
-    settings = context.services.settings
+    view: SettingsView = context.services
+    settings = view.settings
     reasons = await asyncio.to_thread(availability, record, settings)
     if reasons:
         raise EnvironmentChanged(reasons)

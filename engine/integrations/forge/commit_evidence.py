@@ -20,6 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from engine.core.service_views import SettingsView
 from engine.integrations.forge import verified, workflow
 
 EXACT, BY_TIME, CHANGED, FAILED, UNKNOWN, NOT_RUN = "exact", "by_time", "changed", "failed", "unknown", "not_run"
@@ -61,7 +62,8 @@ def commit_files(repo: Path, base: str, commit: str) -> list[str]:
 def _record(context: Any, repo: Path) -> dict | None:
     try:
         from engine.coding.verification.environment_record import latest_for
-        return latest_for(context.services.settings.paths.data_dir, repo)
+        view: SettingsView = context.services
+        return latest_for(view.settings.paths.data_dir, repo)
     except Exception:
         return None
 

@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.core.ids import new_id
+from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -271,7 +272,8 @@ def build(card: dict, session: Any, context: Any, root: Path | str | None) -> di
     if not root or not green(card, proof) or not Path(root).is_dir():
         return None
     root = Path(root).resolve()
-    settings = context.services.settings
+    view: SettingsView = context.services
+    settings = view.settings
     sandbox = sandbox_facts(settings, context)
     record: dict[str, Any] = {
         "id": new_id(), "recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
