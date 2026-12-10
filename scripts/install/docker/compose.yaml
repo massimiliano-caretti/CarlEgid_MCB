@@ -1,5 +1,6 @@
 # =====================================================================
 #  CarlEgid with Docker: the engine, the web interface and Ollama (CPU; GPUs: add one of the files below).
+#  One command for a server: scripts/install/server_install.sh (picks the files, keeps its choices in .env here).
 #    docker compose -f scripts/install/docker/compose.yaml up -d --build              CPU
 #      ... -f scripts/install/docker/compose.nvidia.yaml                              NVIDIA (Container Toolkit)
 #      ... -f scripts/install/docker/compose.rocm.yaml                                AMD (ROCm; set RENDER_GID)
@@ -7,8 +8,10 @@
 #  Then open http://127.0.0.1:8781 on this computer.
 #  Host networking (Linux): CarlEgid listens on this computer's loopback as in a normal install, so it can tell the
 #  owner at this computer from a device of the network (it refuses the Internet either way); nothing is published
-#  on other addresses unless server.lan_access is switched on. Ollama already running on this computer: start only
-#  `engine interface` (the ollama service would find port 11434 taken).
+#  on other addresses unless server.lan_access is switched on. Ollama already running on this computer: add
+#  compose.host-ollama.yaml and start only `engine interface` (the ollama service would find port 11434 taken).
+#  The ports, LAN access and Ollama's address below go into the state volume's settings.local.yaml at the first
+#  start, later only when one of them changed (seed_settings.py); the rest of that file is the owner's.
 #  Volumes: carlegid-state (data, settings, logs), carlegid-models (/models, read-only: bind your models folder in
 #  compose.override.yaml), carlegid-llamacpp (/opt/llama.cpp: unpacked llama.cpp builds), ollama (Ollama's models).
 #  Nothing is downloaded at run time but what you pull yourself (ollama pull <model>).
@@ -30,6 +33,12 @@ x-carlegid: &carlegid
     - no-new-privileges:true
   cap_drop:
     - ALL
+  environment:
+    CARLEGID_ENGINE_PORT: ${CARLEGID_ENGINE_PORT:-8780}
+    CARLEGID_INTERFACE_PORT: ${CARLEGID_INTERFACE_PORT:-8781}
+    CARLEGID_ARTIFACTS_PORT: ${CARLEGID_ARTIFACTS_PORT:-8782}
+    CARLEGID_LAN_ACCESS: ${CARLEGID_LAN_ACCESS:-0}
+    CARLEGID_OLLAMA_URL: ${CARLEGID_OLLAMA_URL:-http://127.0.0.1:11434}
 
 services:
   engine:

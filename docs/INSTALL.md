@@ -40,7 +40,7 @@ one-step installer's plan).
 | Script (Windows) | `scripts\install\install_engine.ps1` | as above | `data\` of the folder |
 | Homebrew (macOS, Linux) | `brew install <tap>/carlegid` | a virtual environment, hash-locked | `~/Library/Application Support/CarlEgid` (Linux: `~/.local/share/carlegid`) |
 | winget (Windows) | `winget install CarlEgid.CarlEgid` | asked at the first `carlegid` run, hash-locked | `%LOCALAPPDATA%\CarlEgid` |
-| Docker (Linux) | `docker compose -f scripts/install/docker/compose.yaml up -d --build` | in the image, hash-locked | the `carlegid-state` volume |
+| Docker (Linux, server) | `scripts/install/server_install.sh` (or `docker compose -f scripts/install/docker/compose.yaml up -d --build`) | in the image, hash-locked | the `carlegid-state` volume |
 
 "Hash-locked": `requirements/engine.hashes.txt` with `pip --require-hashes`, so a downloaded package whose SHA-256
 differs from the one locked at release time is refused. Then open `carlegid open`, or http://127.0.0.1:8781.
@@ -68,6 +68,45 @@ run asks before it installs the Python packages into `%LOCALAPPDATA%\CarlEgid\ve
 `scripts/install/winget/*.yaml.in`, filled by the same release script (check them with
 `winget validate --manifest <folder>`).
 
+## Server install in one command
+
+On a Linux server with Docker and its compose plugin (2.24 or newer):
+
+```bash
+scripts/install/server_install.sh --dry-run     # the plan: nothing is changed
+scripts/install/server_install.sh               # install, or update after `git pull` (running it twice is fine)
+scripts/install/server_install.sh --status      # the containers and their health
+scripts/install/server_install.sh --stop        # stop them; the data stay
+```
+
+What it does:
+- **GPU or not.** With an NVIDIA GPU (`nvidia-smi` answers) and the NVIDIA Container Toolkit it adds
+  `compose.nvidia.yaml`; a GPU without the toolkit runs on the CPU and says so (install the toolkit, then run it again
+  with `--gpu auto`). `--gpu nvidia` or `--gpu none` decides by hand. AMD and Intel: the compose files of the next
+  section.
+- **Ollama.** When an Ollama already answers on `127.0.0.1:11434` it is used (`compose.host-ollama.yaml`: only
+  `engine` and `interface` start); otherwise the `ollama` service starts beside them. `--ollama-url URL` points at
+  another one. No model is downloaded: pull one yourself (the command is printed at the end).
+- **Ports.** 8780 (engine), 8781 (interface), 8782 (artifacts); `--engine-port`, `--interface-port`,
+  `--artifacts-port` change them. A port taken by another program stops the install before anything starts.
+- **Safe by default.** CarlEgid listens only on the server's own loopback. Open it from your computer through SSH:
+  `ssh -L 8781:127.0.0.1:8781 <user>@<server>`, then http://127.0.0.1:8781. The first account created from the
+  server (or through that tunnel) becomes the owner (administrator). `--lan` lets the other devices of the local
+  network in, over HTTPS, each with an account made with your invite code (Settings > Users and network); the Internet
+  is always refused. `--no-lan` closes it again.
+- **Its choices** are kept in `scripts/install/docker/.env` (never versioned): a flag changes one, the others stay.
+  The container's `settings.local.yaml` (in the state volume) gets them at the first start; later a start writes into
+  it only a choice that changed (a new port, `--lan`, `--no-lan`), line by line, so everything else in that file,
+  Settings' own changes included, stays yours.
+- **Data** live in the Docker volume `carlegid_carlegid-state` (chats, settings, logs). `--stop` and updates never
+  remove it; only `docker volume rm` would.
+- **Update:** `git pull`, then `scripts/install/server_install.sh`: the image is rebuilt, the containers are
+  recreated, the data stay. (Settings > Updates cannot change a container's program files: they belong to root.)
+
+Before the first real install on a new machine, `scripts/ci/docker_smoke.sh` checks the whole path on other ports
+(18780-18782) as its own Compose project, then removes it: 12-20 minutes the first time (the image build), 3-5 with
+the build cached. It is run by hand, never on GitHub.
+
 ## Docker
 
 ```bash
@@ -81,7 +120,7 @@ docker compose -f scripts/install/docker/compose.yaml exec ollama ollama pull qw
 ```
 
 - Three services from one image: `engine`, `interface`, and `ollama` beside them. Ollama already runs on this
-  computer: start only `engine interface`.
+  computer: add `-f scripts/install/docker/compose.host-ollama.yaml` and start only `engine interface`.
 - Host networking: CarlEgid sees this computer's loopback as in a normal install, so the owner at this computer
   keeps his powers and other devices still need an account. Docker Desktop (macOS, Windows) has no GPU for Linux
   containers on a Mac: use Homebrew there.

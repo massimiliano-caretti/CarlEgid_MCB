@@ -1,0 +1,7 @@
+# Ollama already runs on this computer (or elsewhere: CARLEGID_OLLAMA_URL): the engine stops depending on the ollama
+# service, so `up engine interface` neither pulls nor starts it. Needs Docker Compose 2.24 or newer (!reset).
+#   docker compose -f scripts/install/docker/compose.yaml -f scripts/install/docker/compose.host-ollama.yaml \
+#     up -d --build engine interface
+services:
+  engine:
+    depends_on: !reset {}

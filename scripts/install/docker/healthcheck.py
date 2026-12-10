@@ -1,8 +1,11 @@
 """
 Health check of CarlEgid's container (Dockerfile HEALTHCHECK, compose.yaml): exit 0 when the service answers.
 
-    python healthcheck.py engine       GET /api/version of the engine (HTTPS first, then HTTP; port CARLEGID_ENGINE_PORT)
-    python healthcheck.py interface    GET / of the web interface (port CARLEGID_INTERFACE_PORT)
+    python healthcheck.py engine       GET /api/version of the engine (HTTPS first, then HTTP)
+    python healthcheck.py interface    GET / of the web interface
+
+The port is the one the service listens on: server.<engine|interface>_port of the container's local settings
+(CARLEGID_LOCAL_CONFIG, written by seed_settings.py), else CARLEGID_<ENGINE|INTERFACE>_PORT, else 8780 / 8781.
 """
 
 import os
@@ -10,6 +13,19 @@ import ssl
 import sys
 import urllib.error
 import urllib.request
+
+
+def service_port(service: str) -> int:
+    default = {"engine": 8780, "interface": 8781}[service]
+    try:
+        import yaml
+        with open(os.environ.get("CARLEGID_LOCAL_CONFIG", ""), encoding="utf-8") as handle:
+            value = ((yaml.safe_load(handle) or {}).get("server") or {}).get(f"{service}_port")
+        if value:
+            return int(value)
+    except Exception:          # noqa: BLE001 - no file or an unreadable one: the environment's port
+        pass
+    return int(os.environ.get(f"CARLEGID_{service.upper()}_PORT") or default)
 
 
 def answers(port: int, path: str) -> bool:
@@ -29,9 +45,6 @@ def answers(port: int, path: str) -> bool:
 
 
 if __name__ == "__main__":
-    service = sys.argv[1] if len(sys.argv) > 1 else "engine"
-    if service == "interface":
-        ok = answers(int(os.environ.get("CARLEGID_INTERFACE_PORT", "8781")), "/")
-    else:
-        ok = answers(int(os.environ.get("CARLEGID_ENGINE_PORT", "8780")), "/api/version")
-    sys.exit(0 if ok else 1)
+    service = "interface" if sys.argv[1:2] == ["interface"] else "engine"
+    path = "/" if service == "interface" else "/api/version"
+    sys.exit(0 if answers(service_port(service), path) else 1)
