@@ -7,6 +7,26 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0660 - 2026-12-10
+- Projects run by several agents, completed:
+  - deleting an account also removes its projects (running tasks are stopped first);
+  - a project's combined patch is kept as long as the project exists;
+  - two tasks that touch the same files are put one after the other already in the plan; when a conflict still
+    happens, "Rebase and retry" runs the later task again on top of the earlier one (board, CLI, API);
+  - a review task goes through the reviewer role, bound to the version it checked, and CarlEgid still re-checks its
+    findings itself;
+  - the time budget counts working time only; the time spent waiting for the model is shown apart;
+  - every model call of a task is counted in its tokens;
+  - @patch-integrator alone combines the patches for real (restore point, checks, rollback), asked like any edit;
+  - a chat's own command or skill named "board" takes /board everywhere (browser, VS Code, terminal, editors);
+    the agents board is always at /agents-board.
+- One command for the remaining trials: `scripts/trials/run_all.py` (`--dry-run` shows the plan, about 2.3 hours,
+  at most 3.4, never more than 5). It pauses when you chat and resumes after, and writes a summary in
+  data/trials/<date>/SUMMARY.md. Nothing runs until you launch it.
+- Action: restart CarlEgid, reload the page, and in VS Code run "Developer: Reload Window".
+- Action: before the trials, install the Docker compose plugin (`sudo apt install docker-compose-v2`); without it
+  the Docker trial is skipped and the rest runs.
+
 ## G:001.0659 - 2026-12-10
 - Projects run by several agents: give CarlEgid a goal (Agents board > New project, or `carlegid project new`) and
   a coordinator splits it into tasks with dependencies, each given to a role with its files, tools, budget and the
