@@ -5,8 +5,11 @@
  *   proof.reproduction     PC-8.6: the bug's reproduction on the old and on the new code, or what blocked it
  *   proof.targeted_checks  PC-8.7: the checks on the callers and contracts the patch can break, per kind of change
  *   proof.tests_edited     PC-8.7: the existing tests the agent edited, and why in its own words
+ *   proof.frontend_qa      PC-8.14: a frontend change's user path in the browser before and after it: the steps'
+ *                          outcomes, console errors and the two screenshots
  *
- *   proofEvidenceRows(proof, { client })   rows for the Proof section ([] when the proof has none of them)
+ *   proofEvidenceRows(proof, { client })   rows for the Proof section ([] when the proof has none of them); the
+ *                                          client turns the screenshots' file records into addresses
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -29,6 +32,12 @@ const CHECK_LABELS = {
   behaviour: mark("Preserved behaviour"),
 };
 const CHECK_TONES = { passed: "ok", failed: "bad", warning: "warn", covered: "muted", not_run: "muted" };
+
+const PATH_SOURCES = {
+  declared: mark("declared in CarlEgid.md"),
+  derived: mark("taken from the change"),
+  frontend_qa: mark("proposed by Frontend QA"),
+};
 
 function outputDetails(title, text) {
   if (!text) return null;
@@ -100,12 +109,65 @@ function testsEditedRows(rows) {
   ]));
 }
 
+function screenshot(file, client) {
+  if (!file || !file.url || !client) return null;
+  const url = client.fileUrl(file);
+  const image = el("img.verification-screenshot",
+    { src: url, alt: t("Screenshot of the app"), title: t("Open the screenshot") });
+  image.addEventListener("click", () => window.open(url, "_blank", "noopener"));
+  return image;
+}
+
+function stepText(step) {
+  const detail = step.detail ? ` (${step.detail})` : "";
+  return `${step.ok ? "✓" : "✗"} ${step.action} ${step.target || ""} ${step.text || ""}${detail}`;
+}
+
+function sideDetails(title, side, client) {
+  if (!side) return null;
+  const steps = (side.steps || []).map((step) => el(`li.${step.ok ? "ok" : "bad"}`, { text: stepText(step) }));
+  const errors = [...(side.exceptions || []), ...(side.console_errors || [])];
+  const problem = side.not_run || side.failure;
+  return el("details.delivery-repo", {}, [
+    el("summary", { text: title }),
+    problem ? el("div.verification-row.muted", { text: problem }) : null,
+    steps.length ? el("ul.verification-list", {}, steps) : null,
+    errors.length
+      ? el("div.verification-row.warn", { text: `${t("Console errors")}: ${errors.slice(0, 6).join(" · ")}` })
+      : null,
+    screenshot(side.screenshot, client),
+  ]);
+}
+
+function frontendRows(qa, client) {
+  if (!qa) return [];
+  const notRun = el("div.verification-row.muted",
+    { text: t("Browser check not run: {reason}", { reason: qa.not_run || "?" }) });
+  if (qa.outcome === "not_run" && !qa.path) return [notRun];
+  const failed = ((qa.after || {}).steps || []).find((step) => !step.ok);
+  const detail = failed ? `${failed.action} ${failed.target || failed.text}: ${failed.detail}`
+    : (qa.after || {}).failure || "?";
+  const outcome = qa.outcome === "passed"
+    ? el("div.verification-row.ok", { text: t("The path works after the change") })
+    : qa.outcome === "failed"
+      ? el("div.verification-row.bad", { text: t("The path fails after the change: {detail}", { detail }) })
+      : notRun;
+  const source = PATH_SOURCES[qa.source] ? t(PATH_SOURCES[qa.source]) : qa.source || "";
+  return [
+    el("div.verification-row",
+      { text: t("User path in the browser ({source}): {path}", { source, path: qa.path || "" }) }),
+    outcome,
+    sideDetails(t("Before the change"), qa.before, client),
+    sideDetails(t("After the change"), qa.after, client),
+  ];
+}
+
 /**
  * @param {object|undefined} proof card.proof
- * @param {{client?: object}} _context
+ * @param {{client?: object}} context
  */
-export function proofEvidenceRows(proof, _context = {}) {
+export function proofEvidenceRows(proof, context = {}) {
   if (!proof) return [];
   return [...reproductionRows(proof.reproduction), ...targetedRows(proof.targeted_checks),
-    ...testsEditedRows(proof.tests_edited)];
+    ...testsEditedRows(proof.tests_edited), ...frontendRows(proof.frontend_qa, context.client)];
 }

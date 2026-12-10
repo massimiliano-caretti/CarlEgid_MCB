@@ -11,6 +11,8 @@ finish_coding_turn): each part writes one key of card["proof"], so the delivery 
                    (targeted_checks.py); the result of the end gate when the code did not change since, else run now
   tests_edited     PC-8.7, agent.tests_edited_notice (on, report only): the existing tests the agent edited and why
                    (tests_edited.py)
+  frontend_qa      PC-8.14, agent.frontend_qa (off): a frontend change's user path in the browser before and after,
+                   with the console errors and the screenshots (frontend_qa.py)
 
 end_gate() is called by the final verification's turn-end gate (loop_hooks.turn_end_gate) when nothing blocks: with
 agent.targeted_checks on it runs the targeted checks and, ONCE per turn, gives the agent their problems and the
@@ -96,10 +98,10 @@ async def attach(card: dict, session: Any, context: Any, loop: Any) -> None:
     proof = card.get("proof")
     if not isinstance(proof, dict):
         return
-    from engine.coding.verification import bug_reproduction
+    from engine.coding.verification import bug_reproduction, frontend_qa
 
     for name, part in (("reproduction", bug_reproduction.attach), ("targeted checks", _targeted),
-                       ("tests edited", _tests_edited)):
+                       ("tests edited", _tests_edited), ("frontend QA", frontend_qa.attach)):
         try:
             await part(proof, session, context, loop)
         except Exception as exc:                      # an extra: the card stays as it was

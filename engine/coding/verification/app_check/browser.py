@@ -45,11 +45,12 @@ class PageReport:
     title: str = ""
     error: str = ""                                               # navigation error (the page did not open)
     screenshot: Path | None = None
+    steps: list[dict] = field(default_factory=list)              # PC-8.14: the user path followed (user_path.py)
 
     def to_dict(self) -> dict:
         return {"url": self.url, "exceptions": self.exceptions[:MAX_ITEMS], "console_errors": self.console_errors[:MAX_ITEMS],
                 "failed_requests": self.failed_requests[:MAX_ITEMS], "blank": self.blank, "title": self.title,
-                "error": self.error}
+                "error": self.error, "steps": self.steps}
 
 
 def _origin(url: str) -> tuple[str, str, int]:
@@ -151,8 +152,10 @@ def _console_text(params: dict) -> str:
     return text[:400]
 
 
-async def inspect_page(url: str, screenshot: Path | None = None, timeout_s: float = PAGE_TIMEOUT_S) -> PageReport:
-    """Opens the URL in the headless browser and reports what went wrong while it rendered (no interaction)."""
+async def inspect_page(url: str, screenshot: Path | None = None, timeout_s: float = PAGE_TIMEOUT_S,
+                       steps: list[dict] | None = None) -> PageReport:
+    """Opens the URL in the headless browser and reports what went wrong while it rendered; with `steps`, a user
+    path is then followed (user_path.play) before the screenshot."""
     from engine.tools.web.headless_browser import browser_command, find_browser
 
     browser = find_browser()
@@ -244,6 +247,9 @@ async def inspect_page(url: str, screenshot: Path | None = None, timeout_s: floa
                 value = (probe.get("result") or {}).get("value") or {}
                 report.title = str(value.get("title") or "")[:200]
                 report.blank = int(value.get("text") or 0) == 0 and int(value.get("media") or 0) == 0
+                if steps:
+                    from engine.coding.verification.app_check.user_path import play
+                    report.steps = await play(cdp, session, steps, url)
             if screenshot is not None:
                 shot = await cdp.call("Page.captureScreenshot", {"format": "png"}, session, timeout=15)
                 if shot.get("data"):

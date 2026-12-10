@@ -12,9 +12,11 @@ Detection (detect_app), first match wins:
 
 The app gets a free port (PORT environment variable and the framework's own option), runs in the background
 (sandboxed by the launcher the agent passes), and is polled until its URL answers (bounded). The page is then
-RENDERED ONLY (no click, no typing) through the Chrome DevTools protocol of the headless browser
+RENDERED (no click, no typing unless a user path is given) through the Chrome DevTools protocol of the headless browser
 (engine/tools/web/headless_browser.py finds it): uncaught exceptions, console errors, failed same-origin requests
 (4xx/5xx or network errors), whether the page is blank, and a screenshot. The app is always stopped.
+With a user path (PC-8.14, user_path.py: open, click, type, press, expect...) the steps are followed after the
+render and before the screenshot, each with its outcome (PageReport.steps).
 
     result = await run_app_check(root, python=sys.executable, screenshot_path=Path("shot.png"), budget_s=90)
     result.findings()   # app_error (uncaught errors / blank page: blocking; did not start: not blocking), app_warning

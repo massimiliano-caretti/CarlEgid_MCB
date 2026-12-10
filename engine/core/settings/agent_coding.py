@@ -298,6 +298,11 @@ class CodingReviewSettings:
     # PC-8.7: the delivery lists the existing tests the agent edited, with the reason in its own words (tests_edited.py;
     # it only reports). False = not listed
     tests_edited_notice: bool = True
+    # PC-8.14: a frontend change is delivered with one user path followed in the headless browser on the old and on the
+    # new code: the steps' outcomes, console errors, screenshots before and after (engine/coding/verification/
+    # frontend_qa.py; the path declared in CarlEgid.md, derived from the change, or proposed by the Frontend QA role).
+    # The browser the app check finds; nothing downloaded. False = the app check as before
+    frontend_qa: bool = False
 
 
 # The switches a single turn may set for itself: the chat request's fields of the same names (the coding bench's

@@ -607,6 +607,11 @@ agent:
                                        # once, and it is asked once why it edited existing tests if it did not say
   tests_edited_notice: true            # the delivery lists the existing tests the agent edited and why, in its own
                                        # words ("no reason given" otherwise); it only reports
+  frontend_qa: false                   # a visual / frontend change: one user path (CarlEgid.md verification.app.qa_path,
+                                       # else taken from the change, else proposed by the Frontend QA role) followed in
+                                       # the headless browser on the old and the new code, with the steps' outcomes,
+                                       # console errors and screenshots before and after in the delivery report; uses
+                                       # the browser already installed, never downloads one
   review_max_seconds: 300              # independent reviewer of coding turns: skipped (with the reason) when its time
                                        # estimated from the measured tokens/s exceeds this
   review_min_budget_share: 0.25        # ... and when less than this share of the turn's time budget is left (the request's

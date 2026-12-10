@@ -105,6 +105,37 @@ sentence of its messages that names the file or the test), or "no reason given".
 agent that did not say why is asked once, at the end of the turn. Weakened tests are still caught by the test-integrity
 guard. Code: `engine/coding/verification/targeted_checks.py`, `contract_diff.py`, `tests_edited.py`.
 
+### A frontend change shown in the browser
+
+After a change of a web page, the app check already opens the app in a headless browser and reports uncaught
+errors, console errors and failed requests. With `agent.frontend_qa` (off by default) the delivery also shows the
+behaviour: one user path followed on the old code and on the new one.
+
+- **The path.** Declared in `CarlEgid.md`, when the project wants a fixed one:
+
+  ```yaml
+  ---
+  verification:
+    app:
+      qa_path:
+        - click: "#clear-cart"
+        - expect_text: "Cart is empty"
+  ---
+  ```
+
+  Otherwise it is taken from the change (the app is opened, a new button or link is clicked, the new ids and texts
+  must appear); when nothing can be taken from it (a style change), the Frontend QA role proposes the steps. Steps:
+  `open` a path, `click` / `type` / `expect` a CSS selector, `press` a key, `expect_text`, `wait`.
+- **Before and after.** The app of the code as it was (an isolated copy) and the app as it is now are each started in
+  the sandbox and the path is followed in the browser: each step with its outcome, the console and JavaScript errors,
+  and a screenshot. Under "Proof", the delivery report says whether the path works after the change (or at which step
+  it fails) and shows the two screenshots.
+
+It uses the Chrome or Chromium already installed (the one the app check uses); nothing is downloaded, and without a
+browser it says it was not run. The time comes from the turn's verification budget. Code:
+`engine/coding/verification/frontend_qa.py`, `app_check/user_path.py`; the role is
+`engine/agents/roles/builtin/frontend-qa.md`.
+
 ### From an issue to a pull request and back from CI
 
 With `gh` or `glab` logged in, a coding chat goes from an issue to a draft pull request and back from its CI:

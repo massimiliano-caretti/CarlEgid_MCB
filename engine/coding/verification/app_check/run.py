@@ -107,10 +107,12 @@ class AppCheckResult:
 async def run_app_check(root: Path, *, python: str = "", screenshot_path: Path | None = None, budget_s: float = 90.0,
                         launcher: Launcher | None = None, spec: AppSpec | None = None, url: str = "",
                         log_dir: Path | None = None,
-                        status: Callable[[str], Awaitable[None]] | None = None) -> AppCheckResult:
+                        status: Callable[[str], Awaitable[None]] | None = None,
+                        steps: list[dict] | None = None) -> AppCheckResult:
     """
     Starts the app (or only opens `url` when given), renders its page, stops it. Never raises for the app's own
-    problems: they are in the result. budget_s bounds the whole check.
+    problems: they are in the result. budget_s bounds the whole check. steps: a user path followed after the page
+    rendered (PC-8.14, user_path.py), each step's outcome in result.page.steps.
     """
     started = time.monotonic()
     result = AppCheckResult()
@@ -161,7 +163,8 @@ async def run_app_check(root: Path, *, python: str = "", screenshot_path: Path |
             await status(result.url)
         remaining = budget_s - (time.monotonic() - started)
         try:
-            result.page = await inspect_page(result.url, screenshot_path, min(PAGE_TIMEOUT_S, max(8.0, remaining)))
+            result.page = await inspect_page(result.url, screenshot_path, min(PAGE_TIMEOUT_S, max(8.0, remaining)),
+                                             steps=steps)
         except BrowserUnavailable as exc:
             result.not_run = str(exc)
             return result
