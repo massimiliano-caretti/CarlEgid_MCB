@@ -55,7 +55,9 @@ def test_a_failed_probe_is_not_cached_forever(tmp_path, monkeypatch):
         calls.append(args)
         raise OSError("disk busy")
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", failing)
+    from engine.core.platform import spawn
+
+    monkeypatch.setattr(spawn, "start", failing)
     assert asyncio.run(backend.probe())["ok"] is False
     assert asyncio.run(backend.probe())["ok"] is False
     assert len(calls) == 2                                                # asked again, not the cached failure

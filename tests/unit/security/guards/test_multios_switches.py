@@ -451,9 +451,14 @@ def test_open_path_per_os(monkeypatch, tmp_path):
     context = SimpleNamespace(code_root=tmp_path, workspace=tmp_path)
     seen = []
 
+    class Opener:
+        async def wait(self):
+            return 0
+
     async def fake_exec(*argv, **kwargs):
         seen.append(argv)
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+        return Opener()
+    monkeypatch.setattr(file_tools.spawn, "start", fake_exec)            # the opener starts off the loop (PERF1)
     monkeypatch.setattr(file_tools, "expand", lambda value: Path(value))
     tool = file_tools.OpenPathTool()
     asyncio.run(tool.run({"target": str(target)}, context))

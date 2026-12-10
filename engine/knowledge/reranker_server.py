@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from engine.core.platform import spawn
+
 logger = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"
@@ -175,8 +177,8 @@ async def _post_json(url: str, payload: dict, timeout_s: float) -> dict:
 
 
 async def _help_text(binary: str, env: dict | None) -> str:
-    process = await asyncio.create_subprocess_exec(binary, "--help", stdout=asyncio.subprocess.PIPE,
-                                                   stderr=asyncio.subprocess.STDOUT, env=env)
+    process = await spawn.start(binary, "--help", stdout=asyncio.subprocess.PIPE,
+                                stderr=asyncio.subprocess.STDOUT, env=env)
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout=HELP_TIMEOUT_S)
     except BaseException:

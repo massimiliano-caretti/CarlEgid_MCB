@@ -33,6 +33,7 @@ from engine.core.i18n import msg
 from engine.integrations.channels.base import ChannelAdapter, ChannelApiError, Inbound, InboundFile, PeerState
 from engine.integrations.channels.cards import OutgoingFile
 from engine.core.service_views import Channels
+from engine.core.platform import spawn
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner
@@ -63,8 +64,8 @@ class SignalCli:
     async def run(self, arguments: list[str], timeout_s: float, stdin: str | None = None) -> tuple[int, str, str]:
         source = asyncio.subprocess.DEVNULL if stdin is None else asyncio.subprocess.PIPE
         try:
-            process = await asyncio.create_subprocess_exec(self.binary, *arguments, stdin=source,
-                                                           stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            process = await spawn.start(self.binary, *arguments, stdin=source,
+                                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         except OSError as exc:
             raise ChannelApiError(f"signal-cli not started: {exc}") from None
         try:

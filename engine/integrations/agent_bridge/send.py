@@ -40,6 +40,7 @@ from typing import Any, Callable
 
 from engine.integrations.agent_bridge import chats as chat_store
 from engine.integrations.agent_bridge.transcripts import BRIDGE_MARK, Chat, lines_backward, one_line
+from engine.core.platform import spawn
 
 MODES = ("chat", "fork", "new")
 CLAUDE_READ_TOOLS = "Read,Grep,Glob"
@@ -256,7 +257,7 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
 async def run_program(argv: list[str], cwd: Path, prompt: str, env: dict[str, str], timeout_s: float,
                       events: Events) -> tuple[int | None, str, bool]:
     """(the exit code, the end of stderr, timed out): the prompt on stdin, the events fed as they come."""
-    process = await asyncio.create_subprocess_exec(
+    process = await spawn.start(
         *argv, cwd=str(cwd), env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE, start_new_session=True, limit=LINE_LIMIT)
     tail: collections.deque[bytes] = collections.deque()

@@ -32,6 +32,7 @@ from typing import Any, Callable
 
 from engine.core.i18n import msg
 from engine.llm.loaders.plan import OLLAMA
+from engine.core.platform import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +142,7 @@ class ConversionJobs:
             options["start_new_session"] = True
         if self.low_priority:
             command = low_priority_command(command)
-        return await asyncio.create_subprocess_exec(*command, **options)
+        return await spawn.start(*command, **options)
 
     # ------------------------------------------------------------------ the run
     async def _run(self, job: ConversionJob) -> None:

@@ -33,6 +33,7 @@ from engine.assistant.speech.text_to_speech import lexicon
 from engine.core.background_tasks import background
 from engine.llm.residency.memory_planner import query_gpu_memory
 from engine.tools.media.voices import HELPER, MIN_FREE_VRAM_FOR_GPU_MB, VOICE_PYTHON, has_consent, voice_name
+from engine.core.platform import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +143,7 @@ class ClonedVoiceSynthesizer:
         logger.info("Starting the saved-voice worker (%s, %s)", self.engine, device)
         from engine.core.temporary_scope import outside
         with outside():                                 # it serves every chat: never a temporary chat's folders
-            self._process = await asyncio.create_subprocess_exec(
+            self._process = await spawn.start(
                 str(self._python), str(self._helper), "--serve", device, *self._extra_args,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
             )

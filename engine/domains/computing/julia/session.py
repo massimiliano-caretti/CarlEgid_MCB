@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.core.platform.os_support import kill_tree
+from engine.core.platform import spawn
 
 KERNEL_SCRIPT = Path(__file__).resolve().parents[3] / "sandbox" / "helpers" / "julia_kernel.jl"
 MARKER = "@@CarlEgid@@"
@@ -89,7 +90,7 @@ class JuliaSessionManager:
         prefix = list(getattr(plan, "prefix", []) or []) if plan is not None else []
         base = plan.environment() if plan is not None and hasattr(plan, "environment") else dict(os.environ)
         tag = secrets.token_hex(16)
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(
             *prefix, *argv, str(KERNEL_SCRIPT), str(cwd),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
             cwd=cwd, start_new_session=True, limit=REPLY_LIMIT_BYTES, env={**base, **extra_env, REPLY_TAG_ENV: tag})

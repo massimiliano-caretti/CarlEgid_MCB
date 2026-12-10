@@ -20,6 +20,7 @@ import os
 import shutil
 
 from engine.core.platform.os_support import LINUX, MACOS, current_os
+from engine.core.platform import spawn
 
 XDOTOOL, YDOTOOL, PYAUTOGUI, NONE = "xdotool", "ydotool", "pyautogui", ""
 TYPE_DELAY_MS = 20
@@ -116,8 +117,8 @@ async def _run(*argv: str, timeout_s: float) -> tuple[int, str]:
     if argv[0] == XDOTOOL:
         return await desktop_tools.run_xdotool(*argv[1:], timeout_s=timeout_s)
     try:
-        process = await asyncio.create_subprocess_exec(*argv, stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT)
+        process = await spawn.start(*argv, stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.STDOUT)
     except FileNotFoundError:
         return 127, missing_text()
     try:

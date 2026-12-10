@@ -22,6 +22,7 @@ from engine.llm.activation_steering.backend.models import (
 from engine.llm.activation_steering.backend.registry import RegistryMixin
 from engine.llm.activation_steering.backend.worker_process import WorkerProcess, find_worker_python
 from engine.core.service_views import ModelAccess
+from engine.core.platform import spawn
 
 
 # ---------------------------------------------------------------------------
@@ -68,7 +69,7 @@ class SteeringBackend(RegistryMixin, LabMixin):
                 "No Python environment with torch and transformers was found: set steering.python in config/settings.yaml")}
         if refresh or python not in self._probe_cache:
             try:
-                process = await asyncio.create_subprocess_exec(
+                process = await spawn.start(
                     python, "-m", "engine.llm.activation_steering.worker", "--probe", cwd=str(PROJECT_ROOT),
                     env={**os.environ, "PYTHONPATH": str(PROJECT_ROOT)},
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)

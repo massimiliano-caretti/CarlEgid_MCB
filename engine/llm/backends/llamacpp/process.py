@@ -17,6 +17,7 @@ import httpx
 from engine.llm.backends.llamacpp.common import (BackendUnavailable, GpuOutOfMemory, LOAD_ERROR, ModelIncompatible,
                                                 logger)
 from engine.llm.backends.llamacpp.server_log import ServerMemory, parse as parse_memory
+from engine.core.platform import spawn
 
 
 BINARY_NAME = "llama-server"
@@ -174,8 +175,8 @@ def find_binary(configured: str = "", which: Callable[[str], str | None] = shuti
 
 async def _program_output(command: list[str], timeout_s: float) -> bytes:
     """stdout + stderr of a short command; asyncio.TimeoutError (after killing it) when it does not end in time."""
-    process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE,
-                                                   stderr=asyncio.subprocess.STDOUT)
+    process = await spawn.start(*command, stdout=asyncio.subprocess.PIPE,
+                                stderr=asyncio.subprocess.STDOUT)
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout=timeout_s)
     except BaseException:

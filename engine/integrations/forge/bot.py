@@ -37,6 +37,7 @@ from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
 from engine.core.platform import net_activity
 from engine.core.service_views import ForgeWork, SettingsView
+from engine.core.platform import spawn
 
 if TYPE_CHECKING:
     from engine.integrations.forge.base import ForgeClient
@@ -141,8 +142,8 @@ async def git(cwd: Path, *args: str) -> tuple[int, str]:
 
     env = await asyncio.to_thread(safe_git_env, cwd, None)
     env.update(GIT_TERMINAL_PROMPT="0")
-    process = await asyncio.create_subprocess_exec("git", *args, cwd=str(cwd), env=env, stdin=asyncio.subprocess.DEVNULL,
-                                                   stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    process = await spawn.start("git", *args, cwd=str(cwd), env=env, stdin=asyncio.subprocess.DEVNULL,
+                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     try:
         out, _ = await asyncio.wait_for(process.communicate(), GIT_TIMEOUT_S)
     except asyncio.TimeoutError:

@@ -28,6 +28,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from engine.core.i18n import localization_fields, msg
+from engine.core.platform import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -145,8 +146,8 @@ def _read_process_env(pid: int) -> dict[str, str] | None:
 
 async def _run(*command: str) -> str | None:
     try:
-        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.DEVNULL)
+        process = await spawn.start(*command, stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.DEVNULL)
     except OSError:
         return None
     try:

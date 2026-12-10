@@ -337,7 +337,7 @@ def test_import_gguf_stuck_create_is_killed(tmp_path, monkeypatch):
         return Stuck()
 
     monkeypatch.setattr(model_registry.shutil, "which", lambda name: "/usr/bin/ollama")
-    monkeypatch.setattr(model_registry.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(model_registry.spawn, "start", fake_exec)
     monkeypatch.setattr(model_registry, "import_timeout_s", lambda size: 0.05)
     monkeypatch.setattr(model_registry, "build_modelfile", lambda *args: "FROM x\n")
     with pytest.raises(RuntimeError, match="did not finish"):

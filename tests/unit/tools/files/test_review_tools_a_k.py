@@ -415,7 +415,7 @@ def test_desktop_missing_program_is_a_result_not_an_exception(monkeypatch):
     async def missing(*args, **kwargs):
         raise FileNotFoundError("xdotool")
 
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", missing)
+    monkeypatch.setattr(desktop_tools.spawn, "start", missing)          # every child off the loop (PERF1)
     code, output = asyncio.run(desktop_tools.run_xdotool("key", "Return"))
     assert code == 127 and "install" in output
     code, output = asyncio.run(desktop_backends._run("ydotool", "key", "28:1", timeout_s=1))

@@ -26,6 +26,7 @@ from engine.llm.backends.ollama_client import OllamaClient
 from engine.llm.catalogue import gguf_import
 from engine.llm.catalogue.gguf_import import build_modelfile
 from engine.llm.catalogue.ollama_template_copies import is_copy
+from engine.core.platform import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -313,7 +314,7 @@ class ModelRegistry:
         except OSError as exc:
             raise RuntimeError(msg("Import failed: {output}", output=f"cannot write the Modelfile: {exc}")) from exc
         try:
-            process = await asyncio.create_subprocess_exec(
+            process = await spawn.start(
                 ollama_cli, "create", name, "-f", str(modelfile),
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
             )

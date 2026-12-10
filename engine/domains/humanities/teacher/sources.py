@@ -26,6 +26,7 @@ from urllib.parse import quote
 import httpx
 from engine.core.platform import net_activity
 from engine.core.platform.processes import communicate
+from engine.core.platform import spawn
 
 SOURCES = ("wikipedia", "wikibooks", "wikiversity", "commons", "archive", "peertube", "openlibrary", "youtube")
 USER_AGENT = "CarlEgid/1.0 (local assistant; teacher agent; open educational material search)"
@@ -116,8 +117,8 @@ async def _openlibrary(client, query: str, limit: int) -> list[dict]:
 
 async def _yt_dlp(executable: str, arguments: list[str], timeout: float) -> str:
     with net_activity.using("yt-dlp"):                       # the WEB icon
-        process = await asyncio.create_subprocess_exec(executable, *arguments, stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.PIPE)
+        process = await spawn.start(executable, *arguments, stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.PIPE)
         try:
             out, err = await communicate(process, timeout=timeout)   # killed on the limit and on a Stop
         except asyncio.TimeoutError:

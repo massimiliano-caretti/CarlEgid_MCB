@@ -97,7 +97,7 @@ async def run_process(
     if shell and not is_windows():              # Popen(shell=True, executable=...): [shell, "-c", command]
         process = await spawn.start(command, shell=True, executable=resolve_shell().program, **common)
     elif shell:                                 # Windows: Git Bash / WSL bash / PowerShell, by explicit argv
-        process = await asyncio.create_subprocess_exec(*shell_argv(command), **common)
+        process = await spawn.start(*shell_argv(command), **common)
     else:
         process = await spawn.start(*command, **common)
     captured = CappedOutput()

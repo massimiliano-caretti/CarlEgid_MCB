@@ -12,6 +12,10 @@ on the loop as asyncio streams (bench/engine_micro spawn_child_thread / spawn_ch
             Windows (the Proactor loop does not read an ordinary pipe; no fork there) it is create_subprocess_exec.
             A start cancelled while the thread spawns the child kills that child as soon as it exists.
             `limit` (a stream's buffer, like asyncio's) is taken too.
+  start_shell()  the same for asyncio.create_subprocess_shell (Popen shell=True in the thread).
+
+Every engine child goes through here: tests/unit/core/platform/test_no_loop_fork.py fails on a new
+asyncio.create_subprocess_* call, or a subprocess.run / Popen made directly in an async function, outside it.
 
 THE EXIT, SEEN AT ONCE (PERF1, 1 December). wait() watches a pidfd of the child (Linux 5.3+): the loop wakes when it
 exits, like asyncio's own child watcher, instead of polling (2 ms, then doubling up to 50 ms: a command that ran 100 ms
@@ -206,4 +210,14 @@ async def start(program, *args, stdin=None, stdout=None, stderr=None, limit: int
     return Spawned(popen, *streams)
 
 
-__all__ = ["Spawned", "libuv_closes", "start"]
+async def start_shell(command: str, *, stdin=None, stdout=None, stderr=None, limit: int | None = None, **options):
+    """asyncio.create_subprocess_shell(command, ...), the child spawned in a worker thread: Popen(shell=True) runs
+    [/bin/sh or `executable`, "-c", command] as asyncio's does. On Windows asyncio's own shell start."""
+    if is_windows():
+        extra = {} if limit is None else {"limit": limit}
+        return await asyncio.create_subprocess_shell(command, stdin=stdin, stdout=stdout, stderr=stderr,
+                                                     **extra, **options)
+    return await start(command, shell=True, stdin=stdin, stdout=stdout, stderr=stderr, limit=limit, **options)
+
+
+__all__ = ["Spawned", "libuv_closes", "start", "start_shell"]

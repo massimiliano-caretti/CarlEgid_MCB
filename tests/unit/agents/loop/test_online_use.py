@@ -87,7 +87,7 @@ def test_yt_dlp_of_the_tutor_counts(monkeypatch):
 
     async def fake_communicate(process, timeout):
         return b"{}", b""
-    monkeypatch.setattr(sources.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(sources.spawn, "start", fake_exec)                  # off the loop (PERF1)
     monkeypatch.setattr(sources, "communicate", fake_communicate)
     assert asyncio.run(sources._yt_dlp("yt-dlp", ["--version"], 5)) == "{}"
     assert seen == [["yt-dlp"]] and na.snapshot()["active"] is False

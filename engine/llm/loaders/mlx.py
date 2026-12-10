@@ -31,6 +31,7 @@ from engine.core.i18n import msg
 from engine.core.service_views import ModelAccess
 from engine.llm.backends.openai_compatible.backend import OpenAICompatibleBackend
 from engine.llm.backends.openai_compatible.endpoints import Endpoint
+from engine.core.platform import spawn
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +114,8 @@ class MlxServer:
     async def _launch(self, command: list[str]):
         handle = open(self._log_file, "ab") if self._log_file else asyncio.subprocess.DEVNULL   # noqa: SIM115
         try:
-            return await asyncio.create_subprocess_exec(*command, stdout=handle, stderr=asyncio.subprocess.STDOUT,
-                                                        stdin=asyncio.subprocess.DEVNULL, start_new_session=True)
+            return await spawn.start(*command, stdout=handle, stderr=asyncio.subprocess.STDOUT,
+                                     stdin=asyncio.subprocess.DEVNULL, start_new_session=True)
         finally:
             if self._log_file:
                 handle.close()

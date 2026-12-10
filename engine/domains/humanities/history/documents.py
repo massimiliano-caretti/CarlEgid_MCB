@@ -21,6 +21,7 @@ from pathlib import Path
 
 from engine.domains.humanities.history.gedcom import GedcomError, parse_xml
 from engine.core.platform.processes import communicate
+from engine.core.platform import spawn
 
 KRAKEN_TIMEOUT_S = 600
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".jp2"}
@@ -95,8 +96,8 @@ async def tesseract_read(program: str, image: Path, languages: list[str]) -> str
 async def installed_languages(program: str) -> list[str]:
     """Every installed Tesseract language pack (not only the indexing's first ones)."""
     try:
-        process = await asyncio.create_subprocess_exec(program, "--list-langs", stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT)
+        process = await spawn.start(program, "--list-langs", stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.STDOUT)
         output, _ = await communicate(process, timeout=30)
     except (OSError, asyncio.TimeoutError):
         return []
@@ -108,7 +109,7 @@ async def kraken_read(program: str, image: Path, model: Path) -> str:
     """Kraken baseline segmentation + recognition with the user's model; the text of the page."""
     with tempfile.TemporaryDirectory(prefix="carlegid-kraken-") as folder:
         out = Path(folder) / "page.txt"
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(
             program, "-i", str(image), str(out), "segment", "-bl", "ocr", "-m", str(model),
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True)
         try:

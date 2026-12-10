@@ -123,3 +123,28 @@ def test_a_name_registered_twice_is_one_job_updated_never_a_second_heartbeat():
     assert [job["name"] for job in metrics] == ["Personality", "Presence"]
     assert metrics[0]["interval_s"] == 60 and metrics[0]["runs"] == 5
     assert sorted(calls) == ["first", "second"]              # the heartbeat ran once, with the newer action
+
+
+def test_the_jobs_due_at_the_first_tick_start_spread_and_a_due_one_stays_single_flight():
+    """PERF1: the run_soon jobs of the start-up start STARTUP_SPREAD_S apart (here 0.05 s), not all at once."""
+    async def main():
+        service = _service()
+        loop = asyncio.get_running_loop()
+        started: dict[str, float] = {}
+
+        def job(name):
+            async def action():
+                started.setdefault(name, loop.time())
+            return action
+
+        for name in ("A", "B", "C"):
+            service.add_system_job(name, 30, job(name), run_soon=True)
+        begun = loop.time()
+        await service._tick(spread_s=0.05)
+        await asyncio.sleep(0.01)                          # A (no wait) has run; B and C are waiting
+        await _due_again(service)                          # due again while B and C still wait: skipped, not doubled
+        await asyncio.sleep(0.2)
+        return {name: at - begun for name, at in started.items()}, [job["skipped"] for job in service.system_jobs()]
+    started, skipped = asyncio.run(main())
+    assert started["A"] < 0.04 <= started["B"] < started["C"] and started["C"] - started["B"] >= 0.04
+    assert skipped == [0, 1, 1] and ss.STARTUP_SPREAD_S > 0

@@ -174,8 +174,10 @@ async def background_startup(services: "EngineServices", app=None) -> None:
 
     async def italian_words() -> str:
         if getattr(services.settings.agent, "answer_words_check", False):   # PERF1: 120-160 ms on the first check
-            from engine.assistant.style.italian_words import available
-            await asyncio.to_thread(available)          # the dictionary read once, never on the loop
+            def read() -> None:
+                from engine.assistant.style.italian_words import available     # imported in the thread too
+                available()
+            await asyncio.to_thread(read)               # the dictionary read once, never on the loop
         return ""
 
     async def _routes(application) -> str:
@@ -197,8 +199,10 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         return ""
 
     async def turn_path() -> str:
-        from engine.app import turn_warm_up               # the first turn's modules, catalogs, agent manifests
-        await asyncio.to_thread(turn_warm_up.warm, services.settings)
+        def warm() -> None:
+            from engine.app import turn_warm_up           # the first turn's modules, catalogs, agent manifests
+            turn_warm_up.warm(services.settings)
+        await asyncio.to_thread(warm)                    # its import too: on the loop it stalled it (PERF1)
         return ""
 
     async def avatar_instance() -> str:
@@ -211,6 +215,13 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         if tts is not None and avatar_photo.visemes_on(services.settings):   # lips: the Piper copies made ahead
             await asyncio.to_thread(tts.prepare_aligned)   # only starts its own low-priority thread
         return ""
+
+    async def one_after_another(*steps) -> None:
+        """The CPU-bound warm-ups in their threads ONE AT A TIME (PERF1): run together, four threads holding the GIL
+        in turn stalled the loop (and the first requests) 20-300 ms at a time in the first seconds. The routes first:
+        the first request to a late route waits for them on the router's lock."""
+        for label, step in steps:
+            await _guarded(label, step())
 
     async def tool_embeddings() -> str:
         ready = await services.tool_selector.warm_up()
@@ -225,10 +236,8 @@ async def background_startup(services: "EngineServices", app=None) -> None:
         _guarded("MCP connectors", start_mcp(), readiness),
         _guarded("model list", read_models(), readiness),
         _guarded("tool embeddings", tool_embeddings(), readiness),
-        _guarded("Italian dictionary", italian_words()),
-        _guarded("agent triggers", agent_triggers()),
-        _guarded("turn path", turn_path()),
-        _guarded("API routes", _routes(app)),
+        one_after_another(("API routes", lambda: _routes(app)), ("turn path", turn_path),
+                          ("agent triggers", agent_triggers), ("Italian dictionary", italian_words)),
         _guarded("fine-tuning runs", resumable_runs(services)),     # interrupted runs offered once, never restarted
         _guarded("Avatar instance", avatar_instance()),
         _guarded("aligned Piper voices", aligned_voices()),

@@ -47,6 +47,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 TICK_SECONDS = 30
+# The system jobs due at the first tick (run_soon: backup, checkpoint, index upgrade, cleanups...) start this far apart,
+# not all at once on top of the start-up's own work and the first requests (PERF1: their database and file work on the
+# loop piled up into 100-300 ms stalls in the first seconds, measured 2026-12-10)
+STARTUP_SPREAD_S = 0.5
 AGENT_TASK_NOTE = (
     "[Scheduled task run automatically: the user is not present. Carry out the task and end with "
     "a short, clear report; actions that require permission will be denied.]\n\n"
@@ -135,16 +139,19 @@ class SchedulerService:
             await asyncio.wait(tasks, timeout=10)
 
     async def _loop(self) -> None:
+        spread_s = STARTUP_SPREAD_S                # the first tick only (the start-up)
         while True:
             try:
-                await self._tick()
+                await self._tick(spread_s)
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("Scheduler error")
+            spread_s = 0.0
             await asyncio.sleep(TICK_SECONDS)
 
-    async def _tick(self) -> None:
+    async def _tick(self, spread_s: float = 0.0) -> None:
+        """Starts what is due; with `spread_s` the system jobs due together start that many seconds apart."""
         if quiet.active():                         # a benchmark runs (B1): the due work waits, then runs as usual
             self._hold_for_quiet()
             return
@@ -152,14 +159,15 @@ class SchedulerService:
             if any(job.id == task["id"] for job in self.running.values()):
                 continue           # already running (e.g. a long task with a short interval)
             self._spawn(self._run_user_task(task), job_id=task["id"])
-        now = time.time()
+        now, delay_s = time.time(), 0.0
         for job in self._system_jobs:
             if now - job.last_run >= job.interval_s:
                 job.last_run = now
                 if job.task is not None and not job.task.done():
                     job.skipped += 1           # still running: this tick coalesces into the next run
                     continue
-                job.task = self._spawn(self._run_system_job(job), job_id=job.name)
+                job.task = self._spawn(self._run_system_job(job, delay_s), job_id=job.name)
+                delay_s += spread_s
 
     def _hold_for_quiet(self) -> None:
         """Counts what quiet benchmark mode held back this tick (a job counted once per tick it was due)."""
@@ -181,7 +189,9 @@ class SchedulerService:
     # Execution
     # ------------------------------------------------------------------ #
 
-    async def _run_system_job(self, job: SystemJob) -> None:
+    async def _run_system_job(self, job: SystemJob, delay_s: float = 0.0) -> None:
+        if delay_s > 0:
+            await asyncio.sleep(delay_s)           # spread over the start-up (STARTUP_SPREAD_S); single-flight already
         running = RunningJob(new_id(), job.name, "system", None, detail=self._job_detail(job))
         self.running[running.id] = running
         job.last_start, started = time.time(), time.monotonic()

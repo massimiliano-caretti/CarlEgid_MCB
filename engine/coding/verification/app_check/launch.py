@@ -17,6 +17,7 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
 from engine.coding.verification.app_check.common import ANSI, LOCAL_URL, logger
+from engine.core.platform import spawn
 
 
 def free_port() -> int:
@@ -69,8 +70,8 @@ async def terminate(process: asyncio.subprocess.Process) -> None:
         return
     try:
         if os.name == "nt":
-            killer = await asyncio.create_subprocess_exec("taskkill", "/F", "/T", "/PID", str(process.pid),
-                                                          stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            killer = await spawn.start("taskkill", "/F", "/T", "/PID", str(process.pid),
+                                       stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
             await killer.wait()
         else:
             os.killpg(process.pid, signal.SIGTERM)
@@ -105,7 +106,7 @@ async def launch_local(command: str, cwd: Path, env: dict[str, str], log_path: P
         if Path("/bin/bash").exists():
             options["executable"] = "/bin/bash"
     with log_path.open("wb") as handle:
-        process = await asyncio.create_subprocess_shell(
+        process = await spawn.start_shell(
             command, cwd=str(cwd), env={**(os.environ if base_env is None else base_env), **env}, stdout=handle, stderr=asyncio.subprocess.STDOUT,
             stdin=asyncio.subprocess.DEVNULL, **options)
     return RunningApp(process, log_path)

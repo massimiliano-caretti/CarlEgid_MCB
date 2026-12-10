@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Awaitable, Callable, Mapping
 
 from engine.core.platform.os_support import LINUX, current_os
+from engine.core.platform import spawn
 
 X11_IMPORT, X11_MAIM, SWAY, HYPRLAND, GNOME = "xdotool+import", "xdotool+maim", "sway+grim", "hyprland+grim", "gnome-screenshot"
 RUN_TIMEOUT_S = 15.0
@@ -79,8 +80,8 @@ async def run_program(argv: list[str]) -> tuple[int, str]:
     from engine.core.platform.processes import terminate_process_group
 
     try:
-        process = await asyncio.create_subprocess_exec(*argv, stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+        process = await spawn.start(*argv, stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.STDOUT, start_new_session=True)
     except OSError as exc:
         return 127, f"{argv[0]}: {exc}"
     try:

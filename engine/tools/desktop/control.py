@@ -26,6 +26,7 @@ from engine.tools.desktop import backends as desktop_backends
 from engine.tools.framework.base import PROJECT_FILES, PermissionPlan, Tool, ToolContext, ToolResult, path_note
 from engine.tools.framework.definition import ToolAnnotations
 from engine.core.service_views import MediaBackends
+from engine.core.platform import spawn
 
 
 XDOTOOL_TIMEOUT_S = 15.0                    # a click or a key combination; typing adds the per-character delay
@@ -35,7 +36,7 @@ TYPE_DELAY_MS = 20
 async def run_xdotool(*args: str, timeout_s: float = XDOTOOL_TIMEOUT_S) -> tuple[int, str]:
     """Runs xdotool with a timeout (a stuck X server or a hung xdotool never blocks the turn)."""
     try:
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(
             "xdotool", *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
         )
     except FileNotFoundError:

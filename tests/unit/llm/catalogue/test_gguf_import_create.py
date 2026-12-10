@@ -54,13 +54,13 @@ def setup(tmp_path, monkeypatch):
 
 def test_import_writes_the_modelfile_beside_the_gguf_and_removes_it(setup, monkeypatch):
     registry, client, bin_dir, main, mmproj = setup
-    real_exec = asyncio.create_subprocess_exec
+    real_exec = model_registry.spawn.start
 
     async def exec_then_listed(*args, **kwargs):
         client.names.append("vision_9b:local")              # Ollama has it once the create returns
         return await real_exec(*args, **kwargs)
 
-    monkeypatch.setattr(model_registry.asyncio, "create_subprocess_exec", exec_then_listed)
+    monkeypatch.setattr(model_registry.spawn, "start", exec_then_listed)
     info = asyncio.run(registry.import_gguf("vision_9b:local"))
 
     assert info.source == "ollama" and info.has_vision

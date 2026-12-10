@@ -27,6 +27,7 @@ from engine.core.i18n import localization_fields, msg
 from engine.core.platform.network import SHARED_ADDRESS_SPACE, vpn_interface_addresses
 from engine.core.platform.processes import communicate
 from engine.core.service_views import MemoryKnowledge
+from engine.core.platform import spawn
 
 Runner = Callable[[list[str]], Awaitable[tuple[int, str]]]
 TAILSCALE_DOWNLOAD = "https://tailscale.com/download"
@@ -35,8 +36,8 @@ TAILSCALE_DOWNLOAD = "https://tailscale.com/download"
 async def run_command(arguments: list[str], timeout_s: float = 8) -> tuple[int, str]:
     """A short read-only command (tailscale status...): (exit code, output); never raises."""
     try:
-        process = await asyncio.create_subprocess_exec(*arguments, stdin=asyncio.subprocess.DEVNULL,
-                                                       stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        process = await spawn.start(*arguments, stdin=asyncio.subprocess.DEVNULL,
+                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     except OSError:
         return 1, ""
     try:

@@ -288,7 +288,7 @@ class ShellSessionManager:
                     command, shell=True, executable=resolve_shell().program, cwd=str(cwd), stdout=handle,
                     stderr=asyncio.subprocess.STDOUT, stdin=asyncio.subprocess.DEVNULL, start_new_session=True, env=env)
             else:                               # Windows: Git Bash / WSL bash / PowerShell, by explicit argv
-                process = await asyncio.create_subprocess_exec(
+                process = await spawn.start(
                     *shell_argv(command), cwd=str(cwd), stdout=handle, stderr=asyncio.subprocess.STDOUT,
                     stdin=asyncio.subprocess.DEVNULL, env=env)
         finally:

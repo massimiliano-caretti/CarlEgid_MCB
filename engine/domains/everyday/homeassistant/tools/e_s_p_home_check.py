@@ -12,6 +12,7 @@ from engine.domains.framework.domain_tool import DomainTool
 from engine.domains.everyday.homeassistant.tools.common import GROUP
 from engine.core.platform.processes import communicate
 from engine.core.service_views import SettingsView
+from engine.core.platform import spawn
 
 
 class HAESPHomeCheckTool(DomainTool):
@@ -59,9 +60,9 @@ class HAESPHomeCheckTool(DomainTool):
             if refused:
                 return ToolResult.failure(esphome.refusal(path, sources, refused))
             environment = None                           # allowed: the program may fetch what it names
-        process = await asyncio.create_subprocess_exec(program, "config", str(path), cwd=str(path.parent),
-                                                       stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-                                                       env=environment)
+        process = await spawn.start(program, "config", str(path), cwd=str(path.parent),
+                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+                                    env=environment)
         try:
             output, _ = await communicate(process, timeout=300)   # killed and reaped on the limit and on a Stop
         except asyncio.TimeoutError:

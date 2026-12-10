@@ -21,6 +21,8 @@ from engine.tools.framework.base import (PATH_SCOPE_READ, Tool, ToolContext, Too
 from engine.tools.framework.path_repair import missing_path_hint, repair_read_path
 from engine.tools.files import document_read, visual_read
 from engine.core.service_views import ModelAccess, PermissionsSandbox, SettingsView
+from engine.core.platform import spawn
+from engine.core.background_tasks import background
 
 MAX_LISTED_ENTRIES = 200
 # Paths that may contain secrets: reading them always requires confirmation
@@ -593,7 +595,6 @@ class OpenPathTool(Tool):
             except OSError as exc:
                 return ToolResult.failure(f"cannot open {target}: {exc}")
             return ToolResult(f"Opened: {target}")
-        await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
-        )
+        opener = await spawn.start(*command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        background.spawn(opener.wait(), name="opener reaped")   # nobody waits for it: reaped, never a zombie
         return ToolResult(f"Opened: {target}")

@@ -40,6 +40,7 @@ from engine.domains.science.astronomy.tool_specs import (COMPUTE_SPECS, EXPORT_S
 from engine.domains.science.astronomy.main_tools import (  # noqa: F401  (re-exported: every old name stays here)
     RESULT_NOTE, AstroSkyTodayTool, _agent, _failure, _format, _require, compute)
 from engine.core.service_views import SettingsView
+from engine.core.platform import spawn
 
 
 class AstroComputeTool(DomainTool):
@@ -414,8 +415,8 @@ async def _run(command: list[str]) -> tuple[int, str]:
     from engine.core.platform.os_support import kill_tree
 
     try:
-        process = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+        process = await spawn.start(*command, stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.STDOUT, start_new_session=True)
     except OSError as exc:
         return 127, f"{Path(command[0]).name} could not start: {exc}"
     try:

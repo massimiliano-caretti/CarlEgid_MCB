@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from engine.core.platform import spawn
+
 CLI_TIMEOUT_S = 90
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 NO_PROMPT_ENV = {"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "GLAB_NO_PROMPT": "1", "NO_PROMPT": "1",
@@ -107,7 +109,7 @@ async def run_cli(command: list[str], cwd: Path, timeout_s: float = CLI_TIMEOUT_
     # gh/glab run git in the repository themselves: same neutralised repository config as CarlEgid's own git calls
     env = await asyncio.to_thread(safe_git_env, cwd, {**os.environ, **NO_PROMPT_ENV})
     try:
-        process = await asyncio.create_subprocess_exec(
+        process = await spawn.start(
             *command, cwd=str(cwd), env=env, stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True)
     except (FileNotFoundError, PermissionError) as exc:

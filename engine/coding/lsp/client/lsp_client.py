@@ -18,6 +18,7 @@ from engine.coding.lsp.servers import ServerSpec
 
 from engine.coding.lsp.client.documents import DocumentsMixin
 from engine.coding.lsp.client.transport import MAX_RESULTS, SHUTDOWN_TIMEOUT_S, STDERR_LINES, STREAM_LIMIT, TransportMixin
+from engine.core.platform import spawn
 
 
 class LspClient(TransportMixin, DocumentsMixin):
@@ -75,7 +76,7 @@ class LspClient(TransportMixin, DocumentsMixin):
         self.loop = asyncio.get_running_loop()
         env = {**os.environ, **(self.env or {})}
         try:
-            self.process = await asyncio.create_subprocess_exec(
+            self.process = await spawn.start(
                 *self.argv, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE, cwd=str(self.root), env=env, limit=STREAM_LIMIT,
                 start_new_session=os.name != "nt")
@@ -185,9 +186,12 @@ class LspClient(TransportMixin, DocumentsMixin):
             except (ProcessLookupError, PermissionError, OSError):
                 pass
         if self.process is not None and self.loop is not None and self.loop.is_closed():
-            # the transport of a closed loop: mark it closed now (its __del__ would otherwise touch the dead loop)
-            with contextlib.suppress(Exception):
-                self.process._transport.close()
+            # the transports of a closed loop: marked closed now (their __del__ would otherwise touch the dead loop);
+            # spawn.Spawned has one per pipe (an asyncio Process had one of its own)
+            process = self.process
+            for owner in (process, process.stdin, process.stdout, process.stderr):
+                with contextlib.suppress(Exception):
+                    owner._transport.close()
 
     # ------------------------------------------------------------------ requests
     async def definition(self, path: Path | str, line: int, column: int) -> list[Location]:

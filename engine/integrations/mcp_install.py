@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.core.i18n import msg
+from engine.core.platform import spawn
 
 INSTALL_TIMEOUT_S = 600.0
 NAME = re.compile(r"[^a-z0-9_-]+")
@@ -135,8 +136,8 @@ async def size_of(plan_: Plan, settings: Any) -> int | None:
 async def _run(arguments: list[str], cwd: Path) -> tuple[int, str]:
     from engine.core.platform.processes import communicate
 
-    process = await asyncio.create_subprocess_exec(*arguments, cwd=str(cwd), stdin=asyncio.subprocess.DEVNULL,
-                                                   stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    process = await spawn.start(*arguments, cwd=str(cwd), stdin=asyncio.subprocess.DEVNULL,
+                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     out, _ = await communicate(process, timeout=INSTALL_TIMEOUT_S)
     return process.returncode or 0, (out or b"").decode("utf-8", "replace")[-2000:]
 
