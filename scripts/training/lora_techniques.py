@@ -12,10 +12,10 @@ equal loss.
                       out of the head's GEMM on CUDA (the fused head already was exact there); the normaliser over the
                       WHOLE optimizer step (the shifted labelled targets of every micro-batch; lora_packing.py already
                       leaves out the first token of each later packed example) also for a model whose forward takes
-                      no loss keywords; the Trainer's rank scale under DDP (its own compute_loss multiplies the loss by
-                      the number of processes when the count is summed over them; the chunked loss skipped it, so a
-                      chunked DDP run trained with gradients 1/processes too small); a step with no target skipped
+                      no loss keywords; a step with no target skipped
                       instead of applied (AdamW would still move every weight by its moments and weight decay).
+                      Not a switch: the Trainer's rank scale under DDP (across_ranks, always on the chunked loss,
+                      owner 2026-12-10; before, a chunked DDP run trained with gradients 1/processes too small).
   step_report         rank 14 (7.3): a non-finite LOSS joins lora_finite.py's non-finite gradient check (the step
                       skipped and counted), carlegid_kernels' fallbacks are counted by kernel; both, with the steps
                       skipped, go to progress.json "techniques" and metrics/techniques.json.
@@ -154,9 +154,10 @@ class Techniques:
                 trainer._loss_shifts_labels = True
 
     def across_ranks(self, trainer: Any, loss: Any, items: Any) -> Any:
-        """precise_loss: the scale the Trainer's own compute_loss applies when the count is summed over processes."""
-        if "precise_loss" not in self.on or items is None or not getattr(trainer.args, "average_tokens_across_devices",
-                                                                             False):
+        """The scale the Trainer's own compute_loss applies when the count is summed over processes: always, on the
+        chunked loss (owner 2026-12-10: without it a DDP run's gradients were 1/processes too small; one process
+        is unchanged)."""
+        if items is None or not getattr(trainer.args, "average_tokens_across_devices", False):
             return loss
         processes = int(getattr(trainer.accelerator, "num_processes", 1) or 1)
         return loss * processes if processes > 1 else loss

@@ -2952,7 +2952,7 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
   # PC-5.1 own techniques (scripts/training/lora_techniques.py): each off until bench_pc51.py measures it faster or
   # leaner at an equal loss on Qwen3-1.7B
   training_compact_rows: false         # only the labelled rows through the head (PyTorch chunked loss)
-  training_precise_loss: false         # loss exact past the softmax cliff, whole-step normaliser, DDP rank scale
+  training_precise_loss: false         # loss exact past the softmax cliff, whole-step normaliser
   training_step_report: false          # a NaN / inf loss skips the step too; kernel fallbacks in the run's report
   training_recompute_measured: false   # more layers un-checkpointed from the room measured after step 2
   training_nonfinite_limit: 3          # skipped NaN / inf steps in a row that stop the run (3 = as before)

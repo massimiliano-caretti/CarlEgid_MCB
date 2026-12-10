@@ -150,7 +150,8 @@ def test_off_every_hook_passes_through():
     off = techniques.Techniques({"seq_len": 8}, torch=None)
     loss, flag, fake = object(), object(), FakeTrainer(processes=4)
     assert off.seen(loss) is loss and off.flag(flag) is flag and off.loss_finite() is True
-    assert off.across_ranks(fake, loss, 10) is loss and off.callbacks(object, None, None, [0], True) == []
+    assert off.across_ranks(FakeTrainer(processes=1), loss, 10) is loss
+    assert off.callbacks(object, None, None, [0], True) == []
     off.attach(fake, chunked=True)
     assert fake.model_accepts_loss_kwargs is False and fake._loss_shifts_labels is False
     assert off.empty_step(object(), 0, 1) is False and off.report() == {} and off.limit == 3
@@ -298,3 +299,12 @@ def test_a_diverging_run_stops_after_the_limit_set_by_the_owner(tmp_path, traini
                                                            "techniques": {"step_report": True, "nonfinite_limit": 2}})
     assert progress["exit"]["reason"].startswith("training diverged"), (progress, done.stderr[-2000:])
     assert progress["nonfinite_steps"] == 2 and progress["techniques"]["nonfinite_limit"] == 2
+
+
+def test_the_scale_across_processes_applies_with_every_switch_off():
+    """Owner 2026-12-10: the chunked loss of a DDP run gets the Trainer's scale on the default path too."""
+    off = techniques.Techniques({"seq_len": 8}, torch=None)
+    assert off.across_ranks(FakeTrainer(processes=4), 2.0, 10) == 8.0
+    assert off.across_ranks(FakeTrainer(processes=4), 2.0, None) == 2.0           # no summed count: as HF
+    assert off.across_ranks(FakeTrainer(processes=4, average=False), 2.0, 10) == 2.0
+    assert off.across_ranks(FakeTrainer(processes=1), 2.0, 10) == 2.0             # one process: unchanged

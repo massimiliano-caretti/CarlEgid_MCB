@@ -435,7 +435,7 @@ def worker(job_file: Path, resume: Path | None = None) -> int:      # pragma: no
             items = num_items_in_batch if self.model_accepts_loss_kwargs else None     # as the HF loss would
             with self.accelerator.autocast():
                 loss = causal_lm_loss(self.accelerator.unwrap_model(model), inputs, num_items_in_batch=items)
-            loss = techniques.across_ranks(self, loss, items)          # PC-5.1 precise_loss: the Trainer's rank scale
+            loss = techniques.across_ranks(self, loss, items)          # the Trainer's scale over the processes
             return (loss, {"loss": loss}) if return_outputs else loss
 
         def prediction_step(self, model, inputs, prediction_loss_only, ignore_keys=None):
