@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**206 settings are off by default**: 1 measured, not adopted, 58 not evaluated yet, 7 off by the owner's decision, 86 opt-in by design, 32 waiting for its A/B, 11 waiting for its GPU run, 11 waiting for its live check.
+**206 settings are off by default**: 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 87 opt-in by design, 32 waiting for its A/B, 11 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -145,7 +145,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `speech.stt_parakeet` | `off` | NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages) instead of faster-whisper for: off / fast / accurate / both; falls back to faster-whisper on any failure | waiting for its A/B | CPU only, 2026-12-08, 24 synthetic Italian clips (Piper paola / riccardo, Kokoro sara; 106 s): Parakeet WER 0.080, RTF 0.14, worker ready in 3.7 s; faster-whisper small WER 0.183, RTF 0.37; large-v3 WER 0.080, RTF 2.0 (a busier CPU then); most errors of all three are digits for spoken numbers | scripts/bench/stt_compare.py on the Italian set (CPU and GPU): Parakeet's WER no worse than faster-whisper large-v3 for accurate (no worse than small for fast) and its real-time factor lower; then the owner picks fast / accurate / both |
-| `speech.record_speakers` | `false` | record mode: "Speaker 1 / Speaker 2" in the transcript and "who said what" in the notes | not evaluated yet |  |  |
+| `speech.record_speakers` | `false` | record mode: "Speaker 1 / Speaker 2" in the transcript and "who said what" in the notes | opt-in by design | speaker labels in record mode: needs sherpa-onnx or pyannote installed by the deployer (never by CarlEgid); the media screens probe it where the package exists |  |
 
 ## interface
 
