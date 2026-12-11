@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0676 - 2026-12-11
+
+- Privacy: the examples, notes, evaluation cases and documents no longer hold anything from the owner's own life or
+  chats. Names, towns, trips, family and health details became invented ones (Alex, Bologna, Oxford), and the ids of
+  real chats are gone. The society agent no longer knows the local news sites and events of one town.
+- The README opens with a figure of how a coding delivery is judged: the three steps, the outcome ladder with the
+  evidence each level needs, and the same view in the browser, VS Code and the terminal. Its "What's new" keeps the
+  latest rows; the older ones are in docs/WHATS_NEW.md. The counts are of today.
+- Action: none. GitHub's history will be rewritten once more in the next version, to clean the old versions of the
+  same files too; CarlEgid follows it by itself.
+
 ## G:001.0675 - 2026-12-11
 
 - Updates: CarlEgid can now follow GitHub's history when it is rewritten with a different e-mail for the author. This
