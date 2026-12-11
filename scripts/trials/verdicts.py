@@ -1,0 +1,95 @@
+"""
+The verdict contract between the trials and scripts/trials/adopt.py (agent A's, 2026-12-11): every trial that judges
+switches leaves its verdicts in the run folder's switch_verdicts.jsonl, one JSON object a line:
+
+    {"switch": "<setting key>", "trial": "<trial id>", "verdict": "adopt" | "keep_off" | "not_measured",
+     "reason": "<plain words>", "evidence": "<relative path of the result file or a short figure>",
+     "value": "<the on value adopt sets: true, auto, caveat...>"}
+
+"value" is an extra field (the contract's five are always there): the value of the screen's on arm, so a switch whose
+"on" is not `true` (auto, caveat, note, both...) is switched to what was measured. The run folder's file is written by
+the runner (run_all.py: one writer, a lock for the two lanes and for a trial writing beside it): a trial's lines are
+replaced when it runs again (--rerun), so the file holds one line per switch and trial. A trial's own verdicts are
+first written beside its result as <trial>.verdicts.json (a list of the same objects); the runner moves them in, and
+writes not_measured for each covered switch of a trial that was skipped, stopped or wrote none.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import threading
+from pathlib import Path
+
+FILE = "switch_verdicts.jsonl"
+FIELDS = ("switch", "trial", "verdict", "reason", "evidence")
+VERDICTS = ("adopt", "keep_off", "not_measured")
+_LOCK = threading.Lock()
+
+
+def row(switch: str, trial: str, verdict: str, reason: str, evidence: str = "", value: str = "true") -> dict:
+    if verdict not in VERDICTS:
+        raise ValueError(f"verdict {verdict!r}: one of {VERDICTS}")
+    return {"switch": switch, "trial": trial, "verdict": verdict, "reason": " ".join(str(reason).split())[:600],
+            "evidence": str(evidence)[:300], "value": str(value)}
+
+
+def trial_file(out: Path, trial: str) -> Path:
+    return out / f"{trial}.verdicts.json"
+
+
+def write_trial(out: Path, trial: str, rows: list[dict]) -> Path:
+    """A trial wrapper's own verdicts, beside its result (the runner moves them into FILE)."""
+    path = trial_file(out, trial)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def read_trial(out: Path, trial: str) -> list[dict]:
+    try:
+        found = json.loads(trial_file(out, trial).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [item for item in found if isinstance(item, dict) and all(key in item for key in FIELDS)] \
+        if isinstance(found, list) else []
+
+
+def read(out: Path) -> list[dict]:
+    path = out / FILE
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(item, dict) and all(key in item for key in FIELDS):
+            rows.append(item)
+    return rows
+
+
+def replace_trial(out: Path, trial: str, rows: list[dict]) -> Path:
+    """FILE with the trial's earlier lines replaced by `rows` (a lock: the two lanes, a wrapper writing beside)."""
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / FILE
+    with _LOCK, (out / (FILE + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        kept = [item for item in read(out) if item.get("trial") != trial]
+        text = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in kept + rows)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+    return path
+
+
+def complete(trial: str, switches: tuple[str, ...], found: list[dict], why: str) -> list[dict]:
+    """Every covered switch has a line: the trial's own, else not_measured with why (skipped, stopped, none)."""
+    have = {item["switch"]: item for item in found if item.get("trial") == trial}
+    rows = [have[switch] if switch in have else row(switch, trial, "not_measured", why) for switch in switches]
+    return rows + [item for item in found if item["switch"] not in switches and item.get("trial") == trial]
+
+
+def counts(rows: list[dict]) -> dict[str, int]:
+    return {verdict: sum(1 for item in rows if item["verdict"] == verdict) for verdict in VERDICTS}
