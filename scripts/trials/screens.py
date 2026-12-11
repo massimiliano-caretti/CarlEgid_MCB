@@ -72,7 +72,7 @@ class Probe:
     language: str = "it"
     history: tuple[tuple[str, str], ...] = ()    # an earlier chat imported before the setup (screen_triggers.py)
     prime: str = ""                              # a synthetic trigger of screen_triggers.py (side_steps, backend,
-                                                 # race, boxes, record)
+                                                 # race, boxes, record, yarn)
 
     @property
     def key(self) -> str:

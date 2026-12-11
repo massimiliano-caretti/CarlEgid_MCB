@@ -8,6 +8,7 @@ server.light_lane; gpu-benches: llamacpp.speculation_per_turn) or are not a meas
 
 from __future__ import annotations
 
+import screen_triggers as triggers
 from screens import Check, NotTrialled, Probe, Screen
 
 MODEL = "qwen3.5:4b"
@@ -23,9 +24,19 @@ CONTROLS: tuple[Probe, ...] = ()            # no shared control: each screen nam
 
 # The llama.cpp backend behind a copy (screen_triggers.py): staging keeps it off ("backends" in its disabled features,
 # llamacpp.models empty); these copies keep it, serve qwen3.5:4b (Ollama's own file) with llama-server, two slots.
+# The YaRN screen's model: the Qwen3-1.7B folder written as a GGUF before the timed part (hf_to_gguf.py, run_all.py
+# --prepare; "{yarn_gguf}" is its path, filled in by trial_screens.py), served by llama-server as a local model; the
+# seeded chat's first turn (the OpenAI-compatible path) runs on it too.
+YARN_MODEL = "qwen3-yarn"
 LLAMA = ("features.disabled=[channels, automations, desktop, cameras, home, browser]", f"llamacpp.models=[{MODEL}]",
-         "llamacpp.parallel=2", "engines.selector=false")
+         "llamacpp.parallel=2", "engines.selector=false",
+         f"llamacpp.local_models={{{YARN_MODEL}: {{gguf: '{{yarn_gguf}}'}}}}",
+         f"integrations.openai_api.agent_model={YARN_MODEL}")
 SEA = "Scrivi tre frasi sul mare."
+# about 44,000 tokens, beyond Qwen3-1.7B's native 40,960: off, the window drops the start (the fact); on, YaRN x2
+LONG_CHAT = triggers.long_history(
+    "Segnati questo, è importante: il codice dell'armadietto è 4721 ed è nella stanza 12.",
+    "Segnato: armadietto 4721, stanza 12.", 44_000)
 LONG = "Scrivi un racconto di circa 600 parole su un faro in mezzo al mare."
 SHORT = "Quanto fa 7 per 8? Rispondi solo con il numero."
 
@@ -48,6 +59,13 @@ SCREENS: tuple[Screen, ...] = (
            controls=(Probe(SHORT, Check("present", r"\b56\b"), setup=(LONG,), prime="race"),),
            trigger=Check("metric", "lane"), note="a long turn on llama-server, a short question on another model "
                                                  "while it streams: its seconds; the trigger: the light lane's status"),
+    Screen("agent.yarn", "auto",
+           Probe("Qual è il codice dell'armadietto e in che stanza si trova?",
+                 Check("all", (Check("present", r"\b4721\b"), Check("present", r"\b12\b"))),
+                 setup=("Bene, continuiamo.",), history=LONG_CHAT, fields=(("model", YARN_MODEL),), prime="yarn"),
+           "e3", off_copy="e-llama", requires=LLAMA, family="yarn", trigger=Check("metric", "yarn"),
+           note="a seeded chat beyond the native context of a qwen3 GGUF made from the Qwen3-1.7B folder; the trigger: "
+                "the engine's context decision for it says yarn"),
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (
@@ -59,17 +77,6 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "that swaps under memory pressure; a short run on an idle machine cannot show it"),
     NotTrialled("engines.selector", "deployer", "a deployer's choice: it shows the per-model engine choice; Auto is "
                 "today's choice until a calibration is accepted, so there is no gain to measure"),
-    NotTrialled("agent.run_model_by_reliability", "cannot_trigger", "it changes a delegated run's model only when "
-                "two candidate models (the chat's, the loaded ones, today's choice) each have at least 10 measured "
-                "tool steps on this machine and the better one is not today's choice; on an 8 GB card one chat model "
-                "is loaded at a time, so a trigger needs about 20 tool turns on a second model and a delegation that "
-                "keeps both loaded: about 10 more GPU minutes than the 4-hour plan has, and the change shows only in "
-                "the engine's log (no event)"),
-    NotTrialled("llamacpp.self_calibration", "cannot_trigger", "its trigger is a natural llama-server start on an "
-                "idle CPU, and a copy can cause starts (the llama.cpp backend kept, the model switched off and on); "
-                "but its verdict is the search's end: up to 24 starts, 3 solo samples of each candidate, adopted only "
-                "when 5 % faster. Two restarts (what the plan's minutes allow) can only show a candidate tried, which "
-                "is not a gain or a loss; and on this GPU the 4B model runs fully on the card, where thread settings "
-                "barely matter. A real verdict needs its own run of about 20-30 minutes on a model split between "
-                "GPU and CPU"),
+    # agent.run_model_by_reliability and llamacpp.self_calibration: trials of their own at the end of the GPU lane,
+    # if time remains (trial_plan.IF_TIME)
 )

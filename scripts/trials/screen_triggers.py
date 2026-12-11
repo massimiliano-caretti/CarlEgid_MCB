@@ -8,6 +8,9 @@ cannot produce by itself is built by the trial, through the app's own paths, on 
               (over_window: the trigger)
   side_steps  after the setup turns, the side-step outcomes the engine itself wrote in the copy's data folder
               (side_steps.json, its own identity keys) are set to FAILS_TO_SKIP useless in a row (primed: the trigger)
+  yarn        before the seeded chat, the copy's other llama-server model switched off (its memory freed); after the
+              probe, the engine's context decision for the probe's model (GET /api/models/context): yarn = 1 when it
+              says "yarn" (the trigger); a GGUF that was not made makes the run missing
   backend     after the turn, which backend served it (GET /api/llamacpp: llamacpp_running, the trigger) and the GPU
               memory in use (nvidia-smi, read only: vram_mb)
   race        a long turn in chat A (the probe's model, on llama-server) and, while it streams, a short question in
@@ -60,6 +63,38 @@ def seed_history(runner, history: tuple[tuple[str, str], ...], first: str) -> st
     runner.client.request("POST", "/v1/chat/completions", {"model": "carlegid", "messages": messages,
                                                           "stream": False}, timeout=600)
     return conversation
+
+
+def long_history(fact: str, noted: str, tokens_wanted: int) -> tuple[tuple[str, str], ...]:
+    """A chat that starts with `fact` and goes on about everyday topics until about `tokens_wanted` tokens."""
+    topics = ("le piante grasse", "il pane fatto in casa", "i treni regionali", "le biciclette", "i giochi da tavolo",
+              "il caffè", "la raccolta differenziata", "le passeggiate", "i podcast di storia", "la pasta al forno",
+              "le stelle cadenti", "l'armadio", "le lampadine", "le gomme dell'auto", "le marmellate", "l'usato")
+    found: list[tuple[str, str]] = [("user", fact), ("assistant", noted)]
+    number = 0
+    while tokens(text for _, text in found) < tokens_wanted:
+        topic = topics[number % len(topics)]
+        found += [("user", f"Parte {number + 1}: dimmi qualche consiglio pratico su {topic}."),
+                  ("assistant", (f"Su {topic}: partire dalle cose semplici, provare un passo alla volta, annotare cosa "
+                                 "funziona, chiedere a chi ha più esperienza e tornare sull'argomento dopo qualche "
+                                 "giorno per vedere i risultati. ") * 4)]
+        number += 1
+    return tuple(found)
+
+
+def free_other_server(runner) -> None:
+    try:
+        runner.client.request("PUT", "/api/llamacpp/models", {"model": runner.model, "enabled": False})
+    except Exception:                                              # noqa: BLE001 - nothing to free then
+        pass
+
+
+def yarn_decided(runner, model: str) -> float:
+    try:
+        decisions = (runner.client.get("/api/models/context") or {}).get("decisions") or {}
+    except Exception:                                              # noqa: BLE001 - no decision read: not reached
+        return 0.0
+    return float(str((decisions.get(model) or {}).get("limit") or "") == "yarn")
 
 
 def over_window(history: tuple[tuple[str, str], ...], window: int | None) -> float | None:

@@ -51,10 +51,12 @@ def checks_of(check: sc.Check) -> list[sc.Check]:
 class ChatRunner:
     def __init__(self, client, model: str, work: Path, samples: Path, evict: Callable[[], None] | None = None,
                  sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
-                 run=subprocess.run, data_dir: Path | None = None, other_model: str = ""):
+                 run=subprocess.run, data_dir: Path | None = None, other_model: str = "",
+                 yarn_gguf: Path | None = None):
         self.client, self.model, self.work, self.samples = client, model, work, samples
         self.evict, self.sleep, self.clock, self.run = evict, sleep, clock, run
         self.data_dir, self.other_model = data_dir, other_model       # the copy's data folder (synthetic triggers)
+        self.yarn_gguf = yarn_gguf
         self.count = 0
 
     def _turn(self, conversation: str, message: str, fields: dict, attachments: list[str], learn: bool = False) -> dict:
@@ -105,6 +107,11 @@ class ChatRunner:
             self.client.post("/api/memory", {"name": name, "description": description, "content": content,
                                              "type": "user"})
         setup = probe.setup
+        if probe.prime == "yarn":
+            if self.yarn_gguf is None or not Path(self.yarn_gguf).is_file():
+                return {"missing": f"the Qwen3-1.7B GGUF was not made ({self.yarn_gguf}): run_all.py --prepare "
+                                   "writes it with scripts/trials/hf_to_gguf.py"}
+            triggers.free_other_server(self)
         if probe.history:                                # the first setup message ends the imported chat
             conversation = triggers.seed_history(self, probe.history, setup[0] if setup else "Ok.")
             setup = setup[1:]
@@ -140,6 +147,8 @@ class ChatRunner:
                 found["over_window"] = triggers.over_window(probe.history, found.get("window"))
             if probe.prime == "backend":
                 found.update(triggers.backend_facts(self, self.model))
+            if probe.prime == "yarn":
+                found["yarn"] = triggers.yarn_decided(self, dict(probe.fields).get("model", self.model))
             if learn:
                 self.sleep(MEMORY_WAIT_S)
                 found["memories"] = json.dumps(self.client.get("/api/memory") or [], ensure_ascii=False)

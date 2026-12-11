@@ -178,9 +178,35 @@ def extra_preconditions(module, ctx: plan.Ctx) -> dict[str, dict]:
 # The preparation (outside the 5 hours)
 # --------------------------------------------------------------------------- #
 
-def prepare(ctx: plan.Ctx, module, log=print, make_samples=None) -> dict[str, str]:
-    """{step: '' done | why not}: the samples (CPU, nothing downloaded), agent A's prepare step (its container images,
-    pulled), never a model (the preconditions say which is missing)."""
+def make_yarn_gguf(ctx: plan.Ctx, log=print, run=subprocess.run, find=None) -> str:
+    """'' when the Qwen3-1.7B GGUF is there (written now from --base-model, or before), else why not. Our own writer
+    (hf_to_gguf.py: no llama.cpp checkout here has convert_hf_to_gguf.py) with a Python that has the gguf package;
+    the Hugging Face folder is only read, nothing is downloaded or installed."""
+    out = ctx.yarn_gguf()
+    if out.is_file():
+        return ""
+    if not ctx.base_model or not (Path(ctx.base_model) / "config.json").is_file():
+        return "no Qwen3-1.7B Hugging Face folder (--base-model) to convert"
+    import hf_to_gguf
+    python = (find or hf_to_gguf.find_python)()
+    if not python:
+        return ("no Python here has gguf, safetensors, torch and numpy (checked this one, ~/miniforge3 and its "
+                "environments); nothing is installed")
+    log(f"writing {out} from {ctx.base_model} with {python} (a few minutes, CPU)")
+    try:
+        done = run([python, str(HERE / "hf_to_gguf.py"), "--model", ctx.base_model, "--out", str(out)],
+                   cwd=str(ROOT), capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"hf_to_gguf.py: {exc}"
+    if done.returncode != 0 or not out.is_file():
+        return f"hf_to_gguf.py exited {done.returncode}: {(done.stderr or done.stdout or '')[-300:]}"
+    return ""
+
+
+def prepare(ctx: plan.Ctx, module, log=print, make_samples=None, make_gguf=None) -> dict[str, str]:
+    """{step: '' done | why not}: the samples (CPU, nothing downloaded), the Qwen3-1.7B GGUF (written from
+    --base-model), agent A's prepare step (its container images, pulled), never a model (the preconditions say which
+    is missing)."""
     if make_samples is None:
         import screen_samples
         make_samples = screen_samples.make_all
@@ -193,6 +219,10 @@ def prepare(ctx: plan.Ctx, module, log=print, make_samples=None) -> dict[str, st
         found["samples"] = "" if not missing else f"{len(missing)} of {len(made)} not made"
     except Exception as exc:                                    # noqa: BLE001
         found["samples"] = f"{type(exc).__name__}: {exc}"
+    try:
+        found["yarn_gguf"] = (make_gguf or make_yarn_gguf)(ctx, log)
+    except Exception as exc:                                    # noqa: BLE001
+        found["yarn_gguf"] = f"{type(exc).__name__}: {exc}"
     function = getattr(module, "prepare", None) if module is not None else None
     if callable(function):
         try:

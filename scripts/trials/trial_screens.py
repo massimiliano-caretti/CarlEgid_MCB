@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="", help="default: the group's MODEL")
     parser.add_argument("--judge-model", default="qwen3.5:9b")
     parser.add_argument("--date", default=date.today().isoformat())
+    parser.add_argument("--yarn-gguf", type=Path, default=None, help="the qwen3 GGUF of the YaRN screen (engine)")
     parser.add_argument("--slot-min", type=float, default=0.0,
                         help="no copy or run starts after it (their screens: not_measured); the verdicts are still "
                              "written before the runner's cap")
@@ -65,7 +66,8 @@ def main(argv: list[str] | None = None) -> int:
     from supervise import gpu_busy_reason
 
     def make_copy(name: str, settings: list[str]):
-        return StagingCopy(f"trials-{args.date}-{args.group}-{name}"[:60], [*settings, f"ollama.default_model={model}"],
+        filled = [item.replace("{yarn_gguf}", str(args.yarn_gguf or "")) for item in settings]
+        return StagingCopy(f"trials-{args.date}-{args.group}-{name}"[:60], [*filled, f"ollama.default_model={model}"],
                            out / f"{args.trial}.staging.log")
 
     def make_runner(copy):
@@ -75,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
                                  module.TASK_TIMEOUT_S)
         other = getattr(module, "EVICTOR", args.judge_model)
         return sr.ChatRunner(common.client(copy.url), model, args.work, args.samples or args.work,
-                             evict=sr.evictor(other), data_dir=getattr(copy, "data_dir", None), other_model=other)
+                             evict=sr.evictor(other), data_dir=getattr(copy, "data_dir", None), other_model=other,
+                             yarn_gguf=args.yarn_gguf)
 
     def busy_wait() -> float:
         return common.wait_while_busy(gpu_busy_reason, lambda: None, lambda: None)

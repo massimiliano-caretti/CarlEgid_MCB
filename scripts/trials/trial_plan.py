@@ -45,6 +45,7 @@ DOCKER_INSTALL = "sudo apt install docker-compose-v2"
 OPENHANDS_IMAGE = "ghcr.io/openhands/agent-canvas:1.46.0"      # eval/plans/ca0-trials4.yaml frozen.openhands_image
 VISION_MODEL = "qwen3-vl:8b"
 GGUF = Path.home() / "00_MODELLI_LLM" / "qwen3.5-4b" / "qwen3.5-4b.llamacpp.gguf"
+YARN_GGUF_NAME = "qwen3-1.7b-q8_0.gguf"                        # --base-model written as a GGUF by --prepare
 TOTAL_CAP_MIN = 300                                           # the owner's 5 hours (the hard stop)
 GPU_CAP_MIN = 285                                             # every GPU trial to its cap, staging setup included
 GPU_EXPECTED_MIN = 245                                        # about 4 h (2026-12-11: + agent A's GPU trial and
@@ -91,6 +92,10 @@ class Ctx:
     def sample_dir(self) -> Path:
         return self.samples or self.work / "samples"
 
+    def yarn_gguf(self) -> Path:
+        """The Qwen3-1.7B folder as a GGUF (hf_to_gguf.py, the preparation): YaRN's screen, the self-calibration."""
+        return self.work / "yarn" / YARN_GGUF_NAME
+
 
 @dataclass(frozen=True)
 class Trial:
@@ -129,7 +134,7 @@ def group_switches(group: str) -> tuple[str, ...]:
     return tuple(s.switch for s in module.SCREENS) + tuple(n.switch for n in getattr(module, "NOT_TRIALLED", ()))
 
 
-SCREEN_SLOT_MIN = {"engine": 10, "chat": 22, "media": 9, "code": 22}  # no run starts after it (trial_screens.py)
+SCREEN_SLOT_MIN = {"engine": 13, "chat": 22, "media": 9, "code": 22}  # no run starts after it (trial_screens.py)
 
 
 def _screens(group: str, model: Callable[[Ctx], str]) -> Callable[[Ctx], list[str]]:
@@ -137,7 +142,8 @@ def _screens(group: str, model: Callable[[Ctx], str]) -> Callable[[Ctx], list[st
     return lambda c: _wrapper("trial_screens.py", c, trial, "--group", group, "--trial", trial, "--work",
                               str(c.work / trial), "--samples", str(c.sample_dir()), "--judge-facts",
                               str(c.facts("judge-validation")), "--model", model(c), "--judge-model", c.model,
-                              "--date", c.date, "--slot-min", str(SCREEN_SLOT_MIN[group]))
+                              "--date", c.date, "--slot-min", str(SCREEN_SLOT_MIN[group]),
+                              *(["--yarn-gguf", str(c.yarn_gguf())] if group == "engine" else []))
 
 
 SCREEN_RULE = ("each switch: probe (the case that should trigger it) and control (must not change), both arms; adopt "
@@ -158,7 +164,7 @@ PLAN: tuple[Trial, ...] = (
           needs=("model", "editor_model"), switches=("server.light_lane",),
           cannot_show="the tail (p99) and the other request classes; 3 runs give a rough p90"),
     Trial("screens-engine", "B-ENGINE", "engine switch screens (prompt size after a cold model, the latest note)",
-          GPU, 11, 10, SCREEN_RULE + "; the measure: prompt tokens, recall of an earlier fact as control",
+          GPU, 14, 13, SCREEN_RULE + "; the measure: prompt tokens, recall of an earlier fact as control",
           _screens("engine", lambda c: c.editor_model),
           reduced="one probe and one control per switch, one repetition", pause="self", quiet=True,
           own_staging=True, needs=("editor_model",), switches=group_switches("engine"),
@@ -444,6 +450,8 @@ def preconditions(ctx: Ctx, staging_root: Path, probes: dict | None = None) -> d
                                              "not_measured)"),
         "base_model": (bool(ctx.base_model) and (Path(ctx.base_model).expanduser() / "config.json").is_file(),
                        f"Qwen3-1.7B Hugging Face folder: {ctx.base_model or 'not given (--base-model)'}"),
+        "yarn_gguf": (ctx.yarn_gguf().is_file(), f"the Qwen3-1.7B GGUF {ctx.yarn_gguf()} (written by the "
+                                                 "preparation from --base-model: YaRN's screen, the self-calibration)"),
         "training_python": (_training_python_ok(ctx.training_python),
                             f"training Python with {', '.join(TRAINING_MODULES)}: {ctx.training_python or 'none'}"),
         "llama_gguf": (GGUF.is_file() and bool(_llama_server()),
@@ -471,6 +479,8 @@ SKIP_TEXT = {
     "model": "the coding model is not in Ollama (the runner never downloads a model)",
     "editor_model": "the small model (qwen3.5:4b) is not in Ollama (the runner never downloads a model)",
     "base_model": "no Qwen3-1.7B Hugging Face folder: pass --base-model DIR",
+    "yarn_gguf": "the Qwen3-1.7B GGUF was not made: run_all.py --prepare --base-model DIR writes it "
+                 "(scripts/trials/hf_to_gguf.py with a Python that has the gguf package; nothing is installed)",
     "training_python": "no training Python with torch, transformers, peft, bitsandbytes: pass --training-python",
     "docker_compose": f"docker-compose-v2 is missing: install it with `{DOCKER_INSTALL}`, then run again with --resume",
     "podman": "podman is not installed",
