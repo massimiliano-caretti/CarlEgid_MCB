@@ -70,6 +70,22 @@ def read(out: Path) -> list[dict]:
     return rows
 
 
+def read_all(out: Path) -> list[dict]:
+    """The run folder's file and every trial folder's (agent A's trials write <out>/<trial>/switch_verdicts.jsonl,
+    which adopt.py reads too): the contract's fields filled where a row leaves one out."""
+    rows = read(out)
+    for path in sorted(out.glob(f"*/**/{FILE}")):
+        trial = path.parent.relative_to(out).parts[0]
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(item, dict) and item.get("switch") and item.get("verdict") in VERDICTS:
+                rows.append({"trial": trial, "reason": "", "evidence": "", "value": "true", **item})
+    return rows
+
+
 def replace_trial(out: Path, trial: str, rows: list[dict]) -> Path:
     """FILE with the trial's earlier lines replaced by `rows` (a lock: the two lanes, a wrapper writing beside)."""
     out.mkdir(parents=True, exist_ok=True)

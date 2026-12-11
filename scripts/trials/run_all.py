@@ -7,7 +7,8 @@ All the trials left, in their fixed order (owner 2026-12-10/11), in ONE command,
         [--training-python PY] [--resume] [--rerun TRIAL] [--date YYYY-MM-DD]
 
 The plan, its caps, what each trial checks and the switches it judges: scripts/trials/trial_plan.py, plus agent A's
-CPU trials (scripts/trials/plan_cpu_extra.py, when present). `--dry-run` prints it all with the estimate, what is
+trials (scripts/trials/plan_cpu_extra.py, when present: its CPU trials, and its GPU trial on the shared staging
+engine, whose extra settings it gives). `--dry-run` prints it all with the estimate, what is
 skipped and why, what is pending for later and the preconditions. The owner launches it; an agent only runs --dry-run
 and the tests (tests/tooling/test_trials_runner.py, test_trials_screens.py, with fakes).
 
@@ -23,7 +24,8 @@ How it runs:
   - every trial writes data/trials/<date>/<trial>.json and .txt as it ends (with "reduced" where it was shortened),
     its log beside them, and one verdict line per switch it judges in switch_verdicts.jsonl (adopt / keep_off /
     not_measured: a skipped or stopped trial's switches are not_measured with why); at the end SUMMARY.md with the
-    switches in plain words, then scripts/trials/adopt.py <folder> --dry-run (what would be switched on);
+    switches in plain words, then scripts/trials/adopt.py <folder> (a dry run by default: what would be switched
+    on; only its --apply writes, and only the owner adds it); agent A's cleanup removes any container a trial left;
   - the trials that need an engine use staging copies (scripts/dev/staging.py, ports 8783-8785, an EMPTY data
     folder: the owner's chats and data are never read), stopped at the end; the shared locks, when given, are
     taken gpu.lock first, then staging.lock.
@@ -99,24 +101,59 @@ def build_parser() -> argparse.ArgumentParser:
 # Agent A's CPU trials (a guarded import: absent, the plan says so and goes on)
 # --------------------------------------------------------------------------- #
 
-def load_cpu_extra(import_module=importlib.import_module) -> tuple[tuple, object | None, str]:
-    """(its CPU trials, the module, a note for the plan). The module offers TRIALS (or PLAN / CPU_TRIALS, a tuple
-    or a function) of trial_plan.Trial with lane "cpu"; optional: prepare(ctx=, log=), preconditions(ctx) ->
-    {name: {"ok", "detail"}}, SKIP_TEXT, COLLECTORS, VERDICT_READERS."""
+def _offered(module, name: str) -> tuple:
+    found = getattr(module, name, ())
+    return tuple(found() if callable(found) else found)
+
+
+def load_cpu_extra(import_module=importlib.import_module) -> tuple[tuple, tuple, object | None, str]:
+    """(its CPU trials, its GPU trials, the module, a note for the plan). The module offers cpu_trials() and
+    gpu_trials() (trial_plan.Trial specs, each on its lane); and preconditions() -> {need: {"ok", "detail"}},
+    SKIP_TEXT, STAGING_SETS (the shared staging engine's extra settings), prepare(), cleanup(), estimate()."""
     try:
         module = import_module(CPU_EXTRA)
     except ImportError as exc:
-        return (), None, f"scripts/trials/{CPU_EXTRA}.py is not here ({exc}): agent A's CPU trials are not in this plan"
-    found = next((getattr(module, name) for name in ("TRIALS", "PLAN", "CPU_TRIALS") if hasattr(module, name)), ())
-    found = tuple(found() if callable(found) else found)
-    trials = tuple(item for item in found if getattr(item, "lane", plan.CPU) == plan.CPU)
-    plan.SKIP_TEXT.update(getattr(module, "SKIP_TEXT", {}) or {})
-    collect.COLLECTORS.update(getattr(module, "COLLECTORS", {}) or {})
-    collect.VERDICT_READERS.update(getattr(module, "VERDICT_READERS", {}) or {})
-    ignored = len(found) - len(trials)
-    note = f"{len(trials)} CPU trial(s) from {CPU_EXTRA}.py" + (f"; {ignored} not on the CPU lane ignored"
-                                                                  if ignored else "")
-    return trials, module, note
+        return (), (), None, (f"scripts/trials/{CPU_EXTRA}.py is not here ({exc}): agent A's trials are not in this "
+                              "plan")
+    offered = _offered(module, "cpu_trials") + _offered(module, "gpu_trials")
+    cpu = tuple(item for item in offered if item.lane == plan.CPU)
+    gpu = tuple(item for item in offered if item.lane == plan.GPU)
+    return cpu, gpu, module, f"{len(cpu)} CPU and {len(gpu)} GPU trial(s) from {CPU_EXTRA}.py"
+
+
+def with_extra(base: tuple, cpu: tuple, gpu: tuple) -> tuple:
+    """The plan with agent A's trials in it: its CPU trials at the end of the CPU lane; a GPU trial on the shared
+    staging engine right after the last one there (the shared copy is started once and stays contiguous), any other
+    GPU trial before the minimal loop (the last)."""
+    order = list(base)
+    for trial in gpu:
+        shared = [index for index, item in enumerate(order) if item.staging and not item.own_staging]
+        if trial.staging and not trial.own_staging and shared:
+            order.insert(shared[-1] + 1, trial)
+        else:
+            last = [index for index, item in enumerate(order) if item.lane == plan.GPU]
+            order.insert(last[-1] if last else len(order), trial)
+    return tuple(order) + tuple(cpu)
+
+
+def staging_sets(module) -> tuple[str, ...]:
+    """The shared staging engine's settings: the plan's and agent A's (its GPU trial runs on that engine)."""
+    return STAGING_SETS + tuple(getattr(module, "STAGING_SETS", ()) or ()) if module is not None else STAGING_SETS
+
+
+def cleanup_extra(module, log=print) -> list[str]:
+    """Agent A's cleanup (the containers labelled carlegid.trial=1 a trial left), at the end and on an abort."""
+    function = getattr(module, "cleanup", None) if module is not None else None
+    if not callable(function):
+        return []
+    try:
+        removed = list(function() or [])
+    except Exception as exc:                                    # noqa: BLE001 - the run's end is not stopped by it
+        log(f"{CPU_EXTRA}.cleanup failed: {exc}")
+        return []
+    if removed:
+        log(f"containers left by a trial, removed: {', '.join(removed)}")
+    return removed
 
 
 def _call(function, **offered):
@@ -159,9 +196,7 @@ def prepare(ctx: plan.Ctx, module, log=print, make_samples=None) -> dict[str, st
     function = getattr(module, "prepare", None) if module is not None else None
     if callable(function):
         try:
-            result = _call(function, ctx=ctx, log=log)
-            found[CPU_EXTRA] = "" if not result or result is True else (
-                "; ".join(f"{k}: {v}" for k, v in result.items() if v) if isinstance(result, dict) else str(result))
+            found[CPU_EXTRA] = _failures(_call(function, ctx=ctx, log=log))
         except Exception as exc:                                # noqa: BLE001
             found[CPU_EXTRA] = f"{type(exc).__name__}: {exc}"
     else:
@@ -169,6 +204,16 @@ def prepare(ctx: plan.Ctx, module, log=print, make_samples=None) -> dict[str, st
     for step, why in found.items():
         log(f"prepare {step}: {why or 'done'}")
     return found
+
+
+def _failures(result) -> str:
+    """'' when A's prepare step went well, else what failed: {image: {"error": ...}} or {image: "why"}."""
+    if not result or result is True:
+        return ""
+    if not isinstance(result, dict):
+        return str(result)
+    errors = {name: (value.get("error") if isinstance(value, dict) else value) for name, value in result.items()}
+    return "; ".join(f"{name}: {why}" for name, why in errors.items() if why)
 
 
 # --------------------------------------------------------------------------- #
@@ -199,13 +244,13 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
               f"measures times: about {times['cpu_window_min']} min; longer, that trial waits for it). Hard stop: "
               f"{cap_h:g} h of trial time (paused time, while you use the GPU, is not counted).",
               f"Switches judged: {len(judged)} by {sum(1 for t in trials if t.switches)} trials, one verdict line "
-              f"each in {vd.FILE}; at the end adopt.py --dry-run shows what would be switched on "
+              f"each in {vd.FILE}; at the end adopt.py (its default dry run) shows what would be switched on "
               f"({'present' if ADOPT.is_file() else 'not here yet: agent A writes it'}).",
               "", "Skipped, and why:"]
     lines += [f"  - {name}: {why}" for name, why in plan.SKIPPED_BY_OWNER]
     lines += [f"  - {trial.item} {trial.id}: {reason}" for trial in trials
               if (reason := plan.skip_reason(trial, checks, ctx))]
-    lines += ["", "Pending, later:"] + [f"  - {name}: {why}" for name, why in plan.PENDING_LATER]
+    lines += ["", "Pending, later:"] + ([f"  - {name}: {why}" for name, why in plan.PENDING_LATER] or ["  - none"])
     lines += ["", "Preconditions:"] + [f"  [{'ok' if row['ok'] else 'MISSING'}] {row['detail']}"
                                        for row in checks.values()]
     lines += ["", summary.NOT_CLAIMS]
@@ -249,8 +294,8 @@ def take_lock(path: str, log) -> object | None:
 class Staging:
     """The trials' shared staging copy (an empty data folder, its own ports), started once, stopped at the end."""
 
-    def __init__(self, ctx: plan.Ctx, name: str, log_path: Path, run=subprocess.run):
-        self.ctx, self.name, self.log_path, self.run = ctx, name, log_path, run
+    def __init__(self, ctx: plan.Ctx, name: str, log_path: Path, run=subprocess.run, sets: tuple = STAGING_SETS):
+        self.ctx, self.name, self.log_path, self.run, self.sets = ctx, name, log_path, run, tuple(sets)
         self.started = False
 
     def _tool(self, *args: str, timeout: float = 600) -> subprocess.CompletedProcess:
@@ -264,7 +309,7 @@ class Staging:
         """'' when it runs (ctx.engine and ctx.staging_env set), else why not."""
         empty = STAGING_ROOT / f"{self.name}-empty-data"
         empty.mkdir(parents=True, exist_ok=True)
-        sets = [part for item in STAGING_SETS + (f"ollama.default_model={self.ctx.model}",) for part in ("--set", item)]
+        sets = [part for item in self.sets + (f"ollama.default_model={self.ctx.model}",) for part in ("--set", item)]
         try:
             done = self._tool("start", "--no-interface", "--source-data", str(empty), *sets)
         except (OSError, subprocess.SubprocessError) as exc:
@@ -420,7 +465,7 @@ class Runner:
         rows = [self.rows.get(trial.id) or self._skip(trial, "not reached") for trial in self.trials]
         path = summary.write_summary(self.ctx.out, rows, plan.SKIPPED_BY_OWNER, plan.PENDING_LATER,
                                      self.budget.used(), self.budget.paused_s, self.budget_spent)
-        words = vd.plain_words(vd.read(self.ctx.out))
+        words = vd.plain_words(vd.read_all(self.ctx.out))
         with Path(path).open("a", encoding="utf-8") as handle:
             handle.write("\n## Switches\n\n" + "\n".join(f"- {line}" for line in words) + "\n")
         for line in words:
@@ -429,14 +474,14 @@ class Runner:
 
 
 def adopt_dry_run(out: Path, python: str, run=subprocess.run, log=print) -> int | None:
-    """The last step: adopt.py in dry-run on the run folder (what would be switched on), when agent A's script is
-    here; None when it is not."""
+    """The last step: adopt.py on the run folder, which is a dry run unless --apply is given (it has no --dry-run
+    flag): what would be switched on. None when agent A's script is not here."""
     if not ADOPT.is_file():
-        log(f"scripts/trials/adopt.py is not here yet (agent A's): when it is, `python scripts/trials/adopt.py {out} "
-            "--dry-run` shows what would be switched on")
+        log(f"scripts/trials/adopt.py is not here yet (agent A's): when it is, `python scripts/trials/adopt.py {out}` "
+            "shows what would be switched on")
         return None
-    log(f"\n$ adopt.py {out} --dry-run (nothing is changed)")
-    return run([python, str(ADOPT), str(out), "--dry-run"], cwd=str(ROOT)).returncode
+    log(f"\n$ adopt.py {out}   (a dry run: nothing is changed; the owner adds --apply)")
+    return run([python, str(ADOPT), str(out)], cwd=str(ROOT)).returncode
 
 
 def _interrupt(signum, frame):
@@ -455,8 +500,9 @@ def main(argv: list[str] | None = None) -> int:
                    base_model=str(Path(args.base_model).expanduser()) if args.base_model else "", model=args.model,
                    editor_model=args.editor_model, engine="(staging, 8783)" if args.dry_run else "", date=args.date,
                    samples=Path(args.samples).expanduser() if args.samples else None)
-    extra_trials, extra, extra_note = load_cpu_extra()
-    everything = plan.PLAN + plan.OPTIONAL + extra_trials
+    extra_cpu, extra_gpu, extra, extra_note = load_cpu_extra()
+    ctx.skip_text = dict(getattr(extra, "SKIP_TEXT", {}) or {})
+    everything = with_extra(plan.PLAN, extra_cpu, extra_gpu) + plan.OPTIONAL
     trials = [trial for trial in everything                  # an optional trial: only by --only
               if trial.id in args.only or (not args.only and trial not in plan.OPTIONAL)]
     if not args.dry_run and not args.prepare:
@@ -481,11 +527,13 @@ def main(argv: list[str] | None = None) -> int:
     budget = supervise.Budget(args.total_cap_h * 3600, spent_s=summary.spent_s(results))
     sup = supervise.Supervisor(budget)
     signal.signal(signal.SIGTERM, _interrupt)
-    runner = Runner(ctx, trials, checks, budget, sup, staging=Staging(ctx, f"trials-{args.date}",
-                                                                      out / "staging.log"),
-                    results=results, rerun=tuple(args.rerun))
+    runner = Runner(ctx, trials, checks, budget, sup, results=results, rerun=tuple(args.rerun),
+                    staging=Staging(ctx, f"trials-{args.date}", out / "staging.log", sets=staging_sets(extra)))
     started = time.monotonic()
-    rows = runner.run()
+    try:
+        rows = runner.run()
+    finally:
+        cleanup_extra(extra)                               # at the end, and on an abort (Ctrl+C, SIGTERM)
     for handle in reversed([lock for lock in locks if lock is not None]):
         handle.close()                                     # staging.lock first, then gpu.lock
     print(f"\nDone in {(time.monotonic() - started) / 60:.0f} min of wall time: {out / 'SUMMARY.md'}")
