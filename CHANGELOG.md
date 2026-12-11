@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0673 - 2026-12-11
+
+- Legal notices: recording and transcribing other people needs the consent the law asks for; generated code and
+  media can resemble existing works, so check rights before publishing; the age rule for children is stated as the
+  law has it; the AI mark paragraph no longer promises a log line for every unmarked file.
+- Action: none.
+
 ## G:001.0672 - 2026-12-11
 
 - The "AI-generated" mark now reaches every generated file without any extra package: FLAC, MP4, M4A, MOV and
