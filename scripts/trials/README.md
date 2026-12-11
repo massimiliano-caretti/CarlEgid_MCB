@@ -100,11 +100,14 @@ shows what would be switched on.
   `agent.project_patch_baseline`, `agent.agentless_require_named_test`, `router.network_uses_loaded_model`,
   `agent.run_model_may_evict`, `llamacpp.mlock`, `engines.selector`, `mlresearch.training_embedding_adopt`.
 
-**Image and video LoRA (open).** The training code (`image_flow.py`) loads FLUX.1 / SD3 / Wan 2.1 diffusers folders;
-this computer has Z-Image-Turbo, FLUX-3-Image-Klein and Wan2.2-TI2V-5B as ComfyUI single files (fp8 text encoders,
-GGUF transformers) and no `diffusers` in the training Python. Nothing is downloaded or converted, so
-`mlresearch.training_image_transformer` and `mlresearch.training_video` are not_measured in trial 18; adapting
-`image_flow.py` to these single files needs them loaded to be checked.
+**Image and video LoRA (trial gpu-media-lora).** The image worker now also trains bases kept as ComfyUI single
+files (`media_local.py`, `image_local.py`): Z-Image-Turbo with its transformer stored in fp8 and Wan2.2-TI2V-5B
+with its Q8_0 GGUF kept, the configurations read from the files' headers, the fp8 / NVFP4 text encoders
+dequantised on the CPU (nothing downloaded or converted on disk). `trial_media_lora.py` runs one capped tiny run
+per family (256 px, rank 4, 10-12 steps; cap 15 min) and judges `mlresearch.training_image_transformer` and
+`mlresearch.training_video` by its rule: the run exits, writes the adapter, the examples' loss falls and the
+card keeps 256 MB free. FLUX-3-Image-Klein is refused by name (diffusers 0.43 cannot load its VAE from a single
+file and has no LoRA recipe for the distilled checkpoint).
 
 ## Rules it keeps
 
