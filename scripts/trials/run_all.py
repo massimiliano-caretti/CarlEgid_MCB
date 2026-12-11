@@ -195,8 +195,9 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
     lines += ["", f"Total: the GPU lane about {times['expected_min']} min ({times['expected_min'] / 60:.1f} h) "
               f"expected, {times['max_min']} min ({times['max_min'] / 60:.2f} h) at most (every GPU trial to its "
               f"cap, staging setup {plan.STAGING_SETUP_MIN} min included); the CPU lane {times['cpu_expected_min']} "
-              f"min expected, {times['cpu_max_min']} min at most, beside it. Hard stop: {cap_h:g} h of trial time "
-              "(paused time, while you use the GPU, is not counted).",
+              f"min expected, {times['cpu_max_min']} min at most, beside it (its window before the next trial that "
+              f"measures times: about {times['cpu_window_min']} min; longer, that trial waits for it). Hard stop: "
+              f"{cap_h:g} h of trial time (paused time, while you use the GPU, is not counted).",
               f"Switches judged: {len(judged)} by {sum(1 for t in trials if t.switches)} trials, one verdict line "
               f"each in {vd.FILE}; at the end adopt.py --dry-run shows what would be switched on "
               f"({'present' if ADOPT.is_file() else 'not here yet: agent A writes it'}).",

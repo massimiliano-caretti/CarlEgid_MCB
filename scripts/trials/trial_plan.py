@@ -354,10 +354,17 @@ def estimate(plan: tuple[Trial, ...] = PLAN) -> dict:
     gpu = [t for t in plan if t.lane == GPU]
     cpu = [t for t in plan if t.lane == CPU]
     setup = STAGING_SETUP_MIN if any(t.staging for t in plan) else 0
+    opens = next((index for index, t in enumerate(gpu) if t.opens_cpu_lane), len(gpu))
+    beside = []                                 # the GPU trials the CPU lane runs beside, up to the next quiet one
+    for trial in gpu[opens:]:
+        if trial.quiet and beside:
+            break
+        beside.append(trial)
     return {"expected_min": round(sum(t.estimate_min for t in gpu) + setup / 3),
             "max_min": round(sum(t.cap_min for t in gpu) + setup),
             "cpu_expected_min": round(sum(t.estimate_min for t in cpu)),
-            "cpu_max_min": round(sum(t.cap_min for t in cpu))}
+            "cpu_max_min": round(sum(t.cap_min for t in cpu)),
+            "cpu_window_min": round(sum(t.estimate_min for t in beside))}
 
 
 def coverage(plan: tuple[Trial, ...] = PLAN) -> dict[str, str]:

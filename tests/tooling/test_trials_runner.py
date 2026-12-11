@@ -134,6 +134,7 @@ def test_every_trial_fits_in_the_owners_five_hours_with_margin():
     times = plan.estimate(plan.PLAN)
     assert times["max_min"] < plan.GPU_CAP_MIN <= 285 and times["expected_min"] <= plan.GPU_EXPECTED_MIN <= 240
     assert times["cpu_max_min"] <= times["max_min"]                                   # the CPU lane runs beside
+    assert times["cpu_expected_min"] <= times["cpu_window_min"]       # it ends before the next trial measuring times
     assert all(t.estimate_min <= t.cap_min for t in plan.PLAN)
     reduced = {t.id for t in plan.PLAN if t.reduced}
     assert {"pc51-techniques", "pc54-guided-gate", "pc75-team", "pc7-project", "pc8-openhands", "minimal-loop",
