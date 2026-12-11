@@ -1,7 +1,7 @@
 """
 What really happened to a shell line: the failure inside a pipeline and the failure only the output tells.
 
-Live 2026-10-23 (chat 00000000, #9760): `pip install git+... --quiet 2>&1 | tail -5` printed "ERROR: Could not install
+Live 2026-10-23 (#9760): `pip install git+... --quiet 2>&1 | tail -5` printed "ERROR: Could not install
 packages due to an OSError", the exit code was tail's 0, and the tool result said ok.
 
   guarded(command)     the line with `set -o pipefail` in front. Plain pipefail is wrong for a third of the pipelines of

@@ -2,7 +2,7 @@
 The "Society & Culture" domain agent: current news and today's society, culture, sport and everyday life.
 
 Offered to delegate_task only in the turns that need it (scripts/dev/DOMAIN_AGENT_GUIDE.md): the names of the user's
-newspapers, press reviews, strikes, fact-checking, scams, the local Bologna events... An unrelated turn is
+newspapers, press reviews, strikes, fact-checking, scams, the local events... An unrelated turn is
 byte-identical to a CarlEgid without it. Its tools are in engine/domains/humanities/society/tools.py (the logic in engine/domains/humanities/society);
 the latest headlines stay in the main loop as a keyword-only tool (news_headlines).
 """

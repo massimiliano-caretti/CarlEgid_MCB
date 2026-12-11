@@ -25,12 +25,12 @@ from engine.domains.humanities.society.topics import fold
 
 # Domains of well-known Italian outlets and institutions (lookalike detection); the user's sources are added at run time
 KNOWN_DOMAINS = (
-    "ilfattoquotidiano.it", "bolognaindiretta.it", "editorialedomani.it", "fanpage.it", "corriere.it", "repubblica.it",
+    "ilfattoquotidiano.it", "editorialedomani.it", "fanpage.it", "corriere.it", "repubblica.it",
     "gazzetta.it", "rollingstone.it", "ansa.it", "ilsole24ore.com", "lastampa.it", "ilpost.it", "rainews.it",
     "tgcom24.mediaset.it", "skytg24.it", "iltirreno.it", "lanazione.it", "ilmessaggero.it", "avvenire.it",
     "ilgiornale.it", "liberoquotidiano.it", "open.online", "agi.it", "adnkronos.com", "internazionale.it",
     "gov.it", "governo.it", "inps.it", "agenziaentrate.gov.it", "poste.it", "posteitaliane.it", "bancaditalia.it",
-    "salute.gov.it", "interno.gov.it", "poliziadistato.it", "carabinieri.it", "comune.bologna.it",
+    "salute.gov.it", "interno.gov.it", "poliziadistato.it", "carabinieri.it",
 )
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "cutt.ly", "rebrand.ly",
               "shorturl.at", "rb.gy", "t.ly", "tiny.cc", "s.id"}

@@ -6,7 +6,7 @@ Paths for the coding tools.
   is_freely_writable  where the agent can edit files without asking: working folder
                       of the chat, project opened by the user and the folders added with /add-dir
   working_roots       the open project + the added folders (every permission check treats them alike)
-  new_path_problem    why a path written by the model would create a wrong folder (live 2026-10-23, chat 00000000 in
+  new_path_problem    why a path written by the model would create a wrong folder (live 2026-10-23 in
                       VS Code: "data/workspace/<chat id> /video_face_tagger.py" made, inside the owner's project, a
                       copy of CarlEgid's working-folder path whose last folder ends with a space)
   IGNORED_DIRS        folders to skip in searches (dependencies, caches, builds)

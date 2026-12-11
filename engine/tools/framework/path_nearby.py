@@ -2,7 +2,7 @@
 The existing path nearest to one that does not exist, by its names (path_repair.py uses it for the read tools' repair
 and for the hints of every file tool).
 
-Live 2026-11-06 (chat 00000000): VS Code had opened the project through the Desktop link "Scrivania/ PYTHON CODE"
+Live 2026-11-06: VS Code had opened the project through the Desktop link "Scrivania/ PYTHON CODE"
 (its name begins with a space); the model wrote "/home/user/Scrivania/PYTHON CODE/CARLEGID_CODING/FACE_TAG"
 three times, and the hint offered "Scrivania" and CarlEgid's own folder of the chat instead of the project.
 

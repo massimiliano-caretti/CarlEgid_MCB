@@ -198,8 +198,8 @@ async def fetch_result(number: int, year: int) -> Contest:
 
 
 async def fetch_latest_result(number: int | None = None, year: int | None = None) -> Contest:
-    """A played contest: `number` of `year`, else the one before the coupon of the week (the latest played; the
-    owner's chat of 17 November 2026: "i risultati del Totocalcio sono usciti ieri" told from nothing)."""
+    """A played contest: `number` of `year`, else the one before the coupon of the week (the latest played; a
+    live chat of 17 November 2026: "i risultati del Totocalcio sono usciti ieri" told from nothing)."""
     from datetime import date
 
     year = int(year or date.today().year)

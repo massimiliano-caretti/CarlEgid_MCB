@@ -1,7 +1,7 @@
 """
 Known folders with spaces written without quotes in a shell command: quoted before the command runs.
 
-Live 2026-10-23 (chat 00000000): `cp downloads/face_detection_yunet_2023mar.onnx /home/user/PYTHON CODE/WEBCAM_
+Live 2026-10-23: `cp downloads/face_detection_yunet_2023mar.onnx /home/user/PYTHON CODE/WEBCAM_
 FACE_TAGGER/models/` -> "cp: obiettivo 'CODE/WEBCAM_FACE_TAGGER/models/...' non esiste": bash split the path at the
 space. Every project of the owner lives under "PYTHON CODE", so a small model meets this at every copy; the hint after
 the failure (base.space_path_hint) cost a step each time and was not always followed.
@@ -39,7 +39,7 @@ def _space_heads(folders: list[Path | str | None]) -> list[str]:
 
 def _literal_prefix(path: str, head: int) -> int:
     """Where the literal part of a path ends: a brace expansion or a glob ("{tests,core}", "*.py", "?", "[ab]") stays
-    OUTSIDE the quotes, or bash takes it literally (live 2026-11-06, chat 00000000: `mkdir -p .../FACE_TAG/{tests,
+    OUTSIDE the quotes, or bash takes it literally (live 2026-11-06: `mkdir -p .../FACE_TAG/{tests,
     core,...}` quoted whole made one folder named "{tests,core,...}")."""
     found = next((index for index in range(head, len(path)) if path[index] in "{*?["), len(path))
     return found

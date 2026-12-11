@@ -110,7 +110,7 @@ KNOWN_MIN_LINES = 3                          # non-blank lines of an old_text th
 def proves_current_text(old_text: str) -> bool:
     """An old_text long enough that, found EXACTLY once, it shows the model has the file's current text.
 
-    Live 2026-11-17 (chat 00000000, 06:39): edit_file came with an old_text of 12,912 characters, the whole
+    Live 2026-11-17 (06:39): edit_file came with an old_text of 12,912 characters, the whole
     face_detector.py exactly as it was (written and read in the chat on 7/11, before restarts), and was refused with
     "read the file first": the model never read it again and the turn went on without the edit. A file the chat never
     read is accepted when such an old_text occurs exactly once (edit._load); a file changed since the chat read it is
@@ -138,7 +138,7 @@ def shifted_replacement(content: str, old_text: str, new_text: str) -> str | Non
     """content with old_text -> new_text when old_text is ONE block of whole lines of the file with every line
     shifted by the same indentation (each line, blank ones aside, has D more or D less), new_text shifted alike.
 
-    Live 2026-11-17 (chat 00000000): qwen3.5:9b copied a method from read_file with two spaces too many on every
+    Live 2026-11-17: qwen3.5:9b copied a method from read_file with two spaces too many on every
     line (the line-number padding); "only whitespace differs, it is not applied" came back twice, and with it a
     strategy reset. A uniform shift changes nothing relative to the file once new_text takes the same shift, so it
     is applied; a block that is not unique, a mixed shift, or a new_text line indented less than the shift to drop
@@ -194,7 +194,7 @@ def reindented_replacement(content: str, old_text: str, new_text: str) -> str | 
     it only in their leading whitespace on a FEW lines (at most as many as the exact ones), and each indentation of
     old_text stands for one indentation of the file: new_text's lines with that indentation take the file's.
 
-    Live 2026-11-17 evening (chat 00000000): old_text's first line "          return faces" had 10 spaces, the file 8,
+    Live 2026-11-17 evening: old_text's first line "          return faces" had 10 spaces, the file 8,
     the other nine lines exact; refused three times, then the whole file was rewritten with write_file. A block that
     is not unique, with more lines off than exact, or an indentation of old_text standing for two of the file stays
     the exact-mode miss (None).

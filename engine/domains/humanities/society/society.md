@@ -25,8 +25,6 @@ triggers:
   # the user's outlets (never "Domani" / "Repubblica" alone: common Italian words)
   - il fatto quotidiano
   - fatto quotidiano
-  - bologna in diretta
-  - bolognaindiretta
   - editoriale domani
   - fanpage.it
   - corriere della sera
@@ -82,8 +80,6 @@ triggers:
   - serie a standings
   - motogp
   - gran premio
-  - bologna comics
-  - bologna summer festival
   - sagra
   - sagre
   - classifica fimi

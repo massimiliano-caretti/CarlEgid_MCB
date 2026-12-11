@@ -1,7 +1,7 @@
 """
 One Python for every tool of a chat: run_python, run_tests, install_package and `python` / `pip` typed in run_shell.
 
-Live 2026-11-06 (chat 00000000, FACE_TAG, qwen3.5:9b): run_tests, run_python and install_package used the agent's
+Live 2026-11-06 (FACE_TAG, qwen3.5:9b): run_tests, run_python and install_package used the agent's
 interpreter (envs/chatbot_agent, Python 3.12, no torch, no flask) while `pip` and `python3` typed in run_shell were
 the first ones on the PATH (miniforge base, Python 3.13, torch and flask installed, ~/.local read-only). The model read
 "Requirement already satisfied: torch" in the shell, "No module named 'torch'" in the tests, concluded once that the
@@ -109,7 +109,7 @@ def version_of(python: str) -> str:
 
 def has_another_python(python: str) -> bool:
     """Whether `python3` / `python` on the PATH is another interpreter than the chat's (the case the note is for:
-    a library installed by one Python and imported by the other, chat 00000000); unknown counts as another."""
+    a library installed by one Python and imported by the other); unknown counts as another."""
     import shutil
 
     try:

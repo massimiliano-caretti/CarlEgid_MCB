@@ -2,7 +2,7 @@
 install_package's checks around pip: what is already installed in the chat's interpreter (nothing is downloaded for
 it) and the lines after the run that say where the packages went and what to do when pip stopped.
 
-Live 2026-11-06/07 (chat 00000000, FACE_TAG): install_package was called for torch twice, each time a download of
+Live 2026-11-06/07 (FACE_TAG): install_package was called for torch twice, each time a download of
 more than 1 GB (torch 539 MB + cudnn 519 MB + nccl...) stopped by the time limit after 14 minutes with "Exit code: -1"
 and the bare pip tail; the model then read "the environment is read-only". The result now names the interpreter,
 says that the finished downloads stay in pip's cache (the same call goes on from there) and that a lighter library

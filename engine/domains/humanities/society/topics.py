@@ -87,7 +87,7 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
                       "streaming", "series", "actor", "actress"),
     "music": ("album", "singolo", "concerto", "tour", "band", "rapper", "cantante", "canzone", "fimi", "song",
               "singer"),
-    "games": ("videogioco", "videogiochi", "playstation", "nintendo", "xbox", "bologna comics", "fumetto", "manga",
+    "games": ("videogioco", "videogiochi", "playstation", "nintendo", "xbox", "fumetto", "manga",
               "esports", "video game"),
     "lifestyle": ("ricetta", "ristorante", "vino", "moda", "viaggio", "vacanze", "sagra", "recipe", "travel",
                   "fashion"),

@@ -2,7 +2,7 @@
 A Python edit that defines a class or function a second time in the same scope (engine/coding/workspace/edit_guard.py
 asks it once the new content parses).
 
-Live 2026-11-17 (chat 00000000, FACE_TAG, qwen3.5:9b): "add _load_opencv_haar() and _detect_faces_opencv_haar()" was
+Live 2026-11-17 (FACE_TAG, qwen3.5:9b): "add _load_opencv_haar() and _detect_faces_opencv_haar()" was
 written as a new `class FaceDetector:` holding the two methods, above the real one. The file parsed, the edit went
 through, and Python kept only the second class: the new methods were silently lost.
 

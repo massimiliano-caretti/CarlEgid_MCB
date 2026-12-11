@@ -29,7 +29,7 @@ IMPORTANT_LINE = re.compile(r"(error|errore|exception|eccezione|traceback|failed
 def compact_tracebacks(text: str) -> str:
     """
     Replaces the sequences of library frames with a summary line. The LAST library frame before the exception is
-    kept: it is the line that raised (live 2026-11-17, chat 00000000: "torch.hub.load(...) ... [3 library frames
+    kept: it is the line that raised (live 2026-11-17: "torch.hub.load(...) ... [3 library frames
     omitted] ... ValueError: not enough values to unpack" hid hub.py's `repo_owner, repo_name = repo.split('/')`,
     and the model never found why YOLO did not load).
     """

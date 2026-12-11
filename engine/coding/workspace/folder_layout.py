@@ -2,7 +2,7 @@
 Folders of the same name in two places of a project, one of them empty (after a mkdir of run_shell); a tests/ tree
 mirroring the code's folders is not a duplicate.
 
-Live 2026-11-06 (chat 00000000, FACE_TAG): `mkdir -p FACE_TAG/{src,tests,mcp,schemas,outputs}` then
+Live 2026-11-06 (FACE_TAG): `mkdir -p FACE_TAG/{src,tests,mcp,schemas,outputs}` then
 `mkdir -p FACE_TAG/src/{core,web,mcp,schemas}`: the code went into src/mcp and src/schemas, and mcp/ and schemas/ at the
 top stayed empty, against the owner's rule "every script in its pertinent folder". The model is told at once.
 

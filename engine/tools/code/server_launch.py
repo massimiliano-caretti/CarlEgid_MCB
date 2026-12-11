@@ -1,7 +1,7 @@
 """
 A server started by run_python / run_shell: it never ends by itself, so the call waited for its time limit.
 
-Live 2026-11-18 (chat 00000000, FACE_TAG, qwen3.5:9b): `run_python path=src/web/app.py` (Flask's `app.run()` under
+Live 2026-11-18 (FACE_TAG, qwen3.5:9b): `run_python path=src/web/app.py` (Flask's `app.run()` under
 `__main__`) waited 600 s twice, then "✅ Applicazione attiva su http://127.0.0.1:5000" was written while the server had
 been stopped at the time limit. shell_session `start` keeps a server running in the background; check_app looks at it.
 

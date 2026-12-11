@@ -56,7 +56,7 @@ class SandboxRun:
             parts.append(exit_text(self.exit_reason, self.plan))
         if self.dependency_changes:
             parts.append("dependency changes: " + "; ".join(self.dependency_changes[:12]))
-        # Live 2026-11-17 (chat 00000000): a script loading YOLO weights ran with the network off (the default) and
+        # Live 2026-11-17: a script loading YOLO weights ran with the network off (the default) and
         # failed on 'Temporary failure in name resolution'; the user had just unblocked the Internet, the model
         # concluded twice that the Internet was blocked and rewrote the detector instead of asking for the network
         if self.code != 0 and not self.plan.network and not self.plan.limited_hosts and NO_NETWORK.search(

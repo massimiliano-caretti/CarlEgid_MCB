@@ -57,7 +57,7 @@ LOCATION = re.compile(r"([\w./\\-]+\.(?:py|js|ts|go|rs|rb|java|c|cpp|h)):(\d+)")
 FRAME = re.compile(r'File "([^"]+)", line (\d+)')
 LIBRARY_PATH = re.compile(r"(site-packages|dist-packages|/lib/python3\.\d+/|<frozen |importlib)")
 EXCEPTION_LINE = re.compile(r"^(\w+(?:\.\w+)*(?:Error|Exception|Exit|Interrupt))\b", re.MULTILINE)
-# A library missing from the interpreter: reading or rewriting the code never fixes it (live 2026-11-06, chat 00000000:
+# A library missing from the interpreter: reading or rewriting the code never fixes it (live 2026-11-06:
 # "ModuleNotFoundError at script.py:1: read_file ..." and "run_tests failed 2 times: try read_file", 14 test runs and
 # scripts later still "No module named 'torch'")
 MISSING_MODULE = re.compile(r"(?:ModuleNotFoundError|ImportError): No module named '([\w.]+)'")

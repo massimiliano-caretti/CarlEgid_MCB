@@ -47,7 +47,7 @@ NOTE = ("[The person asks a QUESTION about the work so far: answer it directly a
         "file only if the answer needs it. This turn is read-only: do not resume or change the task now.]")
 
 
-# The facts of the chat's last coding run, for the answer (live 2026-11-07, chat 00000000: "hai finito ?" after a run
+# The facts of the chat's last coding run, for the answer (live 2026-11-07: "hai finito ?" after a run
 # stopped at its step limit with 0 of 29 tests passing was answered "Codice scritto: ✅ Completo")
 UNFINISHED = {"step_limit": "stopped at its step limit, NOT finished", "stuck": "stopped because it made no progress",
               "strategy_stop": "stopped after its strategy resets, NOT finished", "user_stop": "stopped by the user",

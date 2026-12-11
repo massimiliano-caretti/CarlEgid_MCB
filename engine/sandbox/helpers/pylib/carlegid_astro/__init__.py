@@ -4,7 +4,7 @@ also importable by run_python: `import carlegid_astro`). Every number comes from
 language model; every result says which ephemeris and which method produced it and how precise it is.
 
     import carlegid_astro as ga
-    place = ga.Place(43.84, 10.50, 19, "Europe/Rome", "Bologna")
+    place = ga.Place(41.90, 12.50, 21, "Europe/Rome", "Rome")
     ga.sun_day(place, "2026-06-21")                 # sunrise / sunset / twilights / noon / day length / insolation
     ga.seasons(2027)                                # equinoxes, solstices, perihelion, aphelion
     ga.moon_info("2026-10-10T20:00", place)         # phase, illumination, libration, rise / set

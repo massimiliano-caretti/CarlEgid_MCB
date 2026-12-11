@@ -285,7 +285,7 @@ def _repair_notes(result: ToolResult, script: Path, code: str, repaired_from: st
     return output + script_repair.REPEAT_HINT if repeated else output
 
 
-# pip into the user's site from the sandbox: ~/.local is read-only there (live 2026-11-06, chat 00000000: "OSError:
+# pip into the user's site from the sandbox: ~/.local is read-only there (live 2026-11-06: "OSError:
 # [Errno 30] Read-only file system: '/home/<user>/.local/lib/python3.13/site-packages/soupsieve'")
 READ_ONLY_SITE = re.compile(r"(?:Read-only file system|File system in sola lettura|Errno 30)[^\n]*site-packages")
 READ_ONLY_SITE_NOTE = ("Next step: the user's site-packages (~/.local) is read-only in the sandbox: install with "

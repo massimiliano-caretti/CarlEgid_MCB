@@ -66,8 +66,8 @@ class EditorContext:
         return False
 
     def real(self, path: str) -> str:
-        """A path as it really is on disk: the editor may name the project through a link (live 2026-11-06, chat
-        00000000: VS Code opened it through the Desktop link "Scrivania/ PYTHON CODE", whose name begins with a space,
+        """A path as it really is on disk: the editor may name the project through a link (live 2026-11-06:
+        VS Code opened it through the Desktop link "Scrivania/ PYTHON CODE", whose name begins with a space,
         and the model dropped the space: three calls on a folder that does not exist)."""
         text = str(path or "")
         if not text:

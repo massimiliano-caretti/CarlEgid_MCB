@@ -1,7 +1,7 @@
 """
 Procedure gates of a coding turn: three rules a note alone did not make a small model follow.
 
-Live 2026-11-06 (chat 00000000, FACE_TAG, qwen3.5:9b then qwen3-coder:30b, 75 steps, 0 of 29 tests passing):
+Live 2026-11-06 (FACE_TAG, qwen3.5:9b then qwen3-coder:30b, 75 steps, 0 of 29 tests passing):
   - the difficulty estimate said "plan_suggested" (deep effort, a whole modular program): no plan was written, the
     files came one by one, and the turn ran out of steps with the web part and the MCP part half done;
   - the API card of the first engine file said "module 'ultralytics' is NOT INSTALLED", of the web app "flask ... NOT

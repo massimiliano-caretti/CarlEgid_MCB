@@ -90,7 +90,7 @@ HANDOFF_NOTE = (
     "Do not repeat these approaches. Re-read the relevant code, find the real cause, then fix and verify it."
     "{language}"
 )
-# Live 2026-11-06 (chat 00000000): the Italian chat went on in English after the handoff to qwen3-coder:30b
+# Live 2026-11-06: the Italian chat went on in English after the handoff to qwen3-coder:30b
 LANGUAGE_LINE = "\nWrite to the user in the language of the chat ({language}), as the previous model did."
 LANGUAGE_NAMES = {"it": "Italian", "en": "English", "fr": "French", "es": "Spanish", "de": "German", "pt": "Portuguese"}
 

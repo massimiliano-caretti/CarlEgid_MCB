@@ -2592,8 +2592,8 @@
   },
   "astronomy": {
    "candidate": {
-    "chars": 4750,
-    "sha256": "d3f0bc19cb842cf3c68288a26b1dafa8960072b5cd57b2059d81c78281d68d23"
+    "chars": 4752,
+    "sha256": "e111f4626bb59450ab58ca125c9ba2272e07d6d73341c26509fa3f957827c355"
    },
    "declared_tools": [
     "analyze_image",
@@ -7228,8 +7228,8 @@
   },
   "geography": {
    "candidate": {
-    "chars": 5974,
-    "sha256": "b8c4c1108d63dd02e9eaa1f9f77cf62be287d4e6877593d5686324f9e93ef506"
+    "chars": 5978,
+    "sha256": "44eea1d3cac03a8b93882f983e29bcfc30a700100a694f3f26bc65bd2806437c"
    },
    "declared_tools": [
     "analyze_image",
@@ -7342,8 +7342,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 4684,
-     "sha256": "8b35da0b511e3547515f5e2ba35dbef8bd9b3ef8f45cc2c1bfb67bc756268caa"
+     "chars": 4686,
+     "sha256": "0073c3b30039fb556987280b2fb6a759f38cbad744321387aa0ebc4b5ba60003"
     },
     "produces": "Computed values with units, coordinate system and method or source line; on request converted GIS files, an interactive HTML map, terrain / NDVI pictures (PNG), documents and spreadsheets in the chat's outputs folder.",
     "report_check": null,
@@ -7575,8 +7575,8 @@
    },
    "offer_line": "domain agent (Geography): Earth geography, cartography and GIS: map projections, UTM / MGRS coordinates, geodesic distances and areas, time zones, GIS file conversion, interactive and choropleth maps, DEM terrain analysis (slope, hillshade, watersheds, elevation profiles), climate normals and Köppen classes, meteorology calculations and weather forecasts, geology, earthquakes, seismic magnitudes and the geologic time scale, remote sensing and NDVI, human geography, development indicators and spatial statistics, place search and reverse search with sources",
    "role_prompt": {
-    "chars": 8489,
-    "sha256": "080d91596bad8ed8cb78f706df9704def3ec60991442d8965c4ee1bddb2d3d5f"
+    "chars": 8491,
+    "sha256": "533eb1dbca72e21dd5f370411680bbefc0c3ffda5de983c184ee1f6057012db8"
    },
    "run": {
     "extra_tools": [
@@ -12606,8 +12606,8 @@
   },
   "society": {
    "candidate": {
-    "chars": 2497,
-    "sha256": "ea2baaa44c9b667c2143303c18063c3c2452f0f77de1d749b1138b91037a8979"
+    "chars": 2429,
+    "sha256": "40d660274d00e499ac9732a3072c99f34b6b081320d287431386b9e671a2c4da"
    },
    "declared_tools": [
     "analyze_image",
@@ -12724,8 +12724,6 @@
     "triggers": [
      "il fatto quotidiano",
      "fatto quotidiano",
-     "bologna in diretta",
-     "bolognaindiretta",
      "editoriale domani",
      "fanpage.it",
      "corriere della sera",
@@ -12778,8 +12776,6 @@
      "serie a standings",
      "motogp",
      "gran premio",
-     "bologna comics",
-     "bologna summer festival",
      "sagra",
      "sagre",
      "classifica fimi",
@@ -12790,8 +12786,8 @@
    },
    "offer_line": "domain agent (Society & Culture): news digests from Italian newspapers and the user's own feeds by topic, weekly review, the same story compared across outlets, articles read and explained, society, politics, institutions and economy explained, Italian strikes calendar, scams, clickbait and fact-checking, culture, music, sport, podcasts, local news and events of the user's town (such as Bologna), followed topics and reading list, audio digests",
    "role_prompt": {
-    "chars": 8321,
-    "sha256": "39c218fee4de572a6924d40b9dda1e9b65b886061ac21f45cc346a6aa7b6bd59"
+    "chars": 8323,
+    "sha256": "82eebe613f5937b52c9ebece2cfa91ea5452bb7abf21721177660de409c0daea"
    },
    "run": {
     "extra_tools": [
@@ -12806,8 +12802,8 @@
     ],
     "spec_name": "society",
     "spec_summary": {
-     "chars": 411,
-     "sha256": "300ae7866073aec57f025f795bf51134be7bdc7313fe2d92cae31bd847700b7b"
+     "chars": 413,
+     "sha256": "8fbd8ef3afc09f8b9f3795bc71f7258b8918ca8aaeede2892025a2cfbd0a98b0"
     },
     "tool_names": [
      "web_search",
