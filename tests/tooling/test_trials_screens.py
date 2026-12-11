@@ -429,6 +429,13 @@ def test_the_whole_plan_with_agent_as_trials_fits_the_five_hours():
     shared = [index for index, t in enumerate(whole) if t.lane == plan.GPU and t.staging and not t.own_staging]
     assert shared == list(range(shared[0], shared[-1] + 1)) and "gpu-artifact-list" in gpu_ids
     assert "interface.artifact_list_guess=true" in run_all.staging_sets(extra)
+    # the media LoRA: quiet, at the end of the GPU lane (the CPU lane over), before the "if time remains" block
+    later = [index for index, t in enumerate(whole) if t.if_time]
+    media = next(index for index, t in enumerate(whole) if t.id == "gpu-media-lora")
+    assert whole[media].quiet and media == later[0] - 1 and later == list(range(later[0], later[-1] + 1))
+    # with the "if time remains" block, the expected run stays inside the 5-hour hard stop
+    assert times["expected_min"] + times["if_time_expected_min"] < plan.TOTAL_CAP_MIN
+    assert all(t.cap_min * 60 <= (plan.TOTAL_CAP_MIN - times["expected_min"]) * 60 for t in whole if t.if_time)
 
 
 def test_the_preparation_makes_samples_and_calls_agent_as_step(tmp_path):
@@ -472,5 +479,8 @@ def test_the_samples_are_written_here_without_a_download(tmp_path):
 
 def test_the_coverage_file_matches_the_plan_and_names_real_settings():
     written = yaml.safe_load((ROOT / "eval" / "trials" / "coverage_gpu.yaml").read_text(encoding="utf-8"))
-    assert written == plan.coverage() and len(written) == 124
-    assert set(written.values()) <= {trial.id for trial in plan.PLAN}
+    import plan_cpu_extra
+
+    assert written == plan.coverage(run_all.with_extra(plan.PLAN, (), plan_cpu_extra.gpu_trials()))
+    assert len(written) == 124
+    assert set(written.values()) <= {trial.id for trial in (*plan.PLAN, *plan_cpu_extra.gpu_trials())}

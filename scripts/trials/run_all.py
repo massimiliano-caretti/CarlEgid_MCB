@@ -61,6 +61,7 @@ TOTAL_CAP_H = 5.0
 STAGING_TOOL = ROOT / "scripts" / "dev" / "staging.py"
 STAGING_ROOT = Path.home() / "CarlEgid_staging"           # staging.DEFAULT_ROOT: a folder with no hidden part
 ADOPT = HERE / "adopt.py"                                 # agent A's: switches on what the verdicts adopt
+NO_TIME = "no time left in the 5 h"                       # an "if time remains" trial the hard stop leaves out
 CPU_EXTRA = "plan_cpu_extra"                              # agent A's CPU trials and their prepare step
 # PC-2.4 live needs the pre-warm on; PC-8 A's scenario D a model name the engine calls remote and never calls: an
 # endpoint on a loopback port where nothing listens, the staging copy's only remote endpoint (no list is read)
@@ -124,15 +125,16 @@ def load_cpu_extra(import_module=importlib.import_module) -> tuple[tuple, tuple,
 def with_extra(base: tuple, cpu: tuple, gpu: tuple) -> tuple:
     """The plan with agent A's trials in it: its CPU trials at the end of the CPU lane; a GPU trial on the shared
     staging engine right after the last one there (the shared copy is started once and stays contiguous), any other
-    GPU trial before the minimal loop (the last)."""
+    GPU trial at the end of the GPU lane, before the "if time remains" block."""
     order = list(base)
     for trial in gpu:
         shared = [index for index, item in enumerate(order) if item.staging and not item.own_staging]
         if trial.staging and not trial.own_staging and shared:
             order.insert(shared[-1] + 1, trial)
         else:
-            last = [index for index, item in enumerate(order) if item.lane == plan.GPU]
-            order.insert(last[-1] if last else len(order), trial)
+            gpu_rows = [index for index, item in enumerate(order) if item.lane == plan.GPU]
+            later = [index for index in gpu_rows if getattr(order[index], "if_time", False)]
+            order.insert(later[0] if later else (gpu_rows[-1] + 1 if gpu_rows else len(order)), trial)
     return tuple(order) + tuple(cpu)
 
 
@@ -259,6 +261,9 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
             continue
         if trial.opens_cpu_lane:
             lines.append("  -- the CPU lane starts beside the next trial --")
+        if trial.if_time and not any(t.if_time for t in trials[:number - 1]):
+            lines += ["  -- if time remains: after both lanes, in this order; each runs only when the trial time "
+                      "left is at least its cap, else its switches are not_measured 'no time left in the 5 h' --"]
         lines.append(_trial_line(number, trial, checks, ctx))
     lines += ["", "CPU lane, beside the GPU lane (it does not lengthen the total; it ends before a trial that "
               "measures times):"]
@@ -273,6 +278,10 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
               f"min expected, {times['cpu_max_min']} min at most, beside it (its window before the next trial that "
               f"measures times: about {times['cpu_window_min']} min; longer, that trial waits for it). Hard stop: "
               f"{cap_h:g} h of trial time (paused time, while you use the GPU, is not counted).",
+              f"If time remains: {sum(1 for t in trials if t.if_time)} trial(s), about "
+              f"{times['if_time_expected_min']} min expected, {times['if_time_max_min']} min at most; with them the "
+              f"run takes about {times['expected_min'] + times['if_time_expected_min']} min expected "
+              f"({(times['expected_min'] + times['if_time_expected_min']) / 60:.1f} h), never past the hard stop.",
               f"Switches judged: {len(judged)} by {sum(1 for t in trials if t.switches)} trials, one verdict line "
               f"each in {vd.FILE}; at the end adopt.py (its default dry run) shows what would be switched on "
               f"({'present' if ADOPT.is_file() else 'not here yet: agent A writes it'}).",
@@ -468,8 +477,17 @@ class Runner:
             self.log("waiting for the CPU lane to end before a trial that measures times")
             self.cpu_thread.join()
 
+    def _if_time(self, trial) -> dict:
+        """A trial of the "if time remains" block: run only when the trial time left is at least its cap."""
+        left = self.budget.left()
+        done = trial.id in self.results and summary.done(self.results, trial.id) and trial.id not in self.rerun
+        if not done and left < trial.cap_min * 60:
+            return self._skip(trial, f"{NO_TIME} ({left / 60:.0f} min left, its cap is {trial.cap_min:g} min)")
+        return self.run_trial(trial, self.sup)
+
     def run(self) -> list[dict]:
-        gpu = [trial for trial in self.trials if trial.lane == plan.GPU]
+        gpu = [trial for trial in self.trials if trial.lane == plan.GPU and not getattr(trial, "if_time", False)]
+        later = [trial for trial in self.trials if getattr(trial, "if_time", False)]
         try:
             for trial in gpu:
                 if trial.opens_cpu_lane:
@@ -479,6 +497,8 @@ class Runner:
                 self.run_trial(trial, self.sup)
             self._open_cpu_lane()
             self._join_cpu_lane()
+            for trial in later:                            # after both lanes: the CPU is quiet, times hold
+                self._if_time(trial)
         except KeyboardInterrupt:
             self.interrupted = True
             self.log("interrupted: the trials left are recorded as skipped")

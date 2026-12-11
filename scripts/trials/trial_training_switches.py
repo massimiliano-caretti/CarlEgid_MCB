@@ -12,8 +12,7 @@ Qwen3-1.7B QLoRA, both arms on their own staging copies (the switch is a setting
             (1 - the mean reward) within REWARD_SLACK of off's (the on_when's reward curve, reduced to its end)
   image / video   mlresearch.training_image_transformer and training_video are not judged here: trial
             gpu-media-lora (trial_media_lora.py, plan_cpu_extra.gpu_trials()) runs the image worker on this
-            computer's single-file Z-Image-Turbo and Wan2.2-TI2V-5B; the not_measured rows written here only point
-            to it (scripts/trials/adopt.py lets a measured verdict win over not_measured).
+            computer's single-file Z-Image-Turbo and Wan2.2-TI2V-5B and writes their verdicts (none here).
 Reduced on purpose: a handful of steps per arm, one run each. The verdicts are indications, never claims.
 """
 
@@ -34,7 +33,6 @@ GRPO_PROMPTS = 12
 LOSS_SLACK = 0.05
 REWARD_SLACK = 0.10
 PACKING_GAIN, GRPO_SPEEDUP = 0.10, 1.3
-LOCAL_MEDIA = "measured by trial gpu-media-lora on the single-file Z-Image-Turbo / Wan2.2-TI2V-5B, not here"
 
 
 def grpo_rows(count: int = GRPO_PROMPTS, seed: int = 11) -> list[dict]:
@@ -153,8 +151,6 @@ def main(argv: list[str] | None = None) -> int:
         get = runs.results.get
         rows = [packing_verdict(get(("base", "sft"), {}), get(("packing", "sft"), {}), evidence),
                 grpo_verdict(get(("base", "grpo"), {}), get(("rollout", "grpo"), {}), evidence)]
-        rows += [vd.row(switch, TRIAL, "not_measured", LOCAL_MEDIA, "") for switch in
-                 ("mlresearch.training_image_transformer", "mlresearch.training_video")]
         status = "passed" if any(item.get("finished") for item in runs.results.values()) else "failed"
         text = "; ".join(f"{row['switch']}: {row['verdict']}" for row in rows)
     except Exception as exc:                                # noqa: BLE001 - the trial records any failure

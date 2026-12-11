@@ -75,8 +75,6 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "the chat's loaded model (one GPU)"),
     NotTrialled("llamacpp.mlock", "deployer", "a deployer's choice: keeping the model in RAM helps only a machine "
                 "that swaps under memory pressure; a short run on an idle machine cannot show it"),
-    NotTrialled("engines.selector", "deployer", "a deployer's choice: it shows the per-model engine choice; Auto is "
-                "today's choice until a calibration is accepted, so there is no gain to measure"),
-    # agent.run_model_by_reliability and llamacpp.self_calibration: trials of their own at the end of the GPU lane,
-    # if time remains (trial_plan.IF_TIME)
+    # agent.run_model_by_reliability, llamacpp.self_calibration and engines.selector: trials of their own, if time
+    # remains (trial_plan.IF_TIME: trial_reliability.py, trial_calibration.py, trial_engine_selector.py)
 )

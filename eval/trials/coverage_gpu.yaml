@@ -2,7 +2,8 @@
 # of scripts/trials/run_all.py that writes each one's verdict in switch_verdicts.jsonl (adopt / keep_off /
 # not_measured). A switch a trial cannot measure (retired, a deployer's choice, no way to trigger it here, a
 # missing dependency) is still listed under the trial that writes its not_measured line with why.
-# Generated from trial_plan.coverage(); tests/tooling/test_trials_screens.py checks the two agree.
+# Generated from trial_plan.coverage() of the plan with agent A's GPU trials (run_all.with_extra);
+# tests/tooling/test_trials_screens.py checks the two agree.
 # coverage_cpu.yaml (agent A) lists the CPU lane's switches.
 agent.addressee_fix: screens-chat
 agent.agentless_extend_chat: screens-code
@@ -60,7 +61,7 @@ agent.project_patch_baseline: screens-code
 agent.readings: screens-chat
 agent.recover_args_only_calls: screens-chat
 agent.repro_finish_gate: screens-code
-agent.run_model_by_reliability: screens-engine
+agent.run_model_by_reliability: agent-reliability
 agent.run_model_may_evict: screens-engine
 agent.sandbox_container_gpu: screens-media
 agent.security_license_blocking: screens-code
@@ -76,10 +77,10 @@ agent.verification_light_baseline: screens-code
 agent.work_question_first: screens-chat
 agent.workflow_examples: screens-code
 agent.wrap_up_note: screens-code
-agent.yarn: screens-code
+agent.yarn: screens-engine
 argus.argument_pass: screens-chat
 audio.describe_audio_uploads: screens-media
-engines.selector: screens-engine
+engines.selector: engine-selector
 interface.camera_frame_labels: gpu-benches
 interface.camera_highlight_boxes: screens-media
 knowledge.granite_docling: screens-media
@@ -87,7 +88,7 @@ knowledge.grounding_regenerate: screens-chat
 legaldocs.describe_attachments: screens-media
 llamacpp.kv_unified: screens-engine
 llamacpp.mlock: screens-engine
-llamacpp.self_calibration: screens-engine
+llamacpp.self_calibration: llamacpp-calibration
 llamacpp.speculation_per_turn: gpu-benches
 memory.label_meanings: screens-chat
 memory.labelled_types: screens-chat
@@ -100,12 +101,12 @@ mlresearch.training_compact_rows: pc51-techniques
 mlresearch.training_compile: gpu-benches
 mlresearch.training_embedding_adopt: screens-media
 mlresearch.training_grpo_rollout: training-switches
-mlresearch.training_image_transformer: training-switches
+mlresearch.training_image_transformer: gpu-media-lora
 mlresearch.training_packing: training-switches
 mlresearch.training_precise_loss: pc51-techniques
 mlresearch.training_recompute_measured: pc51-techniques
 mlresearch.training_step_report: pc51-techniques
-mlresearch.training_video: training-switches
+mlresearch.training_video: gpu-media-lora
 model_folders.mlx: screens-media
 ollama.cold_drops_past_notes: screens-engine
 ollama.latest_note_only: screens-engine

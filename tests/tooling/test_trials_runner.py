@@ -21,6 +21,7 @@ import supervise  # noqa: E402
 import trial_common  # noqa: E402
 import trial_plan as plan  # noqa: E402
 import trial_summary as summary  # noqa: E402
+import verdicts as vd  # noqa: E402
 
 HOUR = 3600.0
 
@@ -112,8 +113,11 @@ def test_the_plan_keeps_its_order_and_lanes():
     assert [t.id for t in plan.gpu_trials()] == [
         "latency", "screens-engine", "pc51-techniques", "inf7-decode", "gpu-benches", "pc24-editor-clients",
         "pc24-editor-live", "pc54-guided-gate", "pc75-team", "pc7-project", "pc32-batch", "sdk-scenario9",
-        "pc23-action", "pc8-review-seeded", "judge-validation", "screens-chat", "screens-media", "training-switches",
-        "screens-code", "pc8-proof-live", "pc8-openhands", "minimal-loop"]
+        "pc23-action", "judge-validation", "screens-chat", "screens-media", "training-switches", "screens-code",
+        "pc8-proof-live", "pc8-openhands",
+        # if time remains (after both lanes): the switch trials first, then the two described-only measurements
+        "llamacpp-calibration", "agent-reliability", "engine-selector", "pc8-review-seeded", "minimal-loop"]
+    assert all(t.if_time for t in plan.gpu_trials()[-5:]) and not any(t.if_time for t in plan.gpu_trials()[:-5])
     assert [t.id for t in plan.cpu_trials()] == ["pc31-container", "docker-smoke", "pc8-localization"]
     # the shared staging copy's trials are contiguous: it is started once and stopped once, before the own copies
     shared = [index for index, t in enumerate(plan.gpu_trials()) if t.staging]
@@ -155,13 +159,20 @@ def test_the_screen_slots_end_before_their_caps():
 
 
 def test_every_switch_of_the_gpu_lane_has_exactly_one_judging_trial():
+    import plan_cpu_extra
+
     owners: dict[str, list[str]] = {}
-    for item in plan.PLAN:
+    whole = run_all.with_extra(plan.PLAN, (), plan_cpu_extra.gpu_trials())       # agent A's image / video LoRA
+    for item in whole:
         for switch in item.switches:
             owners.setdefault(switch, []).append(item.id)
         assert len(set(item.switches)) == len(item.switches), item.id
     assert not {switch: ids for switch, ids in owners.items() if len(ids) > 1}
-    assert len(owners) == 124 and plan.coverage() == {switch: ids[0] for switch, ids in owners.items()}
+    assert len(owners) == 124 and plan.coverage(whole) == {switch: ids[0] for switch, ids in owners.items()}
+    assert owners["mlresearch.training_video"] == ["gpu-media-lora"] and owners["agent.yarn"] == ["screens-engine"]
+    assert {owners[s][0] for s in ("llamacpp.self_calibration", "agent.run_model_by_reliability",
+                                   "engines.selector")} == {"llamacpp-calibration", "agent-reliability",
+                                                            "engine-selector"}
 
 
 def test_part_c_and_the_project_keep_their_reductions():
@@ -281,6 +292,30 @@ def test_the_whole_run_stops_at_five_hours_of_trial_time(tmp_path):
     assert "5-hour cap" in rows[3]["reason"]
     assert 5 * HOUR - 10 <= runner.budget.used() <= 5 * HOUR + 10
     assert "5 hours of trial time" in (tmp_path / "out" / "SUMMARY.md").read_text(encoding="utf-8")
+
+
+def test_an_if_time_trial_runs_only_when_the_time_left_holds_its_cap(tmp_path):
+    trials = [trial("a", 4 * HOUR, cap_min=250), trial("x", 1800, cap_min=40, if_time=True),
+              trial("y", 600, cap_min=40, if_time=True, switches=("some.switch",)),
+              trial("z", 600, cap_min=20, if_time=True), trial("c", 60, lane=plan.CPU, cap_min=5)]
+    runner, sup, clock = runner_for(tmp_path, trials, detector=None)
+    rows = {row["trial"]: row for row in runner.run()}
+    assert [rows[name]["status"] for name in "axyzc"] == ["passed", "passed", "skipped", "passed", "passed"]
+    assert rows["y"]["reason"].startswith(run_all.NO_TIME) and "its cap is 40 min" in rows["y"]["reason"]
+    line = next(row for row in vd.read_all(tmp_path / "out") if row["switch"] == "some.switch")
+    assert line["verdict"] == "not_measured" and run_all.NO_TIME in line["reason"]
+    assert rows["c"]["ended"] <= rows["x"]["ended"]                  # after both lanes: the CPU lane ended first
+
+
+def test_the_dry_run_shows_the_if_time_block_with_its_totals(tmp_path):
+    ctx = plan.Ctx(out=tmp_path / "o", work=tmp_path / "w", date="2026-12-11")
+    text = run_all.render_plan(list(plan.PLAN), {}, ctx, 5.0)
+    times = plan.estimate(plan.PLAN)
+    block = text.index("-- if time remains")
+    assert block < text.index(" llamacpp-calibration ") < text.index(" minimal-loop ") < text.index("\nCPU lane, beside")
+    assert text.index(" pc8-openhands ") < block
+    assert (f"about {times['if_time_expected_min']} min expected, {times['if_time_max_min']} min at most; with them "
+            f"the run takes about {times['expected_min'] + times['if_time_expected_min']} min expected") in text
 
 
 def test_paused_time_does_not_eat_the_five_hours(tmp_path):

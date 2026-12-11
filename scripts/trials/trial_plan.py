@@ -48,8 +48,9 @@ GGUF = Path.home() / "00_MODELLI_LLM" / "qwen3.5-4b" / "qwen3.5-4b.llamacpp.gguf
 YARN_GGUF_NAME = "qwen3-1.7b-q8_0.gguf"                        # --base-model written as a GGUF by --prepare
 TOTAL_CAP_MIN = 300                                           # the owner's 5 hours (the hard stop)
 GPU_CAP_MIN = 285                                             # every GPU trial to its cap, staging setup included
-GPU_EXPECTED_MIN = 245                                        # about 4 h (2026-12-11: + agent A's GPU trial and
-                                                              # the screens' synthetic triggers, 4 h 05 at most)
+GPU_EXPECTED_MIN = 245                                        # about 4 h (2026-12-11: agent A's two GPU trials,
+                                                              # YaRN and the triggers in; the "if time remains"
+                                                              # block apart: IF_TIME, after both lanes)
 REVIEW_TASKS = ("01_invoice_rounding", "19_js_double_discount")
 TEAM_TASK = "01_invoice_rounding"
 SKIPPED_BY_OWNER = (
@@ -118,6 +119,8 @@ class Trial:
     switches: tuple[str, ...] = ()              # the switches it judges (one verdict line each, switch_verdicts.jsonl)
     verdicts: str = "file"                      # how they are read (trial_collect.VERDICT_READERS)
     cannot_show: str = ""                       # what the reduced run cannot show
+    if_time: bool = False                       # the "if time remains" block: after the GPU lane and the CPU lane,
+                                                # only when the trial time left is at least its cap
 
 
 def _script(*parts: str) -> str:
@@ -150,8 +153,8 @@ SCREEN_RULE = ("each switch: probe (the case that should trigger it) and control
                "= probe better on than off AND control not worse AND no error, else keep_off (screens.py)")
 GPU_BENCH_SWITCHES = ("steering.nf4_keep_bf16", "mlresearch.training_compile", "speech.stt_parakeet",
                       "llamacpp.speculation_per_turn", "interface.camera_frame_labels")
-TRAINING_SWITCHES = ("mlresearch.training_packing", "mlresearch.training_grpo_rollout",
-                     "mlresearch.training_image_transformer", "mlresearch.training_video")
+TRAINING_SWITCHES = ("mlresearch.training_packing", "mlresearch.training_grpo_rollout")   # the image / video
+# LoRA switches: agent A's gpu-media-lora (plan_cpu_extra.gpu_trials(), the single-file models of this computer)
 
 PLAN: tuple[Trial, ...] = (
     # ---- the quiet block: times are measured, the CPU lane has not started -------------------------------------
@@ -251,18 +254,11 @@ PLAN: tuple[Trial, ...] = (
                      c.engine, "--model", c.model, "--json"],
           pause="yield", staging=True, needs=("model", "staging"), collect="smoke"),
     Trial("pc23-action", "PC-2.3", "the GitHub Action's two example steps from a folder with no hidden part", GPU,
-          6, 4, "the review step and the issue step exit 0; the v1 tag exists (else its command is printed, never "
+          5, 4, "the review step and the issue step exit 0; the v1 tag exists (else its command is printed, never "
           "pushed)",
           lambda c: _wrapper("trial_action.py", c, "pc23-action", "--engine", c.engine, "--model", c.model,
                              "--work", str(c.work / "action")),
           pause="yield", staging=True, needs=("model", "staging")),
-    Trial("pc8-review-seeded", "PC-8.8", "the reviewer's model on seeded defects (CA-4 reduced)", GPU, 6, 5,
-          "recall of seeded defects (forgotten requirement, regression, out of scope), false positives per 10 clean "
-          "diffs, seconds per review; targets recall >= 0.7 and <= 1 false positive per 10 clean",
-          lambda c: [c.python, _script("scripts", "bench", "review_seeded.py"), "--reviewer", "model", "--model",
-                     c.model, "--tasks", *REVIEW_TASKS, "--json", str(c.out / "pc8-review-seeded.bench.json")],
-          reduced=f"{len(REVIEW_TASKS)} tasks (8 diffs), the model without the reviewer's tools: a lower bound",
-          needs=("model",), collect="review", cannot_show="a recall figure with a useful interval (8 diffs)"),
     Trial("judge-validation", "B-CHAT", "the screens' judge against 20 labelled answers; the present-world judge",
           GPU, 5, 4, "Cohen's kappa of the judge (qwen3.5:9b) on 20 hand-labelled answers: valid at >= 0.6 (else "
           "every judged screen is not_measured); agent.present_world_check adopted when it misses no claim and has "
@@ -288,7 +284,7 @@ PLAN: tuple[Trial, ...] = (
     # ---- after the CPU lane: times again -----------------------------------------------------------------------
     Trial("training-switches", "B-GPU", "packing and the llama-server GRPO rollout, one short run per arm", GPU, 13,
           12, "packing: >= 10 % shorter at a loss within 0.05; GRPO llama_server: >= 1.3 x shorter at a validation "
-          "loss within 0.10; the image / video LoRA switches: agent A's adaptation to this computer's models",
+          "loss within 0.10 (the image / video LoRA switches: trial gpu-media-lora)",
           lambda c: _wrapper("trial_training_switches.py", c, "training-switches", "--base-model", c.base_model,
                              "--work", str(c.work / "training"), "--date", c.date),
           reduced="64 rows SFT, 12 GRPO prompts, one run per arm", pause="self", quiet=True, own_staging=True,
@@ -320,14 +316,6 @@ PLAN: tuple[Trial, ...] = (
           reduced="ca0-1h's 4 tasks at 240 s per task and arm instead of 900; never a claim", pause="self",
           needs=("model", "openhands_image"), own_staging=True,
           cannot_show="any difference but a gross one (4 pairs); tasks that need more than 4 minutes"),
-    Trial("minimal-loop", "L3 (b)", "a minimal agent loop on the same 4 tasks (README: not implemented yet)", GPU,
-          11, 8, "tasks resolved and seconds of scripts/bench/minimal_loop.py (four tools, nothing else) beside the "
-          "two arms of the OpenHands trial; described only",
-          lambda c: _wrapper("trial_minimal.py", c, "minimal-loop", "--model", c.model, "--work",
-                             str(c.work / "minimal"), "--openhands-facts", str(c.facts("pc8-openhands")),
-                             "--budget-s", "150"),
-          reduced="4 tasks at 150 s (the two arms had 240 s: a lower bound for the minimal loop)", pause="self",
-          needs=("model",), cannot_show="any difference but a gross one (4 tasks)"),
     # ---- the CPU lane ------------------------------------------------------------------------------------------
     Trial("pc31-container", "PC-3.1", "the session container, live: isolation (cpu-container-ab: speed)", CPU, 8, 3,
           "a real container writes only its workspace, pytest runs in it with no network, none left running (the "
@@ -343,6 +331,55 @@ PLAN: tuple[Trial, ...] = (
                      "--json", str(c.out / "pc8-localization.bench.json")],
           reduced="the deterministic part only (no model picks), on the held-out micro suite", collect="localization"),
 )
+IF_TIME: tuple[Trial, ...] = (
+    # ---- if time remains: after both lanes, each only when the trial time left is at least its cap --------------
+    Trial("llamacpp-calibration", "P3-17", "llama-server's -t / -tb / -ub calibration at natural starts (CPU only)",
+          GPU, 10, 8, "the search's own rules on the Qwen3-1.7B GGUF served on the CPU: adopt when it settles on a "
+          "candidate >= 5 % faster than llama.cpp's default threads, keep_off when it settles on the defaults",
+          lambda c: _wrapper("trial_calibration.py", c, "llamacpp-calibration", "--gguf", str(c.yarn_gguf()),
+                             "--chat-model", c.editor_model, "--work", str(c.work / "calibration"), "--date", c.date,
+                             "--budget-s", "420"),
+          reduced="the smallest search with its own verdict: -tb / -ub fixed, only the threads searched (3 "
+                  "candidates, 3 samples each, at most 5 natural starts instead of 24)",
+          pause="self", quiet=True, own_staging=True, needs=("yarn_gguf", "editor_model"),
+          switches=("llamacpp.self_calibration",), if_time=True,
+          cannot_show="-tb / -ub; a MoE with experts in RAM (a dense 1.7B on the CPU instead); args_ab.py's check"),
+    Trial("agent-reliability", "B-ENGINE", "a delegated run on the most reliable measured model",
+          GPU, 13, 10, "10 measured tool steps per candidate (qwen3.5:4b, qwen3.5:9b), then a delegation: keep_off "
+          "when the measured choice equals today's; adopt when it changes the model, answers right and is not 10 % "
+          "slower than the switch off",
+          lambda c: _wrapper("trial_reliability.py", c, "agent-reliability", "--model", c.model, "--chat-model",
+                             c.editor_model, "--work", str(c.work / "reliability"), "--date", c.date),
+          reduced="one delegation, one repetition", pause="self", quiet=True, own_staging=True,
+          needs=("model", "editor_model"), switches=("agent.run_model_by_reliability",), if_time=True,
+          cannot_show="other agents and tasks; reliability windows longer than 10 steps"),
+    Trial("engine-selector", "E1", "the engine selector live: Auto as off, colibrì and vLLM chosen by hand, the "
+          "fallback, the shutdown", GPU, 14, 10,
+          "its on_when part by part (trial_engine_selector.py): Auto served by the same engine with the same start "
+          "and RSS; a manual colibrì and vLLM choice each starts its server and answers; a failed start falls back "
+          "with its status; the shutdown stops what it started",
+          lambda c: _wrapper("trial_engine_selector.py", c, "engine-selector", "--chat-model", c.editor_model,
+                             "--base-model", c.base_model, "--date", c.date),
+          reduced="one turn per part; colibrì on Inkling-2-Mini UD-IQ2_XXS, vLLM on Qwen3-1.7B (the engines here)",
+          pause="self", quiet=True, own_staging=True, needs=("editor_model",), switches=("engines.selector",),
+          if_time=True, cannot_show="the calibration's proposals (it waits for 600 s of free GPU); Strata"),
+    Trial("pc8-review-seeded", "PC-8.8", "the reviewer's model on seeded defects (CA-4 reduced)", GPU, 6, 5,
+          "recall of seeded defects (forgotten requirement, regression, out of scope), false positives per 10 clean "
+          "diffs, seconds per review; targets recall >= 0.7 and <= 1 false positive per 10 clean",
+          lambda c: [c.python, _script("scripts", "bench", "review_seeded.py"), "--reviewer", "model", "--model",
+                     c.model, "--tasks", *REVIEW_TASKS, "--json", str(c.out / "pc8-review-seeded.bench.json")],
+          reduced=f"{len(REVIEW_TASKS)} tasks (8 diffs), the model without the reviewer's tools: a lower bound",
+          needs=("model",), collect="review", if_time=True, cannot_show="a recall figure with a useful interval (8 diffs)"),
+    Trial("minimal-loop", "L3 (b)", "a minimal agent loop on the same 4 tasks (README: not implemented yet)", GPU,
+          11, 8, "tasks resolved and seconds of scripts/bench/minimal_loop.py (four tools, nothing else) beside the "
+          "two arms of the OpenHands trial; described only",
+          lambda c: _wrapper("trial_minimal.py", c, "minimal-loop", "--model", c.model, "--work",
+                             str(c.work / "minimal"), "--openhands-facts", str(c.facts("pc8-openhands")),
+                             "--budget-s", "150"),
+          reduced="4 tasks at 150 s (the two arms had 240 s: a lower bound for the minimal loop)", pause="self",
+          needs=("model",), if_time=True, cannot_show="any difference but a gross one (4 tasks)"),
+)
+PLAN = PLAN[:[t.lane for t in PLAN].index(CPU)] + IF_TIME + PLAN[[t.lane for t in PLAN].index(CPU):]
 OPTIONAL: tuple[Trial, ...] = ()               # every trial is in the plan now (INF-7/8 moved in, 2026-12-11)
 STAGING_SETUP_MIN = 5                         # the shared staging copy: create (an empty data folder) + start
 
@@ -356,8 +393,10 @@ def cpu_trials(plan: tuple[Trial, ...] = PLAN) -> list[Trial]:
 
 
 def estimate(plan: tuple[Trial, ...] = PLAN) -> dict:
-    """Minutes: the GPU lane in a row (+ the staging setup), the CPU lane beside it (not added)."""
-    gpu = [t for t in plan if t.lane == GPU]
+    """Minutes: the GPU lane in a row (+ the staging setup), the CPU lane beside it (not added), the "if time
+    remains" block apart (after both lanes; only what time is left runs)."""
+    later = [t for t in plan if t.if_time]
+    gpu = [t for t in plan if t.lane == GPU and not t.if_time]
     cpu = [t for t in plan if t.lane == CPU]
     setup = STAGING_SETUP_MIN if any(t.staging for t in plan) else 0
     opens = next((index for index, t in enumerate(gpu) if t.opens_cpu_lane), len(gpu))
@@ -370,7 +409,9 @@ def estimate(plan: tuple[Trial, ...] = PLAN) -> dict:
             "max_min": round(sum(t.cap_min for t in gpu) + setup),
             "cpu_expected_min": round(sum(t.estimate_min for t in cpu)),
             "cpu_max_min": round(sum(t.cap_min for t in cpu)),
-            "cpu_window_min": round(sum(t.estimate_min for t in beside))}
+            "cpu_window_min": round(sum(t.estimate_min for t in beside)),
+            "if_time_expected_min": round(sum(t.estimate_min for t in later)),
+            "if_time_max_min": round(sum(t.cap_min for t in later))}
 
 
 def coverage(plan: tuple[Trial, ...] = PLAN) -> dict[str, str]:
