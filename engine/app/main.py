@@ -477,6 +477,10 @@ def create_app() -> FastAPI:
     # One error body (engine/api/errors.py): "detail" as before (a msg() detail also carries template and parameters,
     # so the interface can translate it) and "error": {"code", "message"}
     install_error_handlers(app)
+    # Ogg Vorbis / Opus get the AI-generated mark without mutagen (the storage layer cannot import formats)
+    from engine.formats.audio.ogg import edit_comment_fields
+    from engine.storage.ai_mark import add_ogg_writer
+    add_ogg_writer(edit_comment_fields)
 
     # The routers of the active features (features.profile; engine/app/features.py), in their registration order
     from engine.app.features import include_routers

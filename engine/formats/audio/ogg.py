@@ -261,3 +261,22 @@ def rewrite_comment(data: bytes, comment: VorbisComment) -> bytes:
             raise AudioError("several Ogg logical streams (chained or multiplexed): not handled without mutagen")
         out += build_page(page.flags, page.granule, page.serial, page.sequence + shift, page.lacing, page.data)
     return bytes(out)
+
+
+def edit_comment_fields(data: bytes, change) -> bytes:
+    """
+    The Ogg Vorbis / Opus file with its comment fields changed: change(fields) gets the (KEY, value) list and gives
+    the new one, or None to leave the file as it is (the AI-generated mark: engine/storage/ai_mark.py, registered by
+    the application). Same limits as rewrite_comment.
+    """
+    first = parse_page(data, 0)
+    codec = codec_of(first.data[:first.lacing[0]] if first.lacing else b"")
+    if codec not in ("Vorbis", "Opus"):
+        raise AudioError(f"Ogg {codec}: tags are written only through mutagen")
+    packets, _serial, _used, _end = header_packets(data, 2, page_end=False)
+    prefix = b"\x03vorbis" if codec == "Vorbis" else b"OpusTags"
+    if not packets[1].startswith(prefix):
+        raise AudioError("an Ogg stream without its comment header")
+    comment = parse_vorbis_comment(packets[1][len(prefix):])
+    fields = change(list(comment.fields))
+    return data if fields is None else rewrite_comment(data, VorbisComment(comment.vendor, fields))

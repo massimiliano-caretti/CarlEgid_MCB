@@ -14,7 +14,7 @@ imports.
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 379 | core 341, coding 199, llm 115, tools 100, assistant 52, security 42, storage 38, memory 37, domains 28, integrations 11, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
 | api | 0 | 251 | core 347, security 122, agents 86, integrations 86, assistant 82, llm 64, formats 51, domains 38, tools 37, coding 32, storage 32, memory 23, app 19, maintenance 15, sandbox 12, knowledge 8 | 3 |
-| app | 0 | 19 | core 47, integrations 31, llm 20, agents 18, assistant 18, storage 14, memory 12, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, tools 3, formats 2, knowledge 2 | 5 |
+| app | 0 | 19 | core 47, integrations 31, llm 20, agents 18, assistant 18, storage 15, memory 12, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 235 | core 163, tools 30, agents 25, memory 21, storage 20, domains 13, llm 13, formats 11, integrations 8, security 8, coding 3, sandbox 2, api 1, knowledge 1 | 10 |
 | coding | 0 | 345 | core 153, agents 51, sandbox 38, tools 31, llm 16, domains 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1206 | tools 695, core 446, formats 266, coding 46, storage 36, security 31, llm 26, sandbox 26, agents 25, integrations 22, assistant 10, knowledge 8, memory 2 | 10 |
@@ -27,7 +27,7 @@ imports.
 | tools | 0 | 241 | core 328, formats 228, coding 186, integrations 58, security 56, assistant 48, agents 42, sandbox 34, storage 31, domains 19, knowledge 12, memory 11, llm 6 | 12 |
 | llm | 1 | 182 | core 115 | 12 |
 | sandbox | 1 | 60 | core 22, security 2 ↑, storage 2 | 12 |
-| storage | 2 | 50 | core 39 | 14 |
+| storage | 2 | 51 | core 39 | 14 |
 | core | 3 | 98 | coding 1 ↑ | 16 |
 
 ## launch
@@ -90,7 +90,7 @@ imports.
 | features | core 2 |
 | idle_restart | core 2 |
 | launch | core 2 |
-| main | core 13, integrations 8, api 6, agents 4, assistant 4, domains 3, llm 3, memory 2, coding 1, maintenance 1, sandbox 1, security 1, storage 1 |
+| main | core 13, integrations 8, api 6, agents 4, assistant 4, domains 3, llm 3, memory 2, storage 2, coding 1, formats 1, maintenance 1, sandbox 1, security 1 |
 | readiness | core 2, integrations 1 |
 | release | core 3, assistant 1, coding 1, domains 1, llm 1, sandbox 1 |
 | run_marker | core 1 |

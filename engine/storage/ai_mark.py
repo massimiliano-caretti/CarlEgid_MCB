@@ -7,10 +7,12 @@ artificially generated. CarlEgid writes the mark into each generated file's own 
 re-encoding, the pixels and the audio frames stay the same bytes.
 
   mark(path)                  the file marked in place, chosen by its type: PNG, JPEG, WEBP (animated ones too), WAV
-                              and MP3 by ai_mark_formats.py (no package needed); FLAC, OGG / Opus, MP4 / M4A / MOV
-                              through mutagen when it is installed (an MP3 or WAV tag the byte writer cannot extend
-                              too). True when the file carries the mark; idempotent; it never raises: a failure is
-                              logged and the generation goes on with the file as it was
+                              and MP3 by ai_mark_formats.py, FLAC and MP4 / M4A / M4V / MOV by ai_mark_containers.py
+                              (no package needed, the owner's choice of 2026-12-11); OGG / Opus by the Ogg writer
+                              the application registers (add_ogg_writer); mutagen, when installed, takes over a
+                              layout a byte writer does not handle. True when the file carries the mark; idempotent;
+                              it never raises: a failure is logged and the generation goes on with the file as it
+                              was
   mark_bytes(data, suffix)    the same on bytes in memory (the /v1 answers, the speech routes)
   wanted(settings, owner)     whether a generation is marked: always for anybody but the owner; for the owner unless
                               he turned media.ai_mark off (his personal use, Settings > Generated media)
@@ -34,14 +36,17 @@ import uuid
 from pathlib import Path
 from typing import Any, Iterable
 
+from engine.storage import ai_mark_containers as containers
 from engine.storage import ai_mark_formats as formats
 from engine.storage.ai_mark_formats import DIGITAL_SOURCE_TYPE, TEXT
 
 logger = logging.getLogger(__name__)
 
-MUTAGEN_SUFFIXES = frozenset({".flac", ".ogg", ".oga", ".opus", ".mp4", ".m4a", ".m4v", ".mov"})
-SUFFIXES = frozenset(formats.BY_SUFFIX) | MUTAGEN_SUFFIXES
-_TAGGED_BY_BYTES = frozenset({".mp3", ".wav"})          # mutagen takes over when their tag is beyond the byte writer
+OGG_SUFFIXES = frozenset({".ogg", ".oga", ".opus"})       # the Ogg writer the application registers, or mutagen
+SUFFIXES = frozenset(formats.BY_SUFFIX) | frozenset(containers.BY_SUFFIX) | OGG_SUFFIXES
+# mutagen (when installed) takes over when one of these is beyond its byte writer
+_TAGGED_BY_BYTES = frozenset({".mp3", ".wav"}) | frozenset(containers.BY_SUFFIX) | OGG_SUFFIXES
+_REGISTERED: dict[str, Any] = {}             # writers of the higher layers (add_ogg_writer)
 MP4_KEY = "----:com.apple.iTunes:DigitalSourceType"
 ADMIN = "admin"                        # access_policy.ROLE_ADMIN (storage does not import security: a lower layer)
 
@@ -82,7 +87,7 @@ def mark(path: Path | str) -> bool:
     if suffix not in SUFFIXES:
         return False
     try:
-        writer = formats.BY_SUFFIX.get(suffix)
+        writer = _writer(suffix)
         if writer is not None:
             try:
                 return _rewrite(path, writer)
@@ -93,6 +98,37 @@ def mark(path: Path | str) -> bool:
     except Exception as exc:                  # never fails a generation: the file stays as it was
         logger.warning("AI-generated mark not written into %s: %s: %s", path.name, type(exc).__name__, exc)
         return False
+
+
+def _writer(suffix: str):
+    """The byte writer of a file type (looked up at each call: the tables stay patchable), None for mutagen's."""
+    return formats.BY_SUFFIX.get(suffix) or containers.BY_SUFFIX.get(suffix) or _REGISTERED.get(suffix)
+
+
+def add_ogg_writer(edit_fields: Any) -> None:
+    """Ogg Vorbis / Opus marked without mutagen: edit_fields(data, change) is engine/formats/audio/ogg.py
+    edit_comment_fields (a higher layer: the application registers it at start-up, engine/app/main.py)."""
+
+    def ogg(data: bytes) -> bytes:
+        try:
+            return edit_fields(data, vorbis_fields)
+        except formats.NotSupported:
+            raise
+        except Exception as exc:                          # its own errors: mutagen may still manage (when installed)
+            raise formats.NotSupported(f"{type(exc).__name__}: {exc}") from exc
+
+    for suffix in OGG_SUFFIXES:
+        _REGISTERED[suffix] = ogg
+
+
+def vorbis_fields(fields: list[tuple[str, str]]) -> list[tuple[str, str]] | None:
+    """Vorbis comment fields with the mark (None: already marked); a COMMENT only when the file has none."""
+    if any(DIGITAL_SOURCE_TYPE in value for _, value in fields):
+        return None
+    marked = list(fields) + [("DIGITALSOURCETYPE", DIGITAL_SOURCE_TYPE)]
+    if not any(key.upper() in ("COMMENT", "DESCRIPTION") for key, _ in fields):
+        marked.append(("COMMENT", TEXT))
+    return marked
 
 
 def _rewrite(path: Path, writer) -> bool:
@@ -117,7 +153,7 @@ def mark_bytes(data: bytes, suffix: str) -> bytes:
     if suffix not in SUFFIXES:
         return data
     try:
-        writer = formats.BY_SUFFIX.get(suffix)
+        writer = _writer(suffix)
         if writer is not None:
             try:
                 return writer(data)
@@ -151,7 +187,7 @@ async def mark_for(context: Any, files: Iterable[Path | str]) -> None:
         await asyncio.to_thread(mark_files, files, settings, owner_of(context))
 
 
-# ----- mutagen (FLAC, OGG / Opus, MP4, and MP3 / WAV tags beyond the byte writer) ------------------------------------
+# ----- mutagen (the layouts beyond the byte writers) -----------------------------------------------------------------
 
 def _mutagen_mark(target: str | io.BytesIO) -> bool:
     """The mark through mutagen's tags (a path, or a BytesIO rewritten in place). NotSupported without mutagen."""
@@ -218,5 +254,5 @@ def _vorbis(tags: Any) -> bool:
     return True
 
 
-__all__ = ["DIGITAL_SOURCE_TYPE", "SUFFIXES", "TEXT", "enabled", "mark", "mark_bytes", "mark_files", "mark_for",
-           "marked", "owner_of", "wanted"]
+__all__ = ["DIGITAL_SOURCE_TYPE", "SUFFIXES", "TEXT", "add_ogg_writer", "enabled", "mark", "mark_bytes", "mark_files",
+           "mark_for", "marked", "owner_of", "vorbis_fields", "wanted"]

@@ -335,10 +335,14 @@ visible watermark and nothing is re-encoded: the pixels and the audio frames sta
 | PNG | XMP (IPTC `DigitalSourceType` = `trainedAlgorithmicMedia`), a `Comment`: "Generated with AI (CarlEgid)" |
 | JPEG, WEBP (animated too) | the same XMP: a JPEG APP1 segment, a WEBP `XMP ` chunk |
 | MP3, WAV | ID3: `TXXX:DigitalSourceType` and a comment |
-| FLAC, OGG / Opus, MP4 / M4A | their own tags (`DIGITALSOURCETYPE`, `COMMENT`; MP4 `©cmt`), with `mutagen` |
+| FLAC | a Vorbis comment `DIGITALSOURCETYPE` and a `COMMENT` (only when the file has no comment of its own) |
+| MP4, M4A, M4V, MOV | iTunes-style tags (`DigitalSourceType`, `©cmt` when there is none) and an XMP packet |
+| OGG / Opus | their Vorbis comments (`DIGITALSOURCETYPE`, a `COMMENT` when there is none) |
 
-Without `mutagen` (not in `requirements/`) the FLAC, OGG and MP4 files stay unmarked and the log says so; the other
-formats need no package.
+Every format is marked without any package (`engine/storage/ai_mark_formats.py`, `ai_mark_containers.py`, and for
+OGG / Opus the writer of `engine/formats/audio/ogg.py`, registered at start-up). A video's chunk offsets follow its
+media data, so a "faststart" MP4 plays as before. A layout these writers do not handle (a fragmented MP4, a chained
+Ogg file) goes to `mutagen` when it is installed, else it stays unmarked and the log says so.
 
 Where: every ComfyUI output (images, edits, upscales, videos, music) as it reaches the chat's folder, the MP4 and the
 soundtracked or extended videos made from it, every voice (Piper, Kokoro, Qwen3-TTS, WhisperSpeech, Chatterbox) in
