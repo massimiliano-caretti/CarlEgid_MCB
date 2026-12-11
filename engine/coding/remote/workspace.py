@@ -3,7 +3,7 @@ The operations of a remote workspace, each ONE `sh -c` script over the chat's SS
 
 Every script starts with GUARD: the root is resolved with `pwd -P` and every path the operation touches goes
 through `inside` (the deepest existing part of the path resolved with `pwd -P` / `readlink -f`, so a symbolic link
-cannot lead out of the root); a path outside prints a marker and nothing is touched. The paths and patterns are
+cannot lead out of the root); a path outside, or one that is not absolute, prints a marker and nothing is touched. The paths and patterns are
 always single-quoted words (shlex.quote): nothing the model writes is interpreted by the remote shell, except the
 command line of run(), which IS a command (run_shell / shell_session: always asked, engine/coding/remote/tools.py).
 
@@ -37,6 +37,7 @@ GUARD = r"""
 R=$(cd -- {root} 2>/dev/null && pwd -P) || {{ echo '__carlegid:noroot' >&2; exit 96; }}
 inside() {{
   t=$1; rest=
+  case "$t" in /*) ;; *) echo '__carlegid:outside' >&2; exit 97 ;; esac
   while [ ! -e "$t" ] && [ ! -L "$t" ]; do rest="/${{t##*/}}$rest"; t=${{t%/*}}; [ -n "$t" ] || t=/; done
   if [ -d "$t" ] && [ ! -L "$t" ]; then p=$(cd -- "$t" && pwd -P) || exit 97
   else p=$(readlink -f -- "$t" 2>/dev/null) || {{ d=$(cd -- "${{t%/*}}" && pwd -P) || exit 97; p="$d/${{t##*/}}"; }}
@@ -84,6 +85,13 @@ class RemoteWorkspace:
             raise RemoteOpError(outside_message(raw, self.address))
         return resolved
 
+    def _quoted(self, path: str) -> str:
+        """The shell word of a path for the guarded scripts: a relative path is taken from the root (as the model
+        writes it), one that leaves the root is refused here; the guard refuses anything not absolute anyway (a
+        relative path once made its walk up the folders loop for ever)."""
+        text = str(path or "")
+        return shlex.quote(text if text.startswith("/") else self.path(text))
+
     def shown(self, path: str) -> str:
         return relative(path, self.root)
 
@@ -113,7 +121,7 @@ class RemoteWorkspace:
 
     async def read(self, path: str, cap: int) -> tuple[bytes, int]:
         """(at most `cap` bytes, the whole size) of a remote file; remembered as read by this chat when complete."""
-        q = shlex.quote(path)
+        q = self._quoted(path)
         result = await self._run(
             f"p=$(inside {q}) || exit 97\n[ -e \"$p\" ] || {{ echo '{MARK}{MISSING}' >&2; exit 98; }}\n"
             f"[ -f \"$p\" ] || {{ echo '{MARK}{NOT_FILE}' >&2; exit 98; }}\n"
@@ -126,14 +134,14 @@ class RemoteWorkspace:
 
     async def exists(self, path: str) -> str:
         """"file", "dir", "other" or "" (missing) of a remote path inside the root."""
-        q = shlex.quote(path)
+        q = self._quoted(path)
         result = await self._run(f"p=$(inside {q}) || exit 97\nif [ -d \"$p\" ]; then echo dir; elif [ -f \"$p\" ]; "
                                  "then echo file; elif [ -e \"$p\" ]; then echo other; else echo; fi")
         return result.text().strip()
 
     async def write(self, path: str, data: bytes) -> None:
         """Writes a remote file: a new one through a temporary file and mv, an existing one in place (keeps its mode)."""
-        q = shlex.quote(path)
+        q = self._quoted(path)
         result = await self._run(
             f"p=$(inside {q}) || exit 97\n[ -d \"$p\" ] && {{ echo '{MARK}{IS_DIR}' >&2; exit 99; }}\n"
             "mkdir -p -- \"${p%/*}\" || exit 1\nt=\"$p.carlegid-tmp.$$\"\ncat > \"$t\" || { rm -f -- \"$t\"; exit 1; }\n"
@@ -145,7 +153,7 @@ class RemoteWorkspace:
 
     async def remove(self, path: str) -> None:
         """Deletes ONE remote file (the undo of a file the chat created; the caller has the user's confirmation)."""
-        q = shlex.quote(path)
+        q = self._quoted(path)
         result = await self._run(f"p=$(inside {q}) || exit 97\n[ -f \"$p\" ] || [ -L \"$p\" ] || exit 0\n"
                                  "rm -f -- \"$p\"")
         if not result.ok:
@@ -164,7 +172,7 @@ class RemoteWorkspace:
     # ------------------------------------------------------------------ folders and searches
 
     async def listing(self, path: str) -> list[Entry]:
-        q = shlex.quote(path)
+        q = self._quoted(path)
         result = await self._run(
             f"p=$(inside {q}) || exit 97\n[ -d \"$p\" ] || {{ echo '{MARK}{MISSING}' >&2; exit 98; }}\nn=0\n"
             "for f in \"$p\"/* \"$p\"/.[!.]* \"$p\"/..?*; do\n  [ -e \"$f\" ] || [ -L \"$f\" ] || continue\n"
@@ -181,7 +189,7 @@ class RemoteWorkspace:
 
     async def find(self, path: str, pattern: str, hidden: bool) -> tuple[list[str], bool]:
         """Files under `path` whose path relative to it matches the glob (dependency / build / hidden folders skipped)."""
-        q = shlex.quote(path)
+        q = self._quoted(path)
         skipped = list(SKIPPED_FOLDERS) + ([] if hidden else [".*"])
         prune = " -o ".join(f"-name {shlex.quote(name)}" for name in skipped)
         result = await self._run(f"p=$(inside {q}) || exit 97\n[ -d \"$p\" ] || {{ echo '{MARK}{MISSING}' >&2; exit 98; }}\n"
@@ -193,7 +201,7 @@ class RemoteWorkspace:
         return found[:MAX_FOUND], len(found) > MAX_FOUND
 
     async def grep(self, pattern: str, path: str, glob: str, ignore_case: bool, context: int, mode: str) -> list[str]:
-        q = shlex.quote(path)
+        q = self._quoted(path)
         flags = ["-rnIE" if mode == "content" else "-rIE"] + (["-i"] if ignore_case else [])
         flags += {"files": ["-l"], "count": ["-c"]}.get(mode, [f"-C{context}"] if context else [])
         flags += [f"--exclude-dir={name}" for name in SKIPPED_FOLDERS] + ([f"--include={glob}"] if glob else [])
@@ -210,7 +218,7 @@ class RemoteWorkspace:
     async def run(self, command: str, cwd: str, timeout: float, prefix: str | None = None) -> tuple[RemoteResult, str]:
         """Runs a command line in a folder of the workspace: (result, the folder it ended in, inside the root).
         prefix: the remote sandbox's lines that fill "$@" (isolation.py); None = run as it is."""
-        q = shlex.quote(cwd)
+        q = self._quoted(cwd)
         wrapped = command + f"\n__s=$?; printf '\\n{CWD_MARK}%s\\n' \"$(pwd -P)\" >&2; exit $__s"
         start = (f"if command -v bash >/dev/null 2>&1; then exec bash -c {shlex.quote(wrapped)}; "
                  f"else exec sh -c {shlex.quote(wrapped)}; fi") if prefix is None else \
