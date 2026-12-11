@@ -122,6 +122,10 @@ def make_all(folder: Path, python: str = sys.executable, run=subprocess.run) -> 
     once("scenes.mp4", lambda p: ffmpeg(*_color("blue", 8), *_color("red", 3), *_color("green", 19), "-filter_complex",
                                         "[0][1][2]concat=n=3:v=1:a=0", "-pix_fmt", "yuv420p", str(p), run=run))
     once("one_scene.mp4", lambda p: ffmpeg(*_color("green", 20), "-pix_fmt", "yuv420p", str(p), run=run))
+    # the camera screen's frame: a red square whose centre is screen_triggers.BOX_CENTRE (0.75, 0.29 of 640 x 480)
+    once("boxes_frame.jpg", lambda p: ffmpeg("-f", "lavfi", "-i", "color=c=gray:s=640x480:d=1", "-vf",
+                                             "drawbox=x=400:y=80:w=160:h=120:color=red:t=fill", "-frames:v", "1",
+                                             str(p), run=run))
     once("tone_video.mp4", lambda p: ffmpeg(*_color("gray", 10), "-f", "lavfi", "-i", f"aevalsrc={MELODY}:d=10",
                                             "-shortest", "-pix_fmt", "yuv420p", str(p), run=run))
     stt = folder / "stt"
@@ -143,4 +147,12 @@ def make_all(folder: Path, python: str = sys.executable, run=subprocess.run) -> 
     once("tone_speech.wav", lambda p: ffmpeg("-f", "lavfi", "-i", f"aevalsrc={MELODY}:d=5:s=16000", "-i",
                                              str(speech[0]), "-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1",
                                              "-ar", "16000", "-ac", "1", str(p), run=run))
+    # the record screen: two different synthetic voices of the speech set, one after the other (16 kHz mono)
+    voices = sorted(stt.glob("*.wav"))
+    if len(voices) < 2:
+        found["two_voices.wav"] = "fewer than two synthetic speech clips (see stt)"
+        return found
+    once("two_voices.wav", lambda p: ffmpeg("-i", str(voices[0]), "-i", str(voices[-1]), "-filter_complex",
+                                            "[0:a][1:a]concat=n=2:v=0:a=1", "-ar", "16000", "-ac", "1", str(p),
+                                            run=run))
     return found

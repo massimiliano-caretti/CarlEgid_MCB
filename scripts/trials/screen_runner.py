@@ -26,6 +26,7 @@ from typing import Any, Callable
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import screen_triggers as triggers  # noqa: E402
 import screens as sc  # noqa: E402
 import verdicts as vd  # noqa: E402
 
@@ -50,15 +51,17 @@ def checks_of(check: sc.Check) -> list[sc.Check]:
 class ChatRunner:
     def __init__(self, client, model: str, work: Path, samples: Path, evict: Callable[[], None] | None = None,
                  sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
-                 run=subprocess.run):
+                 run=subprocess.run, data_dir: Path | None = None, other_model: str = ""):
         self.client, self.model, self.work, self.samples = client, model, work, samples
         self.evict, self.sleep, self.clock, self.run = evict, sleep, clock, run
+        self.data_dir, self.other_model = data_dir, other_model       # the copy's data folder (synthetic triggers)
         self.count = 0
 
     def _turn(self, conversation: str, message: str, fields: dict, attachments: list[str], learn: bool = False) -> dict:
         body = {"conversation_id": conversation, "message": message, "model": self.model, "effort": "normal",
                 "freeze_memory": not learn, "attachment_ids": attachments, **fields}
-        found: dict = {"events": [], "tools": [], "prompt_tokens": None, "error": "", "streamed": ""}
+        found: dict = {"events": [], "tools": [], "prompt_tokens": None, "error": "", "streamed": "", "statuses": [],
+                       "window": None}
         started = self.clock()
         for event in self.client.stream_chat(body):
             kind = str(event.get("type") or "")
@@ -70,6 +73,9 @@ class ChatRunner:
                 found["tools"].append(str(event["name"]))
             elif kind == "context_usage" and event.get("measured"):
                 found["prompt_tokens"] = max(int(event.get("used") or 0), found["prompt_tokens"] or 0)
+                found["window"] = int(event.get("window") or 0) or found["window"]
+            elif kind == "status" and event.get("text"):
+                found["statuses"].append(str(event["text"])[:200])
             elif kind == "permission_request" and event.get("request_id"):
                 self.client.resolve_permission(str(event["request_id"]), "allow_once")   # a staging copy's sandbox
             elif kind == "error":
@@ -93,10 +99,17 @@ class ChatRunner:
 
     def __call__(self, probe: sc.Probe, fields: dict, checks: list[sc.Check]) -> dict:
         self.count += 1
+        if probe.prime in triggers.OWN_RUNS:
+            return triggers.OWN_RUNS[probe.prime](self, probe)
         for name, description, content in probe.memories:
             self.client.post("/api/memory", {"name": name, "description": description, "content": content,
                                              "type": "user"})
-        conversation = str((self.client.create_conversation(self.model) or {}).get("id") or "")
+        setup = probe.setup
+        if probe.history:                                # the first setup message ends the imported chat
+            conversation = triggers.seed_history(self, probe.history, setup[0] if setup else "Ok.")
+            setup = setup[1:]
+        else:
+            conversation = str((self.client.create_conversation(self.model) or {}).get("id") or "")
         folder = None
         try:
             if probe.folder:
@@ -114,12 +127,19 @@ class ChatRunner:
                     return {"missing": f"the sample {probe.upload} was not made (run_all.py --prepare)"}
                 attachments.append(str((self.client.upload_file(conversation, sample) or {}).get("id") or ""))
             learn = any(check.kind == "memory" for check in checks)    # only a memory probe saves memories
-            for message in probe.setup:
+            for message in setup:
                 self._turn(conversation, message, {}, [], learn)
+            primed = triggers.prime_side_steps(self.data_dir) if probe.prime == "side_steps" else None
             if probe.cold and self.evict is not None:
                 self.evict()
             found = self._turn(conversation, probe.message, fields, attachments, learn)
             found["text"] = self._saved_answer(conversation, found.pop("streamed"))
+            if primed is not None:
+                found["primed"] = primed
+            if probe.history:
+                found["over_window"] = triggers.over_window(probe.history, found.get("window"))
+            if probe.prime == "backend":
+                found.update(triggers.backend_facts(self, self.model))
             if learn:
                 self.sleep(MEMORY_WAIT_S)
                 found["memories"] = json.dumps(self.client.get("/api/memory") or [], ensure_ascii=False)
@@ -405,6 +425,12 @@ def _decide_screen(screen: sc.Screen, shared, result: GroupRun, judge_valid: boo
                if run_ is not None and run_.get("missing")]
     if missing:
         return "not_measured", missing[0]["missing"]
+    arm_run = run(screen.copy, "on", screen.probe) if screen.trigger_arm == "on" else run(off_copy, "off",
+                                                                                          screen.probe)
+    if screen.trigger is not None and arm_run is not None and sc.score(screen.trigger, arm_run) != 1:
+        return "not_measured", (f"its synthetic trigger was not reached in the {screen.trigger_arm} run "
+                                f"({screen.trigger.describe()}): the case the switch acts on did not happen, so "
+                                "nothing was measured")
     controls = [(probe.check, run(off_copy, "off", probe), run(screen.copy, "on", probe))
                 for probe in (screen.controls or shared)]
     return sc.decide(screen.probe.check, run(off_copy, "off", screen.probe), run(screen.copy, "on", screen.probe),

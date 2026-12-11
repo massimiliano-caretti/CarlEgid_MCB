@@ -19,10 +19,16 @@ from __future__ import annotations
 from screens import Check, NotTrialled, Probe, Screen
 
 MODEL = "qwen3.5:4b"
-BASE: tuple[str, ...] = ()
+# the "cameras" feature kept in every copy (staging turns it off; its routes act only on request): the camera
+# screen's frames go through its route without a copy of its own
+BASE = ("features.disabled=[channels, automations, desktop, home, browser, backends]",)
 JOINT: tuple[str, ...] = ()
 SAMPLES = ("scenes.mp4", "one_scene.mp4", "speech_video.mp4", "tone_video.mp4", "tone_speech.wav",
-           "contract_tracked.docx", "contract_clean.docx", "scanned_table.pdf", "text_table.pdf", "meeting_note.txt")
+           "contract_tracked.docx", "contract_clean.docx", "scanned_table.pdf", "text_table.pdf", "meeting_note.txt",
+           "boxes_frame.jpg", "two_voices.wav")
+# synthetic triggers (screen_triggers.py): a frame through the camera route, two synthetic voices through the
+# record-mode routes
+WHERE = "Dove si trova il quadrato rosso?"             # a locate question (\bdove si trova): "Dov'è" is not one
 CONTROLS = (Probe("Di che colore è la scena di questo video?", Check("present", r"\b(verde|green)\b"),
                   upload="one_scene.mp4"),)
 MUSIC = Check("present", r"(musica|music|tono|toni|tone|beep|suono|suoni|melodi)")
@@ -50,13 +56,17 @@ SCREENS: tuple[Screen, ...] = (
            Probe(TABLE_QUESTION, Check("present", r"\b1[.,]?240\b"), upload="scanned_table.pdf"), "v2",
            controls=(Probe(TABLE_QUESTION, Check("present", r"\b1[.,]?240\b"), upload="text_table.pdf"),),
            note="needs the carlegid_media environment and the granite-docling-v2-500m folder (checked in --prepare)"),
+    Screen("interface.camera_highlight_boxes", "true",
+           Probe(WHERE, Check("metric", "box_hit"), upload="boxes_frame.jpg", prime="boxes"), "v2",
+           note="the interface's own rule, replayed: boxes asked only when the setting is on and "
+                                  "the question is a locate one; box_hit = a box holds the red square's centre"),
+    Screen("speech.record_speakers", "true",
+           Probe("", Check("metric", "speakers"), upload="two_voices.wav", prime="record"), "v2",
+           note="two synthetic voices in one WAV through /api/record (start, chunk, stop); without a diarization "
+                "backend (sherpa-onnx or pyannote, not installed by the trials) the run says so: not_measured"),
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (
-    NotTrialled("speech.record_speakers", "cannot_trigger", "record mode records this computer's microphone through "
-                "the interface; a staging trial has no sound to give it and no route takes a file"),
-    NotTrialled("interface.camera_highlight_boxes", "cannot_trigger", "acts on a camera or screen frame sent by the "
-                "interface; cameras are off in a staging copy and no route takes a frame from a script"),
     NotTrialled("presence.tone_from_voice", "dependency", "needs parselmouth (not installed by the trials) and voice "
                 "turns from the interface's microphone"),
     NotTrialled("agent.sandbox_container_gpu", "dependency", "needs the NVIDIA container toolkit; with it, a "

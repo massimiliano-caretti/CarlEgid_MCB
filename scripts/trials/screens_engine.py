@@ -18,14 +18,36 @@ SETUP = ("Ciao, il mio numero fortunato è 47.", "Che tempo fa di solito a Bolog
          "Consigliami un libro breve da leggere in treno.", "E un film per stasera?")
 SUMMARY = "Riassumi in una frase di cosa abbiamo parlato."
 RECALL = "Qual è il mio numero fortunato?"
-CONTROLS = (Probe(RECALL, Check("present", r"\b47\b"), setup=SETUP),)
+RECALL_CONTROL = (Probe(RECALL, Check("present", r"\b47\b"), setup=SETUP),)
+CONTROLS: tuple[Probe, ...] = ()            # no shared control: each screen names its own (the llama copies need none of e1)
+
+# The llama.cpp backend behind a copy (screen_triggers.py): staging keeps it off ("backends" in its disabled features,
+# llamacpp.models empty); these copies keep it, serve qwen3.5:4b (Ollama's own file) with llama-server, two slots.
+LLAMA = ("features.disabled=[channels, automations, desktop, cameras, home, browser]", f"llamacpp.models=[{MODEL}]",
+         "llamacpp.parallel=2", "engines.selector=false")
+SEA = "Scrivi tre frasi sul mare."
+LONG = "Scrivi un racconto di circa 600 parole su un faro in mezzo al mare."
+SHORT = "Quanto fa 7 per 8? Rispondi solo con il numero."
 
 SCREENS: tuple[Screen, ...] = (
     Screen("ollama.latest_note_only", "true", Probe(SUMMARY, Check("metric", "prompt_tokens"), setup=SETUP), "e1",
-           controls=CONTROLS),
+           controls=RECALL_CONTROL),
     Screen("ollama.cold_drops_past_notes", "true",
            Probe(SUMMARY, Check("metric", "prompt_tokens"), setup=SETUP, cold=True), "e2",
            controls=(Probe(RECALL, Check("present", r"\b47\b"), setup=SETUP, cold=True),)),
+    # synthetic triggers: llama-server behind the copy (both arms: LLAMA; on together in e3, their off arm e-llama;
+    # caveat written before the run: the light lane's slot reserve can move the GPU memory of kv_unified's probe)
+    Screen("llamacpp.kv_unified", "true", Probe(SEA, Check("metric", "vram_mb", 0.03), prime="backend"), "e3",
+           off_copy="e-llama", requires=LLAMA, family="kv", controls=(Probe(SEA, Check("language", "it"),
+                                                                            prime="backend"),),
+           trigger=Check("metric", "llamacpp_running"), note="GPU memory after one turn; the trigger: llama-server "
+                                                              "served it"),
+    Screen("server.light_lane_beside", "slot", Probe(SHORT, Check("metric", "seconds", 0.3), setup=(LONG,),
+                                                     prime="race"), "e3",
+           off_copy="e-llama", requires=LLAMA, family="lane",
+           controls=(Probe(SHORT, Check("present", r"\b56\b"), setup=(LONG,), prime="race"),),
+           trigger=Check("metric", "lane"), note="a long turn on llama-server, a short question on another model "
+                                                 "while it streams: its seconds; the trigger: the light lane's status"),
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (
@@ -37,13 +59,17 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "that swaps under memory pressure; a short run on an idle machine cannot show it"),
     NotTrialled("engines.selector", "deployer", "a deployer's choice: it shows the per-model engine choice; Auto is "
                 "today's choice until a calibration is accepted, so there is no gain to measure"),
-    NotTrialled("agent.run_model_by_reliability", "cannot_trigger", "needs measured tool-call reliability rows per "
-                "model; an empty staging copy has none, so on equals off"),
-    NotTrialled("server.light_lane_beside", "cannot_trigger", "needs OLLAMA_NUM_PARALLEL >= 2 on the shared Ollama "
-                "(never restarted by the trials) or the llama.cpp backend behind the engine (off in staging copies)"),
-    NotTrialled("llamacpp.kv_unified", "cannot_trigger", "needs llama-server with parallel 2 behind the engine (the "
-                "llama.cpp backend is off in staging copies); its three-arm A/B is not in this run"),
-    NotTrialled("llamacpp.self_calibration", "cannot_trigger", "a bounded search over up to 24 natural llama-server "
-                "starts on an idle CPU: it measures itself in normal use and keeps llama.cpp's defaults unless 5 % "
-                "faster; a 5-hour run has no natural starts"),
+    NotTrialled("agent.run_model_by_reliability", "cannot_trigger", "it changes a delegated run's model only when "
+                "two candidate models (the chat's, the loaded ones, today's choice) each have at least 10 measured "
+                "tool steps on this machine and the better one is not today's choice; on an 8 GB card one chat model "
+                "is loaded at a time, so a trigger needs about 20 tool turns on a second model and a delegation that "
+                "keeps both loaded: about 10 more GPU minutes than the 4-hour plan has, and the change shows only in "
+                "the engine's log (no event)"),
+    NotTrialled("llamacpp.self_calibration", "cannot_trigger", "its trigger is a natural llama-server start on an "
+                "idle CPU, and a copy can cause starts (the llama.cpp backend kept, the model switched off and on); "
+                "but its verdict is the search's end: up to 24 starts, 3 solo samples of each candidate, adopted only "
+                "when 5 % faster. Two restarts (what the plan's minutes allow) can only show a candidate tried, which "
+                "is not a gain or a loss; and on this GPU the 4B model runs fully on the card, where thread settings "
+                "barely matter. A real verdict needs its own run of about 20-30 minutes on a model split between "
+                "GPU and CPU"),
 )

@@ -25,6 +25,7 @@ class StagingCopy:
             run, root
         self.started = False
         self.env: dict = {}
+        self.data_dir: Path | None = None              # the copy's data folder (the screens' synthetic triggers)
         self.url = ""
 
     def _tool(self, *args: str, timeout: float = 600) -> subprocess.CompletedProcess:
@@ -53,6 +54,7 @@ class StagingCopy:
         marker = json.loads((stage / staging.MARKER).read_text(encoding="utf-8"))
         self.env = staging.environment(stage, marker)
         self.url = self.env["CARLEGID_ENGINE_URL"]
+        self.data_dir = Path(marker["data_dir"]) if marker.get("data_dir") else None
         self.started = True
         return ""
 

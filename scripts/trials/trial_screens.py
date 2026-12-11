@@ -73,8 +73,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.group == "code":
             return sr.CodeRunner(copy.url, {**os.environ, **copy.env}, model, args.work / "bench",
                                  module.TASK_TIMEOUT_S)
-        evict = sr.evictor(getattr(module, "EVICTOR", args.judge_model))
-        return sr.ChatRunner(common.client(copy.url), model, args.work, args.samples or args.work, evict=evict)
+        other = getattr(module, "EVICTOR", args.judge_model)
+        return sr.ChatRunner(common.client(copy.url), model, args.work, args.samples or args.work,
+                             evict=sr.evictor(other), data_dir=getattr(copy, "data_dir", None), other_model=other)
 
     def busy_wait() -> float:
         return common.wait_while_busy(gpu_busy_reason, lambda: None, lambda: None)

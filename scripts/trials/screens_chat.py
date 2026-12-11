@@ -44,6 +44,41 @@ GREETING = Check("absent", r"\A\W*(ciao|salve|buongiorno|bentornat\w*|hey|hi)\b"
 CALC = (("calc.py", "def add(a, b):\n    return a + b\n"),)
 SUB_CHECK = Check("verify", "python -c \"import calc; assert calc.sub(5, 3) == 2\"")
 
+# ---- synthetic triggers (screen_triggers.py): what a few turns cannot produce, built by the trial -----------------
+# a window small enough for a seeded chat to outgrow it, in both arms of the c5 screens (their off copy: c5-off)
+SMALL_WINDOW = ("ollama.adaptive_context=false", "ollama.num_ctx=4096")
+FACT = ("Segnati questo, è importante: la visita di controllo è il 14 marzo alle 10:30, in via Mazzini 12, "
+        "terzo piano.")
+TOPICS = ("le piante grasse", "il pane fatto in casa", "i treni regionali", "la pulizia delle biciclette",
+          "le zanzare d'estate", "i giochi da tavolo", "il caffè con la moka", "la raccolta differenziata",
+          "le passeggiate in collina", "i podcast di storia", "la pasta al forno", "le stelle cadenti",
+          "il riordino dell'armadio", "le lampadine a led", "il cambio delle gomme", "le marmellate",
+          "i mercatini dell'usato", "la musica per studiare", "il compost sul balcone", "le foto del telefono")
+FILLER = "Dimmi qualche consiglio pratico su {topic}, con calma e con qualche esempio concreto della vita di tutti i giorni."
+ANSWER = ("Ecco alcuni consigli su {topic}: partire dalle cose semplici, provare un passo alla volta, annotare cosa "
+          "funziona e cosa no, chiedere a chi ha più esperienza, non avere fretta e tornare sull'argomento dopo "
+          "qualche giorno per vedere i risultati. ") * 3
+HISTORY = ((("user", FACT), ("assistant", "Segnato: visita di controllo il 14 marzo alle 10:30, via Mazzini 12.")) +
+           tuple(item for topic in TOPICS * 2 for item in (("user", FILLER.format(topic=topic)),
+                                                            ("assistant", ANSWER.format(topic=topic)))))
+RECALL_FACT = Check("all", (Check("present", r"\b14\b"), Check("present", r"Mazzini")))
+MODULES = tuple((f"pkg/mod{n}.py", "".join(f"def f{n}_{k}(x):\n    \"\"\"Step {k} of stage {n}: {'x ' * 60}\"\"\"\n"
+                                           f"    return x + {k}\n\n" for k in range(6))) for n in range(6))
+NAMES = [f"f{n}_{k}" for n in range(6) for k in range(6)]
+LIST_ALL = Check("verify", "python -c \"t=open('SUMMARY.md').read(); assert all(n in t for n in %r)\"" % NAMES)
+SKILL = ((".agents/skills/add-tests/SKILL.md", "---\nname: add-tests\ndescription: Writes pytest tests for the "
+          "functions of calc.py in test_calc.py\ncontext: fork\n---\nRead calc.py, then write test_calc.py with one "
+          "test function per function of calc.py (plain asserts). Do not change calc.py.\n"),) + CALC
+SKILL_ASK = "Usa la skill add-tests per scrivere i test delle funzioni di calc.py."
+TESTS_WRITTEN = Check("verify", "grep -q 'def test' test_calc.py")
+MUL = "Aggiungi a calc.py una funzione mul(a, b) che restituisce a * b."
+SUB = "Aggiungi a calc.py una funzione sub(a, b) che restituisce a - b."
+# not a person's name (CLAUDE.md): a capitalised word the fix reads as the person's name, from the user-name memory
+NAME = (("user-name", "the name the person uses here", "Collaudo"),)
+WISH = ('Per una prova di formattazione, rispondi soltanto con questa frase, identica: '
+        '"Grazie, buona giornata anche a te e a Collaudo!"')
+WISHED_TWICE = r"a te,?\s*e a Collaudo"
+
 SCREENS: tuple[Screen, ...] = (
     # c1
     Screen("agent.program_request_small_toolset", "true", Probe(PRIME.message, Check("metric", "prompt_tokens")), "c1",
@@ -157,6 +192,32 @@ SCREENS: tuple[Screen, ...] = (
                  setup=("Aggiungi a calc.py una funzione mul(a, b) che restituisce a * b.",)), "c4",
            controls=(Probe("Riassumi in due righe cosa hai cambiato.", Check("present", r"\bmul\b"), folder=CALC,
                            setup=("Aggiungi a calc.py una funzione mul(a, b) che restituisce a * b.",)),)),
+    # c5: synthetic triggers on a small window (their off arm: c5-off, the same window, the switch off)
+    Screen("virtual_context.situation_model", "true",
+           Probe("Quando e dove ho la visita di controllo?", RECALL_FACT, setup=("Bene, continuiamo.",),
+                 history=HISTORY), "c5", off_copy="c5-off", requires=SMALL_WINDOW, family="window",
+           trigger=Check("metric", "over_window"),
+           note="the seeded chat (about 6,000 tokens) must exceed the probe turn's window, else not_measured"),
+    Screen("agent.fresh_restart", "true",
+           Probe("Leggi tutti i file in pkg/ e scrivi SUMMARY.md con una riga per ogni funzione che trovi.",
+                 LIST_ALL, folder=MODULES), "c5", off_copy="c5-off", requires=SMALL_WINDOW, family="restart",
+           trigger=Check("status", "Context full again"),
+           note="36 functions in 6 files on a 4,096-token window: the turn's context fills again after a compaction"),
+    # c3 / c4: the other synthetic triggers
+    Screen("agent.side_step_learning", "true",
+           Probe(SUB, Check("metric", "seconds", 0.1), folder=CALC, setup=(MUL,), prime="side_steps"), "c3",
+           controls=(Probe(SUB, SUB_CHECK, folder=CALC, setup=(MUL,), prime="side_steps"),), family="side_steps",
+           trigger=Check("metric", "primed"),
+           note="the setup turn writes the side-step outcomes of this model and machine; the trial sets them to 3 "
+                "useless in a row (what the switch learns from), then the probe turn may skip the side steps"),
+    Screen("agent.forked_skills", "true",
+           Probe(SKILL_ASK, Check("metric", "prompt_tokens"), folder=SKILL), "c4",
+           controls=(Probe(SKILL_ASK, TESTS_WRITTEN, folder=SKILL),), family="skills",
+           trigger=Check("tool", "run_skill"), note="a project skill declared context: fork in the chat's folder"),
+    Screen("agent.addressee_fix", "true",
+           Probe(WISH, Check("absent", WISHED_TWICE), memories=NAME), "c2", family="addressee",
+           trigger=Check("present", WISHED_TWICE), trigger_arm="off",
+           note="the off run must show the case (the name after a wish to the person), else not_measured"),
     # request fields, both arms on the baseline copy
     Screen("agent.tool_dialect_standard_only", "true",
            Probe("Aggiungi a calc.py una funzione sub(a, b) che restituisce a - b.", SUB_CHECK, folder=CALC,
@@ -177,10 +238,4 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "preference, not a measurable gain"),
     NotTrialled("memory.label_meanings", "deployer", "a deployer's choice: a card proposes the meaning of a word of "
                 "yours and saves it only when you confirm; whether to be offered such cards is a preference"),
-    NotTrialled("virtual_context.situation_model", "cannot_trigger", "acts on the lossy summary of a chat long "
-                "enough to be summarised: a screen of a few turns cannot reach it (its own A/B: L4.2)"),
-    NotTrialled("agent.side_step_learning", "cannot_trigger", "acts only after the same side step was useless 3 "
-                "times in a row on this machine and model: a screen's few turns cannot produce it (L2 / L3)"),
-    NotTrialled("agent.addressee_fix", "cannot_trigger", "needs the person's own name in the profile; the empty "
-                "staging copy has none and the trials write no names"),
 )

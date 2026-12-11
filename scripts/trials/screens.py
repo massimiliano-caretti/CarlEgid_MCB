@@ -31,9 +31,10 @@ from typing import Any
 VERDICTS = ("adopt", "keep_off", "not_measured")
 DEFAULT_MARGIN = 0.10
 METRIC_DIRECTION = {"seconds": -1, "prompt_tokens": -1, "words": -1, "code_lines": +1, "lines": +1,
-                    "passed": +1, "outcome_rank": +1, "resolved_time": +1, "tok_s": +1, "ratio": -1}
+                    "passed": +1, "outcome_rank": +1, "resolved_time": +1, "tok_s": +1, "ratio": -1,
+                    "vram_mb": -1, "box_hit": +1, "speakers": +1}
 BOOLEAN = ("absent", "present", "language", "max_words", "tool", "no_tool", "event", "judge", "today", "memory",
-           "verify", "all", "any")
+           "verify", "all", "any", "status")
 WEEKDAYS_IT = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 WEEKDAYS_EN = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _STOP = {"it": {"il", "lo", "la", "di", "che", "e", "un", "una", "per", "non", "sono", "è", "con", "del", "della",
@@ -69,12 +70,16 @@ class Probe:
     scenario: str = ""                           # code group: the bench's --scenario (delegation)
     cold: bool = False                           # the chat's model evicted before the probe (another model loaded)
     language: str = "it"
+    history: tuple[tuple[str, str], ...] = ()    # an earlier chat imported before the setup (screen_triggers.py)
+    prime: str = ""                              # a synthetic trigger of screen_triggers.py (side_steps, backend,
+                                                 # race, boxes, record)
 
     @property
     def key(self) -> str:
         """The same probe run twice in one copy is run once (the code group's shared tasks)."""
         return json.dumps([self.message, self.setup, self.fields, self.memories, self.folder, self.upload, self.task,
-                           self.scenario, self.cold], sort_keys=True, default=str)
+                           self.scenario, self.cold] + ([self.history, self.prime] if self.history or self.prime else []),
+                          sort_keys=True, default=str)
 
 
 @dataclass(frozen=True)
@@ -90,6 +95,8 @@ class Screen:
     fields_arm: bool = False                     # the arms differ by request fields (probe.fields), same copy
     off_fields: tuple[tuple[str, Any], ...] = ()
     note: str = ""
+    trigger: Check | None = None                 # not 1 on the trigger_arm's run: the trigger was not reached
+    trigger_arm: str = "on"                      # "off": the case the switch corrects must show in the off run
 
 
 @dataclass(frozen=True)
@@ -160,6 +167,8 @@ def score(check: Check, run: dict) -> float | None:
         return 1.0 if arg in (run.get("tools") or []) else 0.0
     if kind == "no_tool":
         return 0.0 if arg in (run.get("tools") or []) else 1.0
+    if kind == "status":
+        return 1.0 if any(re.search(arg, item, re.I) for item in run.get("statuses") or []) else 0.0
     if kind == "event":
         return 1.0 if any(item in (run.get("events") or []) for item in str(arg).split("|")) else 0.0
     if kind == "today":
@@ -278,7 +287,12 @@ def plan_copies(screens: tuple[Screen, ...], base: tuple[str, ...] = (), joint_c
             copies[screen.copy].runs += [(screen, "off"), (screen, "on")]
             continue
         copies[screen.copy].runs.append((screen, "on"))
-        copies.setdefault(screen.off_copy, CopyPlan(screen.off_copy, list(base))).runs.append((screen, "off"))
+        # an off copy of its own (not the baseline, no switch on in it): the base and the prerequisites only
+        own = [item for item in screen.requires if screen.off_copy != "off"]
+        plan = copies.setdefault(screen.off_copy, CopyPlan(screen.off_copy, list(base)))
+        plan.settings += [item for item in own if item not in plan.settings and screen.off_copy not in
+                          {other.copy for other in screens}]
+        plan.runs.append((screen, "off"))
     return list(copies.values())
 
 

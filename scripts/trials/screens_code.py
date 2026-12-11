@@ -69,10 +69,12 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "fixed) for twice the checks' time; the trade is the deployer's, not a gain without a loss"),
     NotTrialled("agent.agentless_require_named_test", "deployer", "a deployer's choice: what to do with a patch that "
                 "leaves the named test failing (apply it labelled PARTIAL, or reject it and let the agent go on)"),
-    NotTrialled("agent.yarn", "cannot_trigger", "needs llama-server (the staging copies run with the llama.cpp backend "
-                "off) and a context beyond the model's native one: no screen of a micro task reaches it"),
-    NotTrialled("agent.fresh_restart", "cannot_trigger", "acts only when a long turn's context saturates again after "
-                "a compaction: a micro task never gets there"),
-    NotTrialled("agent.forked_skills", "cannot_trigger", "acts only on a project skill declared with context: fork; "
-                "the bench's tasks have none"),
+    NotTrialled("agent.yarn", "cannot_trigger", "impossible with this computer's models: YaRN extends only a GGUF "
+                "of architecture qwen2 / qwen2moe / qwen3 / qwen3moe that is not a vision model and not already "
+                "rope-scaled (engine/llm/context/yarn.py), served by llama-server, beyond its native context. Ollama "
+                "here has qwen3.5:4b / 9b (architecture qwen35, a vision projector, about 262k native), qwen3-vl:8b "
+                "(vision) and two embedding models; a qwen3 chat model needs a download (the owner's OK). The llama.cpp "
+                "backend itself can be kept in a copy (the engine screens do)"),
 )
+# agent.fresh_restart and agent.forked_skills: synthetic triggers in the chat screens (screens_chat.py, a chat with a
+# scratch folder: a small window; a project skill declared context: fork)

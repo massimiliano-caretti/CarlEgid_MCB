@@ -34,8 +34,8 @@ agent.family_sampling_chat: screens-chat
 agent.finish_diff_note: screens-code
 agent.finish_when_green: screens-code
 agent.fix_rounds_adaptive: screens-code
-agent.forked_skills: screens-code
-agent.fresh_restart: screens-code
+agent.forked_skills: screens-chat
+agent.fresh_restart: screens-chat
 agent.frontend_qa: pc8-proof-live
 agent.gate_auto_delegate: screens-chat
 agent.gate_tie_break: screens-chat
