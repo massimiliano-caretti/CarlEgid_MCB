@@ -41,10 +41,10 @@ def dataset_rows(count: int = DATASET_ROWS, seed: int = 7) -> list[dict]:
     return rows
 
 
-def write_dataset(folder: Path) -> Path:
+def write_dataset(folder: Path, count: int = DATASET_ROWS) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "arithmetic_chat.jsonl"
-    path.write_text("".join(json.dumps(row) + "\n" for row in dataset_rows()), encoding="utf-8")
+    path.write_text("".join(json.dumps(row) + "\n" for row in dataset_rows(count)), encoding="utf-8")
     return path
 
 
@@ -138,13 +138,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = common.parser(__doc__.split("\n\n")[0])
     parser.add_argument("--base-model", required=True)
     parser.add_argument("--gate-prompts", type=int, default=16)
+    parser.add_argument("--rows", type=int, default=DATASET_ROWS, help="dataset rows (about 2 rows a step)")
     args = parser.parse_args(argv)
     common.check_engine(args.engine)
     common.finish_on_sigterm()
     guided = Guided(common.client(args.engine), args.base_model)
     status, text = "failed", ""
     try:
-        data = guided.data(write_dataset(args.work))
+        data = guided.data(write_dataset(args.work, args.rows))
         handle = guided.train(data)
         if guided.numbers.get("run_status") != "finished":
             text = f"the run ended {guided.numbers.get('run_status')}: no gate"
