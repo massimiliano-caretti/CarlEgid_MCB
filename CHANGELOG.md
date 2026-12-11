@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0675 - 2026-12-11
+
+- Updates: CarlEgid can now follow GitHub's history when it is rewritten with a different e-mail for the author. This
+  prepares the next step: the project's commits move to the e-mail of the owner's GitHub account, so GitHub shows
+  them under that account.
+- Action: update to this version before the next one.
+
 ## G:001.0674 - 2026-12-11
 
 - Every push to GitHub is now checked to be the owner's alone: a commit with another author or committer, or with a
