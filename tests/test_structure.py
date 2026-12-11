@@ -49,7 +49,9 @@ ROOT_FILES = {".gitignore", ".importlinter", "pytest.ini", "ruff.toml", "README.
               # the one-step installer, double-clicked from the root (owner, 2026-11-28)
               "install.sh", "Install CarlEgid.command", "Install CarlEgid.cmd",
               "CHANGELOG.md",                                       # Settings > Updates' notes (owner, 2026-11-30)
-              "LICENSE"}                                            # MIT for the project's own code (owner, 2026-12-07)
+              "LICENSE",                                            # MIT for the project's own code (owner, 2026-12-07)
+              # the legal notices, where GitHub shows them (owner, 2026-12-10)
+              "DISCLAIMER.md", "ACCEPTABLE_USE.md", "SECURITY.md"}
 SCRIPT_KINDS = {"bench", "eval", "evolve", "release", "install", "launch", "training", "i18n", "dev", "ci",
                 "trials"}                                   # the owner's trials runner (2026-12-10)
 # The scripts that sat loose under scripts/ (and in scripts/windows, scripts/macos) before the layout move (I215)
