@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0674 - 2026-12-11
+
+- Every push to GitHub is now checked to be the owner's alone: a commit with another author or committer, or with a
+  co-author line, is refused before it leaves the computer, on every branch and tag.
+- Privacy: the computer's account name no longer appears in the project's files, and the list of private words the
+  export check looks for now lives in a local file that is never sent to GitHub.
+- Action: none.
+
 ## G:001.0673 - 2026-12-11
 
 - Legal notices: recording and transcribing other people needs the consent the law asks for; generated code and
