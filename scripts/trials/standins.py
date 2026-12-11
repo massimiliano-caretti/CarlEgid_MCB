@@ -139,7 +139,7 @@ def prepare_images(names: list[str] | None = None, run: Runner = subprocess.run,
                    bench: bool = True) -> dict[str, dict]:
     """Pulls each missing image (and builds the derived ones), before the timed part: {image: what happened}."""
     wanted: list[tuple[str, str, str]] = []           # (image, Containerfile or '', base)
-    for name in names or list(STANDINS):
+    for name in (list(STANDINS) if names is None else names):
         item = STANDINS[name]
         wanted.append((item.image, "", ""))
         if item.build:
