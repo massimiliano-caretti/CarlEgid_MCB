@@ -10,7 +10,9 @@ The base: a local diffusers folder (model_index.json), one of the FAMILIES:
                VAE): the video side of FEAT-15, off until its GPU run (mlresearch.training_video). Chosen over
                CogVideoX, LTX-Video and HunyuanVideo: its 1.3B model trains in 16 bits within 8 GB on short clips,
                it shares the flow-matching objective of Flux / SD3 (one training path), and ComfyUI loads its LoRAs
-Other pipelines (Sana, PixArt, Kandinsky...) are refused by name.
+Other pipelines (Sana, PixArt, Kandinsky...) are refused by name. A folder without model_index.json may hold a base
+as single files (the ComfyUI layout, media_local.py): Z-Image ("zimage", an image transformer, with Flux / SD3's
+switch) and Wan 2.2 TI2V-5B ("wan22", video, with Wan's switch); FLUX 3 Image Klein is refused with its reason.
 
 The examples: a folder of images (clips for a video model: .mp4, .webm, .mov, .mkv, .gif), each with its caption, in
 one of three forms (the first that applies):
@@ -31,12 +33,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+from engine.domains.science.mlresearch.training.kinds import media_local
+
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
 VIDEO_SUFFIXES = (".mp4", ".webm", ".mov", ".mkv", ".gif")
 METADATA, COMMON = "metadata.jsonl", "caption.txt"
 FAMILIES = {"StableDiffusionPipeline": "sd", "StableDiffusionXLPipeline": "sdxl", "FluxPipeline": "flux",
             "StableDiffusion3Pipeline": "sd3", "WanPipeline": "wan"}
-UNET_FAMILIES, TRANSFORMER_FAMILIES, VIDEO_FAMILIES = ("sd", "sdxl"), ("flux", "sd3"), ("wan",)
+UNET_FAMILIES, TRANSFORMER_FAMILIES, VIDEO_FAMILIES = ("sd", "sdxl"), ("flux", "sd3", "zimage"), ("wan", "wan22")
 NATIVE = {"flux": 1024, "sd3": 1024, "wan": 480}        # the side of the square crops (Wan 2.1: 480p)
 NATIVE_FRAMES = 81                                       # Wan 2.1's clips: 81 frames (4k + 1) at 16 fps
 TEXT_TOKENS = {"flux": 512, "sd3": 256, "wan": 512}     # the T5 tokens of a caption
@@ -99,7 +103,7 @@ def read_pipeline(folder: str | Path) -> dict[str, Any]:
     index = _json(folder / "model_index.json")
     name = str(index.get("_class_name") or "")
     if not index:
-        raise ValueError(f"{folder}: not a diffusers folder (model_index.json missing)")
+        return media_local.read_local(folder)                     # single files, or a ValueError that says why
     family = FAMILIES.get(name)
     if family is None:
         raise ValueError(f"{name or 'this pipeline'}: only Stable Diffusion 1.x / 2.x, SDXL, Flux, SD3 and Wan "

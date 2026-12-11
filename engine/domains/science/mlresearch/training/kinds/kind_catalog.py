@@ -65,7 +65,11 @@ def recordings(settings: Any) -> list[dict]:
 
 
 def _is_pipeline(folder: Path, names: set[str]) -> bool:
-    return "model_index.json" in names and ("unet" in names or "transformer" in names)
+    """A diffusers folder, or a base kept as single files (media_local.py: diffusion_models/ beside text_encoders/
+    and vae/, directly or under split_files/)."""
+    if "model_index.json" in names:
+        return "unet" in names or "transformer" in names
+    return folder.name != "split_files" and ("split_files" in names or {"diffusion_models", "vae"} <= names)
 
 
 def pipelines(settings: Any) -> list[dict]:

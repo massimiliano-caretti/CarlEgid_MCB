@@ -8,6 +8,9 @@ diffusers, transformers, peft); local files only.
   sd3    Stable Diffusion 3 / 3.5 (StableDiffusion3Pipeline): two CLIPs + T5, the pooled embedding
   wan    Wan 2.1 text-to-video (WanPipeline): a clip of 4k + 1 frames, square, encoded by the causal 3D VAE (one
          latent frame, then one per 4 frames), normalised by the VAE's latents_mean / latents_std; UMT5 embeddings
+  zimage Z-Image (Turbo) from its single files (image_local.py): the latents as a list of (C, 1, H, W), the
+         timestep 1 - s, the Qwen3 caption features as a list; the model gives x_0 - e (ZImagePipeline negates it)
+  wan22  Wan 2.2 TI2V-5B from its single files (image_local.py): as wan, 48 latent channels, the VAE's patch 2
 
 The objective (rectified flow, Esser et al., 2024, as diffusers' DreamBooth LoRA scripts): x_t = (1 - s) x_0 + s e,
 the model predicts e - x_0; s = sigmoid(n), n ~ N(0, 1) (logit-normal sampling, uniform weights), then the
@@ -30,8 +33,11 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-PIPELINES = {"flux": "FluxPipeline", "sd3": "StableDiffusion3Pipeline", "wan": "WanPipeline"}
-TRANSFORMERS = {"flux": "FluxTransformer2DModel", "sd3": "SD3Transformer2DModel", "wan": "WanTransformer3DModel"}
+PIPELINES = {"flux": "FluxPipeline", "sd3": "StableDiffusion3Pipeline", "wan": "WanPipeline",
+             "zimage": "ZImagePipeline", "wan22": "WanPipeline"}
+TRANSFORMERS = {"flux": "FluxTransformer2DModel", "sd3": "SD3Transformer2DModel", "wan": "WanTransformer3DModel",
+                "zimage": "ZImageTransformer2DModel", "wan22": "WanTransformer3DModel"}
+LOCAL = ("zimage", "wan22")                       # single-file bases (media_local.LOCAL_FAMILIES)
 FLUX_GUIDANCE = 3.5
 SAMPLE_STEPS = 25
 PROBE_SIGMAS = (0.1, 0.3, 0.5, 0.7, 0.9)
@@ -167,16 +173,29 @@ class FlowOps:  # pragma: no cover - a model (checked through the real worker on
 
     def __init__(self, base: Path, rows: list, plan: dict, device: str, dtype: Any, torch: Any, seed: int):
         self.family, self.plan, self.device, self.dtype, self.torch = plan["family"], plan, device, dtype, torch
-        self.cache = build_cache(base, rows, plan, device, dtype, torch, seed)
-        self.model = load_transformer(base, plan, dtype, device, torch)
+        if self.family in LOCAL:
+            import image_local
+
+            from engine.domains.science.mlresearch.training.kinds import media_local
+
+            local = media_local.read_local(base)["local"]
+            self.cache = image_local.build_cache(local, rows, plan, device, dtype, torch, seed)
+            self.model = image_local.load_transformer(local, plan, dtype, device, torch)
+        else:
+            self.cache = build_cache(base, rows, plan, device, dtype, torch, seed)
+            self.model = load_transformer(base, plan, dtype, device, torch)
         self.shift, self.dynamic = float(plan.get("shift") or 1.0), bool(plan.get("dynamic_shift"))
         self.guidance = bool(plan.get("guidance")) or bool(getattr(self.model.config, "guidance_embeds", False))
         self.prediction = "flow"
 
     def _forward(self, noisy: Any, sigma: Any, items: list[dict]) -> Any:
         torch, device, dtype = self.torch, self.device, self.dtype
+        if self.family == "zimage":                  # lists: one (C, 1, H, W) latent and one caption each
+            out = self.model([latent.unsqueeze(1) for latent in noisy.unbind(0)], 1 - sigma,
+                             [item["text"].to(device, dtype) for item in items], return_dict=False)[0]
+            return -torch.stack([item.to(noisy.dtype) for item in out]).squeeze(2)      # x_0 - e, negated
         text = torch.stack([item["text"] for item in items]).to(device, dtype)
-        if self.family == "wan":
+        if self.family in ("wan", "wan22"):
             return self.model(hidden_states=noisy, timestep=sigma * 1000, encoder_hidden_states=text,
                               return_dict=False)[0]
         pooled = torch.stack([item["pooled"] for item in items]).to(device, dtype)
@@ -243,6 +262,10 @@ class FlowOps:  # pragma: no cover - a model (checked through the real worker on
     def samples(self, base: Path, adapter: Path, out: Path, prompt: str, plan: dict, device: str) -> dict:
         """One image (clip) without and one with the adapter, the same prompt and seed (never fails the run)."""
         torch = self.torch
+        if self.family in LOCAL:
+            return {"skipped": "no before / after sample for a single-file base: its whole pipeline (the 16-bit text "
+                               "encoder included) does not fit the GPU at once; load the adapter in ComfyUI or "
+                               "diffusers"}
         try:
             import diffusers
 

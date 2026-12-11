@@ -94,7 +94,7 @@ FLUX = {"family": "flux", "media": "image", "denoiser": "transformer", "params_m
 SD3 = {**FLUX, "family": "sd3", "params_m": 2030, "text_mb": 9800, "text_tokens": 256, "guidance": False}
 WAN = {**FLUX, "family": "wan", "media": "video", "params_m": 1300, "resolution": 480, "frames": 81,
        "temporal_scale": 4, "text_mb": 10600, "guidance": False}
-ON = image_plan.BASE_FAMILIES + ("flux", "sd3", "wan")
+ON = image_plan.BASE_FAMILIES + ("flux", "sd3", "zimage", "wan", "wan22")
 
 
 def test_the_switches_keep_flux_sd3_and_video_off():
