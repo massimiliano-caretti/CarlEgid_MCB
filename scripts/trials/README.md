@@ -1,11 +1,15 @@
 # The trials, in one command
 
-All the trials left (owner's list of 2026-12-10), in a fixed order, within a hard 5 hours of trial time. You launch
-it; nothing starts it by itself.
+Every trial left (the owner's list of 2026-12-10, plus every switch still waiting for a measure, 2026-12-11), in a
+fixed order, within a hard 5 hours of trial time. You launch it; nothing starts it by itself.
 
 ```bash
-# first: what will run, how long, what is skipped and why, what is missing
+# first: what will run, how long, the switches each trial judges, what is skipped and why, what is missing
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --dry-run --base-model <Qwen3-1.7B folder>
+
+# optional, any time before: the preparation alone (the screens' sample files, agent A's container images, the
+# models checked; a missing model is never pulled). The run does it too, before its 5 hours start.
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --prepare --base-model <Qwen3-1.7B folder>
 
 # the run (from the main checkout, when you do not need the GPU for a while)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --base-model <Qwen3-1.7B folder>
@@ -14,94 +18,96 @@ it; nothing starts it by itself.
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --base-model <Qwen3-1.7B folder> --resume
 ```
 
-Other options: `--training-python` (default `~/miniforge3/bin/python`, for PC-5.1), `--model` (default
-`qwen3.5:9b`), `--editor-model` (default `qwen3.5:4b`, a model the live CarlEgid is not keeping loaded),
-`--gpu-lock` / `--staging-lock` (or `CARLEGID_GPU_LOCK` / `CARLEGID_STAGING_LOCK`: taken GPU first), `--rerun TRIAL`
-with `--resume`, `--only TRIAL`, `--date` (the results folder).
+Other options: `--training-python` (default `~/miniforge3/bin/python`), `--model` (default `qwen3.5:9b`, the coding
+trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and the chat, media and engine screens),
+`--samples` (the screens' sample folder), `--gpu-lock` / `--staging-lock` (or `CARLEGID_GPU_LOCK` /
+`CARLEGID_STAGING_LOCK`: taken GPU first), `--rerun TRIAL` with `--resume`, `--only TRIAL`, `--date`.
 
 ## The plan
 
-| # | Trial | Cap | How (reduced = shortened on purpose) |
-|---|---|---|---|
-| 1 | PC-5.1 own techniques | 25 min | `bench_pc51.py --rounds 1` (reduced: one round of two) |
-| 2 | PC-5.4 + PC-5.3 | 45 min | `trial_guided.py`: guided path, ~100-step QLoRA run, then its gate (reduced) |
-| 3 | PC-7.5 team vs single | 65 min | `trial_team.py`: 2 tasks x 3 arms + 1 resume probe, half budgets (reduced) |
-| 4 | PC-7 + PC-8 A project | 25 min | `trial_project.py`: the owner's `project new ... --run`, then D, A + B, C |
-| 5 | PC-2.4 editor clients | 5 min | `trial_editor.py`: `editor_first_token.py`, JetBrains render before / after |
-| 6 | PC-2.4 editor live | 20 min | `editor_first_token_live.py`: cold vs pre-warm on the staging engine |
-| 7 | PC-3.2 batch | 15 min | `trial_batch.py`: `carlegid batch`, two prompts, a scratch repository |
-| 8 | PC-3.4 SDK scenario 9 | 5 min | `smoke_live.py --scenario 9` |
-| 9 | PC-2.3 GitHub Action | 8 min | `trial_action.py`: both example steps, no hidden folder; v1 tag checked |
-| 10 | PC-8.8 reviewer, seeded defects | 12 min | `review_seeded.py --reviewer model`: 3 tasks, 12 diffs (reduced) |
-| 11 | PC-8 C proof, live | 15 min | `trial_proof_live.py`: a bug task and a visual task, their proof (reduced) |
-| 12 | PC-8.17 OpenHands pilot | 35 min | `trial_openhands.py`: `coding_vs_openhands.py --plan ca0-pilot2` (reduced) |
-| 13 | PC-3.1 container (CPU) | 15 min | `trial_container.py`: image + pytest when missing, the real-container test |
-| 14 | Docker smoke (CPU) | 25 min | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing |
-| 15 | PC-8.5 localization (CPU) | 10 min | `localization_bench.py --suite micro`: no model, held-out tasks (reduced) |
+GPU lane at most 284 min with every trial to its cap (staging setup included), about 226 min (3.8 h) expected; the
+CPU lane beside it; the 5-hour hard stop kept (`trial_plan.py`, checked by tests).
 
-Trial 3's team arm is the persistent project coordinator (a project with an explore, fix, test plan and the run's
-budget); its resume probe restarts the trials' staging engine, then resumes the same project. Every run's time to the
-first valid patch comes from checkpoints registered during the run (the working copy as it changes, the team's done
-tasks) and verified after it by the same hidden checks; the end-of-run time stays the upper bound.
+| # | Trial | Cap | How (reduced = shortened on purpose) | Switches |
+|---|---|---|---|---|
+| 1 | L2.2 latency | 9 | `trial_latency.py`: whole-request bench, light lane off vs auto, 3 runs a cell | 1 |
+| 2 | engine screens | 8 | `trial_screens.py --group engine` | 10 |
+| 3 | PC-5.1 own techniques | 12 | `bench_pc51.py --rounds 1 --steps 20` | 4 |
+| 4 | INF-7 + INF-8 decode | 10 | `inf7_decode_bench.py --rounds 1` | 2 |
+| 5 | GPU benches | 21 | `trial_gpu_benches.py`: NF4 keep, compile, Parakeet, speculation, frame labels | 5 |
+| 6 | PC-2.4 editor clients | 4 | `trial_editor.py` (fake engine) | - |
+| 7 | PC-2.4 editor live | 10 | `editor_first_token_live.py --reps 2` | 1 |
+| 8 | PC-5.4 + PC-5.3 | 12 | `trial_guided.py --rows 120 --gate-prompts 8` (the CPU lane starts here) | - |
+| 9 | PC-7.5 team vs single | 13 | `trial_team.py`: 1 task, single vs team, + the resume probe, budget x 0.25 | - |
+| 10 | PC-7 + PC-8 A | 14 | `trial_project.py --slot-scale 0.55` | - |
+| 11 | PC-3.2 batch | 7 | `trial_batch.py` | - |
+| 12 | PC-3.4 SDK scenario 9 | 4 | `smoke_live.py --scenario 9` | - |
+| 13 | PC-2.3 GitHub Action | 6 | `trial_action.py` | - |
+| 14 | PC-8.8 reviewer | 7 | `review_seeded.py`: 2 tasks, 8 diffs | - |
+| 15 | judge validation | 6 | `trial_judges.py`: the screens' judge on 20 labelled answers; present-world judge | 1 |
+| 16 | chat screens | 20 | `trial_screens.py --group chat` (5 staging copies) | 44 |
+| 17 | media screens | 9 | `trial_screens.py --group media` | 12 |
+| 18 | training switches | 14 | `trial_training_switches.py`: packing, GRPO rollout (after the CPU lane) | 4 |
+| 19 | coding screens | 24 | `trial_screens.py --group code` (micro suite, 150 s a task) | 39 |
+| 20 | PC-8 C proof, live | 15 | `trial_proof_live.py` (its own copy with the PC-8 C switches) | 1 |
+| 21 | PC-1.3 OpenHands | 36 | `trial_openhands.py --plan ca0-trials4`: ca0-1h's 4 tasks at 240 s | - |
+| 22 | minimal loop | 13 | `trial_minimal.py`: the same 4 tasks through `minimal_loop.py`, 180 s each | - |
+| 23 | PC-3.1 container (CPU) | 15 | `trial_container.py` | - |
+| 24 | Docker smoke (CPU) | 25 | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing | - |
+| 25 | PC-8.5 localization (CPU) | 10 | `localization_bench.py --suite micro` (no model) | - |
 
-Trial 4 starts with the owner's command as written: `carlegid project new "add slugify(text) with a test" --folder
-<scratch repo> --budget-seconds 900 --run` (apply refused, then accepted). Then PC-8 part A on scratch `calc`
-repositories (add returns a - b, three tests that do not cover add, an uncommitted README.md and an untracked
-notes.txt): D, the perimeter with no model (`--tools "read_*"` gives "Tools allowed: none"; `--local-only` with a
-remote model name blocks the task, never replanned: the staging copy has a `trial-remote` endpoint on a loopback port
-where nothing listens); A, bug reproducer -> implementer -> tester with a commit and a branch switch in the folder
-meanwhile (every brief on the base commit, the checks verified red -> green, outcome reproduced and fixed, the patch
-applied, then stale after a hand edit); B inside A (the tester stopped mid-run runs again from the same base, the
-checks interrupted say checks missing); C, two tasks that clash on calc.py, then a rebase whose rerun has no token
-budget left (blocked, partial or failed, never verified). Each part has a slot of working time; one facts JSON with
-every assertion (pass / fail / not measured) and the seconds of each part. Trial 9 never tags or pushes: when v1 is
-missing it prints the tag command.
+Then agent A's CPU trials (`plan_cpu_extra.py`, a guarded import: when it is not here the plan says so and goes on).
+`--dry-run` prints, for each trial, what it checks, how it was reduced, what the reduced run cannot show and the
+switches it judges.
 
-Trial 11 is PC-8 part C live (cap 15 min, about 12): a scratch `shop` repository (`pricing/cart.py` with
-`apply_discount(200, 10)` returning 190 instead of 180, `pricing/report.py` calling it, passing tests, `index.html` +
-`app.js` listing the cart, `CarlEgid.md` declaring the user path click `#clear-cart`, expect "Cart is empty"), then
-two tasks with `carlegid run`: A, the bug (slot 7 min): the proof's reproduction fixed, failing before with 190 and
-passing after (fixed without a failing before fails the trial), `pricing/report.py` among the targeted checks'
-callers, every edited test with a reason; B, a Clear cart button (slot 6 min): the declared path passed, failing before
-and passing after, two screenshots, the console errors listed (no headless browser here: "not measured", nothing is
-downloaded). The proofs come from the Run API; the facts, the two proofs and the screenshots are written in the
-results folder. Its switches (`agent.bug_reproducer_first`, `agent.targeted_checks`, `agent.frontend_qa`) cannot be
-changed on a running engine (no settings route writes them) and the runner's staging settings are set once for every
-trial, so this trial starts its own staging copy with them on and stops it at its end, also on a failure: no other
-trial runs with them.
+## The switches: screens and verdicts
 
-Optional, only with `--only inf7-decode` (never in the default run): INF-7 + INF-8, the PyTorch worker's own decode
-loop and its INT4 GEMV on Qwen3-1.7B (`scripts/bench/inf7_decode_bench.py`, cap 15 min, about 6 min; needs
-`--base-model` and the training Python). With it the plan's maximum stays within the 5 hours: every trial, the
-optional one included, fits in them (owner 2026-12-10; `TOTAL_CAP_MIN` in `trial_plan.py`, checked by a test). The
-caps: 285 minutes for the plan (the GPU lane and the staging setup), 300 with the optional trial, exactly the 5 hours
-(PC-8 part C uses the 15 minutes that were kept for it); expected about 3.4 h, 3.5 h with the optional trial.
+Every switch of the GPU lane (124, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
+`data/trials/<date>/switch_verdicts.jsonl`: `{"switch", "trial", "verdict", "reason", "evidence", "value"}`, verdict
+`adopt`, `keep_off` or `not_measured`. At the end `scripts/trials/adopt.py <folder> --dry-run` (agent A's) shows what
+would be switched on.
 
-The GPU trials (1-12) run one at a time; the CPU trials (13-15) run beside them from trial 3 on, never beside a trial
-that measures times. PC-2.3 runs model turns, so it is on the GPU lane. Trials 11 and 12 come last because each starts
-its own staging copy on the same ports, so the runner stops its own copy before them. Trial 12, the last, starts its
-copy with the plan's settings through its harness. It needs the OpenHands image already
-here (`ghcr.io/openhands/agent-canvas:1.46.0`): the runner never pulls it. Not in the plan: the cloud step A/B
-(skipped) and, pending for later, the full OpenHands comparison (ca0-1h, ca0-reduced), SSH on the second PC and the
-cloud step.
+- **Screens** (`screens.py`, `screens_chat / _code / _engine / _media.py`): for each switch a probe (the case that
+  should trigger it) and a control (a case that must not change), both arms, on the smallest local model, each
+  distinct set of settings on its own staging copy (started once, stopped after its runs). The rule, written in
+  `screens.py` before any run: **adopt** when the probe's own check is better on than off, every control is not
+  worse, and no run ended in an error; **keep_off** otherwise; **not_measured** only when the screen could not run
+  (with why). A dependent switch runs with its prerequisite on in both arms. The coding copies are screened jointly
+  (one task per arm cannot be split per switch): every switch of a copy gets the copy's verdict. Checks that need a
+  judge count only if the judge passed its calibration (trial 15, kappa >= 0.6 on 20 labelled answers).
+- **Benches** (trials 1, 3, 4, 5, 7, 18, 20): each bench's own rule, written in its text before any run; a step that
+  cannot run is not_measured with why.
+- **Not trialled, with why** (not_measured lines): retired switches (no persons in CarlEgid), switches a screen cannot
+  trigger here (a long chat, a microphone, a camera, the llama.cpp backend, which staging copies turn off) and the
+  deployer's choices (a policy or a preference, not a gain to measure): `agent.ask_user_previews`,
+  `memory.label_meanings`, `agent.trajectory_labels`, `agent.security_license_blocking`,
+  `agent.project_patch_baseline`, `agent.agentless_require_named_test`, `router.network_uses_loaded_model`,
+  `agent.run_model_may_evict`, `llamacpp.mlock`, `engines.selector`, `mlresearch.training_embedding_adopt`.
+
+**Image and video LoRA (open).** The training code (`image_flow.py`) loads FLUX.1 / SD3 / Wan 2.1 diffusers folders;
+this computer has Z-Image-Turbo, FLUX-3-Image-Klein and Wan2.2-TI2V-5B as ComfyUI single files (fp8 text encoders,
+GGUF transformers) and no `diffusers` in the training Python. Nothing is downloaded or converted, so
+`mlresearch.training_image_transformer` and `mlresearch.training_video` are not_measured in trial 18; adapting
+`image_flow.py` to these single files needs them loaded to be checked.
 
 ## Rules it keeps
 
 - **Your chat first.** While you chat on CarlEgid (or ComfyUI works on the card), the GPU trial in progress pauses
-  and goes on when the GPU is free (`supervise.py`: the same busy rule the training benches wait on). Paused time is
-  not trial time, neither for a trial's cap nor for the 5 hours.
-- **Caps.** Each trial is stopped cleanly at its cap; the run stops at 5 hours of trial time, whatever happens (a
-  `--resume` continues the same 5 hours).
-- **Results.** `data/trials/<date>/<trial>.json` and `.txt` as each trial ends, its log beside them, then
-  `SUMMARY.md`: each trial's status (passed / failed / skipped / stopped), "reduced" where it was shortened, its key
-  numbers and plain words. Reduced runs are indications, not claims for docs/CLAIMS.md.
-- **Its own engine.** The trials that need an engine use their own staging copy (`scripts/dev/staging.py`, ports
-  8783-8785) started from an EMPTY data folder: your chats and data are never read. It is stopped at the end; its
-  folder stays in `~/CarlEgid_staging/`, the scratch repositories in `~/CarlEgid_staging/trials_work/<date>/`.
+  and goes on when the GPU is free (`supervise.py`). Paused time is not trial time, neither for a trial's cap nor for
+  the 5 hours; the screens wait before each run and their slot does not count the wait.
+- **Caps.** Each trial is stopped cleanly at its cap (a screen trial stops starting runs at its slot, a minute or more
+  before, so its verdicts are written); the run stops at 5 hours of trial time, whatever happens (a `--resume`
+  continues the same 5 hours). A trial skipped or stopped leaves not_measured lines for its switches.
+- **Results.** `data/trials/<date>/<trial>.json` and `.txt` as each trial ends, its log beside them, the verdict lines,
+  then `SUMMARY.md` with the switches in plain words. Reduced runs are indications, not claims for docs/CLAIMS.md.
+- **Its own engines.** Every engine is a staging copy (`scripts/dev/staging.py`, ports 8783-8785) started from an
+  EMPTY data folder: your chats and data are never read. The shared copy serves trials 7-13; the others start their
+  own copies one at a time. Their folders stay in `~/CarlEgid_staging/`, the scratch work in
+  `~/CarlEgid_staging/trials_work/<date>/`.
 - **Never:** the source repositories, ports 8770-8779, a model download, a push.
 
-Tests (fakes only): `python -m pytest tests/tooling/test_trials_runner.py tests/tooling/test_trials_project.py
-tests/tooling/test_trials_proof_live.py tests/tooling/test_team_vs_single.py`.
+Tests (fakes only): `python -m pytest tests/tooling/test_trials_runner.py tests/tooling/test_trials_screens.py
+tests/tooling/test_trials_project.py tests/tooling/test_trials_proof_live.py tests/tooling/test_team_vs_single.py`.
 
 ## The CPU lane's extra trials, and what happens after the run
 

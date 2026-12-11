@@ -94,7 +94,7 @@ quotes it.
 |---|---|---|
 | **Unsloth**, fine-tuning (QLoRA rank 16, Qwen3-1.7B, 200 steps on the same batches) | 1,863 against 1,515 tokens/s, a ratio of 1.23 (interval 1.19 to 1.27), with the same loss. With its dequantisation cache off, CarlEgid kept that speed in 2,322 MB of video memory against Unsloth's 2,382 MB. | [docs/CLAIMS.md](docs/CLAIMS.md#speed) |
 | **Open WebUI v0.14.0**, documents with citations (35 questions, same answer and embedding models) | At least as correct: 91.4% against 80.0% by a calibrated judge; the gain itself is not established (interval 0.0 to +25.7 points). Citation precision and recall not significantly different. Open WebUI's answers kept closer to the expected documents. | [docs/CLAIMS.md](docs/CLAIMS.md#quality) |
-| **OpenHands**, coding agent (the same model) | Not measured yet: a pilot of 2 tasks is part of the single trials command (`scripts/trials/run_all.py`, all trials within 5 hours, started only by the owner); it will be listed in docs/CLAIMS.md whatever it shows. | [docs/CLAIMS.md](docs/CLAIMS.md) |
+| **OpenHands**, coding agent (the same model) | Not measured yet: 4 tasks at 240 s each are part of the single trials command (`scripts/trials/run_all.py`, all trials within 5 hours, started only by the owner); it will be listed in docs/CLAIMS.md whatever it shows. | [docs/CLAIMS.md](docs/CLAIMS.md) |
 
 ## What it does
 
@@ -525,9 +525,11 @@ These are defences, not guarantees: see [Disclaimers](#disclaimers).
 From [docs/OFF_FEATURES.md](docs/OFF_FEATURES.md), `eval/off_status.yaml` and the project's open work list, in plain
 words:
 
-- **Measurements.** Two results are recorded (fine-tuning, documents); the coding comparison against OpenHands is
-  a 2-task pilot inside the single trials command (`scripts/trials/run_all.py`, under 5 hours in all), not run yet. The comparison against a minimal agent loop, the latency benchmark and the validation of the other model
-  judges have not run. What is measured is only what [docs/CLAIMS.md](docs/CLAIMS.md) lists.
+- **Measurements.** Two results are recorded (fine-tuning, documents); the coding comparison against OpenHands (4 tasks),
+  the comparison against a minimal agent loop, the latency benchmark, the validation of the model judges and a short
+  trial of every switched-off function waiting for a measure are in the single trials command
+  (`scripts/trials/run_all.py`, under 5 hours in all), reduced, not run yet. What is measured is only what
+  [docs/CLAIMS.md](docs/CLAIMS.md) lists.
 - **Switched-off functions.** 206 settings wait for an A/B test, a live check, a GPU run or a decision before they
   can be switched on.
 - **Live checks.** Several built parts are covered by automated tests but not yet tried end to end with real
