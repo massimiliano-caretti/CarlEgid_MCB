@@ -300,12 +300,15 @@ class Running:
 # --------------------------------------------------------------------------- #
 
 def junit_outcomes(path: Path) -> dict[str, str]:
-    """{test function name: passed | failed | skipped | error} from a pytest --junitxml file."""
+    """{test function name: passed | failed | skipped | error} from a pytest --junitxml file, plus one key a module,
+    "<module file stem>::*": failed when any of its tests failed or erred, passed when none did and one passed,
+    skipped when all were skipped (a check may name a whole test module that way)."""
     try:
         tree = ElementTree.parse(path)
     except (OSError, ElementTree.ParseError):
         return {}
     found: dict[str, str] = {}
+    modules: dict[str, list[str]] = {}
     for case in tree.iter("testcase"):
         name = case.get("name") or ""
         outcome = "passed"
@@ -315,6 +318,12 @@ def junit_outcomes(path: Path) -> dict[str, str]:
             elif child.tag == "skipped":
                 outcome = "skipped"
         found[name] = outcome
+        parts = [part for part in (case.get("classname") or "").split(".") if part.startswith("test_")]
+        if parts:
+            modules.setdefault(f"{parts[-1]}::*", []).append(outcome)
+    for key, outcomes in modules.items():
+        found[key] = ("failed" if any(o in ("failed", "error") for o in outcomes)
+                      else "passed" if "passed" in outcomes else "skipped")
     return found
 
 
