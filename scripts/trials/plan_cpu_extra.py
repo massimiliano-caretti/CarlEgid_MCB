@@ -5,8 +5,10 @@ trial_plan.Trial specs for scripts/trials/run_all.py, which imports this module;
   cpu_trials()      the CPU-lane trials: the outside-service stand-ins (Matrix, LDAP, OIDC, SSH as real local Podman
                     containers on 127.0.0.1:8790-8796), the reduced container-vs-bubblewrap A/B (PC-3.1), the live
                     checks of the opt-in switches and the measurements of three no-model switches. No GPU, no model.
-  gpu_trials()      one GPU-lane trial this lane cannot run (interface.artifact_list_guess needs the model), offered to
-                    the runner; its staging engine needs STAGING_SETS (interface.artifact_list_guess=true)
+  gpu_trials()      the GPU-lane trials this lane cannot run, offered to the runner: interface.artifact_list_guess
+                    (needs the model; its staging engine needs STAGING_SETS) and the image / video LoRA on this
+                    computer's single-file models (trial_media_lora.py: mlresearch.training_image_transformer on
+                    Z-Image-Turbo, mlresearch.training_video on Wan2.2-TI2V-5B; no staging engine, no download)
   preconditions()   {name: {"ok", "detail"}} of their `needs` (read only: nothing pulled here), to merge into
                     trial_plan.preconditions(); SKIP_TEXT says why a trial is skipped, with the command that fixes it
   prepare()         pulls / builds the stand-in images BEFORE the timed part (the owner approved about 1.5 GB of
@@ -88,6 +90,18 @@ GPU_EXTRA: tuple[Trial, ...] = (
           lambda c: [c.python, _script("trial_artifact_list.py"), "--facts", str(c.facts("gpu-artifact-list")),
                      "--out", str(c.out / "gpu-artifact-list"), "--engine", c.engine, "--model", c.model],
           pause="yield", staging=True, needs=("model", "staging")),
+    Trial("gpu-media-lora", "FEAT-15", "image / video LoRA on this computer's single-file models", GPU, 15, 9,
+          "a capped tiny run of the real image worker per family (Z-Image-Turbo in fp8 storage, 256 px, 12 steps; "
+          "Wan2.2-TI2V-5B Q8_0 GGUF, 256 px x 17 frames, 10 steps; rank 4): adopt when it exits 0, writes the "
+          "adapter, the examples' loss falls and the card keeps 256 MB free",
+          lambda c: [c.python, _script("trial_media_lora.py"), "--facts", str(c.facts("gpu-media-lora")),
+                     "--out", str(c.out / "gpu-media-lora"), "--python", c.python,
+                     "--training-python", c.training_python],
+          reduced="a dozen steps on 4 generated images / 2 clips: it shows the base loads, trains within 8 GB and "
+                  "saves an adapter, not the adapter's quality",
+          quiet=True, needs=("media_python", "media_models"),
+          switches=("mlresearch.training_image_transformer", "mlresearch.training_video"),
+          cannot_show="the quality of an adapter (hundreds of steps); Flux / SD3 / Wan 2.1 (no model of theirs here)"),
 )
 
 STANDIN_NEEDS = {"standin_matrix": "matrix", "standin_ldap": "ldap", "standin_oidc": "oidc", "standin_ssh": "ssh"}
@@ -98,6 +112,10 @@ SKIP_TEXT = {
     "bench_image": f"the image {standins.BENCH_IMAGE} is not here: run `{_PREPARE}` (it builds it from "
                    f"{standins.BENCH_BASE})",
     "podman": "podman is not installed",
+    "media_python": "no training Python with torch, diffusers, transformers, peft, safetensors, gguf and "
+                    "sentencepiece (mcb-dev has them; nothing is installed by the runner)",
+    "media_models": "Z-Image-Turbo or Wan2.2-TI2V-5B is not in ~/00_MODELLI_LLM with its text encoder and VAE (the "
+                    "runner never downloads a model)",
 }
 
 
@@ -116,8 +134,33 @@ def estimate() -> dict:
             "gpu_max_min": round(sum(t.cap_min for t in GPU_EXTRA))}
 
 
-def preconditions(present=None, which=shutil.which) -> dict[str, dict]:
-    """{need: {"ok", "detail"}}: podman and the images the trials run (read only)."""
+def media_preconditions(ctx=None, probe=None) -> dict[str, dict]:
+    """The media LoRA trial's needs: a training Python with its modules, the two single-file models (read only:
+    their headers)."""
+    import trial_media_lora as media
+
+    from engine.domains.science.mlresearch.training.kinds import media_local
+
+    pythons = [getattr(ctx, "training_python", "") or "", *map(str, media.MEDIA_PYTHONS)]
+    python = media.media_python(pythons, probe)
+    found = {"media_python": {"ok": bool(python), "detail": f"training Python with {', '.join(media.MODULES)}: "
+                                                            f"{python or 'none of ' + ', '.join(filter(None, pythons))}"}}
+    problems = []
+    for family, folder in media.MODELS.items():
+        try:
+            if media_local.read_local(folder)["family"] != family:
+                problems.append(f"{folder.name}: not {family}")
+        except (OSError, ValueError) as exc:
+            problems.append(f"{folder.name}: {exc}")
+    found["media_models"] = {"ok": not problems, "detail": "; ".join(problems) or
+                             ", ".join(str(folder) for folder in media.MODELS.values())}
+    return found
+
+
+def preconditions(present=None, which=shutil.which, ctx=None, probe=None,
+                  media: bool | None = None) -> dict[str, dict]:
+    """{need: {"ok", "detail"}}: podman and the images the trials run, and (with the runner's ctx, a probe or
+    media=True) the media trial's Python and models (read only)."""
     have_podman = bool(which("podman"))
     present = present or (lambda image: have_podman and standins.image_present(image))
     found = {"podman": {"ok": have_podman, "detail": "podman (the stand-ins and the session container)"}}
@@ -126,6 +169,13 @@ def preconditions(present=None, which=shutil.which) -> dict[str, dict]:
         found[need] = {"ok": bool(present(image)), "detail": f"the {name} stand-in image {image}"}
     found["bench_image"] = {"ok": bool(present(standins.BENCH_IMAGE)),
                             "detail": f"the session container's image {standins.BENCH_IMAGE}"}
+    if not (media if media is not None else (ctx is not None or probe is not None)):
+        return found
+    try:
+        found.update(media_preconditions(ctx, probe))
+    except Exception as exc:                                    # noqa: BLE001 - a broken check is a missing need
+        found.update({need: {"ok": False, "detail": f"check failed: {exc}"} for need in ("media_python",
+                                                                                         "media_models")})
     return found
 
 
@@ -148,7 +198,7 @@ def cleanup(run=subprocess.run) -> list[str]:
 def describe() -> dict:
     rows = [{"id": t.id, "item": t.item, "lane": t.lane, "estimate_min": t.estimate_min, "cap_min": t.cap_min,
              "needs": list(t.needs), "reduced": t.reduced, "checks": t.checks} for t in (*CPU_EXTRA, *GPU_EXTRA)]
-    return {"trials": rows, "estimate": estimate(), "preconditions": preconditions(),
+    return {"trials": rows, "estimate": estimate(), "preconditions": preconditions(media=True),
             "staging_sets": list(STAGING_SETS)}
 
 

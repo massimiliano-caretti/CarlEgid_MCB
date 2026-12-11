@@ -10,11 +10,10 @@ Qwen3-1.7B QLoRA, both arms on their own staging copies (the switch is a setting
             checked answer, on the baseline copy (rollout off: transformers' generate) and on a copy with the
             llama-server rollout. Adopt when its seconds are at least 1.3 x shorter and its final validation loss
             (1 - the mean reward) within REWARD_SLACK of off's (the on_when's reward curve, reduced to its end)
-  image / video   mlresearch.training_image_transformer and training_video: the training code (image_flow.py) loads
-            FLUX.1 / SD3 / Wan 2.1 diffusers folders; this computer has Z-Image-Turbo, FLUX-3-Image-Klein (GGUF) and
-            Wan2.2-TI2V-5B (GGUF) as ComfyUI single files (fp8 text encoders), and no diffusers in the training
-            Python: both are not_measured with that reason (nothing is downloaded or converted). Adapting image_flow.py
-            to single-file Z-Image / Wan 2.2 needs those files loaded to be checked: left open (see the trials README).
+  image / video   mlresearch.training_image_transformer and training_video are not judged here: trial
+            gpu-media-lora (trial_media_lora.py, plan_cpu_extra.gpu_trials()) runs the image worker on this
+            computer's single-file Z-Image-Turbo and Wan2.2-TI2V-5B; the not_measured rows written here only point
+            to it (scripts/trials/adopt.py lets a measured verdict win over not_measured).
 Reduced on purpose: a handful of steps per arm, one run each. The verdicts are indications, never claims.
 """
 
@@ -35,9 +34,7 @@ GRPO_PROMPTS = 12
 LOSS_SLACK = 0.05
 REWARD_SLACK = 0.10
 PACKING_GAIN, GRPO_SPEEDUP = 0.10, 1.3
-LOCAL_MEDIA = "Z-Image-Turbo, FLUX-3-Image-Klein and Wan2.2-TI2V-5B are ComfyUI single files (fp8 text encoders, GGUF " \
-              "transformers); image_flow.py loads FLUX.1 / SD3 / Wan 2.1 diffusers folders and the training Python has " \
-              "no diffusers"
+LOCAL_MEDIA = "measured by trial gpu-media-lora on the single-file Z-Image-Turbo / Wan2.2-TI2V-5B, not here"
 
 
 def grpo_rows(count: int = GRPO_PROMPTS, seed: int = 11) -> list[dict]:
