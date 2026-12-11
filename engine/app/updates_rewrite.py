@@ -1,6 +1,7 @@
 """
 GitHub's history rewritten (docs/UPDATES.md, "A rewritten history"): after a one-off rewrite of main (files removed
-from every commit, words replaced in contents and messages; authors, committers and dates kept) every commit has a new
+from every commit, words replaced in contents and messages, the owner's e-mail changed; author names and dates
+kept) every commit has a new
 id, and an installed copy sees "diverged". This module tells such a rewrite from work of this copy's own, with no
 network:
 
@@ -12,8 +13,9 @@ network:
 
 The rule. The commits only this copy has (`git log head --not target`) are matched one by one with the commits only
 GitHub has (`git log target --not head`). A commit's counterpart is a GitHub commit
-  - with the same author date (%at), author e-mail (%ae) and committer date (%ct), to the second: a rewrite keeps them,
-    while an amend, a rebase or a cherry-pick changes the committer date;
+  - with the same author date (%at), author name (%an) and committer date (%ct), to the second: a rewrite keeps them,
+    while an amend, a rebase or a cherry-pick changes the committer date (the e-mail is not compared: the owner's
+    commits moved to the e-mail of his GitHub account, 2026-12-11);
   - that changes no file the local commit does not change (`--name-only`): a rewrite can only drop files from a
     commit (a file removed from history, a change that was only a replaced word), never add one;
   - used by no other local commit.
@@ -35,13 +37,13 @@ from engine.app.updates import git
 MAX_COMPARED = 50_000          # commits per side; more: not compared (diverged), never a slow or partial answer
 MAX_REMOVED = 20
 SAFETY_REFS = "refs/carlegid/before-rewrite/"
-LOG_FORMAT = "--format=%x01%H%x00%at%x00%ae%x00%ct%x00%s"
+LOG_FORMAT = "--format=%x01%H%x00%at%x00%an%x00%ct%x00%s"
 REWRITE_TIMEOUT_S = 60.0
 
 
 class Commit(NamedTuple):
     sha: str
-    key: tuple[str, str, str]          # author date, author e-mail, committer date
+    key: tuple[str, str, str]          # author date, author name, committer date
     subject: str
     paths: frozenset[str]              # the files it changes (none for a merge)
 
@@ -58,8 +60,8 @@ def _commits(root: Path, *spec: str) -> list[Commit] | None:
         parts = header.split("\x00")
         if len(parts) != 5:
             return None
-        sha, author_date, email, committer_date, subject = parts
-        found.append(Commit(sha, (author_date, email.lower(), committer_date), subject,
+        sha, author_date, author, committer_date, subject = parts
+        found.append(Commit(sha, (author_date, author.strip().lower(), committer_date), subject,
                             frozenset(name for name in names.splitlines() if name)))
     return found if len(found) <= MAX_COMPARED else None
 

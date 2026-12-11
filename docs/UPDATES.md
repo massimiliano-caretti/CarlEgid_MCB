@@ -96,8 +96,8 @@ The updater recognises such a rewrite (`engine/app/updates_rewrite.py`) and foll
 lost.
 
 - **How it recognises it.** It takes the commits only this copy has and the commits only GitHub has, and pairs them.
-  A GitHub commit is the rewritten copy of a local one when it has the same author date, author e-mail and committer
-  date, to the second, and changes no file that the local commit does not change. A rewrite keeps those dates, while
+  A GitHub commit is the rewritten copy of a local one when it has the same author date, author name and committer
+  date, to the second (not the e-mail: a rewrite may move the commits to another e-mail of the owner), and changes no file that the local commit does not change. A rewrite keeps those dates, while
   an amend, a rebase or a cherry-pick changes the committer date. The subject does not have to match, because the
   rewrite may replace words in it. It only decides between two commits made in the same second. The history counts as
   rewritten when every local commit has its own rewritten copy on GitHub, and the copy of the current commit is
@@ -112,7 +112,7 @@ lost.
 - **When it refuses.** It refuses when the copy has a commit of its own, or a changed tracked file. Those copies stay
   "diverged" or blocked, as before. It also refuses when the rewrite dropped a commit that the copy has. By default
   `git filter-repo` drops the commits that become empty, so rewrite with `--prune-empty never --prune-degenerate
-  never`, and keep the authors, e-mails and dates as they are.
+  never`, and keep the author names and the dates as they are.
 - **The old history stays in the copy.** The removed files are still inside the copy's `.git`, under the saved ref and
   in git's reflog. If the rewrite removed something that must not stay anywhere, delete it on each copy once the new
   version runs:

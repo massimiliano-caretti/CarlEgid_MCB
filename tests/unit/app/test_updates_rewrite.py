@@ -43,9 +43,11 @@ def push(dev: Path, force: bool = False) -> str:
     return run(dev, "rev-parse", "HEAD")
 
 
-def rewrite_github(dev: Path, prune_empty: bool = False) -> None:
-    """The one-off rewrite: secret.md out of every commit, "secret" -> "hidden" in every message; force-pushed."""
-    run(dev, "filter-branch", "-f", *(["--prune-empty"] if prune_empty else []),
+def rewrite_github(dev: Path, prune_empty: bool = False, email: str = "") -> None:
+    """The one-off rewrite: secret.md out of every commit, "secret" -> "hidden" in every message (and every e-mail
+    replaced when given); force-pushed."""
+    emails = ["--env-filter", f"export GIT_AUTHOR_EMAIL={email} GIT_COMMITTER_EMAIL={email}"] if email else []
+    run(dev, "filter-branch", "-f", *(["--prune-empty"] if prune_empty else []), *emails,
         "--index-filter", f"git rm -q --cached --ignore-unmatch {SECRET_NOTE}",
         "--msg-filter", "sed s/secret/hidden/g", "--", "main", env={"FILTER_BRANCH_SQUELCH_WARNING": "1"})
     push(dev, force=True)
@@ -239,3 +241,17 @@ def test_the_same_second_and_a_safety_ref_that_points_elsewhere(github, tmp_path
     run(repo, "checkout", "-q", "main")
     code, _ = updates_rewrite.follow(repo, two, other)
     assert code != 0 and run(repo, "rev-parse", "HEAD") == two                      # an unknown ref is never moved
+
+
+def test_a_rewrite_that_changes_the_email_is_followed(github):
+    """The owner's commits moved to his GitHub account's e-mail (2026-12-11): same names and dates, new e-mail."""
+    copy, tmp = github["copy"], github["tmp"]
+    old_head = run(copy, "rev-parse", "HEAD")
+    rewrite_github(github["dev"], email="1+owner@users.noreply.github.com")
+    target = release_three(github["dev"])
+    found = updates.inspect(copy)
+    assert found["state"] == updates.AVAILABLE and found["rewritten"] and found["can_update"], found["blockers"]
+    assert run(copy, "log", "-1", "--format=%ae", found["rewrite"]["counterpart"]) == "1+owner@users.noreply.github.com"
+    assert _apply(copy, tmp, target) == 0
+    assert run(copy, "rev-parse", "HEAD") == target and run(copy, "rev-parse", updates_rewrite.safety_ref(old_head))
+
