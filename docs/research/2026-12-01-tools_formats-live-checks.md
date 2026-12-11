@@ -91,7 +91,7 @@ the copy yet: empty); `resources/read` of a file of the data folder that is not 
    `free_llm_vram_before: false` because the image is the first GPU call, image steps 4):
 
    ```bash
-   S=/home/user/.claude_tmp/claude-1000/-home-user-PYTHON-CODE-CarlEgid-MCB/36088901-bacb-4f29-860c-cd1a41101e65/scratchpad
+   S=/home/user/.claude_tmp/claude-1000/<project>/36088901-bacb-4f29-860c-cd1a41101e65/scratchpad
    flock -w 7200 $S/gpu.lock flock -w 7200 $S/staging.lock bash $S/c2b32/run_gpu.sh > $S/c2b32/run_gpu.log 2>&1
    ```
 

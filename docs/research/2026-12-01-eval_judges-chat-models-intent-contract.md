@@ -143,7 +143,7 @@ case waits while the owner chats on the live CarlEgid. From a checkout with this
 the live ones are named; both are only read):
 
 ```bash
-S=~/.claude_tmp/claude-1000/-home-user-PYTHON-CODE-CarlEgid-MCB/<session>/scratchpad
+S=~/.claude_tmp/claude-1000/<project>/<session>/scratchpad
 PY=~/miniforge3/envs/chatbot_llm/bin/python
 LIVE="$HOME/PYTHON CODE/CarlEgid_MCB"
 COMMON=(--root "$S/staging_ej18" --lock "$S/staging.lock" --lock "$S/gpu.lock"

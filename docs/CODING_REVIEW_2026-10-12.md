@@ -290,7 +290,7 @@ Shipped but not working as hoped: `agent.script_repair_by_edit` used 2 times vs 
 8. Draft model for speculative decoding (needs a download) - optional.
 9. D87 smaller tool set, as already queued.
 
-A/B protocol for all of the above: CarlEgid idle (the bench refuses a busy GPU), `scripts/evolve_harness.py` staging engine with the knobs in `bench/harness_knobs.yaml` (harness, probe_nudge, failing_test_prefetch, recitation_every_steps, agentless_mode, coding_prompt_fragment; `assist_small_max_b`, `initial_analysis_min_words` and `llamacpp.*` would need adding to ALLOWED_SETTINGS or a staging settings.local), or `scripts/run_coding_bench.py --suite micro --label X` then `--baseline X --compare-only`; after each run `scripts/waste_report.py --label X` and `scripts/profile_runs.py --label X` (prefill, compactions, debug-script share), and grep engine.log for "llama-server ready" per task. Scratch analysers: `/tmp/claude-1000/-home-user-PYTHON-CODE-CarlEgid-MCB/70448193-475f-42ac-9464-225487cf651a/scratchpad/analyze_traces.py` and `analyze_losses.py` (read-only, reusable on any trace folder).
+A/B protocol for all of the above: CarlEgid idle (the bench refuses a busy GPU), `scripts/evolve_harness.py` staging engine with the knobs in `bench/harness_knobs.yaml` (harness, probe_nudge, failing_test_prefetch, recitation_every_steps, agentless_mode, coding_prompt_fragment; `assist_small_max_b`, `initial_analysis_min_words` and `llamacpp.*` would need adding to ALLOWED_SETTINGS or a staging settings.local), or `scripts/run_coding_bench.py --suite micro --label X` then `--baseline X --compare-only`; after each run `scripts/waste_report.py --label X` and `scripts/profile_runs.py --label X` (prefill, compactions, debug-script share), and grep engine.log for "llama-server ready" per task. Scratch analysers: `/tmp/claude-1000/<project>/70448193-475f-42ac-9464-225487cf651a/scratchpad/analyze_traces.py` and `analyze_losses.py` (read-only, reusable on any trace folder).
 
 
 ## R3_harness_gaps (raw reviewer report)
@@ -427,7 +427,7 @@ Sources consulted for the comparison: [Aider lint/test](https://aider.chat/docs/
 
 Data read: `data/bench/results.jsonl` (47 rows: 32 pass / 15 fail), `data/bench/runs/**` (v1 artifacts; v2 run 20261007_031741 with run.json, events.jsonl, changes.diff, check.txt, 17 turn traces), `bench/tasks/*`, `bench/suite_v2/*` (hidden tests + reference solutions), `data/bench/campaign_20261007/*`, `scripts/waste_report.py --dir data/bench/runs/20261007_031741` (read-only run), engine sources. All v2 failures are from commit 17a5bd5 (2026-10-06), model qwen3-coder:30b, verification "standard", harness "full", 8 GB GPU with only 29-31 % of the model resident (trace `slow_first_token` events) → 11.6 tokens/s generation, steps of 20-200 s, so a 900-1500 s budget buys 20-46 steps. Nothing was edited or run that loads a model.
 
-Compact per-task timelines I rendered are in `/tmp/claude-1000/-home-user-PYTHON-CODE-CarlEgid-MCB/70448193-475f-42ac-9464-225487cf651a/scratchpad/tl/*.txt` (script `walk_trace.py` next to them) if the caller wants to re-check a claim.
+Compact per-task timelines I rendered are in `/tmp/claude-1000/<project>/70448193-475f-42ac-9464-225487cf651a/scratchpad/tl/*.txt` (script `walk_trace.py` next to them) if the caller wants to re-check a claim.
 
 ## (A) Failure causes — 15 failed rows (7 v1, 8 v2; all 8 v2 failures are TIMEOUT = `stop_status: user_stop`, the bench killed the turn at the budget)
 

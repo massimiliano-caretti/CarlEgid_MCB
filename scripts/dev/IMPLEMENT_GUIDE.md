@@ -4,7 +4,7 @@ You work in an ISOLATED git worktree of the CarlEgid repository (the Agent tool 
 directory is its root). Commit your work on your branch at the end (one or more commits; author is fine as configured;
 end messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`). The coordinator merges the branches.
 
-Python: `/home/user/miniforge3/envs/chatbot_llm/bin/python` ($PY). Tests: `$PY -m pytest tests/<files> -q -p no:cacheprovider`.
+Python: `~/miniforge3/envs/chatbot_llm/bin/python` ($PY). Tests: `$PY -m pytest tests/<files> -q -p no:cacheprovider`.
 Lint: `$PY -m ruff check <files>`. JS: `node --check <file>`; VS Code extension tests: `node --test integrations/vscode-carlegid/test`.
 Read the item texts in TODO.md (section "2. To implement") — they are the specification, with the constraints at the
 top of the file. Also respect the project rules already followed by the code: English source text (Italian only as a UI
@@ -29,7 +29,7 @@ only), and the FUNDAMENTAL rule: CarlEgid never deletes or empties a user file/f
 5. Settings: add new keys to engine/core/settings.py AND config/settings.yaml (documented with a comment).
 6. Translations: DO NOT edit interface/i18n/*.json, integrations/vscode-carlegid/l10n/*.json or package.nls*.json.
    Use t("...") / mark("...") / msg("...") for new user-visible strings as the code already does, and list EVERY new
-   string in /tmp/claude-1000/-home-user-PYTHON-CODE-CarlEgid-MCB/9fa582a6-da3f-4e2c-8d04-cc4c6d8ceefd/scratchpad/i18n_<group>.json
+   string in /tmp/claude-1000/<project>/9fa582a6-da3f-4e2c-8d04-cc4c6d8ceefd/scratchpad/i18n_<group>.json
    as {"web": [...], "vscode": [...]}.
 7. TODO.md: do not edit it.
 8. Keep the style of the surrounding code: comment density, naming, module docstrings that explain the mechanism. No

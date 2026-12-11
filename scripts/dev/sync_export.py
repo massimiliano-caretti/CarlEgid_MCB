@@ -34,8 +34,12 @@ DENY = re.compile(r"^(integrations/vscode-carlegid/test/|integrations/browser-ca
                   r"|engine/maintenance/evaluation/)"     # the launch plan's measurement (reads eval/, data/results)
                   r"|(^|/)[^/]*\.local\.(?!example\.)[^/]*$|(^|/)\.env($|\.)|(^|/)secrets?/")
 
-PRIVATE = re.compile(r"user|alex|caretti|bologna|emilia-romagna|headington|oxford|luisa|vignola|castelvecchio|pontedera|heathrow airport|wave[ -]?0|w0-pilot|co[_-]research"
-                     r"|master plan", re.I)
+# The internal evaluation's words, and the owner's private ones (his name, his places: config/private_words.local.txt,
+# never versioned, one regular expression per line)
+PRIVATE_WORDS = DEV / "config" / "private_words.local.txt"
+_OWN = [line.strip() for line in (PRIVATE_WORDS.read_text(encoding="utf-8").splitlines()
+                                  if PRIVATE_WORDS.is_file() else ()) if line.strip() and not line.startswith("#")]
+PRIVATE = re.compile("|".join([r"wave[ -]?0", r"w0-pilot", r"co[_-]research", r"master plan", *_OWN]), re.I)
 CODES = re.compile(r"\b(AR|TM|CN|PT|PD|GR)-?\d+\b|\(R\d+(\.\d+)?[),;:]")   # planning codes: strip_planning_codes
 PRIVATE_DATA = {"engine/domains/engineering/architecture/loads.py"}   # region names of the Italian wind-zone table
 

@@ -119,7 +119,7 @@ measured on the texts: the source's numbers kept and numbers invented; under 30 
 GPU lock and did not get the GPU during this session (about 30 GPU jobs were queued ahead of it). The exact command,
 to run when the GPU is free:
 
-    flock /home/user/.claude_tmp/claude-1000/-home-user-PYTHON-CODE-CarlEgid-MCB/36088901-bacb-4f29-860c-cd1a41101e65/scratchpad/gpu.lock \
+    flock /home/user/.claude_tmp/claude-1000/<project>/36088901-bacb-4f29-860c-cd1a41101e65/scratchpad/gpu.lock \
       timeout 1900 ~/miniforge3/envs/chatbot_llm/bin/python scripts/bench/llm_wiki_ab.py \
       --model qwen3.5:4b --docs 10 --rewrites 2 --max-minutes 28 --out /tmp/llm_wiki_ab.json
 
