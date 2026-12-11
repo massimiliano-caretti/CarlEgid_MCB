@@ -1,6 +1,6 @@
 """
-A run of a chat turn stopped by the turn's time tells that reason, never "its step limit" (live 2026-11-17, chat
-00000000: the researcher came back "INCOMPLETE (stopped at its step limit) · 5/16 steps" when the 300 s of the chat
+A run of a chat turn stopped by the turn's time tells that reason, never "its step limit" (live 2026-11-17, a live
+chat: the researcher came back "INCOMPLETE (stopped at its step limit) · 5/16 steps" when the 300 s of the chat
 turn ran out in its acceptance retry), and the owner's "usa il massimo resoning" asks for deep effort (no time limit).
 """
 

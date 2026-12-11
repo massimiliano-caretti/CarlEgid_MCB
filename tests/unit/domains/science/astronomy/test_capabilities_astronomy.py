@@ -32,7 +32,7 @@ import carlegid_astro as ga  # noqa: E402
 import carlegid_astro_small as gs  # noqa: E402
 
 ga.setup()
-BOLOGNA = ga.Place(43.84, 10.50, 19, "Europe/Rome", "Bologna")
+BOLOGNA = ga.Place(44.49, 11.34, 54, "Europe/Rome", "Bologna")
 
 
 def _columns(width: int, fields: dict[int, str]) -> str:

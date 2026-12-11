@@ -1,7 +1,7 @@
 """
 A server run in the foreground by run_python / run_shell (engine/tools/code/server_launch.py).
 
-Live 2026-11-18 (chat 00000000, FACE_TAG): `run_python path=src/web/app.py` (Flask's app.run() under __main__) waited
+Live 2026-11-18 (a live chat, FACE_TAG): `run_python path=src/web/app.py` (Flask's app.run() under __main__) waited
 600 s twice, then the answer said the app was up at http://127.0.0.1:5000 while it had been stopped.
 """
 

@@ -195,7 +195,7 @@ def _feed(tmp_path):
     files = {
         "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nA,Test Transit,https://t.example,Europe/Rome\n",
         "stops.txt": ("stop_id,stop_name,stop_lat,stop_lon,parent_station,location_type\n"
-                      "LU,Bologna Stazione,43.837,10.506,,0\n"
+                      "BO,Bologna Stazione,44.506,11.343,,0\n"
                       "PI,Pisa Centrale,43.708,10.398,PIS,0\n"
                       "PI2,Pisa Centrale Binario 2,43.708,10.398,PIS,0\n"
                       "PIS,Pisa Centrale (station),43.708,10.398,,1\n"
@@ -209,11 +209,11 @@ def _feed(tmp_path):
                       "R1,WK,T1,Pisa Centrale\nR1,WK,T2,Pisa Centrale\nPM,ALL,M1,Aeroporto\nPM,ALL,M2,Aeroporto\n"
                       "N,ALL,NB,Aeroporto\n"),
         "stop_times.txt": ("trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
-                           "T1,08:00:00,08:00:00,LU,1\nT1,08:30:00,08:30:00,PI,2\n"
-                           "T2,09:00:00,09:00:00,LU,1\nT2,09:30:00,09:30:00,PI,2\n"
+                           "T1,08:00:00,08:00:00,BO,1\nT1,08:30:00,08:30:00,PI,2\n"
+                           "T2,09:00:00,09:00:00,BO,1\nT2,09:30:00,09:30:00,PI,2\n"
                            "M1,08:31:00,08:31:00,PI2,1\nM1,08:36:00,08:36:00,AP,2\n"
                            "M2,08:40:00,08:40:00,PI2,1\nM2,08:45:00,08:45:00,AP,2\n"
-                           "NB,23:50:00,23:50:00,LU,1\nNB,24:40:00,24:40:00,AP,2\n"),
+                           "NB,23:50:00,23:50:00,BO,1\nNB,24:40:00,24:40:00,AP,2\n"),
     }
     path = tmp_path / "gtfs_test.zip"
     with zipfile.ZipFile(path, "w") as archive:

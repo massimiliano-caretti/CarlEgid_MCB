@@ -1,5 +1,6 @@
-"""The summary checked against its source (engine/memory/summary_check.py), from the real summaries of the live chats:
-what never existed goes, what is true stays, and the text in the system prompt changes only when it is rewritten."""
+"""The summary checked against its source (engine/memory/summary_check.py), on summaries shaped like those of the live
+chats (invented data): what never existed goes, what is true stays, and the text in the system prompt changes only when
+it is rewritten."""
 
 from __future__ import annotations
 
@@ -10,9 +11,9 @@ from engine.memory import short_term_memory
 from engine.memory.short_term_memory import ShortTermMemory
 from engine.memory.summary_check import checked_summary, failed_tokens, source_of
 
-LIVE_FILES = ("- **File prodotti**: packing_list.pdf, proposta_settimana_pre_partizione.docx, climatizzatore_doc.pdf, "
-              "vendita_climatizzatore.xlsx (nessun nuovo file).  ")
-LIVE_SOURCE = "Ho salvato packing_checklist.md, categorization.md e annuncio_climatizzatore.md"
+LIVE_FILES = ("- **File prodotti**: shopping_list.pdf, proposta_menu_settimana.docx, lavatrice_doc.pdf, "
+              "vendita_lavatrice.xlsx (nessun nuovo file).  ")
+LIVE_SOURCE = "Ho salvato shopping_checklist.md, categorization.md e annuncio_lavatrice.md"
 
 
 def check(summary: str, *source: str, days=()) -> str:
@@ -25,8 +26,8 @@ def test_files_that_never_existed_take_the_line_with_them():
 
 
 def test_one_false_file_of_a_list_goes_and_the_others_stay():
-    assert check("- File: packing_checklist.md, packing_list.pdf, categorization.md.", LIVE_SOURCE) == \
-        "- File: packing_checklist.md, categorization.md."
+    assert check("- File: shopping_checklist.md, shopping_list.pdf, categorization.md.", LIVE_SOURCE) == \
+        "- File: shopping_checklist.md, categorization.md."
 
 
 def test_a_mangled_path_is_cut_to_its_name_and_a_real_one_stays():
@@ -65,19 +66,19 @@ def test_a_measure_of_a_table_and_a_rounded_price_pass():
 
 
 def test_dates():
-    assert check("- Volo 31/10.", "partiamo il 31 ottobre") == "- Volo 31/10."
-    assert check("- Volo il 31 ottobre.", "volo: 2026-10-31") == "- Volo il 31 ottobre."
+    assert check("- Volo 24/10.", "partiamo il 24 ottobre") == "- Volo 24/10."
+    assert check("- Volo il 24 ottobre.", "volo: 2026-10-24") == "- Volo il 24 ottobre."
     assert check("- Partenza 18/10, ritorno 3/4.", "x", days=["2026-10-17T10:00:00+00:00"]) == \
         "- Partenza 18/10, ritorno 3/4."                 # the day after a message; 3/4 may be a fraction
-    assert check("- Sorbonne 1-mar-2027.", "sorbonne") == ""
+    assert check("- Louvre 1-mar-2027.", "louvre") == ""
     assert check("- Cena; volo il 12 novembre.", "cena") == "- Cena."
 
 
 def test_a_name_inside_a_sentence_must_be_known_labels_and_spelling_are_not_names():
-    assert check("- Viaggio con Paola e con Roberto, poi Bologna.", "viaggio con Paola, poi Bologna") == \
+    assert check("- Viaggio con Carla e con Franco, poi Bologna.", "viaggio con Carla, poi Bologna") == \
         "- poi Bologna."
     assert check("- **Open Problems**: nessuno.", "nessuno") == "- **Open Problems**: nessuno."
-    assert check("- Da sorella Luisa.", "mia sorella Luisa") == "- Da sorella Luisa."
+    assert check("- Da collega Lüisa.", "mia collega LUisa") == "- Da collega Lüisa."
 
 
 def test_a_heading_whose_items_all_went_goes_too():
@@ -96,8 +97,8 @@ def test_messages_gone_nothing_to_check_against():
 
 def test_what_passes_token_by_token_is_a_limit_of_the_check():
     # Live 2026-10-30, wrong in meaning, every token in the chat: this is why the check is not called a fact check
-    assert failed_tokens("Parigi rinviato; accompagnamento di Gabriele e Giulia",
-                         source_of(["Parigi a marzo, Gabriele e Giulia restano a casa"])) == []
+    assert failed_tokens("Vienna rinviato; accompagnamento di Marco e Sara",
+                         source_of(["Vienna a marzo, Marco e Sara restano a casa"])) == []
 
 
 class Db:

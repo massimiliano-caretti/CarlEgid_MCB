@@ -12,7 +12,7 @@ from engine.assistant.style.italian_words import _load
 pytestmark = pytest.mark.skipif(_load()[0] is None or not _load()[2],
                                 reason="needs the Italian Hunspell dictionary and the English word list")
 
-# Live 2026-11-17, chat 00000000: the owner's requests, and what the web gives for the term as he wrote it
+# Live 2026-11-17, a live chat: the requests, and what the web gives for the term as he wrote it
 REQUEST = "informati e studi acosa potrebbe essere meglio dei trasformer per il drag discovery e perchè è meglio ?"
 DRAG = [
     {"title": "Drug discovery - Wikipedia", "url": "https://en.wikipedia.org/wiki/Drug_discovery",

@@ -119,7 +119,7 @@ NEAR_MISS: list[str] = [
     "my flight to Paris was delayed",                              # flight
     "the patient has a viral infection",                           # medicine
     "il gatto dorme sul divano",                                   # everyday
-    "che tempo fa domani a Bologna?",                                # weather stays in the main loop (I155)
+    "che tempo fa domani a Bologna?",                              # weather stays in the main loop (I155)
     "what is the weather forecast for Florence this weekend?",     # weather stays in the main loop (I155)
     "ho una lezione di yoga domani",                               # lezione
     "la lezione di oggi è stata lunga",                            # lezione

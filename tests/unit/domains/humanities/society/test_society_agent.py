@@ -53,7 +53,7 @@ def owner_area(request):
         return
     society = request.getfixturevalue("services").settings.society
     society.local_area, society.region, society.province = "Bologna", "Emilia-Romagna", "Bologna"
-    society.local_sources = [{"name": "Bologna in Diretta", "url": "https://www.bolognaindiretta.it/feed/"}]
+    society.local_sources = [{"name": "Bologna Notizie", "url": "https://news.example.org/bologna/feed/"}]
 
 
 def _context(services, conversation_id=None, restricted=False, interactive=True):
@@ -296,7 +296,7 @@ def test_headlines_keyword_only_owner_only(services, fixtures):
     output = _run(NewsHeadlinesTool, {"limit": 3}, context).output
     assert output.count("\n- ") + output.startswith("- ") <= 3 and "Nobel per la Pace" in output
     assert "Not read: " in output and "Fanpage (the site answered HTTP 403)" in output
-    only = _run(NewsHeadlinesTool, {"source": "bologna in diretta"}, context).output
+    only = _run(NewsHeadlinesTool, {"source": "bologna notizie"}, context).output
     assert "via Rizzoli" in only and "Nobel" not in only
 
 
@@ -344,7 +344,7 @@ def test_compare_and_strikes_tools(services, monkeypatch, fixtures):
 
     monkeypatch.setattr(strikes, "today", lambda: date(2026, 10, 10))
     result = _run(StrikesCalendarTool, {"save_ics": has_icalendar()}, context)
-    assert "PERSONALE AUTOLINEE TOSCANE BOLOGNA" in result.output and "PERSONALE GRUPPO FS" in result.output
+    assert "PERSONALE TPER BOLOGNA" in result.output and "PERSONALE GRUPPO FS" in result.output
     assert "AMTAB" not in result.output and "COBAS SCUOLA" not in result.output    # Bari; after 30 days
     if has_icalendar():
         assert result.files and result.files[0].read_bytes().startswith(b"BEGIN:VCALENDAR")
@@ -364,9 +364,9 @@ def test_media_sources_and_personal_tools(services, tmp_path):
     imported = _run(NewsSourcesTool, {"action": "import_opml", "path": str(opml)}, context)
     assert "Imported 2 new source(s) of 3" in imported.output and opml.exists()
     exported = _run(NewsSourcesTool, {"action": "export_opml"}, context)
-    assert exported.files[0].suffix == ".opml" and "Il Tirreno Bologna" in exported.files[0].read_text(encoding="utf-8")
-    assert "Removed from the list: Il Tirreno Bologna" in _run(NewsSourcesTool, {"action": "remove",
-                                                                                "name": "Il Tirreno Bologna"}, context).output
+    assert exported.files[0].suffix == ".opml" and "Cronaca Bologna" in exported.files[0].read_text(encoding="utf-8")
+    removed = _run(NewsSourcesTool, {"action": "remove", "name": "Cronaca Bologna"}, context).output
+    assert "Removed from the list: Cronaca Bologna" in removed
     assert opml.exists()                                                # a source is a list entry, never a file
     tool = NewsPersonalTool()
     assert tool.requires_confirmation({"action": "clear_history"}, context)
@@ -435,7 +435,7 @@ def test_routes_owner_only_edit_and_opml(isolated_settings):
         bad = local.put("/api/society/sources", json={"sources": [{"name": "x", "url": "file:///etc/passwd"}]})
         assert bad.status_code == 400
         imported = local.post("/api/society/sources/opml", json={"opml": samples.OPML}).json()
-        assert imported["added"] == ["ANSA - Top news", "Il Tirreno Bologna"] and imported["in_file"] == 3
+        assert imported["added"] == ["ANSA - Top news", "Cronaca Bologna"] and imported["in_file"] == 3
         exported = local.get("/api/society/sources/opml")
-        assert exported.headers["content-type"].startswith("text/x-opml") and "Il Tirreno Bologna" in exported.text
+        assert exported.headers["content-type"].startswith("text/x-opml") and "Cronaca Bologna" in exported.text
         assert len(local.post("/api/society/sources/reset").json()["sources"]) == 10

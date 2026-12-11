@@ -240,7 +240,7 @@ def test_export_tool_writes_new_files_in_outputs(services, monkeypatch):
 
     monkeypatch.setattr(services.settings.agent, "python_executable", Path(CHART_PY))
     context = context_for(services)
-    place = {"latitude": 43.84, "longitude": 10.5, "timezone": "Europe/Rome", "place_name": "Bologna"}
+    place = {"latitude": 44.49, "longitude": 11.34, "timezone": "Europe/Rome", "place_name": "Bologna"}
     first = asyncio.run(AstroExportTool().run({"operation": "sundial_drawing", "args": {"kind": "horizontal"}, **place},
                                               context))
     second = asyncio.run(AstroExportTool().run({"operation": "sundial_drawing", "args": {"kind": "horizontal"}, **place},
@@ -248,7 +248,7 @@ def test_export_tool_writes_new_files_in_outputs(services, monkeypatch):
     assert first.ok and second.ok, (first.output, second.output)
     assert first.files[0] != second.files[0] and all(f.parent == context.workspace / "outputs" for f in first.files)
     assert first.files[0].read_text().startswith("<svg")
-    assert "Place: Bologna (lat 43.8400, lon 10.5000, Europe/Rome) from the coordinates given" in first.output
+    assert "Place: Bologna (lat 44.4900, lon 11.3400, Europe/Rome) from the coordinates given" in first.output
     tonight = asyncio.run(AstroComputeTool().run({"operation": "tonight", "args": {"date": "2026-10-10"}, **place},
                                                  context))
     assert tonight.ok and '"darkness"' in tonight.output and "Method / precision notes" in tonight.output
@@ -467,12 +467,12 @@ def test_place_resolution(services, monkeypatch):
     nothing = resolve_place({}, services)
     assert nothing.data is None and "Settings" in nothing.notes[0]
     monkeypatch.setattr(services.location, "_report",
-                        SimpleNamespace(latitude=43.8, longitude=10.5, city="Bologna", country="Italy"), raising=False)
+                        SimpleNamespace(latitude=44.5, longitude=11.3, city="Bologna", country="Italy"), raising=False)
     approximate = resolve_place({}, services)
     assert approximate.data["name"] == "Bologna, Italy" and "APPROXIMATE" in approximate.source
     assert approximate.data["timezone"] == (services.settings.astronomy.timezone or system_timezone())
-    monkeypatch.setattr(services.settings.astronomy, "latitude", 43.84)
-    monkeypatch.setattr(services.settings.astronomy, "longitude", 10.5)
+    monkeypatch.setattr(services.settings.astronomy, "latitude", 44.49)
+    monkeypatch.setattr(services.settings.astronomy, "longitude", 11.34)
     monkeypatch.setattr(services.settings.astronomy, "timezone", "Europe/Rome")
     home = resolve_place({}, services)
     assert home.data["timezone"] == "Europe/Rome" and home.source.startswith("the home place")

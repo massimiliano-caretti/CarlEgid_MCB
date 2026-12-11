@@ -36,7 +36,7 @@ def test_the_local_overlay_gives_the_owner_values(tmp_path, monkeypatch):
     config.write_text((ROOT / "config" / "settings.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / "settings.local.yaml").write_text(yaml.safe_dump({"society": {
         "local_area": "Bologna", "region": "Emilia-Romagna", "province": "Bologna",
-        "local_sources": [{"name": "Bologna in Diretta", "url": "https://www.bolognaindiretta.it/feed/"}]}}),
+        "local_sources": [{"name": "Bologna Notizie", "url": "https://news.example.org/bologna/feed/"}]}}),
         encoding="utf-8")
     society = settings_module._build_settings(settings_module.load_raw_config(config)).society
     assert (society.local_area, society.region, society.province) == ("Bologna", "Emilia-Romagna", "Bologna")
@@ -45,7 +45,7 @@ def test_the_local_overlay_gives_the_owner_values(tmp_path, monkeypatch):
     from engine.domains.humanities.society.sources import SourceStore, local_sources
 
     store = SourceStore(tmp_path / "society", local_sources(society))
-    assert [s.name for s in store.list() if s.local] == ["Bologna in Diretta"]
+    assert [s.name for s in store.list() if s.local] == ["Bologna Notizie"]
 
 
 def _context(services):
@@ -67,10 +67,10 @@ def test_society_agent_reads_the_local_area(services, monkeypatch):
     refused = asyncio.run(NewsDigestTool().run({"local_only": True}, context))
     assert not refused.ok and "no local news source for Bologna" in refused.output and "local_sources" in refused.output
 
-    society.local_sources = [{"name": "Bologna in Diretta", "url": "https://www.bolognaindiretta.it/feed/"}]
+    society.local_sources = [{"name": "Bologna Notizie", "url": "https://news.example.org/bologna/feed/"}]
 
     async def no_network(context, sources):
-        assert [s.name for s in sources] == ["Bologna in Diretta"]
+        assert [s.name for s in sources] == ["Bologna Notizie"]
         return []
 
     monkeypatch.setattr(society_tools, "read_sources", no_network)

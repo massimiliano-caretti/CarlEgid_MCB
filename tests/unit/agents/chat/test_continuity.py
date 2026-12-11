@@ -1,7 +1,7 @@
 """
 The continuity of a live conversation (engine/agents/chat/continuity.py; agent.conversation_continuity and
-agent.trim_repeat_greeting, both off by default). The real case of 2026-10-16 (chat 00000000, messages 8931 and
-8933, two minutes apart): both answers opened with "Ciao Alex!".
+agent.trim_repeat_greeting, both off by default). The real case of 2026-10-16 (a live chat, two answers two
+minutes apart): both answers opened with "Ciao Alex!".
 
   - through the real ChatRunner with a fake model: two answers 2 minutes apart = the continuity line in the turn and
     the second greeting trimmed (delivered and saved); 3 hours apart = the greeting kept, the orientation as before;
@@ -158,7 +158,7 @@ def test_a_leading_greeting_is_trimmed_in_every_language(text, expected):
 @pytest.mark.parametrize("text", [
     "Hello world is the classic first program.",       # no punctuation after the greeting: a word of the sentence
     "Ok, ciao! A dopo.",                               # a greeting not at the start
-    "Ciao Alex!",                              # nothing would be left
+    "Ciao Alex!",                                      # nothing would be left
     "Ciao a tutti! Ecco.",                             # not the person's name
     "Highlights first: the plan.",
     "```\nprint('hello!')\n```",

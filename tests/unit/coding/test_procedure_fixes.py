@@ -1,5 +1,5 @@
 """
-The procedure faults of the FACE_TAG chat (live 2026-11-06, chat 00000000, qwen3.5:9b then qwen3-coder:30b): two
+The procedure faults of the FACE_TAG chat (live 2026-11-06, qwen3.5:9b then qwen3-coder:30b): two
 Python interpreters, installs of what was there, no plan, 28 edits before the first test run, 20 files on libraries
 that were NOT INSTALLED, re-reads, empty duplicate folders, the bare step-limit notice, /investigate on a missing
 library, "✅ Completo" with 0 of 29 tests passing, ignored messages sent during the turn, English after the handoff.

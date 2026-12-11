@@ -1,5 +1,5 @@
 """
-The FACE_TAG chat of 2026-11-17 evening (chat 00000000, trace 20261117-190324): "fai il punto della situazione e poi
+The FACE_TAG chat of 2026-11-17 evening (a live chat, trace 20261117-190324): "fai il punto della situazione e poi
 procedi per finire l'app" after a turn that Plan mode had refused.
 
   - the closing facts carried the plan refusal's own text ("write the plan (Goal, Files involved, Steps...)"), and the

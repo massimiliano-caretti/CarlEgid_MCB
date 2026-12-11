@@ -47,8 +47,8 @@ def test_telegram_first_and_a_paused_channel_is_opened_and_closed(tmp_path):
     telegram, discord = Adapter("telegram"), Adapter("discord", running=True)
     photo = tmp_path / "map.png"
     photo.write_bytes(b"\x89PNG")
-    label = asyncio.run(_manager(discord, telegram).send_to_owner("The Old Mill, 11 High St", [photo]))
-    assert label == "Telegram" and telegram.sent == [(42, "The Old Mill, 11 High St"), (42, "map.png")]
+    label = asyncio.run(_manager(discord, telegram).send_to_owner("The Old Mill, 1 High St", [photo]))
+    assert label == "Telegram" and telegram.sent == [(42, "The Old Mill, 1 High St"), (42, "map.png")]
     assert telegram.events == ["open", "close"] and discord.sent == []
     assert asyncio.run(_manager(discord, telegram).send_to_owner("hi", name="discord")) == "Discord"
     assert discord.events == []                                        # already running: left as it is

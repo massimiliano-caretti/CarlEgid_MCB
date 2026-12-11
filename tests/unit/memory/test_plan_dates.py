@@ -1,7 +1,7 @@
 """
 Dated plans keep their dates and are never the present before they start (engine/memory/plan_dates.py,
-memory.plan_dates / memory.skip_answer_names). The shapes are those of the owner's memories of 17 November 2026 and
-24 November (paraphrased, an invented place): a stay months ahead stored as "the user works at <the place>" from the
+memory.plan_dates / memory.skip_answer_names). The shapes are those of live memories of 17 November 2026 and
+24 November (invented content and place): a stay months ahead stored as "the user works at <the place>" from the
 assistant's own question, a plan whose description lost its dates, an index that showed descriptions only.
 """
 
@@ -15,10 +15,10 @@ from engine.memory import plan_dates
 from tests.unit.memory.test_self_statements import consolidate
 
 TOLD = date(2026, 11, 17)
-MESSAGE = ("la mia tesi di dottorato sarà sull'apprendimento automatico nei dati biomedici, mentre a marzo dovrei "
-           "andare a Uppsala all'università e occuparmi di modelli per la chimica")
-PLAN = {"type": "project", "name": "user-uppsala-stay", "description": "Soggiorno a Uppsala per la ricerca",
-        "content": "Dal 1 marzo al 30 maggio 2027 l'utente andrà a Uppsala per la ricerca.",
+MESSAGE = ("la mia relazione finale sarà sull'analisi dei consumi energetici, mentre a marzo dovrei "
+           "andare a Uppsala in azienda e occuparmi di modelli per la logistica")
+PLAN = {"type": "project", "name": "user-uppsala-stay", "description": "Soggiorno a Uppsala per un progetto",
+        "content": "Dal 1 marzo al 30 maggio 2027 l'utente andrà a Uppsala per un progetto.",
         "created_at": "2026-10-25T12:00:00+00:00"}
 
 
@@ -36,22 +36,22 @@ def test_a_plan_is_labelled_with_its_dates_and_its_state():
 
 
 def test_an_item_that_lost_its_plans_dates_gets_them_back_only_where_they_belong():
-    stay = {"type": "project", "description": "Ricerca a Uppsala sui modelli per la chimica",
-            "content": "L'utente andrà a Uppsala per lavorare sui modelli per la chimica."}
+    stay = {"type": "project", "description": "Lavoro a Uppsala sui modelli per la logistica",
+            "content": "L'utente andrà a Uppsala per lavorare sui modelli per la logistica."}
     lost = plan_dates.dropped(stay, MESSAGE, TOLD)
     assert lost == [date(2027, 3, 1)]
     fixed = plan_dates.restore(stay, lost, MESSAGE, TOLD)
     assert fixed["description"].endswith("(Mar 2027)") and "When: Mar 2027 (said on 2026-11-17)." in fixed["content"]
-    thesis = {"type": "project", "description": "Tesi di dottorato sui dati biomedici",
-              "content": "La tesi di dottorato sarà sull'apprendimento automatico nei dati biomedici."}
-    assert plan_dates.dropped(thesis, MESSAGE, TOLD) == []                    # another clause: no date of his plan
+    report = {"type": "project", "description": "Relazione finale sui consumi energetici",
+              "content": "La relazione finale sarà sull'analisi dei consumi energetici."}
+    assert plan_dates.dropped(report, MESSAGE, TOLD) == []                    # another clause: no date of his plan
     assert plan_dates.dropped(PLAN, MESSAGE, TOLD) == []                      # it keeps its own dates
 
 
 def test_a_fact_whose_name_only_her_question_said_is_not_his():
-    item = {"type": "user", "description": "User works at Uppsala.", "content": "The user conducts research at Uppsala."}
-    his = "si domani magari lavoriamo ancora un po sui modelli alternativi da applicare alla chimica"
-    hers = "Vuoi che prepari qualche risorsa per la tua ricerca a Uppsala?"
+    item = {"type": "user", "description": "User works at Uppsala.", "content": "The user runs a project at Uppsala."}
+    his = "si domani magari lavoriamo ancora un po sui modelli alternativi da applicare alla logistica"
+    hers = "Vuoi che prepari qualche risorsa per il tuo progetto a Uppsala?"
     assert plan_dates.names_from_answer(item, his, hers) == "names only the assistant said, not the user"
     assert plan_dates.names_from_answer(item, MESSAGE, hers) == ""            # he named it himself
     assert plan_dates.names_from_answer(item, "sì, esatto, proprio lì", hers) == ""   # a confirmation
@@ -61,15 +61,15 @@ def test_a_fact_whose_name_only_her_question_said_is_not_his():
 
 
 def test_the_extractor_restores_the_dates_and_refuses_her_words(services):
-    stay = {"name": "user-uppsala-research", "type": "project", "description": "Ricerca a Uppsala sui modelli",
-            "content": "L'utente andrà a Uppsala per lavorare sui modelli per la chimica."}
+    stay = {"name": "user-uppsala-project", "type": "project", "description": "Progetto a Uppsala sui modelli",
+            "content": "L'utente andrà a Uppsala per lavorare sui modelli per la logistica."}
     saved, prompts = consolidate(services, [stay], user=MESSAGE, reply="Che bello!")
     assert plan_dates.PLAN_RULE.strip() in prompts[0]
     assert len(saved) == 1 and "When: Mar 2027" in saved[0]["content"]
     works = {"name": "user-workplace", "type": "user", "description": "User works at Uppsala.",
-             "content": "The user conducts research at Uppsala."}
-    saved, _ = consolidate(services, [works], user="si domani lavoriamo ancora un po sui modelli per la chimica",
-                           reply="Vuoi che prepari qualche risorsa per la tua ricerca a Uppsala?")
+             "content": "The user runs a project at Uppsala."}
+    saved, _ = consolidate(services, [works], user="si domani lavoriamo ancora un po sui modelli per la logistica",
+                           reply="Vuoi che prepari qualche risorsa per il tuo progetto a Uppsala?")
     assert saved == []
     off = SimpleNamespace(plan_dates=False, skip_answer_names=False)
     saved, prompts = consolidate(services, [{**stay, "name": "other-stay"}], user=MESSAGE, reply="Bene", settings=off)
@@ -87,7 +87,7 @@ def test_the_index_and_a_turns_memories_carry_the_plan_and_leave_a_superseded_on
                          "user_id) VALUES (?, ?, 'project', ?, ?, '2026-10-25T12:00:00+00:00', "
                          "'2026-10-25T12:00:00+00:00', NULL)", (name, name, description, content))
     index = memory.index_text(None)
-    assert "user-uppsala-stay - Soggiorno a Uppsala per la ricerca [a plan, 1 Mar 2027 to 30 May 2027:" in index
+    assert "user-uppsala-stay - Soggiorno a Uppsala per un progetto [a plan, 1 Mar 2027 to 30 May 2027:" in index
     assert "user-works-there" not in index
     memory.plan_labels = False
     assert "user-works-there" in memory.index_text(None) and "[a plan" not in memory.index_text(None)

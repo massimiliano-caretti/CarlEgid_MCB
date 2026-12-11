@@ -298,7 +298,8 @@ def test_story_groups_do_not_chain_unrelated_items():
     from engine.domains.humanities.society.stories import NewsItem, group_stories
 
     a = NewsItem("A", "Outlet A", "Terremoto Calabria scossa forte Cosenza paura", "https://a.example/1")
-    b = NewsItem("B", "Outlet B", "Terremoto Calabria e sciopero treni Emilia-Romagna annunciato", "https://b.example/1")
+    b = NewsItem("B", "Outlet B", "Terremoto Calabria e sciopero treni Emilia-Romagna annunciato",
+                 "https://b.example/1")
     c = NewsItem("C", "Outlet C", "Sciopero treni Emilia-Romagna annunciato venerdì", "https://c.example/1")
     d = NewsItem("D", "Outlet D", "Sciopero treni Emilia-Romagna annunciato per venerdì", "https://d.example/1")
     stories = group_stories([a, b, c, d])

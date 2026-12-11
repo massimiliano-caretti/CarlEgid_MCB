@@ -37,7 +37,7 @@ if str(PYLIB) not in sys.path:
 import carlegid_astro as ga  # noqa: E402
 
 ga.setup()
-BOLOGNA = ga.Place(43.84, 10.50, 19, "Europe/Rome", "Bologna")
+BOLOGNA = ga.Place(44.49, 11.34, 54, "Europe/Rome", "Bologna")
 ISS_TLE = """ISS (ZARYA)
 1 25544U 98067A   19343.69339541  .00001764  00000-0  38792-4 0  9991
 2 25544  51.6439 211.2001 0007417  17.6667  85.6398 15.50103472202482"""
@@ -115,7 +115,7 @@ def test_equation_of_time_and_sidereal_time():
     assert abs(ga.equation_of_time(ga.parse_time("2024-02-11T12:00Z")) + 14.2) < 0.15     # yearly minimum
     scales = ga.time_scales("2024-03-20T00:00:00Z", BOLOGNA)
     assert scales["gmst"].startswith("11h 5")                                       # ~11h 52m at the equinox
-    assert scales["utc_offset_hours"] == 1.0 and scales["zone_meridian_minus_longitude_minutes"] == 18.0
+    assert scales["utc_offset_hours"] == 1.0 and scales["zone_meridian_minus_longitude_minutes"] == 14.64
 
 
 # --------------------------------------------------------------------------- #
@@ -280,7 +280,7 @@ def helper(request: dict) -> dict:
 
 @needs_agent_env
 def test_helper_charts_ics_and_satellite_passes(tmp_path):
-    place = BOLOGNA.describe() | {"elevation": 19}
+    place = BOLOGNA.describe() | {"elevation": 54}
     chart = helper({"operation": "sky_chart", "args": {"time": "2026-10-10T22:00", "format": "svg"}, "place": place,
                     "outputs": str(tmp_path)})
     assert chart["ok"] and Path(chart["files"][0]).read_text().startswith("<?xml")

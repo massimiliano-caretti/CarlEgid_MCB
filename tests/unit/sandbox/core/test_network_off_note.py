@@ -1,7 +1,7 @@
 """
 A sandbox run without network that fails on an unreachable host says why (engine/sandbox/core/runner.py).
 
-Live 2026-11-17 (chat 00000000): ultralytics tried to download yolov8n-face.pt inside run_python, whose network is off
+Live 2026-11-17 (a live chat): ultralytics tried to download yolov8n-face.pt inside run_python, whose network is off
 by default; 'Temporary failure in name resolution' came back with no word on the sandbox, and the model concluded that
 the Internet was blocked (the user had just unblocked it) and rewrote the detector without the model.
 """

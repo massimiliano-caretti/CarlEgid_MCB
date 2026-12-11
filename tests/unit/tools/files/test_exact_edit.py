@@ -74,7 +74,7 @@ def test_two_occurrences_list_both_lines_with_the_line_before():
 
 
 def test_a_uniform_indentation_shift_is_applied_with_new_text_shifted_alike():
-    # live 2026-11-17 (chat 00000000): a method copied with the read_file padding, two spaces more on every line
+    # live 2026-11-17 (a live chat): a method copied with the read_file padding, two spaces more on every line
     source = "class A:\n    def f(self):\n        x = 1\n\n        return x\n\nB = 1\n"
     more = Replacement("      def f(self):\n          x = 1\n\n          return x\n",
                        "      def f(self):\n          x = 2\n\n          return x + 1\n")
@@ -181,7 +181,7 @@ def test_an_exact_edit_of_a_file_not_read_is_refused(services, tmp_path):
     (tmp_path / "new.py").write_text("x = 3\n")
     stale = run(EditFileTool().run({"path": "new.py", "old_text": "x = 3", "new_text": "x = 4"}, context))
     assert not stale.ok and "changed since it was last read" in stale.output
-    # exact: an old_text of 3+ lines found exactly once shows the current text (live 2026-11-17, chat 00000000)
+    # exact: an old_text of 3+ lines found exactly once shows the current text (live 2026-11-17, a live chat)
     fresh = make_context(services, tmp_path)
     block = "def load(path):\n    with open(path) as handle:\n        return handle.read()\n"
     assert run(EditFileTool().run({"path": "m.py", "old_text": block, "new_text": block.replace("read()", "read(9)")},

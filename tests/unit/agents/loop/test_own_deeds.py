@@ -8,7 +8,7 @@ from engine.agents.loop import own_deeds
 
 
 def test_his_relatives_deeds_told_as_hers_are_found():
-    assert own_deeds.found("Sì, la accompagnerò a Pisa con tua sorella Luisa.") == ["la accompagnerò a Pisa"]
+    assert own_deeds.found("Sì, la accompagnerò a Pisa con il tuo amico Paolo.") == ["la accompagnerò a Pisa"]
     assert own_deeds.found("Ti accompagno alla stazione.") == ["Ti accompagno alla stazione"]
     assert own_deeds.found("Ti vengo a prendere domani.") == ["Ti vengo a prendere"]
 
@@ -17,7 +17,7 @@ def test_travelling_with_him_figures_wishes_and_denials_are_not_deeds():
     for text in ("Partirò con te in Italia.", "Sì, siamo già arrivati a Roma.", "Ti accompagno passo passo.",
                  "Ti guido nella procedura.", "Sono qui per accompagnarti.", "Ti accompagno con il pensiero a Roma.",
                  "Se potessi ti accompagnerei a Pisa.", "Non ti accompagno alla stazione.",
-                 "Ti accompagna tua sorella alla stazione di Pisa."):
+                 "Ti accompagna il tuo amico alla stazione di Pisa."):
         assert own_deeds.found(text) == [], text
 
 

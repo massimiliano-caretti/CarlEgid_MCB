@@ -241,10 +241,10 @@ def test_delegated_run_computes_with_its_own_tools(services, tmp_path, monkeypat
                           project_root=project)
     start = len(seen)
     fake.scripts = [call("geo_compute", operation="distance",
-                         args={"points": [[43.8430, 10.5027], [43.7228, 10.4017]]}),
-                    {"message": {"content": "About 15.7 km."}, "done": True}]
+                         args={"points": [[44.4949, 11.3426], [43.7228, 10.4017]]}),
+                    {"message": {"content": "About 114.2 km."}, "done": True}]
     report, _ = asyncio.run(run_specialist("geography", "how far is Pisa from Bologna as the crow flies?", context))
-    assert report == "About 15.7 km."
+    assert report == "About 114.2 km."
     # The request after the tool call (on the 8k test model a compaction side question may come in between)
     first, second = seen[start], next(c for c in seen[start + 1:] if any(m["role"] == "tool" for m in c["messages"]))
     assert {"geo_compute", "geo_raster", "geo_weather", "geo_earthquakes", "geo_place", "geo_indicators",
@@ -256,7 +256,7 @@ def test_delegated_run_computes_with_its_own_tools(services, tmp_path, monkeypat
     assert "## Online services" in system and "Open-Meteo" in system and "## Tools on this computer" in system
     result = json.dumps(second["messages"], ensure_ascii=False)
     assert "geo distance — computed by CarlEgid" in result and "Vincenty (WGS84)" in result
-    assert '\\"total_km\\": 15.' in result
+    assert '\\"total_km\\": 114.' in result
 
 
 def test_compute_tool_operations(services, tmp_path):
@@ -264,11 +264,11 @@ def test_compute_tool_operations(services, tmp_path):
 
     context = context_for(services)
     tool = GeoComputeTool()
-    utm = run(tool, {"operation": "utm", "args": {"lat": "43°50'34.8\"N", "lon": "10°30'9.7\"E"}}, context)
+    utm = run(tool, {"operation": "utm", "args": {"lat": "44°29'41.6\"N", "lon": "11°20'33.4\"E"}}, context)
     assert utm.ok and '"zone": 32' in utm.output and "Krüger" in utm.output
-    back = run(tool, {"operation": "utm", "args": {"zone": 32, "easting": 621000, "northing": 4855000,
+    back = run(tool, {"operation": "utm", "args": {"zone": 32, "easting": 686000, "northing": 4929000,
                                                    "hemisphere": "N"}}, context)
-    assert back.ok and '"lat": 43.8' in back.output
+    assert back.ok and '"lat": 44.49' in back.output
     assert '"class": "Csa"' in run(tool, {"operation": "koppen", "args": {
         "temperature_c": [7.5, 8.2, 10.2, 12.6, 16.9, 20.8, 23.7, 24.0, 20.5, 16.4, 11.7, 8.6],
         "precipitation_mm": [67, 73, 58, 81, 53, 34, 19, 37, 73, 113, 111, 81], "latitude": 41.9}}, context).output
@@ -432,7 +432,7 @@ def test_earthquakes_places_and_indicators(services, monkeypatch, tmp_path):
                                   "properties": {"mag": 4.2, "magType": "ml", "place": "Garfagnana",
                                                  "time": 1760000000000}}]}
         if "nominatim" in url:
-            return [{"display_name": "Bologna, Emilia-Romagna", "lat": "43.843", "lon": "10.504"}]
+            return [{"display_name": "Bologna, Emilia-Romagna", "lat": "44.494", "lon": "11.343"}]
         return [{"page": 1}, [{"country": {"value": "Italy"}, "countryiso3code": "ITA", "date": "2022",
                                "value": 196.6, "indicator": {"value": "Population density"}}]]
 
@@ -447,11 +447,11 @@ def test_earthquakes_places_and_indicators(services, monkeypatch, tmp_path):
 
     monkeypatch.setattr(services.settings.geography, "geonames_file", str(tmp_path / "none.txt"))
     place = run(GeoPlaceTool(), {"query": "Bologna"}, context)
-    assert place.ok and '"latitude": 43.843' in place.output and "ODbL" in place.output
+    assert place.ok and '"latitude": 44.494' in place.output and "ODbL" in place.output
     assert any("Nominatim" in text for text in calls[-1][1])
     dump = tmp_path / "IT.txt"
-    dump.write_text("\t".join(["3174530", "Bologna", "Bologna", "", "43.84369", "10.50447", "P", "PPLA2", "IT", "", "16",
-                               "LU", "", "", "89046", "", "19", "Europe/Rome", "2024-01-01"]) + "\n")
+    dump.write_text("\t".join(["3181928", "Bologna", "Bologna", "", "44.49381", "11.33875", "P", "PPLA", "IT", "", "05",
+                               "BO", "", "", "366133", "", "54", "Europe/Rome", "2024-01-01"]) + "\n")
     monkeypatch.setattr(services.settings.geography, "geonames_file", str(dump))
     fetched = len(calls)
     offline = run(GeoPlaceTool(), {"query": "bologna"}, context)
@@ -503,12 +503,12 @@ def test_shared_place_with_astronomy(services, monkeypatch):
     """The home place of Settings > astronomy is the default place of the Geography tools too."""
     from engine.domains.humanities.geography.tools import GeoWeatherTool
 
-    monkeypatch.setattr(services.settings.astronomy, "latitude", 43.84)
-    monkeypatch.setattr(services.settings.astronomy, "longitude", 10.5)
+    monkeypatch.setattr(services.settings.astronomy, "latitude", 44.49)
+    monkeypatch.setattr(services.settings.astronomy, "longitude", 11.34)
     monkeypatch.setattr(services.settings.astronomy, "place_name", "Bologna")
     calls = _fake_fetch(monkeypatch, {"daily": {"time": []}}, [])
     result = run(GeoWeatherTool(), {"mode": "forecast"}, context_for(services))
-    assert result.ok and "latitude=43.8400&longitude=10.5000" in calls[0][0]
+    assert result.ok and "latitude=44.4900&longitude=11.3400" in calls[0][0]
     assert "Bologna" in result.output and "the home place of Settings" in result.output
 
 

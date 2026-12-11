@@ -18,11 +18,11 @@ EMBED = "https://www.google.com/maps?q={}&output=embed"
 
 
 @pytest.mark.parametrize("url, query", [
-    ("https://www.google.com/maps/dir/11+Barton+Rd,+Oxford+CB3+9JZ", "11+Barton+Rd%2C+Oxford+CB3+9JZ"),
-    ("https://www.google.com/maps/place/The+Red+Bull/@52.2,0.11,17z/data=!3m1", "The+Red+Bull"),
+    ("https://www.google.com/maps/dir/1+High+St,+Oxford+OX1+4AA", "1+High+St%2C+Oxford+OX1+4AA"),
+    ("https://www.google.com/maps/place/The+Old+Mill/@51.75,-1.26,17z/data=!3m1", "The+Old+Mill"),
     ("https://www.google.com/maps/search/pub+Jericho", "pub+Jericho"),
     ("https://maps.google.com/?q=Oxford", "Oxford"),
-    ("https://www.google.com/maps/@52.2053,0.1218,15z", "52.2053%2C0.1218"),
+    ("https://www.google.com/maps/@51.7520,-1.2577,15z", "51.7520%2C-1.2577"),
     ("https://www.google.com/maps/dir/?api=1&destination=Jericho", "Jericho"),
 ])
 def test_maps_links_become_the_embeddable_map(url, query):
@@ -47,7 +47,7 @@ def test_the_panel_shows_the_live_map_without_a_screenshot(monkeypatch):
 
     context = SimpleNamespace(restricted=False, status=status)
     preview, files, note = asyncio.run(ShowToUserTool()._webpage(
-        {"url": "https://www.google.com/maps/dir/11+Barton+Rd,+Oxford+CB3+9JZ"}, context))
-    assert preview == {"preview_kind": "webpage", "source_url": EMBED.format("11+Barton+Rd%2C+Oxford+CB3+9JZ"),
+        {"url": "https://www.google.com/maps/dir/1+High+St,+Oxford+OX1+4AA"}, context))
+    assert preview == {"preview_kind": "webpage", "source_url": EMBED.format("1+High+St%2C+Oxford+OX1+4AA"),
                        "embeddable": True, "screenshot_url": None}
     assert files == [] and note == ""

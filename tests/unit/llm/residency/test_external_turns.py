@@ -159,7 +159,7 @@ def test_the_ollama_command_line_pulling_a_model_is_not_a_turn(monkeypatch):
     assert not ollama_clients._manages_models(psutil, 1)
 
 
-# --- 2026-11-17 (chat 00000000): a second Ollama of another application held 6.5 GB of the GPU ---------------
+# --- 2026-11-17 (a live chat): a second Ollama of another application held 6.5 GB of the GPU ---------------
 
 class _Proc:
     TABLE = {}

@@ -138,7 +138,7 @@ def test_specialist_run_goes_through_run_model_choice(services, tmp_path, monkey
     from tests.unit.agents.delegation.test_delegation import _context, _turn_state, setup
 
     project, runner, fake, seen = setup(services, tmp_path, monkeypatch)
-    turn = _turn_state(request_text="Trova i prezzi dei biglietti per Bologna Comics")
+    turn = _turn_state(request_text="Trova i prezzi dei biglietti per Salone del Libro")
     calls: list[tuple] = []
     original = budget.run_model_choice
 

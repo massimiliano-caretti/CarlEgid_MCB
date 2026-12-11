@@ -1,4 +1,4 @@
-"""The weather by part of the day, computed by CarlEgid in the person's language (live 2026-10-24, chat 00000000)."""
+"""The weather by part of the day, computed by CarlEgid in the person's language (live 2026-10-24, a live chat)."""
 
 from __future__ import annotations
 

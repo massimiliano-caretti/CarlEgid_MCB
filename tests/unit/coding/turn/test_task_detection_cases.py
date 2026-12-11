@@ -65,8 +65,8 @@ def test_inline_plain_words_are_not():
 
 
 def test_paperwork_to_fill_in_is_not_code():
-    """Live 2026-10-24: a message about moving house ("la documentazione da compilare e inviare all'università")
-    became a code task with a JSON plan and a list_directory call."""
+    """Live 2026-10-24: a message about paperwork to fill in and send became a code task with a JSON plan and a
+    list_directory call."""
     from engine.coding.turn.task_detection import is_coding_request
 
     for text in ("ho la documentazione da compilare e inviare entro mercoledi", "devo compilare il modulo di iscrizione",

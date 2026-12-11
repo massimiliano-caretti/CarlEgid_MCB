@@ -33,14 +33,14 @@ def _pairs():
     from engine.domains.humanities.society.sources import DEFAULT_SOURCES, Source
 
     by_id = {s.id: s for s in DEFAULT_SOURCES}
-    by_id["bologna-in-diretta"] = Source("bologna-in-diretta", "Bologna in Diretta", "Bologna in Diretta",
-                                       "https://www.bolognaindiretta.it/feed/", ["local"], local=True)
+    by_id["bologna-notizie"] = Source("bologna-notizie", "Bologna Notizie", "Bologna Notizie",
+                                       "https://news.example.org/bologna/feed/", ["local"], local=True)
     corriere = Source("corriere-esteri", "Corriere della Sera — Esteri", "Corriere della Sera",
                       "https://www.corriere.it/dynamic-feed/rss/section/Esteri.xml", ["world"])
     return [(by_id["il-fatto-quotidiano"], parse_with_fallback(samples.FATTO.encode())),
             (corriere, parse_with_fallback(samples.CORRIERE.encode())),
             (by_id["domani"], parse_with_fallback(samples.DOMANI.encode())),
-            (by_id["bologna-in-diretta"], parse_with_fallback(samples.BOLOGNA.encode()))]
+            (by_id["bologna-notizie"], parse_with_fallback(samples.BOLOGNA.encode()))]
 
 
 # --------------------------------------------------------------------------- #
@@ -90,14 +90,15 @@ def test_default_sources_and_editing(tmp_path):
 
     from engine.domains.humanities.society.sources import local_sources
 
-    society = SimpleNamespace(local_sources=[{"name": "Bologna in Diretta", "url": "https://www.bolognaindiretta.it/feed/"},
+    society = SimpleNamespace(local_sources=[{"name": "Bologna Notizie",
+                                              "url": "https://news.example.org/bologna/feed/"},
                                              {"name": "broken", "url": "javascript:alert(1)"}, "not a dict"])
     store = SourceStore(tmp_path, local_sources(society))
     outlets = {s.outlet for s in store.list()}
-    assert outlets == {"Il Fatto Quotidiano", "Bologna in Diretta", "Domani", "Fanpage", "Corriere della Sera",
+    assert outlets == {"Il Fatto Quotidiano", "Bologna Notizie", "Domani", "Fanpage", "Corriere della Sera",
                        "la Repubblica", "La Gazzetta dello Sport", "Rolling Stone Italia"}
     assert all(s.url.startswith("https://") for s in store.list())
-    assert [s.name for s in store.list() if s.local] == ["Bologna in Diretta"]
+    assert [s.name for s in store.list() if s.local] == ["Bologna Notizie"]
     assert not store.path.exists()                                       # defaults until something changes
     added = store.add("ANSA", "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml", topics=["world"])
     assert added.id == "ansa" and store.path.exists()
@@ -118,11 +119,11 @@ def test_opml_import_and_export_round_trip(tmp_path):
 
     incoming = parse_opml(samples.OPML)
     assert [(s.name, s.outlet, s.local) for s in incoming] == [
-        ("ANSA - Top news", "ANSA", False), ("Il Tirreno Bologna", "Il Tirreno Bologna", True),
+        ("ANSA - Top news", "ANSA", False), ("Cronaca Bologna", "Cronaca Bologna", True),
         ("Duplicate Fatto", "Duplicate Fatto", False)]                    # the javascript: address is skipped
     store = SourceStore(tmp_path)
     merged, added = merge(store.list(), incoming)
-    assert [s.name for s in added] == ["ANSA - Top news", "Il Tirreno Bologna"]   # the Fatto feed is already there
+    assert [s.name for s in added] == ["ANSA - Top news", "Cronaca Bologna"]   # the Fatto feed is already there
     store.save(merged)
     store.set_enabled("domani", False)
     exported = export_opml(store.list())
@@ -176,7 +177,7 @@ def test_digest_groups_by_topic_with_preferences():
     assert text.index("## Followed by you") < text.index("## Same story in several outlets") < text.index("## World")
     assert "## Opinions and columns (2) — not news" in text
     assert "3 outlets: Corriere della Sera, Domani, Il Fatto Quotidiano" in text
-    assert "https://www.bolognaindiretta.it/cronaca/2026/10/10/lavori-via-elisa/9001/" in text
+    assert "https://news.example.org/bologna/cronaca/2026/10/10/lavori-via-rizzoli/9001/" in text
     data = json.loads(render_json(digest))
     assert data["sources_not_read"] == [{"source": "Fanpage", "reason": "the site answered HTTP 403"}]
     assert len(data["stories"]) == 1 and len(data["stories"][0]["links"]) == 3
@@ -255,7 +256,7 @@ def test_strikes_parsed_filtered_and_exported():
                                                                        "Trasporto pubblico locale", "Bologna")
     assert bologna.mode == "4 ORE: DALLE 8.30 ALLE 12.30" and bologna.unions == "USB"
     kept = strikes.filter_strikes(found, "Emilia-Romagna", "Bologna", start=date(2026, 10, 10), end=date(2026, 11, 9))
-    assert [s.category for s in kept] == ["PERSONALE AUTOLINEE TOSCANE BOLOGNA", "PERSONALE GRUPPO FS"]
+    assert [s.category for s in kept] == ["PERSONALE TPER BOLOGNA", "PERSONALE GRUPPO FS"]
     assert [s.sector for s in strikes.filter_strikes(found, "Emilia-Romagna", "", "scuola")] == ["Scuola"]
     assert strikes.filter_strikes(found, "Emilia-Romagna", "Bologna", include_national=False) == [bologna]
     events = strikes.ics_events(kept)

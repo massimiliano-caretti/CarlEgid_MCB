@@ -631,7 +631,7 @@ def test_long_request_is_listed_by_the_resident_model_without_freezing_the_note(
 
 
 def test_a_command_stopped_at_the_time_limit_is_named_so():
-    # live 2026-11-17 (chat 00000000): "pip install ... -> FAILED: error" in the handoff to the bigger model
+    # live 2026-11-17 (a live chat): "pip install ... -> FAILED: error" in the handoff to the bigger model
     from engine.agents.strategy.attempts import _signature
 
     output = ("Exit code: -1\n--- output ---\nTimed out after 300 seconds: process terminated.\n"

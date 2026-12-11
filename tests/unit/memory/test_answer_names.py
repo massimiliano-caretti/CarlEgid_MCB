@@ -1,8 +1,8 @@
 """
 Internal memory names out of the final answer (engine/memory/answer_names.py, memory.strip_names off by default) and
 the prompt rule (memory.names_rule, prompts.py MEMORY_NAMES_RULE). The real case of 2026-10-16: an answer cited
-"[user-interest-orchestral-compositions]" (a heading of the memories section) and "[project]
-carlegid-ftir-tumor-segmentation-project" (a line of the memory index) like sources.
+"[user-interest-jazz-records]" (a heading of the memories section) and "[project]
+carlegid-solar-defect-detection-project" (a line of the memory index) like sources.
 
   - only exact names / labels given in this turn's prompt go; a web citation [1], a markdown link, a checkbox, a
     code block, a path and an ordinary hyphenated word stay;
@@ -20,8 +20,8 @@ import pytest
 from engine.agents.prompts.prompts import MEMORY_NAMES_RULE, PromptContext, build_orchestrator_prompt
 from engine.memory import answer_names
 
-INDEX = ("- [user] user-interest-orchestral-compositions - User has an interest in orchestral compositions.\n"
-         "- [project] carlegid-ftir-tumor-segmentation-project - Progetto di segmentazione di tumori FTIR.\n"
+INDEX = ("- [user] user-interest-jazz-records - User has an interest in jazz records.\n"
+         "- [project] carlegid-solar-defect-detection-project - Progetto di rilevamento dei difetti dei pannelli.\n"
          "- [reference] e-mail - an ordinary word as a name")
 NOTE = ("## Memories relevant to this request\n### user-hobbies [about the user] [memory, saved 2026-10-14, "
         "unconfirmed]\nThe user enjoys visual creation.")
@@ -29,15 +29,15 @@ NAMES, LABELS = answer_names.given(f"## Long-term memory index\n{INDEX}", NOTE)
 
 
 def test_given_reads_the_index_and_the_headings():
-    assert NAMES == {"user-interest-orchestral-compositions", "carlegid-ftir-tumor-segmentation-project", "e-mail",
+    assert NAMES == {"user-interest-jazz-records", "carlegid-solar-defect-detection-project", "e-mail",
                      "user-hobbies"}
     assert LABELS == {"user", "project", "reference", "about the user"}
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("Voci cantanti [user-interest-orchestral-compositions]. 😊", "Voci cantanti. 😊"),
-    ("come nel progetto FTIR [project] carlegid-ftir-tumor-segmentation-project), e poi",
-     "come nel progetto FTIR), e poi"),
+    ("Voci cantanti [user-interest-jazz-records]. 😊", "Voci cantanti. 😊"),
+    ("come nel progetto solare [project] carlegid-solar-defect-detection-project), e poi",
+     "come nel progetto solare), e poi"),
     ("Ti piace disegnare (user-hobbies) e scrivere.", "Ti piace disegnare e scrivere."),
     ("Lo so dal tuo profilo [about the user] [memory, saved 2026-10-14, unconfirmed].", "Lo so dal tuo profilo."),
     ("Come in [[user-hobbies]], ami creare.", "Come in, ami creare."),

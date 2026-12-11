@@ -1,4 +1,4 @@
-"""The one-rewrite gates on a chat answer, each with its live case from chat 00000000 and what must pass."""
+"""The one-rewrite gates on a chat answer, each with its live case and what must pass."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """
-The owner's chat 00000000, 2026-10-23 (whiteboard photos of a graph neural network, "usa gli agenti giusti"):
+A live chat of 2026-10-23 (whiteboard photos of a graph neural network, "usa gli agenti giusti"):
 
-  - a finished task's working memory (written 10-18: "introspection on who I truly want to be ... monitor the
+  - a finished task's working memory (written 10-18: "plan the garden ... monitor the
     temperature") is not injected any more once the person has sent more than STALE_TURNS messages since;
   - an agent request without a topic of its own reads the last answer too (GNN there -> mlresearch);
   - the photos sent a message before reach the delegated agent's brief, and a sub-agent then gets analyze_image.
@@ -24,12 +24,12 @@ def _chat(services, *exchanges):
 
 def test_a_finished_tasks_working_memory_is_not_carried_on(services):
     cid = _chat(services, ("user", "fai un piano"))
-    services.working_memory.set(cid, "## Goal\nintrospection on who I truly want to be")
+    services.working_memory.set(cid, "## Goal\nplan the garden beds for the spring")
     assert services.working_memory.active(cid)                       # in use: carried
     for number in range(STALE_TURNS + 1):
         services.conversations.add_message(cid, "user", f"altro argomento {number}")
     assert services.working_memory.active(cid) == ""                 # the person moved on: not carried
-    assert "introspection" in services.working_memory.get(cid)       # the notepad itself is kept
+    assert "garden" in services.working_memory.get(cid)       # the notepad itself is kept
 
 
 def test_an_agent_request_reads_the_last_answer_for_the_topic(services):

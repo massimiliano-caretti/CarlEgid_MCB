@@ -1,4 +1,5 @@
-"""Live 2026-10-31 and 11-01: delegation loop, delegated searches, uncertain city, his sleep told as hers, her place."""
+"""Live chats (October and November 2026): delegation loop, delegated searches, uncertain city, the user's sleep told as
+the assistant's, the place the user said; invented data of the same shape."""
 
 import time
 from datetime import date, datetime
@@ -18,13 +19,13 @@ REQUEST = "vorrei sapere gli orari dei treni che partono da oxford per heathrow 
 LOCATE = ("Estimated position: Italy (country reliable; city UNCERTAIN: the IP sources indicate different places, "
           "e.g. Rome, Livorno)\nMost likely city: Rome (not confirmed)\nApproximate coordinates: 41.893, 12.483")
 SLEEP = {"name": "user-sleep-pattern-2026-10-18", "type": "user", "updated_at": "2026-10-18T05:18:06+00:00",
-         "description": "User's recent sleep duration and insomnia caused by work stress.",
-         "content": "User slept longer than usual but insufficiently; work forces short sleep."}
-PLAN = {"name": "user-travel-plan-oct-31-updated-project", "type": "project", "updated_at": "2026-10-25T17:44:49+00:00",
-        "created_at": "2026-10-25T17:44:49+00:00", "description": "Itinerario del viaggio del 31 ottobre 2026.",
-        "content": "Volo da London Heathrow a Pisa sabato 31 ottobre 2026; treno Pisa → Bologna; ritorno a casa a Vignola "
-                   "con la sorella. Why: Questo è il piano principale."}
-SISTER = {"name": "user-sister", "type": "user", "created_at": "2026-10-25T13:45:41+00:00", "description": "La sorella",
+         "description": "User's recent sleep duration: short nights because of a noisy street.",
+         "content": "User slept less than usual; the street works start early."}
+PLAN = {"name": "user-travel-plan-oct-17-updated-project", "type": "project", "updated_at": "2026-10-11T17:44:49+00:00",
+        "created_at": "2026-10-11T17:44:49+00:00", "description": "Itinerario del viaggio del 17 ottobre 2026.",
+        "content": "Volo da London Heathrow a Pisa sabato 17 ottobre 2026; treno Pisa → Bologna; ritorno a casa a "
+                   "Vignola con un amico. Why: Questo è il piano principale."}
+FRIEND = {"name": "user-friend", "type": "user", "created_at": "2026-10-11T13:45:41+00:00", "description": "L'amico",
           "content": "Lo andrà a prendere per accompagnarlo a casa a Vignola al rientro in Italia."}
 
 
@@ -55,7 +56,7 @@ def context_of(turn, depth=0):
     return SimpleNamespace(delegation=turn, delegation_depth=depth)
 
 
-# -- 1. delegation loop ----------------------------------------------------------------------------------------------
+# -- 1. delegation loop ------------------------------------------------------------------------------------------------
 
 def test_a_delegation_that_came_back_incomplete_is_not_repeated_and_she_must_answer():
     turn = DelegationTurn(request_text=REQUEST, chat_turn=True)
@@ -146,7 +147,7 @@ def test_the_brief_carries_the_request_verbatim():
 
 # -- 3. uncertain facts ------------------------------------------------------------------------------------------------
 
-ANSWER = "Ciao Alex! Sto bene, grazie. Mi trovo a Roma, Italia. Da quanto tempo ti annoio?"
+ANSWER = "Ciao Alex! Sto bene, grazie. Mi trovo a Roma, Italia. Di cosa parliamo oggi?"
 
 
 def test_the_live_answer_gets_a_rewrite_then_the_country():
@@ -217,10 +218,10 @@ async def test_review_removes_his_sleep_at_the_second_answer():
     assert not retry and "dormito" not in turn.content
 
 
-# -- 4. her body and his -----------------------------------------------------------------------------------------------
+# -- 4. its body and the user's ----------------------------------------------------------------------------------------
 
 def test_his_sleep_is_not_recalled_when_she_is_asked():
-    other = {"name": "user-sister", "type": "user", "description": "sister", "content": "Luisa"}
+    other = {"name": "user-friend", "type": "user", "description": "friend", "content": "Luisa"}
     assert state_memories.for_turn([SLEEP, other], "ciao come va hai dormito?") == [other]
     assert state_memories.for_turn([SLEEP, other], "ciao carlegid come stai ?") == [other]
     assert state_memories.for_turn([SLEEP, other], "ho dormito male, che faccio?") == [SLEEP, other]
@@ -235,13 +236,13 @@ def test_an_old_state_says_so_in_its_label():
     assert "not of today" not in memory_label(PLAN, date(2026, 11, 1))
 
 
-LIVE = "Ciao Alex! Sto bene, grazie. Hai dormito poco e con intrusi pensieri, è vero. Come stai?"
+LIVE = "Ciao Alex! Sto bene, grazie. Hai dormito poco e con il rumore dei lavori, è vero. Come stai?"
 
 
 def test_a_claim_on_his_sleep_gets_a_rewrite_then_goes():
     loop = loop_of(DelegationTurn(), request="ciao come va hai dormito?")
     sentences = owner_state_check.claims(loop, LIVE)
-    assert sentences == ["Hai dormito poco e con intrusi pensieri, è vero."]
+    assert sentences == ["Hai dormito poco e con il rumore dei lavori, è vero."]
     assert owner_state_check.without_claims(LIVE, sentences) == "Ciao Alex! Sto bene, grazie. Come stai?"
 
 
@@ -254,29 +255,29 @@ def test_a_question_a_condition_or_his_words_pass(text, request_, earlier):
     assert owner_state_check.claims(loop_of(DelegationTurn(earlier=earlier), request=request_), text) == []
 
 
-# -- 5. where she is ---------------------------------------------------------------------------------------------------
+# -- 5. where the user is ----------------------------------------------------------------------------------------------
 
 def report(country="Italy"):
     return LocationReport(city="Rome", country=country, sources=["ipwho.is: Rome", "ipinfo.io: Livorno"])
 
 
 def test_the_plan_passed_and_the_country_agrees():
-    assert where_now.told_place([PLAN, SISTER], date(2026, 11, 1), "Italy") == ("Vignola", date(2026, 10, 31))
-    line = where_now.summary(report(), "Vignola", date(2026, 10, 31))
+    assert where_now.told_place([PLAN, FRIEND], date(2026, 10, 18), "Italy") == ("Vignola", date(2026, 10, 17))
+    line = where_now.summary(report(), "Vignola", date(2026, 10, 17))
     assert line.startswith("Vignola, Italy, from what the user said") and "city UNCERTAIN" in line
 
 
 def test_not_before_the_date_not_long_after_and_not_in_another_country():
-    assert where_now.told_place([PLAN, SISTER], date(2026, 10, 30), "Italy") is None
-    assert where_now.told_place([PLAN, SISTER], date(2026, 12, 15), "Italy") is None
-    assert where_now.told_place([PLAN, SISTER], date(2026, 11, 1), "United Kingdom") is None
-    assert where_now.told_place([PLAN], date(2026, 11, 1), "Italy") is None     # no word of Vignola in Italy
+    assert where_now.told_place([PLAN, FRIEND], date(2026, 10, 16), "Italy") is None
+    assert where_now.told_place([PLAN, FRIEND], date(2026, 12, 1), "Italy") is None
+    assert where_now.told_place([PLAN, FRIEND], date(2026, 10, 18), "United Kingdom") is None
+    assert where_now.told_place([PLAN], date(2026, 10, 18), "Italy") is None     # no word of Vignola in Italy
 
 
 def test_for_turn():
-    services = SimpleNamespace(long_term_memory=SimpleNamespace(dated_memories=lambda user: [PLAN, SISTER]))
+    services = SimpleNamespace(long_term_memory=SimpleNamespace(dated_memories=lambda user: [PLAN, FRIEND]))
     request = SimpleNamespace(use_memory=True, freeze_memory=False, user_id=None)
-    now = datetime(2026, 11, 1, 18, 20)
+    now = datetime(2026, 10, 18, 18, 20)
     assert where_now.for_turn(services, request, report(), now).startswith("Vignola, Italy")
     request.freeze_memory = True
     assert where_now.for_turn(services, request, report(), now) == ""

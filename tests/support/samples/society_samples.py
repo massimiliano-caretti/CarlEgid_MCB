@@ -77,10 +77,10 @@ DOMANI = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 BOLOGNA = """<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><title>BolognaInDiretta</title>
+<rss version="2.0"><channel><title>BolognaNotizie</title>
 <item>
   <title>Bologna, lavori in via Rizzoli: strada chiusa fino a lunedì</title>
-  <link>https://www.bolognaindiretta.it/cronaca/2026/10/10/lavori-via-elisa/9001/</link>
+  <link>https://news.example.org/bologna/cronaca/2026/10/10/lavori-via-rizzoli/9001/</link>
   <pubDate>Sat, 10 Oct 2026 13:00:00 +0000</pubDate>
   <description>Il comune annuncia la chiusura per lavori.</description>
 </item>
@@ -92,7 +92,7 @@ STRIKES = """<?xml version="1.0" encoding="UTF-8"?>
 <title>Ministero delle Infrastrutture e dei Trasporti - Elenco Scioperi in Programma</title>
 <item>
   <title>Data inizio: 12/10/2026 - Settore: Trasporto pubblico locale - Rilevanza: Locale - Regione: Emilia-Romagna - Provincia: Bologna</title>
-  <description><![CDATA[modalità: 4 ORE: DALLE 8.30 ALLE 12.30<br/>Data fine: 12/10/2026<br/>Settore: Trasporto pubblico locale<br/>Rilevanza: Locale<br/>Regione: Emilia-Romagna<br/>Provincia: Bologna<br/>Sindacati: USB<br/>Categoria interessata: PERSONALE AUTOLINEE TOSCANE BOLOGNA<br/>Data proclamazione: 20/09/2026]]></description>
+  <description><![CDATA[modalità: 4 ORE: DALLE 8.30 ALLE 12.30<br/>Data fine: 12/10/2026<br/>Settore: Trasporto pubblico locale<br/>Rilevanza: Locale<br/>Regione: Emilia-Romagna<br/>Provincia: Bologna<br/>Sindacati: USB<br/>Categoria interessata: PERSONALE TPER BOLOGNA<br/>Data proclamazione: 20/09/2026]]></description>
   <guid>http://scioperi.mit.gov.it/9001</guid>
 </item>
 <item>
@@ -141,7 +141,7 @@ OPML = """<?xml version="1.0" encoding="UTF-8"?>
   <outline text="ANSA" title="ANSA">
     <outline type="rss" text="ANSA - Top news" xmlUrl="https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml" category="world"/>
   </outline>
-  <outline type="rss" text="Il Tirreno Bologna" xmlUrl="https://www.iltirreno.it/bologna/rss" category="local"/>
+  <outline type="rss" text="Cronaca Bologna" xmlUrl="https://news.example.net/bologna/rss" category="local"/>
   <outline type="rss" text="Duplicate Fatto" xmlUrl="https://www.ilfattoquotidiano.it/feed/"/>
   <outline type="rss" text="Bad" xmlUrl="javascript:alert(1)"/>
 </body></opml>
@@ -151,7 +151,7 @@ FEEDS = {
     "https://www.ilfattoquotidiano.it/feed/": FATTO,
     "https://www.corriere.it/dynamic-feed/rss/section/Esteri.xml": CORRIERE,
     "https://www.editorialedomani.it/rss": DOMANI,
-    "https://www.bolognaindiretta.it/feed/": BOLOGNA,
+    "https://news.example.org/bologna/feed/": BOLOGNA,
     "https://scioperi.mit.gov.it/mit2/public/scioperi/rss": STRIKES,
     "https://www.ilfattoquotidiano.it/2026/10/10/nobel-pace-pillay-sanzioni-usa-corte-penale/1001/": FREE_ARTICLE,
     "https://www.corriere.it/esteri/analisi-riservata.shtml": PAYWALLED_ARTICLE,

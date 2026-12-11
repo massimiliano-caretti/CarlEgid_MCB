@@ -1,5 +1,5 @@
 """A rewrite note carries the withdrawn answer (agent.rewrite_keeps_draft): live 2026-11-18, a non-word note reached
-the model with no answer to rewrite, and it answered the note instead of the person's question about biopsies."""
+the model with no answer to rewrite, and it answered the note instead of the person's question about a defect model."""
 
 import asyncio
 from types import SimpleNamespace
@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from engine.agents.loop import final_rewrites
 from engine.agents.loop.non_words import NOTE
 
-DRAFT = "Stai verificando il modello sulle biopsie: concentrandti sui falsi negativi è la cosa giusta."
+DRAFT = "Stai verificando il modello sui pannelli solari: concentrandti sui falsi negativi è la cosa giusta."
 
 
 def _loop(notes, keeps=None):

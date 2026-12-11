@@ -99,7 +99,7 @@ def test_pyproj_used_when_installed(monkeypatch):
 
 def _square_utm(tmp_path, crs="EPSG:32632"):
     """A 10 km x 10 km square in UTM 32N near Bologna, as GeoJSON with a 2008 "crs" member."""
-    e, n = 620_000.0, 4_850_000.0
+    e, n = 686_000.0, 4_929_000.0
     ring = [[e, n], [e + 10_000, n], [e + 10_000, n + 10_000], [e, n + 10_000], [e, n]]
     path = tmp_path / "square_utm.geojson"
     path.write_text(json.dumps({"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": crs}},
@@ -140,7 +140,7 @@ def test_web_map_of_a_projected_file(services, tmp_path):
     assert result.ok, result.output
     assert "reprojected from UTM zone 32N" in result.output
     page = result.files[0].read_text()
-    assert "10.5" in page or "10.4" in page                                  # longitudes, not metres
+    assert "11.3" in page or "11.4" in page                                  # longitudes, not metres
     assert json.loads(path.read_text())["crs"]["properties"]["name"] == "EPSG:32632"     # the source untouched
 
 

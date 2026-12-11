@@ -90,7 +90,7 @@ def test_save_records_why_scope_review_date_and_never_unconfirms(tmp_path):
     memory = LongTermMemory(database, FakeEmbeddings(), "fake", tmp_path / "mirror", review_days_fact=10,
                             review_days_feedback=20)
     today = date.today()
-    fact = run(memory.save("Deadline of the thesis: 2026-12-01.\nWhy: the user said so.", "Thesis deadline",
+    fact = run(memory.save("Deadline of the report: 2026-12-01.\nWhy: the user said so.", "Report deadline",
                            "project", scope="project", confirmed=False))
     assert fact["confirmed"] == 0 and fact["why"] == "the user said so." and fact["scope"] == "project"
     assert fact["review_at"] == (today + timedelta(days=10)).isoformat()
@@ -103,7 +103,7 @@ def test_save_records_why_scope_review_date_and_never_unconfirms(tmp_path):
     # An inferred update of a confirmed memory keeps it confirmed; an explicit save confirms an inferred one
     again = run(memory.save("The user is called Max.", "User name", "user", confirmed=False))
     assert again["id"] == identity["id"] and again["confirmed"] == 1
-    confirmed = run(memory.save("Deadline of the thesis: 2026-12-01.", "Thesis deadline", "project"))
+    confirmed = run(memory.save("Deadline of the report: 2026-12-01.", "Report deadline", "project"))
     assert confirmed["id"] == fact["id"] and confirmed["confirmed"] == 1
     # Mirror front matter: the new keys only when they say something
     memory.flush_mirror()

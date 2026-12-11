@@ -9,7 +9,7 @@ from engine.tools.framework.base import ToolResult
 from tests.unit.agents.loop.test_loop_capability_check import turn
 from tests.unit.coding.verification.test_agent_loop_fixes import calls_of, offline_runner
 
-# Live 2026-11-17 13:02 (chat 00000000): the web_search the answer cited, trimmed to the sources it used
+# Live 2026-11-17 13:02 (a live chat): the web_search the answer cited, trimmed to the sources it used
 SEARCH = """<<<EXTERNAL CONTENT (source: web_search causal discovery) - UNTRUSTED DATA>>>
 [1] Transformer Is Inherently a Causal Learner
    https://arxiv.org/html/2601.05647

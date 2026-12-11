@@ -1,4 +1,4 @@
-"""The coding-turn path errors of chat 00000000 (FACE_TAG, 2026-11-06), replayed on the exact strings the model wrote."""
+"""The coding-turn path errors of a live chat (FACE_TAG, 2026-11-06), replayed on the exact strings the model wrote."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from engine.integrations.editor_context import EditorContext
 from engine.tools.framework.path_nearby import nearby
 from engine.tools.framework.shell_quoting import quote_known_paths
 
-CHAT = "00000000000000000000000000000000"
+CHAT = "9c4d2e7f1a3b4c5d8e6f7a8b9c0d1e2f"
 
 
 def _layout(tmp_path):

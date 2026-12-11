@@ -88,7 +88,8 @@ def test_one_rewrite_then_the_mark(services):
     tool.run = web_search
     runner, fake = offline_runner(services, [tool])
     call = {"message": {"content": "", "tool_calls": [{"function": {"name": "web_search",
-                                                                    "arguments": {"query": "meteo Oxford"}}}]}, "done": True}
+                                                                    "arguments": {"query": "meteo Oxford"}}}]},
+            "done": True}
     wrong = {"message": {"content": "Stasera pioggia al 70%."}, "done": True}
     events = turn(services, runner, fake, [call, wrong, wrong], message="che tempo fa stasera?")
     notes = [str(m.get("content")) for m in fake.calls[-1] if "holds them" in str(m.get("content") or "")]

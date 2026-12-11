@@ -1,6 +1,6 @@
 """
 A tool call written as its bare arguments (engine/agents/loop/args_only_calls.py, agent.recover_args_only_calls, off
-by default). The real case of 2026-10-16 (qwen3.5:4b, chat 00000000, messages 9197-9198): asked "dimmi hai visto le
+by default). The real case of 2026-10-16 (qwen3.5:4b, a live chat): asked "dimmi hai visto le
 notizie di oggi di qua ?", the final answer was "... Ho attivato una ricerca per te:" and a fenced block with ONLY
 {"query": ..., "kind": "news", "max_results": 20}: no tool name, nothing ran, the person saw raw JSON.
 

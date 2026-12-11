@@ -1,7 +1,7 @@
 """
 Her own grammatical gender in an Italian answer (the owner's fix 4 of 2026-10-16; engine/assistant/style/
-gender_agreement.py, agent.gender_agreement_fix off by default). The real answers (qwen3.5:4b, conversation 00000000,
-seq 9072-9090, agent.assistant_gender feminine): "Sono un po' affaticato", "Non sono perfetto", "mi sono ripensato",
+gender_agreement.py, agent.gender_agreement_fix off by default). The real answers (qwen3.5:4b, a live chat,
+agent.assistant_gender feminine): "Sono un po' affaticato", "Non sono perfetto", "mi sono ripensato",
 "a me stesso".
 
   - FIRST the root cause: the gender line reaches the owner's personal conversation turn with the self on (the prompt

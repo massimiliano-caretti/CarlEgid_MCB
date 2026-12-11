@@ -63,8 +63,8 @@ def test_a_corrected_spelling_is_read_as_the_right_one():
 
 
 def test_acronyms_languages_and_multiword_names():
-    found = _found("Uses VS Code in FTIR work; documents in Italian. The name is Alex. Built by Salvatore Sanfilippo.")
-    assert "vs code" in found and found["vs code"].scores == {} and found["ftir"].scores == {}
+    found = _found("Uses VS Code in GIS work; documents in Italian. The name is Alex. Built by Salvatore Sanfilippo.")
+    assert "vs code" in found and found["vs code"].scores == {} and found["gis"].scores == {}
     assert found["italian"].scores == {}                     # a language: never a place
     assert found["alex"].scores == {"person": rules.W_PERSON}
     assert found["salvatore sanfilippo"].scores == {"person": rules.W_PERSON}

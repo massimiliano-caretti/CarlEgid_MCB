@@ -116,23 +116,23 @@ def _write(tmp_path, *parts):
 
 def _checked(call, result, workspace, group="files"):
     loop = _loop({call["name"]: SimpleNamespace(read_only=False, group=group)})
-    loop._ctx = SimpleNamespace(workspace=workspace, conversation_id="00000000")
+    loop._ctx = SimpleNamespace(workspace=workspace, conversation_id="5e7a90c2")
     rc.read_back(loop, call, result)
     return result
 
 
 def test_a_file_beside_the_chats_folder_is_a_failed_write(tmp_path):
-    real = tmp_path / "CarlEgid_MCB/data/workspace/00000000"
+    real = tmp_path / "CarlEgid_MCB/data/workspace/5e7a90c2"
     real.mkdir(parents=True)
-    stray = _write(tmp_path, "CarlEgid/data/workspace/00000000 ", "video_face_tagger.py")
+    stray = _write(tmp_path, "CarlEgid/data/workspace/5e7a90c2 ", "video_face_tagger.py")
     result = _checked({"name": "write_file", "arguments": {"content": "x"}}, ToolResult("File created", files=[stray]), real)
     assert not result.ok and str(real) in result.output and result.files == []
-    twin = _write(tmp_path, "CarlEgid/data/workspace/00000000", "video_face_tagger.py")
+    twin = _write(tmp_path, "CarlEgid/data/workspace/5e7a90c2", "video_face_tagger.py")
     assert not _checked({"name": "write_file", "arguments": {}}, ToolResult("ok", files=[twin]), real).ok
 
 
 def test_a_file_in_the_chat_or_in_a_project_is_fine(tmp_path):
-    real = tmp_path / "w" / "00000000"
+    real = tmp_path / "w" / "5e7a90c2"
     good = _write(real, "outputs", "a.txt")
     other = _write(tmp_path, "project", "a.py")
     result = _checked({"name": "write_file", "arguments": {}}, ToolResult("ok", files=[good, other]), real)

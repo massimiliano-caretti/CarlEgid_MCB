@@ -1,8 +1,8 @@
 """
 Her use of the person's name (engine/assistant/style/name_use.py, engine/agents/prompts/user_section.py SPARING).
 
-The owner, 2026-11-17: his name in every answer is boring and unnatural, fine now and then or at the start. Live chat
-00000000: seven answers in a row opened "Alex, ...".
+The owner, 2026-11-17: his name in every answer is boring and unnatural, fine now and then or at the start. A live chat:
+seven answers in a row opened "Alex, ...".
 """
 
 from __future__ import annotations

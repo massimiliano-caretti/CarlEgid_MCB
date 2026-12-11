@@ -46,7 +46,7 @@ SITUATIONS = {
                      chat_languages=["it"] * 4, interface_language="it"),
 }
 NAMES = {"carlegid coding": S.Match("folder", "CARLEGID_CODING", "/home/me/PYTHON CODE/CARLEGID_CODING"),
-         "tesi dottorato": S.Match("project", "Tesi dottorato"),
+         "relazione annuale": S.Match("project", "Relazione annuale"),
          "refactoring del parser": S.Match("title", "Refactoring del parser")}
 COMMANDS = frozenset({"rename", "compact", "help", "model", "effort", "settings", "investigate"})
 
@@ -63,7 +63,7 @@ POSITIVES = [
     ("W", "https://example.com/docs", S.TOKEN), ("E", "parse_items", S.TOKEN), ("E", "fetchUserData", S.TOKEN),
     ("E", "/home/me/PYTHON CODE/CARLEGID_CODING", S.TOKEN), ("E", "`config.yaml`", S.TOKEN),
     # a copy of a name of the context
-    ("I", "tesi dottorato", S.NAME), ("I", "Refactoring del parser", S.NAME), ("I", "carlegid coding", S.NAME),
+    ("I", "relazione annuale", S.NAME), ("I", "Refactoring del parser", S.NAME), ("I", "carlegid coding", S.NAME),
     # a chat command without its slash, misspelt or unknown
     ("I", "rename CARLEGID_CODING", S.COMMAND), ("W", "compact", S.COMMAND), ("W", "model qwen3:8b", S.COMMAND),
     ("E", "effort deep", S.COMMAND), ("F", "renmae", S.COMMAND), ("W", "comapct", S.COMMAND),
@@ -175,7 +175,7 @@ def test_names_of_a_fake_project(tmp_path):
     (project / "release_notes.md").write_text("x")
     (tmp_path / "PYTHON CODE" / "CARLEGID_CODING").mkdir()
     added = tmp_path / "data"
-    (added / "Tesi").mkdir(parents=True)
+    (added / "Relazione").mkdir(parents=True)
     folders = C.folders_to_look_in(project, [added])
     memory = SimpleNamespace(list_all=lambda user: [{"name": "CarlEgid coding", "description": "How we code"}])
     services = SimpleNamespace(projects=SimpleNamespace(list=lambda user: [{"name": "carlegid-coding"}]),
@@ -190,7 +190,7 @@ def test_names_of_a_fake_project(tmp_path):
     assert kinds[0] == "folder" and found[0].detail.endswith("CARLEGID_CODING")
     assert {"title", "project", "option", "memory"} <= set(kinds)
     assert [m.kind for m in C.existing_names("release_notes", folders)] == ["file"]
-    assert [m.kind for m in C.existing_names("tesi", folders)] == ["folder"]
+    assert [m.kind for m in C.existing_names("relazione", folders)] == ["folder"]
     assert C.context_names(services, "rename", conversation={"title": "x"}, earlier=[], user_id=None,
                            folders=folders, commands=COMMANDS)[-1].label == "/rename"
 

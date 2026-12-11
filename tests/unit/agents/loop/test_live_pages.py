@@ -1,7 +1,7 @@
 """
 A live fact is read on a page by the harness (engine/agents/loop/live_pages.py, search_guard.py), with fake tools.
-The real cases: the Heathrow turn of 2026-10-31 (15 near-identical searches, 13 without "Heathrow", no page opened) and
-the Pisa-Pontedera turn of 2026-10-28 (typo in the query, a PDF never opened).
+The live cases, replayed with invented places: an airport-train turn of 2026-10-31 (15 near-identical searches, 13
+without the airport, no page opened) and a local-train turn of 2026-10-28 (typo in the query, a PDF never opened).
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ from engine.tools.web import page_reading
 from engine.tools.web.web import FetchWebpageTool, WebSearchTool, saved_page_output
 
 HEATHROW = "trains Oxford to Heathrow Airport 12-13 today with fares"
-ANGLIA = "https://www.GWR.co.uk/train-times/oxford-to-heathrow-airport"
+OPERATOR = "https://www.gwr.com/train-times/oxford-to-heathrow-airport"
 RESULTS = ("[1] Oxford to Heathrow cheap trains\n   https://www.rome2rio.com/s/Oxford/Heathrow\n   Compare routes\n"
-           "[2] Trains from Oxford to Heathrow Airport\n   " + ANGLIA + "\n   Prices from 9.50\n"
+           "[2] Trains from Oxford to Heathrow Airport\n   " + OPERATOR + "\n   Prices from 9.50\n"
            "[3] Oxford Heathrow train\n   https://www.thetrainline.com/train-times/oxford-to-heathrow\n   Cheap\n"
            "[4] National Rail\n   https://www.nationalrail.co.uk/\n   Journey planner")
 PAGE = "<<<EXTERNAL CONTENT (fetch_webpage)\nThe first train departs Oxford at 04:45.\n" + "x" * 300 + "\nfrom £9.50\n"
@@ -34,7 +34,7 @@ def result_list(*items):
 
 def test_route_endpoints_of_the_real_requests():
     assert route_endpoints(HEATHROW) == ["Oxford", "Heathrow Airport"]
-    assert route_endpoints("treni da Pisa ad Pontedera domani mattina") == ["Pisa", "Pontedera"]
+    assert route_endpoints("treni da Pisa a Pontedera domani mattina") == ["Pisa", "Pontedera"]
     assert route_endpoints("voli tra Roma e Milano oggi") == ["Roma", "Milano"]
     assert route_endpoints("come torno a bologna da pisa in treno") == ["pisa", "bologna"]
     assert route_endpoints("what are the opening hours of the museum") == []
@@ -42,7 +42,7 @@ def test_route_endpoints_of_the_real_requests():
 
 
 def test_query_gets_both_endpoints_and_the_typo_is_replaced():
-    assert corrected_query("orari treni Pisa Pontedera", ["Pisa", "Pontedera"]) == (
+    assert corrected_query("orari treni Pisa Pontedra", ["Pisa", "Pontedera"]) == (
         "orari treni Pisa Pontedera", ["Pontedera"])
     fixed, missing = corrected_query("Oxford to Paddington trains", ["Oxford", "Heathrow Airport"])
     assert fixed.endswith("Heathrow Airport") and missing == ["Heathrow Airport"]
@@ -59,7 +59,7 @@ def test_near_identical_queries_are_the_same_and_different_ones_are_not():
 def test_choice_prefers_the_operator_and_leaves_the_aggregators():
     results = [dict(zip(("title", "url", "snippet"), line)) for line in live_pages.RESULT.findall(RESULTS)]
     places, terms = ["Oxford", "Heathrow Airport"], ("oxford", "heathrow", "trains")
-    assert live_pages.choose(results, places, terms, set(), False)[0] == ANGLIA
+    assert live_pages.choose(results, places, terms, set(), False)[0] == OPERATOR
     assert not any("rome2rio" in url or "trainline" in url for url in live_pages.choose(results, places, terms, set(), True))
     junk = [item for item in results if "rome2rio" in item["url"]]
     assert live_pages.choose(junk, places, terms, set(), False) == []                # wait for a better one
@@ -68,13 +68,14 @@ def test_choice_prefers_the_operator_and_leaves_the_aggregators():
 
 def test_have_list_separates_what_was_read_from_what_is_missing():
     state = search_guard.SearchState()
-    state.pages = {ANGLIA + "?x=1": (True, PAGE), "https://www.thetrainline.com/a": (False, "the page answered HTTP 403")}
+    state.pages = {OPERATOR + "?x=1": (True, PAGE),
+                   "https://www.thetrainline.com/a": (False, "the page answered HTTP 403")}
     loop = SimpleNamespace(_search_state=state, echo_request=HEATHROW, _config=SimpleNamespace(coding=False))
     have = live_pages.have_list(loop)
-    assert "GWR.co.uk/train-times/oxford-to-heathrow-airport: 04:45, £9.50" in have and "x=1" not in have
+    assert "gwr.com/train-times/oxford-to-heathrow-airport: 04:45, £9.50" in have and "x=1" not in have
     assert "Could not read: thetrainline.com/a (HTTP 403)" in have
     assert "Not found on any page: times between 12 and 13" in have and "prices" not in have.split("Not found")[1]
-    state.pages[ANGLIA + "?x=1"] = (True, PAGE + "dep 12:14\n")
+    state.pages[OPERATOR + "?x=1"] = (True, PAGE + "dep 12:14\n")
     assert "Not found" not in live_pages.have_list(loop)
 
 
@@ -170,7 +171,7 @@ def heathrow_turn(services, tmp_path, monkeypatch, request=HEATHROW, queries=DRI
 def test_the_heathrow_turn_reads_a_page_and_stops_searching(services, tmp_path, monkeypatch):
     turn = heathrow_turn(services, tmp_path, monkeypatch)
     assert turn.order[:2] == ["search", "fetch"]                                 # read after the first search
-    assert turn.opened[0]["url"] == ANGLIA and all("rome2rio" not in item["url"] for item in turn.opened)
+    assert turn.opened[0]["url"] == OPERATOR and all("rome2rio" not in item["url"] for item in turn.opened)
     assert len(turn.searched) <= 3                                               # at most three reach the network
     assert all("Oxford" in query and "Heathrow" in query for query in turn.searched)
     second_request = str(turn.requests[1])
@@ -197,7 +198,7 @@ def test_search_leaves_the_offered_tools_after_the_first_refusal(services, tmp_p
 
 def test_step_limit_closing_answer_gets_the_list(services, tmp_path, monkeypatch):
     turn = heathrow_turn(services, tmp_path, monkeypatch, max_steps=3)
-    assert any("Verified, read on the page:" in text and "GWR.co.uk" in text for text in turn.closing)
+    assert any("Verified, read on the page:" in text and "gwr.com" in text for text in turn.closing)
     assert any(e.get("content") == "Closing answer." or "Closing answer." in str(e) for e in turn.events)
 
 

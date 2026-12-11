@@ -118,10 +118,10 @@ def test_a_fact_about_the_user_said_only_in_the_reply_is_never_saved():
     invented = {"type": "user", "content": "Ricorda che l'utente ha richiesto un tutorial di chitarra prima e che in "
                                            "passato ho generato musica per lui."}
     assert self_statement(invented, "hai mai cantato una canzone ?", reply) == "said only by the assistant, never by the user"
-    said = {"type": "user", "content": "L'utente tornerà a lavorare al CNR dopo il dottorato."}
-    assert self_statement(said, "appena finito il dottorato dovro tornare a lavorare al CNR",
-                          "Dopo il dottorato tornerai al CNR.") == ""
-    other_language = {"type": "user", "content": "The user will fly from Heathrow to Pisa on Saturday 31 October."}
+    said = {"type": "user", "content": "L'utente tornerà a lavorare all'ATM dopo il master."}
+    assert self_statement(said, "appena finito il master dovro tornare a lavorare all'ATM",
+                          "Dopo il master tornerai all'ATM.") == ""
+    other_language = {"type": "user", "content": "The user will fly from Heathrow to Pisa on Saturday 17 October."}
     assert self_statement(other_language, "partiremo da heathrow per pisa sabato", "Ok, sabato voli da Heathrow.") == ""
 
 

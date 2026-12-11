@@ -1,5 +1,5 @@
 """An answer to the exchange before (stale_topic.py) and the exchange before itself (harness_show.previous_exchange):
-the live cases of chat 00000000, 2026-11-06 15:24 and 15:27 (qwen3.5:9b)."""
+the live cases of a chat, 2026-11-06 15:24 and 15:27 (qwen3.5:9b)."""
 
 from __future__ import annotations
 

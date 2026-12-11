@@ -42,13 +42,13 @@ def _nodes(answer):
 
 
 def test_kinds_are_decided_over_every_memory_and_concepts_come_from_shared_name_words(database):
-    _add(database, "a", "The user's sister Giulia lives in Oxford.", name="user-sister-giulia")
-    _add(database, "b", "Oxford is rainy; Giulia likes jazz.", name="user-jazz-evenings")
+    _add(database, "a", "The user's sister Giulia lives in Bristol.", name="user-sister-giulia")
+    _add(database, "b", "Bristol is rainy; Giulia likes jazz.", name="user-jazz-evenings")
     _add(database, "c", "Goes to jazz concerts with Marco on 31 October.", name="user-jazz-concerts")
     _add(database, "d", "Uses Linux at home.", name="user-linux")
     nodes = _nodes(asyncio.run(memory_index.memory_map(database, ME)))
     assert nodes["person:giulia"]["role"] == "sister" and set(nodes["person:giulia"]["memory_ids"]) == {"a", "b"}
-    assert nodes["place:oxford"]["count"] == 2           # "Oxford is" starts a sentence: known as a place
+    assert nodes["place:bristol"]["count"] == 2             # "Bristol is" starts a sentence: known as a place
     assert nodes["concept:jazz"]["count"] == 2              # the name word shared by b and c ("likes jazz" in b too)
     assert nodes["concept:linux"]["kind"] == "concept" and nodes["person:marco"]["count"] == 1
     assert nodes["event:day:2026-10-31"]["word"] == "concert"

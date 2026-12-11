@@ -265,7 +265,7 @@ async () => {
   }
   out.theme = [appState.get("preferences").theme, document.documentElement.getAttribute("data-theme")];
   [...menu.querySelectorAll("[role='menuitem']")].find((n) => n.textContent.startsWith("Sign in")).click();
-  area.replaceChildren(userRow({ display_name: "Alex", username: "max", gender: "masculine" }, actions));
+  area.replaceChildren(userRow({ display_name: "Alex", username: "alex", gender: "masculine" }, actions));
   const user = document.getElementById("user-menu-button");
   out.user = [user.querySelector(".avatar").textContent, user.querySelector("small").textContent];
   user.click();
@@ -428,7 +428,7 @@ def test_user_menu(shell):
     assert user["guestItems"] == ["Settings", "Keyboard shortcuts", "Appearance", "Sign in or create an account"]
     assert user["selects"] == ["Language", "Theme"]
     assert user["theme"] == ["dark", "dark"]
-    assert user["user"] == ["M", "@max"]
+    assert user["user"] == ["A", "@alex"]
     assert user["userItems"] == ["Settings", "Keyboard shortcuts", "Appearance", "Profile", "Sign out"]
     assert user["done"] == ["signin", "signout", "profile"]
 

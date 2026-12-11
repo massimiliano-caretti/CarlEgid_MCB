@@ -1,4 +1,4 @@
-"""The live chat 00000000 (2026-11-08, a PDF newspaper of Rome): what it showed and what now holds."""
+"""A live chat (2026-11-08, a PDF newspaper of Rome): what it showed and what now holds."""
 
 import re
 

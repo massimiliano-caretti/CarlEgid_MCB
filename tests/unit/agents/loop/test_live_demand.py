@@ -1,5 +1,5 @@
 """
-Live data with no tool run (live_data_check.demand, final_rewrites._live_demand; chat 00000000, #10443 and #10445): the
+Live data with no tool run (live_data_check.demand, final_rewrites._live_demand; a live chat): the
 harness asks once for the call, and an answer that still invents is replaced by the error, never asked again.
 """
 

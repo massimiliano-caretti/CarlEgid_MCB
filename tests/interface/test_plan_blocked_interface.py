@@ -2,7 +2,7 @@
 "Plan first is on" in the web interface (interface/js/components/plan_blocked.js): a tool_result the chat's plan mode
 refused (blocked "plan_mode") puts one card in the answer; "Turn off and go on" switches the mode, stops the plan
 turn and sends the request again; "Stay" only closes the card; outside plan mode nothing is shown. Live case
-2026-11-17 (chat 00000000): every change refused, nothing on screen said why.
+2026-11-17 (a live chat): every change refused, nothing on screen said why.
 """
 
 from __future__ import annotations

@@ -100,7 +100,7 @@ def _note_of(seen, start):
 def test_through_the_chat_named_context_and_unrelated_turns(services, tmp_path, monkeypatch):
     runner, fake, seen = _chat_setup(services, tmp_path, monkeypatch)
     chat = services.conversations.create_conversation(model=MODEL)
-    _turn(runner, fake, chat, "Sto costruendo un segmentatore di tumori su spettri FTIR di biopsie")
+    _turn(runner, fake, chat, "Sto costruendo un classificatore di polimeri su spettri FTIR di campioni di plastica")
     start = len(seen)
     _turn(runner, fake, chat, "allora chiedi all'agente bioinformatico cosa ne pensa")
     named = _requests(seen, start)[0]
@@ -232,7 +232,7 @@ def test_announced_work_in_a_turn_with_offers_gets_one_note(services, tmp_path, 
     chat = services.conversations.create_conversation(model=MODEL)
     start = len(seen)
     announce = {"message": {"content": "Procedo a calcolare le bande degli spettri FTIR!"}, "done": True}
-    _turn(runner, fake, chat, "analizza gli spettri FTIR delle biopsie", scripts=[announce, announce])
+    _turn(runner, fake, chat, "analizza gli spettri FTIR dei campioni di plastica", scripts=[announce, announce])
     requests = _requests(seen, start)
     assert len(requests) == 2 and len(_work_notes(seen, start)) == 1
     assert "chemistry" in _work_notes(seen, start)[0] and "delegate_task" in _work_notes(seen, start)[0]

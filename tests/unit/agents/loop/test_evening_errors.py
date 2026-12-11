@@ -1,4 +1,4 @@
-"""The errors of chat 00000000, 2026-11-06 18:45-19:10 UTC: a promise for "domani" never scheduled."""
+"""The errors of a live chat, 2026-11-06 18:45-19:10 UTC: a promise for "domani" never scheduled."""
 
 from __future__ import annotations
 

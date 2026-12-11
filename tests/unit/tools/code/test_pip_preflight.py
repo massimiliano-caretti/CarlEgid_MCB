@@ -2,7 +2,7 @@
 run_shell's check before its dialog (engine/tools/code/install_check.py shell_preflight, shell_outcome.pip_requirements):
 a line that only pip-installs requirement names is answered at once, never run.
 
-The real case of 2026-11-17 (chat 00000000, FACE_TAG, trace 20261117-062158 / -080931): `pip install flask flask-cors
+The real case of 2026-11-17 (a live chat, FACE_TAG, trace 20261117-062158 / -080931): `pip install flask flask-cors
 ultralytics opencv-python-headless torch 2>&1 | tail -30` lost 417 s and `pip install ultralytics opencv-python-headless
 torch --quiet` 446 s in run_shell; the same install_package call then took 138 s.
 """

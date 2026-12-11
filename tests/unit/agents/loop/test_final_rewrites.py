@@ -1,5 +1,5 @@
 """
-engine/agents/loop/final_rewrites.py, the owner's chat 00000000 of 2026-10-23 replayed with a scripted model:
+engine/agents/loop/final_rewrites.py, a live chat of 2026-10-23 replayed with a scripted model:
 
   - "la mia CPU sta quasi al limite dei 100°C" (no reading) -> withdrawn + one note; the second answer "la CPU è a
     62°C ... al 45%" (no possessive, still no reading) -> those sentences removed: ONE answer is saved, with no
@@ -108,12 +108,12 @@ def test_a_side_panel_announced_but_not_shown_is_asked_for(services):
     services.settings.agent.deliver_announced = True
     runner, fake = offline_runner(services, [services.tools.get("show_to_user")])
     faked = {"message": {"content": "Ecco un riquadro laterale con Google Maps.\n\n"
-                                    "![Red Bull](https://www.google.com/maps/embed?pb=!4v1729436046123)"}, "done": True}
-    plain = {"message": {"content": "Il pub è in 11 High St."}, "done": True}
+                                    "![Old Mill](https://www.google.com/maps/embed?pb=!4v1729436046123)"}, "done": True}
+    plain = {"message": {"content": "Il pub è in 1 High Street."}, "done": True}
     events = turn(services, runner, fake, [faked, plain], message="apri qui a fianco la mappa del pub")
     notes = [str(m.get("content")) for m in fake.calls[-1] if str(m.get("content") or "").startswith("[System note]")]
     assert notes and "show_to_user" in notes[-1] and "google.com/maps/search" in notes[-1]
-    assert _saved(services, events) == ["Il pub è in 11 High St."]
+    assert _saved(services, events) == ["Il pub è in 1 High Street."]
 
 
 INVENTED_TERMS = {"message": {"content": "Ecco l'idea:\n- **`JEV` (Jump Execution Variable)**: un meccanismo interno.\n"

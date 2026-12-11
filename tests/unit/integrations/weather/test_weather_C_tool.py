@@ -139,12 +139,12 @@ def test_ambiguous_name_first_match_with_country_and_alternatives(weather_servic
     calls = fake_fetch(monkeypatch, events)
     result = run({"place": "Oxford"}, context_for(weather_services, events=events))
     assert result.ok, result.output
-    assert result.output.startswith("Weather for Oxford, England, United Kingdom (lat 52.2000, lon 0.1167, 12 m)")
-    assert "Oxford (Massachusetts, United States)" in result.output and "Ontario" in result.output
+    assert result.output.startswith("Weather for Oxford, England, United Kingdom (lat 51.7522, lon -1.2560, 72 m)")
+    assert "Oxford (Mississippi, United States)" in result.output and "Nova Scotia" in result.output
     assert "found by the Open-Meteo geocoder" in result.output
     assert "open-meteo.com" in result.output and "CC BY 4.0" in result.output
     assert "geocoding-api.open-meteo.com/v1/search?name=Oxford" in calls[0][0]
-    assert "latitude=52.2000&longitude=0.1167" in calls[1][0] and "past_days=0" in calls[1][0]
+    assert "latitude=51.7522&longitude=-1.2560" in calls[1][0] and "past_days=0" in calls[1][0]
     assert any("geocoding" in s for s in calls[0][1])                       # declared before each contact
     assert any("Open-Meteo (weather" in s for s in calls[1][1])
     assert not [e for e in events if e.type == "permission_request"]
@@ -153,7 +153,7 @@ def test_ambiguous_name_first_match_with_country_and_alternatives(weather_servic
 def test_country_hint_chooses_the_match(weather_services, monkeypatch):
     calls = fake_fetch(monkeypatch)
     result = run({"place": "Oxford, USA"}, context_for(weather_services))
-    assert result.ok and "Oxford, Massachusetts, United States" in result.output
+    assert result.ok and "Oxford, Mississippi, United States" in result.output
     assert "name=Oxford&" in calls[0][0]                                 # the hint is not sent to the geocoder
 
 
@@ -169,8 +169,8 @@ def test_unknown_place(weather_services, monkeypatch):
 
 
 def test_offline_geonames_file_used_first(weather_services, monkeypatch, tmp_path):
-    row = ["3174530", "Bologna", "Bologna", "Bologna,Lucques", "43.84369", "10.50447", "P", "PPLA2", "IT", "", "16", "LU",
-           "", "", "89046", "", "19", "Europe/Rome", "2024-01-01"]
+    row = ["3181928", "Bologna", "Bologna", "Bolonia,Bologne", "44.49381", "11.33875", "P", "PPLA", "IT", "", "05",
+           "BO", "", "", "366133", "", "54", "Europe/Rome", "2024-01-01"]
     names = tmp_path / "cities.txt"
     names.write_text("\t".join(row) + "\n", encoding="utf-8")
     monkeypatch.setattr(weather_services.settings.geography, "geonames_file", str(names))
@@ -193,7 +193,7 @@ class FakeLocation:
 
 
 def _report():
-    return SimpleNamespace(latitude=52.2053, longitude=0.1218, city="Oxford", country="United Kingdom")
+    return SimpleNamespace(latitude=51.7520, longitude=-1.2577, city="Oxford", country="United Kingdom")
 
 
 def test_here_uses_the_location_service(weather_services, monkeypatch):
@@ -201,8 +201,8 @@ def test_here_uses_the_location_service(weather_services, monkeypatch):
     calls = fake_fetch(monkeypatch)
     result = run({"place": "qui", "chart": False}, context_for(weather_services))
     assert result.ok and weather_services.location.asked == 1
-    assert "Oxford, United Kingdom (lat 52.2053" in result.output and "public IP" in result.output
-    assert len(calls) == 1 and "latitude=52.2053" in calls[0][0]
+    assert "Oxford, United Kingdom (lat 51.7520" in result.output and "public IP" in result.output
+    assert len(calls) == 1 and "latitude=51.7520" in calls[0][0]
 
 
 def test_here_with_lookup_off_asks_for_the_place(weather_services, monkeypatch):
@@ -214,8 +214,8 @@ def test_here_with_lookup_off_asks_for_the_place(weather_services, monkeypatch):
 
 
 def test_here_home_place_first(weather_services, monkeypatch):
-    monkeypatch.setattr(weather_services.settings.astronomy, "latitude", 43.84)
-    monkeypatch.setattr(weather_services.settings.astronomy, "longitude", 10.5)
+    monkeypatch.setattr(weather_services.settings.astronomy, "latitude", 44.49)
+    monkeypatch.setattr(weather_services.settings.astronomy, "longitude", 11.34)
     weather_services.location = FakeLocation(_report())
     fake_fetch(monkeypatch)
     result = run({"place": "here"}, context_for(weather_services))
@@ -280,7 +280,7 @@ def test_only_table_variables_cannot_be_drawn(weather_services, monkeypatch):
 
 def test_network_failure_message(weather_services, monkeypatch):
     fake_fetch(monkeypatch, fail=True)
-    result = run({"latitude": 52.2, "longitude": 0.12}, context_for(weather_services))
+    result = run({"latitude": 51.75, "longitude": -1.26}, context_for(weather_services))
     assert not result.ok and "Open-Meteo not reached" in result.output
     assert "do not estimate the weather from memory" in result.output
 

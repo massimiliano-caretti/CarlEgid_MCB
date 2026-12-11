@@ -247,7 +247,7 @@ def test_a_chat_turn_sees_its_limit_and_is_told_once_to_stop_searching():
 def test_at_the_limit_a_chat_turn_answers_and_a_coding_turn_reports_without_tools():
     loop, asked = chat_loop()
     assert asyncio.run(loop._closing_answer()) == "I treni partono alle 12:30." and asked == [False]
-    loop._config.coding = True                 # live 2026-11-06 (00000000): never the bare notice, the honest report
+    loop._config.coding = True                 # live 2026-11-06: never the bare notice, the honest report
     requests = []
 
     async def side_query(request, tokens=600, with_tools=True):

@@ -15,8 +15,8 @@ def test_the_prompt_gets_the_weekday_and_the_next_days():
 
 
 def test_a_weekday_that_contradicts_its_date_moves_the_date():
-    fixed, changes = fix_weekdays("User will leave Oxford on Saturday (October 25, 2026).", TODAY)
-    assert fixed == "User will leave Oxford on Saturday (October 31, 2026)." and len(changes) == 1
+    fixed, changes = fix_weekdays("User will visit Modena on Saturday (October 25, 2026).", TODAY)
+    assert fixed == "User will visit Modena on Saturday (October 31, 2026)." and len(changes) == 1
     assert fix_weekdays("Partirà sabato 25 ottobre 2026", TODAY)[0] == "Partirà sabato 31 ottobre 2026"
 
 

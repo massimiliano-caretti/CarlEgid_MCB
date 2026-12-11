@@ -15,9 +15,9 @@ from engine.memory.name_corrections import corrected, corrections_in, with_corre
 from engine.memory.turn_recall import dated_query, memories_on, recall
 
 FRIDAY = date(2026, 10, 30)
-TRIP = {"id": "a", "type": "project", "confirmed": 0, "description": "User's travel itinerary.",
+TRIP = {"id": "a", "type": "project", "confirmed": 0, "description": "User's concert plan.",
         "created_at": "2026-10-25", "updated_at": "2026-10-25",
-        "content": "User will leave Oxford on October 31, 2026, fly to Pisa. Why: it is the plan."}
+        "content": "User will attend a concert in Modena on October 31, 2026. Why: it is the plan."}
 
 
 @pytest.mark.parametrize("text,language,expected", [
@@ -75,7 +75,7 @@ def test_not_dates():
 
 
 def test_domani_finds_31_ottobre_whatever_the_similarity():
-    other = {"id": "b", "type": "user", "content": "Dottorato fino al 31 ottobre 2027", "description": "phd",
+    other = {"id": "b", "type": "user", "content": "Affitto fino al 31 ottobre 2027", "description": "lease",
              "created_at": "2026-10-20", "updated_at": "2026-10-20", "confirmed": 1}
     assert memories_on([TRIP, other], [date(2026, 10, 31)]) == [TRIP]
     seen = []
@@ -111,7 +111,7 @@ def test_recall_off_is_the_plain_search():
 def test_upcoming_line():
     items = upcoming.memory_items([TRIP], FRIDAY)
     line = upcoming.upcoming_line([], items, FRIDAY)
-    assert line.startswith("- Upcoming (next 7 days): Sat 31 Oct (tomorrow): User will leave Oxford")
+    assert line.startswith("- Upcoming (next 7 days): Sat 31 Oct (tomorrow): User will attend a concert")
     assert "(unconfirmed)" in line and "Why" not in line and "the plan" not in line
     assert upcoming.upcoming_line([], [], FRIDAY) == ""
     assert upcoming.memory_items([TRIP], date(2026, 11, 1)) == []           # past
@@ -126,9 +126,9 @@ def test_a_record_of_the_day_it_was_written_is_no_plan():
 
 def test_one_trip_in_two_languages_is_one_item():
     day = date(2026, 10, 31)
-    line = upcoming.upcoming_line([], [(day, "Volo da Heathrow a Pisa, poi Bologna"), (day, "Fly to Pisa, then Bologna"),
+    line = upcoming.upcoming_line([], [(day, "Treno per Pisa, poi Bologna"), (day, "Train to Pisa, then Bologna"),
                                        (day, "Dentista alle 15")], FRIDAY)
-    assert "Fly" not in line and "Dentista" in line
+    assert "Train" not in line and "Dentista" in line
 
 
 def test_upcoming_is_bounded_and_the_calendar_comes_first():
@@ -178,7 +178,7 @@ def test_junk_refused(item, reason):
 
 
 @pytest.mark.parametrize("item", [
-    {"name": "user-student-id-102938", "content": "102938", "description": "PhD student ID"},
+    {"name": "user-library-card-102938", "content": "102938", "description": "Library card number"},
     {"name": "user-location", "content": "Oxford, UK", "description": "place"},
     {"name": "viaggio", "content": "Volo per Pisa", "description": "il volo"},
 ])
@@ -206,7 +206,7 @@ def test_junk_never_reaches_the_store():
                                '"content": "Volo per Pisa"}]}'}
 
     extractor = memory_extractor.MemoryExtractor(Client(), "m", Long())
-    result = asyncio.run(extractor.consolidate("c", "partiamo il 31 ottobre per Pisa", "bene"))
+    result = asyncio.run(extractor.consolidate("c", "il 31 ottobre prendo il volo per Pisa", "bene"))
     assert saved == ["volo-pisa"] and len(result) == 1
 
 
@@ -243,17 +243,17 @@ def test_from_now_on_stays_explicit():
 
 
 def test_a_confirmed_correction_wins():
-    sister = {"confirmed": 1, "content": "La sorella si chiama Luisa (non Luisa); vive a casa sua."}
-    trip = {"content": "ritorno a Vignola con la sorella Luisa", "description": "viaggio"}
-    names = corrections_in([sister, trip])
-    assert names == {"Luisa": "Luisa"}
-    assert with_corrected_names([trip], names)[0]["content"].endswith("sorella Luisa")
-    assert trip["content"].endswith("Luisa")                              # the stored memory is left alone
-    assert corrected(sister["content"], names) == sister["content"]         # the correction itself reads as written
+    colleague = {"confirmed": 1, "content": "La collega si chiama Luisa (non Lüisa); lavora da casa."}
+    trip = {"content": "ritorno a Vignola con la collega Lüisa", "description": "viaggio"}
+    names = corrections_in([colleague, trip])
+    assert names == {"Lüisa": "Luisa"}
+    assert with_corrected_names([trip], names)[0]["content"].endswith("collega Luisa")
+    assert trip["content"].endswith("Lüisa")                              # the stored memory is left alone
+    assert corrected(colleague["content"], names) == colleague["content"]   # the correction itself reads as written
 
 
 @pytest.mark.parametrize("memory", [
-    {"confirmed": 0, "content": "Luisa (non Luisa)"},                   # not confirmed
+    {"confirmed": 0, "content": "Luisa (non Lüisa)"},                   # not confirmed
     {"confirmed": 1, "content": "climatizzatore portatile (non un computer)"},
     {"confirmed": 1, "content": "parla con Marta (non Maria)"},             # another name
     {"confirmed": 1, "content": "Claudio (non Claudia)"},                   # another ending

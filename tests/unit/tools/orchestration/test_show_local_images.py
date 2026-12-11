@@ -1,5 +1,5 @@
 """
-show_to_user with LOCAL files (engine/tools/orchestration/presentation.py). The real case of 2026-10-18 (chat 00000000...,
+show_to_user with LOCAL files (engine/tools/orchestration/presentation.py). The real case of 2026-10-18 (a live chat,
 05:28 UTC): a card got image="/home/.../PYTHON%20CODE/.../outputs/image_00019_.png"; the tool copied the string as it
 was, the panel (preview_renderer.js absolute()) accepts only /api/... or http(s), so the card showed no image while the
 tool answered "Shown to the user" and the model believed the owner had seen it.

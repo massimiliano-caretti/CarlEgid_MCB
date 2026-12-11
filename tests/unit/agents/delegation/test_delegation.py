@@ -448,13 +448,13 @@ def test_specialist_gets_the_brief_and_off_is_byte_identical(services, tmp_path,
     from engine.agents.specialists.specialist_runner import run_specialist_outcome
 
     project, runner, fake, seen = setup(services, tmp_path, monkeypatch)
-    turn = _turn_state(request_text="Trova i prezzi dei biglietti per Bologna Comics")
+    turn = _turn_state(request_text="Trova i prezzi dei biglietti per Salone del Libro")
     fake.scripts = [{"message": {"content": "Prices: 20 EUR."}, "done": True}]
     start = len(seen)
     outcome = asyncio.run(run_specialist_outcome("researcher", "find ticket prices", _context(services, project, turn)))
     first = seen[start]["messages"][1]["content"]
     assert first.startswith("find ticket prices\n\n## Context from the main agent")
-    assert '"""\nTrova i prezzi dei biglietti per Bologna Comics\n"""' in first
+    assert '"""\nTrova i prezzi dei biglietti per Salone del Libro\n"""' in first
     assert outcome.status == "finished" and outcome.report == "Prices: 20 EUR." and outcome.run_id == "researcher-1"
 
     services.settings.agent.delegation_brief = False

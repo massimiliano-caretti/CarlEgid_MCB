@@ -1,6 +1,6 @@
 """
 A turn that made a file always ends with a short answer (engine/agents/loop/file_answer.py, agent.files_answer on by
-default). The real case of 2026-10-16 (chat 00000000..., messages 8935-8936): generate_music made the file, the chat
+default). The real case of 2026-10-16 (a live chat): generate_music made the file, the chat
 model had been unloaded by ComfyUI and had to re-read the whole prompt mostly on the CPU; after 6 minutes the owner
 pressed stop and the turn ended with no answer at all after the tool result.
 
@@ -120,7 +120,7 @@ def test_an_answer_after_the_file_is_unchanged(services, tmp_path, setting):
     assert _assistant_texts(messages) == ["Ecco il brano."]
 
 
-# --- 2026-11-17 (chat 00000000, messages 13715 / 13720): two EMPTY answers in plan mode ------------------------
+# --- 2026-11-17 (a live chat): two EMPTY answers in plan mode ---------------------------------------------------
 
 class FakeEditTool(Tool):
     name = "fake_edit"

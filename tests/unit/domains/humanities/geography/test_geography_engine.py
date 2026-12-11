@@ -54,12 +54,12 @@ def test_utm_reference_values_and_round_trips():
     centre = to_utm(0, 3)
     assert centre["easting"] == pytest.approx(500000, abs=1e-6) and centre["northing"] == pytest.approx(0, abs=1e-6)
     assert centre["scale"] == pytest.approx(0.9996) and centre["convergence_deg"] == 0
-    for lat, lon in ((43.8430, 10.5027), (-33.8568, 151.2153), (64.1466, -21.9426), (-54.8, -68.3), (0.5, 179.9)):
+    for lat, lon in ((44.4949, 11.3426), (-33.8568, 151.2153), (64.1466, -21.9426), (-54.8, -68.3), (0.5, 179.9)):
         utm = to_utm(lat, lon)
         back = from_utm(utm["zone"], utm["easting"], utm["northing"], utm["hemisphere"])
         assert back[0] == pytest.approx(lat, abs=1e-8) and back[1] == pytest.approx(lon, abs=1e-8)
         assert from_utm(utm["zone"], utm["easting"], utm["northing"], utm["band"])[0] == pytest.approx(lat, abs=1e-8)
-    assert utm_zone(60, 5) == 32 and utm_zone(78, 15) == 33 and utm_zone(78, 8) == 31 and utm_zone(43.8, 10.5) == 32
+    assert utm_zone(60, 5) == 32 and utm_zone(78, 15) == 33 and utm_zone(78, 8) == 31 and utm_zone(44.5, 11.3) == 32
     with pytest.raises(GeographyError):
         to_utm(85, 0)
 
@@ -71,11 +71,11 @@ def test_mgrs_both_ways():
     point = from_mgrs("31U DQ 48251 11932")
     assert (point["easting"], point["northing"]) == (448251, 5411932)
     assert point["lat"] == pytest.approx(48.85819, abs=1e-4) and point["lon"] == pytest.approx(2.29449, abs=1e-4)
-    for lat, lon in ((43.8430, 10.5027), (-33.8568, 151.2153), (-0.5, 36.8), (70.0, 25.0)):
+    for lat, lon in ((44.4949, 11.3426), (-33.8568, 151.2153), (-0.5, 36.8), (70.0, 25.0)):
         back = from_mgrs(to_mgrs(lat, lon))
         assert back["lat"] == pytest.approx(lat, abs=2e-5) and back["lon"] == pytest.approx(lon, abs=2e-5)
-    assert to_mgrs(43.843, 10.5027, 1000) == to_mgrs(43.843, 10.5027)[:6] + " " + to_mgrs(43.843, 10.5027)[7:9] + \
-        " " + to_mgrs(43.843, 10.5027)[13:15]
+    assert to_mgrs(44.4949, 11.3426, 1000) == to_mgrs(44.4949, 11.3426)[:6] + " " + to_mgrs(44.4949, 11.3426)[7:9] + \
+        " " + to_mgrs(44.4949, 11.3426)[13:15]
     assert from_mgrs("32TPP1234")["precision_m"] == 1000
     with pytest.raises(GeographyError):
         from_mgrs("hello")
@@ -125,14 +125,14 @@ def test_polygon_area_on_the_ellipsoid():
     assert polygon_area_m2(cell(0, 0, 1, 1)) / 1e6 == pytest.approx(_cell_area_km2(0, 1, 1), rel=1e-6)
     assert polygon_area_m2(cell(10, 43, 12, 44)) / 1e6 == pytest.approx(_cell_area_km2(43, 44, 2), rel=1e-6)
     # four corners only: the top / bottom edges are great circles, not parallels (a slightly different area)
-    emilia-romagna = [(10, 43), (12, 43), (12, 44), (10, 44)]
+    corners = [(10, 43), (12, 43), (12, 44), (10, 44)]
     graticule = polygon_area_m2(cell(10, 43, 12, 44))
-    assert polygon_area_m2(emilia-romagna) != graticule and polygon_area_m2(emilia-romagna) == pytest.approx(graticule, rel=1e-3)
+    assert polygon_area_m2(corners) != graticule and polygon_area_m2(corners) == pytest.approx(graticule, rel=1e-3)
     # the octant of the sphere (equator, two meridians): exactly an eighth of the authalic sphere
     from engine.domains.humanities.geography.coords import AUTHALIC_RADIUS_M
     assert polygon_area_m2([(0, 0), (90, 0), (0, 90)]) == pytest.approx(
         4 * math.pi * AUTHALIC_RADIUS_M ** 2 / 8, rel=1e-12)
-    assert polygon_area_m2(list(reversed(emilia-romagna))) == polygon_area_m2(emilia-romagna)
+    assert polygon_area_m2(list(reversed(corners))) == polygon_area_m2(corners)
     assert polygon_area_m2([(0, 0), (1, 1)]) == 0
 
 
@@ -407,8 +407,8 @@ def test_morans_i_hand_computed_and_signs():
 
 
 GEONAMES_ROWS = [
-    ["3174530", "Bologna", "Bologna", "Luca,Lucques", "43.84369", "10.50447", "P", "PPLA2", "IT", "", "16", "LU", "", "",
-     "89046", "", "19", "Europe/Rome", "2024-01-01"],
+    ["3181928", "Bologna", "Bologna", "Bolonia,Bologne", "44.49381", "11.33875", "P", "PPLA", "IT", "", "05", "BO", "",
+     "", "366133", "", "54", "Europe/Rome", "2024-01-01"],
     ["3169070", "Roma", "Roma", "Rome,Rom,Rzym", "41.89193", "12.51133", "P", "PPLC", "IT", "", "07", "RM", "", "",
      "2318895", "", "20", "Europe/Rome", "2024-01-01"],
     ["2643743", "London", "London", "Londra,Londres", "51.50853", "-0.12574", "P", "PPLC", "GB", "", "ENG", "", "",
@@ -426,8 +426,8 @@ def test_geonames_search_and_nearest(tmp_path):
     assert places.geonames_search(dump, "rome")[0]["name"] == "Roma"                    # alternate name
     assert places.geonames_search(dump, "CITTA DI CASTELLO")[0]["admin2"] == "PG"     # accent-insensitive
     assert places.geonames_search(dump, "Lond", "IT") == []
-    assert places.geonames_search(dump, "bologna")[0]["latitude"] == 43.84369
-    nearest = places.geonames_nearest(dump, 43.85, 10.5, limit=2)
+    assert places.geonames_search(dump, "bologna")[0]["latitude"] == 44.49381
+    nearest = places.geonames_nearest(dump, 44.5, 11.34, limit=2)
     assert nearest[0]["name"] == "Bologna" and nearest[0]["distance_km"] < 1 and len(nearest) == 2
     packed = tmp_path / "cities15000.zip"
     with zipfile.ZipFile(packed, "w") as archive:
@@ -441,11 +441,11 @@ def test_nominatim_and_world_bank_parsing():
     from engine.domains.humanities.geography import places
 
     assert "countrycodes=it" in places.nominatim_search_url("Bologna", "IT")
-    assert "reverse?lat=43.843000&lon=10.504000" in places.nominatim_reverse_url(43.843, 10.504)
-    rows = places.parse_nominatim([{"display_name": "Bologna, Emilia-Romagna, Italia", "lat": "43.8430", "lon": "10.5040",
-                                    "category": "boundary", "type": "administrative", "osm_type": "relation",
-                                    "osm_id": 42}])
-    assert rows[0]["latitude"] == 43.843 and rows[0]["osm"] == "relation/42"
+    assert "reverse?lat=44.494000&lon=11.343000" in places.nominatim_reverse_url(44.494, 11.343)
+    rows = places.parse_nominatim([{"display_name": "Bologna, Emilia-Romagna, Italia", "lat": "44.4940",
+                                    "lon": "11.3430", "category": "boundary", "type": "administrative",
+                                    "osm_type": "relation", "osm_id": 42}])
+    assert rows[0]["latitude"] == 44.494 and rows[0]["osm"] == "relation/42"
     assert places.parse_nominatim({"error": "Unable to geocode"}) == []
     url = places.world_bank_url("ita, fra", "SP.POP.TOTL", 2020, 2022)
     assert "/country/ITA;FRA/indicator/SP.POP.TOTL" in url and "date=2020%3A2022" in url

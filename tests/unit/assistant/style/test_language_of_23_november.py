@@ -123,7 +123,7 @@ def test_voi_is_right_in_a_group_and_every_kind_has_its_note():
 
 
 def test_a_male_person_is_read_the_same(male_person):
-    assert "kin_address" in kinds("Hai finito il tuo disegno, nonna?")              # his woman friend called "nonna"
+    assert "kin_address" in kinds("Hai finito il tuo disegno, nonna?")              # a friend called by a family word
     assert "person_clash" in kinds("Mi ha trovato io qui, per caso.")
     assert misforms.fix("Mi fà piacere, sono contento.") == "Mi fa piacere, sono contento."
 
