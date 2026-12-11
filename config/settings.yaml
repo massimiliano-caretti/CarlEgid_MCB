@@ -24,7 +24,9 @@ server:
   tls_local_authority: true  # signed by CarlEgid's own local authority: install data/tls/authority/authority.pem (or /api/tls/authority.crt) once per device and the warning is gone (docs/LOCAL_CERTIFICATE.md); false = self-signed
   remote_registration: true  # false = only the owner creates accounts
   registration_invites: true   # an account from the network needs an invite code (Settings > Users and network); false = open sign-up
-  account_required: true     # an account is needed from this computer too: sign in or sign up, then start chatting
+  account_required: true     # the web interface opens on the sign-in / sign-up dialog on this computer too.
+                             # Only the web interface: the local programs of this computer (the terminal client,
+                             # VS Code, MCP, the API on 127.0.0.1) keep working without a sign-in
   allowed_hosts: []          # extra host names of this computer (e.g. a LAN DNS name); others are refused (DNS rebinding)
   vpn_access: true           # with lan_access: peers of this computer's private VPN (Tailscale/WireGuard) may connect (they sign in)
   # Reverse proxy: addresses (or networks, e.g. 127.0.0.1 or 10.0.0.0/24) of the proxies allowed to name the real client

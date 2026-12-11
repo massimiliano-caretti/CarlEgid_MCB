@@ -156,9 +156,10 @@ class ServerSettings:
     # (engine/security/auth/invites.py); false = a code is optional. Sign-in is never affected. True by default since
     # G:001.0622 (launch report point 5: the LAN is opened to invited colleagues only)
     registration_invites: bool = True
-    # account_required (the owner, 2026-11-06): an account is needed to use CarlEgid from THIS computer too: the
-    # interface opens on the sign-in / sign-up dialog.
-    # False = the owner at his computer may use it without one (as before)
+    # account_required (the owner, 2026-11-06): the web interface opens on the sign-in / sign-up dialog on THIS
+    # computer too. Only the web interface: the local programs of this computer (the terminal client, VS Code, MCP,
+    # the API on 127.0.0.1) keep the owner's access without a sign-in (measured: trial cpu-opt-in-checks).
+    # False = the owner at his computer uses the interface without one (as before)
     account_required: bool = False
     max_parallel_turns: int = 3         # answers processed together (the others wait in a queue)
     max_turns_per_user: int = 2         # simultaneous answers for each user connected from the network
