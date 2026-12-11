@@ -23,7 +23,8 @@ any change to these notices.
 
 1.3. CarlEgid runs on computers that you choose and control. The author does not operate it for you, does not host
 it, and does not receive, see, store or process any of your data, prompts, files, outputs or usage. CarlEgid sends
-the author no telemetry.
+the author no telemetry. Checking for updates and downloading them contacts GitHub, under GitHub's own terms, and
+sends no usage data.
 
 ## 2. No warranty
 
@@ -37,6 +38,14 @@ warranties are excluded.
 resources, behave unexpectedly, or change or remove features between versions. Keep independent backups of
 everything that matters, and try CarlEgid first on data you can afford to lose.
 
+2.3. **Updates.** Updates are installed only when you choose to install them (Settings > Updates, or by hand), and
+they come under these same notices. An update can change or remove features, migrate your data, need new packages or
+models, or contain errors. Make a backup before you update. The author is not responsible for damage caused by
+installing an update or by not installing one.
+
+2.4. **Official source.** Obtain CarlEgid and its updates only from its official repository. A copy, installer,
+image or extension obtained elsewhere may have been altered, and the author is not responsible for it.
+
 ## 3. Limitation of liability
 
 3.1. To the maximum extent permitted by applicable law, the author is not liable for any damage, loss, cost or
@@ -45,7 +54,10 @@ related to CarlEgid or to its use, misuse or inability to use. This includes, wi
 
 - direct, indirect, incidental, special, consequential, exemplary or punitive damages;
 - loss of data, files, profits, revenue, business, goodwill, reputation or opportunity;
-- damage to computers, devices, networks, accounts or systems;
+- damage to computers, devices, networks, accounts or systems, including wear or overheating of hardware under
+  prolonged heavy load (for example training models or generating media on a graphics card);
+- charges, fees or usage costs billed by third-party services used through CarlEgid (for example cloud models,
+  APIs or online services), including costs caused by agents, repeated attempts or errors;
 - costs of procuring substitute software or services;
 - consequences of actions taken by the software or by its agents (commands, code, file changes, messages,
   purchases, publications) that you started, approved or allowed, or that a third party steered through
@@ -68,7 +80,7 @@ liability is limited to the smallest extent the law allows.
 - the models, programs, packages, connectors, MCP servers, plugins and services you choose, download, enable or
   connect, and for accepting and respecting their licenses and terms;
 - what you ask CarlEgid to do, the actions and permissions you approve, and the settings you change, including
-  turning off safeguards, prompts, sandboxes or marks;
+  turning off safeguards, prompts, sandboxes, notices or marks;
 - the content you put into CarlEgid, and the content it produces for you that you keep, use, publish or share;
 - complying with all laws and regulations that apply to you, your use and your outputs. These include data
   protection and privacy (for example the EU GDPR), copyright and related rights, personality and image rights,
@@ -89,6 +101,10 @@ controller of their personal data. You must:
 from any claim, damage, loss, fine, cost or expense (including reasonable legal fees) brought by third parties or
 authorities. This covers anything arising from your use of CarlEgid, your outputs, your installation, your breach of
 these notices or of the [acceptable use policy](ACCEPTABLE_USE.md), or your breach of any law or third-party right.
+
+4.4. **Children.** CarlEgid is not intended for children. Do not let a child use it without the supervision of
+whoever holds parental responsibility, and never below the age the law of your country sets for using artificial
+intelligence or online services (in Italy, 14 years without parental consent).
 
 ## 5. Intended purpose, and uses that are not intended
 
@@ -120,9 +136,16 @@ substitute for a qualified professional. In an emergency, call your local emerge
 
 5.4. **Not for safety-critical use.** Do not use CarlEgid where its failure, error or delay could cause death,
 injury, environmental damage or serious material loss. Examples are controlling machines, vehicles, medical
-equipment, weapons, plant or infrastructure.
+equipment, weapons, plant or infrastructure, or door locks, alarms, heating and other connected home devices.
 
 5.5. **Prohibited uses.** The uses listed in the [acceptable use policy](ACCEPTABLE_USE.md) are not permitted.
+
+5.6. **Models and systems you make.** CarlEgid can train and fine-tune models and publish them on model hubs. If
+you train, fine-tune, modify, publish or distribute a model, a dataset or an AI system made with CarlEgid, you do so
+as its provider and on your own responsibility. You must respect the licenses of the base model and of the data you
+use, and the obligations the law places on providers of AI models and systems. These include, where they apply, the
+obligations of the EU Artificial Intelligence Act for general-purpose AI models. The author is not the provider of
+any model, dataset or system you make.
 
 ## 6. Artificial intelligence: what to expect from it
 
@@ -148,6 +171,11 @@ deceive anyone. If you turn the mark off for personal use, and then publish or s
 responsible for disclosing that it is AI-generated wherever the law or the context requires it. That includes
 deep fakes under the EU Artificial Intelligence Act. Spreading AI-generated or altered content that causes unjust
 harm is a crime in Italy (article 612-quater of the Criminal Code).
+
+The mark is written on a best-effort basis. A file format or layout CarlEgid cannot handle stays unmarked (its log
+says so), and other programs can remove metadata when they edit, convert, compress or upload a file. The mark is not
+a guarantee of compliance with any law. Making sure that the content you publish is labelled where the law requires
+it remains your responsibility.
 
 6.5. **Real people.** Do not clone a voice, enrol a voiceprint, edit or animate a photo, or generate content that
 depicts or imitates a real person without that person's explicit consent. Biometric data, such as voiceprints and
@@ -193,8 +221,15 @@ service. Mark modified versions clearly as such.
 
 The names of other products and companies mentioned in this repository are trademarks of their owners. They are
 used only to say what CarlEgid works with. Examples are Ollama, ComfyUI, Hugging Face, Qwen, Llama, Gemma, FLUX,
-Whisper, Claude, Anthropic, OpenAI, GitHub, Visual Studio Code, JetBrains, Docker and NVIDIA. CarlEgid is not
-affiliated with, sponsored by or endorsed by any of them.
+Whisper, Claude, Anthropic, OpenAI, GitHub, Visual Studio Code, JetBrains, Docker, NVIDIA, Unsloth, OpenHands,
+Open WebUI, LM Studio, vLLM and llama.cpp. CarlEgid is not affiliated with, sponsored by or endorsed by any of them.
+
+**Comparisons and benchmarks.** The comparisons with other products and the benchmark figures in this repository
+(for example in the README and in docs/COMPARISONS.md) rest on the author's own measurements, made on the author's
+own hardware with given versions, settings and dates, and on the public documentation of those products as it was
+read at that date. They are given for information only, in good faith. They may not reproduce on other hardware,
+versions or settings, they are not a statement about the overall quality of those products, and they are not
+advertising. The current documentation of each product prevails over what this repository says about it.
 
 ## 11. Modified versions and redistributions
 

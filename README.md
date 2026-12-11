@@ -608,7 +608,12 @@ In short, and not legal advice:
 - **Model licenses.** Each model's license is accepted by whoever downloads it; the Model Hub shows it before the
   download.
 - **AI-generated mark.** Generated images, video, music and speech carry a machine-readable "AI-generated" mark by
-  default; whoever turns it off and shares the files must label them.
+  default; whoever turns it off and shares the files must label them. Other programs can strip the mark, and some
+  layouts stay unmarked.
+- **Models you make.** Whoever trains, fine-tunes or publishes a model with CarlEgid is its provider, with the
+  duties of the base model's license, of the data's licenses and of the AI Act.
+- **Agents and costs.** Agents act on your computer and accounts with the permissions you approve; cloud models and
+  online services may bill you. Keep the confirmations on and set spending limits with those services.
 
 ## Disclaimers
 

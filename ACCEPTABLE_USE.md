@@ -77,6 +77,11 @@ The models you download come with their own use policies. Those apply too, in ad
 29. Present CarlEgid's output, or a bot built with it, to other people as if it came from a human, where the law or
     the context requires disclosure.
 
+### Build tools for these uses
+
+30. Train, fine-tune, publish or distribute a model, dataset, agent or plugin made to carry out any of the uses
+    above, or remove a model's safety behaviour in order to carry them out.
+
 ## If you see misuse
 
 The author does not operate, monitor or control any installation of CarlEgid and cannot stop misuse by others.
