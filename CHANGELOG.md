@@ -7,6 +7,22 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0671 - 2026-12-11
+
+- Legal notices for whoever downloads CarlEgid: DISCLAIMER.md (no warranty, limits of liability, intended purpose, your responsibilities), ACCEPTABLE_USE.md (uses that are not permitted) and SECURITY.md (how to report a vulnerability privately).
+- Images, video, music and speech made by CarlEgid now carry a hidden "AI-generated" mark in the file's metadata
+  (no change to the picture or the sound). It is on by default; the owner can switch it off in Settings for personal
+  use, while files made for other people on your network are always marked.
+- Coding proofs: an agent can first write a test that shows the bug, run only the checks that touch the changed code,
+  tell you when it edited tests and why, and check a web page with screenshots. These are new switches, off for now.
+- The same delivery view in the browser, VS Code and the terminal (`carlegid delivery`): what changed, which checks
+  passed, which need to run again. A project's patch can be applied piece by piece and undone from its restore point.
+- Trials: one more short live trial of the coding proofs (15 minutes); all trials together still fit in 5 hours.
+- Action: restart CarlEgid and reload the page.
+- Action: reinstall the VS Code extension (scripts/install/install_vscode_extension.sh).
+- Action: none for packages; marking FLAC, OGG and MP4 files uses mutagen when it is already installed, otherwise
+  those files are left unmarked.
+
 ## G:001.0670 - 2026-12-10
 - Chat channels: the report of an agent task that other people can read (a shared Slack thread or a group, or a task
   asked by someone allowed who is not you) now starts with the notice that an AI system wrote it, once per thread,
