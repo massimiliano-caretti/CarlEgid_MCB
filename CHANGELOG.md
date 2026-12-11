@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0672 - 2026-12-11
+
+- The "AI-generated" mark now reaches every generated file without any extra package: FLAC, MP4, M4A, MOV and
+  OGG / Opus files are marked by CarlEgid's own writers, like images, WAV and MP3 already were. Videos play exactly
+  as before. A comment of your own already in a file is never covered by ours.
+- Stronger legal notices (DISCLAIMER.md, ACCEPTABLE_USE.md, README "Responsible use"): updates and where to get
+  CarlEgid, hardware wear and charges from cloud services, children, connected home devices, models you train or
+  publish (you are their provider), the mark is not a guarantee, comparisons and benchmarks are information given in
+  good faith, and tools built for the prohibited uses.
+- Action: restart CarlEgid.
+- Action: none for packages (mutagen is no longer needed for the mark).
+
 ## G:001.0671 - 2026-12-11
 
 - Legal notices for whoever downloads CarlEgid: DISCLAIMER.md (no warranty, limits of liability, intended purpose, your responsibilities), ACCEPTABLE_USE.md (uses that are not permitted) and SECURITY.md (how to report a vulnerability privately).
