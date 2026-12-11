@@ -7,6 +7,19 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0678 - 2026-12-11
+
+- Trials: the single trials command now holds every pending trial, still within 5 hours. New on the graphics card:
+  short paired checks, off and on, of about 120 default-off switches (chat, coding, engines, media), a judge
+  check, latency, a minimal agent loop and the 4-task OpenHands comparison. New beside it, on the processor: real
+  Matrix, LDAP, Keycloak and SSH servers in local containers, and the container against bubblewrap. The old trials
+  are shorter.
+- Trials: every trial that judges a switch writes its verdict. `scripts/trials/adopt.py` then switches on the ones
+  that showed a gain and no loss, and writes the measurement of the others. Deployers' choices (enterprise sign-in,
+  webhooks, quotas, the cloud step...) are marked "opt-in by design", each with its reason.
+- Action: before the trials, install Docker's compose plugin once: `sudo apt install docker-compose-v2`.
+- Action: nothing is launched by itself; the trials start only with the command in scripts/trials/README.md.
+
 ## G:001.0677 - 2026-12-11
 
 - Privacy: the tests now use invented names, places, trips and details too, and no id of a real chat. Three test
