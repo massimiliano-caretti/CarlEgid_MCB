@@ -297,3 +297,39 @@ def test_the_push_check(github):
     run(dev, "reset", "-q", "--hard", base)
     rewritten = commit(dev, {"config/VERSION": "G:001.0002\n", "CHANGELOG.md": CHANGELOG}, "rewritten")
     assert any("history rewritten" in p for p in _check(dev, good, rewritten))
+
+
+def test_the_push_check_wants_the_owner_alone(github):
+    """Rule 6: every pushed commit by the owner (author and committer), no co-author line."""
+    dev = github["dev"]
+    base = run(dev, "rev-parse", "HEAD")
+    files = {"config/VERSION": "G:001.0002\n", "CHANGELOG.md": CHANGELOG}
+    good = commit(dev, files, "the owner's")
+    assert _check(dev, base, good) == []
+    assert _check(dev, "", good) == []                                     # a first push: the root's author
+    run(dev, "reset", "-q", "--hard", base)
+    (dev / "app.py").write_text("print(7)\n")
+    run(dev, "add", "-A")
+    subprocess.run(["git", "-c", "user.name=Someone Else", "-c", "user.email=else@example.invalid",
+                    "-c", "commit.gpgsign=false", "commit", "-qm", "theirs"], cwd=dev, check=True)
+    other = commit(dev, files, "then the owner's")
+    found = _check(dev, base, other)
+    assert len(found) == 1 and "Someone Else" in found[0] and "not the owner's alone" in found[0]
+    run(dev, "reset", "-q", "--hard", base)
+    for trailer in ("Co-Authored-By: A Helper <helper@example.invalid>", "Signed-off-by: x <x@example.invalid>"):
+        run(dev, "reset", "-q", "--hard", base)
+        tagged = commit(dev, files, f"with a trailer\n\n{trailer}")
+        assert any("Co-Authored-By" in p for p in _check(dev, base, tagged))
+    run(dev, "reset", "-q", "--hard", base)
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import check_release_notes as checker
+
+    side = commit(dev, {"app.py": "print(8)\n"}, "a side branch\n\nCo-Authored-By: A Helper <h@example.invalid>")
+    pushed = f"refs/heads/side {side} refs/heads/side {'0' * 40}"
+    original, checker.ROOT = checker.ROOT, dev
+    try:
+        assert any("Co-Authored-By" in p for p in checker.pre_push("origin", [pushed]))   # every branch, not main only
+        assert checker.pre_push("elsewhere", [pushed]) == []
+    finally:
+        checker.ROOT = original
+

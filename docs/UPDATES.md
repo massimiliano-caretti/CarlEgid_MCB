@@ -166,7 +166,11 @@ these is true:
 - the version was not raised;
 - `CHANGELOG.md` has no section for the pushed version;
 - the requirements changed and the notes do not say so;
-- GitHub's `config/allowed_signers` lists a release key and the pushed head is not signed with one of them.
+- GitHub's `config/allowed_signers` lists a release key and the pushed head is not signed with one of them;
+- a pushed commit is not the owner's alone: its author or committer is not the owner (the name and e-mail of the
+  commits GitHub already has), or its message has a `Co-Authored-By`, `Signed-off-by` or `on-behalf-of` line. The
+  owner is the only author and the only contributor (a fixed rule, 2026-12-11). This rule holds for every branch
+  and tag pushed to `origin`, not only `main`.
 
 The hook must be enabled once per clone: `git config core.hooksPath .githooks`. To skip it for a single push, use
 `git push --no-verify`, and only with the owner's OK. To run the same check by hand:

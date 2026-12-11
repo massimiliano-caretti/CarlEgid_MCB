@@ -11,6 +11,9 @@ check holds a push to the rules that make it a good update:
   5. signed releases (SEC-4): once GitHub's config/allowed_signers lists a release key, the pushed head is signed by
      one of those keys (the installed copies check it against THEIR file, the one GitHub has now, and refuse an
      update that does not verify).
+  6. one author (the owner, 2026-12-11, a fixed rule): every pushed commit has the owner as author and as committer,
+     the same name and e-mail as the commits GitHub already has (its root commit for a first push), and no
+     Co-Authored-By, Signed-off-by or on-behalf-of line: the owner is the only author and the only contributor.
 
   python scripts/ci/check_release_notes.py [--base origin/main] [--head HEAD]
   python scripts/ci/check_release_notes.py --pre-push <remote name> <remote url>   (.githooks/pre-push, refs on stdin)
@@ -92,6 +95,29 @@ def problems(base: str, head: str) -> list[str]:
             found.append(f"requirements changed ({', '.join(changed)}) but the notes do not say it: add a line "
                          "'- Action: install ...' (the updater never installs packages)")
     found += signature_problems(base, head)
+    found += author_problems(base, head)
+    return found
+
+
+TRAILER = re.compile(r"^\s*(co-authored-by|signed-off-by|on-behalf-of)\s*:", re.IGNORECASE | re.MULTILINE)
+
+
+def author_problems(base: str, head: str) -> list[str]:
+    """Rule 6: the owner alone, as author and committer of every pushed commit, with no co-author line."""
+    roots = git("rev-list", "--max-parents=0", head)[1].split()
+    reference = base or (roots[-1] if roots else head)
+    owner = git("log", "-1", "--format=%an <%ae>", reference)[1].strip()
+    listed = git("log", "--format=%H%x1f%an <%ae>%x1f%cn <%ce>%x1f%B%x1e", f"{base}..{head}" if base else head)[1]
+    found = []
+    for record in filter(str.strip, listed.split("\x1e")):
+        sha, author, committer, message = (record.strip("\n").split("\x1f", 3) + ["", "", ""])[:4]
+        who = {author, committer} - {owner}
+        if who:
+            found.append(f"commit {sha[:12]} is not the owner's alone ({', '.join(sorted(who))}; the owner is "
+                         f"{owner}): rewrite it with the owner as author and committer before pushing")
+        if TRAILER.search(message):
+            found.append(f"commit {sha[:12]} has a Co-Authored-By / Signed-off-by line: the owner is the only "
+                         "author, remove it (git commit --amend)")
     return found
 
 
@@ -120,7 +146,8 @@ def _newer(a: str, b: str) -> bool:
 
 
 def pre_push(remote: str, lines: list[str]) -> list[str]:
-    """The hook: only a push of main to origin is an update (other branches and remotes pass)."""
+    """The hook: a push of main to origin is an update (rules 1-6); any other branch or tag pushed to origin keeps
+    rule 6 (the owner alone); other remotes pass."""
     if remote == "source":
         return ["the remote 'source' is never pushed to"]
     found = []
@@ -129,9 +156,15 @@ def pre_push(remote: str, lines: list[str]) -> list[str]:
         if len(parts) != 4:
             continue
         _, local_sha, remote_ref, remote_sha = parts
-        if remote != "origin" or remote_ref != BRANCH_REF or local_sha == ZERO:
+        if remote != "origin" or local_sha == ZERO:
             continue
-        found += problems("" if remote_sha == ZERO else remote_sha, local_sha)
+        base = "" if remote_sha == ZERO else remote_sha
+        if remote_ref == BRANCH_REF:
+            found += problems(base, local_sha)
+        else:
+            if base and git("cat-file", "-e", f"{base}^{{commit}}")[0] != 0:
+                base = ""                                   # a remote commit this clone does not have
+            found += author_problems(base, f"{local_sha}^{{commit}}")
     return found
 
 
